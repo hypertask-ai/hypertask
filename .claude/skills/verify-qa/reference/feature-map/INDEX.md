@@ -84,7 +84,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Snippets | [snippets.md](snippets.md) | `feature-map-drive.mjs snippets` read-only write+delete one fixture |
 | Starred tasks and comments | [starred.md](starred.md) | `feature-map-drive.mjs starred`; `/starred` and `/pinned` tabs |
 | Task detail and description | [task-detail-and-description.md](task-detail-and-description.md) | `node .claude/skills/verify-qa/scripts/task-drive-live.mjs`; `ht-verify` description PUT + reload, right column, /time empty |
-| Task labels and followers | [task-labels-and-followers.md](task-labels-and-followers.md) | `feature-map-drive.mjs task-labels-and-followers` read-only API |
+| Task labels and followers | [task-labels-and-followers.md](task-labels-and-followers.md) | `feature-map-drive.mjs task-labels-and-followers` read-only API, plus the `detailMeta` follower read |
 | Task share links | [task-share-links.md](task-share-links.md) | `ht-verify` createShareLink, 401 members/share, public /share HTML; agent door 401 without a token |
 | Board task templates | [task-templates.md](task-templates.md) | `feature-map-drive.mjs task-templates` read-only API |
 | Task writer quality eval | [task-writer-quality-eval.md](task-writer-quality-eval.md) | newest scheduled task-writer-eval run plus its score artifact; Ctrl+J window |

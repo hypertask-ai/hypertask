@@ -14,7 +14,7 @@ Ticket metadata APIs: `src/pages/api/labels/*`, `priority/*`, `follower/*`, `fav
 
 `agent-browser` or `ht-verify`, headless, `https://app.hypertask.ai/...?realtime=on`, QA state `~/.config/hypertask-videos/storageState-qa.json`.
 
-On QA Sandbox, `GET /api/labels/getByProject?projectId=7049` and `GET /api/priority/getByTask?taskId=<fixture>` as QA 985. Confirm 200 JSON. `POST /api/favorites/addEditFavorites` only with a throwaway toggle you revert.
+On QA Sandbox, `GET /api/labels/getByProject?projectId=7049` and `GET /api/priority/getByTask?taskId=<fixture>` as QA 985. Confirm 200 JSON. Followers and assignees read through `GET /api/tasks/detailMeta?taskId=<fixture>` (`getTaskDetailMeta` in `src/utils/api/global/apiHelpers/getTaskDetailMeta.ts:21`, handler `src/pages/api/tasks/detailMeta.ts:5`); it answers 200 for a ticket, 400 for a missing id. `POST /api/favorites/addEditFavorites` only with a throwaway toggle you revert.
 
 ### Hands-free drive on production
 
