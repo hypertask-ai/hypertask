@@ -9,6 +9,10 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const weights = JSON.parse(readFileSync(path.join(root, "config/test-duration-weights.json"), "utf8"));
 
+test("duration weights are positive integers", () => {
+  assert.ok(Object.values(weights.files).every(value => Number.isInteger(value) && value >= 1));
+});
+
 test("at most 20% of runnable tests lack duration weights", async () => {
   const { discoverTestFiles } = await import(pathToFileURL(path.join(root, "scripts/test-inventory.mjs")).href);
   const { supported } = await discoverTestFiles({ root, testsRoot: path.join(root, "tests") });
@@ -67,4 +71,37 @@ test("duration regeneration carries forward unseen weights and prunes only when 
     assert.equal(generated.defaultWorkMs, 3000);
     assert.equal(generated.reports, 2);
   }
+});
+
+test("duration regeneration clamps measured and fallback weights to positive integers", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "test-weights-clamp-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  for (const report of ["a", "b"]) {
+    mkdirSync(path.join(directory, `reports/${report}`), { recursive: true });
+    writeFileSync(path.join(directory, `reports/${report}/test-durations.json`), JSON.stringify({
+      files: [{ file: "tests/measured.test.cjs", durationMs: 0.4, concurrency: 2 }],
+      sharedFiles: [{ file: "tests/shared.test.cjs", testMs: 0 }],
+    }));
+  }
+  writeFileSync(path.join(directory, "fallback.json"), JSON.stringify({
+    files: {
+      "tests/measured.test.cjs": 9999,
+      "tests/carried-zero.test.cjs": 0,
+      "tests/carried-fraction.test.cjs": 1.6,
+      "tests/carried-negative.test.cjs": -1,
+      "tests/carried-invalid.test.cjs": "invalid",
+    },
+  }));
+  const result = spawnSync(process.execPath, [
+    path.join(root, "scripts/test-duration-weights.mjs"), "--input", "reports", "--out", "weights.json", "--fallback", "fallback.json",
+  ], { cwd: directory, encoding: "utf8", timeout: 20000 });
+  assert.equal(result.status, 0, result.stderr);
+  const generated = JSON.parse(readFileSync(path.join(directory, "weights.json"), "utf8"));
+  assert.deepEqual(generated.files, {
+    "tests/carried-fraction.test.cjs": 2,
+    "tests/carried-zero.test.cjs": 1,
+    "tests/measured.test.cjs": 1,
+    "tests/shared.test.cjs": 1,
+  });
+  assert.equal(generated.defaultWorkMs, 1);
 });

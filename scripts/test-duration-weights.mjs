@@ -55,13 +55,15 @@ async function main() {
 
   const files = {};
   for (const [file, values] of work) {
-    files[file] = Math.round(median(values));
+    files[file] = Math.max(1, Math.round(median(values)));
   }
   const fallback = argValue(argv, "--fallback");
   if (fallback && existsSync(fallback)) {
     const previous = JSON.parse(await readFile(fallback, "utf8"));
     for (const [file, ms] of Object.entries(previous.files)) {
-      if (!work.has(file)) files[file] = ms;
+      if (!work.has(file) && Number.isFinite(Number(ms)) && Number(ms) >= 0) {
+        files[file] = Math.max(1, Math.round(Number(ms)));
+      }
     }
   }
   if (argv.includes("--prune-missing")) {
