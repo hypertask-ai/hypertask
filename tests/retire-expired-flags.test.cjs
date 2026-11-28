@@ -27,7 +27,7 @@ async function fixture(t, count = 3, bad = "") {
   for (const [i, key] of [...keys, "htpr-1-other"].entries()) {
     const extra = i === 0 && bad === "risk" ? ', releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access" }' : "";
     write(`src/lib/flags/definitions/${key}.ts`, `export const FLAG_${i} = "${key}";\nexport default { key: FLAG_${i}, description: "Fixture", shippedOn: "2026-10-01", defaultMode: "OWNER_AND_QA"${extra} } as const;\n`);
-    flagStates[key] = { keep: i === 0 && bad === "keep" };
+    flagStates[key] = { keep: i === 0 && bad === "keep", mode: "EVERYONE" };
     modes.modes[key] = i === count ? "OFF" : i === 0 && ["OFF", "OWNER_ONLY"].includes(bad) ? bad : "EVERYONE";
     if (i < count) write(`e2e/smoke/flag-modes/${key}.json`, '{"mode":"EVERYONE"}\n');
   }
@@ -81,9 +81,8 @@ for (const file of ["tests/complex.cjs", "e2e/smoke/example.spec.ts", "e2e/smoke
     const f = await fixture(t, 3), { retireExpiredFlags } = await codemod, args = { ...f, now }, explicit = ["--dry-run", "--keys", f.keys[0]];
     f.write(file, `const key = "${f.keys[0]}";\nconst identifier = "FLAG_1";\n`);
     assert.deepEqual((await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "3"] })).selected, [f.keys[2]]);
-    if (!file.startsWith("tests/")) await assert.rejects(retireExpiredFlags({ ...args, argv: explicit }), /not safely eligible/);
+    await assert.rejects(retireExpiredFlags({ ...args, argv: explicit }), /not safely eligible/);
     assert.deepEqual((await retireExpiredFlags({ ...args, argv: [...explicit, "--allow-manual-consumers"] })).selected, [f.keys[0]]);
-    if (file.startsWith("tests/")) assert.deepEqual((await retireExpiredFlags({ ...args, argv: explicit })).selected, [f.keys[0]]);
   });
 }
 for (const bad of ["OFF", "OWNER_ONLY", "risk", "keep"]) {
@@ -109,7 +108,7 @@ test("persisted keep state is required, loaded from JSON or authenticated API, a
   };
   for (const token of ["AGENT_TOKEN", "HYPERTASKS_JWT_TOKEN"]) assert.equal((await retireExpiredFlags({ ...args, env: { [token]: "tok" }, fetchImpl })).eligible, 1);
   await assert.rejects(retireExpiredFlags({ ...args, env: { AGENT_TOKEN: "tok" }, fetchImpl: async () => ({ ok: false, status: 403 }) }), /403/);
-  for (const state of [undefined, {}, { keep: null }, { keep: "false" }, { keep: false, mode: "OFF" }, { keep: false, mode: "OWNER_ONLY" }, { keep: false, mode: "EVERYONE" }]) {
+  for (const state of [undefined, {}, { keep: null }, { keep: "false" }, { keep: false }, { keep: false, mode: null }, { keep: false, mode: "OFF" }, { keep: false, mode: "OWNER_ONLY" }, { keep: false, mode: "EVERYONE" }]) {
     const flagStates = state === undefined ? {} : { [f.keys[0]]: state }, expected = Number(state?.keep === false && state.mode === "EVERYONE");
     assert.equal((await retireExpiredFlags({ ...args, flagStates })).eligible, expected);
     if (!expected) await assert.rejects(retireExpiredFlags({ ...args, flagStates, argv: [...args.argv, "--keys", f.keys[0]] }), /not safely eligible/);
@@ -131,7 +130,7 @@ test("missing promotion history only permits old default-Everyone flags", async 
   fs.unlinkSync(path.join(f.root, `src/lib/flags/definitions/${f.keys[0]}.ts`)); f.write("e2e/smoke/production-flag-modes.json", JSON.stringify({ modes: { [key]: "EVERYONE" } }));
   for (const [defaultMode, shippedOn, eligible] of [["OWNER_AND_QA", "2026-10-01", 0], ["OWNER_ONLY", "2026-10-01", 0], ["OFF", "2026-10-01", 0], ["EVERYONE", "2026-11-25", 0], ["EVERYONE", "2026-10-01", 1]]) {
     f.write(`src/lib/flags/definitions/${key}.ts`, `export const FLAG_0 = "${key}";\nexport default { key: FLAG_0, description: "Fixture", shippedOn: "${shippedOn}", defaultMode: "${defaultMode}" } as const;\n`);
-    assert.equal((await retireExpiredFlags({ ...f, now, flagStates: { [key]: { keep: false } }, argv: ["--dry-run"] })).eligible, eligible);
+    assert.equal((await retireExpiredFlags({ ...f, now, flagStates: { [key]: { keep: false, mode: "EVERYONE" } }, argv: ["--dry-run"] })).eligible, eligible);
   }
 });
 test("explicit release dates override persisted dates and are accepted from JSON", async (t) => {

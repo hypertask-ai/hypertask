@@ -45,7 +45,7 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     try { flag = parseFlagFile(read(directory + name), directory + name); } catch { continue; }
     const { definition: d, identifier } = flag;
     const persisted = persistedByKey.get(d.key);
-    if (!persisted || persisted.keep !== false || (persisted.mode && persisted.mode !== "EVERYONE") || modes.modes[d.key] !== "EVERYONE" || d.releaseRisk?.highRisk) continue;
+    if (!persisted || persisted.keep !== false || persisted.mode !== "EVERYONE" || modes.modes[d.key] !== "EVERYONE" || d.releaseRisk?.highRisk) continue;
     const modeFile = `e2e/smoke/flag-modes/${d.key}.json`;
     if (existsSync(path.join(root, modeFile)) && JSON.stringify(JSON.parse(read(modeFile))) !== '{"mode":"EVERYONE"}') continue;
     let releasedAt = releasedAtByKey !== undefined ? releasedAtByKey?.[d.key] ?? null : persisted.releasedAt;
@@ -62,7 +62,7 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     for (const [file, source] of sources) {
       if (file === flag.path || file === modeFile || (!source.includes(d.key) && !source.includes(identifier))) continue;
       if (!file.startsWith("src/")) {
-        if (!requested?.includes(d.key) || (!file.startsWith("tests/") && !values["allow-manual-consumers"])) clean = false;
+        if (!requested?.includes(d.key) || !values["allow-manual-consumers"]) clean = false;
         continue;
       }
       if (/^src\/prisma\/migrations\/[^/]+\/migration\.sql$/.test(file)) {
