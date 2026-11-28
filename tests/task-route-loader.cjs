@@ -43,9 +43,9 @@ function load(file, mocks = {}) {
       ? path.join(root, "src", specifier.slice(2))
       : path.resolve(directory, specifier);
     const filename = [base, `${base}.ts`, `${base}.cjs`, `${base}.mjs`].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
-    if (/src[\\/]lib[\\/]flags[\\/](?:keys|definitions|definitions[\\/]index\.generated)\.ts$/.test(filename ?? "")) {
-      return require("./helpers/flag-files.cjs").load(filename);
-    }
+    if (filename === path.join(root, "src/lib/flags/keys.ts")) return require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts");
+    if (filename === path.join(root, "src/lib/flags/definitions.ts")) return require("./helpers/flag-files.cjs").load("src/lib/flags/definitions.ts");
+    if (filename === path.join(root, "src/lib/flags/definitions/index.generated.ts")) return require("./helpers/flag-files.cjs").load("src/lib/flags/definitions/index.generated.ts");
     if (!filename) throw new Error(`Missing module: ${specifier}`);
     if (cache.has(filename)) return cache.get(filename).exports;
     if (filename.endsWith(".json")) return JSON.parse(fs.readFileSync(filename, "utf8"));

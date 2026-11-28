@@ -63,7 +63,9 @@ function loadModule(file, stubs = {}) {
         const target = [base, ...[".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", "/index.ts", "/index.tsx", "/index.js", "/index.mjs"].map(ext => base + ext)]
           .find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
         if (!target) throw new Error(`Missing module: ${specifier} from ${filename}`);
-        if (/src[\\/]lib[\\/]flags[\\/](?:keys|definitions|definitions[\\/]index\.generated)\.ts$/.test(target)) return require("./flag-files.cjs").load(target);
+        if (target === path.join(root, "src/lib/flags/keys.ts")) return require("./flag-files.cjs").load("src/lib/flags/keys.ts");
+        if (target === path.join(root, "src/lib/flags/definitions.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions.ts");
+        if (target === path.join(root, "src/lib/flags/definitions/index.generated.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions/index.generated.ts");
         return load(target);
       }, mod, mod.exports, filename, path.dirname(filename),
     );

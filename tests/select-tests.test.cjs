@@ -212,6 +212,23 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   put("tests/jitiHelperRelative.test.cjs", 'require("./helpers/jiti-bound.cjs").load("./jiti-target.ts");\n');
   put("tests/jitiLocalLiteral.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti("../src/lib/leaf.ts");\n');
   put("tests/jitiLocalDynamic.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti(process.env.TARGET);\n');
+  put("tests/jitiChainedLiteral.test.cjs", jitiImport + 'createJiti(__filename)("../src/lib/leaf.ts");\n');
+  put("tests/jitiChainedJoined.test.cjs", jitiImport + 'createJiti(__filename)(path.join(root, "src/lib/leaf.ts"));\n');
+  put("tests/jitiChainedMissing.test.cjs", jitiImport + 'createJiti(__filename)("../src/lib/missing.ts");\n');
+  put("tests/helpers/jiti-factory.cjs", jitiImport + 'exports.load = (file) => createJiti(__filename)(path.join(root, file));\n');
+  put("tests/jitiFactoryLiteral.test.cjs", 'require("./helpers/jiti-factory.cjs").load("src/lib/leaf.ts");\n');
+  put("tests/jitiFactoryDynamic.test.cjs", 'require("./helpers/jiti-factory.cjs").load(process.env.TARGET);\n');
+  put("tests/jitiObjectForward.test.cjs", 'const { load } = require("./helpers/jiti-bound.cjs");\nconst helper = { load: (file) => load(file) };\nhelper.load("src/lib/leaf.ts");\n');
+  put("tests/helpers/jiti-directory.cjs", jitiImport + `const directory = path.join(root, "src/lib/dir");
+const load = createJiti(__filename);
+const paths = () => fs.readdirSync(directory).filter((name) => name !== "index.generated.ts").sort();
+exports.definitions = () => paths().map((name) => load(path.join(root, "src/lib/dir", name)));
+exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(path.join(root, relative));
+`);
+  put("tests/jitiDirectory.test.cjs", 'require("./helpers/jiti-directory.cjs").definitions();\n');
+  put("tests/jitiGenerated.test.cjs", 'require("./helpers/jiti-directory.cjs").load("src/lib/dir/index.generated.ts");\n');
+  put("tests/jitiUnboundedJoin.test.cjs", jitiImport + 'const load = createJiti(__filename);\nload(path.join(root, "src/lib/dir", target));\n');
+  put("tests/jitiUnboundedMap.test.cjs", jitiImport + 'const load = createJiti(__filename);\nconst paths = () => [process.env.TARGET];\npaths().map((name) => load(path.join(root, "src/lib/dir", name)));\n');
   put("tests/jitiChained.test.cjs", jitiImport + 'createJiti(__filename)(process.env.TARGET);\n');
   put("tests/jitiAssignedChained.test.cjs", jitiImport + 'const result = createJiti(__filename)(process.env.TARGET);\n');
   put("tests/jitiShadowBinding.test.cjs", helperReq + jitiImport + '{ const loadTsModule = createJiti(__filename); loadTsModule(process.env.TARGET); }\n');
@@ -229,7 +246,7 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   try {
     const leaf = pick("src/lib/leaf.ts");
     const unrelated = pick("src/lib/other.ts");
-    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader", "jitiWrappedLiteral", "jitiBoundLiteral", "jitiWrappedJoined", "jitiBoundJoined", "jitiLocalLiteral"]) {
+    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader", "jitiWrappedLiteral", "jitiBoundLiteral", "jitiWrappedJoined", "jitiBoundJoined", "jitiLocalLiteral", "jitiChainedLiteral", "jitiChainedJoined", "jitiFactoryLiteral", "jitiObjectForward"]) {
       assert.ok(leaf.includes(`tests/${name}.test.cjs`), `${name} follows the loaded file's transitive alias`);
       assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is not unconditional`);
     }
@@ -237,7 +254,7 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
     for (const name of ["jitiWrapped", "jitiBound"]) {
       for (const suffix of ["Dynamic", "Destructured", "Reference", "Passed", "Missing"]) unknown.push(`${name}${suffix}`);
     }
-    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper");
+    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap");
     for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
     const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
       `import { reaches } from "./.github/scripts/select-tests.mjs";
@@ -245,6 +262,12 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
       "static-fixture",
     ], { cwd: dir, encoding: "utf8" }));
     assert.deepEqual(widened, unknown.map(() => true), "unvalidated paths must remain untraceable");
+    for (const name of ["jitiDirectory", "jitiGenerated"]) {
+      assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is directory-bound`);
+      assert.ok(pick("src/lib/dir/index.generated.ts").includes(`tests/${name}.test.cjs`), `${name} selects generated directory entries`);
+      const added = pick("src/lib/dir/new-flag.ts");
+      assert.ok(added[0] === "ALL" || added.includes(`tests/${name}.test.cjs`), `${name} selects new directory entries`);
+    }
     assert.ok(!unrelated.includes("tests/bareGuard.test.cjs"), "a complete bare-package guard is traceable");
     assert.ok(!unrelated.includes("tests/localShadow.test.cjs"), "a harmless local shadow is not a loader");
     assert.ok(!unrelated.includes("tests/jitiHelperRelative.test.cjs"), "a helper-relative jiti literal is not unconditional");
@@ -297,13 +320,25 @@ test("shared route helpers still select their route's test hosts", async () => {
   }
 });
 
-test("unrelated changes share fewer than 600 unconditional test files", async () => {
+test("unrelated changes share fewer than 500 unconditional test files", async () => {
   const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
   const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
   assert.notEqual(smoke, "ALL");
   assert.notEqual(trash, "ALL");
   const intersection = smoke.filter((file) => trash.includes(file));
-  assert.ok(intersection.length < 600, `${intersection.length} shared test files is not below 600`);
+  assert.ok(intersection.length < 500, `${intersection.length} shared test files is not below 500`);
+});
+
+test("flag definition changes still reach shared module-loader hosts", async () => {
+  const { reaches } = await import(scriptUrl);
+  const changed = "src/lib/flags/definitions/htpr-8090-assignee-inbox.ts";
+  const host = "tests/feature-flags-htpr-8260.test.cjs";
+  const result = reaches(host, [changed]);
+  assert.notEqual(result, null);
+  assert.ok(result.hit.has(changed) || result.weak.has(changed));
+  const selected = await select([changed]);
+  assert.notEqual(selected, "ALL");
+  assert.ok(selected.includes(host));
 });
 
 test("nested suites are discoverable, not just the flat tests dir", async () => {
