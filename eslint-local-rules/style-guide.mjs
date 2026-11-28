@@ -225,6 +225,8 @@ const noGoogleFonts = {
     }
     return {
       ImportDeclaration(node) { check(node, node.source); },
+      ExportNamedDeclaration(node) { check(node, node.source); },
+      ExportAllDeclaration(node) { check(node, node.source); },
       ImportExpression(node) { check(node, node.source); },
       CallExpression(node) {
         if (node.callee.type === "Identifier" && node.callee.name === "require") {

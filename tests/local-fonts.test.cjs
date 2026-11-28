@@ -57,6 +57,8 @@ test("Google font imports fail in TS and TSX while local fonts pass", async () =
   for (const filename of ["src/lib/fonts/probe.ts", "src/app/probe.tsx"]) {
     for (const code of [
       'import { Inter } from "next/font/google";',
+      'export { Inter } from "next/font/google";',
+      'export * from "next/font/google";',
       'import("next/font/google");',
       'require("next/font/google");',
     ]) {
@@ -69,6 +71,7 @@ test("Google font imports fail in TS and TSX while local fonts pass", async () =
     }
     for (const code of [
       'import localFont from "next/font/local";',
+      'export { default } from "next/font/local";',
       'import("next/font/local");',
       'require("next/font/local");',
       'other("next/font/google");',

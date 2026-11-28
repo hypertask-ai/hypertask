@@ -396,7 +396,7 @@ p, log = invoke("publish", "HTPR-255", "--no-comment", fail=True)
 assert p.stderr.startswith(TOKENS) and "border" in p.stderr.lower() and not events(log, "http")
 ok("a wireframe that adds an off-token border colour is refused")
 
-for family, fail in (("'__IBM_Plex_Sans_1a2b3c'", False), ("'__IBM_Plex_Sans_Fallback_1a2b3c'", False), ("'__Karla_1a2b3c'", True)):
+for family, fail in (("'IBM Plex Sans'", False), ("'IBM Plex Mono'", False), ("'Inter'", False), ("'Newsreader'", False), ("'__IBM_Plex_Sans_1a2b3c'", False), ("'__IBM_Plex_Sans_Fallback_1a2b3c'", False), ("'__Karla_1a2b3c'", True)):
     page.write_text(valid_page.replace('padding:8px">Changed card</div>', f'padding:8px;font-family:{family}">Changed card</div>'))
     add_today(page.parent)
     p, log = invoke("publish", "HTPR-255", "--no-comment", fail=fail)
