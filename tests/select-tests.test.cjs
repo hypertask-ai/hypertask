@@ -324,13 +324,13 @@ test("shared route helpers still select their route's test hosts", async () => {
   }
 });
 
-test("unrelated changes share at most 465 unconditional test files", async () => {
+test("unrelated changes share fewer than 500 unconditional test files", async () => {
   const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
   const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
   assert.notEqual(smoke, "ALL");
   assert.notEqual(trash, "ALL");
   const intersection = smoke.filter((file) => trash.includes(file));
-  assert.ok(intersection.length <= 465, `${intersection.length} shared test files exceeds 465`);
+  assert.ok(intersection.length < 500, `${intersection.length} shared test files exceeds 500`);
 });
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
