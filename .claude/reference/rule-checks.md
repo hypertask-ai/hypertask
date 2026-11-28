@@ -1,9 +1,5 @@
 # Agent rule checks
-
-Every rule in the `Always` list of [AGENTS.md](../../AGENTS.md) names the check that enforces it,
-or says `nothing yet`. A missing check is an honest gap, not permission to skip the rule.
-`tests/agent-rule-check-table.test.cjs` fails when a row drifts from that list,
-or when a row names a check file that is not in the repository.
+`node scripts/check-rule-table.mjs` and `tests/agent-rule-check-table.test.cjs` verify the [AGENTS.md](../../AGENTS.md) Always rows, gate paths and registered ESLint IDs. `nothing yet` records an enforcement gap, not permission to skip a rule.
 
 | Rule | Enforced by |
 | --- | --- |
@@ -26,3 +22,17 @@ or when a row names a check file that is not in the repository.
 | Wireframes need eight fresh theme captures. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
 | Sign-off needs a `/wireframes/` link. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `tests/ux-signoff-gate.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
+## Codebase and CI gates
+| Constraint | Gate file | Check or ESLint rule |
+| --- | --- | --- |
+| No new Pages Router API files under `src/pages/api/` | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-new-pages-api` |
+| No new `axios` imports | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-new-axios-imports` |
+| No new `nookies` imports | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-new-nookies-imports` |
+| Constant first format string in API `console.*` calls | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-tainted-console-format` |
+| Self-hosted local fonts only (`next/font/local`) | `eslint-local-rules/style-guide.mjs` | `hypertask-style/no-google-fonts` |
+| Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
+| AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
+| No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
+| Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
+| Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
+| One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
