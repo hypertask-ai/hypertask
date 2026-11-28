@@ -36,7 +36,6 @@ import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS } from "@/lib/aiChat
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import { HTPR_7575_PHONE_CHAT_DELETE_FLAG } from "@/lib/flags/definitions/htpr-7575-phone-chat-delete";
 import { HTPR_7773_CHAT_HEADER_NAME_FLAG } from "@/lib/flags/definitions/htpr-7773-chat-header-name";
-import { HTPR_7764_CHAT_RUNNING_FLAG } from "@/lib/flags/definitions/htpr-7764-chat-running";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -180,7 +179,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatDelete = useFlag(HTPR_7575_PHONE_CHAT_DELETE_FLAG);
   const chatHeaderNameEnabled = useFlag(HTPR_7773_CHAT_HEADER_NAME_FLAG);
-  const chatRunningEnabled = useFlag(HTPR_7764_CHAT_RUNNING_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
@@ -206,7 +204,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const sidebarTitle = sidebarChats?.target.kind === "ai"
     ? (chatHeaderNameEnabled && currentSession?.title) || "AI chat"
     : sidebarChats?.target.agent.displayName;
-  const runningIndicator = chatRunningEnabled && sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
+  const runningIndicator = sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
     : null;
   const isMbl = useContext(MobileViewContext);
@@ -356,7 +354,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             key={chat.id}
             chat={chat}
             isActive={chat.id === resolvedSessionId}
-            isRunning={chatRunningEnabled && runningSessionIds.includes(chat.id)}
+            isRunning={runningSessionIds.includes(chat.id)}
             compact={headerMenus}
             onSelect={() => {
               setIsDropdownOpen(false);

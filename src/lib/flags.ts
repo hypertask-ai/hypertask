@@ -39,6 +39,11 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9025-ai-box-outline",
+  "htpr-8716-quick-entry-focus",
+  "htpr-8042-amoled-chat-border",
+  "htpr-7764-chat-running",
+  "htpr-7763-ctrl-tab-session-switch",
   "htpr-8096-ctrl-o-ticket-titles",
   "htpr-6934-server-first-screen",
   "htpr-5913-consistent-comment-shortcuts",
@@ -93,6 +98,11 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7924-free-storage-2gb",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-9025-ai-box-outline": true,
+  "htpr-8716-quick-entry-focus": true,
+  "htpr-8042-amoled-chat-border": true,
+  "htpr-7764-chat-running": true,
+  "htpr-7763-ctrl-tab-session-switch": true,
   "htpr-8096-ctrl-o-ticket-titles": true,
   "htpr-5913-consistent-comment-shortcuts": true,
   "htpr-6091-feature-flags": true,
