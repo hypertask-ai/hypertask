@@ -145,6 +145,76 @@ test("process-wide state, loader edits and their helpers keep their own process"
   }
 });
 
+test("pure loadModule callers share lanes while cache-mutating callers stay isolated", async (t) => {
+  const sources = {};
+  const safeFiles = [];
+  const poolFiles = [];
+  for (const [index, specifier] of ["tests/helpers/loadModule.cjs", "./helpers/loadModule.cjs", "../helpers/loadModule.cjs", "./helpers/loadModule"].entries()) {
+    const file = `pure-${index}.test.cjs`;
+    sources[file] = `const { loadModule, findElement } = require('${specifier}'); findElement(loadModule('fixture.ts'), 'div');`;
+    safeFiles.push(`tests/${file}`);
+    for (const method of ["stubModule", "reloadModule"]) {
+      for (const style of ["destructured", "property"]) {
+        const file = `${method}-${style}-${index}.test.cjs`;
+        sources[file] = style === "destructured"
+          ? `const { ${method} } = require('${specifier}'); ${method}('fixture');`
+          : `const helpers = require('${specifier}'); helpers.${method}('fixture');`;
+        poolFiles.push(`tests/${file}`);
+      }
+    }
+  }
+  sources["pure-env-writer.test.cjs"] = `${sources["pure-0.test.cjs"]} process.env.FIXTURE_FLAG = 'set';`;
+  sources["pure-hazardous-helper.test.cjs"] = `${sources["pure-0.test.cjs"]} require('./helpers/env-poison.cjs');`;
+  poolFiles.push("tests/pure-env-writer.test.cjs", "tests/pure-hazardous-helper.test.cjs");
+  const mutations = {
+    "console-computed": `console[level] = () => {};`,
+    "console-delete-computed": `delete console[level];`,
+    "console-delete-property": `delete console.log;`,
+    "console-assign": `Object.assign(console, { log() {} });`,
+    "console-define": `Object.defineProperty(console, 'log', { value() {} });`,
+    "console-define-properties": `Object.defineProperties(console, { log: { value() {} } });`,
+    "console-reflect-set": `Reflect.set(console, level, () => {});`,
+    "console-reflect-define": `Reflect.defineProperty(console, level, { value() {} });`,
+    "console-reflect-delete": `Reflect.deleteProperty(console, level);`,
+    "global-define-properties": `Object.defineProperties(globalThis, { fetch: { value() {} } });`,
+    "global-reflect-set": `Reflect.set(global, 'fetch', () => {});`,
+    "process-reflect-define": `Reflect.defineProperty(process, 'cwd', { value() {} });`,
+    "date-computed": `Date[method] = () => 0;`,
+    "date-prototype-computed": `Date.prototype[method] = () => '';`,
+    "math-computed": `Math[method] = () => 0;`,
+    "json-computed": `JSON[method] = () => '';`,
+    "date-define": `Object.defineProperty(Date, 'now', { value() {} });`,
+    "math-define": `Object.defineProperty(Math, 'random', { value() {} });`,
+    "json-reflect-set": `Reflect.set(JSON, 'parse', () => ({}));`,
+    "fetch-define": `Object.defineProperty(fetch, 'fixture', { value: true });`,
+    "global-fetch": `global.fetch = () => {};`,
+    "global-this-fetch": `globalThis.fetch = () => {};`,
+  };
+  for (const [name, mutation] of Object.entries(mutations)) {
+    const file = `pure-${name}.test.cjs`;
+    sources[file] = `${sources["pure-0.test.cjs"]} ${mutation}`;
+    poolFiles.push(`tests/${file}`);
+  }
+  const directory = fixture(t, sources);
+  copyFileSync(path.join(root, "tests/helpers/loadModule.cjs"), path.join(directory, "tests/helpers/loadModule.cjs"));
+  writeFileSync(path.join(directory, "tests/helpers/env-poison.cjs"), `process.env.FIXTURE_FLAG = 'set';`);
+  const { classifySuite, hazardousHelpers, needsOwnProcess } = await import(pathToFileURL(path.join(root, "scripts/test-lanes.mjs")).href);
+  const helpers = await hazardousHelpers(directory);
+  const { safe, pool } = await classifySuite({ root: directory, files: Object.keys(sources).map(file => `tests/${file}`) });
+  assert.deepEqual(safe.sort(), safeFiles.sort());
+  assert.deepEqual(pool.sort(), poolFiles.sort());
+  for (const file of safeFiles) assert.equal(needsOwnProcess(file, sources[file.slice(6)], helpers), false, file);
+  for (const file of poolFiles) assert.equal(needsOwnProcess(file, sources[file.slice(6)], helpers), true, file);
+});
+
+test("the repository keeps at least 1120 CommonJS test files in shared lanes", async () => {
+  const { discoverTestFiles } = await import(pathToFileURL(path.join(root, "scripts/test-inventory.mjs")).href);
+  const { classifySuite } = await import(pathToFileURL(path.join(root, "scripts/test-lanes.mjs")).href);
+  const { supported } = await discoverTestFiles({ root, testsRoot: path.join(root, "tests") });
+  const { safe } = await classifySuite({ root, files: supported.filter(file => file.endsWith(".test.cjs")) });
+  assert.ok(safe.length >= 1120, `expected at least 1120 safe files, got ${safe.length}`);
+});
+
 test("a lane over the file cap runs in bounded batches without dropping a file", (t) => {
   const names = Array.from({ length: 6 }, (_, index) => `batch-${index}.test.cjs`);
   const sources = Object.fromEntries(names.map((name, index) => [name, `require('node:test')('batch file ${index}', () => {});`]));

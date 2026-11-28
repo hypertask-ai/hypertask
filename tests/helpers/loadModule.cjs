@@ -7,6 +7,7 @@ const requireRoot = createRequire(path.join(root, "package.json"));
 const plainLanguageTicketStubs = require("./plain-language-ticket-stubs.cjs");
 const blockingStubs = require("./mcp-task-list-blocking-stubs.cjs");
 const { createAiFundingStub } = require("./ai-funding-stub.cjs");
+const transpileCache = new Map();
 
 function loadModule(file, stubs = {}) {
   const cache = new Map();
@@ -20,10 +21,17 @@ function loadModule(file, stubs = {}) {
     const mod = { exports: {} };
     cache.set(filename, mod);
     const localRequire = createRequire(filename);
-    const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-      fileName: filename.endsWith(".mjs") ? filename.replace(/\.mjs$/, ".ts") : filename,
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    }).outputText;
+    const stat = fs.statSync(filename);
+    const transpileKey = `${filename}\0${stat.mtimeMs}\0${stat.size}`;
+    let source = transpileCache.get(transpileKey);
+    if (source === undefined) {
+      source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+        fileName: filename.endsWith(".mjs") ? filename.replace(/\.mjs$/, ".ts") : filename,
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
+      }).outputText;
+      if (transpileCache.size >= 2000) transpileCache.delete(transpileCache.keys().next().value);
+      transpileCache.set(transpileKey, source);
+    }
     new Function("require", "module", "exports", "__filename", "__dirname", source)(
       (specifier) => {
         const listImport = blockingStubs.resolveListImport(specifier);
