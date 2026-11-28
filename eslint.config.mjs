@@ -6,6 +6,7 @@ import { styleGuideLintConfig } from "./eslint-local-rules/style-guide.mjs";
 import { uiPatternsLintConfig } from "./eslint-local-rules/ui-patterns.mjs";
 import { noCommentsLintConfig } from "./eslint-local-rules/no-comments.mjs";
 import { aiFundingProviderClientsLintConfig } from "./eslint-local-rules/ai-funding-provider-clients.mjs";
+import { legacyStackGatesLintConfig } from "./eslint-local-rules/legacy-stack-gates.mjs";
 import { testHarnessLintConfig } from "./eslint-local-rules/test-harness.mjs";
 import { callerRefusalsLintConfig } from "./eslint-local-rules/caller-refusals.mjs";
 import { flagStubsLintConfig } from "./eslint-local-rules/flag-stubs.mjs";
@@ -52,6 +53,7 @@ export default defineConfig([
   uiPatternsLintConfig,
   noCommentsLintConfig,
   aiFundingProviderClientsLintConfig,
+  legacyStackGatesLintConfig,
   testHarnessLintConfig,
   callerRefusalsLintConfig,
   flagStubsLintConfig,
