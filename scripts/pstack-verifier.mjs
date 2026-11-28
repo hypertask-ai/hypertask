@@ -1601,6 +1601,20 @@ export async function resolveCommand(io = {}) {
   }
   const item = JSON.parse(call(["api", pullUrl(repo, number)]));
   if (!eligiblePull(item, repo, sha)) { output({ stop: "true", mark: "skip", sha }); return; }
+  if (item.head.ref && item.head.ref !== "production") {
+    try {
+      const pages = JSON.parse(call(["api", "--paginate", "--slurp", `repos/${repo}/actions/workflows/pstack-verifier.yml/runs?event=workflow_run&branch=${encodeURIComponent(item.head.ref)}&per_page=100`]));
+      const older = pages.flatMap((page) => page.workflow_runs ?? []).filter((other) =>
+        ["queued", "in_progress", "waiting", "pending", "requested"].includes(other.status) && other.event === "workflow_run" &&
+        other.head_branch === item.head.ref && other.head_repository?.full_name === item.head.repo.full_name &&
+        String(other.id) !== bound.run && (other.head_sha !== sha || Number(other.run_number) < Number(process.env.GITHUB_RUN_NUMBER)));
+      for (const other of older) {
+        if (JSON.parse(call(["api", pullUrl(repo, number)]))?.head?.sha !== sha) { output({ stop: "true", mark: "skip", sha }); return; }
+        try { call(["api", "--method", "POST", `repos/${repo}/actions/runs/${other.id}/cancel`]); }
+        catch (error) { if (!String(error).includes("HTTP 409")) throw error; }
+      }
+    } catch (error) { console.log(`::warning::Could not cancel superseded verifier runs: ${failureText(error, 160)}`); }
+  }
   let botLogin = "";
   let listed = null;
   let fileEntries = [];
@@ -2071,16 +2085,23 @@ export async function postCommand(io = {}) {
   let saved;
   try { saved = readVerdict(readFileSync(path.join(workDir(), "verdict", "verdict.json"), "utf8"), binding); }
   catch (error) {
-    if (error?.code === "ENOENT") {
+    let postOnly = false;
+    const startedAt = io.startedAt ?? process.env.RUN_STARTED_AT;
+    if (error?.code === "ENOENT" && Number(binding.attempt) > 1 && process.env.JUDGE_RESULT === "success" && Number.isFinite(Date.parse(startedAt))) {
+      try {
+        const pages = JSON.parse(call(["api", `repos/${repo}/actions/runs/${binding.run}/attempts/${binding.attempt}/jobs?per_page=100`, "--paginate", "--slurp"]));
+        const judge = pages.flatMap((page) => page.jobs ?? []).find((job) => job.name === "judge");
+        postOnly = judge?.conclusion === "success" && Number.isFinite(Date.parse(judge.completed_at)) && Date.parse(judge.completed_at) < Date.parse(startedAt);
+      } catch { postOnly = false; }
+    }
+    if (postOnly) {
       for (let attempt = Number(binding.attempt) - 1; attempt >= 1; attempt--) {
-        const dir = path.join(workDir(), "verdict", `attempt-${attempt}`);
-        const source = { ...binding, attempt: String(attempt) };
+        const dir = path.join(workDir(), "verdict", `attempt-${attempt}`), source = { ...binding, attempt: String(attempt) };
         try {
           call(["run", "download", binding.run, "--repo", repo, "--name", `pstack-verdict-${binding.run}-${attempt}`, "--dir", dir]);
           const text = readFileSync(path.join(dir, "verdict.json"), "utf8");
           if (!sameBinding(JSON.parse(text), source)) continue;
-          saved = readVerdict(text, source);
-          break;
+          saved = readVerdict(text, source); break;
         } catch { continue; }
       }
     }

@@ -5,14 +5,14 @@ on:
     types: [completed]
 permissions: {}
 concurrency:
-  group: pstack-verifier-${{ github.event.workflow_run.head_branch != 'production' && github.event.workflow_run.head_branch || github.event.workflow_run.head_sha }}
+  group: pstack-verifier-${{ github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 jobs:
   resolve:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: { contents: read, pull-requests: read, actions: read }
+    permissions: { contents: read, pull-requests: read, actions: write }
     outputs:
       stop: ${{ steps.resolve.outputs.stop }}
       mark: ${{ steps.resolve.outputs.mark }}
@@ -82,9 +82,7 @@ jobs:
       - name: Restore node_modules cache
         id: restore-node-modules
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}
+        with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
       - if: steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
@@ -147,9 +145,7 @@ jobs:
         id: restore-node-modules
         if: steps.base-plan.outputs.needed == 'true'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
-        with:
-          path: node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}
+        with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
       - if: steps.base-plan.outputs.needed == 'true' && steps.restore-node-modules.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
       - if: steps.base-plan.outputs.needed == 'true'
@@ -203,7 +199,7 @@ jobs:
       - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
         continue-on-error: true
         with: { name: "pstack-verdict-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/verdict" }
-      - env: { GH_TOKEN: "${{ github.token }}", HYPERTASK_RUNNERS_KEY: "${{ secrets.HYPERTASK_RUNNERS_KEY }}", HEAD_SHA: "${{ needs.resolve.outputs.sha }}", PR: "${{ needs.resolve.outputs.pr }}" }
+      - env: { GH_TOKEN: "${{ github.token }}", HYPERTASK_RUNNERS_KEY: "${{ secrets.HYPERTASK_RUNNERS_KEY }}", HEAD_SHA: "${{ needs.resolve.outputs.sha }}", PR: "${{ needs.resolve.outputs.pr }}", JUDGE_RESULT: "${{ needs.judge.result }}" }
         run: started="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" --jq .run_started_at || true)"; RUN_STARTED_AT="$started" node scripts/pstack-verifier.mjs post
   cancel:
     needs: [resolve, post]
