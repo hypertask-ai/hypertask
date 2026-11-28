@@ -1,7 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const localRequire = require("node:module").createRequire(__filename);
 
 const root = path.resolve(__dirname, "..");
 const actor = {
@@ -41,7 +40,7 @@ function loadTs(relativePath, mocks = {}) {
       if (Object.hasOwn(defaults, request)) return defaults[request];
       if (request.startsWith("@/")) return load(path.join(root, "src", `${request.slice(2)}.ts`));
       if (request.startsWith(".")) return load(path.resolve(path.dirname(filename), `${request}.ts`));
-      return localRequire(request);
+      return require(request);
     });
     return mod.exports;
   }

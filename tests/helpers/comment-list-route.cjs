@@ -1,6 +1,5 @@
 const path = require("node:path");
 const Module = require("node:module");
-const localRequire = Module.createRequire(__filename);
 
 const root = path.resolve(__dirname, "../..");
 const routePath = path.join(root, "src/lib/mcp/operations/comments/operation.ts");
@@ -114,7 +113,7 @@ function loadRoute(comments) {
   })
   loaded.require = (request) => request === "@/lib/mcp/routeWrapper"
       ? require("./mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? localRequire(request);
+      : stubs[request] ?? require(request);
   stubs["@/lib/mcp/comments/visibleReactionAgents"] =
     require("./visible-reaction-agents.cjs").loadVisibleReactionAgentsModule(loaded.require);
   loaded._compile(javascript, routePath);

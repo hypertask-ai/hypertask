@@ -239,6 +239,18 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
   put("tests/localShadow.test.cjs", helperReq + '{ const loadTsModule = (p) => p; loadTsModule(process.env.TARGET); }\nloadTsModule("src/lib/shimTarget.ts");\n');
   put("tests/jiti-dynamic-helper.cjs", jitiImport + 'const jiti = createJiti(__filename); jiti(process.env.TARGET);\nexports.load = (p) => p;\n');
   put("tests/jitiDynamicHelper.test.cjs", 'require("./jiti-dynamic-helper.cjs").load("../src/lib/leaf.ts");\n');
+  put("tests/helpers/create-view-context.cjs", fs.readFileSync(path.join(root, "tests/helpers/create-view-context.cjs"), "utf8"));
+  put("tests/createViewDynamic.test.cjs", 'require("./helpers/create-view-context.cjs").load(process.env.TARGET, {});\n');
+  for (const [name, factory] of [
+    ["createRequireInline", 'require("node:module").createRequire'],
+    ["createRequireMember", "Module.createRequire"],
+    ["createRequireNamed", "createRequire"],
+  ]) {
+    put(`tests/helpers/${name}.cjs`, `const localRequire = ${factory}(__filename);\nexports.load = (specifier) => localRequire(specifier);\n`);
+    put(`tests/${name}Dynamic.test.cjs`, `require("./helpers/${name}.cjs").load(process.env.TARGET);\n`);
+    put(`tests/${name}Guard.test.cjs`, `const localRequire = ${factory}(__filename);\n` + guarded(exclusions).replace("return require(id)", "return localRequire(id)"));
+    put(`tests/${name}Resolve.test.cjs`, `const requireRoot = ${factory}(__filename);\nexports.resolve = (specifier) => requireRoot.resolve(specifier);\n`);
+  }
   put("tests/test-inventory.test.cjs", "// guard\n");
   put("tests/demo-smoke.test.cjs", "// guard\n");
   put("tests/file-size-limit.test.cjs", "// guard\n");
@@ -257,6 +269,7 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
       for (const suffix of ["Dynamic", "Destructured", "Reference", "Passed", "Missing"]) unknown.push(`${name}${suffix}`);
     }
     unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap", "jitiComputedDynamic", "jitiMemberComputedDynamic");
+    unknown.push("createViewDynamic", "createRequireInlineDynamic", "createRequireMemberDynamic", "createRequireNamedDynamic");
     for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
     const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
       `import { reaches } from "./.github/scripts/select-tests.mjs";
@@ -269,6 +282,11 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
       assert.ok(pick("src/lib/dir/index.generated.ts").includes(`tests/${name}.test.cjs`), `${name} selects generated directory entries`);
       const added = pick("src/lib/dir/new-flag.ts");
       assert.ok(added[0] === "ALL" || added.includes(`tests/${name}.test.cjs`), `${name} selects new directory entries`);
+    }
+    for (const name of ["createRequireInline", "createRequireMember", "createRequireNamed"]) {
+      for (const suffix of ["Guard", "Resolve"]) {
+        assert.ok(!unrelated.includes(`tests/${name}${suffix}.test.cjs`), `${name}${suffix} does not load unknown files`);
+      }
     }
     assert.ok(!unrelated.includes("tests/bareGuard.test.cjs"), "a complete bare-package guard is traceable");
     assert.ok(!unrelated.includes("tests/localShadow.test.cjs"), "a harmless local shadow is not a loader");

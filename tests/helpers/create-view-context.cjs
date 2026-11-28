@@ -2,7 +2,6 @@ const { withStubs } = require("./stub-map.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const localRequire = require("node:module").createRequire(__filename);
 
 const root = path.resolve(__dirname, "../..");
 
@@ -13,7 +12,7 @@ function load(file, mocks) {
   }).outputText;
   const loaded = { exports: {} };
   new Function("require", "module", "exports", compiled)(
-    specifier => specifier in mocks ? { __esModule: true, ...mocks[specifier] } : localRequire(specifier),
+    specifier => specifier in mocks ? { __esModule: true, ...mocks[specifier] } : require(specifier),
     loaded, loaded.exports,
   );
   return loaded.exports;

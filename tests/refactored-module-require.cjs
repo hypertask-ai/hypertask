@@ -1,13 +1,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const localRequire = require("node:module").createRequire(__filename);
 
 function createRefactoredModuleRequire(directory, mocks) {
   const cache = new Map();
   function load(specifier, parentDirectory) {
     if (specifier in mocks) return mocks[specifier];
-    if (!specifier.startsWith(".")) return localRequire(specifier);
+    if (!specifier.startsWith(".")) return require(specifier);
     const base = path.resolve(parentDirectory, specifier);
     const file = [base, `${base}.ts`, `${base}.tsx`].find((candidate) =>
       fs.existsSync(candidate) && fs.statSync(candidate).isFile()

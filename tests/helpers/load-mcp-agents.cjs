@@ -1,7 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const Module = require("node:module");
-const localRequire = Module.createRequire(__filename);
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..", "..");
@@ -25,7 +24,7 @@ function loadReal(relativePath) {
   loaded.require = (request) => {
     if (request === "@/lib/prisma") return { __esModule: true, default: {} };
     if (request === "@/lib/agents/visibility") return loadReal("src/lib/agents/visibility.ts");
-    return localRequire(request);
+    return require(request);
   };
   loaded._compile(javascript, filePath);
   return loaded.exports;

@@ -1,7 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
-const localRequire = require("node:module").createRequire(__filename);
 
 const root = path.resolve(__dirname, "..", "..");
 
@@ -15,7 +14,7 @@ function loadSharedRoute(getSessionUser = async () => null) {
   new Function("module", "exports", "require", javascript)(
     mod,
     mod.exports,
-    (request) => stubs[request] ?? localRequire(request),
+    (request) => stubs[request] ?? require(request),
   );
   return mod.exports;
 }

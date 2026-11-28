@@ -151,9 +151,14 @@ function classifyDynamic(text, allowLoaders) {
   let dynamic = false;
   const fns = functionRanges(text);
   const masked = maskNonCode(text);
-  const jitiBindings = new Set();
-  for (const call of masked.matchAll(/\bcreateJiti\s*\(/g)) {
-    const binding = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(masked.slice(0, call.index));
+  const loaderBindings = new Set();
+  for (const call of masked.matchAll(/\b(createJiti|createRequire)\s*\(/g)) {
+    const binding = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:[\w$.]+|require\s*\([^()]*\))\s*\.\s*)?$/.exec(masked.slice(0, call.index));
+    if (call[1] === "createRequire") {
+      if (binding) loaderBindings.add(binding[1]);
+      else dynamic = true;
+      continue;
+    }
     const close = matchClose(masked, call.index + call[0].length - 1);
     const chained = close === -1 ? null : /^\s*\(/.exec(masked.slice(close + 1));
     if (allowLoaders && chained) {
@@ -168,11 +173,11 @@ function classifyDynamic(text, allowLoaders) {
     } else if (!allowLoaders || !binding || close === -1) dynamic = true;
     else {
       loaders.add(binding[1]);
-      jitiBindings.add(binding[1]);
+      loaderBindings.add(binding[1]);
     }
   }
-  const calls = jitiBindings.size === 0 ? DYNAMIC_G : new RegExp(
-    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...jitiBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
+  const calls = loaderBindings.size === 0 ? DYNAMIC_G : new RegExp(
+    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...loaderBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
     "g",
   );
   calls.lastIndex = 0;
@@ -521,7 +526,7 @@ function analyze(file) {
   // Any non-literal require/import makes the file unresolvable, whatever else
   // it resolves.
   const masked = maskNonCode(text);
-  if (DYNAMIC_RE.test(text) || /\bcreateJiti\s*\(/.test(masked)) {
+  if (DYNAMIC_RE.test(text) || /\b(?:createJiti|createRequire)\s*\(/.test(masked)) {
     const { dynamic, loaders } = classifyDynamic(text, file.startsWith("tests/"));
     result.dynamic = dynamic;
     result.loaders = loaders;

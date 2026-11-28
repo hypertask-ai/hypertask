@@ -1,7 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
-const localRequire = require('node:module').createRequire(__filename)
 const root = path.resolve(__dirname, '..')
 const snapshots = require('./fixtures/mcp-6927/catalog-baseline.json')
 
@@ -17,17 +16,17 @@ function loader(overrides = {}, before = false) {
     const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, resolveJsonModule: true } }).outputText
     const loaded = { exports: {} }
     cache.set(filename, loaded)
-    new Function('module', 'exports', 'require', javascript)(loaded, loaded.exports, (name) => {
-      if (name in overrides) return overrides[name]
-      if (name.startsWith('.') || name.startsWith('@/')) {
-        const resolved = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) : path.resolve(path.dirname(filename), name)
-        if (fs.existsSync(`${resolved}.ts`)) return load(`${resolved}.ts`)
-        if (fs.existsSync(path.join(resolved, 'index.ts'))) return load(path.join(resolved, 'index.ts'))
-        if (resolved.endsWith('.json') && fs.existsSync(resolved)) return JSON.parse(fs.readFileSync(resolved, 'utf8'))
-        if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return load(resolved)
-      }
-      return localRequire(name)
-    })
+    new Function('require', 'module', 'exports', javascript)((name) => {
+      if (name in overrides) return overrides[name];
+      if (!name.startsWith('.') && !name.startsWith('@/') && !name.startsWith('src/') && !name.startsWith('scripts/') && !path.isAbsolute(name)) return require(name)
+      const resolved = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) :
+        name.startsWith('src/') || name.startsWith('scripts/') ? path.join(root, name) : path.resolve(path.dirname(filename), name)
+      if (fs.existsSync(`${resolved}.ts`)) return load(`${resolved}.ts`)
+      if (fs.existsSync(path.join(resolved, 'index.ts'))) return load(path.join(resolved, 'index.ts'))
+      if (resolved.endsWith('.json') && fs.existsSync(resolved)) return JSON.parse(fs.readFileSync(resolved, 'utf8'))
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return load(resolved)
+      throw new Error(`Missing module: ${name} from ${filename}`)
+    }, loaded, loaded.exports)
     return loaded.exports
   }
   return load
