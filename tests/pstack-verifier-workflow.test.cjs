@@ -46,6 +46,114 @@ function tokenGaps(jobs) {
   return gaps;
 }
 
+test("superseded branch runs cancel without coalescing production pushes", () => {
+  assert.equal(trusted.concurrency["cancel-in-progress"], true);
+  const group = (branch, sha) => trusted.concurrency.group.replace(/\$\{\{ (.*?) \}\}/g, (_, expr) => Function(`return (${expr
+    .replaceAll("github.event.workflow_run.head_branch", JSON.stringify(branch))
+    .replaceAll("github.event.workflow_run.head_sha", JSON.stringify(sha))});`)());
+  assert.equal(group("feature", "old"), group("feature", "new"));
+  assert.notEqual(group("feature", "sha"), group("other", "sha"));
+  assert.notEqual(group("production", "old"), group("production", "new"));
+  assert.equal(group("production", "sha"), "pstack-verifier-sha");
+  assert.equal(group("", "sha"), "pstack-verifier-sha");
+});
+
+test("drive and base judge restore only trusted dependencies and still prepare browsers and Prisma", () => {
+  const ciSteps = read(".github/workflows/ci-tests.yml").jobs["ci-prepare"].steps;
+  const ciVersion = ciSteps.find((step) => step.id === "dependency-cache-version");
+  const ciCache = ciSteps.find((step) => step.id === "restore-node-modules");
+  assert.equal(strings(trusted).some((value) => /^actions\/cache(?:@|\/save@)/.test(value)), false);
+  for (const name of ["drive", "judge"]) {
+    const steps = trusted.jobs[name].steps;
+    const version = steps.find((step) => step.id === "dependency-cache-version");
+    const cache = steps.find((step) => step.id === "restore-node-modules");
+    const install = steps.find((step) => step.run === "npm ci --no-audit --no-fund");
+    const browser = steps.find((step) => step.run === "npx playwright install --with-deps chromium");
+    const prisma = steps.find((step) => step.run === "npx prisma generate");
+    assert.equal(version.name, "Resolve dependency cache version");
+    assert.equal(version.run, ciVersion.run);
+    assert.equal(cache.uses, "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830");
+    assert.deepEqual(cache.with, ciCache.with);
+    assert.equal(steps.indexOf(version) < steps.indexOf(cache) && steps.indexOf(cache) < steps.indexOf(install), true);
+    assert.equal(steps.indexOf(install) < steps.indexOf(browser) && steps.indexOf(browser) < steps.indexOf(prisma), true);
+    const checkouts = steps.filter((step) => String(step.uses ?? "").startsWith("actions/checkout@"));
+    assert.deepEqual(checkouts.filter((step) => !step.with.path).map((step) => step.with.ref), ["${{ github.sha }}"]);
+    assert.equal(checkouts.every((step) => step.with["persist-credentials"] === false), true);
+    for (const needed of [false, true]) for (const hit of [false, true]) {
+      const enabled = (step) => !step.if || Function(`return (${step.if
+        .replaceAll("steps.base-plan.outputs.needed", JSON.stringify(String(needed)))
+        .replaceAll("steps.restore-node-modules.outputs.cache-hit", JSON.stringify(String(hit)))});`)();
+      const active = name === "drive" || needed;
+      for (const step of [version, cache, browser, prisma]) assert.equal(enabled(step), active);
+      assert.equal(enabled(install), active && !hit);
+    }
+  }
+});
+
+for (const scenario of [
+  { name: "current verdict", current: {}, downloads: [], source: 4 },
+  { name: "latest prior verdict", artifacts: { 3: {} }, downloads: [3], source: 3 },
+  { name: "missing or expired recent verdict", artifacts: { 2: {} }, downloads: [3, 2], source: 2 },
+  { name: "wrong SHA", artifacts: { 3: { sha: "f".repeat(40) }, 2: {} }, downloads: [3, 2], source: 2 },
+  { name: "wrong run", artifacts: { 3: { run: "99" }, 2: {} }, downloads: [3, 2], source: 2 },
+  { name: "wrong attempt", artifacts: { 3: { attempt: "1" }, 2: {} }, downloads: [3, 2], source: 2 },
+  { name: "no matching SHA", artifacts: { 3: { sha: "f".repeat(40) } }, downloads: [3, 2, 1] },
+  { name: "no artifacts", downloads: [3, 2, 1] },
+  { name: "invalid current verdict", current: { sha: "f".repeat(40) }, downloads: [], state: "failure" },
+]) test(`post rerun handles ${scenario.name} with the HEAD_SHA binding`, async (t) => {
+  const { postCommand } = await import("../scripts/pstack-verifier.mjs");
+  const { buildMarker } = require("../scripts/lib/pstack-compare.cjs");
+  const work = mkdtempSync(join(tmpdir(), "pstack-post-rerun-"));
+  const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: "a".repeat(40), GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "4", PR: "5", WORK: work };
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]);
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value);
+    rmSync(work, { recursive: true, force: true });
+  });
+  const verdict = (attempt, overrides) => ({ verdict: "PASS", notes: "", sha: env.HEAD_SHA, run: "42", attempt: String(attempt), baseSha: "b".repeat(40), tree: "c".repeat(40), ...overrides });
+  if (scenario.current) {
+    mkdirSync(join(work, "verdict"));
+    writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify(verdict(4, scenario.current)));
+  }
+  const postSteps = trusted.jobs.post.steps;
+  const download = postSteps.find((step) => step.with?.name?.startsWith("pstack-verdict-"));
+  const post = postSteps.find((step) => String(step.run ?? "").includes("pstack-verifier.mjs post"));
+  assert.equal(download["continue-on-error"], true);
+  assert.equal(post.env.HEAD_SHA, "${{ needs.resolve.outputs.sha }}");
+  assert.equal(post.env.GH_TOKEN, "${{ github.token }}");
+  assert.equal(trusted.jobs.post.permissions.actions, "read");
+  const downloads = [], posts = [];
+  await postCommand({
+    gh: (args) => {
+      if (args[0] === "run") {
+        const attempt = Number(args[args.indexOf("--name") + 1].split("-").at(-1));
+        downloads.push(attempt);
+        assert.deepEqual(args.slice(0, 5), ["run", "download", "42", "--repo", "acme/app"]);
+        assert.equal(args[args.indexOf("--name") + 1], `pstack-verdict-42-${attempt}`);
+        if (!scenario.artifacts?.[attempt]) throw new Error("Artifact not found");
+        const dir = args[args.indexOf("--dir") + 1];
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "verdict.json"), JSON.stringify(verdict(attempt, scenario.artifacts[attempt])));
+        return "";
+      }
+      if (args[1] === "repos/acme/app/pulls/5") return JSON.stringify({ state: "open", draft: false, base: { ref: "production", sha: "b".repeat(40) }, head: { sha: env.HEAD_SHA, repo: { full_name: "acme/app" } } });
+      if (args[1] === `repos/acme/app/commits/${env.HEAD_SHA}/statuses`) return JSON.stringify([{ context: "pstack-verifier", creator: { login: "hypertask-runners[bot]" }, target_url: "https://github.com/acme/app/actions/runs/42/attempts/4" }]);
+      throw new Error(`unexpected gh call: ${args}`);
+    },
+    token: "app-token",
+    fetch: async (url, options) => { posts.push({ url: String(url), body: JSON.parse(options.body) }); return { ok: true }; },
+  });
+  assert.deepEqual(downloads, scenario.downloads);
+  assert.equal(posts[0].body.state, scenario.state ?? (scenario.source ? "success" : "error"));
+  assert.equal(posts[0].body.target_url, "https://github.com/acme/app/actions/runs/42/attempts/4");
+  const comments = posts.filter((item) => item.url.includes("/comments"));
+  if (scenario.source) {
+    assert.equal(comments.length, 1);
+    assert.ok(comments[0].body.body.includes(buildMarker({ run: "42", attempt: String(scenario.source), head: env.HEAD_SHA, tree: "c".repeat(40), base: "b".repeat(40) })));
+  } else if (!scenario.state) assert.equal(comments.length, 0);
+});
+
 test("drive generates the database client before the drive script runs", () => {
   const steps = trusted.jobs.drive.steps;
   const generateAt = steps.findIndex((step) => runParts(step).some((part) => part.split(" ").includes("prisma") && part.split(" ").includes("generate")));

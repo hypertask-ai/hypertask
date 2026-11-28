@@ -2071,7 +2071,20 @@ export async function postCommand(io = {}) {
   let saved;
   try { saved = readVerdict(readFileSync(path.join(workDir(), "verdict", "verdict.json"), "utf8"), binding); }
   catch (error) {
-    saved = error?.code === "ENOENT"
+    if (error?.code === "ENOENT") {
+      for (let attempt = Number(binding.attempt) - 1; attempt >= 1; attempt--) {
+        const dir = path.join(workDir(), "verdict", `attempt-${attempt}`);
+        const source = { ...binding, attempt: String(attempt) };
+        try {
+          call(["run", "download", binding.run, "--repo", repo, "--name", `pstack-verdict-${binding.run}-${attempt}`, "--dir", dir]);
+          const text = readFileSync(path.join(dir, "verdict.json"), "utf8");
+          if (!sameBinding(JSON.parse(text), source)) continue;
+          saved = readVerdict(text, source);
+          break;
+        } catch { continue; }
+      }
+    }
+    saved ??= error?.code === "ENOENT"
       ? { verdict: "UNEVALUATED", notes: "the judge lane did not produce a verdict", authorFamily: "", verifierModel: "" }
       : { verdict: "FAIL", notes: "schema/binding mismatch", authorFamily: "", verifierModel: "" };
   }
@@ -2097,7 +2110,7 @@ export async function postCommand(io = {}) {
   if (saved.verdict === "PENDING" || saved.verdict === "UNEVALUATED") return;
   const minutes = runMinutes(io.startedAt ?? process.env.RUN_STARTED_AT, io.now);
   const notes = redact(saved.notes, secretValues());
-  const marker = saved.tree && saved.baseSha ? compareLib.buildMarker({ run: binding.run, attempt: binding.attempt, head: binding.sha, tree: saved.tree, base: saved.baseSha }) : "";
+  const marker = saved.tree && saved.baseSha ? compareLib.buildMarker({ run: binding.run, attempt: saved.attempt, head: binding.sha, tree: saved.tree, base: saved.baseSha }) : "";
   await postComment(repo, pr, marker ? `${verdictComment(saved.verdict, notes, minutes)}\n\n${marker}` : verdictComment(saved.verdict, notes, minutes), io.fetch);
 }
 export async function markCommand(io = {}) {
