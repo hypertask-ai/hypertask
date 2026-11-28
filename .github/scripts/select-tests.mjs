@@ -132,7 +132,7 @@ function functionRanges(text) {
     if (end === -1) continue;
     if (!name) {
       const before = text.slice(Math.max(0, m.index - 80), m.index);
-      const decl = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?$/.exec(before);
+      const decl = /(?:\b(?:const|let|var)\s+|\bexports\.)([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?$/.exec(before);
       if (decl) name = decl[1];
     }
     const ids = params
@@ -151,10 +151,20 @@ function classifyDynamic(text, allowLoaders) {
   let dynamic = false;
   const fns = functionRanges(text);
   const masked = maskNonCode(text);
-  DYNAMIC_G.lastIndex = 0;
+  for (const call of masked.matchAll(/\bcreateJiti\s*\(/g)) {
+    const binding = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*$/.exec(masked.slice(0, call.index));
+    const close = matchClose(masked, call.index + call[0].length - 1);
+    if (!allowLoaders || !binding || close === -1 || /^\s*\(/.test(masked.slice(close + 1))) dynamic = true;
+    else loaders.add(binding[1]);
+  }
+  const calls = loaders.size === 0 ? DYNAMIC_G : new RegExp(
+    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...loaders].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
+    "g",
+  );
+  calls.lastIndex = 0;
   let m;
-  while ((m = DYNAMIC_G.exec(text))) {
-    const arg = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(text.slice(DYNAMIC_G.lastIndex));
+  while ((m = calls.exec(text))) {
+    const arg = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(text.slice(calls.lastIndex));
     const around = fns.filter((f) => f.start <= m.index && m.index <= f.end);
     const guard = /\bif\s*\(([^;{}]*)\)\s*return\s*$/.exec(text.slice(0, m.index));
     if (
@@ -265,8 +275,8 @@ function loaderLiterals(file, text, name, loaders) {
   const masked = maskNonCode(text);
   const ranges = rangesOf(file, text);
   const localScopes = [];
-  if (!analyze(file).loaders.has(name)) {
-    const declarations = new RegExp(`\\bfunction\\s+${name}\\s*\\(|\\b(?:const|let|var)\\s+${name}\\s*=\\s*(?:createJiti\\b|(?:\\([^()]*\\)|[\\w$]+)\\s*=>)`, "g");
+  if (!analyze(file).dynamic && !analyze(file).loaders.has(name)) {
+    const declarations = new RegExp(`\\bfunction\\s+${name}\\s*\\(|\\b(?:const|let|var)\\s+${name}\\s*=\\s*(?:\\([^()]*\\)|[\\w$]+)\\s*=>`, "g");
     for (const decl of masked.matchAll(declarations)) {
       const blocks = [];
       for (let i = 0; i < decl.index; i++) {
@@ -274,7 +284,8 @@ function loaderLiterals(file, text, name, loaders) {
         else if (masked[i] === "}") blocks.pop();
       }
       const start = blocks.at(-1) ?? 0;
-      localScopes.push({ start, end: blocks.length ? matchClose(masked, start) : text.length });
+      const end = blocks.length ? matchClose(masked, start) : text.length;
+      if (!/\bcreateJiti\b/.test(masked.slice(start, end))) localScopes.push({ start, end });
     }
   }
   const re = new RegExp(`(?<![\\w$])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`, "g");
@@ -286,15 +297,10 @@ function loaderLiterals(file, text, name, loaders) {
     const before = masked.slice(0, at).trimEnd();
     const next = masked.slice(at + name.length);
     if (!/\.$/.test(before) && localScopes.some((f) => f.start <= at && at <= f.end)) continue;
-    const direct = /\brequire\(\s*["']([^"']+)["']\s*\)\s*\.$/.exec(text.slice(0, at).trimEnd());
-    if (direct && direct[1].startsWith(".")) {
-      const target = clean(path.posix.join(path.posix.dirname(file), direct[1]));
-      const helper = analyze(target);
-      if (!helper.dynamic && !helper.loaders.has(name) && new RegExp(`\\bconst\\s+${name}\\s*=\\s*createJiti\\(`).test(maskNonCode(helper.text))) continue;
-    }
     // The loader's own definition.
     if (/\bfunction\s*\*?$/.test(before) || /\b(?:const|let|var)$/.test(before)) continue;
     if (/\bexports\s*\.$/.test(before) && /^\s*=(?!=)/.test(next)) continue;
+    if (new RegExp(`\\bexports\\s*\\.\\s*${name}\\s*=\\s*$`).test(before) && /^\s*(?:;|$)/.test(next)) continue;
     if (/\bimport$/.test(before) && /^\s+from\b/.test(next)) continue;
     const call = /^\s*\(/.exec(next);
     if (!call) {
@@ -484,7 +490,7 @@ function analyze(file) {
   for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
   // Any non-literal require/import makes the file unresolvable, whatever else
   // it resolves.
-  if (DYNAMIC_RE.test(text)) {
+  if (DYNAMIC_RE.test(text) || /\bcreateJiti\s*\(/.test(maskNonCode(text))) {
     const { dynamic, loaders } = classifyDynamic(text, file.startsWith("tests/"));
     result.dynamic = dynamic;
     result.loaders = loaders;

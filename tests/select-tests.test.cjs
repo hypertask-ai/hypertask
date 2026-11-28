@@ -195,6 +195,31 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   put("tests/destructuredFirst.test.cjs", 'function load({}, id) { return require(id); }\nload("src/lib/mid.ts");\n');
   put("scripts/dynamic.cjs", 'module.exports = (file) => require(file);\n');
   put("tests/scriptDynamic.test.cjs", 'require("../scripts/dynamic.cjs");\n');
+  const jitiImport = 'const { createJiti } = require("jiti");\n';
+  put("tests/jiti-helper.cjs", jitiImport + 'const jiti = createJiti(__filename);\nexports.load = (p) => jiti(p);\n');
+  put("tests/helpers/jiti-bound.cjs", jitiImport + 'const load = createJiti(__filename);\nexports.load = load;\n');
+  put("tests/helpers/jiti-target.ts", "export const target = 1;\n");
+  for (const [name, helper] of [["jitiWrapped", "./jiti-helper.cjs"], ["jitiBound", "./helpers/jiti-bound.cjs"]]) {
+    const direct = `require(${JSON.stringify(helper)}).load`;
+    put(`tests/${name}Dynamic.test.cjs`, `${direct}(process.env.TARGET);\n`);
+    put(`tests/${name}Destructured.test.cjs`, `const { load } = require(${JSON.stringify(helper)});\nload(process.env.TARGET);\n`);
+    put(`tests/${name}Reference.test.cjs`, `const f = ${direct};\n`);
+    put(`tests/${name}Passed.test.cjs`, `fn(${direct});\n`);
+    put(`tests/${name}Literal.test.cjs`, `${direct}("../src/lib/leaf.ts");\n`);
+    put(`tests/${name}Joined.test.cjs`, `${direct}(path.join("..", "src", "lib", "leaf.ts"));\n`);
+    put(`tests/${name}Missing.test.cjs`, `${direct}("../src/lib/missing.ts");\n`);
+  }
+  put("tests/jitiHelperRelative.test.cjs", 'require("./helpers/jiti-bound.cjs").load("./jiti-target.ts");\n');
+  put("tests/jitiLocalLiteral.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti("../src/lib/leaf.ts");\n');
+  put("tests/jitiLocalDynamic.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti(process.env.TARGET);\n');
+  put("tests/jitiChained.test.cjs", jitiImport + 'createJiti(__filename)(process.env.TARGET);\n');
+  put("tests/jitiAssignedChained.test.cjs", jitiImport + 'const result = createJiti(__filename)(process.env.TARGET);\n');
+  put("tests/jitiShadowBinding.test.cjs", helperReq + jitiImport + '{ const loadTsModule = createJiti(__filename); loadTsModule(process.env.TARGET); }\n');
+  put("tests/jitiShadowArrow.test.cjs", helperReq + jitiImport + '{ const jiti = createJiti(__filename); const loadTsModule = (p) => jiti(p); loadTsModule(process.env.TARGET); }\n');
+  put("tests/jitiShadowFunction.test.cjs", helperReq + jitiImport + '{ function loadTsModule(p) { return createJiti(__filename)(p); } loadTsModule(process.env.TARGET); }\n');
+  put("tests/localShadow.test.cjs", helperReq + '{ const loadTsModule = (p) => p; loadTsModule(process.env.TARGET); }\nloadTsModule("src/lib/shimTarget.ts");\n');
+  put("tests/jiti-dynamic-helper.cjs", jitiImport + 'const jiti = createJiti(__filename); jiti(process.env.TARGET);\nexports.load = (p) => p;\n');
+  put("tests/jitiDynamicHelper.test.cjs", 'require("./jiti-dynamic-helper.cjs").load("../src/lib/leaf.ts");\n');
   put("tests/test-inventory.test.cjs", "// guard\n");
   put("tests/demo-smoke.test.cjs", "// guard\n");
   put("tests/file-size-limit.test.cjs", "// guard\n");
@@ -204,11 +229,15 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   try {
     const leaf = pick("src/lib/leaf.ts");
     const unrelated = pick("src/lib/other.ts");
-    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader"]) {
+    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader", "jitiWrappedLiteral", "jitiBoundLiteral", "jitiWrappedJoined", "jitiBoundJoined", "jitiLocalLiteral"]) {
       assert.ok(leaf.includes(`tests/${name}.test.cjs`), `${name} follows the loaded file's transitive alias`);
       assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is not unconditional`);
     }
     const unknown = ["arrowDynamic", "arrowMissing", "unknownPath", "forwardingDynamic", "noEnclosingLoader", "assignedAlias", "blockShadow", "destructuredFirst", "scriptDynamic"];
+    for (const name of ["jitiWrapped", "jitiBound"]) {
+      for (const suffix of ["Dynamic", "Destructured", "Reference", "Passed", "Missing"]) unknown.push(`${name}${suffix}`);
+    }
+    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper");
     for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
     const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
       `import { reaches } from "./.github/scripts/select-tests.mjs";
@@ -217,6 +246,9 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
     ], { cwd: dir, encoding: "utf8" }));
     assert.deepEqual(widened, unknown.map(() => true), "unvalidated paths must remain untraceable");
     assert.ok(!unrelated.includes("tests/bareGuard.test.cjs"), "a complete bare-package guard is traceable");
+    assert.ok(!unrelated.includes("tests/localShadow.test.cjs"), "a harmless local shadow is not a loader");
+    assert.ok(!unrelated.includes("tests/jitiHelperRelative.test.cjs"), "a helper-relative jiti literal is not unconditional");
+    assert.ok(pick("tests/helpers/jiti-target.ts").includes("tests/jitiHelperRelative.test.cjs"), "a direct call traces the helper's directory");
     assert.ok(leaf.includes("tests/alias.test.cjs"), "alias + relative hop");
     assert.ok(leaf.includes("tests/viahelper.test.cjs"), "through a test helper");
     assert.ok(leaf.includes("tests/dynamic.test.cjs"), "unresolvable require widens");
