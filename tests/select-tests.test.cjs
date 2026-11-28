@@ -162,6 +162,39 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
     "tests/shimSecond.test.cjs",
     'function load(file, name) { return require(name); }\nload("src/lib/shimTarget.ts");\n',
   );
+  const arrowShim = `const load = (relPath) => {
+    const code = ts.transpileModule(fs.readFileSync(relPath, "utf8"), {}).outputText;
+    new Function("require", "module", "exports", code)((id) => stubs[id] ?? require(id), mod, mod.exports);
+  };\n`;
+  put("tests/arrowShim.test.cjs", arrowShim + 'load("src/lib/mid.ts");\n');
+  put("tests/arrowDynamic.test.cjs", arrowShim + 'load(unknownPath);\n');
+  put("tests/arrowMissing.test.cjs", arrowShim + 'load("src/lib/missing.ts");\n');
+  put("tests/unknownPath.test.cjs", arrowShim.replace("require(id)", "require(unknownPath)") + 'load("src/lib/mid.ts");\n');
+  put("tests/defaultParam.test.cjs", arrowShim.replace("const load = (relPath) =>", "function load(relPath, source = read(relPath))") + 'load("src/lib/mid.ts");\n');
+  const exclusions = [".", "/", "@/", "src/", "scripts/"];
+  const guarded = (prefixes) => `new Function("require", code)((id) => {
+    if (${prefixes.map((p) => `!id.startsWith(${JSON.stringify(p)})`).join(" && ")}) return require(id);
+    throw new Error("not a package");
+  });\n`;
+  put("tests/bareGuard.test.cjs", guarded(exclusions));
+  for (let i = 0; i < exclusions.length; i++) {
+    put(`tests/incompleteGuard${i}.test.cjs`, guarded(exclusions.filter((_, j) => i !== j)));
+  }
+  const forwarding = `const load = (file) => {
+    function requireSource(specifier) { return require(specifier); }
+    new Function("require", code)((next) => requireSource(next));
+    return requireSource(path.join(root, file));
+  };\n`;
+  put("tests/forwarding.test.cjs", forwarding + 'load("src/lib/mid.ts");\n');
+  put("tests/forwardingDynamic.test.cjs", forwarding.replace("path.join(root, file)", "unknownPath") + 'load("src/lib/mid.ts");\n');
+  put("tests/noEnclosingLoader.test.cjs", 'function requireSource(id) { return require(id); }\nnew Function("require", code)((id) => requireSource(id));\n');
+  put("tests/helpers/unrelated.cjs", 'function load(file) { return file; }\nload(process.env.X);\n');
+  put("tests/shadowedLoader.test.cjs", shim + 'require("./helpers/unrelated.cjs");\nload("src/lib/mid.ts");\n');
+  put("tests/assignedAlias.test.cjs", 'const loadTsModule = require("./helpers/loadTs.cjs").loadTsModule;\nloadTsModule(unknownPath);\n');
+  put("tests/blockShadow.test.cjs", helperReq + '{ function loadTsModule(file) { return file; } }\nloadTsModule(unknownPath);\n');
+  put("tests/destructuredFirst.test.cjs", 'function load({}, id) { return require(id); }\nload("src/lib/mid.ts");\n');
+  put("scripts/dynamic.cjs", 'module.exports = (file) => require(file);\n');
+  put("tests/scriptDynamic.test.cjs", 'require("../scripts/dynamic.cjs");\n');
   put("tests/test-inventory.test.cjs", "// guard\n");
   put("tests/demo-smoke.test.cjs", "// guard\n");
   put("tests/file-size-limit.test.cjs", "// guard\n");
@@ -170,6 +203,20 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
       .trim().split("\n");
   try {
     const leaf = pick("src/lib/leaf.ts");
+    const unrelated = pick("src/lib/other.ts");
+    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader"]) {
+      assert.ok(leaf.includes(`tests/${name}.test.cjs`), `${name} follows the loaded file's transitive alias`);
+      assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is not unconditional`);
+    }
+    const unknown = ["arrowDynamic", "arrowMissing", "unknownPath", "forwardingDynamic", "noEnclosingLoader", "assignedAlias", "blockShadow", "destructuredFirst", "scriptDynamic"];
+    for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
+    const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+      `import { reaches } from "./.github/scripts/select-tests.mjs";
+       console.log(JSON.stringify(${JSON.stringify(unknown)}.map(n => reaches("tests/" + n + ".test.cjs", []) === null)));`,
+      "static-fixture",
+    ], { cwd: dir, encoding: "utf8" }));
+    assert.deepEqual(widened, unknown.map(() => true), "unvalidated paths must remain untraceable");
+    assert.ok(!unrelated.includes("tests/bareGuard.test.cjs"), "a complete bare-package guard is traceable");
     assert.ok(leaf.includes("tests/alias.test.cjs"), "alias + relative hop");
     assert.ok(leaf.includes("tests/viahelper.test.cjs"), "through a test helper");
     assert.ok(leaf.includes("tests/dynamic.test.cjs"), "unresolvable require widens");
@@ -202,6 +249,29 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("shared route helpers still select their route's test hosts", async () => {
+  const cases = [
+    ["src/lib/api/task-writes/route.ts", "tests/agent-actor-archive.test.cjs"],
+    ["src/pages/api/comments/updateSeen.ts", "tests/htpr-6992-route-contract.test.cjs"],
+    ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8376-comment-field-validation.test.cjs"],
+    ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8377-activity-newest-first.test.cjs"],
+  ];
+  for (const [route, host] of cases) {
+    const selected = await select([route]);
+    assert.notEqual(selected, "ALL");
+    assert.ok(selected.includes(host), `${route} must select ${host}`);
+  }
+});
+
+test("unrelated changes share fewer than 600 unconditional test files", async () => {
+  const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
+  const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
+  assert.notEqual(smoke, "ALL");
+  assert.notEqual(trash, "ALL");
+  const intersection = smoke.filter((file) => trash.includes(file));
+  assert.ok(intersection.length < 600, `${intersection.length} shared test files is not below 600`);
 });
 
 test("nested suites are discoverable, not just the flat tests dir", async () => {

@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const Module = require("node:module");
+const localRequire = Module.createRequire(__filename);
 const os = require("node:os");
 const path = require("node:path");
 
@@ -67,7 +68,7 @@ module.exports = {
     return resolved;
   };
 
-  const prismaStub = require(prismaStubPath);
+  const prismaStub = localRequire(prismaStubPath);
   const jiti = require("jiti")(path.join(root, "tests/helpers/pages-route-no-session.cjs"), {
     interopDefault: true,
     fsCache: false,

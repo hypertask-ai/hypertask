@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const localRequire = require("node:module").createRequire(__filename);
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
@@ -22,7 +23,7 @@ function loader(mocks = {}) {
     new Function("require", "exports", "React", compiled)((specifier) => {
       if (specifier in mocks) return { __esModule: true, ...mocks[specifier] };
       if (specifier.endsWith(".scss")) return {};
-      if (!specifier.startsWith("@/") && !specifier.startsWith(".")) return require(specifier);
+      if (!specifier.startsWith("@/") && !specifier.startsWith(".")) return localRequire(specifier);
       const base = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` :
         path.relative(root, path.resolve(root, path.dirname(file), specifier));
       const target = [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]
