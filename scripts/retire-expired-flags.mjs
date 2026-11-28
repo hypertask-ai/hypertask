@@ -4,14 +4,16 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { removalWindowDays, selectDueFlags } from "../src/lib/flags/removalWindow.mjs";
 
 process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= createRequire(import.meta.url).resolve("typescript");
 const { forceFlagOn } = await import("../.github/scripts/feature-flag-gate.mjs");
 const { parseFlagFile } = await import("../.github/scripts/feature-flag-registry.mjs");
 
-export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date() } = {}) {
+export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date(), releasedAtByKey } = {}) {
   const { values } = parseArgs({ args: argv, options: {
-    count: { type: "string", default: "5" }, keys: { type: "string" },
+    count: { type: "string", default: "5" }, keys: { type: "string" }, "released-at": { type: "string" },
+    "allow-manual-consumers": { type: "boolean" },
     "dry-run": { type: "boolean" }, "migration-name": { type: "string", default: "retire_expired_flags_batch" },
   } });
   const count = Number(values.count), requested = values.keys?.split(",");
@@ -21,38 +23,50 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
   const read = (file) => readFileSync(path.join(root, file), "utf8");
   const directory = "src/lib/flags/definitions/", modesPath = "e2e/smoke/production-flag-modes.json";
   const modes = JSON.parse(read(modesPath));
-  const cutoff = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`) - 14 * 86400000;
-  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "src", "tests"], { cwd: root, encoding: "utf8" })
-    .split("\0").filter((file) => file && file !== `${directory}index.generated.ts` &&
-      (!file.startsWith("tests/") || /\.[cm]?[jt]sx?$/.test(file)));
-  const sources = new Map([...new Set(files)].filter((file) => existsSync(path.join(root, file))).map((file) => [file, read(file)]));
+  if (releasedAtByKey === undefined && values["released-at"]) releasedAtByKey = JSON.parse(readFileSync(path.resolve(root, values["released-at"]), "utf8"));
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], { cwd: root, encoding: "utf8" })
+    .split("\0").filter((file) => file && ![`${directory}index.generated.ts`, "src/lib/flags/keys.ts", "src/lib/flags.ts", modesPath, "config/test-duration-weights.json"].includes(file) &&
+      !file.startsWith("docs/") && !/\.(md|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|eot|pdf|zip|gz|mp[34]|webm|snap)$/i.test(file));
+  const sources = new Map([...new Set(files)].filter((file) => existsSync(path.join(root, file))).map((file) => [file, read(file)]).filter(([, source]) => !source.includes("\0")));
   const eligible = [];
   for (const name of readdirSync(path.join(root, directory)).sort()) {
     if (!name.endsWith(".ts") || name === "index.generated.ts") continue;
     let flag;
     try { flag = parseFlagFile(read(directory + name), directory + name); } catch { continue; }
     const { definition: d, identifier } = flag;
-    if (modes.modes[d.key] !== "EVERYONE" || Date.parse(d.shippedOn) > cutoff || d.keep || d.releaseRisk?.highRisk) continue;
+    if (modes.modes[d.key] !== "EVERYONE" || d.keep || d.releaseRisk?.highRisk) continue;
     const modeFile = `e2e/smoke/flag-modes/${d.key}.json`;
     if (existsSync(path.join(root, modeFile)) && JSON.stringify(JSON.parse(read(modeFile))) !== '{"mode":"EVERYONE"}') continue;
+    let releasedAt = releasedAtByKey?.[d.key] ?? null;
+    if (releasedAtByKey === undefined) {
+      const promotions = [["-S", '"EVERYONE"', modeFile], ["-G", `"${d.key}"[[:space:]]*:[[:space:]]*"EVERYONE"`, modesPath]]
+        .map(([pickaxe, pattern, file]) => Date.parse(execFileSync("git", ["log", "-1", "--format=%cI", pickaxe, pattern, "--", file], { cwd: root, encoding: "utf8" }).trim()))
+        .filter(Number.isFinite);
+      if (d.defaultMode === "EVERYONE") promotions.push(Date.parse(d.shippedOn));
+      if (promotions.length) releasedAt = new Date(Math.max(...promotions)).toISOString();
+    }
+    if (!selectDueFlags([{ key: d.key, mode: modes.modes[d.key], keep: Boolean(d.keep), kind: d.kind, highRisk: d.releaseRisk?.highRisk, releasedAt }], now).length) continue;
     const edits = new Map();
     let clean = true;
     for (const [file, source] of sources) {
-      if (file === flag.path || (!source.includes(d.key) && !source.includes(identifier))) continue;
+      if (file === flag.path || file === modeFile || (!source.includes(d.key) && !source.includes(identifier))) continue;
+      if (!file.startsWith("src/")) {
+        if (!requested?.includes(d.key) || (!file.startsWith("tests/") && !values["allow-manual-consumers"])) clean = false;
+        continue;
+      }
       if (/^src\/prisma\/migrations\/[^/]+\/migration\.sql$/.test(file)) {
         if (source.includes(identifier)) clean = false;
         continue;
       }
       const folded = forceFlagOn(file, source, identifier);
-      if (folded == null || folded.includes(identifier) || folded.includes(d.key)) {
-        if (!file.startsWith("tests/") || !requested?.includes(d.key)) clean = false;
-      } else if (folded !== source) edits.set(file, folded);
+      if (folded == null || folded.includes(identifier) || folded.includes(d.key)) clean = false;
+      else if (folded !== source) edits.set(file, folded);
     }
     if (clean) eligible.push({ ...flag, edits, modeFile });
   }
   const selected = requested ? requested.map((key) => {
     const flag = eligible.find((flag) => flag.definition.key === key);
-    if (!flag) throw new Error(`Flag is not safely eligible: ${key}`);
+    if (!flag) throw new Error(`Flag is not safely eligible: ${key}; requires safe consumers and a ${removalWindowDays({ kind: "bugfix" })}/${removalWindowDays({})}-day release window`);
     return flag;
   }).sort((a, b) => a.definition.key < b.definition.key ? -1 : 1) : eligible.slice(0, count);
   const summary = { eligible: eligible.length, selected: selected.map((flag) => flag.definition.key) };

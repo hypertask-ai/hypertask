@@ -19,9 +19,10 @@ const RETIRED_CLIENT_FEATURE_FLAGS = {\n${keys.map((key) => `  "${key}": true,\n
 async function fixture(t, count = 3, bad = "") {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retire-flags-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+  let committedAt = "2026-10-01T00:00:00Z";
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_DATE: committedAt, GIT_COMMITTER_DATE: committedAt, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1" } }).trim();
   const write = (file, source) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), source); };
-  const commit = () => { git("add", "-A"); git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD"); };
+  const commit = (date = committedAt) => { committedAt = date; git("add", "-A"); git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD"); };
   git("init", "-q", "--initial-branch=main");
   write(".gitignore", "index.generated.ts\n");
   write("src/lib/flags/keys.ts", 'export * from "./definitions/index.generated";\n');
@@ -61,7 +62,7 @@ async function fixture(t, count = 3, bad = "") {
     try { return (await gate).evaluate({ title: "HTPR-9773 [FEATURE] retire flags", baseSha, headSha }); }
     finally { process.chdir(previous); }
   };
-  return { root, git, write, keys, remove, evaluate };
+  return { root, git, write, commit, keys, remove, evaluate };
 }
 
 for (const [count, bad] of [[3, ""], [5, ""], [6, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "keep"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
@@ -89,13 +90,17 @@ test("codemod dry-run is read-only and its deterministic five-flag batch passes 
   assert.equal(result.pass, true, result.reason);
 });
 
-test("automatic selection skips complex test references but explicit keys can select them", async (t) => {
-  const f = await fixture(t, 3);
-  f.write("tests/complex.cjs", `const key = "${f.keys[0]}";\n`);
-  const { retireExpiredFlags } = await codemod;
-  assert.equal((await retireExpiredFlags({ root: f.root, now, argv: ["--dry-run"] })).eligible, 2);
-  assert.deepEqual((await retireExpiredFlags({ root: f.root, now, argv: ["--dry-run", "--keys", f.keys[0]] })).selected, [f.keys[0]]);
-});
+for (const file of ["tests/complex.cjs", "e2e/smoke/example.spec.ts", "e2e/smoke/spec.ts", "scripts/example.mjs", "scripts/check.mjs", ".github/check.mjs", "eslint-local-rules/check.js", "config.js"]) {
+  test(`automatic selection skips external consumers: ${file}`, async (t) => {
+    const f = await fixture(t, 3), { retireExpiredFlags } = await codemod;
+    f.write(file, `const key = "${f.keys[0]}";\nconst identifier = "FLAG_1";\n`);
+    const args = { root: f.root, now }, explicit = ["--dry-run", "--keys", f.keys[0]];
+    assert.deepEqual((await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "3"] })).selected, [f.keys[2]]);
+    if (!file.startsWith("tests/")) await assert.rejects(retireExpiredFlags({ ...args, argv: explicit }), /not safely eligible/);
+    assert.deepEqual((await retireExpiredFlags({ ...args, argv: [...explicit, "--allow-manual-consumers"] })).selected, [f.keys[0]]);
+    if (file.startsWith("tests/")) assert.deepEqual((await retireExpiredFlags({ ...args, argv: explicit })).selected, [f.keys[0]]);
+  });
+}
 
 for (const bad of ["OFF", "OWNER_ONLY", "risk", "keep"]) {
   test(`codemod excludes ${bad} flags even with explicit keys`, async (t) => {
@@ -106,11 +111,44 @@ for (const bad of ["OFF", "OWNER_ONLY", "risk", "keep"]) {
   });
 }
 
-test("codemod uses an inclusive fourteen-day UTC cutoff and rejects oversized batches", async (t) => {
+for (const [kind, defaultMode, date, eligible, snapshot] of [["feature", "OWNER_AND_QA", "2026-11-25", false], ["bugfix", "OWNER_AND_QA", "2026-11-20", true], ["feature", "OWNER_AND_QA", "2026-11-20", false], ["feature", "EVERYONE", "2026-11-25", false], ["feature", "OWNER_AND_QA", "2026-11-25", false, true]]) {
+  test(`release window: ${kind} ${defaultMode} ${date} snapshot=${Boolean(snapshot)}`, async (t) => {
+    const f = await fixture(t, 1), { retireExpiredFlags } = await codemod;
+    const definition = `src/lib/flags/definitions/${f.keys[0]}.ts`;
+    f.write(definition, fs.readFileSync(path.join(f.root, definition), "utf8").replace('defaultMode: "OWNER_AND_QA"', `kind: "${kind}", defaultMode: "${defaultMode}"`));
+    const modeFile = snapshot ? "e2e/smoke/production-flag-modes.json" : `e2e/smoke/flag-modes/${f.keys[0]}.json`;
+    const source = fs.readFileSync(path.join(f.root, modeFile), "utf8");
+    f.write(modeFile, source.replace('"EVERYONE"', '"OWNER_AND_QA"')); f.commit("2026-11-01T00:00:00Z");
+    f.write(modeFile, source); f.commit(`${date}T00:00:00Z`);
+    const args = { root: f.root, now };
+    assert.equal((await retireExpiredFlags({ ...args, argv: ["--dry-run"] })).eligible, Number(eligible));
+    if (!eligible) await assert.rejects(retireExpiredFlags({ ...args, argv: ["--dry-run", "--keys", f.keys[0]] }), /not safely eligible/);
+  });
+}
+
+test("missing promotion history only permits old default-Everyone flags", async (t) => {
+  const f = await fixture(t, 1), { retireExpiredFlags } = await codemod, key = "htpr-999-new";
+  fs.unlinkSync(path.join(f.root, `src/lib/flags/definitions/${f.keys[0]}.ts`)); f.write("e2e/smoke/production-flag-modes.json", JSON.stringify({ modes: { [key]: "EVERYONE" } }));
+  for (const [defaultMode, shippedOn, eligible] of [["OWNER_AND_QA", "2026-10-01", 0], ["OWNER_ONLY", "2026-10-01", 0], ["OFF", "2026-10-01", 0], ["EVERYONE", "2026-11-25", 0], ["EVERYONE", "2026-10-01", 1]]) {
+    f.write(`src/lib/flags/definitions/${key}.ts`, `export const FLAG_0 = "${key}";\nexport default { key: FLAG_0, description: "Fixture", shippedOn: "${shippedOn}", defaultMode: "${defaultMode}" } as const;\n`);
+    assert.equal((await retireExpiredFlags({ root: f.root, now, argv: ["--dry-run"] })).eligible, eligible);
+  }
+});
+test("explicit release dates are authoritative and accepted from JSON", async (t) => {
+  const f = await fixture(t, 1), { retireExpiredFlags } = await codemod;
+  for (const [releasedAt, eligible] of [[null, 0], ["invalid", 0], ["2026-11-25", 0], ["2026-10-01", 1]]) {
+    const releasedAtByKey = { [f.keys[0]]: releasedAt };
+    assert.equal((await retireExpiredFlags({ root: f.root, now, releasedAtByKey, argv: ["--dry-run"] })).eligible, eligible);
+    f.write("docs/releases.json", JSON.stringify(releasedAtByKey));
+    assert.equal((await retireExpiredFlags({ root: f.root, now, argv: ["--dry-run", "--released-at", "docs/releases.json"] })).eligible, eligible);
+  }
+});
+
+test("codemod uses an inclusive fourteen-day release window and rejects oversized batches", async (t) => {
   const f = await fixture(t, 3);
   const { retireExpiredFlags } = await codemod;
-  for (const [date, eligible] of [["2026-10-14", 0], ["2026-10-15", 3]]) {
-    assert.equal((await retireExpiredFlags({ root: f.root, now: new Date(`${date}T23:00:00Z`), argv: ["--dry-run"] })).eligible, eligible);
+  for (const [date, eligible] of [["2026-10-14T23:59:59.999Z", 0], ["2026-10-15T00:00:00Z", 3]]) {
+    assert.equal((await retireExpiredFlags({ root: f.root, now: new Date(date), argv: ["--dry-run"] })).eligible, eligible);
   }
   await assert.rejects(retireExpiredFlags({ root: f.root, now, argv: ["--dry-run", "--count", "6"] }), /1\.\.5/);
 });
