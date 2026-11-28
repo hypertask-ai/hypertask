@@ -36,7 +36,12 @@ export function needsOwnProcess(file, source, hazardousHelpers = []) {
   if (isolatedCjsTests.has(file)) return true;
   if (typeof source !== "string") return false;
   if (STATIC_HAZARDS.some((pattern) => pattern.test(source))) return true;
-  return hazardousHelpers.some((helper) => source.includes(helper) || source.includes(helper.replace(/^tests\//, "")));
+  return hazardousHelpers.some((helper) => {
+    if (helper === "tests/helpers/loadModule.cjs") {
+      return /\bhelpers\/loadModule(?:\.cjs)?["']/.test(source) && /\b(?:stubModule|reloadModule)\b/.test(source);
+    }
+    return source.includes(helper) || source.includes(helper.replace(/^tests\//, ""));
+  });
 }
 
 export async function hazardousHelpers(root) {
