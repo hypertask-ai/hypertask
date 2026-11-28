@@ -346,8 +346,6 @@
   "tests/htpr-7692-allowance-drift.test.cjs": 1,
   "tests/htpr-7692-billed-cost.test.cjs": 1,
   "tests/htpr-7696-description-box-chain.test.cjs": 1,
-  "tests/htpr-7696-font-fallback.test.cjs": 1,
-  "tests/htpr-7696-plex-preload.test.cjs": 1,
   "tests/htpr-7696-trailing-paragraph.test.cjs": 1,
   "tests/htpr-7698-sidebar-smoke-readiness.test.cjs": 1,
   "tests/htpr-7702-phone-chat-list.test.cjs": 2,
