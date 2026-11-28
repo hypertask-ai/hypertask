@@ -10,10 +10,10 @@ process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= createRequire(import.meta.url).reso
 const { forceFlagOn } = await import("../.github/scripts/feature-flag-gate.mjs");
 const { parseFlagFile } = await import("../.github/scripts/feature-flag-registry.mjs");
 
-export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date(), releasedAtByKey } = {}) {
+export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date(), releasedAtByKey, flagStates, env = process.env, fetchImpl = fetch } = {}) {
   const { values } = parseArgs({ args: argv, options: {
     count: { type: "string", default: "5" }, keys: { type: "string" }, "released-at": { type: "string" },
-    "allow-manual-consumers": { type: "boolean" },
+    "allow-manual-consumers": { type: "boolean" }, "flag-states": { type: "string" },
     "dry-run": { type: "boolean" }, "migration-name": { type: "string", default: "retire_expired_flags_batch" },
   } });
   const count = Number(values.count), requested = values.keys?.split(",");
@@ -21,6 +21,16 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
       (!requested.length || requested.length > 5 || new Set(requested).size !== requested.length)) ||
       !/^[a-z][a-z0-9_]*$/.test(values["migration-name"])) throw new Error("Use 1..5 unique keys, --count 1..5 and a lowercase migration name");
   const read = (file) => readFileSync(path.join(root, file), "utf8");
+  if (flagStates === undefined && values["flag-states"]) flagStates = JSON.parse(readFileSync(path.resolve(root, values["flag-states"]), "utf8"));
+  else if (flagStates === undefined) {
+    const token = env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN;
+    if (!token) throw new Error("Provide --flag-states <admin-flags.json> or AGENT_TOKEN/HYPERTASKS_JWT_TOKEN to verify persisted FeatureFlag.keep state");
+    const res = await fetchImpl("https://app.hypertask.ai/api/admin/flags", { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`Failed to load persisted feature flag state: ${res.status}`);
+    flagStates = (await res.json()).flags;
+  }
+  flagStates = flagStates?.flags ?? flagStates;
+  const persistedByKey = new Map(Array.isArray(flagStates) ? flagStates.map((entry) => [entry?.key, entry]) : Object.entries(flagStates ?? {}));
   const directory = "src/lib/flags/definitions/", modesPath = "e2e/smoke/production-flag-modes.json";
   const modes = JSON.parse(read(modesPath));
   if (releasedAtByKey === undefined && values["released-at"]) releasedAtByKey = JSON.parse(readFileSync(path.resolve(root, values["released-at"]), "utf8"));
@@ -34,18 +44,19 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     let flag;
     try { flag = parseFlagFile(read(directory + name), directory + name); } catch { continue; }
     const { definition: d, identifier } = flag;
-    if (modes.modes[d.key] !== "EVERYONE" || d.keep || d.releaseRisk?.highRisk) continue;
+    const persisted = persistedByKey.get(d.key);
+    if (!persisted || persisted.keep !== false || (persisted.mode && persisted.mode !== "EVERYONE") || modes.modes[d.key] !== "EVERYONE" || d.releaseRisk?.highRisk) continue;
     const modeFile = `e2e/smoke/flag-modes/${d.key}.json`;
     if (existsSync(path.join(root, modeFile)) && JSON.stringify(JSON.parse(read(modeFile))) !== '{"mode":"EVERYONE"}') continue;
-    let releasedAt = releasedAtByKey?.[d.key] ?? null;
-    if (releasedAtByKey === undefined) {
+    let releasedAt = releasedAtByKey !== undefined ? releasedAtByKey?.[d.key] ?? null : persisted.releasedAt;
+    if (releasedAtByKey === undefined && persisted.releasedAt === undefined) {
       const promotions = [["-S", '"EVERYONE"', modeFile], ["-G", `"${d.key}"[[:space:]]*:[[:space:]]*"EVERYONE"`, modesPath]]
         .map(([pickaxe, pattern, file]) => Date.parse(execFileSync("git", ["log", "-1", "--format=%cI", pickaxe, pattern, "--", file], { cwd: root, encoding: "utf8" }).trim()))
         .filter(Number.isFinite);
       if (d.defaultMode === "EVERYONE") promotions.push(Date.parse(d.shippedOn));
       if (promotions.length) releasedAt = new Date(Math.max(...promotions)).toISOString();
     }
-    if (!selectDueFlags([{ key: d.key, mode: modes.modes[d.key], keep: Boolean(d.keep), kind: d.kind, highRisk: d.releaseRisk?.highRisk, releasedAt }], now).length) continue;
+    if (!selectDueFlags([{ key: d.key, mode: modes.modes[d.key], keep: persisted.keep, kind: d.kind, highRisk: d.releaseRisk?.highRisk, releasedAt }], now).length) continue;
     const edits = new Map();
     let clean = true;
     for (const [file, source] of sources) {
@@ -101,7 +112,4 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
   generateFlagIndex(root);
   return summary;
 }
-
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  console.log(JSON.stringify(await retireExpiredFlags()));
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) console.log(JSON.stringify(await retireExpiredFlags()));

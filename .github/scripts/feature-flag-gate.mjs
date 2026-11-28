@@ -2328,8 +2328,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     if (!FLAG_KEY_PATTERN.test(key)) return null;
     try {
       const parsed = parseFlagFile(showAt(diffBase, definitionPaths[index]), definitionPaths[index]);
-      if (parsed.definition.key !== key || (keys.length > 1 &&
-          (parsed.definition.keep || parsed.definition.releaseRisk?.highRisk))) return null;
+      if (parsed.definition.key !== key || (keys.length > 1 && parsed.definition.releaseRisk?.highRisk)) return null;
       symbols.push(parsed.identifier);
     } catch {
       return null;
@@ -2380,8 +2379,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       const body = showAt(headSha, row.path);
       const lines = body?.split("\n").map((line) => line.trim()).filter(Boolean) ?? [];
       const allowed = keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';`);
-      if (row.status !== "A" || !lines.length || new Set(lines).size !== lines.length ||
-          lines.some((line) => !allowed.includes(line))) return null;
+      if (!(row.status === "A" && lines.length === allowed.length && new Set(lines).size === allowed.length && lines.every((line) => allowed.includes(line)))) return null;
       migrations += 1;
       continue;
     }
@@ -2393,7 +2391,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const folded = symbols.reduce((cur, symbol) => cur == null ? null : forceFlagOn(row.path, cur, symbol), base);
     if (folded == null || folded !== head || folded === base) return null;
   }
-  if (sawDefinitions.size !== keys.length || !sawModes || !sawFlags || migrations > 1) return null;
+  if (sawDefinitions.size !== keys.length || !sawModes || !sawFlags || migrations > 1 || (keys.length > 1 && migrations !== 1)) return null;
   for (const modeFile of modeFiles) {
     if (showAt(diffBase, modeFile) != null && !rows.some((row) => row.path === modeFile && row.status === "D")) return null;
   }
