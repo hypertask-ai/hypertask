@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
+const localRequire = require('node:module').createRequire(__filename)
 const root = path.resolve(__dirname, '..')
 const snapshots = require('./fixtures/mcp-6927/catalog-baseline.json')
 
@@ -25,7 +26,7 @@ function loader(overrides = {}, before = false) {
         if (resolved.endsWith('.json') && fs.existsSync(resolved)) return JSON.parse(fs.readFileSync(resolved, 'utf8'))
         if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) return load(resolved)
       }
-      return require(name)
+      return localRequire(name)
     })
     return loaded.exports
   }

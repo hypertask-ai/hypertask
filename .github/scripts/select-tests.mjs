@@ -172,7 +172,7 @@ function classifyDynamic(text, allowLoaders) {
     }
   }
   const calls = jitiBindings.size === 0 ? DYNAMIC_G : new RegExp(
-    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...jitiBindings].map((n) => n.replace(/\$/g, "\\$")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
+    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...jitiBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
     "g",
   );
   calls.lastIndex = 0;
@@ -302,8 +302,9 @@ function loaderLiterals(file, text, name, loaders) {
       if (!/\bcreateJiti\b/.test(masked.slice(start, end))) localScopes.push({ start, end });
     }
   }
-  const re = new RegExp(`(?<![\\w$])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`, "g");
-  let bad = false;
+  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const re = new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`, "g");
+  let bad = new RegExp(`\\[\\s*(?:"${escaped}"|'${escaped}'|\`${escaped}\`)\\s*\\]`).test(text);
   const lits = [];
   let m;
   while (!bad && (m = re.exec(masked))) {
@@ -519,11 +520,13 @@ function analyze(file) {
   for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
   // Any non-literal require/import makes the file unresolvable, whatever else
   // it resolves.
-  if (DYNAMIC_RE.test(text) || /\bcreateJiti\s*\(/.test(maskNonCode(text))) {
+  const masked = maskNonCode(text);
+  if (DYNAMIC_RE.test(text) || /\bcreateJiti\s*\(/.test(masked)) {
     const { dynamic, loaders } = classifyDynamic(text, file.startsWith("tests/"));
     result.dynamic = dynamic;
     result.loaders = loaders;
   }
+  if (/\brequire\s*\([^)]*\)\s*\[/.test(masked)) result.dynamic = true;
   return result;
 }
 

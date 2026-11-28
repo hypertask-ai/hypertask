@@ -209,6 +209,8 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
     put(`tests/${name}Joined.test.cjs`, `${direct}(path.join("..", "src", "lib", "leaf.ts"));\n`);
     put(`tests/${name}Missing.test.cjs`, `${direct}("../src/lib/missing.ts");\n`);
   }
+  put("tests/jitiComputedDynamic.test.cjs", 'require("./helpers/jiti-bound.cjs")["load"](process.env.TARGET);\n');
+  put("tests/jitiMemberComputedDynamic.test.cjs", 'const h = require("./helpers/jiti-bound.cjs"); h["load"](process.env.TARGET);\n');
   put("tests/jitiHelperRelative.test.cjs", 'require("./helpers/jiti-bound.cjs").load("./jiti-target.ts");\n');
   put("tests/jitiLocalLiteral.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti("../src/lib/leaf.ts");\n');
   put("tests/jitiLocalDynamic.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti(process.env.TARGET);\n');
@@ -254,7 +256,7 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
     for (const name of ["jitiWrapped", "jitiBound"]) {
       for (const suffix of ["Dynamic", "Destructured", "Reference", "Passed", "Missing"]) unknown.push(`${name}${suffix}`);
     }
-    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap");
+    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap", "jitiComputedDynamic", "jitiMemberComputedDynamic");
     for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
     const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
       `import { reaches } from "./.github/scripts/select-tests.mjs";
@@ -309,6 +311,8 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
 test("shared route helpers still select their route's test hosts", async () => {
   const cases = [
     ["src/lib/api/task-writes/route.ts", "tests/agent-actor-archive.test.cjs"],
+    ["src/lib/mcp/tasks/updateTask.ts", "tests/htpr-6927-update-pipeline.test.cjs"],
+    ["src/lib/slack/actions.ts", "tests/slack-app-actions.test.cjs"],
     ["src/pages/api/comments/updateSeen.ts", "tests/htpr-6992-route-contract.test.cjs"],
     ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8376-comment-field-validation.test.cjs"],
     ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8377-activity-newest-first.test.cjs"],
@@ -320,13 +324,13 @@ test("shared route helpers still select their route's test hosts", async () => {
   }
 });
 
-test("unrelated changes share fewer than 500 unconditional test files", async () => {
+test("unrelated changes share at most 465 unconditional test files", async () => {
   const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
   const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
   assert.notEqual(smoke, "ALL");
   assert.notEqual(trash, "ALL");
   const intersection = smoke.filter((file) => trash.includes(file));
-  assert.ok(intersection.length < 500, `${intersection.length} shared test files is not below 500`);
+  assert.ok(intersection.length <= 465, `${intersection.length} shared test files exceeds 465`);
 });
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
