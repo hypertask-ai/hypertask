@@ -209,6 +209,32 @@ const noForbiddenUtilities = {
   },
 };
 
+const noGoogleFonts = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      remoteFont: "Use next/font/local with a committed .woff2 file under src/lib/fonts/files/ instead of next/font/google.",
+    },
+  },
+  create(context) {
+    function check(node, source) {
+      if (source?.value === "next/font/google") {
+        context.report({ node, messageId: "remoteFont" });
+      }
+    }
+    return {
+      ImportDeclaration(node) { check(node, node.source); },
+      ImportExpression(node) { check(node, node.source); },
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "require") {
+          check(node, node.arguments[0]);
+        }
+      },
+    };
+  },
+};
+
 export const styleGuidePlugin = {
   meta: {
     name: "hypertask-style-guide",
@@ -218,12 +244,26 @@ export const styleGuidePlugin = {
     "no-raw-tailwind-colors": noRawTailwindColors,
     "no-unapproved-color-literals": noUnapprovedColorLiterals,
     "no-forbidden-utilities": noForbiddenUtilities,
+    "no-google-fonts": noGoogleFonts,
   },
 };
 
 const plugins = {
   "hypertask-style": styleGuidePlugin,
-  tailwindcss,
+  tailwindcss: {
+    ...tailwindcss,
+    rules: {
+      ...tailwindcss.rules,
+      "no-custom-classname": {
+        ...tailwindcss.rules["no-custom-classname"],
+        create(context) {
+          return context.filename.endsWith(".tsx")
+            ? tailwindcss.rules["no-custom-classname"].create(context)
+            : {};
+        },
+      },
+    },
+  },
 };
 const settings = {
   tailwindcss: {
@@ -235,10 +275,11 @@ const enabledRules = {
   "hypertask-style/no-raw-tailwind-colors": "error",
   "hypertask-style/no-unapproved-color-literals": "error",
   "hypertask-style/no-forbidden-utilities": "error",
+  "hypertask-style/no-google-fonts": "error",
 };
 
 export const styleGuideLintConfig = {
-  files: ["src/**/*.tsx"],
+  files: ["src/**/*.{ts,tsx}"],
   languageOptions: {
     parserOptions: {
       ecmaVersion: "latest",
