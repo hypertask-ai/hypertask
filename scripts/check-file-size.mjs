@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 export const MAX_LINES = 1500;
 
-export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
+export const STATIC_DATA = new Set();
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
