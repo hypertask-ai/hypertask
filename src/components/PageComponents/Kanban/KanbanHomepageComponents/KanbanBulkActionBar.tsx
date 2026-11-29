@@ -64,7 +64,7 @@ const KanbanBulkActionBar = () => {
         {selectedCount} selected
         {failedIds.size > 0 ? ` · ${failedIds.size} failed` : ""}
       </span>
-      {showHint && (
+      {mouseMultiselect && showHint && (
         <span className="text-meta text-text-light-gray">
           Ctrl+click or Shift+click for more
         </span>
