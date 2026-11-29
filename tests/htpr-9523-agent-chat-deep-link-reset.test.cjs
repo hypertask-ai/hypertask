@@ -10,10 +10,11 @@ const noop = () => {};
 const roster = [
   { id: "agent-one", displayName: "Runner", runtimeType: "EXTERNAL" },
   { id: LINKED_AGENT, displayName: "Linked runner", runtimeType: "EXTERNAL" },
+  { id: "agent-native", displayName: "Native runner", runtimeType: "NATIVE" },
 ];
 
 function sidebarUnderTest(state) {
-  const seen = { header: null, posts: [] };
+  const seen = { header: null, posts: [], nativeChat: null };
   const source = loader({
     "react-hot-toast": { default: { error: noop } },
     "@/hooks/useFlag": { useFlag: () => state.enabled },
@@ -21,7 +22,10 @@ function sidebarUnderTest(state) {
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: SIDEBAR_FLAG },
     "@/app/agents/chat/AgentChatClient": { default: () => null },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
-    "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null, setNativeSidebarChat: noop },
+    "@/lib/agents/chatViewerState": {
+      getNativeSidebarChat: () => seen.nativeChat,
+      setNativeSidebarChat: (next) => { seen.nativeChat = next; },
+    },
     "@/utils/api/ai_chat/aiChatHelpers": { AI_Chat_API: {} },
     "@/store": { currentProjectAtom: "project", currentUserAtom: "user", aiChatSidebarWidthPxAtom: "width" },
     "next/navigation": { useSearchParams: () => new URLSearchParams(state.searchParams) },
@@ -91,6 +95,26 @@ test("the sidebar load keeps a deep-linked agent chat selected on a cold page lo
 
     assert.equal(session.loadedBoard().kind, "external-agent", "the sidebar load must not fall back to the plain AI chat");
     assert.equal(session.loadedBoard().agent.id, LINKED_AGENT);
+  } finally { session.close(); }
+});
+
+test("a native agent opened from a link keeps its routing when the sidebar load resets", async () => {
+  const state = {
+    enabled: true, project: { id: FIRST_BOARD }, user: { id: 985 },
+    searchParams: { sidebarAgent: "agent-native" }, holdRoster: false,
+  };
+  const session = await sidebarSession(state);
+  try {
+    await session.render();
+    assert.equal(session.loadedBoard().kind, "native-agent");
+    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native", "the link routes the composer to the agent session");
+
+    state.user = { id: 2343 };
+    state.holdRoster = true;
+    await session.render();
+
+    assert.equal(session.loadedBoard().kind, "native-agent", "the reset must not leave a native target with no route");
+    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native", "the agent session route survives the load");
   } finally { session.close(); }
 });
 
