@@ -309,11 +309,11 @@ export const AI_Chat_Sidebar = ({
     return () => {
       ++intentRef.current;
       const open = getNativeSidebarChat();
-      const linked = targetRef.current;
-      linkedRoute.current = !!deepLink && linked.kind === "native-agent" && linked.agent.id === deepLink ? open : null;
+      const selected = targetRef.current;
+      linkedRoute.current = !!deepLink && selected.kind === "native-agent" && selected.agent.id === deepLink ? open : null;
       if (open) {
         const latest = chatRef.current;
-        if (linked.kind === "native-agent") writeDraft(currentUser.id, linked.agent.draftKey ?? linked.agent.id, latest.editor?.getText() ?? "");
+        if (selected.kind === "native-agent") writeDraft(currentUser.id, selected.agent.draftKey ?? selected.agent.id, latest.editor?.getText() ?? "");
         if (aiSessionRef.current) latest.selectSession(aiSessionRef.current);
         const stored = drafts.current.get("ai");
         latest.editor?.commands.setContent(stored?.html ?? "", { emitUpdate: false });
