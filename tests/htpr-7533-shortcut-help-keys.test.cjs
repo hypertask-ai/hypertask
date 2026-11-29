@@ -289,7 +289,7 @@ test("every shortcut help entry matches its audited handler on both platforms an
   const seen = new Set();
   for (const apple of [false, true]) for (const shell of [false, true]) {
     for (const compose of [false, true]) for (const newTask of [false, true]) {
-      const rows = getKeyboardShortcuts(apple, shell, "__history__", compose, newTask);
+      const rows = getKeyboardShortcuts(apple, shell, "__history__", compose, newTask, true);
       for (const id of assertHelp(rows, apple)) seen.add(id);
     }
   }

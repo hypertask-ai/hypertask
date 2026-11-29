@@ -41,13 +41,16 @@ const pressG = (handler) => {
   handler({ preventDefault() {} }, false);
 };
 
-test("the shortcut help lists G then G for jump to top", () => {
+test("the shortcut help lists G then G for jump to top only when the flag is on", () => {
   const { getKeyboardShortcuts } = loadModule("src/lib/constants/shortcuts.ts");
-  const rows = getKeyboardShortcuts(true, false, "Toggle history events", true, true);
-  const taskView = rows.find((group) => group.title === "Task View");
-  assert.deepEqual(taskView.sub.filter((row) => row.shortTitle === "Jump to top"), [
+  const taskView = (ticketJumpToTop) =>
+    getKeyboardShortcuts(true, false, "Toggle history events", true, true, ticketJumpToTop)
+      .find((group) => group.title === "Task View")
+      .sub.filter((row) => row.shortTitle === "Jump to top");
+  assert.deepEqual(taskView(true), [
     { shortTitle: "Jump to top", pressKey: ["G", null, "G"] },
   ]);
+  assert.deepEqual(taskView(false), [], "the help cannot advertise a gated action");
 });
 
 test("G then G jumps the ticket scroller to the top when the flag is on", () => {

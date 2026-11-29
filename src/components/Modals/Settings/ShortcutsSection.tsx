@@ -10,11 +10,14 @@ import { Search } from "lucide-react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom } from "@/store";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_8998_TICKET_JUMP_TO_TOP_FLAG } from "@/lib/flags/definitions/htpr-8998-ticket-jump-to-top";
 
 const ShortcutsSection = () => {
   const isApple = useDeviceContext();
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
+  const ticketJumpToTop = useFlag(HTPR_8998_TICKET_JUMP_TO_TOP_FLAG);
   const historyToggleLabel = "Toggle agent log";
   const shortcutGroups = getKeyboardShortcuts(
     isApple,
@@ -22,6 +25,7 @@ const ShortcutsSection = () => {
     historyToggleLabel,
     true,
     true,
+    ticketJumpToTop,
   );
   const [searchTerm, setSearchTerm] = useState("");
 

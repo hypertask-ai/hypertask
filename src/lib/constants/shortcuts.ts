@@ -27,6 +27,7 @@ export const getKeyboardShortcuts = (
   historyToggleLabel = "Toggle history events",
   composeTaskWriter = false,
   newTaskWindow = false,
+  ticketJumpToTop = false,
 ): IShortcut[] => {
   const cmdControl = isApple ? "CMD" : "CTRL";
   const altOptions = isApple ? "OPT" : "ALT";
@@ -186,7 +187,9 @@ export const getKeyboardShortcuts = (
         { shortTitle: "Speech to text", pressKey: [cmdControl, "SHIFT", "D"] },
         { shortTitle: "Dictate and Improve", pressKey: [cmdControl, "SHIFT", "F"] },
         { shortTitle: "Discard draft", pressKey: [cmdControl, "SHIFT", ","] },
-        { shortTitle: "Jump to top", pressKey: ["G", null, "G"] },
+        ...(ticketJumpToTop
+          ? [{ shortTitle: "Jump to top", pressKey: ["G", null, "G"] }]
+          : []),
       ],
     },
     {
