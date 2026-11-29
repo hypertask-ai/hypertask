@@ -98,7 +98,7 @@ test("the sidebar load keeps a deep-linked agent chat selected on a cold page lo
   } finally { session.close(); }
 });
 
-test("a native agent opened from a link keeps its routing when the sidebar load resets", async () => {
+test("a native agent from a link keeps its route when the sidebar load resets", async () => {
   const state = {
     enabled: true, project: { id: FIRST_BOARD }, user: { id: 985 },
     searchParams: { sidebarAgent: "agent-native" }, holdRoster: false,
@@ -107,14 +107,14 @@ test("a native agent opened from a link keeps its routing when the sidebar load 
   try {
     await session.render();
     assert.equal(session.loadedBoard().kind, "native-agent");
-    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native", "the link routes the composer to the agent session");
+    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native");
 
     state.user = { id: 2343 };
     state.holdRoster = true;
     await session.render();
 
-    assert.equal(session.loadedBoard().kind, "native-agent", "the reset must not leave a native target with no route");
-    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native", "the agent session route survives the load");
+    assert.equal(session.loadedBoard().kind, "native-agent", "the linked agent must stay selected");
+    assert.equal(session.seen.nativeChat?.sessionId, "session-agent-native", "and keep its route, so a message cannot reach the plain AI chat");
   } finally { session.close(); }
 });
 

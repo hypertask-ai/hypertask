@@ -289,17 +289,18 @@ export const AI_Chat_Sidebar = ({
   }, [sidebarEnabled, loadRoster]);
 
   useEffect(() => {
+    const nativeRoute = getNativeSidebarChat();
     ++intentRef.current;
+    setNativeSidebarChat(null);
     setRoutedDraft(null);
     lastAgentSessions.current.clear();
     aiSessionRef.current = null;
     drafts.current.clear();
     const linked = targetRef.current;
-    const route = getNativeSidebarChat();
-    const routeIsCurrentBoard = linked.kind !== "native-agent" || route?.projectId === projectId;
-    const deepLinkHoldsSelection = !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink && routeIsCurrentBoard;
-    if (!deepLinkHoldsSelection) {
-      setNativeSidebarChat(null);
+    const deepLinkHoldsSelection = !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink;
+    if (deepLinkHoldsSelection) {
+      if (linked.kind === "native-agent" && nativeRoute?.projectId === projectId) setNativeSidebarChat(nativeRoute);
+    } else {
       setTarget({ kind: "ai" });
       setVisited([]);
       setAgents([]);
@@ -315,7 +316,7 @@ export const AI_Chat_Sidebar = ({
         latest.editor?.commands.setContent(stored?.html ?? "", { emitUpdate: false });
         latest.resetFiles(stored?.files ?? []);
       }
-      if (!deepLinkHoldsSelection) setNativeSidebarChat(null);
+      setNativeSidebarChat(null);
     };
   }, [sidebarEnabled, projectId, currentUser?.id]);
 
