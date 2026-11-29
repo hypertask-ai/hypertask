@@ -28,7 +28,7 @@ async function withHistory({ enabled = true, mobile = true, paging = false } = {
     get sessions() { return rows; },
     get historySessions() { return rows; },
     get currentSession() { return currentSession; },
-    isSidebarMode: true,
+    isSidebarMode: true, runningSessionIds: [],
     refreshHistorySessions: async () => {},
     selectSession: (id) => { selected.push(id); currentSession = rows.find((row) => row.id === id); },
     deleteSession: async (id) => {
@@ -54,7 +54,6 @@ async function withHistory({ enabled = true, mobile = true, paging = false } = {
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
     "@/lib/flags/definitions/htpr-7575-phone-chat-delete": { HTPR_7575_PHONE_CHAT_DELETE_FLAG: phoneFlag },
     "@/lib/flags/definitions/htpr-8261-chat-cleanup": { HTPR_8261_CHAT_CLEANUP_FLAG: "htpr-8261-chat-cleanup" },
-    "@/lib/flags/definitions/htpr-7764-chat-running": { HTPR_7764_CHAT_RUNNING_FLAG: "htpr-7764-chat-running" },
     "@/lib/flags/definitions/htpr-7773-chat-header-name": { HTPR_7773_CHAT_HEADER_NAME_FLAG: "htpr-7773-chat-header-name" },
       "@/lib/flags/definitions/htpr-8048-agent-sessions": { HTPR_8048_AGENT_SESSIONS_FLAG: "htpr-8048-agent-sessions" },
     "../Common/Tooltip": { __esModule: true, default: ({ children }) => children },
