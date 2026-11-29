@@ -71,6 +71,7 @@ export const AI_Chat_Sidebar = ({
   chatRef.current = chat;
   const targetRef = useRef(target);
   targetRef.current = target;
+  const linkedRoute = useRef<{ sessionId: string; projectId: number } | null>(null);
   const generalChatPending = enabled && !!projectId && target.kind === "ai" && !!chat.currentSession?.agentId;
   const drafts = useRef(new Map<string, { html: string; files: typeof chat.fileItems }>());
   const sidebarEnabled = enabled && !!projectId && !!currentUser;
@@ -289,7 +290,6 @@ export const AI_Chat_Sidebar = ({
   }, [sidebarEnabled, loadRoster]);
 
   useEffect(() => {
-    const nativeRoute = getNativeSidebarChat();
     ++intentRef.current;
     setNativeSidebarChat(null);
     setRoutedDraft(null);
@@ -299,7 +299,8 @@ export const AI_Chat_Sidebar = ({
     const linked = targetRef.current;
     const deepLinkHoldsSelection = !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink;
     if (deepLinkHoldsSelection) {
-      if (linked.kind === "native-agent" && nativeRoute?.projectId === projectId) setNativeSidebarChat(nativeRoute);
+      const kept = linkedRoute.current;
+      if (linked.kind === "native-agent" && kept && kept.projectId === projectId) setNativeSidebarChat(kept);
     } else {
       setTarget({ kind: "ai" });
       setVisited([]);
@@ -307,10 +308,12 @@ export const AI_Chat_Sidebar = ({
     }
     return () => {
       ++intentRef.current;
-      if (getNativeSidebarChat()) {
-        const selected = targetRef.current;
+      const open = getNativeSidebarChat();
+      const linked = targetRef.current;
+      linkedRoute.current = !!deepLink && linked.kind === "native-agent" && linked.agent.id === deepLink ? open : null;
+      if (open) {
         const latest = chatRef.current;
-        if (selected.kind === "native-agent") writeDraft(currentUser.id, selected.agent.draftKey ?? selected.agent.id, latest.editor?.getText() ?? "");
+        if (linked.kind === "native-agent") writeDraft(currentUser.id, linked.agent.draftKey ?? linked.agent.id, latest.editor?.getText() ?? "");
         if (aiSessionRef.current) latest.selectSession(aiSessionRef.current);
         const stored = drafts.current.get("ai");
         latest.editor?.commands.setContent(stored?.html ?? "", { emitUpdate: false });
