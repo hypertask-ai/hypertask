@@ -86,7 +86,7 @@ async function mount(enabled, props = {}) {
   const renderer = createRoot(container);
   await React.act(async () => {
     renderer.render(React.createElement(ModelSelectorDropdown, {
-      aiSelected: selected,
+      aiSelected: props.auto ? toAutoModelOption(selected) : selected,
       currentOptions: [toAutoModelOption(selected), ...aiModelOptions],
       calm: true,
       mobileQuickPicker: props.mobileQuickPicker,
@@ -148,6 +148,21 @@ test("flag on still lists models in the phone quick picker", async () => {
       : [...menu.querySelectorAll("[role='menuitemradio']")];
     assert.ok(models.length > 1);
     assert.match(models.map((row) => row.textContent).join("\n"), /Luna 6/);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("flag on hides the fixed effort row while Auto is selected", async () => {
+  const { container, cleanup } = await mount(true, { auto: true });
+  try {
+    const trigger = container.querySelector("button[aria-expanded='false']");
+    assert.ok(trigger);
+    await React.act(async () => trigger.click());
+    const menu = container.querySelector("[data-calm-model-picker]");
+    assert.ok(menu);
+    assert.equal(menu.querySelector("[data-calm-effort]"), null);
+    assert.equal(menu.textContent.includes("Effort"), false);
   } finally {
     await cleanup();
   }

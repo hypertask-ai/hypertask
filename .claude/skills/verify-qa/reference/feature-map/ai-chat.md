@@ -58,6 +58,7 @@
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
 - `sidebar-sections` With `htpr-8963-sidebar-sections` on, the full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
+- `calm-model-picker` With `htpr-8957-calm-model-picker` on, the model menu is one flat list: Auto on top, then every model with its provider and price on the right, then effort. Off keeps the nested menu.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
 
@@ -271,6 +272,18 @@ With `htpr-8963-sidebar-sections` on, open `/chat` with several chats. The rail 
 ### Thinking and effort
 
 With `htpr-9004-thinking-effort` on, open the model selector in `src/components/Global/ModelSelectorDropdown.tsx` on a model whose provider is OpenAI, Anthropic, Google or DeepSeek. A Thinking switch is there and starts off. Effort offers Low, Medium and High. The stored default effort is Low. Turn Thinking on, pick High, and the next reply uses that effort. Turn it off and the request sends no thinking effort. Other providers do not show the control. Off keeps today's selector. Thinking tokens are billed as model output for as long as the switch stays on.
+
+### Calm model picker
+
+With `htpr-8957-calm-model-picker` on, open the model menu from the composer on
+`/chat`, the docked sidebar or the floating window. `src/components/AI_CHAT/AI_Tiptap_Container.tsx` passes
+`calm` into the selector in `src/components/Global/ModelSelectorDropdown.tsx`, so the menu is one flat
+list: Auto first, then each available model with its provider name and price tier
+on the right, then the effort row. Provider headers, model descriptions and the
+reset row are gone. A locked row still says why it is locked. With Auto selected
+there is no effort row, because Auto has no fixed model effort. The phone quick
+picker keeps its existing list. Off restores the nested menu, headers and reset
+row. Saved model choices and routing are unchanged.
 
 ### Starter questions
 

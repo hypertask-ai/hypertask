@@ -810,7 +810,7 @@ const AIModelDropDownList = ({
                     </div>
                   ) : null}
                 </div>
-              ) : selectedEfforts.length > 0 ? (
+              ) : selectedEfforts.length > 0 && !autoSelected ? (
                 <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border-light-gray-thin px-1.5 pt-1.5">
                   <span className="px-1 text-text-light-gray">Effort</span>
                   {selectedEfforts.map((effort) => (
