@@ -2,7 +2,7 @@
 
 
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { getKeyboardShortcuts } from "@/lib/constants/shortcuts";
+import { addJumpToTopShortcut, getKeyboardShortcuts } from "@/lib/constants/shortcuts";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
 import { useContext, useMemo, useState } from "react";
@@ -25,8 +25,8 @@ const ShortcutsSection = () => {
     historyToggleLabel,
     true,
     true,
-    ticketJumpToTop,
   );
+  if (ticketJumpToTop) addJumpToTopShortcut(shortcutGroups);
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredGroups = useMemo(() => {

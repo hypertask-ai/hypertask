@@ -14,7 +14,7 @@ import {
   DIV_ID_CONSTANTS,
   INPUT_ID_CONSTANTS,
 } from "@/lib/configs/general.config";
-import { getKeyboardShortcuts } from "@/lib/constants/shortcuts";
+import { addJumpToTopShortcut, getKeyboardShortcuts } from "@/lib/constants/shortcuts";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useFlag } from "@/hooks/useFlag";
 
@@ -46,7 +46,6 @@ const KeyboardShortcuts = () => {
     historyToggleLabel,
     true,
     true,
-    ticketJumpToTop,
   );
   if (columnSelectAllEnabled) {
     const boardGroup = mainData.find((group) => group.title === "Board");
@@ -57,6 +56,7 @@ const KeyboardShortcuts = () => {
       });
     }
   }
+  if (ticketJumpToTop) addJumpToTopShortcut(mainData);
 
   const onKeyChange = (e: any) => {
     setKeyword(e.target.value);
