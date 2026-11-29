@@ -26,7 +26,7 @@ function sidebarUnderTest(state) {
       getNativeSidebarChat: () => seen.nativeChat,
       setNativeSidebarChat: (next) => { seen.nativeChat = next; },
     },
-    "@/utils/api/ai_chat/aiChatHelpers": { AI_Chat_API: {} },
+    "@/utils/api/ai_chat/aiChatHelpers": { AI_Chat_API: { getSessionTranscript: async () => ({}) } },
     "@/store": { currentProjectAtom: "project", currentUserAtom: "user", aiChatSidebarWidthPxAtom: "width" },
     "next/navigation": { useSearchParams: () => new URLSearchParams(state.searchParams) },
     "@tanstack/react-query": { useQueryClient: () => ({ invalidateQueries: async () => {} }) },
