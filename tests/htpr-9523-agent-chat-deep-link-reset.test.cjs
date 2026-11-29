@@ -39,7 +39,7 @@ function sidebarUnderTest(state) {
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": {
       useAiChatContext: () => ({
         currentSession: { id: "general", agentId: null }, fileItems: [], resetFiles: noop, selectSession: noop,
-        editor: { getHTML: () => "", getText: () => "" }, showGeneralChat: async () => {}, startNewSession: async () => {},
+        editor: { getHTML: () => "", getText: () => "", commands: { setContent: noop } }, showGeneralChat: async () => {}, startNewSession: async () => {},
       }),
     },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
