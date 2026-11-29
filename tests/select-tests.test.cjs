@@ -162,6 +162,95 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
     "tests/shimSecond.test.cjs",
     'function load(file, name) { return require(name); }\nload("src/lib/shimTarget.ts");\n',
   );
+  const arrowShim = `const load = (relPath) => {
+    const code = ts.transpileModule(fs.readFileSync(relPath, "utf8"), {}).outputText;
+    new Function("require", "module", "exports", code)((id) => stubs[id] ?? require(id), mod, mod.exports);
+  };\n`;
+  put("tests/arrowShim.test.cjs", arrowShim + 'load("src/lib/mid.ts");\n');
+  put("tests/arrowDynamic.test.cjs", arrowShim + 'load(unknownPath);\n');
+  put("tests/arrowMissing.test.cjs", arrowShim + 'load("src/lib/missing.ts");\n');
+  put("tests/unknownPath.test.cjs", arrowShim.replace("require(id)", "require(unknownPath)") + 'load("src/lib/mid.ts");\n');
+  put("tests/defaultParam.test.cjs", arrowShim.replace("const load = (relPath) =>", "function load(relPath, source = read(relPath))") + 'load("src/lib/mid.ts");\n');
+  const exclusions = [".", "/", "@/", "src/", "scripts/"];
+  const guarded = (prefixes) => `new Function("require", code)((id) => {
+    if (${prefixes.map((p) => `!id.startsWith(${JSON.stringify(p)})`).join(" && ")}) return require(id);
+    throw new Error("not a package");
+  });\n`;
+  put("tests/bareGuard.test.cjs", guarded(exclusions));
+  for (let i = 0; i < exclusions.length; i++) {
+    put(`tests/incompleteGuard${i}.test.cjs`, guarded(exclusions.filter((_, j) => i !== j)));
+  }
+  const forwarding = `const load = (file) => {
+    function requireSource(specifier) { return require(specifier); }
+    new Function("require", code)((next) => requireSource(next));
+    return requireSource(path.join(root, file));
+  };\n`;
+  put("tests/forwarding.test.cjs", forwarding + 'load("src/lib/mid.ts");\n');
+  put("tests/forwardingDynamic.test.cjs", forwarding.replace("path.join(root, file)", "unknownPath") + 'load("src/lib/mid.ts");\n');
+  put("tests/noEnclosingLoader.test.cjs", 'function requireSource(id) { return require(id); }\nnew Function("require", code)((id) => requireSource(id));\n');
+  put("tests/helpers/unrelated.cjs", 'function load(file) { return file; }\nload(process.env.X);\n');
+  put("tests/shadowedLoader.test.cjs", shim + 'require("./helpers/unrelated.cjs");\nload("src/lib/mid.ts");\n');
+  put("tests/assignedAlias.test.cjs", 'const loadTsModule = require("./helpers/loadTs.cjs").loadTsModule;\nloadTsModule(unknownPath);\n');
+  put("tests/blockShadow.test.cjs", helperReq + '{ function loadTsModule(file) { return file; } }\nloadTsModule(unknownPath);\n');
+  put("tests/destructuredFirst.test.cjs", 'function load({}, id) { return require(id); }\nload("src/lib/mid.ts");\n');
+  put("scripts/dynamic.cjs", 'module.exports = (file) => require(file);\n');
+  put("tests/scriptDynamic.test.cjs", 'require("../scripts/dynamic.cjs");\n');
+  const jitiImport = 'const { createJiti } = require("jiti");\n';
+  put("tests/jiti-helper.cjs", jitiImport + 'const jiti = createJiti(__filename);\nexports.load = (p) => jiti(p);\n');
+  put("tests/helpers/jiti-bound.cjs", jitiImport + 'const load = createJiti(__filename);\nexports.load = load;\n');
+  put("tests/helpers/jiti-target.ts", "export const target = 1;\n");
+  for (const [name, helper] of [["jitiWrapped", "./jiti-helper.cjs"], ["jitiBound", "./helpers/jiti-bound.cjs"]]) {
+    const direct = `require(${JSON.stringify(helper)}).load`;
+    put(`tests/${name}Dynamic.test.cjs`, `${direct}(process.env.TARGET);\n`);
+    put(`tests/${name}Destructured.test.cjs`, `const { load } = require(${JSON.stringify(helper)});\nload(process.env.TARGET);\n`);
+    put(`tests/${name}Reference.test.cjs`, `const f = ${direct};\n`);
+    put(`tests/${name}Passed.test.cjs`, `fn(${direct});\n`);
+    put(`tests/${name}Literal.test.cjs`, `${direct}("../src/lib/leaf.ts");\n`);
+    put(`tests/${name}Joined.test.cjs`, `${direct}(path.join("..", "src", "lib", "leaf.ts"));\n`);
+    put(`tests/${name}Missing.test.cjs`, `${direct}("../src/lib/missing.ts");\n`);
+  }
+  put("tests/jitiComputedDynamic.test.cjs", 'require("./helpers/jiti-bound.cjs")["load"](process.env.TARGET);\n');
+  put("tests/jitiMemberComputedDynamic.test.cjs", 'const h = require("./helpers/jiti-bound.cjs"); h["load"](process.env.TARGET);\n');
+  put("tests/jitiHelperRelative.test.cjs", 'require("./helpers/jiti-bound.cjs").load("./jiti-target.ts");\n');
+  put("tests/jitiLocalLiteral.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti("../src/lib/leaf.ts");\n');
+  put("tests/jitiLocalDynamic.test.cjs", jitiImport + 'const jiti = createJiti(__filename);\njiti(process.env.TARGET);\n');
+  put("tests/jitiChainedLiteral.test.cjs", jitiImport + 'createJiti(__filename)("../src/lib/leaf.ts");\n');
+  put("tests/jitiChainedJoined.test.cjs", jitiImport + 'createJiti(__filename)(path.join(root, "src/lib/leaf.ts"));\n');
+  put("tests/jitiChainedMissing.test.cjs", jitiImport + 'createJiti(__filename)("../src/lib/missing.ts");\n');
+  put("tests/helpers/jiti-factory.cjs", jitiImport + 'exports.load = (file) => createJiti(__filename)(path.join(root, file));\n');
+  put("tests/jitiFactoryLiteral.test.cjs", 'require("./helpers/jiti-factory.cjs").load("src/lib/leaf.ts");\n');
+  put("tests/jitiFactoryDynamic.test.cjs", 'require("./helpers/jiti-factory.cjs").load(process.env.TARGET);\n');
+  put("tests/jitiObjectForward.test.cjs", 'const { load } = require("./helpers/jiti-bound.cjs");\nconst helper = { load: (file) => load(file) };\nhelper.load("src/lib/leaf.ts");\n');
+  put("tests/helpers/jiti-directory.cjs", jitiImport + `const directory = path.join(root, "src/lib/dir");
+const load = createJiti(__filename);
+const paths = () => fs.readdirSync(directory).filter((name) => name !== "index.generated.ts").sort();
+exports.definitions = () => paths().map((name) => load(path.join(root, "src/lib/dir", name)));
+exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(path.join(root, relative));
+`);
+  put("tests/jitiDirectory.test.cjs", 'require("./helpers/jiti-directory.cjs").definitions();\n');
+  put("tests/jitiGenerated.test.cjs", 'require("./helpers/jiti-directory.cjs").load("src/lib/dir/index.generated.ts");\n');
+  put("tests/jitiUnboundedJoin.test.cjs", jitiImport + 'const load = createJiti(__filename);\nload(path.join(root, "src/lib/dir", target));\n');
+  put("tests/jitiUnboundedMap.test.cjs", jitiImport + 'const load = createJiti(__filename);\nconst paths = () => [process.env.TARGET];\npaths().map((name) => load(path.join(root, "src/lib/dir", name)));\n');
+  put("tests/jitiChained.test.cjs", jitiImport + 'createJiti(__filename)(process.env.TARGET);\n');
+  put("tests/jitiAssignedChained.test.cjs", jitiImport + 'const result = createJiti(__filename)(process.env.TARGET);\n');
+  put("tests/jitiShadowBinding.test.cjs", helperReq + jitiImport + '{ const loadTsModule = createJiti(__filename); loadTsModule(process.env.TARGET); }\n');
+  put("tests/jitiShadowArrow.test.cjs", helperReq + jitiImport + '{ const jiti = createJiti(__filename); const loadTsModule = (p) => jiti(p); loadTsModule(process.env.TARGET); }\n');
+  put("tests/jitiShadowFunction.test.cjs", helperReq + jitiImport + '{ function loadTsModule(p) { return createJiti(__filename)(p); } loadTsModule(process.env.TARGET); }\n');
+  put("tests/localShadow.test.cjs", helperReq + '{ const loadTsModule = (p) => p; loadTsModule(process.env.TARGET); }\nloadTsModule("src/lib/shimTarget.ts");\n');
+  put("tests/jiti-dynamic-helper.cjs", jitiImport + 'const jiti = createJiti(__filename); jiti(process.env.TARGET);\nexports.load = (p) => p;\n');
+  put("tests/jitiDynamicHelper.test.cjs", 'require("./jiti-dynamic-helper.cjs").load("../src/lib/leaf.ts");\n');
+  put("tests/helpers/create-view-context.cjs", fs.readFileSync(path.join(root, "tests/helpers/create-view-context.cjs"), "utf8"));
+  put("tests/createViewDynamic.test.cjs", 'require("./helpers/create-view-context.cjs").load(process.env.TARGET, {});\n');
+  for (const [name, factory] of [
+    ["createRequireInline", 'require("node:module").createRequire'],
+    ["createRequireMember", "Module.createRequire"],
+    ["createRequireNamed", "createRequire"],
+  ]) {
+    put(`tests/helpers/${name}.cjs`, `const localRequire = ${factory}(__filename);\nexports.load = (specifier) => localRequire(specifier);\n`);
+    put(`tests/${name}Dynamic.test.cjs`, `require("./helpers/${name}.cjs").load(process.env.TARGET);\n`);
+    put(`tests/${name}Guard.test.cjs`, `const localRequire = ${factory}(__filename);\n` + guarded(exclusions).replace("return require(id)", "return localRequire(id)"));
+    put(`tests/${name}Resolve.test.cjs`, `const requireRoot = ${factory}(__filename);\nexports.resolve = (specifier) => requireRoot.resolve(specifier);\n`);
+  }
   put("tests/test-inventory.test.cjs", "// guard\n");
   put("tests/demo-smoke.test.cjs", "// guard\n");
   put("tests/file-size-limit.test.cjs", "// guard\n");
@@ -170,6 +259,39 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
       .trim().split("\n");
   try {
     const leaf = pick("src/lib/leaf.ts");
+    const unrelated = pick("src/lib/other.ts");
+    for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader", "jitiWrappedLiteral", "jitiBoundLiteral", "jitiWrappedJoined", "jitiBoundJoined", "jitiLocalLiteral", "jitiChainedLiteral", "jitiChainedJoined", "jitiFactoryLiteral", "jitiObjectForward"]) {
+      assert.ok(leaf.includes(`tests/${name}.test.cjs`), `${name} follows the loaded file's transitive alias`);
+      assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is not unconditional`);
+    }
+    const unknown = ["arrowDynamic", "arrowMissing", "unknownPath", "forwardingDynamic", "noEnclosingLoader", "assignedAlias", "blockShadow", "destructuredFirst", "scriptDynamic"];
+    for (const name of ["jitiWrapped", "jitiBound"]) {
+      for (const suffix of ["Dynamic", "Destructured", "Reference", "Passed", "Missing"]) unknown.push(`${name}${suffix}`);
+    }
+    unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap", "jitiComputedDynamic", "jitiMemberComputedDynamic");
+    unknown.push("createViewDynamic", "createRequireInlineDynamic", "createRequireMemberDynamic", "createRequireNamedDynamic");
+    for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
+    const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+      `import { reaches } from "./.github/scripts/select-tests.mjs";
+       console.log(JSON.stringify(${JSON.stringify(unknown)}.map(n => reaches("tests/" + n + ".test.cjs", []) === null)));`,
+      "static-fixture",
+    ], { cwd: dir, encoding: "utf8" }));
+    assert.deepEqual(widened, unknown.map(() => true), "unvalidated paths must remain untraceable");
+    for (const name of ["jitiDirectory", "jitiGenerated"]) {
+      assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is directory-bound`);
+      assert.ok(pick("src/lib/dir/index.generated.ts").includes(`tests/${name}.test.cjs`), `${name} selects generated directory entries`);
+      const added = pick("src/lib/dir/new-flag.ts");
+      assert.ok(added[0] === "ALL" || added.includes(`tests/${name}.test.cjs`), `${name} selects new directory entries`);
+    }
+    for (const name of ["createRequireInline", "createRequireMember", "createRequireNamed"]) {
+      for (const suffix of ["Guard", "Resolve"]) {
+        assert.ok(!unrelated.includes(`tests/${name}${suffix}.test.cjs`), `${name}${suffix} does not load unknown files`);
+      }
+    }
+    assert.ok(!unrelated.includes("tests/bareGuard.test.cjs"), "a complete bare-package guard is traceable");
+    assert.ok(!unrelated.includes("tests/localShadow.test.cjs"), "a harmless local shadow is not a loader");
+    assert.ok(!unrelated.includes("tests/jitiHelperRelative.test.cjs"), "a helper-relative jiti literal is not unconditional");
+    assert.ok(pick("tests/helpers/jiti-target.ts").includes("tests/jitiHelperRelative.test.cjs"), "a direct call traces the helper's directory");
     assert.ok(leaf.includes("tests/alias.test.cjs"), "alias + relative hop");
     assert.ok(leaf.includes("tests/viahelper.test.cjs"), "through a test helper");
     assert.ok(leaf.includes("tests/dynamic.test.cjs"), "unresolvable require widens");
@@ -202,6 +324,43 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("shared route helpers still select their route's test hosts", async () => {
+  const cases = [
+    ["src/lib/api/task-writes/route.ts", "tests/agent-actor-archive.test.cjs"],
+    ["src/lib/mcp/tasks/updateTask.ts", "tests/htpr-6927-update-pipeline.test.cjs"],
+    ["src/lib/slack/actions.ts", "tests/slack-app-actions.test.cjs"],
+    ["src/pages/api/comments/updateSeen.ts", "tests/htpr-6992-route-contract.test.cjs"],
+    ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8376-comment-field-validation.test.cjs"],
+    ["src/lib/mcp/operations/comments/operation.ts", "tests/htpr-8377-activity-newest-first.test.cjs"],
+  ];
+  for (const [route, host] of cases) {
+    const selected = await select([route]);
+    assert.notEqual(selected, "ALL");
+    assert.ok(selected.includes(host), `${route} must select ${host}`);
+  }
+});
+
+test("unrelated changes share fewer than 500 unconditional test files", async () => {
+  const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
+  const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
+  assert.notEqual(smoke, "ALL");
+  assert.notEqual(trash, "ALL");
+  const intersection = smoke.filter((file) => trash.includes(file));
+  assert.ok(intersection.length < 500, `${intersection.length} shared test files exceeds 500`);
+});
+
+test("flag definition changes still reach shared module-loader hosts", async () => {
+  const { reaches } = await import(scriptUrl);
+  const changed = "src/lib/flags/definitions/htpr-8090-assignee-inbox.ts";
+  const host = "tests/feature-flags-htpr-8260.test.cjs";
+  const result = reaches(host, [changed]);
+  assert.notEqual(result, null);
+  assert.ok(result.hit.has(changed) || result.weak.has(changed));
+  const selected = await select([changed]);
+  assert.notEqual(selected, "ALL");
+  assert.ok(selected.includes(host));
 });
 
 test("nested suites are discoverable, not just the flat tests dir", async () => {

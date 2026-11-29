@@ -24,7 +24,7 @@ async function withLogin(props, check, options = {}) {
     const mocks = {
       'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
       'next/navigation': { useSearchParams: () => new URLSearchParams(options.search ?? ''), useRouter: () => ({ push() {} }) },
-      'next/font/google': { Newsreader: () => ({ className: 'newsreader' }) },
+      'next/font/local': { default: () => ({ className: 'newsreader' }) },
       'next/image': { default: ({ priority, ...rest }) => React.createElement('img', rest) },
       './Login-2-AB-test': { default: () => null },
       '@/lib/fonts/ibmPlexMono': { ibmPlexMono: { className: 'mono' } },

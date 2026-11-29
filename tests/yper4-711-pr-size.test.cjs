@@ -192,11 +192,12 @@ test('narrow config excludes generated, lock, snapshot and listed fixtures only'
     file('package-lock.json', 900), file('src/generated/client.ts', 900),
     file('src/flags.generated.ts', 900), file('tests/view.snap', 900),
     file('eslint-local-rules/style-guide-suppressions.json', 900),
+    file('config/test-duration-weights.json', 900), file('config/other.json', 100),
     file('tests/fixtures/context.json', 900), file('src/fixtures/real-code.ts', 100),
     file('tests/other-fixtures/real-test.cjs', 100), file('src/package-lock.json', 100),
   ], {}, (result, f) => {
-    assert.deepEqual([result.counted, result.ignored, result.total, result.overCap], [300, 5400, 5700, false]);
-    assert.equal(f.artifact().counted, 300);
+    assert.deepEqual([result.counted, result.ignored, result.total, result.overCap], [400, 6300, 6700, false]);
+    assert.equal(f.artifact().counted, 400);
   });
 });
 
