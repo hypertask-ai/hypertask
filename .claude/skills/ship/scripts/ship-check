@@ -78,7 +78,7 @@ check_deeper() {
   for label in field 'raw source' method 'outside proof' 'breaks if' 'proof gate'; do
     grep -qi "$label:" <<<"$text" || fail "the Deeper: activity on $t has no \"$label:\" part"
   done
-  id=$(grep -oE "proof gate: *$t\.deeper-[a-z0-9-]+" <<<"$text" | head -1 | sed -E 's/^proof gate: *//')
+  id=$(grep -oE "[pP][rR][oO][oO][fF] [gG][aA][tT][eE]: *$t\.deeper-[a-z0-9-]+" <<<"$text" | head -1 | sed -E 's/^[^:]+: *//')
   [ -n "$id" ] || fail "the Deeper: activity on $t must name its proof gate as \"proof gate: $t.deeper-<name>\""
   deeper_gate_runnable "$id"
   case $? in
