@@ -1422,9 +1422,10 @@ function requireRepo(repo) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? "")) throw new Error("repository is not a name");
   return repo;
 }
-function gh(args) {
-  const result = spawnSync("gh", args, { encoding: "utf8", env: githubEnv() });
-  if (result.status !== 0) throw new Error((result.stderr || "gh failed").split("\n")[0]);
+export function gh(args) {
+  const result = spawnSync("gh", args, { encoding: "utf8", env: githubEnv(), maxBuffer: 128 * 1024 * 1024 });
+  if (result.error) throw new Error(`gh ${args[0]}: ${result.error.code ?? result.error.message}`);
+  if (result.status !== 0) throw new Error((result.stderr || `gh ${args[0]} failed`).split("\n")[0]);
   return result.stdout;
 }
 function output(values) {
