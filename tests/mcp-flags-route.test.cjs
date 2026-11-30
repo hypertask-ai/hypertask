@@ -161,6 +161,7 @@ const tx = {
       if (query.where.taskId !== undefined) return commentsMatching(query)[0] ?? null;
       if (query.select.id === undefined && query.select.agentId === true) {
         assert.equal(query.where.id, 123);
+        assert.equal(query.where.agentId, offChange && offChange.agentId);
         assert.equal(query.where.editedAt, null);
         assert.equal(query.where.editedByUserId, null);
         assert.equal(query.where.editedByAgentId, null);
@@ -406,6 +407,14 @@ test("PATCH refuses an Off undo backed by a comment no agent wrote", async () =>
   previousMode = "OFF";
   offChange = { agentId: "runner-3" };
   offUndoComment = null;
+  assert.equal((await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", reason })))).status, 403);
+  assert.equal(writes.length, 0);
+});
+
+test("PATCH refuses an Off undo backed by another agent's comment", async () => {
+  previousMode = "OFF";
+  offChange = { agentId: "runner-3" };
+  offUndoComment = { id: 123, agentId: "runner-9" };
   assert.equal((await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", reason })))).status, 403);
   assert.equal(writes.length, 0);
 });

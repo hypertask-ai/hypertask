@@ -29,6 +29,7 @@ export async function undoesAgentOff(
   const comment = await tx.comment.findFirst({
     where: {
       id: request.commentId,
+      agentId: off.agentId,
       editedAt: null,
       editedByUserId: null,
       editedByAgentId: null,
@@ -41,5 +42,5 @@ export async function undoesAgentOff(
     },
     select: { agentId: true },
   });
-  return Boolean(comment?.agentId);
+  return comment?.agentId === off.agentId;
 }
