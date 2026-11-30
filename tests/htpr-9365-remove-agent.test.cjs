@@ -123,12 +123,14 @@ async function execute(body, extra = {}) {
 
 const eventWrites = () => events().filter(([kind]) => kind === '/api/mcp/assignees/assign')
 
-test('a lead removes one named agent and no other assignee', async () => {
-  const after = await execute({ task_id: 101, remove_agents: ['Design Pass Runner'] })
-  assert.equal(after.status, 200, JSON.stringify(after.body))
-  assert.deepEqual(after.writes.map(([, body]) => body), [
-    { task_id: 101, agent_id: 'agent-design', intent: 'unassign' },
-  ])
+test('a lead removes one named agent and no other assignee, by name or by id', async () => {
+  for (const ref of ['Design Pass Runner', 'agent-design']) {
+    const after = await execute({ task_id: 101, remove_agents: [ref] })
+    assert.equal(after.status, 200, JSON.stringify(after.body))
+    assert.deepEqual(after.writes.map(([, body]) => body), [
+      { task_id: 101, agent_id: 'agent-design', intent: 'unassign' },
+    ])
+  }
 })
 
 test('removal keeps human assignees untouched', async () => {
@@ -141,14 +143,6 @@ test('removal keeps human assignees untouched', async () => {
     { task_id: 101, agent_id: 'agent-lead', intent: 'unassign' },
   ])
   assert.equal(after.writes.some(([, body]) => body.user_ids !== undefined), false)
-})
-
-test('an agent id removes the same row as its display name', async () => {
-  const after = await execute({ task_id: 101, remove_agents: ['agent-design'] })
-  assert.equal(after.status, 200, JSON.stringify(after.body))
-  assert.deepEqual(after.writes.map(([, body]) => body), [
-    { task_id: 101, agent_id: 'agent-design', intent: 'unassign' },
-  ])
 })
 
 test('an unassigned name removes nothing and still succeeds', async () => {
@@ -173,20 +167,25 @@ test('two assigned agents with one name ask for the agent id', async () => {
   assert.deepEqual(after.writes, [])
 })
 
-test('a board the agent cannot write refuses before any assignee write', async () => {
-  const after = await execute({ task_id: 101, remove_agents: ['Design Pass Runner'] }, { accessible: false })
-  assert.equal(after.status, 404, JSON.stringify(after.body))
-  assert.equal(after.writes.length, 0)
+test('refusals write nothing: a board the agent cannot write, an archived ticket, a flag that is off', async () => {
+  const board = await execute({ task_id: 101, remove_agents: ['Design Pass Runner'] }, { accessible: false })
+  assert.equal(board.status, 404, JSON.stringify(board.body))
   assert.deepEqual(state.projectScopeCalls[0], [6, 'agent-lead', null])
-})
 
-test('remove_agents is refused on an archived ticket like other assignee writes', async () => {
-  const after = await execute(
+  const archived = await execute(
     { task_id: 101, remove_agents: ['Design Pass Runner'] },
     { tasks: [{ id: 101, projectId: 15, sectionId: 10, status: 'Archive' }] }
   )
-  assert.equal(after.status, 409, JSON.stringify(after.body))
-  assert.deepEqual(after.writes, [])
+  assert.equal(archived.status, 409, JSON.stringify(archived.body))
+
+  const flaggedOff = await execute(
+    { task_id: 101, remove_agents: ['Design Pass Runner'] },
+    { flagMode: { mode: 'OFF' } }
+  )
+  assert.equal(flaggedOff.status, 400, JSON.stringify(flaggedOff.body))
+  assert.equal(flaggedOff.body.field, 'remove_agents')
+
+  assert.deepEqual([...board.writes, ...archived.writes, ...flaggedOff.writes], [])
 })
 
 test('remove_agents must be a list of agent ids or display names', async () => {
@@ -195,16 +194,6 @@ test('remove_agents must be a list of agent ids or display names', async () => {
     assert.equal(after.status, 400, `${JSON.stringify(value)} ${JSON.stringify(after.body)}`)
     assert.equal(after.body.field, 'remove_agents')
   }
-})
-
-test('remove_agents is refused while the ticket flag is off', async () => {
-  const after = await execute(
-    { task_id: 101, remove_agents: ['Design Pass Runner'] },
-    { flagMode: { mode: 'OFF' } }
-  )
-  assert.equal(after.status, 400, JSON.stringify(after.body))
-  assert.equal(after.body.field, 'remove_agents')
-  assert.deepEqual(after.writes, [])
 })
 
 test('clear and remove in one call drops the agents and keeps the named people', async () => {
