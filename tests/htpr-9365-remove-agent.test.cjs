@@ -8,7 +8,7 @@ let state
 const events = () => state.events
 
 const prisma = {
-  featureFlag: { findUnique: async () => null },
+  featureFlag: { findUnique: async ({ where }) => state.flagMode ?? null },
   task: {
     findMany: async ({ where }) => {
       state.projectScopes.push(where.project)
@@ -91,6 +91,7 @@ function reset(extra = {}) {
       { agentId: 'agent-lead', userId: 6, displayName: 'HT Product Lead' },
     ],
     ctx: { user, agentId: 'agent-lead', teamScope: null },
+    flagMode: undefined,
     ...extra,
   }
 }
@@ -194,6 +195,16 @@ test('remove_agents must be a list of agent ids or display names', async () => {
     assert.equal(after.status, 400, `${JSON.stringify(value)} ${JSON.stringify(after.body)}`)
     assert.equal(after.body.field, 'remove_agents')
   }
+})
+
+test('remove_agents is refused while the ticket flag is off', async () => {
+  const after = await execute(
+    { task_id: 101, remove_agents: ['Design Pass Runner'] },
+    { flagMode: { mode: 'OFF' } }
+  )
+  assert.equal(after.status, 400, JSON.stringify(after.body))
+  assert.equal(after.body.field, 'remove_agents')
+  assert.deepEqual(after.writes, [])
 })
 
 test('clear and remove in one call drops the agents and keeps the named people', async () => {
