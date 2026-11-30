@@ -32,14 +32,10 @@ function ambiguousName(ref: string, agents: AssignedAgent[]) {
 export function resolveAgentIds(refs: string[], agents: AssignedAgent[]): string[] {
     const resolved = new Set<string>();
     for (const ref of refs) {
-        const byId = agents.find((agent) => agent.agentId === ref);
-        if (byId) {
-            resolved.add(byId.agentId);
-            continue;
-        }
         const byName = agents.filter((agent) => matchesName(agent, ref));
         if (byName.length > 1) throw ambiguousName(ref, byName);
-        if (byName.length === 1) resolved.add(byName[0].agentId);
+        const match = agents.find((agent) => agent.agentId === ref) ?? byName[0];
+        if (match) resolved.add(match.agentId);
     }
     return [...resolved];
 }
@@ -61,7 +57,6 @@ async function unassignAgent(context: TaskUpdateFieldContext, taskId: number, ag
         throw forwardedRefusal(response.status, 'invalid_field', message, 'remove_agents')
             ?? new Error(message);
     }
-    await response.json().catch(() => null);
 }
 
 export async function removeTaskAgents(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {

@@ -70,16 +70,16 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
     }
     
     let removeAgentRefs: string[] | undefined;
-    if (requestBody.remove_agents !== undefined && !(userId !== undefined && await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId))) {
-        return NextResponse.json(
-            {
-                ...buildFieldError('invalid_field', 'remove_agents', 'remove_agents is not available yet'),
-                ...(dryRun && { valid: false })
-            },
-            { status: 400 }
-        );
-    }
     if (requestBody.remove_agents !== undefined) {
+        if (!(userId !== undefined && await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId))) {
+            return NextResponse.json(
+                {
+                    ...buildFieldError('invalid_field', 'remove_agents', 'remove_agents is not available yet'),
+                    ...(dryRun && { valid: false })
+                },
+                { status: 400 }
+            );
+        }
         const raw = requestBody.remove_agents;
         const invalid = !Array.isArray(raw) || raw.length === 0 || raw.length > 20 ||
             raw.some((ref) => typeof ref !== 'string' || ref.trim().length === 0 || ref.length > 120);
