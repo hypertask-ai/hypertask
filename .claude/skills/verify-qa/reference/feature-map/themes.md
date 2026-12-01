@@ -14,6 +14,7 @@
 - Open `/settings`. The screen title is Settings and the first section is General. Choose Appearance under Profile. The theme list is on that page.
 - Settings → Appearance: use the existing theme picker.
 - Ctrl+K: search for the theme name, then press Enter.
+- Manage custom fields has no button on the board. Open the command palette with Ctrl+K, or on phone with the `Commands` top-bar button. The desktop `New Task` rail button opens it on the New Task tab, so switch to its Search tab first. Type `Manage custom fields` in `Type a command or search`, then press Enter. A board with no custom fields shows "No custom fields yet" and no Rail or Table switch, so create one first with `POST /api/customFields` `{"projectId": <board id>, "name": "Rail check", "type": "Text"}` (201). A new field has Rail and Table both on.
 - QA 985 uses `~/.config/hypertask-videos/storageState-qa.json`.
 - QA Sandbox: `/project-7049`; open one existing task from a card. Also check `/inbox`.
 
