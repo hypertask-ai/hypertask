@@ -1,78 +1,52 @@
 import prisma from '@/lib/prisma';
 import { boardAgentVisibilityWhere } from '@/lib/agents/visibility';
 import { forwardedRefusal } from '@/lib/api/refusal';
+import { removeMatchingAssignees } from '@/utils/controllers/assignees/assign';
+import type { IUser } from '@/models/model';
+import { taskBaseUri } from '@/utils';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
-type AssignedAgentRow = {
-    agentId: string | null;
-    agent: { id: string; displayName: string | null } | null;
-};
-
 type AssignedAgent = { agentId: string; displayName: string };
-
-function assignedAgents(rows: AssignedAgentRow[]): AssignedAgent[] {
-    return rows.flatMap((row) => row.agentId && row.agent
-        ? [{ agentId: row.agentId, displayName: row.agent.displayName ?? '' }]
-        : []);
-}
-
-function matchesName(agent: AssignedAgent, ref: string) {
-    return agent.displayName.toLowerCase() === ref.toLowerCase();
-}
-
-function ambiguousName(ref: string, agents: AssignedAgent[]) {
-    return forwardedRefusal(
-        400,
-        'invalid_field',
-        `${agents.length} assigned agents are named "${ref}": ${agents.map((agent) => agent.agentId).join(', ')}. Pass the agent id instead.`,
-        'remove_agents',
-    );
-}
 
 export function resolveAgentIds(refs: string[], agents: AssignedAgent[]): string[] {
     const resolved = new Set<string>();
     for (const ref of refs) {
-        const byName = agents.filter((agent) => matchesName(agent, ref));
-        if (byName.length > 1) throw ambiguousName(ref, byName);
-        const match = agents.find((agent) => agent.agentId === ref) ?? byName[0];
+        const byId = agents.find((agent) => agent.agentId === ref);
+        const byName = agents.filter((agent) => agent.displayName.toLowerCase() === ref.toLowerCase());
+        if (!byId && byName.length > 1) {
+            throw forwardedRefusal(400, 'invalid_field',
+                `${byName.length} assigned agents are named "${ref}": ${byName.map((agent) => agent.agentId).join(', ')}. Pass the agent id instead.`,
+                'remove_agents');
+        }
+        const match = byId ?? byName[0];
         if (match) resolved.add(match.agentId);
     }
     return [...resolved];
 }
 
-async function unassignAgent(context: TaskUpdateFieldContext, taskId: number, agentId: string) {
-    const { request, baseUrl } = context;
-    const authorization = request.headers.get('Authorization');
-    if (!authorization?.startsWith('Bearer ')) {
-        throw forwardedRefusal(401, 'unauthorized', 'Missing Authorization for agent removal', 'remove_agents');
-    }
-    const response = await fetch(`${baseUrl}/api/mcp/assignees/assign`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: authorization },
-        body: JSON.stringify({ task_id: taskId, agent_id: agentId, intent: 'unassign' }),
-    });
-    if (!response.ok) {
-        const failure = await response.json().catch(() => ({}));
-        const message = failure.error ?? failure.message ?? `Unassign failed: ${response.status}`;
-        throw forwardedRefusal(response.status, 'invalid_field', message, 'remove_agents')
-            ?? new Error(message);
-    }
-}
-
 export async function removeTaskAgents(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
-    const { removeAgentRefs, userObj } = context;
+    const { removeAgentRefs, userObj, ctx } = context;
     if (!removeAgentRefs?.length) return;
-
-    const rows: AssignedAgentRow[] = await prisma.assignees.findMany({
-        where: {
-            taskId: task.id,
-            agentId: { not: null },
-            agent: boardAgentVisibilityWhere(userObj.id),
-        },
-        select: { agentId: true, agent: { select: { id: true, displayName: true } } },
+    const rows = await prisma.assignees.findMany({
+        where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id) },
+        select: { agentId: true, agent: { select: { displayName: true } } },
     });
-
-    for (const agentId of resolveAgentIds(removeAgentRefs, assignedAgents(rows))) {
-        await unassignAgent(context, task.id, agentId);
+    const agentIds = resolveAgentIds(removeAgentRefs, rows.flatMap((row) => row.agentId && row.agent
+        ? [{ agentId: row.agentId, displayName: row.agent.displayName ?? '' }] : []));
+    if (!agentIds.length) return;
+    const currentTask = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
+    const currentUser: IUser = {
+        ...userObj, displayName: userObj.displayName ?? undefined, photoURL: userObj.photoURL ?? undefined,
+        uid: '', stripe_customer_id: '', joinedAt: new Date(), UserSettingId: '', UserSetting: {} as IUser['UserSetting'],
+    };
+    const result = await removeMatchingAssignees({
+        taskId: task.id, task: currentTask, currentUser, userId: userObj.id,
+        agentAssignerId: ctx.agentId ?? undefined, teamScope: ctx.teamScope,
+        agentIds, assigns: [], devices: [], afterAppDomain: `${taskBaseUri}project-${task.projectId}/${currentTask.uniqueIndex}`, assigneeIntent: 'Unassigned',
+        expectedProjectId: task.projectId, expectedSectionId: task.sectionId,
+        allowHumanOverride: !ctx.agentId,
+    });
+    if (result.outcome === 'stale-task') {
+        throw forwardedRefusal(409, 'invalid_field', 'Task changed before agent removal', 'remove_agents');
     }
 }

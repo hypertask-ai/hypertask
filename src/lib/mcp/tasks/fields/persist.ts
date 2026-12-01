@@ -46,6 +46,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 )
             }
 
+            await removeTaskAgents(context, task);
             await updateTaskSection(context, task);
             await updateTaskStatus(context, task);
             const dueDateValue = hasDueDate
@@ -59,7 +60,6 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
             await updateTaskContract(context, task);
             await updateTaskPullRequest(context, task);
             await updateTaskAssignees(context, task);
-            await removeTaskAgents(context, task);
 
             return { success: true, taskId: task.id }
         } catch (error) {

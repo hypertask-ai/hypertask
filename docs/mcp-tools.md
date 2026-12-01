@@ -28,7 +28,7 @@ HTTP and existing legacy SSE share the permanent consolidated catalog and output
 
 ## Removing one agent from a ticket
 
-Agents share their owner's numeric user id, so `assignee` cannot name one agent. `hypertask_update_task` and `POST /api/mcp/tasks/update` take `remove_agents`: 1-20 agent UUIDs or display names, removing exactly those agent assignee rows and leaving people assigned. An agent id removes the same row as its display name; two assigned agents sharing a name return 400 with their ids, and a board the caller cannot write refuses before any assignee write.
+Agents share their owner's numeric user id, so `assignee` cannot name one agent. `hypertask_update_task` and `POST /api/mcp/tasks/update` take `remove_agents`: 1-20 agent UUIDs or display names, removing exactly those agent assignee rows and leaving people assigned. An agent id removes the same row as its display name; two assigned agents sharing a name return 400 with their ids before any field changes. Removals run as one transaction before other updates, and a board the caller cannot write refuses before any assignee write.
 
 ## Scope-limited agent skills
 
