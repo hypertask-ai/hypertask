@@ -105,6 +105,54 @@ test("a placeholder-only control triggers a re-plan instead of reaching the driv
   assert.equal(plan.unevaluated, "");
 });
 
+test("accessible-only attributes are not advertised or accepted as displayed text", async () => {
+  const { controls, controlsBlock, review } = await import("../scripts/lib/pstack-ground.cjs");
+  for (const attribute of ['aria-label="Start dictation"', "aria-label={'Start dictation'}", 'ariaLabel="Start dictation"', 'ariaLabel={"Start dictation"}', 'title="Start dictation"', 'alt="Start dictation"', 'aria-description="Start dictation"', 'ariaDescription={"Start dictation"}']) {
+    const corpus = `<button ${attribute} data-testid="chat-mic" /><button>Send</button><Field label="Message" />`;
+    assert.deepEqual(controls(corpus).texts, ["Message", "Send"]);
+    assert.match(controlsBlock(corpus), /visible text: Message, Send$/);
+    const actions = [{ op: "click", testid: "chat-mic" }];
+    const checked = review({ journeys: [{ actions, expect: [{ text: "Start dictation" }, { text: "Send" }, { text: "Message" }] }], corpus });
+    assert.deepEqual(checked.problems, ['change:primary expect 1: "Start dictation" is not visible text']);
+    assert.deepEqual(checked.journeys[0].actions, actions);
+    assert.deepEqual(checked.dropped, []);
+    const displayed = review({ journeys: [{ actions, expect: [{ text: "Start dictation" }] }], corpus: `${corpus}<span>Start dictation</span>` });
+    assert.deepEqual(displayed.problems, []);
+  }
+});
+
+test("accessible names remain role/name click targets without becoming visible expectations", async () => {
+  const { controlsBlock, review } = await import("../scripts/lib/pstack-ground.cjs");
+  const corpus = '<button aria-label="Start dictation" data-testid="chat-mic" /><button ariaLabel={"Stop dictation"} /><button>Send</button>';
+  assert.match(controlsBlock(corpus), /accessible names \(aria-label, reach them by role and name\): Start dictation, Stop dictation/);
+  assert.match(controlsBlock(corpus), /visible text: Send$/);
+  const actions = [{ op: "click", text: "Start dictation" }, { op: "click", text: "Stop dictation" }, { op: "click", testid: "chat-mic" }, { op: "click", text: "Send" }];
+  const checked = review({ journeys: [{ actions, expect: [{ text: "Send" }] }], corpus });
+  assert.deepEqual(checked.problems, []);
+  assert.deepEqual(checked.journeys[0].actions, actions);
+});
+
+test("an accessible-only expectation triggers a re-plan using displayed text", async () => {
+  const { planFromRequest } = await load();
+  const prompts = [];
+  const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
+    binding,
+    pages: [],
+    ground: { corpus: '<button aria-label="Start dictation" data-testid="chat-mic" /><span>Listening</span>', routes: [] },
+    ask(prompt) {
+      prompts.push(prompt);
+      return { actions: [{ op: "click", text: "Start dictation" }], expect: [{ text: prompts.length === 1 ? "Start dictation" : "Listening" }], reason: "start the mic" };
+    },
+  });
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /visible text: Listening/);
+  assert.doesNotMatch(prompts[0], /visible text: [^\n]*Start dictation/);
+  assert.match(prompts[1], /change:primary expect 1: "Start dictation" is not visible text/);
+  assert.deepEqual(plan.actions, [{ op: "click", text: "Start dictation" }]);
+  assert.deepEqual(plan.expect, [{ text: "Listening" }]);
+  assert.equal(plan.unevaluated, "");
+});
+
 test("a click by data-testid is carried through the plan and a made up one is refused", async () => {
   const { allowAction } = await load();
   assert.deepEqual(allowAction({ op: "click", testid: "chat-mic" }), { op: "click", testid: "chat-mic" });

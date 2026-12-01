@@ -80,7 +80,7 @@
     ],
     "problems": [
       "change:repro step 2 click: \"Mic\" is not in the head source",
-      "change:repro expect 1: \"Message\" is a placeholder, not visible text",
+      "change:repro expect 1: \"Message\" is not visible text",
       "change:wrong-testid step 2 click: testid \"microphone\" is not in the head source"
     ],
     "dropped": []
