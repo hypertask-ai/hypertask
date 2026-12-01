@@ -153,19 +153,19 @@ test('the pages comment route refuses an unknown kind before any write', async (
   assert.equal(writes.length, 0)
 })
 
-function aiTool({ actingAgentId }) {
+function aiTool({ actingAgentId, redis, taskIds = [99] }) {
   const logCalls = { runs: [], activities: [] }
   const writes = []
   const { createAddCommentTool } = load('src/lib/ai/tools/addComment.ts', {
     ai: { tool: (definition) => definition },
     '@/lib/prisma': { default: {
-      task: { findUnique: async ({ where }) => ({ id: where.id, title: 'Task', projectId: 15, uniqueIndex: 9702, userId: 6 }) },
+      task: { findUnique: async ({ where }) => ({ id: where.id, title: `Task ${where.id}`, projectId: 15, uniqueIndex: where.id, userId: 6 }) },
       user: { findUnique: async () => ({ id: 6, displayName: 'Owner' }) },
       comment: { findUnique: async () => null },
     } },
     '@/lib/ai/tools/execution': {
       withToolErrors: (fn) => fn,
-      resolveTaskForTool: async () => ({ task: { id: 99 } }),
+      resolveTaskForTool: async (_user, { task_id }) => ({ task: taskIds.includes(task_id) ? { id: task_id } : null }),
     },
     '@/lib/ai/tools/helpers': {
       sanitizeForJson: (value) => value,
@@ -190,6 +190,7 @@ function aiTool({ actingAgentId }) {
     '@/lib/ai/chatStream/errors': { errorMessage: (error) => error.message },
     '@/lib/mcp/boards/links': { buildMcpTaskUrl: () => 'https://app.hypertask.ai/detail/project-15/9702' },
     ...agentRunsStubs(logCalls),
+    ...(redis ? { '@/lib/ai/bulkConfirmation': { requireCrossMessageConfirmation: (input) => realConfirmation({ ...input, getRedisClient: async () => redis }) } } : {}),
   })
   const tool = createAddCommentTool({
     user: { id: 6 },
@@ -203,6 +204,61 @@ function aiTool({ actingAgentId }) {
   }).hypertask_add_comment
   return { writes, logCalls, run: (input) => tool.execute(tool.inputSchema.parse(input)) }
 }
+
+class BulkRedis {
+  constructor() {
+    this.tokens = new Map()
+    this.sets = new Map()
+  }
+
+  async getdel(key) {
+    const value = this.tokens.get(key) ?? null
+    this.tokens.delete(key)
+    return value
+  }
+
+  async set(key, value) {
+    this.tokens.set(key, value)
+    return 'OK'
+  }
+
+  multi() {
+    const commands = []
+    const transaction = {
+      sadd: (key, ...members) => {
+        commands.push(() => {
+          const set = this.sets.get(key) ?? new Set()
+          let added = 0
+          for (const member of members) {
+            if (!set.has(member)) added++
+            set.add(member)
+          }
+          this.sets.set(key, set)
+          return added
+        })
+        return transaction
+      },
+      expire: () => {
+        commands.push(() => 1)
+        return transaction
+      },
+      exec: async () => commands.map((command) => [null, command()]),
+    }
+    return transaction
+  }
+
+  async srem(key, ...members) {
+    return members.filter((member) => this.sets.get(key)?.delete(member)).length
+  }
+
+  async del(key) {
+    return this.sets.delete(key) ? 1 : 0
+  }
+}
+
+const { requireCrossMessageConfirmation: realConfirmation } = load('src/lib/ai/bulkConfirmation.ts', {
+  '@/lib/redis': { getRedis: async () => { throw new Error('Tests must inject Redis') } },
+})
 
 test('the AI comment tool saves an agent note with no kind to the agent log', async () => {
   const tool = aiTool({ actingAgentId: 'agent-1' })
@@ -247,4 +303,88 @@ test('agent-facing tool text says an untyped agent comment goes to the agent log
   })
   assert.match(hello.HELLO_CAPABILITIES.comments, /saved to the agent log/)
   assert.doesNotMatch(hello.HELLO_CAPABILITIES.comments, /is refused and nothing is saved/)
+})
+
+const bulkTaskIds = [91, 92, 93, 94]
+const bulkIds = { task_ids: bulkTaskIds }
+
+test('a bulk preview made without kind cannot be confirmed with kind qa', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: 'agent-1', redis })
+  const shown = await preview.run({ ...bulkIds, text: 'Nightly status', confirmed: false })
+  assert.equal(shown.confirmation_required, true)
+  assert.match(shown.message, /goes to the agent log/)
+  assert.deepEqual(preview.writes, [])
+  assert.deepEqual(preview.logCalls.activities, [])
+
+  const tampered = aiTool({ actingAgentId: 'agent-1', redis })
+  const refused = await tampered.run({ ...bulkIds, text: 'Nightly status', kind: 'qa', confirmed: true })
+  assert.equal(refused.confirmation_required, true)
+  assert.match(refused.message, /goes to the task thread/)
+  assert.deepEqual(tampered.writes, [])
+  assert.deepEqual(tampered.logCalls.activities, [])
+})
+
+test('a bulk preview made with kind qa cannot be confirmed without kind', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: 'agent-1', redis })
+  const shown = await preview.run({ ...bulkIds, text: 'Nightly status', kind: 'qa', confirmed: false })
+  assert.equal(shown.confirmation_required, true)
+  assert.match(shown.message, /goes to the task thread/)
+  assert.deepEqual(preview.writes, [])
+
+  const tampered = aiTool({ actingAgentId: 'agent-1', redis })
+  const refused = await tampered.run({ ...bulkIds, text: 'Nightly status', confirmed: true })
+  assert.equal(refused.confirmation_required, true)
+  assert.deepEqual(tampered.writes, [])
+  assert.deepEqual(tampered.logCalls.activities, [])
+})
+
+test('a bulk preview with kind done cannot be confirmed as kind qa', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: 'agent-1', redis })
+  assert.equal((await preview.run({ ...bulkIds, text: 'Nightly status', kind: 'done', confirmed: false })).confirmation_required, true)
+  const tampered = aiTool({ actingAgentId: 'agent-1', redis })
+  assert.equal((await tampered.run({ ...bulkIds, text: 'Nightly status', kind: 'qa', confirmed: true })).confirmation_required, true)
+  assert.deepEqual(tampered.writes, [])
+})
+
+test('an unchanged private bulk preview still confirms and writes four agent log entries', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: 'agent-1', redis })
+  assert.equal((await preview.run({ ...bulkIds, text: 'Nightly status', confirmed: false })).confirmation_required, true)
+  assert.deepEqual(preview.logCalls.activities, [])
+
+  const yes = aiTool({ actingAgentId: 'agent-1', redis })
+  const result = await yes.run({ ...bulkIds, text: 'Nightly status', confirmed: true })
+  assert.equal(result.success, true)
+  assert.equal(result.tasks.length, 4)
+  assert.deepEqual(result.tasks.map((task) => task.routedTo), ['log', 'log', 'log', 'log'])
+  assert.deepEqual(yes.logCalls.activities.map(([, , input]) => input.text), Array(4).fill('Nightly status'))
+  assert.deepEqual(yes.writes, [])
+})
+
+test('an unchanged visible bulk preview still confirms and publishes four comments', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: 'agent-1', redis })
+  assert.equal((await preview.run({ ...bulkIds, text: 'QA passed.', kind: 'qa', confirmed: false })).confirmation_required, true)
+  assert.deepEqual(preview.writes, [])
+
+  const yes = aiTool({ actingAgentId: 'agent-1', redis })
+  const result = await yes.run({ ...bulkIds, text: 'QA passed.', kind: 'qa', confirmed: true })
+  assert.equal(result.success, true)
+  assert.equal(yes.writes.length, 4)
+  assert.deepEqual(yes.writes.map((write) => write.kind), ['qa', 'qa', 'qa', 'qa'])
+  assert.deepEqual(yes.logCalls.activities, [])
+})
+
+test('a bulk preview for people never binds a person comment to a kind', async () => {
+  const redis = new BulkRedis()
+  const preview = aiTool({ actingAgentId: null, redis })
+  assert.equal((await preview.run({ ...bulkIds, text: 'Nightly status', confirmed: false })).confirmation_required, true)
+  const yes = aiTool({ actingAgentId: null, redis })
+  const result = await yes.run({ ...bulkIds, text: 'Nightly status', confirmed: true })
+  assert.equal(result.success, true)
+  assert.equal(yes.writes.length, 4)
+  assert.deepEqual(yes.writes.map((write) => write.kind), [undefined, undefined, undefined, undefined])
 })

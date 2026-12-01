@@ -94,6 +94,7 @@ export function createAddCommentTool(context: ToolContext) {
           [],
           [
             ["text", input.text.trim()],
+            ...(input.kind !== undefined ? [["kind", input.kind]] : []),
             ...(input.images !== undefined ? [["images", input.images]] : []),
             ...(input.mentions !== undefined ? [["mentions", input.mentions]] : []),
             ...(input.image_urls !== undefined ? [["image_urls", input.image_urls]] : []),
@@ -142,7 +143,8 @@ export function createAddCommentTool(context: ToolContext) {
               ...(input.inline_images !== undefined ? { inline_images: input.inline_images } : {}),
               message:
                 `This would comment on ${targets.length} tasks. Nothing has been changed yet. ` +
-                "If there are more comments in the requested scope, preview them now with confirmed: false too. Then end your turn: list the full scope for the user and ask them to confirm once. Only after they say yes, in a new message, call this tool again with confirmed: true for each batch; the yes covers only previewed tasks with the same comment and attachments.",
+                `The comment goes to ${actingAgentId && input.kind === undefined ? "the agent log, which people do not see" : "the task thread, which people see"}. ` +
+                "If there are more comments in the requested scope, preview them now with confirmed: false too. Then end your turn: list the full scope for the user and ask them to confirm once. Only after they say yes, in a new message, call this tool again with confirmed: true for each batch; the yes covers only previewed tasks with the same comment, attachments and destination.",
             });
           }
         }
