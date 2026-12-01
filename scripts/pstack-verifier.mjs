@@ -1009,6 +1009,16 @@ async function callApi(page, action, base, projectId, taskId, bearer, archivedPr
   const at = raw.indexOf(action.expectText);
   return redact(raw.slice(Math.max(0, at - 40), at + action.expectText.length + 80), [bearer, agentBearer, ...secretValues()]).slice(0, 180);
 }
+export function matchesExpectedUrl(actualUrl, expectedPath) {
+  const actual = new URL(actualUrl), want = new URL(expectedPath, actual);
+  if (actual.pathname !== want.pathname) return false;
+  for (const key of new Set(want.searchParams.keys())) {
+    const expected = want.searchParams.getAll(key).sort();
+    const values = actual.searchParams.getAll(key).sort();
+    if (values.length !== expected.length || expected.some((value, index) => value !== values[index])) return false;
+  }
+  return true;
+}
 export async function runPlan({ page, plan, base, projectId, taskId, bearer, agentBearer, archivedProjectId, agentId, shotsDir, navigations, settle = loadingLib.waitForLoadingGone }) {
   const steps = [], expects = [], responses = [];
   const apiOnly = plan.actions.every((action) => action.op === "api");
@@ -1040,7 +1050,7 @@ export async function runPlan({ page, plan, base, projectId, taskId, bearer, age
         catch { throw new Error("text not visible"); }
       } else {
         const path = seedPath(item.path, projectId, agentId);
-        try { await page.waitForURL((url) => { const want = new URL(path, url); return url.pathname === want.pathname && url.search === want.search; }, { timeout: 8000 }); } catch { throw new Error("url did not match"); }
+        try { await page.waitForURL((url) => matchesExpectedUrl(url, path), { timeout: 8000 }); } catch { throw new Error("url did not match"); }
       }
     } catch (caught) { ok = false; error = failureText(caught); }
     expects.push({ expect: item, ok, error, ...(note ? { note } : {}) });
