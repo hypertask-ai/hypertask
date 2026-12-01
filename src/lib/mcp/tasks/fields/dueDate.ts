@@ -1,5 +1,18 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
-import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
+import { RefusalError } from '@/lib/api/refusal';
+import type { TaskUpdateBody, TaskUpdateFieldContext, TaskUpdateTarget } from './types';
+
+export function parseDueDateUpdate(requestBody: TaskUpdateBody): Date | null {
+    const value = requestBody.due_date;
+    const parsed = value === null ? null : typeof value === 'string' ? new Date(value.trim()) : undefined;
+    if (parsed === undefined || (parsed !== null && Number.isNaN(parsed.getTime()))) {
+        throw new RefusalError({
+            status: 400, reason: 'invalid_field', field: 'due_date',
+            message: 'due_date must be a date string or null',
+        });
+    }
+    return parsed;
+}
 
 export async function updateTaskDueDate(context: TaskUpdateFieldContext, task: TaskUpdateTarget, dueDateValue: Date | null | undefined) {
     const { requestBody, hasDueDate, baseUrl, ctx, authCookieHeader } = context;

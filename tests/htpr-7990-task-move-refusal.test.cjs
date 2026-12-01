@@ -16,13 +16,14 @@ const fields = {
   section: { updateTaskSection },
   status: { updateTaskStatus: async () => {} },
   text: { updateTaskText: async () => {} },
-  dueDate: { updateTaskDueDate: async () => {} },
+  dueDate: { updateTaskDueDate: async () => {}, parseDueDateUpdate: () => undefined },
   priority: { updateTaskPriority: async () => {} },
   estimate: { updateTaskEstimate: async () => {} },
-  labels: { updateTaskLabels: async () => {} },
+  labels: { updateTaskLabels: async () => {}, validateTaskLabels: async () => {} },
   contract: { updateTaskContract: async () => {} },
   pullRequest: { updateTaskPullRequest: async () => {} },
   assignees: { updateTaskAssignees: async () => {} },
+  removeAgents: { removeTaskAgents: async () => {}, resolveRemovalAgentIds: async () => [] },
 };
 const { persistTaskUpdates } = load('src/lib/mcp/tasks/fields/persist.ts', {
   '@/lib/planLimits': { isPlanLimitReachedError: () => false },

@@ -18,6 +18,7 @@ const prisma = {
   },
   user: { findUnique: async () => user },
   section: { findUnique: async () => state.sectionInfo ?? null, findMany: async () => [] },
+  label: { findMany: async () => state.labels ?? [] },
   agent: { findUnique: async () => ({ id: 'lead', userId: 6, displayName: 'Lead' }), findFirst: async () => ({ id: 'lead', displayName: 'Lead' }) },
   assignees: {
     findMany: async ({ where }) => state.assignees.filter((row) => where.agentId === null
@@ -50,7 +51,16 @@ const load = loader({
   'src/utils/controllers/notifications/agentActionRecipients.ts': {},
   'src/utils/controllers/notifications/sendAssignEmail.ts': {},
   '@/utils/controllers/agents/boardMembers': {},
-  '@/lib/mcp/tasks/services': {},
+  '@/lib/mcp/tasks/services': {
+    resolveLabelIds: async (projectId, labels) => {
+      const known = new Map((state.labels ?? []).map((label) => [label.value, label.id]))
+      const unresolved = labels.filter((label) => !known.has(label))
+      if (unresolved.length) throw new Error(`Unknown labels: ${unresolved.join(', ')}`)
+      return labels.map((label) => known.get(label))
+    },
+    setTaskLabels: async (taskId, projectId, labels) => { state.writes.push(['labels', { labels }]) },
+    mutateTaskLabels: async (taskId, projectId, changes) => { state.writes.push(['labels', changes]) },
+  },
   '@/lib/agents/publicAgent': {},
   '@/lib/agentWebhooks/outbox': {
     persistAgentWebhookEvent: async (_, event) => {
@@ -67,7 +77,7 @@ async function execute(body, extra = {}) {
   state = {
     accessible: true, scopes: [], writes: [], tasks: [{ id: 101, projectId: 15, sectionId: 10, status: 'Normal', title: 'Before' }],
     assignees: [agent('design', 'Design Runner'), agent('lead', 'Lead'), { id: 3, agentId: null, userId: 985 }],
-    ctx: { user, agentId: 'lead', teamScope: null }, ...extra,
+    ctx: { user, agentId: 'lead', teamScope: null }, labels: [], ...extra,
   }
   const previous = globalThis.fetch
   globalThis.fetch = async (url, options) => {
@@ -109,6 +119,42 @@ test('missing and cross-board sections refuse without removing agents or changin
     assert.deepEqual(remaining(), ['design', 'lead', null])
     assert.deepEqual(state.writes, [])
   }
+})
+test('ambiguous multi-target removals refuse before any other field is written', async () => {
+  for (const body of [
+    { task_id: 101, remove_agents: ['design', 'Runner'] },
+    { task_id: 101, remove_agents: ['Runner', 'design'] },
+    { task_id: 101, title: 'After', sectionId: 20, remove_agents: ['design', 'Runner'] },
+  ]) {
+    const after = await execute(body, {
+      assignees: [agent('design'), agent('a', 'Runner'), agent('b', 'Runner')],
+      sectionInfo: { projectId: 15, section_title: 'Ready' },
+    })
+    assert.equal(after.status, 400, JSON.stringify(after.body))
+    assert.equal(after.body.field, 'remove_agents')
+    assert.deepEqual(state.writes, [])
+    assert.deepEqual(remaining(), ['design', 'a', 'b'])
+  }
+})
+test('an unknown label and an invalid due date refuse before the agent removal is committed', async () => {
+  const unknownLabel = await execute({ task_id: 101, labels: ['Missing label'], remove_agents: ['design'] }, { labels: [{ id: 'label-1', value: 'Shipped' }] })
+  assert.equal(unknownLabel.status, 500, JSON.stringify(unknownLabel.body))
+  assert.deepEqual(state.writes, [])
+  assert.deepEqual(remaining(), ['design', 'lead', null])
+  const badDueDate = await execute({ task_id: 101, due_date: 'not-a-date', remove_agents: ['design'] })
+  assert.equal(badDueDate.status, 400, JSON.stringify(badDueDate.body))
+  assert.equal(badDueDate.body.field, 'due_date')
+  assert.deepEqual(state.writes, [])
+  assert.deepEqual(remaining(), ['design', 'lead', null])
+})
+test('allowed removals still succeed alongside a section move and a label change', async () => {
+  const after = await execute({ task_id: 101, sectionId: 20, labels: ['Shipped'], remove_agents: ['design'] }, {
+    sectionInfo: { projectId: 15, section_title: 'Ready' },
+    labels: [{ id: 'label-1', value: 'Shipped' }],
+  })
+  assert.equal(after.status, 200, JSON.stringify(after.body))
+  assert.deepEqual(remaining(), ['lead', null])
+  assert.deepEqual(state.writes.filter(([, body]) => body?.sectionId === 20).length, 1)
 })
 test('failure on the second removal rolls back the whole batch before other fields change', async () => {
   const after = await execute({ task_id: 101, title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' })

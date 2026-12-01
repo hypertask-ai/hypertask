@@ -16,10 +16,19 @@ const status = load('src/lib/mcp/tasks/fields/status.ts', {
 });
 const types = load('src/lib/mcp/tasks/fields/types.ts');
 
-const fieldUpdaters = Object.fromEntries(
-  ['section', 'text', 'dueDate', 'priority', 'estimate', 'labels', 'contract', 'pullRequest', 'assignees']
-    .map((name) => [`./${name}`, { [`updateTask${name[0].toUpperCase()}${name.slice(1)}`]: async () => {} }]),
-);
+const stubbed = async () => {};
+const fieldUpdaters = {
+  './section': { updateTaskSection: stubbed },
+  './text': { updateTaskText: stubbed },
+  './dueDate': { updateTaskDueDate: stubbed, parseDueDateUpdate: () => undefined },
+  './priority': { updateTaskPriority: stubbed },
+  './estimate': { updateTaskEstimate: stubbed },
+  './labels': { updateTaskLabels: stubbed, validateTaskLabels: stubbed },
+  './contract': { updateTaskContract: stubbed },
+  './pullRequest': { updateTaskPullRequest: stubbed },
+  './assignees': { updateTaskAssignees: stubbed },
+  './removeAgents': { removeTaskAgents: stubbed, resolveRemovalAgentIds: async () => [] },
+};
 
 function loadPersist() {
   return load('src/lib/mcp/tasks/fields/persist.ts', {
