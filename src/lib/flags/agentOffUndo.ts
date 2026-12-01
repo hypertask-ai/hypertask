@@ -26,6 +26,7 @@ export async function undoesAgentOff(
     select: { agentId: true },
   });
   if (!off?.agentId) return false;
+  await tx.$queryRaw`SELECT id FROM "Comment" WHERE id = ${request.commentId} FOR UPDATE`;
   const comment = await tx.comment.findFirst({
     where: {
       id: request.commentId,

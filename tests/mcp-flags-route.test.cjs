@@ -37,6 +37,8 @@ let ticketComments;
 let leadAgent;
 let candidateLocks;
 let editOnCandidateLock;
+let undoCommentLocks;
+let editOnUndoCommentLock;
 let approvalLogs;
 let auditLogs;
 let latestChange;
@@ -138,6 +140,13 @@ const tx = {
       if (editOnCandidateLock) editOnCandidateLock(commentId);
       return ticketComments.filter((row) => row.id === commentId).map(({ id }) => ({ id }));
     }
+    if (sql === 'SELECT id FROM "Comment" WHERE id = ? FOR UPDATE') {
+      undoCommentLocks.push(commentId);
+      assert.equal(taskId, undefined);
+      assert.equal(projectId, undefined);
+      if (editOnUndoCommentLock) editOnUndoCommentLock(commentId);
+      return offUndoComment && offUndoComment.id === commentId ? [{ id: commentId }] : [];
+    }
     const commentLock = lockQueries.length % 2 === 0;
     assert.equal(sql, commentLock
       ? 'SELECT c.id FROM "Comment" c JOIN "Task" t ON t.id = c."taskId" WHERE c.id = ? AND t.id = ? AND t."projectId" = ? FOR UPDATE'
@@ -166,6 +175,10 @@ const tx = {
         assert.equal(query.where.editedByUserId, null);
         assert.equal(query.where.editedByAgentId, null);
         assert.deepEqual({ ...query.where.task, project: undefined }, { projectId: 4060, uniqueIndex: 215, status: { not: "Deleted" }, project: undefined });
+        if (offUndoComment && offUndoComment.id === query.where.id
+          && offUndoComment.editedAt != null && query.where.editedAt === null) return null;
+        if (offUndoComment && offUndoComment.editedByUserId != null && query.where.editedByUserId === null) return null;
+        if (offUndoComment && offUndoComment.editedByAgentId != null && query.where.editedByAgentId === null) return null;
         return offUndoComment && offUndoComment.id === query.where.id ? offUndoComment : null;
       }
       if (query.select.taskId && !query.select.id) return approvalComment && approvalComment.id === query.where.id && approvalComment.task.projectId === query.where.task.projectId && approvalComment.task.uniqueIndex === query.where.task.uniqueIndex && approvalComment.task.status !== "Deleted" ? { taskId: 900 } : null;
@@ -247,6 +260,7 @@ test.beforeEach((t) => {
   approvalLogs = []; auditLogs = []; latestChange = null; offChange = null; offUndoComment = null; legacyFlagReads = 0; legacyFlagsFail = false; storedRole = "write";
   t.mock.method(console, "info", (...args) => approvalLogs.push(args));
   ticketComments = []; candidateLocks = []; editOnCandidateLock = null;
+  undoCommentLocks = []; editOnUndoCommentLock = null;
   leadAgent = { userId: 6, revokedAt: null };
   ctx = { user: { id: 6, email: "valentin.yeo@gmail.com" }, agentId: "runner-3", agentRole: "write" };
   owner = true; limited = null; writes = []; calls = []; broadcasts = 0;
@@ -417,6 +431,25 @@ test("PATCH refuses an Off undo backed by another agent's comment", async () => 
   offUndoComment = { id: 123, agentId: "runner-9" };
   assert.equal((await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", reason })))).status, 403);
   assert.equal(writes.length, 0);
+});
+
+test("PATCH refuses an Off undo when the comment is edited under the lock", async () => {
+  previousMode = "OFF";
+  offChange = { agentId: "runner-3" };
+  offUndoComment = { id: 123, agentId: "runner-3" };
+  editOnUndoCommentLock = () => { offUndoComment.editedByAgentId = "runner-3"; };
+  assert.deepEqual(await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", reason }))), { status: 403, body: { error: approvalRequired } });
+  assert.deepEqual(undoCommentLocks, [123]);
+  assert.equal(writes.length, 0);
+});
+
+test("PATCH locks the undo comment before it reads it", async () => {
+  previousMode = "OFF";
+  offChange = { agentId: "runner-3" };
+  offUndoComment = { id: 123, agentId: "runner-3" };
+  assert.equal((await result(await PATCH(request("PATCH", { key, mode: "OWNER_AND_QA", reason })))).status, 200);
+  assert.deepEqual(undoCommentLocks, [123]);
+  assert.deepEqual(lockQueries, []);
 });
 
 test("PATCH never widens an agent's Off to Everyone without Valentin's yes", async () => {
