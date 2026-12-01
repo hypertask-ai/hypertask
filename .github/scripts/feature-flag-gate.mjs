@@ -2104,24 +2104,57 @@ function identifierNamed(node, name) {
   return typescript.isIdentifier(node) && node.text === name;
 }
 
-function flagCall(initializer, symbol) {
+function foldedArgument(node, checker) {
+  if (typescript.isParenthesizedExpression(node) || typescript.isAsExpression(node) ||
+      typescript.isNonNullExpression(node) || typescript.isSatisfiesExpression(node)) {
+    return foldedArgument(node.expression, checker);
+  }
+  if (typescript.isStringLiteralLike(node) || typescript.isNumericLiteral(node) ||
+      typescript.isBigIntLiteral(node) || node.kind === typescript.SyntaxKind.TrueKeyword ||
+      node.kind === typescript.SyntaxKind.FalseKeyword || node.kind === typescript.SyntaxKind.NullKeyword) return true;
+  return typescript.isIdentifier(node) && checker.getSymbolAtLocation(node) !== undefined;
+}
+
+function flagCall(initializer, symbol, checker) {
   const awaited = typescript.isAwaitExpression(initializer);
   const call = awaited ? initializer.expression : initializer;
   if (!typescript.isCallExpression(call) || !typescript.isIdentifier(call.expression)) return false;
   const callee = call.expression.text;
   const [first] = call.arguments;
   if (!first || !identifierNamed(first, symbol)) return false;
+  const helper = importedBinding(checker.getSymbolAtLocation(call.expression));
+  const key = importedBinding(checker.getSymbolAtLocation(first));
+  if (helper?.imported !== callee || key?.imported !== symbol ||
+      !(FLAG_KEY_MODULES.has(key.module) || key.module.startsWith("@/lib/flags/definitions/")) ||
+      helper.module !== (callee === "useFlag" ? "@/hooks/useFlag" : "@/lib/flags")) return false;
   if (!awaited && callee === "useFlag" && call.arguments.length === 1) return true;
-  return awaited && callee === "isFeatureEnabled" && call.arguments.length >= 2;
+  return awaited && callee === "isFeatureEnabled" && call.arguments.length >= 2 &&
+    call.arguments.slice(1).every((argument) => foldedArgument(argument, checker));
 }
 
 export function forceFlagOn(path, source, symbol) {
   const file = parseSource(path, source);
   if (!file) return null;
+  const options = { noResolve: true, allowJs: true, jsx: typescript.JsxEmit.Preserve, target: typescript.ScriptTarget.Latest };
+  const host = {
+    getSourceFile: (name) => name === path ? file : undefined,
+    getDefaultLibFileName: () => "",
+    writeFile: () => {},
+    getCurrentDirectory: () => "",
+    getDirectories: () => [],
+    fileExists: (name) => name === path,
+    readFile: (name) => name === path ? source : undefined,
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => "\n",
+  };
+  const checker = typescript.createProgram([path], options, host).getTypeChecker();
   const bindings = [];
+  let hasDirect = false;
   function collect(node) {
+    if (flagCall(node, symbol, checker)) hasDirect = true;
     if (typescript.isVariableDeclaration(node) && typescript.isIdentifier(node.name) && node.initializer &&
-        flagCall(node.initializer, symbol)) {
+        flagCall(node.initializer, symbol, checker)) {
       const statement = node.parent?.parent;
       if (typescript.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
         bindings.push({ alias: node.name.text, statement });
@@ -2130,11 +2163,27 @@ export function forceFlagOn(path, source, symbol) {
     typescript.forEachChild(node, collect);
   }
   collect(file);
-  if (!bindings.length) return source;
+  if (!bindings.length && !hasDirect) return source;
   const aliases = new Set(bindings.map((binding) => binding.alias));
   const edits = [];
   let blocked = false;
+  function flagValue(node) {
+    if (typescript.isParenthesizedExpression(node)) return flagValue(node.expression);
+    if (flagCall(node, symbol, checker) || (typescript.isIdentifier(node) && aliases.has(node.text))) return true;
+    if (typescript.isPrefixUnaryExpression(node) && node.operator === typescript.SyntaxKind.ExclamationToken) {
+      const value = flagValue(node.operand);
+      if (value !== undefined) return !value;
+    }
+    return undefined;
+  }
+  function retain(node, kept, expression = true) {
+    const wrap = expression || !typescript.isBlock(kept);
+    edits.push([node.getStart(file), kept.getStart(file), wrap ? expression ? "(" : "{ " : ""]);
+    edits.push([kept.getEnd(), node.getEnd(), wrap ? expression ? ")" : " }" : ""]);
+    visit(kept);
+  }
   function visit(node) {
+    if (bindings.some((binding) => binding.statement === node)) return;
     if (typescript.isParenthesizedExpression(node) && typescript.isBinaryExpression(node.expression) &&
         node.expression.operatorToken.kind === typescript.SyntaxKind.AmpersandAmpersandToken &&
         aliases.has(node.expression.left.text) && typescript.isIdentifier(node.expression.left) &&
@@ -2163,6 +2212,42 @@ export function forceFlagOn(path, source, symbol) {
       const span = wholeLineSpan(source, node.getStart(file), node.getEnd());
       if (!span) blocked = true;
       else edits.push([span[0], span[1], ""]);
+      return;
+    }
+    if (typescript.isConditionalExpression(node)) {
+      const value = flagValue(node.condition);
+      if (value !== undefined) {
+        retain(node, value ? node.whenTrue : node.whenFalse);
+        return;
+      }
+    }
+    if (typescript.isIfStatement(node)) {
+      const value = flagValue(node.expression);
+      if (value !== undefined) {
+        const kept = value ? node.thenStatement : node.elseStatement;
+        const discarded = value ? node.elseStatement : node.thenStatement;
+        function checkHoisting(child) {
+          if (typescript.isFunctionLike(child)) return;
+          if (typescript.isVariableDeclarationList(child) && !(child.flags & typescript.NodeFlags.BlockScoped)) blocked = true;
+          typescript.forEachChild(child, checkHoisting);
+        }
+        if (discarded) checkHoisting(discarded);
+        if (kept) retain(node, kept, false);
+        else edits.push([node.getStart(file), node.getEnd(), "{}"]);
+        return;
+      }
+    }
+    if (typescript.isBinaryExpression(node) &&
+        [typescript.SyntaxKind.AmpersandAmpersandToken, typescript.SyntaxKind.BarBarToken].includes(node.operatorToken.kind)) {
+      const value = flagValue(node.left);
+      if (value !== undefined) {
+        if (value === (node.operatorToken.kind === typescript.SyntaxKind.AmpersandAmpersandToken)) retain(node, node.right);
+        else edits.push([node.getStart(file), node.getEnd(), String(value)]);
+        return;
+      }
+    }
+    if (flagCall(node, symbol, checker)) {
+      edits.push([node.getStart(file), node.getEnd(), "true"]);
       return;
     }
     if (typescript.isCallExpression(node) && typescript.isIdentifier(node.expression) &&
