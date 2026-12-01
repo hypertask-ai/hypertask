@@ -85,8 +85,6 @@ export default defineConfig([
       "src/app/layout.tsx",
       // HTPR-9546: server component; resolves the public share footer layout flag.
       "src/app/share/page.tsx",
-      // HTPR-9827: server component; resolves the signed-out login layout flag.
-      "src/app/login/page.tsx",
     ],
     rules: {
       // Types are erased, so a type-only import never reaches the bundle.

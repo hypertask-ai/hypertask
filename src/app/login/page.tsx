@@ -4,10 +4,6 @@ import LoginComponent from "./LoginComponent";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { isActivationEligible } from "@/lib/telemetry/activationAnalytics";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9277_BOAT_DEV_MODEL_FLAG } from "@/lib/flags/definitions/htpr-9277-boat-dev-model";
-import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG } from "@/lib/flags/definitions/htpr-7552-agent-code-signin";
-import { HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9827-page-layout-stability";
 import SignupPageViewed from "./SignupPageViewed";
 
 
@@ -40,18 +36,25 @@ const Login = async () => {
 	} catch {
 		enabled = false;
 	}
-	const layoutStable = await isFeatureEnabled(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, userId ?? -1).catch(() => false);
-	const boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0).catch(() => false);
-	const agentCodeSignIn = boatDevModel ? await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0).catch(() => false) : false;
+	try {
+		const { HTPR_9277_BOAT_DEV_MODEL_FLAG, HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+		const boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0);
+		if (boatDevModel) {
+			const agentCodeSignIn = await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0);
+			return (
+				<>
+					<SignupPageViewed enabled={enabled} userId={userId} />
+					<UTMCookieHandler />
+					<LoginComponent boatDevModel agentCodeSignIn={agentCodeSignIn} />
+				</>
+			);
+		}
+	} catch {}
 	return (
 		<>
 			<SignupPageViewed enabled={enabled} userId={userId} />
 			<UTMCookieHandler />
-			{boatDevModel ? (
-				<LoginComponent boatDevModel agentCodeSignIn={agentCodeSignIn} layoutStable={layoutStable} />
-			) : (
-				<LoginComponent layoutStable={layoutStable} />
-			)}
+			<LoginComponent />
 		</>
 	);
 };
