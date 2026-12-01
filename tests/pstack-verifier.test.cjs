@@ -1,16 +1,17 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
+const journeyLib = require("../scripts/lib/pstack-journeys.cjs");
 const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
-const plan = (actions, extra = {}) => ({ ...binding, actions, expect: [], authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash", ...extra });
+const plan = (actions, extra = {}) => ({ ...binding, actions, expect: [], authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash", ...extra });
 const evidence = (extra = {}) => ({ ...binding, steps: [{ ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3100/", status: 200 }], offOrigin: [], ...extra });
 
 test("missing Author-Model fails", async () => {
   const { authorGate } = await load();
   assert.deepEqual(authorGate("no model line"), { stop: true, verdict: "FAIL", notes: "author model unknown" });
   assert.equal(authorGate("Author-Model: mystery").notes, "author model unknown");
-  assert.equal(authorGate("Author-Model: grok").author, "grok");
+  assert.deepEqual(authorGate("Author-Model: grok").author, ["grok"]);
 });
 
 const RUNNER = "hypertask-runners[bot]";
@@ -21,15 +22,15 @@ for (const { name, body = "", messages = [], owners = [], prAuthor = RUNNER, aut
   { name: "missing body line with codex commit trailer", messages: ["Fix verifier\n\nAuthor-Model: codex"], author: "codex" },
   { name: "missing body line with model coauthor", messages: ["Fix verifier\n\nCo-Authored-By: gpt-6.1-sol <noreply@openai.com>"], author: "codex" },
   { name: "agreeing commit trailers", messages: ["Fix\n\nAuthor-Model: codex", "Test\n\nCo-Authored-By: Codex <noreply@openai.com>"], author: "codex" },
-  { name: "disagreeing commits", messages: ["Fix\n\nAuthor-Model: codex", "Test\n\nAuthor-Model: deepseek"] },
-  { name: "body line and commit trailer disagree", body: "Author-Model: claude", messages: ["Fix\n\nAuthor-Model: codex"] },
+  { name: "disagreeing commits", messages: ["Fix\n\nAuthor-Model: codex", "Test\n\nAuthor-Model: deepseek"], author: ["codex", "deepseek"] },
+  { name: "body line and commit trailer disagree", body: "Author-Model: claude", messages: ["Fix\n\nAuthor-Model: codex"], author: ["claude", "codex"] },
   { name: "fenced example beside a real line", body: "```\nAuthor-Model: deepseek\n```\n\nAuthor-Model: codex (gpt-6.1-sol)", author: "codex" },
   { name: "fenced example alone", body: "```md\nAuthor-Model: codex\n```" },
   { name: "unknown body family cannot fall back", body: "Author-Model: mystery (codex)", messages: ["Fix\n\nAuthor-Model: codex"] },
   { name: "unknown commit family", messages: ["Fix\n\nAuthor-Model: mystery"] },
   { name: "unknown commit family cannot be outvoted", messages: ["Fix\n\nAuthor-Model: mystery", "Test\n\nAuthor-Model: codex"] },
   { name: "incomplete commit list", messages: ["Fix\n\nAuthor-Model: codex"], commitCount: 2 },
-  { name: "conflicting author after the first commit page", messages: [...Array.from({ length: 30 }, () => "Fix\n\nAuthor-Model: codex"), "Test\n\nAuthor-Model: deepseek"] },
+  { name: "conflicting author after the first commit page", messages: [...Array.from({ length: 30 }, () => "Fix\n\nAuthor-Model: codex"), "Test\n\nAuthor-Model: deepseek"], author: ["codex", "deepseek"] },
   { name: "agent account commits a bot-opened pull request", messages: ["Fix\n\nCo-Authored-By: OpenAI <noreply@openai.com>"], owners: [["codex", "codex"]], author: "codex" },
   { name: "commit by another author cannot set the family", messages: ["Fix\n\nAuthor-Model: codex"], owners: [["octocat", "octocat"]], prAuthor: "valentinyeo" },
   { name: "any attributed commit counts in a bot-opened pull request", messages: ["Fix\n\nAuthor-Model: codex"], owners: [["octocat", "octocat"]], author: "codex" },
@@ -76,7 +77,7 @@ for (const { name, body = "", messages = [], owners = [], prAuthor = RUNNER, aut
       const requestPath = path.join(dir, "request/request.json");
       if (author) {
         assert.match(result, /stop=false/);
-        assert.equal(JSON.parse(fs.readFileSync(requestPath, "utf8")).author, author);
+        assert.deepEqual(JSON.parse(fs.readFileSync(requestPath, "utf8")).authors, Array.isArray(author) ? author : [author]);
       } else {
         assert.match(result, /stop=true/);
         assert.match(result, /description=FAIL: author model unknown/);
@@ -125,10 +126,10 @@ for (const [number, pull] of Object.entries(authorPulls)) {
       assert.match(fs.readFileSync(output, "utf8"), /stop=false/);
       const request = JSON.parse(fs.readFileSync(path.join(dir, "request/request.json"), "utf8"));
       assert.equal(request.sha, pull.headSha);
-      assert.equal(request.author, pull.author);
+      assert.deepEqual(request.authors, pull.author ? [pull.author] : []);
       assert.equal(request.botLogin ?? "", pull.botLogin);
       const plan = await planFromRequest(request, { binding: bound, ask: () => { throw new Error("no model call expected"); } });
-      assert.equal(plan.authorFamily, pull.botLogin || pull.author);
+      assert.deepEqual(plan.authorFamilies, pull.author ? [pull.author] : []);
       fs.mkdirSync(path.join(dir, "plan"));
       fs.writeFileSync(path.join(dir, "plan/plan.json"), JSON.stringify(plan));
       assert.equal(fs.existsSync(path.join(dir, "evidence", "evidence.json")), false);
@@ -136,7 +137,7 @@ for (const [number, pull] of Object.entries(authorPulls)) {
       assert.equal(decide({ plan, evidence: null, binding: bound, checksPassed: false }).verdict, "FAIL");
       const verdict = decide({ plan, evidence: null, binding: bound, checksPassed: true });
       assert.equal(verdict.verdict, "PASS+NOTES");
-      assert.equal(statusDescription({ ...verdict, authorFamily: plan.authorFamily, verifierModel: plan.verifierModel }), `PASS+NOTES: author ${plan.authorFamily}, verifier ${plan.verifierModel || "none"}`);
+      assert.deepEqual(statusDescription({ ...verdict, authorFamilies: plan.authorFamilies, botLogin: plan.botLogin, verifierModel: plan.verifierModel }), `PASS+NOTES: author ${plan.botLogin || plan.authorFamilies}, verifier ${plan.verifierModel || "none"}`);
     } finally {
       for (const [key, value] of saved) {
         if (value === undefined) delete process.env[key];
@@ -202,7 +203,7 @@ test("a Dependabot pull request refreshed by the update-branch API resolves as d
     const live = await resolve();
     assert.match(live.output, /stop=false/);
     assert.equal(live.request.botLogin, "dependabot[bot]");
-    assert.equal(live.request.author, "");
+    assert.deepEqual(live.request.authors, []);
     assert.equal(live.calls.filter((call) => call.includes("/compare/")).length, 1);
     const plain = await resolve({ commits: [{ ...refreshed3829.commits[0], sha: refreshHead }] });
     assert.match(plain.output, /stop=false/);
@@ -241,7 +242,7 @@ test("a Dependabot pull request refreshed by the update-branch API resolves as d
     assert.match(agent.output, /description=FAIL: author model unknown/);
     const signedAgent = await resolve({ login: "valentinyeo", body: "Author-Model: codex (gpt-6.1-sol)" });
     assert.match(signedAgent.output, /stop=false/);
-    assert.equal(signedAgent.request.author, "codex");
+    assert.deepEqual(signedAgent.request.authors, ["codex"]);
     assert.equal(signedAgent.request.botLogin, undefined);
   } finally {
     for (const [key, value] of saved) {
@@ -254,75 +255,75 @@ test("a Dependabot pull request refreshed by the update-branch API resolves as d
 
 for (const family of ["deepseek", "mystery"]) {
   test(`a PR #3806 update-branch merge cannot veto the body with ${family} trailers`, async () => {
-    const { authorFamily } = await load();
+    const { authorFamilies } = await load();
     const pull = authorPulls[3806];
     const commits = structuredClone(pull.commits);
     const merge = commits.at(-1);
     assert.equal(merge.author.login, RUNNER);
     assert.equal(merge.parents.length, 2);
     merge.commit.message += `\n\nAuthor-Model: ${family}`;
-    assert.equal(authorFamily(pull.body, commits, pull.authorLogin), "codex");
-    assert.equal(authorFamily("", [merge], pull.authorLogin), "");
+    assert.deepEqual(authorFamilies(pull.body, commits, pull.authorLogin), ["codex"]);
+    assert.deepEqual(authorFamilies("", [merge], pull.authorLogin), []);
     merge.parents.pop();
-    assert.equal(authorFamily(pull.body, commits, pull.authorLogin), "");
-    assert.equal(authorFamily(pull.body, null, pull.authorLogin), "");
-    assert.equal(authorFamily(`Author-Model: ${family}`, pull.commits, pull.authorLogin), "");
+    assert.deepEqual(authorFamilies(pull.body, commits, pull.authorLogin), family === "deepseek" ? ["codex", "deepseek"] : []);
+    assert.deepEqual(authorFamilies(pull.body, null, pull.authorLogin), []);
+    assert.deepEqual(authorFamilies(`Author-Model: ${family}`, pull.commits, pull.authorLogin), family === "deepseek" ? ["codex", "deepseek"] : []);
   });
 }
 
 test("an unreadable commit list is unknown evidence, not an empty one", async () => {
-  const { pullCommits, authorFamily } = await load();
+  const { pullCommits, authorFamilies } = await load();
   assert.equal(pullCommits(() => { throw new Error("HTTP 500"); }, "acme/app", 7), null);
   assert.equal(pullCommits(() => "{}", "acme/app", 7), null);
   assert.deepEqual(pullCommits(() => JSON.stringify([[{ sha: "a" }, { sha: "b" }]]), "acme/app", 7).length, 2);
   assert.equal(pullCommits(() => JSON.stringify([[{ sha: "a" }]]), "acme/app", 7, 2), null);
   assert.equal(pullCommits(() => JSON.stringify([[]]), "acme/app", 7, 0).length, 0);
-  assert.equal(authorFamily("Author-Model: codex", null, RUNNER), "");
+  assert.deepEqual(authorFamilies("Author-Model: codex", null, RUNNER), []);
 });
 
 test("author trailers fail closed without treating prose, other authors or human coauthors as model evidence", async () => {
   const { authorGate } = await load();
   const commits = (...messages) => messages.map((message) => ({ author: { login: RUNNER }, committer: { login: RUNNER }, commit: { message } }));
   const gate = (body, ...messages) => authorGate(body, commits(...messages), RUNNER);
-  for (const family of ["claude", "deepseek", "grok", "codex", "other"]) {
-    assert.equal(authorGate(`Author-Model: ${family.toUpperCase()} (model id)\r\n`).author, family);
+  for (const family of ["claude", "deepseek", "grok", "codex", "glm"]) {
+    assert.deepEqual(authorGate(`Author-Model: ${family.toUpperCase()} (model id)\r\n`).author, [family]);
   }
-  assert.equal(authorGate("Author-Model: CODEX").author, "codex");
+  assert.deepEqual(authorGate("Author-Model: CODEX").author, ["codex"]);
   assert.equal(authorGate("Author-Model: codex", null, RUNNER).stop, true);
   assert.equal(gate("", "Fix\n\nCo-Authored-By: Claude Smith <claude.smith@example.com>").stop, true);
   assert.equal(gate("", "Fix\n\nCo-Authored-By: Cody Exter <cody.exter@example.com>").stop, true);
-  assert.equal(gate("", "Fix\n\nCo-Authored-By: Codex <noreply@OpenAI.com>").author, "codex");
-  assert.equal(gate("", "Fix\n\nAuthor-Model: codex").author, "codex");
-  assert.equal(gate("Author-Model: claude", "Fix\n\nAuthor-Model: codex").stop, true);
-  assert.equal(authorGate("Author-Model: codex", [{ author: { login: "octocat" }, commit: { message: "Fix\n\nAuthor-Model: deepseek" } }], "valentinyeo").author, "codex");
+  assert.deepEqual(gate("", "Fix\n\nCo-Authored-By: Codex <noreply@OpenAI.com>").author, ["codex"]);
+  assert.deepEqual(gate("", "Fix\n\nAuthor-Model: codex").author, ["codex"]);
+  assert.equal(gate("Author-Model: claude", "Fix\n\nAuthor-Model: codex").stop, false);
+  assert.deepEqual(authorGate("Author-Model: codex", [{ author: { login: "octocat" }, commit: { message: "Fix\n\nAuthor-Model: deepseek" } }], "valentinyeo").author, ["codex"]);
   assert.equal(authorGate("", [{ author: { login: "octocat" }, committer: { login: "octocat" }, commit: { message: "Fix\n\nAuthor-Model: codex" } }], "valentinyeo").stop, true);
-  assert.equal(authorGate("", [{ author: { login: "octocat" }, committer: { login: "valentinyeo" }, commit: { message: "Fix\n\nAuthor-Model: codex" } }], "valentinyeo").author, "codex");
-  assert.equal(authorGate("", [{ author: { login: "codex" }, committer: { login: "codex" }, commit: { message: "Fix\n\nCo-Authored-By: OpenAI <noreply@openai.com>" } }], RUNNER).author, "codex");
+  assert.deepEqual(authorGate("", [{ author: { login: "octocat" }, committer: { login: "valentinyeo" }, commit: { message: "Fix\n\nAuthor-Model: codex" } }], "valentinyeo").author, ["codex"]);
+  assert.deepEqual(authorGate("", [{ author: { login: "codex" }, committer: { login: "codex" }, commit: { message: "Fix\n\nCo-Authored-By: OpenAI <noreply@openai.com>" } }], RUNNER).author, ["codex"]);
   assert.equal(authorGate("", [{ commit: { message: "Fix\n\nAuthor-Model: codex" } }], RUNNER).stop, true);
   assert.equal(authorGate("", commits("Fix\n\nAuthor-Model: codex")).stop, true);
   assert.equal(gate("", "Fix\n\nCo-Authored-By: Codex Claude <noreply@example.com>").stop, true);
-  assert.equal(gate("", "Fix\n\nAuthor-Model: codex\nCo-Authored-By: Claude <noreply@anthropic.com>").stop, true);
+  assert.equal(gate("", "Fix\n\nAuthor-Model: codex\nCo-Authored-By: Claude <noreply@anthropic.com>").stop, false);
   assert.equal(gate("", "Fix\n\nCo-Authored-By: A human <human@example.com>").stop, true);
   assert.equal(gate("", "Author-Model: codex\n\nUnrelated prose").stop, true);
   assert.equal(gate("", "Author-Model: codex").stop, true);
   assert.equal(gate("", "Fix\n\nAuthor-Model: codex\nUnrelated prose").stop, true);
   assert.equal(gate("Author-Model:\ncodex", "Fix\n\nAuthor-Model: codex").stop, true);
-  assert.equal(gate("Author-Model: codex\nAuthor-Model: deepseek").stop, true);
-  assert.equal(gate("```\nAuthor-Model: codex\n```\nAuthor-Model: deepseek").author, "deepseek");
+  assert.equal(gate("Author-Model: codex\nAuthor-Model: deepseek").stop, false);
+  assert.deepEqual(gate("```\nAuthor-Model: codex\n```\nAuthor-Model: deepseek").author, ["deepseek"]);
   assert.equal(gate("```\nAuthor-Model: codex\n```").stop, true);
-  assert.equal(gate("~~~\nAuthor-Model: mystery\n~~~", "Fix\n\nAuthor-Model: codex").author, "codex");
-  assert.equal(gate("", "Fix\n\nCo-Authored-By: Codex <noreply@openai.com>\nCo-Authored-By: A human <human@example.com>").author, "codex");
+  assert.deepEqual(gate("~~~\nAuthor-Model: mystery\n~~~", "Fix\n\nAuthor-Model: codex").author, ["codex"]);
+  assert.deepEqual(gate("", "Fix\n\nCo-Authored-By: Codex <noreply@openai.com>\nCo-Authored-By: A human <human@example.com>").author, ["codex"]);
 });
 
 test("deepseek author picks the alt model and an empty alt is unevaluated", async () => {
   const { pickVerifier, decide, FLASH } = await load();
-  assert.equal(pickVerifier("grok", "openai/gpt-5").model, FLASH);
-  assert.deepEqual(pickVerifier("grok", "openai/gpt-5").models, [FLASH, "openai/gpt-5"]);
-  assert.equal(pickVerifier("deepseek", "openai/gpt-5").model, "openai/gpt-5");
-  assert.equal(pickVerifier("codex", "openai/gpt-5").model, FLASH);
-  const picked = pickVerifier("deepseek", " ");
+  assert.equal(pickVerifier(["grok"], "openai/gpt-5").model, FLASH);
+  assert.deepEqual(pickVerifier(["grok"], "openai/gpt-5").models, [FLASH, "openai/gpt-5"]);
+  assert.equal(pickVerifier(["deepseek"], "openai/gpt-5").model, "openai/gpt-5");
+  assert.equal(pickVerifier(["codex"], "openai/gpt-5").model, FLASH);
+  const picked = pickVerifier(["deepseek"], " ");
   assert.equal(picked.fail, "no other-family verifier configured");
-  assert.equal(pickVerifier("deepseek", "deepseek/deepseek-v4.1-flash").fail, picked.fail);
+  assert.equal(pickVerifier(["deepseek"], "deepseek/deepseek-v4.1-flash").fail, picked.fail);
   const result = decide({ model: { verdict: "PASS", notes: "" }, plan: plan([], { unevaluated: picked.fail }), evidence: null, binding });
   assert.equal(result.verdict, "UNEVALUATED");
   assert.equal(result.notes, picked.fail);
@@ -973,7 +974,7 @@ test("a deepseek author never gets a deepseek verifier on any lane", async () =>
       env = options.env;
       return spawn();
     };
-    const authored = pickVerifier("deepseek", "openai/gpt-5");
+    const authored = pickVerifier(["deepseek"], "openai/gpt-5");
     await callLadder(modelRequest("plan", { model: authored.model }), capture);
     const lanes = JSON.parse(fs.readFileSync(env.LADDER_CALL_LANES, "utf8"));
     assert.deepEqual(lanes.map((lane) => [lane.name, lane.model]), [
@@ -981,7 +982,7 @@ test("a deepseek author never gets a deepseek verifier on any lane", async () =>
       ["openrouter", "openai/gpt-5"],
     ]);
     assert.equal(lanes.every((lane) => modelFamily(lane.model) !== "deepseek"), true);
-    const other = pickVerifier("grok", "openai/gpt-5");
+    const other = pickVerifier(["grok"], "openai/gpt-5");
     await callLadder(modelRequest("plan", { model: other.model }), capture);
     assert.equal(env.LADDER_CALL_LANES, undefined);
     assert.equal(LADDER_LANES[0].name, "vercel-ai-gateway");
@@ -992,7 +993,7 @@ test("a deepseek author never gets a deepseek verifier on any lane", async () =>
 test("run 45516805008 keeps the GLM judge on its configured model with and without screenshots", async () => {
   const { callLadder, modelRequest, pickVerifier, modelAcceptsImages } = await load();
   const replay = require("./fixtures/pstack-verifier/45516805008-ladder.json");
-  const picked = pickVerifier(replay.authorFamily, replay.verifierModel);
+  const picked = pickVerifier(replay.authorFamilies, replay.verifierModel);
   assert.equal(picked.model, replay.verifierModel);
   assert.equal(modelAcceptsImages(picked.model), true);
   assert.equal(modelAcceptsImages("zai/glm-5.3-flash"), true);
@@ -1084,7 +1085,7 @@ test("the model call turns reasoning off and leaves room for a full plan", async
 
 test("a verdict from another attempt fails", async () => {
   const { readVerdict } = await load();
-  const pass = { ...binding, verdict: "PASS", notes: "", authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash" };
+  const pass = { ...binding, verdict: "PASS", notes: "", authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" };
   assert.equal(readVerdict(JSON.stringify({ ...pass, attempt: "2" }), binding).verdict, "FAIL");
   assert.equal(readVerdict(JSON.stringify(pass), binding).verdict, "PASS");
 });
@@ -1128,7 +1129,7 @@ test("a run posts only when it owns the newest verifier status", async () => {
   const open = { state: "open", draft: false, base: { ref: "production" }, head: { sha, repo: { full_name: "acme/app" } } };
   const fs = require("node:fs"), work = fs.mkdtempSync(`${require("node:os").tmpdir()}/pv-`);
   fs.mkdirSync(`${work}/verdict`);
-  fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict: "PASS", notes: "", sha, run: "10", attempt: "1", authorFamily: "grok", verifierModel: "m" }));
+  fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict: "PASS", notes: "", sha, run: "10", attempt: "1", authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" }));
   Object.assign(process.env, { GH_TOKEN: "t", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: sha, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1", PR: "5", WORK: work, RUN_STARTED_AT: "2026-11-17T12:00:00.000Z" });
   const statusesUrl = `repos/acme/app/commits/${sha}/statuses`;
   const owned = "https://github.com/acme/app/actions/runs/10/attempts/1";
@@ -1543,7 +1544,7 @@ test("a real plan with no evidence file fails as evidence missing", async () => 
     const binding = { sha: item.sha, run: item.run, attempt: item.attempt };
     const result = decide({
       model: { verdict: "", notes: "" },
-      plan: { ...binding, authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash", actions: item.actions, expect: item.expect, reason: item.reason, fail: "", files: item.files, filesTruncated: false },
+      plan: { ...binding, authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash", actions: item.actions, expect: item.expect, reason: item.reason, fail: "", files: item.files, filesTruncated: false },
       evidence: null,
       binding,
     });
@@ -1655,7 +1656,7 @@ test("captured planner answers with drifted actions are read, not rejected", asy
 
 test("an area plan that cannot be read is skipped and the change journey is kept", async () => {
   const { planJourneys } = await load();
-  const request = { ...binding, author: "grok", title: "t", body: "", diff: "src/app/boards/page.tsx", files: ["src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...binding, authors: ["grok"], title: "t", body: "", diff: "src/app/boards/page.tsx", files: ["src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
   const pages = [{ name: "boards-and-views", text: "Boards and views live at src/app/boards/page.tsx" }];
   const seen = [];
   const ask = async (prompt) => {
@@ -1672,7 +1673,7 @@ test("an area plan that cannot be read is skipped and the change journey is kept
 
 test("at most six matched pages are planned", async () => {
   const { planJourneys, AREA_JOURNEY_LIMIT } = await load();
-  const request = { ...binding, author: "grok", title: "t", body: "", diff: "src/app/boards/page.tsx", files: ["src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...binding, authors: ["grok"], title: "t", body: "", diff: "src/app/boards/page.tsx", files: ["src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
   const pages = Array.from({ length: 9 }, (_unused, index) => ({ name: `page-${index}`, text: "Boards live at src/app/boards/page.tsx" }));
   let pageCalls = 0;
   const ask = async (prompt) => {
@@ -1683,6 +1684,58 @@ test("at most six matched pages are planned", async () => {
   assert.equal(AREA_JOURNEY_LIMIT, 6);
   assert.equal(pageCalls, 6);
   assert.equal(planned.items.filter((item) => item.journey.startsWith("area:")).length, 6);
+});
+
+test("a docs-only change plans no area journeys", async () => {
+  const { planJourneys } = await load();
+  const request = {
+    ...binding,
+    authors: ["deepseek"],
+    title: "t",
+    body: "",
+    diff: "diff --git a/.claude/skills/agent-rooms/SKILL.md b/.claude/skills/agent-rooms/SKILL.md\nindex 1111111..2222222 100644\n--- a/.claude/skills/agent-rooms/SKILL.md\n+++ b/.claude/skills/agent-rooms/SKILL.md\n@@ -1,2 +1,3 @@\n # Agent rooms\n+Turn `htpr-9700-agent-rooms` on to see the room list at /rooms.\n",
+    files: [".claude/skills/agent-rooms/SKILL.md"],
+    filesTruncated: false,
+    boardPath: "/project?id={id}",
+    taskPath: "/detail/project-{id}/1",
+  };
+  const pages = [{ name: "agent-rooms", text: "Agent rooms live at `/rooms`. With `htpr-9700-agent-rooms` on the room list shows." }];
+  const pageCalls = [];
+  const ask = async (prompt) => {
+    if (prompt.includes("DATA: FEATURE PAGE")) pageCalls.push(prompt);
+    return { actions: [{ op: "goto", path: "/project?id={id}" }], expect: [], reason: "no user path" };
+  };
+  const planned = await planJourneys({ request, pages, ask, key: "k", model: "deepseek/deepseek-v4.1-flash", models: ["deepseek/deepseek-v4.1-flash"] });
+  assert.deepEqual(pageCalls, []);
+  assert.deepEqual(planned.items.map((item) => item.journey), ["change:primary"]);
+});
+
+test("an app change keeps the same areas and ignores docs hunks in the same diff", async () => {
+  const { planJourneys } = await load();
+  const diff = "diff --git a/.claude/skills/agent-rooms/SKILL.md b/.claude/skills/agent-rooms/SKILL.md\nindex 1111111..2222222 100644\n--- a/.claude/skills/agent-rooms/SKILL.md\n+++ b/.claude/skills/agent-rooms/SKILL.md\n@@ -1,2 +1,3 @@\n # Agent rooms\n+Turn `htpr-9700-agent-rooms` on to see the room list.\n" + "diff --git a/src/app/boards/page.tsx b/src/app/boards/page.tsx\nindex 3333333..4444444 100644\n--- a/src/app/boards/page.tsx\n+++ b/src/app/boards/page.tsx\n@@ -1 +1 @@\n-const title = \"Boards\";\n+const title = \"Boards and views\";\n";
+  const request = { ...binding, authors: ["deepseek"], title: "t", body: "", diff, files: [".claude/skills/agent-rooms/SKILL.md", "src/app/boards/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const pages = [
+    { name: "agent-rooms", text: "Agent rooms live at `/rooms`. With `htpr-9700-agent-rooms` on the room list shows." },
+    { name: "boards-and-views", text: "Boards are rendered by `src/app/boards/page.tsx`." },
+  ];
+  const asked = [];
+  const ask = async (prompt) => {
+    if (prompt.includes("DATA: FEATURE PAGE")) asked.push(prompt);
+    return { actions: [{ op: "goto", path: "/project?id={id}" }], expect: [], reason: "open the board" };
+  };
+  const planned = await planJourneys({ request, pages, ask, key: "k", model: "deepseek/deepseek-v4.1-flash", models: ["deepseek/deepseek-v4.1-flash"] });
+  assert.deepEqual(planned.items.map((item) => item.journey), ["change:primary", "area:boards-and-views"]);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /Boards are rendered by/);
+});
+
+test("the area diff keeps only the hunks of app files", async () => {
+  const { appDiff, appFiles } = await load();
+  const diff = "diff --git a/.claude/skills/x/SKILL.md b/.claude/skills/x/SKILL.md\n+htpr-9700-agent-rooms\n" + "diff --git a/src/app/boards/page.tsx b/src/app/boards/page.tsx\n+const flag = \"htpr-9701-boards\";\n";
+  assert.deepEqual(appFiles([".claude/skills/x/SKILL.md", "README.md", "src/app/boards/page.tsx", "tests/a.test.cjs"]), ["src/app/boards/page.tsx"]);
+  assert.equal(appDiff(diff, ["src/app/boards/page.tsx"]), "diff --git a/src/app/boards/page.tsx b/src/app/boards/page.tsx\n+const flag = \"htpr-9701-boards\";\n");
+  assert.equal(appDiff(diff, [".claude/skills/x/SKILL.md"]), "");
+  assert.equal(appDiff("+htpr-9701-boards", ["src/app/boards/page.tsx"]), "");
 });
 
 test("a fenced or prose-wrapped answer is read by the verifier and by break-it", async () => {
@@ -1698,7 +1751,7 @@ test("a fenced or prose-wrapped answer is read by the verifier and by break-it",
 
 test("a plan that cannot be read from any model is unevaluated, not a change verdict", async () => {
   const { planFromRequest, FLASH } = await load();
-  const request = { ...binding, author: "grok", title: "HTPR-1 [BUGFIX] thing", body: "", diff: "", files: ["src/app/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...binding, authors: ["grok"], title: "HTPR-1 [BUGFIX] thing", body: "", diff: "", files: ["src/app/page.tsx"], filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
   const seen = [];
   const savedToken = process.env.GH_TOKEN;
   delete process.env.GH_TOKEN;
@@ -1723,7 +1776,7 @@ test("an unevaluated verifier posts an error status and no verdict comment", asy
   const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
   const sha = "c".repeat(40), work = fs.mkdtempSync(path.join(os.tmpdir(), "pv-unevaluated-"));
   fs.mkdirSync(path.join(work, "verdict"));
-  fs.writeFileSync(path.join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "UNEVALUATED", notes: "model output invalid after retry", sha, run: "10", attempt: "1", authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash" }));
+  fs.writeFileSync(path.join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "UNEVALUATED", notes: "model output invalid after retry", sha, run: "10", attempt: "1", authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" }));
   const saved = ["GH_TOKEN", "GITHUB_REPOSITORY", "HEAD_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "PR", "WORK"].map((key) => [key, process.env[key]]);
   Object.assign(process.env, { GH_TOKEN: "t", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: sha, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1", PR: "5", WORK: work });
   const pull = { state: "open", draft: false, base: { ref: "production" }, head: { sha, repo: { full_name: "acme/app" } } };
@@ -1775,7 +1828,7 @@ test("run 45311010610's non-app plan drives nothing, asks nothing, and a missing
     "tests/mobile-design.test.cjs",
     "tests/verify-qa-premerge.test.cjs",
   ];
-  const request = { ...binding, author: "codex", title: "HTPR-9636 [INFRA] Add mobile verification map, design audit, and phone journeys", body: "", diff: "", files, filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...binding, authors: ["codex"], title: "HTPR-9636 [INFRA] Add mobile verification map, design audit, and phone journeys", body: "", diff: "", files, filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
   let asked = 0;
   const savedToken = process.env.GH_TOKEN;
   delete process.env.GH_TOKEN;
@@ -1843,7 +1896,7 @@ test("docs and bot shortcuts skip the model only for the sets decide accepts", a
   } = await load();
   assert.equal(Object.hasOwn(parsePlan(JSON.stringify({ actions: [], expect: [], reason: "no user path", botLogin: "dependabot[bot]" })), "botLogin"), false);
   assert.equal(authorGate("no model line").stop, true);
-  const request = (files, extra = {}) => ({ ...binding, author: "grok", title: "t", body: "Author-Model: grok", diff: "", files, filesTruncated: false, ...extra });
+  const request = (files, extra = {}) => ({ ...binding, authors: ["grok"], title: "t", body: "Author-Model: grok", diff: "", files, filesTruncated: false, ...extra });
   let asked = 0;
   const docs = await planFromRequest(request(["docs/ci.md"]), { binding, ask() { asked += 1; throw new Error("model"); } });
   assert.equal(asked, 0);
@@ -1878,7 +1931,7 @@ test("docs and bot shortcuts skip the model only for the sets decide accepts", a
   assert.deepEqual([failedRequired.failed, failedRequired.checksPending], [true, false]);
   const bot = decide({ model: {}, plan: plan([], { reason: "no user path", files: ["package.json"], filesTruncated: false, botLogin: "dependabot[bot]" }), evidence: null, binding, checksPassed: true });
   assert.equal(bot.verdict, "PASS+NOTES");
-  assert.match(statusDescription({ verdict: bot.verdict, authorFamily: bot.authorFamily, verifierModel: "" }), /dependabot\[bot\]/);
+  assert.match(statusDescription({ verdict: bot.verdict, authorFamilies: bot.authorFamilies, botLogin: bot.botLogin, verifierModel: "" }), /dependabot\[bot\]/);
   const beforeHuman = asked;
   const humanPlan = await planFromRequest(request(["package.json"]), {
     binding,
@@ -1887,7 +1940,7 @@ test("docs and bot shortcuts skip the model only for the sets decide accepts", a
   assert.ok(asked > beforeHuman, "a human app change is planned");
   assert.equal(humanPlan.botLogin, undefined);
   const human = decide({ model: {}, plan: plan([], { reason: "no user path", files: ["package.json"], filesTruncated: false }), evidence: null, binding, checksPassed: true });
-  assert.deepEqual([human.verdict, human.authorFamily], ["FAIL", undefined]);
+  assert.deepEqual([human.verdict, human.authorFamilies], ["FAIL", undefined]);
   const own = "https://github.com/acme/app/actions/runs/10/attempts/1";
   assert.equal(cancelKeepsStatus({ state: "pending", description: "waiting for required checks", target_url: own }, own), true);
   assert.equal(cancelKeepsStatus({ state: "pending", description: "Planning a user check", target_url: own }, own), false);
@@ -1915,7 +1968,7 @@ test("docs and bot shortcuts skip the model only for the sets decide accepts", a
   const open = { state: "open", draft: false, base: { ref: "production" }, head: { sha, repo: { full_name: "acme/app" } } };
   const mark = (runId, attempt, extra = {}) => ({ context: CONTEXT, creator: { login: "hypertask-runners[bot]" }, target_url: `https://github.com/acme/app/actions/runs/${runId}/attempts/${attempt}`, state: "pending", description: "waiting for required checks", created_at: "2026-11-17T08:00:00Z", ...extra });
   const post = async (verdict, statusRows, checkRuns, now) => {
-    fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict, notes: "waiting for required checks", sha, run: "10", attempt: "1", authorFamily: "grok", verifierModel: "" }));
+    fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict, notes: "waiting for required checks", sha, run: "10", attempt: "1", authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" }));
     const posts = [];
     await postCommand({
       now,
@@ -2035,23 +2088,23 @@ test("the head lane judges from its own screenshots, and a page red in nightly d
   const dir = fs.mkdtempSync(`${os.tmpdir()}/pv-judge-`);
   const journey = { journey: "area:inbox", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
   const run = (ok) => ({ journey: "area:inbox", steps: [{ action: journey.actions[0], ok, error: ok ? "" : "not actionable" }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }] });
-  const plan = { ...binding, actions: [], expect: [], journeys: [journey], authorFamily: "deepseek", verifierModel: "grok/grok-4" };
+  const plan = { ...binding, actions: [], expect: [], journeys: [journey], authorFamilies: ["deepseek"], verifierModel: "grok/grok-4" };
   fs.mkdirSync(path.join(dir, "evidence", "shots"), { recursive: true });
   fs.writeFileSync(path.join(dir, "evidence", "shots", "0.png"), "head-shot");
   try {
     const images = [];
-    const judged = await judgeJourneys({ plan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier("deepseek", "grok/grok-4"), ask: (_prompt, options) => { images.push(options.images); return { verdict: "PASS", notes: "saw the inbox" }; }, work: dir });
+    const judged = await judgeJourneys({ plan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier(["deepseek"], "grok/grok-4"), ask: (_prompt, options) => { images.push(options.images); return { verdict: "PASS", notes: "saw the inbox" }; }, work: dir });
     assert.deepEqual([judged.verdict, images[0]], ["PASS", [Buffer.from("head-shot").toString("base64")]]);
     const asked = [];
-    const excused = await judgeJourneys({ plan, evidence: { ...binding, journeys: [run(false)] }, picked: pickVerifier("deepseek", "grok/grok-4"), redFeatures: ["inbox"], ask: () => { asked.push(1); return { verdict: "PASS", notes: "" }; }, work: dir });
+    const excused = await judgeJourneys({ plan, evidence: { ...binding, journeys: [run(false)] }, picked: pickVerifier(["deepseek"], "grok/grok-4"), redFeatures: ["inbox"], ask: () => { asked.push(1); return { verdict: "PASS", notes: "" }; }, work: dir });
     assert.equal(excused.verdict, "PASS+NOTES");
     assert.match(excused.notes, /already red on production/);
     assert.deepEqual(asked, []);
     const bugPlan = { ...plan, bugfix: true, reason: "no user path: server startup only" };
-    const proved = await judgeJourneys({ plan: bugPlan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier("deepseek", "grok/grok-4"), bugfixProved: true, ask: () => ({ verdict: "PASS", notes: "" }), work: dir });
+    const proved = await judgeJourneys({ plan: bugPlan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier(["deepseek"], "grok/grok-4"), bugfixProved: true, ask: () => ({ verdict: "PASS", notes: "" }), work: dir });
     assert.equal(proved.verdict, "PASS+NOTES");
     assert.match(proved.notes, /no user path, and repro-first shows a changed test failing on the old code/);
-    const unproved = await judgeJourneys({ plan: bugPlan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier("deepseek", "grok/grok-4"), ask: () => ({ verdict: "PASS", notes: "" }), work: dir });
+    const unproved = await judgeJourneys({ plan: bugPlan, evidence: { ...binding, journeys: [run(true)] }, picked: pickVerifier(["deepseek"], "grok/grok-4"), ask: () => ({ verdict: "PASS", notes: "" }), work: dir });
     assert.equal(unproved.verdict, "UNEVALUATED");
     assert.match(unproved.notes, /no repro journey: no user path: server startup only/);
   } finally {
@@ -2091,7 +2144,7 @@ test("the app token writes the status and a newer actions status cannot hide it"
     return { calls, fetch };
   };
   const run = async (command, statuses, extra = {}) => {
-    fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict: "FAIL", notes: "broke", sha, run: "10", attempt: "1", authorFamily: "grok", verifierModel: "m" }));
+    fs.writeFileSync(`${work}/verdict/verdict.json`, JSON.stringify({ verdict: "FAIL", notes: "broke", sha, run: "10", attempt: "1", authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" }));
     const posts = [], logs = [], prior = console.log;
     console.log = (...args) => logs.push(args.join(" "));
     const fetch = extra.fetch ?? (async (_url, options) => { posts.push(JSON.parse(options.body)); return { ok: true }; });
@@ -2131,4 +2184,206 @@ test("the app token writes the status and a newer actions status cannot hide it"
     for (const [key, value] of saved) if (value === undefined) delete process.env[key]; else process.env[key] = value;
     fs.rmSync(work, { recursive: true, force: true });
   }
+});
+
+const reachableSources = { "src/app/(board)/page.tsx": 'import { Board } from "@/components/Kanban/board";\n', "src/components/Kanban/board.tsx": "export const Board = 1;\n" };
+const walk = (files) => journeyLib.uncoveredFiles({ files, surfaces: [{ file: "src/app/(board)/page.tsx" }], readSource: (file) => reachableSources[file] ?? "" });
+
+test("changed product files no planned journey exercises are named and demote a pass", () => {
+  for (const file of ["src/utils/orphan-helper.ts", "src/components/Kanban/missing.tsx"]) assert.deepEqual(walk(["src/components/Kanban/board.tsx", file]), [file]);
+  const gated = journeyLib.uncoveredPassGate("PASS", { unmapped: walk(["src/utils/orphan-helper.ts"]) });
+  assert.deepEqual([gated.verdict, gated.demoted], ["FAIL", true]);
+  assert.equal(gated.notes, "FAIL: 1 changed product file no planned journey exercises: src/utils/orphan-helper.ts. Add or select a journey that exercises it, then re-run the verifier.");
+  for (const verdict of ["PASS", "PASS+NOTES", "FAIL"]) assert.equal(journeyLib.uncoveredPassGate(verdict, { unmapped: gated.uncovered }).verdict, "FAIL");
+});
+
+test("covered product files and docs or test-only changes keep their pass", () => {
+  for (const files of [["src/components/Kanban/board.tsx"], ["docs/ci.md", "tests/pstack-verifier.test.cjs", ".github/workflows/ci.yml", "scripts/pstack-verifier.mjs"]]) assert.deepEqual(walk(files), []);
+  assert.deepEqual(journeyLib.uncoveredPassGate("PASS", { unmapped: [] }), { verdict: "PASS", notes: "", uncovered: [], demoted: false });
+  assert.equal(journeyLib.uncoveredPassGate("PASS+NOTES", { unmapped: ["docs/ci.md", "tests/pstack-verifier.test.cjs"] }).verdict, "PASS+NOTES");
+});
+
+test("a plan that left product files unmapped cannot pass on evidence", async () => {
+  const { decide, uncoveredPassGate } = await load();
+  const goto = [{ op: "goto", path: "/project?id=1" }], mapped = plan(goto, { unmapped: [] });
+  for (const verdict of ["PASS", "PASS+NOTES"]) assert.equal(decide({ model: { verdict, notes: verdict === "PASS" ? "" : "fine" }, plan: mapped, evidence: evidence(), binding }).verdict, verdict);
+  assert.equal(uncoveredPassGate(mapped).demoted, false);
+  const left = plan(goto, { unmapped: ["src/utils/orphan-helper.ts"] }), gated = decide({ model: { verdict: "PASS", notes: "" }, plan: left, evidence: evidence(), binding });
+  assert.equal(gated.verdict, "FAIL");
+  assert.match(gated.notes, /^FAIL: 1 changed product file no planned journey exercises: src\/utils\/orphan-helper\.ts\./);
+  assert.equal(decide({ model: { verdict: "PASS+NOTES", notes: "fine" }, plan: left, evidence: evidence(), binding }).verdict, "FAIL");
+  assert.equal(decide({ model: { verdict: "PASS", notes: "" }, plan: plan(goto, { unmapped: ["docs/ci.md"] }), evidence: evidence(), binding }).verdict, "PASS");
+});
+
+test("coverage follows final journey actions, not journey names or all traced surfaces", async () => {
+  const { coverageRoots, planFromRequest } = await load();
+  const text = { ...reachableSources, "src/app/detail/page.tsx": 'import { Panel } from "@/components/detail/panel";', "src/components/detail/panel.tsx": "export const Panel = 1;" };
+  const files = ["src/components/Kanban/board.tsx", "src/components/detail/panel.tsx"], options = { sources: Object.keys(text), readSource: (file) => text[file] ?? "" };
+  const journeys = [{ journey: "change:primary", actions: [{ op: "goto", path: "/" }] }], held = coverageRoots({ journeys, ...options });
+  assert.deepEqual(held.map((entry) => entry.file), ["src/app/(board)/page.tsx"]);
+  assert.deepEqual(journeyLib.uncoveredFiles({ files, surfaces: held, ...options }), [files[1]]);
+  assert.deepEqual(coverageRoots({ journeys: [{ journey: "area:detail", actions: [{ op: "shot" }] }], ...options }), []);
+  const both = coverageRoots({ journeys: [...journeys, { journey: "area:detail", actions: [{ op: "goto", path: "/detail" }] }], ...options });
+  assert.deepEqual(journeyLib.uncoveredFiles({ files, surfaces: both, ...options }), []);
+  const request = { ...binding, authors: ["codex"], title: "HTPR-9748 [IMPROVE] Coverage", body: "Author-Model: codex", files, diff: "", boardPath: "/", taskPath: "/detail" };
+  const built = await planFromRequest(request, { binding, pages: [{ name: "detail", text: files[1] }], ground: { routes: [], corpus: "Board" }, ...options, ask: (prompt) => ({ actions: prompt.includes("DATA: FEATURE PAGE") ? [{ op: "goto", path: "/detail" }, { op: "click", text: "Missing control" }] : journeys[0].actions, expect: [], reason: "check board" }) });
+  assert.deepEqual(built.journeys.map((item) => item.journey), ["change:primary"]);
+  assert.deepEqual(built.unmapped, [files[1]]);
+});
+
+test("selected page layouts and API actions cover only their own runtime dependencies", async () => {
+  const { coverageRoots } = await load();
+  for (const [dir, path] of [["chat", "/chat"], ["chat/[sessionId]", "/chat/session-123"], ["(group)/chat/[sessionId]", "/chat/session-456"], ["chat/[...sessions]", "/chat/one/two"]]) {
+    const sources = [`src/app/${dir}/page.tsx`, "src/app/layout.tsx", `src/app/${dir}/layout.tsx`, "src/app/other/layout.tsx", "src/pages/api/tasks/[id].ts", "src/app/api/other/route.ts"];
+    const journeys = [{ actions: [{ op: "goto", path: `${path}?tab=1` }, { op: "api", path: "/api/tasks/{task}" }] }];
+    assert.deepEqual(coverageRoots({ journeys, sources, readSource: () => 'if (req.method !== "GET") return;' }).map((entry) => entry.file), [sources[0], sources[2], sources[1], sources[4]]);
+    for (const action of [{ op: "goto", path: "/unrelated" }, { op: "api", path }, { op: "shot" }]) assert.deepEqual(coverageRoots({ journeys: [{ actions: [action] }], sources }), []);
+  }
+});
+
+test("API coverage requires every exposed method, or any method for unguarded Pages handlers", async () => {
+  const { coverageRoots, planFromRequest } = await load();
+  for (const [file, handler, agnostic = false] of [
+    ["src/app/api/tasks/[id]/route.ts", "export async function GET() {} export const POST = write; export { remove as DELETE };"],
+    ["src/pages/api/tasks/[id].ts", 'if (req.method === "GET") read(); if (req.method !== "POST") reject(); switch (req.method) { case "DELETE": remove(); }'],
+    ["src/pages/api/tasks/[id].ts", "export default function handler(req, res) { res.end(); }", true],
+  ]) {
+    const helper = "src/lib/write.ts", text = { [file]: `import "@/lib/write"; ${handler}`, [helper]: "export const write = 1;" };
+    const options = { sources: Object.keys(text), readSource: (file) => text[file] ?? "" };
+    const check = (methods, path = "/api/tasks/{task}") => journeyLib.uncoveredFiles({ files: [file, helper], ...options, surfaces: coverageRoots({ ...options, journeys: [{ actions: methods.map((method) => ({ op: "api", path, method })) }] }) });
+    assert.deepEqual(check([]), [file, helper].sort());
+    for (const methods of [[undefined], ["GET"], ["post"], ["GET", "POST"]]) assert.deepEqual(check(methods), agnostic ? [] : [file, helper].sort());
+    assert.deepEqual(check([undefined, "post", "DELETE"]), []);
+    for (const path of ["/api/other/1", "/api/tasks/1/extra", "/chat/1"]) assert.deepEqual(check(["GET", "POST", "DELETE"], path), [file, helper].sort());
+    const request = { ...binding, files: [file, helper], authors: ["codex"], title: "HTPR-9748 [IMPROVE] Coverage", body: "", diff: "" };
+    assert.deepEqual((await planFromRequest(request, { binding, ...options, pages: [], ground: { routes: [file], corpus: "" }, ask: () => ({ actions: [{ op: "api", path: "/api/tasks/{task}" }], expect: [], reason: "check API" }) })).unmapped, agnostic ? [] : [file, helper].sort());
+  }
+});
+
+test("extensionless imports resolve every source and index extension transitively", () => {
+  for (const ext of [".ts", ".tsx", ".js", ".jsx", ".cjs", ".mjs", "/index.ts", "/index.tsx", "/index.js", "/index.jsx", "/index.cjs", "/index.mjs"]) {
+    const sources = { "src/app/chat/page.tsx": 'import "@/components/A";', [`src/components/A${ext}`]: `export { helper } from "${ext.startsWith("/") ? "../../" : "../"}lib/helper";`, "src/lib/helper.ts": "export const helper = 1;" };
+    const options = { files: ["src/lib/helper.ts"], surfaces: [{ file: "src/app/chat/page.tsx" }], readSource: (file) => sources[file] ?? "" };
+    assert.deepEqual(journeyLib.uncoveredFiles(options), [], ext);
+    sources[`src/components/A${ext}`] = "export const value = 1;";
+    assert.deepEqual(journeyLib.uncoveredFiles(options), ["src/lib/helper.ts"], ext);
+  }
+  const sources = { "src/app/page.tsx": 'import "@/lib/value.js";', "src/lib/value.js": "export const value = 1;", "src/lib/value.ts": "export const value = 2;" };
+  assert.deepEqual(journeyLib.uncoveredFiles({ files: ["src/lib/value.ts"], surfaces: ["src/app/page.tsx"], readSource: (file) => sources[file] ?? "" }), ["src/lib/value.ts"]);
+});
+
+test("changed mjs and cjs modules require a selected journey that reaches them", async () => {
+  const { coverageRoots } = await load();
+  for (const ext of [".mjs", ".cjs"]) {
+    const file = `src/lib/runtime${ext}`, sources = { "src/app/chat/page.tsx": `import "@/lib/runtime${ext}";`, "src/app/other/page.tsx": "export default function Page() {}", [file]: ext === ".cjs" ? "module.exports = { value: 1 };" : "export const value = 1;" };
+    const readSource = (file) => sources[file] ?? "";
+    const check = (path) => journeyLib.uncoveredFiles({ files: [file], surfaces: coverageRoots({ journeys: [{ actions: [{ op: "goto", path }] }], sources: Object.keys(sources) }), readSource });
+    const uncovered = check("/other");
+    assert.deepEqual([uncovered, journeyLib.uncoveredPassGate("PASS", { unmapped: uncovered }).verdict], [[file], "FAIL"], ext);
+    assert.deepEqual([check("/chat"), journeyLib.uncoveredPassGate("PASS", { unmapped: check("/chat") }).verdict], [[], "PASS"], ext);
+  }
+});
+
+test("declaration files are excluded from runtime coverage without excluding runtime TypeScript", () => {
+  const declarations = ["src/lib/flags/removalWindow.d.ts", "src/lib/flags/removalWindow.d.mts", "src/lib/flags/removalWindow.d.cts"];
+  assert.deepEqual([journeyLib.productChanged(declarations), walk(declarations), journeyLib.uncoveredPassGate("PASS", { unmapped: walk(declarations) }).verdict], [[], [], "PASS"]);
+  assert.deepEqual(walk([...declarations, "src/lib/flags/removalWindow.ts"]), ["src/lib/flags/removalWindow.ts"]);
+});
+
+test("type-only imports and exports do not claim runtime coverage", () => {
+  const typed = ['import type { Shape } from "@/lib/value";', 'export type { Shape } from "@/lib/value";', 'export type * from "@/lib/value";', 'import { type Shape, type Other as Alias } from "@/lib/value";', 'export { type Shape } from "@/lib/value";', 'type Shape = import("@/lib/value").Shape;', 'type Shape = typeof import("@/lib/value");', 'let shape: Promise<import("@/lib/value").Shape>;', 'import type Shape = require("@/lib/value");'];
+  const runtime = ['import { type Shape, value } from "@/lib/value";', 'export { type Shape, value } from "@/lib/value";', 'import type from "@/lib/value";', 'import { type as value } from "@/lib/value";', 'import "@/lib/value";', 'export * from "@/lib/value";', 'const value = require("@/lib/value");', 'const value = import("@/lib/value");', 'import("@/lib/value").then(use);'];
+  const check = (text) => journeyLib.uncoveredFiles({ files: ["src/lib/value.ts"], surfaces: ["src/app/page.tsx"], readSource: (file) => ({ "src/app/page.tsx": text, "src/lib/value.ts": "export const value = 1;" }[file] ?? "") });
+  for (const [texts, expected] of [[typed, ["src/lib/value.ts"]], [runtime, []], [runtime.map((text) => `${typed[0]}\n${text}`), []]]) for (const text of texts) assert.deepEqual(check(text), expected, text);
+  assert.deepEqual(check('const text = \'import "@/lib/value"\';'), ["src/lib/value.ts"]);
+});
+
+test("deleted files and old rename paths are excluded without hiding uncovered live files", async () => {
+  const { planFromRequest, takeFileList } = await load();
+  const entries = [{ filename: "src/components/Gone.tsx", status: "removed" }, { filename: "src/components/Live.tsx", previous_filename: "src/components/Old.tsx", status: "renamed" }, { filename: "src/app/chat/page.tsx", status: "modified" }];
+  const files = takeFileList(entries).files;
+  assert.ok(files.includes("src/components/Old.tsx"));
+  assert.deepEqual(journeyLib.productChanged(entries), ["src/app/chat/page.tsx", "src/components/Live.tsx"]);
+  assert.deepEqual(journeyLib.uncoveredFiles({ files: entries, unmapped: ["src/components/Gone.tsx", "src/components/Old.tsx"], readSource: () => "" }), ["src/app/chat/page.tsx", "src/components/Live.tsx"]);
+  const sources = ["src/app/chat/page.tsx", "src/components/Live.tsx"], readSource = (file) => ({ "src/app/chat/page.tsx": 'import "@/components/Live";', "src/components/Live.tsx": "export const value = 1;" }[file] ?? "");
+  const request = { ...binding, authors: ["codex"], title: "HTPR-9748 [IMPROVE] Coverage", body: "Author-Model: codex", files, coverageFiles: journeyLib.currentFiles(entries), diff: "", boardPath: "/", taskPath: "/detail" };
+  const options = { binding, pages: [], sources, readSource, ground: { routes: [], corpus: "" }, ask: () => ({ actions: [{ op: "goto", path: "/chat" }], expect: [], reason: "check chat" }) };
+  assert.deepEqual((await planFromRequest(request, options)).unmapped, []);
+  assert.deepEqual((await planFromRequest({ ...request, coverageFiles: [...request.coverageFiles, "src/lib/uncovered.ts"] }, options)).unmapped, ["src/lib/uncovered.ts"]);
+  assert.deepEqual((await planFromRequest({ ...request, coverageFiles: [] }, options)).unmapped, []);
+});
+
+test("resolve preserves old paths for guards but passes only current paths to coverage", async () => {
+  const { resolveCommand } = await load();
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pv-coverage-"));
+  const saved = ["GITHUB_REPOSITORY", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "WORK", "GITHUB_OUTPUT"].map((key) => [key, process.env[key]]);
+  const entries = [{ filename: "src/lib/gone.ts", status: "removed" }, { filename: "src/lib/live.ts", previous_filename: "src/lib/old.ts", status: "renamed" }];
+  const pull = { number: 7, state: "open", draft: false, commits: 1, user: { login: RUNNER }, body: "Author-Model: codex", base: { ref: "production", sha: "b".repeat(40) }, head: { sha: binding.sha, repo: { full_name: "acme/app" } } };
+  Object.assign(process.env, { GITHUB_REPOSITORY: "acme/app", GITHUB_RUN_ID: binding.run, GITHUB_RUN_ATTEMPT: binding.attempt, WORK: dir, GITHUB_OUTPUT: path.join(dir, "output") });
+  try {
+    await resolveCommand({ event: { workflow_run: { conclusion: "success", head_sha: binding.sha, pull_requests: [{ number: 7 }] } }, gh: (args) => {
+      const url = args.join(" ");
+      if (url.includes("/pulls/7/commits")) return JSON.stringify([[{ sha: binding.sha, author: { login: RUNNER }, committer: { login: RUNNER }, commit: { message: "Author-Model: codex" } }]]);
+      if (url.includes("/pulls/7/files")) { assert.ok(url.includes("status")); return entries.map((entry) => JSON.stringify(entry)).join("\n"); }
+      if (url.includes("vnd.github.diff")) return "";
+      if (url.includes("/pulls/7")) return JSON.stringify(pull);
+      if (url.includes(`/commits/${binding.sha}`)) return JSON.stringify({ commit: { tree: { sha: "e".repeat(40) } } });
+      if (url.includes("/issues/7/comments")) return "[]";
+      throw new Error(url);
+    } });
+    const request = JSON.parse(fs.readFileSync(path.join(dir, "request/request.json"), "utf8"));
+    assert.deepEqual(request.files, ["src/lib/gone.ts", "src/lib/live.ts", "src/lib/old.ts"]);
+    assert.deepEqual(request.coverageFiles, ["src/lib/live.ts"]);
+  } finally {
+    for (const [key, value] of saved) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the planner records the product files no journey can reach, so a green run fails", async () => {
+  const { planFromRequest, decide } = await load();
+  const request = { ...binding, authors: ["codex"], baseSha: "b".repeat(40), title: "HTPR-9031 [IMPROVE] Ticket chat starters", body: "Author-Model: codex", diff: "", filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const sources = ["src/app/chat/page.tsx"], readSource = (file) => (file === "src/app/chat/page.tsx" ? "export default 1;\n" : ""), ask = () => ({ actions: [{ op: "goto", path: "/chat" }], expect: [], reason: "check chat" });
+  const proof = evidence({ navigations: [{ url: "http://127.0.0.1:3100/chat", status: 200 }] });
+  for (const [file, unmapped, verdict] of [["src/utils/orphan-helper.ts", ["src/utils/orphan-helper.ts"], "FAIL"], [sources[0], [], "PASS"]]) {
+    const built = await planFromRequest({ ...request, files: [file] }, { binding, pages: [], sources, readSource, ask });
+    assert.deepEqual(built.unmapped, unmapped);
+    assert.equal(decide({ model: { verdict: "PASS" }, plan: built, evidence: proof, binding }).verdict, verdict);
+  }
+});
+
+test("coverage reads newly added roots and changed imports from the pinned candidate, not production", async () => {
+  const { candidateSources, planFromRequest, decide } = await load();
+  const file = "src/lib/candidate-helper.ts", page = "src/app/candidate-only/page.tsx";
+  for (const imported of [true, false]) for (const available of [true, false]) {
+    let fetched = available, batches = 0, calls = 0;
+    const text = { [page]: imported ? 'import "@/lib/candidate-helper";' : "export default 1;", [file]: "export const helper = 'é😀';\n", "src/lib/empty.ts": "" };
+    const sources = candidateSources(binding.sha, (command, args, options) => {
+      calls++;
+      assert.equal(command, "git");
+      if (args[1] === "-e") { assert.deepEqual(args, ["cat-file", "-e", `${binding.sha}^{commit}`]); return { status: available ? 0 : 1 }; }
+      if (args[0] === "-c") { fetched = true; assert.deepEqual(args, ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "--no-tags", "--depth=1", "origin", binding.sha]); return { status: 0 }; }
+      assert.equal(fetched, true);
+      if (args[0] === "ls-tree") return { status: 0, stdout: [...Object.keys(text), "src/../escape.ts", "-option.ts"].join("\0") + "\0" };
+      assert.deepEqual(args, ["cat-file", "--batch"]);
+      assert.deepEqual([options.encoding, options.input], [null, Object.keys(text).map((file) => `${binding.sha}:${file}\n`).join("")]);
+      batches++;
+      return { status: 0, stdout: Buffer.from(Object.values(text).map((value) => `${binding.sha} blob ${Buffer.byteLength(value)}\n${value}\n`).join("")) };
+    });
+    assert.deepEqual([sources.readSource("src/../escape.ts"), sources.readSource("-option.ts"), sources.readSource("src/lib/empty.ts")], ["", "", ""]);
+    assert.equal(sources.readSource(file), text[file]);
+    const actions = [{ op: "goto", path: "/candidate-only" }];
+    const built = await planFromRequest({ ...binding, files: [page, file], coverageFiles: [page, file], authors: ["codex"], title: "HTPR-9748 [IMPROVE] Coverage", body: "", diff: "" }, { binding, ...sources, pages: [], ground: { routes: [], corpus: "" }, ask: () => ({ actions, expect: [], reason: "check candidate" }) });
+    assert.deepEqual(built.unmapped, imported ? [] : [file]);
+    assert.equal(decide({ model: { verdict: "PASS" }, plan: built, evidence: evidence(), binding }).verdict, imported ? "PASS" : "FAIL");
+    assert.deepEqual([batches, calls], [1, available ? 3 : 4]);
+  }
+  assert.throws(() => candidateSources(binding.sha, () => ({ status: 1 })), /candidate source unread/);
+});
+
+test("a driven pass cannot hide changed files beyond the file list cap", async () => {
+  const { decide, takeFileList } = await load();
+  const listed = takeFileList(Array.from({ length: 101 }, (_, index) => `src/lib/helper-${index}.ts`));
+  for (const verdict of ["PASS", "PASS+NOTES"]) assert.deepEqual(decide({ model: { verdict }, plan: plan([{ op: "goto", path: "/chat" }], { ...listed, unmapped: [] }), evidence: evidence(), binding }), { verdict: "FAIL", notes: "file list truncated" });
 });

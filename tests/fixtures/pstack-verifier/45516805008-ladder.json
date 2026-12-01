@@ -1,7 +1,7 @@
 {
   "run": "45516805008",
   "pr": 3836,
-  "authorFamily": "deepseek",
+  "authorFamilies": ["deepseek"],
   "verifierModel": "zai/glm-5.3-flash",
   "ladderRef": "33001d32edcddeb639b0c75aff234bebb57a1051",
   "lanes": [

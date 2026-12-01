@@ -111,8 +111,8 @@ export async function judgeDrivenCase({ item = DRIVEN_CASE, model = FLASH, ask =
 }
 
 export function evalModels(alt) {
-  const primary = pickVerifier("grok", alt);
-  const alternate = pickVerifier("deepseek", alt);
+  const primary = pickVerifier(["grok"], alt);
+  const alternate = pickVerifier(["deepseek"], alt);
   if (primary.fail || alternate.fail) throw new Error(alternate.fail ?? primary.fail);
   if (primary.model === alternate.model) throw new Error("the two model families must differ");
   return [primary.model, alternate.model];
@@ -130,7 +130,7 @@ export function evalPlan(item, model, plan = item.plan) {
   if (!item?.claim) throw new Error("eval case is missing");
   return {
     ...EVAL_BINDING,
-    authorFamily: String(model).startsWith("deepseek/") ? "deepseek" : "other",
+    authorFamilies: String(model).startsWith("deepseek/") ? ["grok"] : ["deepseek"],
     verifierModel: model,
     actions: plan.actions,
     expect: plan.expect,

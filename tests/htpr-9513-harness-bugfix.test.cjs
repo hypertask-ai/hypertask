@@ -6,7 +6,7 @@ const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
 const BASE = "b".repeat(40);
 const ALT = "google/gemini-3.8-flash";
 const request = (title, files) => ({
-  ...binding, author: "deepseek", title, body: "Author-Model: deepseek", diff: "",
+  ...binding, authors: ["deepseek"], title, body: "Author-Model: deepseek", diff: "",
   files, filesTruncated: false, baseSha: BASE, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1",
 });
 const green = (verifierMjs) => ({
@@ -46,7 +46,7 @@ test("a harness-only bug fix plans no journey and never asks the model", async (
 
 test("a harness-only bug fix captured with the old bugfix flag still takes the no-app path", async () => {
   const { decide } = await load();
-  const plan = { ...binding, actions: [], expect: [], bugfix: true, claim: { title: "HTPR-9513 [BUGFIX] verifier asks for a repro" }, reason: "no user path: harness only", files: ["package.json", "scripts/pstack-verifier.mjs"], filesTruncated: false };
+  const plan = { ...binding, authorFamilies: ["deepseek"], actions: [], expect: [], bugfix: true, claim: { title: "HTPR-9513 [BUGFIX] verifier asks for a repro" }, reason: "no user path: harness only", files: ["package.json", "scripts/pstack-verifier.mjs"], filesTruncated: false };
   const passed = decide({ model: {}, plan, evidence: null, binding, checksPassed: true });
   assert.equal(passed.verdict, "PASS+NOTES");
   assert.match(passed.notes, /^no app path: /);

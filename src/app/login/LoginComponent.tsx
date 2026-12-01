@@ -5,19 +5,11 @@ import { useAuth } from "@/hooks/General/useAuth";
 import { ibmPlexMono } from "@/lib/fonts/ibmPlexMono";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import Image from "next/image";
-import { Newsreader } from "next/font/google";
+import { loginNewsreader as newsreader } from "@/lib/fonts/newsreader";
 import { useSearchParams } from "next/navigation";
 import { MouseEvent } from "react";
 import LoginMinimal from "./Login-2-AB-test";
 import { LoginMiddle } from "./LoginMiddle";
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  display: "swap",
-  adjustFontFallback: false,
-});
 
 const plans = [
   {

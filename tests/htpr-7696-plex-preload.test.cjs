@@ -1,35 +1,21 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function fontOptions(file, exportName, loaderName) {
-  let options;
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
-  } }).outputText;
-  const exports = {};
-  vm.runInNewContext(code, { exports, require: id => {
-    if (id === "next/font/google") return { [loaderName]: value => { options = value; return {}; } };
-    return require(id);
-  } }, { filename: file });
-  assert.ok(exports[exportName], `${file} exports ${exportName}`);
-  return options;
-}
-
-for (const [file, exportName, loaderName] of [
-  ["src/lib/fonts/inter.ts", "inter", "Inter"],
-  ["src/lib/fonts/newsreader.ts", "newsreader", "Newsreader"],
-  ["src/lib/fonts/ibmPlexSans.ts", "ibmPlexSans", "IBM_Plex_Sans"],
+for (const [file, exportName, src, variable] of [
+  ["src/lib/fonts/inter.ts", "inter", "./files/inter-latin-variable-normal.woff2", "--font-inter"],
+  ["src/lib/fonts/newsreader.ts", "newsreader", [
+    { path: "./files/newsreader-latin-variable-normal.woff2", weight: "200 800", style: "normal" },
+    { path: "./files/newsreader-latin-variable-italic.woff2", weight: "200 800", style: "italic" },
+  ], "--font-newsreader"],
+  ["src/lib/fonts/ibmPlexSans.ts", "ibmPlexSans", "./files/ibm-plex-sans-latin-variable-normal.woff2", "--font-plex"],
 ]) {
-  test(`${file} asks Next to preload its latin cuts`, () => {
-    const options = fontOptions(file, exportName, loaderName);
+  test(`${file} asks Next to preload its local latin cuts`, () => {
+    const options = loadModule(file, { "next/font/local": { default: value => value } })[exportName];
+    assert.ok(options, `${file} exports ${exportName}`);
     assert.equal(options.preload, true);
-    assert.deepEqual(Array.from(options.subsets), ["latin"]);
+    assert.deepEqual(options.src, src);
+    assert.equal(options.variable, variable);
     assert.equal(options.display, "swap");
   });
 }

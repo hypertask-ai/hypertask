@@ -28,8 +28,8 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 
 | Check | Model | Covers | Confirmed against |
 |---|---|---|---|
-| seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | `616b6c73f8` |
-| webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | `616b6c73f8` |
+| seat-billing | `verification/formal/seat-billing/SeatBilling.tla` | `src/lib/syncSeatBilling.ts`, `src/lib/seatBillingLock.ts` | this branch |
+| webhook-retry | `verification/formal/webhook-retry/BoardWebhook.tla` | `src/lib/mcp/webhooks/outboxDelivery.ts`, `src/lib/mcp/webhooks/queue.ts`, `src/lib/mcp/webhooks/events.ts` | HTPR-9466 |
 | chat-send-queue | `verification/formal/chat-send-queue/ChatSendQueue.tla` | `src/lib/aiChat/sessionMessageQueue.ts`, `src/lib/aiChat/queuedMessageOrder.ts`, `src/hooks/MultiPages/AIChat/aiChatSend.ts`, `src/hooks/MultiPages/AIChat/useAiChatSessions.ts`, `src/app/api/ai-chat/add-message/route.ts`, `src/app/api/mcp/chat/pending/route.ts` | HTPR-9617 |
 
 ### seat-billing
@@ -37,49 +37,53 @@ Read every result, pass or fail, with the pstack `/statechart` skill. It turns e
 | Property | State | In plain words |
 |---|---|---|
 | `JoinNeverDecreases` | holds | A run that is not the nightly reconcile never asks Stripe for a lower quantity than it read. |
-| `ReconcileMatchesSeats` | violated, recorded finding | After the nightly reconcile finishes and nothing has changed the seats since, the billed quantity equals the seat count. |
-| `LeaseExcludesOverlap` | violated, recorded finding | Two runs are never inside their read-then-write window at the same time. |
+| `ReconcileMatchesSeats` | holds | After the nightly reconcile finishes and nothing has changed the seats since, the billed quantity equals the seat count. |
+| `LeaseExcludesOverlap` | holds | Two runs are never inside their read-then-write window at the same time. |
 
 Each model action stands for one call in the code:
 
 | Action | Code |
 |---|---|
 | `Acquire`, `Release`, `LeaseLost`, `Abort` | `withTeamSeatBillingLock`: `SET NX PX`, renew every 15 seconds, `assertHeld`, release in `finally` |
+| `Replayed`, `ReplayDone` | `settleSeatBillingWrite`: replay before reading, with the same idempotency key; discard replaced subscriptions/items and definitive rejections |
 | `EditSeats` | the mutation callback `mutateAndSyncSeatBilling` runs while the lease is held |
 | `ReadDesired` | `adapter.resolveQuantity`, which is `resolveSeatQuantity` |
 | `ReadItem` | `retrieveCurrentSubscriptionItem`, a live `stripe.subscriptionItems.retrieve` |
-| `NoWrite`, `Write` | the `desiredQuantity === currentQuantity` test and the `!exact` decrease guard, then `updateSubscriptionItem` |
+| `NoWrite`, `Write` | the quantity and `!exact` guards, then `ledger.begin` and `settleSeatBillingWrite` |
 | `Landed`, `Answered`, `TimedOut` | the Stripe call: the write is applied, the response arrives, or the 15 second timeout fires while the request stays in flight |
 
-`ReconcileMatchesSeats` fails like this. A run raises the quantity and its Stripe call times out, so `reportFailure` records an error and the run returns `Error`, but Stripe still applies the write. Another run lowers the seats. The nightly reconcile reads the item before the late write lands, sees the old quantity, decides nothing is due and returns `OK`. The late write then lands and the team pays for a seat it removed. `node verification/formal/seat-billing/repro.cjs` replays it against the real `syncSeatBilling` with a stub Stripe: it prints `join: "Error"`, `reconcile: "OK"`, `seats: 1`, `billed: 2`, and exits 1 while the finding stands.
+Redis records each intended write before Stripe receives it. After a timeout, the next run replays the same idempotency key before reading the item. Replaced subscriptions/items and definitive Stripe rejections retire the entry. `node verification/formal/seat-billing/repro.cjs` reproduces a late write against the real sync: `join: "Error"`, `reconcile: "RECONCILED"`, `seats: 1`, `billed: 1`, exit 0.
 
-`LeaseExcludesOverlap` fails like this: a run loses its lease, the code keeps running it until the next `assertHeld` throws, and a second run acquires the lease, so both sit in the window. The lock serializes runs only while it is held.
+The pre-fix checks remain: `seat-billing-9465` disables `ReplayWrites` and violates `ReconcileMatchesSeats`; `seat-billing-9465-overlap` disables `AbortWhenLeaseLost` and violates `LeaseExcludesOverlap`.
 
-Bounds: one team with one subscription item, seat counts 1 and 2, two runs. The lease is atomic and `assertHeld` throws where the code calls it; seat edits happen only inside a run, because every seat path calls `mutateAndSyncSeatBilling`. Not covered: pointer repair, pending-cancellation repair, the snapshot refresh, proration choice, Stripe idempotency keys, Redis, comped teams.
+Bounds: one team with one subscription item, seat counts 1 and 2, two runs. The lease is atomic and `assertHeld` throws where the code calls it; seat edits happen only inside a run, because every seat path calls `mutateAndSyncSeatBilling`. The ledger is modelled as one pending slot per team, which is what the Redis key holds. Not covered: pointer repair, pending-cancellation repair, the snapshot refresh, proration choice, the 24 hour ledger expiry, Redis itself, comped teams.
 
 ### webhook-retry
 
 | Property | State | In plain words |
 |---|---|---|
 | `AttemptsBound` | holds | A delivery row never records more attempts than `BOARD_WEBHOOK_MAX_ATTEMPTS`. |
-| `PostsWithinCap` | violated, recorded finding | A delivery is never posted to the subscriber more times than the cap allows. |
-| `SuccessNotReportedFailed` | violated, recorded finding | A delivery whose endpoint answered 2xx is never marked failed. |
+| `PostsWithinCap` | holds | A delivery is never posted to the subscriber more times than the cap allows. |
+| `SuccessNotReportedFailed` | holds | A delivery whose endpoint answered 2xx is never marked failed. |
 
 | Action | Code |
 |---|---|
-| `Claim` | the `updateMany` that takes the row while it is pending, retrying, or processing with a stale lease |
-| `PostOk`, `PostFail` | `postSignedWebhook`, returning 2xx or a failure |
-| `Record` | the fenced `updateMany` whose `processingAt` is still this claim's time, then the attempt row |
-| `FenceMiss` | the same write when the lease went stale or another claim took the row, so the fence matches nothing |
+| `Claim` | the `updateMany` that takes the row while it is `pending` or `retrying` |
+| `PostOk` | `postSignedWebhook` returning 2xx, then `recordDelivered`: the fenced write whose `processingAt` is still this claim's time, or its graft on `status` when the fence matched nothing |
+| `PostFail` | `postSignedWebhook` returning a failure |
+| `Record` | the fenced failure `updateMany`, then the attempt row |
+| `FenceMiss` | the same failure write when the sweep took the lease, so it matches nothing |
 | `LeaseStale`, `Sweep` | `PROCESSING_LEASE_MS` passing, then the sweep that returns the row to `retrying` with one more attempt |
 | `Exhaust` | the sweep marking rows failed once `attemptCount` reaches the cap |
 | `PostPastBound` | the model stops counting posts at `MaxPosts`, so a stuck claim cannot grow the state space |
 
-`SuccessNotReportedFailed` fails like this: a worker claims the row and posts, the endpoint answers 2xx, and the 5 minute lease goes stale before the worker writes. The sweep returns the row to `retrying`, the worker's fenced write matches no row, so the success is dropped. A later post fails, the attempts reach the cap, and the row ends `failed` although the endpoint received the event.
+`SuccessNotReportedFailed` holds because a 2xx and its write are one step and `delivered` is terminal. `recordDelivered` commits the fenced write or the graft in one transaction, so a lease that went stale mid-post still keeps the success. `Bug9466.cfg` replays the fenced-only write, where the success is dropped and a later failure ends the row `failed`: `PostOk`, `Claim`, `PostFail`, `Record`.
 
-`PostsWithinCap` fails like this: while the sweep has not run yet, a stale `processing` row can be claimed again by another worker, which posts and is fenced out in turn, so the endpoint receives more posts than the cap while `attemptCount` stands still.
+`PostsWithinCap` holds because `Claim` takes only `pending` and `retrying` rows: an abandoned `processing` row reaches `retrying` only through `Sweep`, which spends the attempt first. `Bug9466.cfg` also claims a stale `processing` row, which posts and is fenced out in turn, so the endpoint receives more posts than the cap while `attemptCount` stands still: `Claim`, `PostFail`, `Record`, `Claim`, `PostFail`, `LeaseStale`, `Claim`, `PostOk`.
 
-Bounds: one delivery row, two workers, two attempts, three posts, no retry delays (a claim is allowed whenever the row is pending or retrying). The post is not gated on the lease, because the code posts first and fences only the write. Not covered: the 30 day retention delete, authorization and cancellation, the retry queue publish (the sweep is the backup), `src/lib/agentWebhooks/delivery.ts`, and the sweep lease in `src/pages/api/queues/sweep.ts`.
+Each check sets the two behaviour constants in its config: `BoardWebhook.cfg` runs the fixed code, `Bug9466.cfg` the pre-fix `Claim` and the pre-fix fenced-only success write.
+
+Bounds: one delivery row, two workers, two attempts, three posts, no retry delays (a claim is allowed whenever the row is pending or retrying). A 2xx and its write are one step, because `recordDelivered` commits the fenced write and the graft in one transaction; a failed post is two, because its write can be fenced out. The post is not gated on the lease, because the code posts first and writes after. Not covered: the 30 day retention delete, authorization and cancellation, the retry queue publish (the sweep is the backup), `src/lib/agentWebhooks/delivery.ts`, and the sweep lease in `src/pages/api/queues/sweep.ts`.
 
 ### chat-send-queue
 
