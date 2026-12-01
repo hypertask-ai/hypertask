@@ -22,7 +22,11 @@ function setup({ enabled = true, user = { id: 985, email: "member@example.com" }
     "@/utils/api/Homepage": { getFirstProject: async () => { calls.lookup++; return { data: project }; } },
     "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: async () => { calls.signOut++; } }) },
     "next/head": { default: () => null },
-    "next/navigation": { useRouter: () => ({ replace: url => calls.navigation.push(url) }) },
+    "next/navigation": {
+      useRouter: () => ({ replace: url => calls.navigation.push(url) }),
+      usePathname: () => "/unauthorized",
+      useSearchParams: () => new URLSearchParams(),
+    },
   });
   const Page = load("src/app/unauthorized/page.tsx").default;
   const view = mount();
