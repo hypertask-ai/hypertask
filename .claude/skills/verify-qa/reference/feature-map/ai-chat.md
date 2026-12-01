@@ -271,7 +271,7 @@ With `htpr-8963-sidebar-sections` on, open `/chat` with several chats. The rail 
 
 ### Older chats start folded
 
-With `htpr-8963-sidebar-sections` and `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded.
+With `htpr-8963-sidebar-sections` and `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
 
 ### Thinking and effort
 
