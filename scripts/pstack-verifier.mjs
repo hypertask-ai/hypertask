@@ -44,7 +44,7 @@ const heldSecrets = [];
 const KEYS = ["Escape", "Enter", "Tab", "Backspace", "ArrowDown", "ArrowUp"];
 export const CLICK_ROLES = ["link", "button", "menuitem", "menuitemcheckbox", "checkbox", "radio", "tab", "option", "switch", "combobox"];
 const LAND_ROLES = [...CLICK_ROLES, "textbox"];
-const FAMILIES = new Set(["claude", "deepseek", "grok", "codex", "other"]);
+const FAMILIES = new Set(["claude", "deepseek", "grok", "codex", "glm", "gemini"]);
 
 export function assertFlashModel(model = PSTACK_VERIFIER.model) {
   const id = String(model);
@@ -344,29 +344,32 @@ function proseOnly(body) {
 export function authorFamilyOf(value) {
   const head = String(value ?? "").trim().split(/[\s(]+/)[0] ?? "";
   const family = head.split("/")[0].toLowerCase();
-  if (FAMILIES.has(family)) return family;
+  if (!head.includes("/")) {
+    if (FAMILIES.has(family)) return family;
+    const alias = { openai: "codex", anthropic: "claude", xai: "grok", "z.ai": "glm", zhipuai: "glm" }[family];
+    if (alias) return alias;
+  }
   const mapped = modelFamily(head);
   return mapped === "other" ? "" : mapped;
 }
 const AUTHOR_LINE = /^\s*Author[- ]Model:[ \t]*(.*)$/i;
-export function authorFamily(body, commits = [], authorLogin = "") {
-  if (commits === null) return "";
+export function authorFamilies(body, commits = [], authorLogin = "") {
+  if (commits === null) return [];
   const bodyFamilies = new Set();
   for (const line of proseOnly(body).split(/\r?\n/)) {
     const match = AUTHOR_LINE.exec(line);
     if (!match) continue;
     const family = authorFamilyOf(match[1]);
-    if (!family) return "";
+    if (!family) return [];
     bodyFamilies.add(family);
   }
-  if (bodyFamilies.size > 1) return "";
   const commitFamilies = new Set();
   for (const commit of commits) {
     if (commit?.parents?.length > 1 || !commitOwnedBy(commit, authorLogin)) continue;
     for (const { key, value } of trailerLines(commit)) {
       if (key === "author-model") {
         const family = authorFamilyOf(value);
-        if (!family) return "";
+        if (!family) return [];
         commitFamilies.add(family);
       } else {
         const domain = String(/<([^<>]+)>\s*$/.exec(value)?.[1] ?? "").split("@")[1] ?? "";
@@ -374,33 +377,39 @@ export function authorFamily(body, commits = [], authorLogin = "") {
       }
     }
   }
-  if (commitFamilies.size > 1) return "";
   const named = [...new Set([...bodyFamilies, ...commitFamilies])];
-  return named.length === 1 ? named[0] : "";
+  return named.sort();
 }
 export function authorGate(body, commits = [], authorLogin = "") {
-  const author = authorFamily(body, commits, authorLogin);
-  return author ? { stop: false, author } : { stop: true, verdict: "FAIL", notes: "author model unknown" };
+  const author = authorFamilies(body, commits, authorLogin);
+  return author.length ? { stop: false, author } : { stop: true, verdict: "FAIL", notes: "author model unknown" };
 }
 const FAMILY_PATTERNS = [
   ["claude", /claude|anthropic|opus|sonnet|haiku/i, /^anthropic\.com$|^claude\.ai$/],
   ["deepseek", /deepseek/i, /^deepseek\.com$/],
   ["grok", /grok|x-ai|xai/i, /^x\.ai$|^xai\.com$/],
-  ["codex", /gpt|openai|codex|o[134]\b/i, /^openai\.com$/],
+  ["codex", /^(?:gpt(?:-|$)|codex(?:-|$)|o[134](?:-|$))/i, /^openai\.com$/],
+  ["gemini", /gemini/i, /^google\.com$/],
+  ["glm", /^(?:glm(?:-|$)|zai$|z-ai$|zhipu(?:ai)?$)/i, /^z\.ai$|^zhipuai\.cn$/],
 ];
 export function modelFamily(model) {
-  const id = String(model ?? "");
+  const id = String(model ?? "").trim().toLowerCase().split("/").pop();
   return FAMILY_PATTERNS.find(([, pattern]) => pattern.test(id))?.[0] ?? "other";
 }
-export function verifierModels(author, alt) {
-  const models = author === "deepseek" ? [] : [assertFlashModel(FLASH)];
-  const candidate = String(alt ?? "").trim();
-  const usable = candidate && candidate.length <= 80 && /^[^/\s]+\/[^/\s]+$/.test(candidate) && modelFamily(candidate) !== author;
-  if (usable && !models.includes(candidate)) models.push(candidate);
-  return models;
+export function validAuthorFamilies(authors) {
+  return Array.isArray(authors) && authors.length > 0 && authors.every((family) => FAMILIES.has(family)) && JSON.stringify(authors) === JSON.stringify([...new Set(authors)].sort());
 }
-export function pickVerifier(author, alt) {
-  const models = verifierModels(author, alt);
+export function authorBindingMatches(artifact, authors) {
+  return validAuthorFamilies(authors) && JSON.stringify(artifact.authorFamilies) === JSON.stringify(authors) && modelFamily(artifact.verifierModel) !== "other" && !authors.includes(modelFamily(artifact.verifierModel));
+}
+export function verifierModels(authors, alt) {
+  if (!validAuthorFamilies(authors)) return [];
+  const configured = readLadderLanes().filter((lane) => process.env[lane.key_env]).map((lane) => lane.model);
+  return [...new Set([assertFlashModel(FLASH), String(alt ?? "").trim(), ...configured])].filter((candidate) => candidate && candidate.length <= 80 && /^[^/\s]+\/[^/\s]+$/.test(candidate) && modelFamily(candidate) !== "other" && !authors.includes(modelFamily(candidate)));
+}
+export function pickVerifier(authors, alt) {
+  if (!validAuthorFamilies(authors)) return { fail: "author model unknown" };
+  const models = verifierModels(authors, alt);
   return models.length ? { model: models[0], models } : { fail: "no other-family verifier configured" };
 }
 function parseLimited(text, limit) {
@@ -415,6 +424,7 @@ export function readPlan(value, binding) {
   if (!sameBinding(body, binding) || !Array.isArray(body.actions) || body.actions.length > 12 || !Array.isArray(body.expect) || body.expect.length > 12) throw new Error("schema/binding mismatch");
   if (body.actions.some((action) => !action || typeof action.op !== "string")) throw new Error("schema/binding mismatch");
   if (body.viewports != null && (!Array.isArray(body.viewports) || body.viewports.length > VIEWPORT_NAMES.length || body.viewports.some((name) => !VIEWPORT_NAMES.includes(name)))) throw new Error("schema/binding mismatch");
+  if (!body.botLogin && !validAuthorFamilies(body.authorFamilies)) throw new Error("schema/binding mismatch");
   return body;
 }
 export function readEvidence(value, binding) {
@@ -437,12 +447,13 @@ export function readJourneyEvidence(value, binding) {
   return body;
 }
 export function readVerdict(text, binding) {
-  const fail = (notes) => ({ verdict: "FAIL", notes, sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), authorFamily: "", verifierModel: "" });
+  const fail = (notes) => ({ verdict: "FAIL", notes, sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), authorFamilies: [], verifierModel: "" });
   if (typeof text !== "string" || text.length < 2 || text.length > 8000) return fail("schema/binding mismatch");
   let body;
   try { body = JSON.parse(text); } catch { return fail("schema/binding mismatch"); }
   if (!sameBinding(body, binding) || !["PASS", "PASS+NOTES", "FAIL", "PENDING", "UNEVALUATED"].includes(body.verdict)) return fail("schema/binding mismatch");
-  return { verdict: body.verdict, notes: String(body.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 500), sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), baseSha: String(body.baseSha ?? "").slice(0, 40), tree: String(body.tree ?? "").slice(0, 40), authorFamily: String(body.authorFamily ?? "").slice(0, 40), verifierModel: String(body.verifierModel ?? "").slice(0, 80) };
+  if (!["FAIL", "UNEVALUATED"].includes(body.verdict) && !authorBindingMatches(body, body.authorFamilies) && !BOT_LOGINS.has(body.botLogin)) return fail("schema/binding mismatch");
+  return { verdict: body.verdict, notes: String(body.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 500), sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), botLogin: BOT_LOGINS.has(body.botLogin) ? body.botLogin : "", baseSha: String(body.baseSha ?? "").slice(0, 40), tree: String(body.tree ?? "").slice(0, 40), authorFamilies: body.authorFamilies ?? [], verifierModel: String(body.verifierModel ?? "").slice(0, 80) };
 }
 export function failingViewports(evidence) {
   const runs = Array.isArray(evidence?.journeys) ? evidence.journeys : [];
@@ -466,7 +477,7 @@ export function decide({ model = {}, plan, evidence, binding, checksPassed = fal
     const noAppPath = files.length > 0 && (!hasAppPath(files) || harnessOnlyBugfix(parsed.claim?.title, files));
     if (noAppPath && confirmsNoUserPath(reason) && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500) };
     if (files.length && docsShortcut(files, parsed.filesTruncated) && confirmsNoUserPath(reason) && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500) };
-    if (botPlanPass(parsed, checksPassed)) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500), authorFamily: parsed.botLogin };
+    if (botPlanPass(parsed, checksPassed)) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500), authorFamilies: [], botLogin: parsed.botLogin };
     if (reason && parsed.bugfix === true && hasAppCode(files) && checksPassed && reproFirstPassed) return { verdict: "PASS+NOTES", notes: `no user path: ${REPRO_FIRST_JOB} shows a changed test failing on the old code and passing here: ${reason}`.slice(0, 500) };
     if (checksPending) return { verdict: "PENDING", notes: "waiting for required checks" };
     const reachable = Array.isArray(parsed.reachable) ? parsed.reachable.filter((item) => typeof item === "string") : [];
@@ -876,15 +887,15 @@ export function openWaitStartedAt(statuses) {
   const waits = window.filter((status) => status.state === "pending" && status.description === "waiting for required checks" && status.created_at);
   return waits.length ? waits[waits.length - 1].created_at : null;
 }
-export function statusDescription({ verdict, notes = "", authorFamily = "", verifierModel = "" } = {}) {
+export function statusDescription({ verdict, notes = "", authorFamilies = [], botLogin = "", verifierModel = "" } = {}) {
   if (verdict === "PENDING") return "waiting for required checks";
   if (verdict === "UNEVALUATED") return `verifier could not evaluate: ${String(notes || "the model did not answer")}`.slice(0, 140);
-  return `${verdict}: author ${authorFamily || "unknown"}, verifier ${verifierModel || "none"}`.slice(0, 140);
+  return `${verdict}: author ${botLogin || authorFamilies.join(",") || "unknown"}, verifier ${verifierModel || "none"}`.slice(0, 140);
 }
-export function settleWaiting({ runs, statuses, authorFamily = "", verifierModel = "", now = Date.now(), limitMs = WAIT_LIMIT_MS } = {}) {
+export function settleWaiting({ runs, statuses, authorFamilies = [], verifierModel = "", now = Date.now(), limitMs = WAIT_LIMIT_MS } = {}) {
   const gate = emptyPlanGate({ runs, statuses });
-  if (gate.checksPassed) return { verdict: "PASS+NOTES", state: "success", description: statusDescription({ verdict: "PASS+NOTES", authorFamily, verifierModel }), notes: "no app path: no user path" };
-  if (!gate.checksPending && gate.failed) return { verdict: "FAIL", state: "failure", description: statusDescription({ verdict: "FAIL", authorFamily, verifierModel }), notes: "required check failed" };
+  if (gate.checksPassed) return { verdict: "PASS+NOTES", state: "success", description: statusDescription({ verdict: "PASS+NOTES", authorFamilies, verifierModel }), notes: "no app path: no user path" };
+  if (!gate.checksPending && gate.failed) return { verdict: "FAIL", state: "failure", description: statusDescription({ verdict: "FAIL", authorFamilies, verifierModel }), notes: "required check failed" };
   const started = openWaitStartedAt(statuses);
   const age = started ? now - Date.parse(started) : 0;
   if (started && Number.isFinite(age) && age >= limitMs) return { verdict: "FAIL", state: "failure", description: "FAIL: required checks did not finish", notes: "required checks did not finish" };
@@ -1553,7 +1564,7 @@ async function reuseVerdict(io, { repo, item, sha, tree, diff, patchId, author }
   } catch {
     return null;
   }
-  if (author && String(artifact.authorFamily ?? "") !== author) return null;
+  if (!authorBindingMatches(artifact, author)) return null;
   let status = null;
   try {
     const statuses = JSON.parse(call(["api", `repos/${repo}/commits/${artifact.head || artifact.sha}/statuses`]));
@@ -1567,7 +1578,7 @@ async function reuseVerdict(io, { repo, item, sha, tree, diff, patchId, author }
     return null;
   }
   console.log(decision.notes);
-  return { verdict: decision.verdict, authorFamily: artifact.authorFamily, verifierModel: artifact.verifierModel };
+  return { verdict: decision.verdict, authorFamilies: artifact.authorFamilies, verifierModel: artifact.verifierModel };
 }
 
 export function baseBranchMembership(call, repo, item) {
@@ -1663,10 +1674,10 @@ export async function resolveCommand(io = {}) {
   const reused = await reuseVerdict(io, { repo, item, sha, tree: headTree, diff: fullDiff, patchId, author: botLogin || gate.author });
   if (reused) { output({ stop: "true", mark: "success", description: statusDescription(reused), sha }); return; }
   if (!/^[0-9a-f]{40}$/.test(baseSha)) { output({ stop: "true", mark: "skip", sha }); return; }
-  const request = { ...bound, pr: item.number, baseSha, tree: headTree, patchId, diffSha256: compareLib.sha256(fullDiff), title: String(item.title ?? "").slice(0, 300), body: String(item.body ?? "").slice(0, 4000), coverageFiles: journeyLib.currentFiles(fileEntries).slice(0, FILE_LIST_CAP), files: listed.files, filesTruncated: listed.filesTruncated, author: botLogin ? "" : gate.author, diff, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...bound, pr: item.number, baseSha, tree: headTree, patchId, diffSha256: compareLib.sha256(fullDiff), title: String(item.title ?? "").slice(0, 300), body: String(item.body ?? "").slice(0, 4000), coverageFiles: journeyLib.currentFiles(fileEntries).slice(0, FILE_LIST_CAP), files: listed.files, filesTruncated: listed.filesTruncated, authors: botLogin ? [] : gate.author, diff, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
   if (botLogin) request.botLogin = botLogin;
   writeFileSync(path.join(dir, "request.json"), `${JSON.stringify(request)}\n`, { mode: 0o600 });
-  output({ stop: "false", mark: "pending", description: "Planning a user check", pr: String(item.number), sha, base: baseSha, files: listed.files.join("\n"), author: request.author });
+  output({ stop: "false", mark: "pending", description: "Planning a user check", pr: String(item.number), sha, base: baseSha, files: listed.files.join("\n"), authors: JSON.stringify(request.authors) });
 }
 export const GROUND_FILE_LIMIT = 10;
 export function groundingFiles(files = [], reach = []) {
@@ -1723,9 +1734,9 @@ export async function planFromRequest(request, deps = {}) {
   const binding = deps.binding ?? bindingNow();
   if (request.sha !== binding.sha || String(request.run) !== String(binding.run) || String(request.attempt) !== String(binding.attempt)) throw new Error("schema/binding mismatch");
   const botLogin = BOT_LOGINS.has(request.botLogin) ? request.botLogin : "";
-  const picked = pickVerifier(request.author, deps.altModel ?? process.env.PSTACK_VERIFIER_ALT_MODEL);
+  const picked = pickVerifier(request.authors, deps.altModel ?? process.env.PSTACK_VERIFIER_ALT_MODEL);
   const listed = planFileList(request);
-  const plan = { ...binding, authorFamily: botLogin || request.author || "", verifierModel: botLogin ? "" : (picked.model || ""), actions: [], expect: [], reason: "", fail: "", unevaluated: botLogin ? "" : (picked.fail || ""), files: listed.files, filesTruncated: listed.filesTruncated, baseSha: request.baseSha || "", tree: request.tree || "", patchId: request.patchId || "", diffSha256: request.diffSha256 || "", claim: { title: request.title, body: request.body, diff: request.diff, boardPath: request.boardPath, taskPath: request.taskPath } };
+  const plan = { ...binding, authorFamilies: request.authors || [], verifierModel: botLogin ? "" : (picked.model || ""), actions: [], expect: [], reason: "", fail: "", unevaluated: botLogin ? "" : (picked.fail || ""), files: listed.files, filesTruncated: listed.filesTruncated, baseSha: request.baseSha || "", tree: request.tree || "", patchId: request.patchId || "", diffSha256: request.diffSha256 || "", claim: { title: request.title, body: request.body, diff: request.diff, boardPath: request.boardPath, taskPath: request.taskPath } };
   const selected = botLogin || plan.unevaluated ? null : selectPlan(listed.files, listed.filesTruncated);
   const harnessOnly = harnessOnlyBugfix(request.title, listed.files);
   if (botLogin) { plan.reason = "no user path"; plan.botLogin = botLogin; }
@@ -1914,7 +1925,7 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
     sha: plan.sha,
     run: plan.run,
     attempt: plan.attempt,
-    authorFamily: plan.authorFamily || "",
+    authorFamilies: plan.authorFamilies || [],
     verifierModel: plan.verifierModel || "",
     actions: [],
     expect: [],
@@ -1974,7 +1985,7 @@ export async function judgeAskCommand({ work = workDir(), binding = bindingNow()
     return null;
   }
   const head = evidence ?? readJourneyEvidence(readFileSync(path.join(work, "evidence", "evidence.json"), "utf8"), binding);
-  const judge = picked ?? pickVerifier(plan.authorFamily, process.env.PSTACK_VERIFIER_ALT_MODEL);
+  const judge = picked ?? pickVerifier(plan.authorFamilies, process.env.PSTACK_VERIFIER_ALT_MODEL);
   let asked = 0;
   for (const [index, item] of (plan.journeys ?? []).entries()) {
     for (const viewport of planViewports(plan)) {
@@ -2020,7 +2031,7 @@ async function judgeCommand() {
   try { evidence = JSON.parse(readFileSync(path.join(workDir(), "evidence", "evidence.json"), "utf8")); } catch { evidence = null; }
   let model = { verdict: "", notes: "" };
   notePreviewDown(plan, evidence);
-  const picked = pickVerifier(plan.authorFamily, process.env.PSTACK_VERIFIER_ALT_MODEL);
+  const picked = pickVerifier(plan.authorFamilies, process.env.PSTACK_VERIFIER_ALT_MODEL);
   const comparing = journeyMode(plan) && !plan.unevaluated;
   const files = Array.isArray(plan.files) ? plan.files : [];
   const bugfixNoPath = plan.bugfix === true && hasAppCode(files);
@@ -2064,7 +2075,7 @@ async function judgeCommand() {
     : compared ?? decide({ model, plan, evidence, binding, checksPassed, checksPending, reproFirstPassed: reproFirst });
   const dir = path.join(workDir(), "verdict");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "verdict.json"), `${JSON.stringify({ ...verdict, ...binding, baseSha: plan.baseSha || "", tree: plan.tree || "", patchId: plan.patchId || "", diffSha256: plan.diffSha256 || "", authorFamily: verdict.authorFamily || plan.botLogin || plan.authorFamily || "", verifierModel: plan.botLogin ? "" : (plan.verifierModel || "") })}\n`, { mode: 0o600 });
+  writeFileSync(path.join(dir, "verdict.json"), `${JSON.stringify({ ...verdict, ...binding, botLogin: plan.botLogin || "", baseSha: plan.baseSha || "", tree: plan.tree || "", patchId: plan.patchId || "", diffSha256: plan.diffSha256 || "", authorFamilies: plan.authorFamilies || [], verifierModel: plan.botLogin ? "" : (plan.verifierModel || "") })}\n`, { mode: 0o600 });
 }
 export function runMinutes(startedAt, now = Date.now()) {
   const started = Date.parse(String(startedAt ?? ""));
@@ -2107,8 +2118,8 @@ export async function postCommand(io = {}) {
       }
     }
     saved ??= error?.code === "ENOENT"
-      ? { verdict: "UNEVALUATED", notes: "the judge lane did not produce a verdict", authorFamily: "", verifierModel: "" }
-      : { verdict: "FAIL", notes: "schema/binding mismatch", authorFamily: "", verifierModel: "" };
+      ? { verdict: "UNEVALUATED", notes: "the judge lane did not produce a verdict", authorFamilies: [], verifierModel: "" }
+      : { verdict: "FAIL", notes: "schema/binding mismatch", authorFamilies: [], verifierModel: "" };
   }
   const item = JSON.parse(call(["api", `repos/${repo}/pulls/${pr}`]));
   const statuses = JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/statuses`]));
@@ -2123,7 +2134,7 @@ export async function postCommand(io = {}) {
   let description = statusDescription(saved);
   if (saved.verdict === "PENDING") {
     const runs = await collectCheckRuns(async (page) => JSON.parse(call(["api", `repos/${repo}/commits/${binding.sha}/check-runs?per_page=100&page=${page}`])));
-    const settled = settleWaiting({ runs, statuses, authorFamily: saved.authorFamily, verifierModel: saved.verifierModel, now: io.now });
+    const settled = settleWaiting({ runs, statuses, authorFamilies: saved.authorFamilies, verifierModel: saved.verifierModel, now: io.now });
     saved = { ...saved, verdict: settled.verdict, notes: settled.notes };
     state = settled.state;
     description = settled.description;
