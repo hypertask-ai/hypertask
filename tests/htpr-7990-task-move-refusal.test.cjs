@@ -6,24 +6,23 @@ const types = load('src/lib/mcp/tasks/fields/types.ts');
 const errorMessage = load('src/lib/api/errorMessage.ts');
 const refusal = load('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } });
 let enabled = true;
-const { updateTaskSection, validateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
+const { updateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
   '@/lib/api/errorMessage': errorMessage,
   '@/lib/api/refusal': refusal,
   '@/lib/flags': { isFeatureEnabled: async () => enabled },
   '@/lib/flags/definitions/htpr-7990-task-move-refusal': { HTPR_7990_TASK_MOVE_REFUSAL_FLAG: 'htpr-7990-task-move-refusal' },
 });
 const fields = {
-  section: { updateTaskSection, validateTaskSection },
+  section: { updateTaskSection },
   status: { updateTaskStatus: async () => {} },
   text: { updateTaskText: async () => {} },
-  dueDate: { updateTaskDueDate: async () => {}, parseDueDateUpdate: () => undefined },
+  dueDate: { updateTaskDueDate: async () => {} },
   priority: { updateTaskPriority: async () => {} },
   estimate: { updateTaskEstimate: async () => {} },
-  labels: { updateTaskLabels: async () => {}, validateTaskLabels: async () => {} },
+  labels: { updateTaskLabels: async () => {} },
   contract: { updateTaskContract: async () => {} },
   pullRequest: { updateTaskPullRequest: async () => {} },
   assignees: { updateTaskAssignees: async () => {} },
-  removeAgents: { removeTaskAgents: async () => {}, resolveRemovalAgentIds: async () => [] },
 };
 const { persistTaskUpdates } = load('src/lib/mcp/tasks/fields/persist.ts', {
   '@/lib/planLimits': { isPlanLimitReachedError: () => false },

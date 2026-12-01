@@ -2,15 +2,30 @@ import prisma from '@/lib/prisma';
 import { boardAgentVisibilityWhere } from '@/lib/agents/visibility';
 import { forwardedRefusal } from '@/lib/api/refusal';
 import { removeMatchingAssignees } from '@/utils/controllers/assignees/assign';
+import { resolveLabelIds } from '@/lib/mcp/tasks/services';
+import { updateTaskSection } from './section';
 import type { IUser } from '@/models/model';
 import { taskBaseUri } from '@/utils';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
-type AssignedAgent = { agentId: string; displayName: string };
-
-export function resolveAgentIds(refs: string[], agents: AssignedAgent[]): string[] {
+export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<string[]> {
+    const { removeAgentRefs, userObj, requestBody, sectionInfo } = context;
+    if (!removeAgentRefs?.length) return [];
+    if (requestBody.sectionId && sectionInfo?.projectId !== task.projectId) {
+        await updateTaskSection(context, task);
+    }
+    await resolveLabelIds(task.projectId, [
+        ...(requestBody.labels ?? []), ...(requestBody.add_labels ?? []),
+        ...(requestBody.remove_labels ?? []), ...(requestBody.skip_if_labels_present ?? []),
+    ]);
+    const rows = await prisma.assignees.findMany({
+        where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id) },
+        select: { agentId: true, agent: { select: { displayName: true } } },
+    });
+    const agents = rows.flatMap((row) => row.agentId && row.agent
+        ? [{ agentId: row.agentId, displayName: row.agent.displayName ?? '' }] : []);
     const resolved = new Set<string>();
-    for (const ref of refs) {
+    for (const ref of removeAgentRefs) {
         const byId = agents.find((agent) => agent.agentId === ref);
         const byName = agents.filter((agent) => agent.displayName.toLowerCase() === ref.toLowerCase());
         if (!byId && byName.length > 1) {
@@ -22,17 +37,6 @@ export function resolveAgentIds(refs: string[], agents: AssignedAgent[]): string
         if (match) resolved.add(match.agentId);
     }
     return [...resolved];
-}
-
-export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<string[]> {
-    const { removeAgentRefs, userObj } = context;
-    if (!removeAgentRefs?.length) return [];
-    const rows = await prisma.assignees.findMany({
-        where: { taskId: task.id, agentId: { not: null }, agent: boardAgentVisibilityWhere(userObj.id) },
-        select: { agentId: true, agent: { select: { displayName: true } } },
-    });
-    return resolveAgentIds(removeAgentRefs, rows.flatMap((row) => row.agentId && row.agent
-        ? [{ agentId: row.agentId, displayName: row.agent.displayName ?? '' }] : []));
 }
 
 export async function removeTaskAgents(context: TaskUpdateFieldContext, task: TaskUpdateTarget, agentIds: string[]) {

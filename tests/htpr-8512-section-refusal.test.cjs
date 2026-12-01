@@ -78,14 +78,13 @@ test('the 400 keeps code and field for the agent and files no bug ticket', () =>
 const fieldUpdaters = {
   status: { updateTaskStatus: async () => {} },
   text: { updateTaskText: async () => {} },
-  dueDate: { updateTaskDueDate: async () => {}, parseDueDateUpdate: () => undefined },
+  dueDate: { updateTaskDueDate: async () => {} },
   priority: { updateTaskPriority: async () => {} },
   estimate: { updateTaskEstimate: async () => {} },
-  labels: { updateTaskLabels: async () => {}, validateTaskLabels: async () => {} },
+  labels: { updateTaskLabels: async () => {} },
   contract: { updateTaskContract: async () => {} },
   pullRequest: { updateTaskPullRequest: async () => {} },
   assignees: { updateTaskAssignees: async () => {} },
-  removeAgents: { removeTaskAgents: async () => {}, resolveRemovalAgentIds: async () => [] },
 };
 
 function loadPersist(section) {
@@ -112,7 +111,6 @@ test('the update route answers the section refusal with 400 and its field', asyn
     updateTaskSection: async () => {
       throw new refusal.RefusalError({ status: 400, reason: 'invalid_field', field: 'sectionId', message: 'sectionId must be a column on the task own board.' });
     },
-    validateTaskSection: async () => {},
   });
   const warn = console.warn;
   const error = console.error;
@@ -136,7 +134,6 @@ test('a genuine server fault still answers 500 with no field', async () => {
     updateTaskSection: async () => {
       throw new Error('database is unreachable');
     },
-    validateTaskSection: async () => {},
   });
   const warn = console.warn;
   const error = console.error;

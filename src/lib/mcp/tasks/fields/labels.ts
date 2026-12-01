@@ -1,14 +1,5 @@
-import { mutateTaskLabels, resolveLabelIds, setTaskLabels } from "@/lib/mcp/tasks/services";
+import { mutateTaskLabels, setTaskLabels } from "@/lib/mcp/tasks/services";
 import type { TaskUpdateFieldContext, TaskUpdateTarget, TaskUpdateActingAgent } from './types';
-
-export async function validateTaskLabels(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
-    const { requestBody, hasLabels, hasLabelMutation } = context;
-    const labelIds = [
-        ...(hasLabels ? requestBody.labels ?? [] : []),
-        ...(hasLabelMutation ? [...(requestBody.add_labels ?? []), ...(requestBody.remove_labels ?? []), ...(requestBody.skip_if_labels_present ?? [])] : []),
-    ];
-    if (labelIds.length) await resolveLabelIds(task.projectId, labelIds);
-}
 
 export async function updateTaskLabels(context: TaskUpdateFieldContext, task: TaskUpdateTarget, actingAgent: TaskUpdateActingAgent) {
     const { requestBody, hasLabels, hasLabelMutation, userObj } = context;

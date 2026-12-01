@@ -10,17 +10,16 @@ import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import { PullRequestLinkError } from "@/lib/pullRequests/taskPullRequests";
 import { UpdateTaskPersistenceError, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
-import { updateTaskSection, validateTaskSection } from './section';
+import { updateTaskSection } from './section';
 import { updateTaskStatus } from './status';
 import { updateTaskText } from './text';
-import { updateTaskDueDate, parseDueDateUpdate } from './dueDate';
+import { updateTaskDueDate } from './dueDate';
 import { updateTaskPriority } from './priority';
 import { updateTaskEstimate } from './estimate';
-import { updateTaskLabels, validateTaskLabels } from './labels';
+import { updateTaskLabels } from './labels';
 import { updateTaskContract } from './contract';
 import { updateTaskPullRequest } from './pullRequest';
 import { updateTaskAssignees } from './assignees';
-import { removeTaskAgents, resolveRemovalAgentIds } from './removeAgents';
 
 export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks: TaskUpdateTarget[]): Promise<UpdateTaskResponse> {
     const { ctx, user, requestBody, hasDueDate } = context;
@@ -46,13 +45,17 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 )
             }
 
-            const removalAgentIds = await resolveRemovalAgentIds(context, task);
-            await validateTaskSection(context, task);
-            await validateTaskLabels(context, task);
-            const dueDateValue = hasDueDate ? parseDueDateUpdate(requestBody) : undefined;
-            await removeTaskAgents(context, task, removalAgentIds);
+            if (context.removeAgentRefs) {
+                const { resolveRemovalAgentIds, removeTaskAgents } = await import('./removeAgents');
+                const agentIds = await resolveRemovalAgentIds(context, task);
+                await updateTaskStatus(context, task);
+                await removeTaskAgents(context, task, agentIds);
+            }
             await updateTaskSection(context, task);
-            await updateTaskStatus(context, task);
+            if (!context.removeAgentRefs) await updateTaskStatus(context, task);
+            const dueDateValue = hasDueDate
+                ? (requestBody.due_date === null ? null : new Date(requestBody.due_date!.trim()))
+                : undefined
             await updateTaskText(context, task);
             await updateTaskDueDate(context, task, dueDateValue);
             await updateTaskPriority(context, task);

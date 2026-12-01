@@ -46,7 +46,7 @@ const load = loader({
   '@/lib/planLimits': { isPlanLimitReachedError: () => false },
   '@/utils': { taskBaseUri: 'https://fixture.example/detail/' },
   'src/utils/controllers/FCM/index.ts': {},
-  'src/utils/controllers/activities/createAssignedActivity.ts': { __esModule: true, default: async () => 1, assignmentActivityUserSelect: {} },
+  '../activities/createAssignedActivity': { __esModule: true, default: async () => 1, assignmentActivityUserSelect: {} },
   'src/utils/controllers/notifications/creation-service/check-reminder_create-notification.ts': {},
   'src/utils/controllers/notifications/agentActionRecipients.ts': {},
   'src/utils/controllers/notifications/sendAssignEmail.ts': {},
@@ -81,7 +81,9 @@ async function execute(body, extra = {}) {
   }
   const previous = globalThis.fetch
   globalThis.fetch = async (url, options) => {
-    state.writes.push([new URL(url).pathname, JSON.parse(options.body)])
+    const path = new URL(url).pathname
+    if (path === '/api/tasks/(un)archive' && state.statusRefusal) return Response.json(state.statusRefusal, { status: 409 })
+    state.writes.push([path, JSON.parse(options.body)])
     return Response.json({ success: true })
   }
   try {
@@ -93,85 +95,65 @@ async function execute(body, extra = {}) {
   } finally { globalThis.fetch = previous }
 }
 const remaining = () => state.assignees.map((row) => row.agentId)
-test('removes by case-insensitive name or id without touching another agent or person; retry is harmless', async () => {
-  for (const ref of ['design runner', 'design']) {
-    assert.equal((await execute({ task_id: 101, remove_agents: [ref] })).status, 200)
-    assert.deepEqual(remaining(), ['lead', null])
-  }
-  assert.equal((await execute({ task_id: 101, remove_agents: ['Gone Runner'] })).status, 200)
-  assert.deepEqual(remaining(), ['design', 'lead', null])
-})
-test('ambiguous removals accompanying title, status and assignee updates write nothing', async () => {
-  const after = await execute({ task_id: 101, title: 'After', status: 'Archive', assignee: [], remove_agents: ['design', 'Runner'] }, {
-    assignees: [agent('design'), agent('a', 'Runner'), agent('b', 'Runner')],
-  })
-  assert.equal(after.status, 400)
-  assert.equal(after.body.field, 'remove_agents')
-  assert.match(after.body.error, /Pass the agent id/)
+async function refuses(body, extra = {}, status = 400, field) {
+  const after = await execute({ task_id: 101, remove_agents: ['design'], ...body }, extra)
+  assert.equal(after.status, status, JSON.stringify(after.body))
+  if (field) assert.equal(after.body.field, field)
   assert.deepEqual(state.writes, [])
-  assert.deepEqual(remaining(), ['design', 'a', 'b'])
-})
-test('missing and cross-board sections refuse without removing agents or changing other fields', async () => {
-  for (const sectionInfo of [null, { projectId: 16, section_title: 'Other board' }]) {
-    const after = await execute({ task_id: 101, sectionId: 999, title: 'After', remove_agents: ['design'] }, { sectionInfo })
-    assert.equal(after.status, 400)
-    assert.equal(after.body.field, 'sectionId')
-    assert.deepEqual(remaining(), ['design', 'lead', null])
-    assert.deepEqual(state.writes, [])
-  }
-})
-test('ambiguous multi-target removals refuse before any other field is written', async () => {
+  assert.deepEqual(remaining(), (extra.assignees ?? [agent('design'), agent('lead'), { agentId: null }]).map((row) => row.agentId))
+  return after.body
+}
+test('every ambiguous target is resolved before any removal or other field write', async () => {
   for (const body of [
-    { task_id: 101, remove_agents: ['design', 'Runner'] },
-    { task_id: 101, remove_agents: ['Runner', 'design'] },
-    { task_id: 101, title: 'After', sectionId: 20, remove_agents: ['design', 'Runner'] },
+    { remove_agents: ['design', 'Runner'] },
+    { remove_agents: ['Runner', 'design'] },
+    { title: 'After', status: 'Archive', assignee: [], remove_agents: ['design', 'Runner'] },
+    { title: 'After', sectionId: 20, remove_agents: ['design', 'Runner'] },
   ]) {
-    const after = await execute(body, {
+    const after = await refuses(body, {
       assignees: [agent('design'), agent('a', 'Runner'), agent('b', 'Runner')],
       sectionInfo: { projectId: 15, section_title: 'Ready' },
-    })
-    assert.equal(after.status, 400, JSON.stringify(after.body))
-    assert.equal(after.body.field, 'remove_agents')
-    assert.deepEqual(state.writes, [])
-    assert.deepEqual(remaining(), ['design', 'a', 'b'])
+    }, 400, 'remove_agents')
+    assert.match(after.error, /Pass the agent id/)
   }
 })
-test('an unknown label and an invalid due date refuse before the agent removal is committed', async () => {
-  const unknownLabel = await execute({ task_id: 101, labels: ['Missing label'], remove_agents: ['design'] }, { labels: [{ id: 'label-1', value: 'Shipped' }] })
-  assert.equal(unknownLabel.status, 500, JSON.stringify(unknownLabel.body))
-  assert.deepEqual(state.writes, [])
-  assert.deepEqual(remaining(), ['design', 'lead', null])
-  const badDueDate = await execute({ task_id: 101, due_date: 'not-a-date', remove_agents: ['design'] })
-  assert.equal(badDueDate.status, 400, JSON.stringify(badDueDate.body))
-  assert.equal(badDueDate.body.field, 'due_date')
-  assert.deepEqual(state.writes, [])
-  assert.deepEqual(remaining(), ['design', 'lead', null])
+test('missing/cross-board sections, unknown labels and bad dates leave state unchanged', async () => {
+  for (const sectionInfo of [null, { projectId: 16, section_title: 'Other board' }]) {
+    await refuses({ sectionId: 999, title: 'After' }, { sectionInfo }, 400, 'sectionId')
+  }
+  for (const field of ['labels', 'add_labels', 'remove_labels']) {
+    await refuses({ title: 'After', [field]: ['other-board-label'] }, {}, 500)
+  }
+  await refuses({ add_labels: ['Shipped'], skip_if_labels_present: ['Missing'] }, { labels: [{ id: 'label-1', value: 'Shipped' }] }, 500)
+  await refuses({ due_date: 'not-a-date' }, {}, 400, 'due_date')
 })
-test('allowed removals still succeed alongside a section move and a label change', async () => {
-  const after = await execute({ task_id: 101, sectionId: 20, labels: ['Shipped'], remove_agents: ['design'] }, {
-    sectionInfo: { projectId: 15, section_title: 'Ready' },
-    labels: [{ id: 'label-1', value: 'Shipped' }],
-  })
-  assert.equal(after.status, 200, JSON.stringify(after.body))
-  assert.deepEqual(remaining(), ['lead', null])
-  assert.deepEqual(state.writes.filter(([, body]) => body?.sectionId === 20).length, 1)
+test('runtime archive refusals do not remove agents or change other fields', async () => {
+  for (const code of ['OPEN_OBSERVATION_GATE', 'TASK_IDENTITY_CONFLICT']) {
+    const after = await refuses({ status: 'Archive', title: 'After' }, { statusRefusal: { code, message: 'Archive refused' } }, 409)
+    assert.equal(after.code, code)
+  }
 })
-test('failure on the second removal rolls back the whole batch before other fields change', async () => {
-  const after = await execute({ task_id: 101, title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' })
-  assert.equal(after.status, 500)
-  assert.deepEqual(remaining(), ['design', 'lead', null])
-  assert.deepEqual(state.writes, [])
+test('allowed ids, names, retries and mixed updates preserve unrelated agents and people', async () => {
+  for (const [body, extra, agents] of [
+    [{ remove_agents: [' design runner '] }, {}, ['lead', null]],
+    [{ remove_agents: ['design'] }, {}, ['lead', null]],
+    [{ remove_agents: ['Gone Runner'] }, {}, ['design', 'lead', null]],
+    [{ remove_agents: ['design'], sectionId: 20, labels: ['Shipped'] }, { sectionInfo: { projectId: 15, section_title: 'Ready' }, labels: [{ id: 'label-1', value: 'Shipped' }] }, ['lead', null]],
+    [{ remove_agents: ['design'], status: 'Archive' }, {}, ['lead', null]],
+    [{ remove_agents: ['design', 'lead'], assignee: [985] }, { assignees: [agent('design'), agent('lead'), { id: 3, agentId: null, userId: 2547 }] }, [null]],
+  ]) {
+    const after = await execute({ task_id: 101, ...body }, extra)
+    assert.equal(after.status, 200, JSON.stringify(after.body))
+    assert.deepEqual(remaining(), agents)
+    if (body.sectionId) assert.equal(state.writes.filter(([, value]) => value?.sectionId === 20).length, 1)
+    if (body.assignee) assert.deepEqual(state.writes.map(([, value]) => value), [
+      { task_id: 101, user_ids: [2547], mode: 'multiple', intent: 'unassign' },
+      { task_id: 101, user_ids: [985], mode: 'multiple', intent: 'assign' },
+    ])
+  }
 })
-test('a multi-agent removal and a people assignment keep only the requested people', async () => {
-  const after = await execute({ task_id: 101, assignee: [985], remove_agents: ['design', 'lead'] }, {
-    assignees: [agent('design'), agent('lead'), { id: 3, agentId: null, userId: 2547 }],
-  })
-  assert.equal(after.status, 200, JSON.stringify(after.body))
-  assert.deepEqual(remaining(), [null])
-  assert.deepEqual(state.writes.map(([, body]) => body), [
-    { task_id: 101, user_ids: [2547], mode: 'multiple', intent: 'unassign' },
-    { task_id: 101, user_ids: [985], mode: 'multiple', intent: 'assign' },
-  ])
+test('failure on the second removal rolls back the batch before other fields change', async () => {
+  await refuses({ title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' }, 500)
 })
 test('inaccessible board, archived task and disabled flag refuse without writes', async () => {
   for (const [extra, status] of [
@@ -179,18 +161,12 @@ test('inaccessible board, archived task and disabled flag refuse without writes'
     [{ tasks: [{ id: 101, projectId: 15, status: 'Archive' }] }, 409],
     [{ flagMode: { mode: 'OFF' } }, 400],
   ]) {
-    const after = await execute({ task_id: 101, remove_agents: ['design'] }, extra)
-    assert.equal(after.status, status, JSON.stringify(after.body))
+    await refuses({}, extra, status)
     if (status !== 400) assert.deepEqual(state.scopes[0], { scope: [6, 'lead', null] })
-    assert.deepEqual(remaining(), ['design', 'lead', null])
-    assert.deepEqual(state.writes, [])
   }
 })
 test('invalid remove_agents lists refuse without writes', async () => {
-  for (const value of [[], [''], 'design', [6], [true], Array(21).fill('design')]) {
-    const after = await execute({ task_id: 101, remove_agents: value })
-    assert.equal(after.status, 400)
-    assert.equal(after.body.field, 'remove_agents')
-    assert.deepEqual(state.writes, [])
+  for (const value of [[], [''], 'design', [6], [true], Array(21).fill('design'), ['x'.repeat(121)]]) {
+    await refuses({ remove_agents: value }, {}, 400, 'remove_agents')
   }
 })

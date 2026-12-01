@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { NextResponse } from "next/server";
 import { CONTENT_TYPE_ALLOWED_VALUES, parseAssigneeIds } from "@/lib/mcp/tasks/validators";
 import { normalizeBlockHtml } from "@/lib/mcp/normalizeBlockHtml";
@@ -71,35 +72,17 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
     
     let removeAgentRefs: string[] | undefined;
     if (requestBody.remove_agents !== undefined) {
-        if (!(userId !== undefined && await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId))) {
-            return NextResponse.json(
-                {
-                    ...buildFieldError('invalid_field', 'remove_agents', 'remove_agents is not available yet'),
-                    ...(dryRun && { valid: false })
-                },
-                { status: 400 }
-            );
+        const enabled = userId !== undefined && await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId);
+        const parsed = z.array(z.string().trim().min(1).max(120)).min(1).max(20).safeParse(requestBody.remove_agents);
+        if (!enabled || !parsed.success) {
+            return NextResponse.json({
+                ...buildFieldError('invalid_field', 'remove_agents', enabled
+                    ? 'remove_agents must be a list of 1-20 agent ids or display names'
+                    : 'remove_agents is not available yet'),
+                ...(dryRun && { valid: false }),
+            }, { status: 400 });
         }
-        const raw = requestBody.remove_agents;
-        const trimmed = Array.isArray(raw)
-            ? raw.map((ref) => (typeof ref === 'string' ? ref.trim() : ref))
-            : [];
-        const invalid = !Array.isArray(raw) || raw.length === 0 || raw.length > 20 ||
-            trimmed.some((ref) => typeof ref !== 'string' || ref.length === 0 || ref.length > 120);
-        if (invalid) {
-            return NextResponse.json(
-                {
-                    ...buildFieldError(
-                        'invalid_field',
-                        'remove_agents',
-                        'remove_agents must be a list of 1-20 agent ids or display names'
-                    ),
-                    ...(dryRun && { valid: false })
-                },
-                { status: 400 }
-            );
-        }
-        removeAgentRefs = [...new Set(trimmed as string[])];
+        removeAgentRefs = [...new Set(parsed.data)];
     }
 
     const hasLabels = requestBody.labels !== undefined && Array.isArray(requestBody.labels);
@@ -135,7 +118,6 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
     }
     const hasDueDate = requestBody.due_date !== undefined;
     const hasAssigneeField = requestBody.assignee !== undefined;
-    const hasRemoveAgents = removeAgentRefs !== undefined;
     const hasDescriptionUpdate = requestBody.description !== undefined;
     const hasTextOrParentUpdate = hasSingleTaskUpdate(requestBody);
     const hasPullRequestUpdate = requestBody.pull_request_url !== undefined;
@@ -168,7 +150,7 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
         }
         contractFieldUpdates = parsedContractFields.value;
     }
-    if (!hasTextOrParentUpdate && requestBody.estimate === undefined && requestBody.priority === undefined && !requestBody.sectionId && !requestBody.status && !hasLabels && !hasLabelMutation && !hasDueDate && !hasAssigneeField && !hasRemoveAgents && !hasContractFieldUpdate && !hasPullRequestUpdate) {
+    if (!hasTextOrParentUpdate && requestBody.estimate === undefined && requestBody.priority === undefined && !requestBody.sectionId && !requestBody.status && !hasLabels && !hasLabelMutation && !hasDueDate && !hasAssigneeField && !removeAgentRefs && !hasContractFieldUpdate && !hasPullRequestUpdate) {
         console.log('[MCP Update Task] Validation failed: No fields to update')
         return NextResponse.json(
             {
