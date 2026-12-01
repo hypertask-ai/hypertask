@@ -23,7 +23,7 @@ on a real agent token is still `ht-flag get` and a refused `ht-flag set <key> <i
 
 ### In the pstack verifier
 
-The verifier's smoke user and smoke agent are not the flag owner, so `GET /api/mcp/flags` answers 403 `Forbidden` for every key there and `PATCH` answers 403 for every mode. No seeded token can switch a flag in that environment: plan the 403 refusal, and prove an Off that an agent set returning to Owner + QA with `node --test tests/mcp-flags-route.test.cjs`, recording the live switch UNREACHABLE. Responses carry the mode names `OWNER_AND_QA`, `EVERYONE`, `OWNER_ONLY` and `OFF`; `owner-qa`, `everyone`, `only-me` and `off` are CLI spellings and never appear in a response body.
+The verifier's smoke user and smoke agent are not the flag owner, so `GET /api/mcp/flags` answers 403 `Forbidden` for every key there and `PATCH` answers 403 for every mode. No seeded token can switch a flag in that environment: plan the 403 refusal, and prove an Off that an agent set returning to Owner + QA with `node --test tests/mcp-flags-route.test.cjs`, recording the live switch UNREACHABLE. Every planned API step that expects 403 must carry a `force` reason, or grounding drops it and the change journey has nothing left to drive. Responses carry the mode names `OWNER_AND_QA`, `EVERYONE`, `OWNER_ONLY` and `OFF`; `owner-qa`, `everyone`, `only-me` and `off` are CLI spellings and never appear in a response body.
 
 ### One flag page
 
