@@ -2,6 +2,8 @@
 
 import LoadingSpinner1 from "@/components/LoadingSpinners/LoadingSpinner1";
 import { useAuth } from "@/hooks/General/useAuth";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9827-page-layout-stability";
 import { ibmPlexMono } from "@/lib/fonts/ibmPlexMono";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import Image from "next/image";
@@ -60,6 +62,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
   const searchParams = useSearchParams();
   const isMinimal = searchParams?.get("var") === "minimal";
   const { isAuthenticating } = useAuth();
+  const layoutStable = useFlag(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG);
 
   if (boatDevModel) {
     return (
@@ -75,7 +78,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
           </div>
         </header>
         <section aria-label="Sign in" className="flex flex-1 items-center justify-center px-6 py-12 lg:min-h-[100svh] lg:px-12">
-          <div className="flex w-full max-w-[400px] flex-col rounded-sm border border-border-light-gray-thin bg-cardBackground p-6 text-center sm:p-8">
+          <div className={cn("flex w-full max-w-[400px] flex-col rounded-sm border border-border-light-gray-thin bg-cardBackground p-6 text-center sm:p-8", layoutStable && "min-h-[531px]")}>
             {isAuthenticating ? (
               <div className="flex items-center justify-center gap-3" aria-live="polite" aria-busy="true">
                 <LoadingSpinner1 size={20} thickness={2} />
@@ -129,7 +132,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
           </div>
 
           <div className="flex flex-1 items-center justify-center">
-            <div className="login-modal flex w-full max-w-[400px] flex-col text-center">
+            <div className={cn("login-modal flex w-full max-w-[400px] flex-col text-center", layoutStable && "min-h-[531px]")}>
               {isAuthenticating ? (
                 <div
                   className="flex items-center justify-center gap-3 text-white"
@@ -220,6 +223,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
                   className={cn(
                     newsreader.className,
                     "text-[42px] font-medium leading-none tracking-[-0.02em]",
+                    layoutStable && "tabular-nums",
                   )}
                 >
                   {plan.price}
