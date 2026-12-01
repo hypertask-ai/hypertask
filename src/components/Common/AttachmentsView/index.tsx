@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
 import "@/styles/AttachmentView.scss";
 import { IAttachment, TCarousalItems } from "@/models/model";

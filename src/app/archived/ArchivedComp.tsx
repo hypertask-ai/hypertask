@@ -25,7 +25,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useFlag } from "@/hooks/useFlag";
-import { cn } from "@/utils/undoActions/helperFuncs";
 import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
@@ -160,7 +159,6 @@ const Archived = ({
 
     const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
     const steadyTabCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
-    const tabCountClass = cn("font-normal text-micro", steadyTabCount && "min-w-[4ch] tabular-nums");
 
     const handleKeyDown = useCallback(async(e: KeyboardEvent) => {
         var cmdControl = isApple&&e.metaKey || !isApple&&e.ctrlKey;
@@ -221,7 +219,7 @@ const Archived = ({
                                         className={``}>
                                         {tab.curr}
                                     </p>
-                                    <p className={tabCountClass}>
+                                    <p className={steadyTabCount ? "font-normal text-micro min-w-[4ch] tabular-nums" : "font-normal text-micro"}>
                                         {tab.curr==="Tasks Archive"
                                             ? tasksMeta?.total ?? tasksFromQuery.length
                                             : inboxMeta?.total ?? inboxFromQuery.length}

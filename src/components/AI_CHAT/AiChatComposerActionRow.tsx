@@ -94,7 +94,7 @@ export function AiChatComposerActionRow({
       )}
       <div
         data-ai-chat-recorder-row
-        className={`flex items-center justify-center ${recorderRowClassName}${steadyRow && mobile ? " min-h-11" : ""}`}
+        className={`flex items-center justify-center ${recorderRowClassName}${steadyRow ? (mobile ? " min-h-11" : "") : ""}`}
       >
         {mobile ? (
           <>

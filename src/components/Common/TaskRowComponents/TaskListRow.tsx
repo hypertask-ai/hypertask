@@ -103,7 +103,7 @@ export const TaskListRow = (props: IProps) => {
           <span
             className={cn(
               "ml-2 shrink-0 text-[13px] text-text-light-gray",
-              tabularTime && "tabular-nums",
+              tabularTime ? "tabular-nums" : "",
               isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
@@ -156,7 +156,7 @@ export const TaskListRow = (props: IProps) => {
             className={cn(
               inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
               "flex @md:hidden min-w-fit",
-              tabularTime && "tabular-nums",
+              tabularTime ? "tabular-nums" : "",
               isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
@@ -235,7 +235,7 @@ export const TaskListRow = (props: IProps) => {
           className={cn(
             inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
             "hidden @md:block @md:min-w-[57px]",
-            tabularTime && "tabular-nums",
+            tabularTime ? "tabular-nums" : "",
             isOverdue && "text-[#F88F9C]"
           )}
           suppressHydrationWarning
@@ -294,13 +294,13 @@ export const SplitTitle = ({
         <span className="footer_tags">{tab.project}</span>
 
         {tab.length > 0 && (
-          <p className={cn("font-normal footer_tags text-micro", tabularCount && "tabular-nums")}>{tab.length}</p>
+          <p className={cn("font-normal footer_tags text-micro", tabularCount ? "tabular-nums" : "")}>{tab.length}</p>
         )}
         {overdueCount > 0 ? (
           <span
             data-htpr-6459-my-tasks-overdue-badges=""
             aria-label={`${overdueCount} overdue`}
-            className={cn("font-semibold footer_tags text-micro text-destructive", tabularCount && "tabular-nums")}
+            className={cn("font-semibold footer_tags text-micro text-destructive", tabularCount ? "tabular-nums" : "")}
           >
             {overdueCount}
             <Tooltip text={`${overdueCount} overdue`} left={0} bottom={-34} keyCombination={[]} portal />

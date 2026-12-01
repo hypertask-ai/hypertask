@@ -197,7 +197,11 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
-                reactions={steadyReactions || (cachedLayout && stableLayout) ? (
+                reactions={steadyReactions ? (
+                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                  </div>
+                ) : cachedLayout && stableLayout ? (
                   <div data-task-reactions-slot className="flow-root min-h-[38px]">
                     <Suspense fallback={null}><DescriptionReactions /></Suspense>
                   </div>
