@@ -39,7 +39,7 @@ test("made up text gets one re-plan that names the offending step", async () => 
   const bad = CASES["pr-3846-made-up-selectors"];
   const answers = [
     { actions: bad.journeys[0].actions, expect: bad.journeys[0].expect, reason: "the palette" },
-    { actions: [{ op: "fill", label: "Describe the task", value: "fix login bug" }, { op: "click", text: "Send" }], expect: [{ text: "Describe the task" }], reason: "the writer field" },
+    { actions: [{ op: "fill", label: "Describe the task", value: "fix login bug" }, { op: "click", text: "Send" }], expect: [{ text: "Send" }], reason: "the writer field" },
   ];
   const prompts = [];
   const plan = await planFromRequest(request(["src/lib/tasks/writer.ts"], "HTPR-9684 [IMPROVE] Task writer names its field"), {
@@ -52,6 +52,7 @@ test("made up text gets one re-plan that names the offending step", async () => 
   assert.match(prompts[1], /Earlier try: The head source holds only these names/);
   assert.match(prompts[1], /step 2 click: "New Task" is not in the head source/);
   assert.deepEqual(plan.actions, [{ op: "fill", label: "Describe the task", value: "fix login bug" }, { op: "click", text: "Send" }]);
+  assert.deepEqual(plan.expect, [{ text: "Send" }]);
   assert.equal(plan.unevaluated, "");
 });
 

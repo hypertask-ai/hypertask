@@ -502,7 +502,10 @@ test("a smoke boot that never writes ready records a down preview", (t) => {
 test("the plan lane plans the head only and the drive lane never seeds a base result", () => {
   const steps = trusted.jobs.plan.steps;
   assert.equal(steps.some((step) => String(step.uses ?? "").startsWith("actions/cache/")), false);
-  const planStep = steps.find((step) => String(step.run ?? "").includes("pstack-verifier.mjs plan"));
+  const planIndex = steps.findIndex((step) => String(step.run ?? "").includes("pstack-verifier.mjs plan"));
+  const installIndex = steps.findIndex((step) => String(step.run ?? "") === "npm ci --include=dev --ignore-scripts --no-audit --no-fund");
+  assert.equal(installIndex >= 0 && installIndex < planIndex, true);
+  const planStep = steps[planIndex];
   assert.equal(planStep.env.PSTACK_VERIFIER_COMPARE, undefined);
   assert.equal(planStep.env.BASE_SHA, undefined);
   assert.equal(trusted.jobs.plan.outputs.baseNeeded, undefined);

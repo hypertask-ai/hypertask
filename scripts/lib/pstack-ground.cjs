@@ -12,7 +12,7 @@ const CORPUS_LIMIT = 400000;
 const CONTROL_LIMIT = 60;
 const CONTROL_BLOCK_LIMIT = 2400;
 const PLACEHOLDER_ATTR = /\b(?:placeholder|aria-placeholder)\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g;
-const ACCESSIBLE_ATTR = /(?<![\w:-])(?:aria-label|ariaLabel|title|alt|aria-description|ariaDescription)\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g;
+const ACCESSIBLE_ATTRS = new Set(["aria-label", "ariaLabel", "title", "alt", "aria-description", "ariaDescription"]);
 const JSX_TEXT = />\s*([A-Za-z][^<>{}]{1,59}?)\s*</g;
 const QUOTED = /["'`]([^"'`]{2,60})["'`]/g;
 const SELECTOR_ATTR = /\b(?:data-testid|testId|data-test-id)\s*=\s*(?:"[^"]*"|'[^']*'|\{[^{}]*\})/g;
@@ -134,11 +134,28 @@ function withoutPlaceholders(corpus) {
   return String(corpus ?? "").replace(PLACEHOLDER_ATTR, "");
 }
 
+function withoutAccessibleAttributes(corpus) {
+  const ts = require("typescript");
+  const source = ts.createSourceFile("ground.tsx", corpus, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  const spans = [];
+  function visit(node) {
+    if (ts.isJsxAttribute(node) && ACCESSIBLE_ATTRS.has(node.name.getText(source))) {
+      spans.push([node.getStart(source), node.end]);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  let visible = corpus;
+  for (const [start, end] of spans.reverse()) visible = visible.slice(0, start) + visible.slice(end);
+  return visible;
+}
+
 function controls(corpus) {
   const source = String(corpus ?? "");
   return {
     testids: tidy(attrValues(source, ["data-testid", "testId"])),
-    names: tidy(attrValues(source, ["aria-label", "ariaLabel"])),
+    names: tidy(attrValues(source, ["aria-label", "ariaLabel", "title"])),
     placeholders: tidy(attrValues(source, ["placeholder"])),
     texts: tidy([...jsxTexts(source), ...attrValues(source, ["label"])]),
   };
@@ -148,7 +165,7 @@ function controlsBlock(corpus) {
   const found = controls(corpus);
   const lines = [];
   if (found.testids.length) lines.push(`data-testid: ${found.testids.slice(0, CONTROL_LIMIT).join(", ")}`);
-  if (found.names.length) lines.push(`accessible names (aria-label, reach them by role and name): ${found.names.slice(0, CONTROL_LIMIT).join(", ")}`);
+  if (found.names.length) lines.push(`accessible names (aria-label, title, reach them by role and name): ${found.names.slice(0, CONTROL_LIMIT).join(", ")}`);
   if (found.placeholders.length) lines.push(`placeholder (not visible text, never expect it): ${found.placeholders.slice(0, CONTROL_LIMIT).join(", ")}`);
   if (found.texts.length) lines.push(`visible text: ${found.texts.slice(0, CONTROL_LIMIT).join(", ")}`);
   return lines.join("\n").slice(0, CONTROL_BLOCK_LIMIT);
@@ -213,7 +230,7 @@ function review({ journeys, corpus = "", routes = [], fixtures = "" } = {}) {
   const list = Array.isArray(journeys) ? journeys : [];
   const values = list.flatMap((item) => (item?.actions ?? []).map((action) => action?.value).filter((value) => typeof value === "string" && value.length > 1));
   const source = String(corpus ?? "");
-  const context = { corpus: source, routes: Array.isArray(routes) ? routes : [], extra: [fixtures, ...values].filter(Boolean), readable: flat(source).length > 0, testids: new Set(controls(source).testids), visible: withoutPlaceholders(source).replace(ACCESSIBLE_ATTR, "") };
+  const context = { corpus: source, routes: Array.isArray(routes) ? routes : [], extra: [fixtures, ...values].filter(Boolean), readable: flat(source).length > 0, testids: new Set(controls(source).testids), visible: withoutAccessibleAttributes(withoutPlaceholders(source)) };
   const checked = [], problems = [], dropped = [];
   for (const item of list) {
     const result = checkJourney(item, context);

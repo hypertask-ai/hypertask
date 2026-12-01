@@ -47,6 +47,10 @@ jobs:
         with: { name: "pstack-request-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/request" }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { repository: valentinyeo/token-ladder, ref: 26f7770e33e397ed850e73fa6116e1f3beeb7b27, path: token-ladder, fetch-depth: 1, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: "^24.22.1", check-latest: true }
+      - name: Install grounding parser dependencies
+        run: npm ci --include=dev --ignore-scripts --no-audit --no-fund
       - id: plan
         env:
           GH_TOKEN: "${{ github.token }}"
