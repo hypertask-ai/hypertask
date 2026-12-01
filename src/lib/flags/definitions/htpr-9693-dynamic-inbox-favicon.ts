@@ -5,7 +5,7 @@ export const HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG = "htpr-9693-dynamic-inbox-fav
 export default {
   key: HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG,
   kind: "improvement",
-  defaultMode: "EVERYONE",
+  defaultMode: "OWNER_AND_QA",
   shippedOn: "2026-12-01",
   description:
     "The browser tab icon shows the inbox count from the sidebar badge, updates live, caps at 99+, and returns to the normal icon at zero.",
