@@ -28,6 +28,7 @@ Shared house rules stay authoritative; [HT Product Lead](.claude/agents/product-
 - Wireframes use only live app tokens.
 - Wireframes need eight fresh theme captures.
 - Sign-off needs a `/wireframes/` link.
+- Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 
 Each rule's enforcing check is in [rule checks](.claude/reference/rule-checks.md).
@@ -53,7 +54,6 @@ Read linked sections on demand.
 | AI models, keys, plans, Auto routing or AI outages | [Model rules](.claude/reference/architecture.md#ai-models), [AI funding](.claude/reference/architecture.md#ai-funding) |
 | Access or security changes | [Still-allowed tests](.claude/reference/workflow.md#repo-workflow-detail) |
 
-Flagged failures: authorized flag-owner agents hold the flag at Owner + QA first. Runners never switch a flag Off; Off is Valentin's own switch.
 `src/` enforces comment rules through `local/no-comments`.
 
 Code: `src/app/`, `src/pages/api/` (queues), `src/utils/controllers/`, `src/lib/auth/`, `src/lib/realtime/`.
