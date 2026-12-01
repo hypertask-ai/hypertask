@@ -17,7 +17,7 @@ const option = catalog.getAiModelOptionById("claude-haiku-5-5");
 
 function moduleWithStubs(relativePath, stubs, extra = "") {
   stubs = { "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) }, "@/app/api/ai/_lib/tokenPassOrder": load(path.join(root, "src/app/api/ai/_lib/tokenPassOrder.ts")), "@/lib/flags/definitions/htpr-9732-token-pass-order": { HTPR_9732_TOKEN_PASS_ORDER_FLAG: "htpr-9732-token-pass-order" }, ...stubs };
-  stubs = withStubs({ "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } }, "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags/keys": keys, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-7681-agent-team-openai-default": { HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG: "htpr-7681-agent-team-openai-default" }, "@/lib/flags/definitions/htpr-7915-auto-model": { HTPR_7915_AUTO_MODEL_FLAG: "htpr-7915-auto-model" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/lib/flags/definitions/htpr-8995-picker-auto": { HTPR_8995_PICKER_AUTO_FLAG: "htpr-8995-picker-auto" }, "@/lib/taskWriterPickerAuto": { taskWriterPickerOption: () => null }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/flags/definitions/htpr-8100-no-paid-fallback": { HTPR_8100_NO_PAID_FALLBACK_FLAG: "htpr-8100-no-paid-fallback" }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")) }, stubs);
+  stubs = withStubs({ "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } }, "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags/keys": keys, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-7681-agent-team-openai-default": { HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG: "htpr-7681-agent-team-openai-default" }, "@/lib/flags/definitions/htpr-7915-auto-model": { HTPR_7915_AUTO_MODEL_FLAG: "htpr-7915-auto-model" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/lib/flags/definitions/htpr-8995-picker-auto": { HTPR_8995_PICKER_AUTO_FLAG: "htpr-8995-picker-auto" }, "@/lib/taskWriterPickerAuto": { taskWriterPickerOption: () => null }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")) }, stubs);
   const filename = path.join(root, relativePath);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -713,9 +713,10 @@ test("editor cross-provider fallback rebuilds gateway tags for generation and ev
   }
 });
 
-function automaticKeys(h, picks, { openai = true, credential = "vck_fixture" } = {}) {
+function automaticKeys(h, picks, { openai = true, credential = "vck_fixture", ourGatewayKey = false } = {}) {
   return moduleWithStubs("src/app/api/ai/_lib/byokKeys.ts", {
     ai,
+    "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => ourGatewayKey },
     "./planAllowancePolicy": { teamPlanAllowanceEnabled: async () => false },
     "@/lib/prisma": {
       project: { findFirst: async () => ({ teamId: "fixture-team" }) },
@@ -777,6 +778,16 @@ test("automatic unavailable-model fallback preserves provider controls, own cred
       }
     }
   }
+});
+
+test("automatic fallback that our own gateway key would pay for keeps the original error", async () => {
+  const h = harness({ unavailableHaiku: true });
+  const api = automaticKeys(h, [], { ourGatewayKey: true });
+  const model = api.resolveAutomaticAiModel("claude", option.directModel, "fixture-direct", { haiku55Enabled: true, lookup: { trustedTeamId: "fixture-team", projectId: 15, userId: 985 }, feature: "summary" });
+  h.api.configureAiModelUsage(model, { userId: 985 });
+  await assert.rejects(model.doGenerate(params), /model unavailable/);
+  assert.equal(h.calls.length, 1);
+  await h.flush();
 });
 
 test("automatic fallback never retries after cancellation", async () => {
