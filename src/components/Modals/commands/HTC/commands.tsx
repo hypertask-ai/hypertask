@@ -340,7 +340,7 @@ const Commands = (props: Props) => {
       commandMode: CommandMode.Command,
       keywords: "table title wrap truncate multiline single line",
     });
-    if (hideLeftSidebar) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
+    if (hideLeftSidebar && appShellRailOn && !isMobile) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
       key: "toggleLeftSidebar", name: leftSidebarCommandName(isRailHiddenOnPage()), keyboard: ["CTRL", LEFT_SIDEBAR_KEY],
       commandMode: CommandMode.Command, keywords: "hide show left sidebar rail navigation full width focus" });
     const boardsInsertIndex = contextOptions?.commentOptions ? 2 : 1;
