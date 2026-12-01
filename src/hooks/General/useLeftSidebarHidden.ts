@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef } from "react";
-import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
@@ -12,6 +11,15 @@ import {
 
 let pendingWrites: Promise<void> = Promise.resolve();
 let latestWrite = 0;
+
+const saveLeftSidebarHidden = async (leftSidebarHidden: boolean) => {
+  const response = await fetch("/api/users/preferences", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ leftSidebarHidden }),
+  });
+  if (!response.ok) throw new Error("Unable to save left sidebar");
+};
 
 export const useLeftSidebarHidden = () => {
   const enabled = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
@@ -44,7 +52,7 @@ export const useLeftSidebarHidden = () => {
     const write = ++latestWrite;
     setHidden(next);
     pendingWrites = pendingWrites
-      .then(() => axios.post("/api/users/preferences", { leftSidebarHidden: next }))
+      .then(() => saveLeftSidebarHidden(next))
       .then(
         () => {
           lastConfirmedRef.current = next;

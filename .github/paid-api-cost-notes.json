@@ -232,5 +232,10 @@
     "maxUsdPerDay": 1,
     "reason": "HTPR-9685 updates the existing new-task Write call to send Auto instead of defaulting to openai when no saved model exists, reducing cost by burning free monthly Anthropic credit first on Haiku.",
     "source": "https://app.hypertask.ai/detail/project-15/9685"
+  },
+  "src/hooks/General/useLeftSidebarHidden.ts:8d3cace571fb8df1180e36527cddeb9be8dfc7fa0c360996a66cf0d278bc8caa": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9686 saves one boolean per person to Hypertask's own same-origin preferences route when they hide or show the left sidebar. No provider, model or paid API call.",
+    "source": "https://app.hypertask.ai/detail/project-15/9686"
   }
 }
