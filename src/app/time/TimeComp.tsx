@@ -454,7 +454,7 @@ function ScopeField({
   );
 }
 
-const TimeComp = ({ initialUser = null }: { initialUser?: IUser | null }) => {
+const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initialUser?: IUser | null; initialCanViewOthers?: boolean }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const layoutStable = useFlag(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG) || initialUser !== null;
@@ -573,7 +573,7 @@ const TimeComp = ({ initialUser = null }: { initialUser?: IUser | null }) => {
     running,
   });
   const entries = report.data?.entries ?? [];
-  const canViewOthers = useStableCanViewOthers(report.data?.canViewOthers, selectedTeamId, layoutStable);
+  const canViewOthers = useStableCanViewOthers(report.data?.canViewOthers, selectedTeamId, layoutStable, initialCanViewOthers);
   const pauseTimer = usePauseTimer();
   const resumeTimer = useResumeTimer();
   const stopTimer = useStopTimer();

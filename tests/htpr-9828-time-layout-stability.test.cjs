@@ -7,7 +7,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const flag = loadModule("src/lib/flags/definitions/htpr-9828-time-layout-stability.ts");
-const page = read("src/app/time/page.tsx");
 const timeComp = read("src/app/time/TimeComp.tsx");
 const hook = read("src/hooks/Task Detail/useTimeTracking.ts");
 
@@ -38,12 +37,12 @@ function createRetentionRunner() {
     },
   };
   const { useStableCanViewOthers } = loadModule("src/app/time/useStableCanViewOthers.ts", { react });
-  return ({ reported, teamId, layoutStable }) => {
+  return ({ reported, teamId, layoutStable, initial }) => {
     let result;
     for (let render = 0; render < 10; render++) {
       cursor = 0;
       dirty = false;
-      result = useStableCanViewOthers(reported, teamId, layoutStable);
+      result = useStableCanViewOthers(reported, teamId, layoutStable, initial);
       const effects = scheduled;
       scheduled = [];
       effects.forEach((effect) => effect());
@@ -59,9 +58,38 @@ test("the flag starts for the owner and QA only", () => {
   assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
 });
 
-test("the server hands the signed-in user to the first paint only when the flag is on", () => {
-  assert.match(page, /await isFeatureEnabled\(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG, user\.id\)\)\s*\?\s*\(slimUserForCookie\(user\)/);
-  assert.match(page, /:\s*null;\s*return <TimeComp initialUser=\{initialUser\} \/>/);
+function renderPage({ flagOn, adminProjectIds, searchParams = {} }) {
+  const scopes = [];
+  const TimeComp = () => null;
+  const element = (type, props) => ({ type, props });
+  const { default: TimePage } = loadModule("src/app/time/page.tsx", {
+    "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 7 }) },
+    "@/lib/auth/slimUserCookie": { slimUserForCookie: (user) => ({ slim: user.id }) },
+    "@/lib/flags": { isFeatureEnabled: async () => flagOn },
+    "@/lib/timeTracking": {
+      administeredProjectIds: async (userId, scope) => {
+        scopes.push({ userId, ...scope });
+        return adminProjectIds;
+      },
+    },
+    "./TimeComp": { default: TimeComp },
+    "react/jsx-runtime": { jsx: element, jsxs: element },
+  });
+  return TimePage({ searchParams: Promise.resolve(searchParams) }).then((rendered) => ({ rendered, scopes }));
+}
+
+test("the server hands the signed-in user and the first canViewOthers answer to the first paint only when the flag is on", async () => {
+  const on = await renderPage({ flagOn: true, adminProjectIds: [3] });
+  assert.deepEqual(on.rendered.props, { initialUser: { slim: 7 }, initialCanViewOthers: true });
+  assert.deepEqual(on.scopes, [{ userId: 7, teamId: undefined }]);
+
+  const scoped = await renderPage({ flagOn: true, adminProjectIds: [], searchParams: { team: "team-a" } });
+  assert.equal(scoped.rendered.props.initialCanViewOthers, false);
+  assert.deepEqual(scoped.scopes, [{ userId: 7, teamId: "team-a" }]);
+
+  const off = await renderPage({ flagOn: false, adminProjectIds: [3] });
+  assert.deepEqual(off.rendered.props, { initialUser: null, initialCanViewOthers: false });
+  assert.deepEqual(off.scopes, []);
   assert.match(timeComp, /const currentUser = useCurrentUser\(\) \?\? initialUser;/);
   assert.match(timeComp, /appShellRailOn && currentUser \? "pl-\[var\(--app-shell-rail-w,48px\)\]"/);
 });
@@ -78,7 +106,7 @@ test("canViewOthers survives the refetch for the same team and never leaks acros
   assert.match(timeComp, /running,\n {2}\}\);/);
   assert.match(
     timeComp,
-    /const canViewOthers = useStableCanViewOthers\(report\.data\?\.canViewOthers, selectedTeamId, layoutStable\);/
+    /const canViewOthers = useStableCanViewOthers\(report\.data\?\.canViewOthers, selectedTeamId, layoutStable, initialCanViewOthers\);/
   );
 });
 
@@ -104,7 +132,31 @@ test("a team switch never inherits the previous team's permission", () => {
   assert.equal(render({ reported: undefined, teamId: "team-b", layoutStable: true }), false);
   assert.equal(render({ reported: false, teamId: "team-b", layoutStable: true }), false);
   assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: true }), true);
+  assert.equal(render({ reported: undefined, teamId: "", layoutStable: true }), true);
+  assert.equal(render({ reported: undefined, teamId: "team-b", layoutStable: true }), false);
+});
+
+test("the first team to resolve keeps the answer the unset team already had", () => {
+  const render = createRetentionRunner();
   assert.equal(render({ reported: undefined, teamId: "", layoutStable: true }), false);
+  assert.equal(render({ reported: true, teamId: "", layoutStable: true }), true);
+  assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: true }), true);
+  assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: true }), true);
+  assert.equal(render({ reported: true, teamId: "team-a", layoutStable: true }), true);
+  assert.equal(render({ reported: undefined, teamId: "team-b", layoutStable: true }), false);
+});
+
+test("the server's first answer shows the User filter before any report resolves only when the flag is on", () => {
+  const on = createRetentionRunner();
+  assert.equal(on({ reported: undefined, teamId: "", layoutStable: true, initial: true }), true);
+  assert.equal(on({ reported: undefined, teamId: "team-a", layoutStable: true, initial: true }), true);
+  assert.equal(on({ reported: true, teamId: "team-a", layoutStable: true, initial: true }), true);
+  assert.equal(on({ reported: undefined, teamId: "team-b", layoutStable: true, initial: true }), false);
+
+  const off = createRetentionRunner();
+  assert.equal(off({ reported: undefined, teamId: "", layoutStable: false, initial: false }), false);
+  assert.equal(off({ reported: undefined, teamId: "team-a", layoutStable: false, initial: false }), false);
+  assert.equal(off({ reported: true, teamId: "team-a", layoutStable: false, initial: false }), true);
 });
 
 test("every time total and timer keeps fixed-width digits", () => {
