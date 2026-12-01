@@ -26,6 +26,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
 
 const ArchivedTasksContainer = dynamic(()=>import("./ArchivedTasksComp"))
@@ -157,6 +158,7 @@ const Archived = ({
     }, []);
 
     const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
+    const steadyTabCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
     const handleKeyDown = useCallback(async(e: KeyboardEvent) => {
         var cmdControl = isApple&&e.metaKey || !isApple&&e.ctrlKey;
@@ -217,7 +219,7 @@ const Archived = ({
                                         className={``}>
                                         {tab.curr}
                                     </p>
-                                    <p className='font-normal text-micro'>
+                                    <p data-archive-tab-count className={`font-normal text-micro${steadyTabCount ? " min-w-[4ch] tabular-nums" : ""}`}>
                                         {tab.curr==="Tasks Archive"
                                             ? tasksMeta?.total ?? tasksFromQuery.length
                                             : inboxMeta?.total ?? inboxFromQuery.length}

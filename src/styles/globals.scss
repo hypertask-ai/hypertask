@@ -1124,6 +1124,23 @@ svg.lucide.fill-current {
   }
 }
 
+html[data-steady-chrome="true"] {
+  :is(.kanban-column-count, .footer_tags) {
+    font-variant-numeric: tabular-nums;
+  }
+  [data-archive-tab-count] {
+    min-width: 4ch;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-ai-chat-recorder-row]:has(> [data-ai-chat-stream-control]) {
+    min-height: 2.75rem;
+  }
+  [data-task-reactions-steady] {
+    display: flow-root;
+    min-height: 38px;
+  }
+}
+
 [data-kanban-cleanup] {
   &,
   [id^="tasks-list-"] > [id^="task-"],

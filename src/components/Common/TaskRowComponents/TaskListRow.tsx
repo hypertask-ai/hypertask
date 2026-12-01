@@ -10,6 +10,8 @@ import { Check, Circle } from "lucide-react";
 import TaskRowContainer from "./TaskRowContainer";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { inboxConfig } from "@/lib/configs/inbox.config";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 interface IProps {
   task: ITask;
@@ -37,6 +39,7 @@ export const TaskListRow = (props: IProps) => {
     flushMobilePadding = false,
     compactMobile = false,
   } = props;
+  const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
   const isBulkSelected = false;
   const isStarred = !!(task.savedContent && task.savedContent.length > 0);
@@ -100,7 +103,8 @@ export const TaskListRow = (props: IProps) => {
           <span
             className={cn(
               "ml-2 shrink-0 text-[13px] text-text-light-gray",
-              isOverdue && "text-[#F88F9C]"
+              isOverdue && "text-[#F88F9C]",
+              tabularTime && "tabular-nums"
             )}
             suppressHydrationWarning
           >
@@ -152,7 +156,8 @@ export const TaskListRow = (props: IProps) => {
             className={cn(
               inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
               "flex @md:hidden min-w-fit",
-              isOverdue && "text-[#F88F9C]"
+              isOverdue && "text-[#F88F9C]",
+              tabularTime && "tabular-nums"
             )}
             suppressHydrationWarning
             style={{
@@ -230,7 +235,8 @@ export const TaskListRow = (props: IProps) => {
           className={cn(
             inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
             "hidden @md:block @md:min-w-[57px]",
-            isOverdue && "text-[#F88F9C]"
+            isOverdue && "text-[#F88F9C]",
+            tabularTime && "tabular-nums"
           )}
           suppressHydrationWarning
           style={{

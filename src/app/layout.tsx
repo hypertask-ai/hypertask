@@ -1,6 +1,7 @@
 import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { HTPR_8145_PHONE_ZOOM_FLAG } from "@/lib/flags/definitions/htpr-8145-phone-zoom";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
 import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import "@/styles/globals.scss";
@@ -111,10 +112,11 @@ export default async function RootLayout(
     name: authConfig.cookies.theme,
   };
   const themeUserId = analyticsSession?.id ?? -1;
-  const [roundedEnabled, graphite2Enabled, visibility] = await Promise.all([
+  const [roundedEnabled, graphite2Enabled, visibility, steadyChrome] = await Promise.all([
     isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, themeUserId),
     isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, themeUserId),
     readThemeVisibility(themeUserId),
+    isFeatureEnabled(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG, themeUserId),
   ]);
   const flagReaderSubscribe = await isFeatureEnabled(HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG, analyticsSession?.id ?? -1);
   const themeValue = availableThemePreference(normalizeThemePreference(theme.value, roundedEnabled, graphite2Enabled, visibility.restore), roundedEnabled, graphite2Enabled, visibility);
@@ -130,6 +132,7 @@ export default async function RootLayout(
     <html
       lang="en"
       data-phone-zoom={phoneZoom ? "true" : undefined}
+      data-steady-chrome={steadyChrome ? "true" : undefined}
       suppressHydrationWarning
       className={`${themeClassName} ${inter.variable} ${newsreader.variable} ${ibmPlexSans.variable} ${inter.className}`}
       data-theme={themeValue === "rounded" ? initialResolvedTheme : themeValue}

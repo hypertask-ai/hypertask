@@ -12,6 +12,8 @@ import React, {
 } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/utils/undoActions/helperFuncs";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 export interface MobileBoardViewPickerItem {
   id: string;
@@ -48,6 +50,7 @@ export const MobileBoardViewPicker = ({
   SheetComponent = LazyMobileBottomSheet,
 }: MobileBoardViewPickerProps) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const selectionRequestRef = useRef(0);
   const [open, setOpen] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
@@ -118,7 +121,7 @@ export const MobileBoardViewPicker = ({
         className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left text-dense font-semibold text-white-black"
       >
         <span className="min-w-0 truncate">{activeItem.label}</span>
-        <span className="shrink-0 text-meta font-normal text-text-light-gray">
+        <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "tabular-nums")}>
           {activeItem.count}
         </span>
         <ChevronDown
@@ -162,7 +165,7 @@ export const MobileBoardViewPicker = ({
                       )}
                     >
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      <span className="shrink-0 text-meta font-normal text-text-light-gray">
+                      <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "tabular-nums")}>
                         {item.count}
                       </span>
                     </button>

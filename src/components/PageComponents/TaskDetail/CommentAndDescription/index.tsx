@@ -2,6 +2,7 @@
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -326,6 +327,7 @@ const Description = ({
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
 }) => {
   const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
+  const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const { cachedLayout } = useTaskContext();
   return (
     <>
@@ -343,7 +345,11 @@ const Description = ({
           <div data-task-reactions-slot className="flow-root min-h-[38px]">
             <Suspense fallback={null}><DescriptionReactions /></Suspense>
           </div>
-        ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>}
+        ) : (
+          <div data-task-reactions-steady className={steadyReactions ? "flow-root min-h-[38px]" : undefined}>
+            <Suspense fallback={null}><DescriptionReactions /></Suspense>
+          </div>
+        )}
         {isUploadingDescription || hasDraft ? null : cachedLayout ? (
           <DescriptionSubTask />
         ) : (

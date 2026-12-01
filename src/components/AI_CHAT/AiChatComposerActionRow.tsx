@@ -1,5 +1,6 @@
 import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { Plus } from "lucide-react";
 import React, { type ReactNode, useEffect, useRef } from "react";
 
@@ -37,6 +38,7 @@ export function AiChatComposerActionRow({
 }: AiChatComposerActionRowProps) {
   const overflowRef = useRef<HTMLDetailsElement>(null);
   const cleanup = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
+  const steadyMobileRow = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG) && mobile;
 
   useEffect(() => {
     if (!mobile) return;
@@ -92,7 +94,7 @@ export function AiChatComposerActionRow({
       )}
       <div
         data-ai-chat-recorder-row
-        className={`flex items-center justify-center ${recorderRowClassName}`}
+        className={`flex items-center justify-center ${recorderRowClassName}${steadyMobileRow ? " min-h-11" : ""}`}
       >
         {mobile ? (
           <>
