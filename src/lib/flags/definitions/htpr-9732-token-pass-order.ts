@@ -1,7 +1,5 @@
 import type { FeatureFlagDefinition } from "../definitions";
-
 export const HTPR_9732_TOKEN_PASS_ORDER_FLAG = "htpr-9732-token-pass-order";
-
 export default {
   key: HTPR_9732_TOKEN_PASS_ORDER_FLAG,
   kind: "improvement",

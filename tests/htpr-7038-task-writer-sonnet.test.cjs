@@ -111,6 +111,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
     "@openrouter/ai-sdk-provider": { createOpenRouter: ({ apiKey }) => factory("openrouter", apiKey) },
   };
   const modelApi = moduleWithStubs("src/app/api/ai/_lib/modelProvider.ts", {
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     ...providerStubs,
     ai: { ...ai, createGateway: ({ apiKey }) => factory("gateway", apiKey) },
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
