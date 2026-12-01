@@ -37,6 +37,7 @@ import { HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG } from "@/lib/flags/definitions/htpr-
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
 import { HTPR_8971_CARD_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-8971-card-settings";
+import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isAllTasksDateRange } from "@/lib/configs/allTasks.config";
 import type { ISnippet } from "@/lib/snippets";
 import type { Prisma } from "@prisma/client";
@@ -113,6 +114,7 @@ export async function GET(request: NextRequest) {
           aiChatOpenNewTickets: null,
           aiChatOpenTickets: null,
           aiChatOpenBoards: null,
+          leftSidebarHidden: false,
         },
       },
       { status: 500 },
@@ -181,6 +183,7 @@ export async function POST(request: NextRequest) {
       aiChatOpenTickets?: boolean;
       aiChatOpenBoards?: boolean;
       cardParts?: Prisma.InputJsonValue;
+      leftSidebarHidden?: boolean;
     } = {};
 
     for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
@@ -259,6 +262,17 @@ export async function POST(request: NextRequest) {
       }
       if (await isFeatureEnabled("htpr-9080-split-overflow", user.id)) {
         data.inboxSplitsOverflowHidden = body.inboxSplitsOverflowHidden;
+      }
+    }
+    if (Object.hasOwn(body, "leftSidebarHidden")) {
+      if (typeof body.leftSidebarHidden !== "boolean") {
+        return NextResponse.json(
+          { success: false, error: "Invalid left sidebar preference" },
+          { status: 400 },
+        );
+      }
+      if (await isFeatureEnabled(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG, user.id)) {
+        data.leftSidebarHidden = body.leftSidebarHidden;
       }
     }
     if (body.inboxAdvanceOnSend !== undefined) {
@@ -565,6 +579,7 @@ export async function POST(request: NextRequest) {
       aiChatOpenTickets: true,
       aiChatOpenBoards: true,
       cardParts: true,
+      leftSidebarHidden: true,
     } as const;
     const updateWithCalendarOperation = async () => {
       for (
