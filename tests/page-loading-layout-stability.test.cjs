@@ -495,6 +495,7 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
     HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
+    HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     useThreadSettled: () => ({ settled: true, slotRef: () => {} }),
     SettledComposerSlot: ({ children }) => children,
     useTaskContext: () => ({
@@ -510,6 +511,7 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     BaseCommentAndDescriptionContainer: ({ children }) => React.createElement("main", null, children),
     RichTextPersonHovercards: noop,
     TicketChatSessionsReminder: noop,
+    DescriptionReactions: noop,
     Description: () => React.createElement("article", { style: { height: 711 }, "data-description": true }, "Cached description"),
     NewCommentComponent: () => React.createElement("div", { id: "comment", style: { height: 168 } }, "Composer"),
     taskDetailSpacing: { mobile: {} },
