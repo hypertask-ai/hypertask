@@ -18,6 +18,7 @@ import {
   FULL_SCREEN_CHAT_RETURN_PARAM,
   resolveFullScreenChatReturnPath,
 } from "@/lib/aiChatDisplayMode";
+import { nextCollapsedRailSections, railCollapsedSections } from "@/lib/aiChat/railSectionFold";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { IProject, ITeam } from "@/models/model";
 import {
@@ -46,6 +47,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { HTPR_8963_SIDEBAR_SECTIONS_FLAG } from "@/lib/flags/definitions/htpr-8963-sidebar-sections";
+import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FULL_SCREEN_CHAT_RAIL_MIN_PX = 200;
@@ -426,6 +428,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const cleanupEnabled = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const sectionsEnabled = useFlag(HTPR_8963_SIDEBAR_SECTIONS_FLAG);
+  const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
+  const railSectionsEnabled = sectionsEnabled || olderStartsShut;
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -441,9 +445,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const [aiChatPinnedSessionIds, setAiChatPinnedSessionIds] = useRecoilState(
     aiChatPinnedSessionIdsAtom
   );
-  const [collapsedRailSections, setCollapsedRailSections] = useRecoilState(
-    aiChatCollapsedRailSectionsAtom
-  );
+  const [storedRailFolds, setCollapsedRailSections] = useRecoilState(aiChatCollapsedRailSectionsAtom);
+  const collapsedRailSections = olderStartsShut ? railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: true }) : storedRailFolds;
   const fullScreenChatScope =
     typeof fullScreenChatScopeState === "number"
       ? fullScreenChatScopeState
@@ -568,7 +571,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   ], [pinnedSessions, sessionGroups]);
 
   const displayedSessions = displayedSessionGroups.flatMap((group) => group.sessions);
-  const holdRailPaging = sectionsEnabled
+  const holdRailPaging = railSectionsEnabled
     && searchQuery.trim().length === 0
     && displayedSessionGroups.some((group) => collapsedRailSections.includes(group.title));
 
@@ -634,15 +637,10 @@ export default function Chat({ initialSessionId }: ChatProps) {
     onExpand: switchToDocked,
   });
 
-  const toggleRailSection = (title: string) => {
-    setCollapsedRailSections((current) =>
-      current.includes(title) ? current.filter((item) => item !== title) : [...current, title]
-    );
-  };
   const sectionLabelClass = `flex w-full items-center gap-1 rounded-[4px] pb-1 pt-2 text-left text-micro font-medium text-icon-dark-gray ${cleanupEnabled ? "px-1" : "px-3"}`;
   const sessionSections: React.ReactElement[] = [];
   for (const group of displayedSessionGroups) {
-    const shut = sectionsEnabled && searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
+    const shut = railSectionsEnabled && searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
     const rows: React.ReactElement[] = [];
     for (const session of group.sessions) {
       const isActive = session.id === currentSession?.id;
@@ -706,14 +704,14 @@ export default function Chat({ initialSessionId }: ChatProps) {
     }
     sessionSections.push(
       <section key={group.title} className={cleanupEnabled ? "mb-[16px]" : "mb-3"}>
-        {sectionsEnabled ? (
+        {railSectionsEnabled ? (
           <button
             type="button"
             data-chat-rail-section=""
             aria-expanded={!shut}
             onClick={() => {
               if (searchQuery.trim().length > 0) return;
-              toggleRailSection(group.title);
+              setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
             }}
             className={sectionLabelClass}
           >

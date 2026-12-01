@@ -19,7 +19,7 @@ test("a shut rail section stays shut, search opens it, and the flag off path sta
   const chat = read("src/app/chat/Chat.tsx");
   assert.match(
     chat,
-    /const shut = sectionsEnabled && searchQuery\.trim\(\)\.length === 0 && collapsedRailSections\.includes\(group\.title\);/,
+    /const shut = railSectionsEnabled && searchQuery\.trim\(\)\.length === 0 && collapsedRailSections\.includes\(group\.title\);/,
   );
 });
 
@@ -36,7 +36,7 @@ test("the chat rail toggles sections behind the flag and pins survive reload", (
   const chat = read("src/app/chat/Chat.tsx");
   assert.match(chat, /useFlag\(HTPR_8963_SIDEBAR_SECTIONS_FLAG\)/);
   assert.match(chat, /aria-expanded=\{!shut\}/);
-  assert.match(chat, /sectionsEnabled \? \(/);
+  assert.match(chat, /railSectionsEnabled \? \(/);
   assert.match(chat, /<h2 className=/);
   assert.match(chat, /sectionsEnabled && isPinned && \(/);
   assert.match(chat, /aria-label=\{isPinned \? "Unpin chat" : "Pin chat"\}/);
