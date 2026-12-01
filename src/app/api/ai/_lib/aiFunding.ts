@@ -18,11 +18,14 @@ export const PLATFORM_ANTHROPIC_ENV_VAR = "ANTHROPIC_API_KEY";
 export const PLATFORM_ANTHROPIC_CREDIT_ENV_VAR = "ANTHROPIC_MONTHLY_CREDIT_USD";
 export const DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD = 200;
 export const PLATFORM_ANTHROPIC_USAGE_PROVIDER = "platform:anthropic";
+
 const MICRO_USD_PER_USD = 1_000_000;
 const SPEND_CACHE_TTL_MS = 15_000;
 const DAY_SECONDS = 24 * 60 * 60;
 const MONTH_TTL_SECONDS = 40 * DAY_SECONDS;
+
 export type AiPayer = "customer" | "hypertask";
+
 export type AiFundingRoute =
   | "customer-forced"
   | "customer-byok"

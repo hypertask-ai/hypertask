@@ -130,11 +130,14 @@ function aiGatewayEnabledValue() {
 function defaultGatewayApiKey() {
   return process.env.AI_GATEWAY_API_KEY?.trim() || undefined;
 }
+
 const managedGatewayKeys = new Set<string>();
+
 export function registerManagedGatewayKey(apiKey: string) {
   const normalized = apiKey.trim();
   if (isVercelAiGatewayKey(normalized)) managedGatewayKeys.add(normalized);
 }
+
 export function gatewayFundingSourceForApiKey(
   apiKey: string,
 ): GatewayFundingSource {
@@ -143,10 +146,12 @@ export function gatewayFundingSourceForApiKey(
   if (managedGatewayKeys.has(normalized)) return "managed";
   return "customer";
 }
+
 const allowanceFundedModels = new WeakMap<object, number>();
 export type RuntimeProvider = { provider?: string; modelId?: string; usageContext?: ModelUsageContext };
 const runtimeProviderOverrides = new WeakMap<object, RuntimeProvider>();
 const platformAnthropicFundedModels = new WeakSet<object>();
+
 const USER_VISIBLE_STREAM_CHUNK_TYPES = new Set([
   "text-delta",
   "reasoning-delta",

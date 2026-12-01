@@ -234,6 +234,8 @@ With `htpr-7861-chat-prompt-lean` on, send any chat message. The system prompt u
 
 ### Auto funding order
 
+`src/app/api/ai/_lib/editorAi.ts` enables the Task Writer funding order; `src/app/api/ai/_lib/tokenPassFallback.ts` tries Token Pass before paid Gateway.
+Verify Auto uses Anthropic credit first, skips disabled Token Pass providers, and raises an urgent alert only when falling back to paid Gateway.
 With `htpr-9732-token-pass-order` on, Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order; Off preserves direct-to-paid behavior. Hosted `tests/htpr-9732-token-pass-order.test.cjs` covers both call modes, key isolation, failed finishes, partial output, attribution and flag-read failure. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
 
 ### Auto model
