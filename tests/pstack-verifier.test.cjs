@@ -1649,8 +1649,8 @@ test("captured planner answers with drifted actions are read, not rejected", asy
   assert.equal(invites.actions.filter((action) => action.op === "api").every((action) => action.expectStatus === 200), true);
   assert.deepEqual(invites.expect, [{ text: "QA Team Board" }, { text: "Resend" }, { text: "Cancel" }]);
   const feedback = bySource("area:ai-feedback-reports");
-  assert.equal(feedback.actions.length, 7);
-  assert.equal(feedback.actions.some((action) => action.op === "api"), false);
+  assert.equal(feedback.actions.length, 8);
+  assert.deepEqual(feedback.actions.filter((action) => action.op === "api").map((action) => [action.method, action.path, action.body.method]), [["POST", "/mcp", "tools/call"]]);
   assert.deepEqual(feedback.expect, [{ text: "Remove unsupported fields nonsense_field from input" }]);
 });
 
