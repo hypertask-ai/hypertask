@@ -4,12 +4,12 @@ const { load } = require('./task-route-loader.cjs')
 const { setup } = require('./helpers/comment-routing.cjs')
 const { AGENT_LOG_NOTE } = load('src/lib/mcp/operations/comments/agentLog.ts', {})
 
-function agentRunsStubs(calls) {
+function agentRunsStubs(calls, { reachable = true } = {}) {
   return {
     '@/lib/agentRuns/service': {
       createRuntimeAgentRun: async (...args) => {
         calls.runs.push(args)
-        return { id: 'run-1' }
+        return reachable ? { id: 'run-1' } : null
       },
       createAgentRunActivity: async (...args) => {
         calls.activities.push(args)
@@ -71,7 +71,7 @@ test('a person comment with no kind stays in the thread', async () => {
   assert.equal(calls.activities.length, 0)
 })
 
-function pagesRoute(logCalls) {
+function pagesRoute(logCalls, options) {
   const writes = []
   const route = load('src/pages/api/comments/create.ts', {
     '@/lib/auth/agentScope': { withAgentScopeRequest: (_request, run) => run(), prepareAgentScope: async () => {} },
@@ -80,7 +80,7 @@ function pagesRoute(logCalls) {
     '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (text) => text },
     '@/utils/controllers/comments/createCommentService': { createCommentService: async (params) => { writes.push(params); return { id: 42, text: params.text } } },
     '@/lib/realtime/server': { broadcastTaskComment: async () => {} },
-    ...agentRunsStubs(logCalls),
+    ...agentRunsStubs(logCalls, options),
   }).default
   const post = async (body) => {
     const response = { statusCode: 200, status(value) { this.statusCode = value; return this }, json(value) { this.body = value; return this } }
@@ -119,6 +119,38 @@ test('the pages comment route keeps a person comment with no kind in the thread'
   await post({ agentId: null })
   assert.equal(writes.length, 1)
   assert.equal(logCalls.activities.length, 0)
+})
+
+test('the pages comment route answers 404 and writes nothing when the agent cannot reach the task', async () => {
+  const logCalls = { runs: [], activities: [] }
+  const { writes, post } = pagesRoute(logCalls, { reachable: false })
+  const response = await post()
+  assert.equal(response.statusCode, 404)
+  assert.equal(logCalls.runs.length, 1)
+  assert.equal(logCalls.runs[0][0].userId, 6)
+  assert.equal(logCalls.runs[0][0].agentId, 'agent-1')
+  assert.equal(logCalls.runs[0][1].taskId, 99)
+  assert.equal(logCalls.activities.length, 0)
+  assert.equal(writes.length, 0)
+})
+
+test('the pages comment route refuses another user as creator before any write', async () => {
+  const logCalls = { runs: [], activities: [] }
+  const { writes, post } = pagesRoute(logCalls)
+  const response = await post({ creatorId: 7 })
+  assert.equal(response.statusCode, 403)
+  assert.equal(logCalls.runs.length, 0)
+  assert.equal(writes.length, 0)
+})
+
+test('the pages comment route refuses an unknown kind before any write', async () => {
+  const logCalls = { runs: [], activities: [] }
+  const { writes, post } = pagesRoute(logCalls)
+  const response = await post({ kind: 'status' })
+  assert.equal(response.statusCode, 400)
+  assert.equal(response.body.field, 'kind')
+  assert.equal(logCalls.runs.length, 0)
+  assert.equal(writes.length, 0)
 })
 
 function aiTool({ actingAgentId }) {
