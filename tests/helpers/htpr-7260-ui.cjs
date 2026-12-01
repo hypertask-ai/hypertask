@@ -22,9 +22,10 @@ function loader(mocks = {}) {
     new Function("require", "exports", "React", compiled)((specifier) => {
       if (specifier in mocks) return { __esModule: true, ...mocks[specifier] };
       if (specifier.endsWith(".scss")) return {};
-      if (!specifier.startsWith("@/") && !specifier.startsWith(".")) return require(specifier);
+      if (!specifier.startsWith("@/") && !specifier.startsWith(".") && !specifier.startsWith("src/") && !specifier.startsWith("scripts/") && !path.isAbsolute(specifier)) return require(specifier);
       const base = specifier.startsWith("@/") ? `src/${specifier.slice(2)}` :
-        path.relative(root, path.resolve(root, path.dirname(file), specifier));
+        specifier.startsWith("src/") || specifier.startsWith("scripts/") ? specifier :
+          path.relative(root, path.resolve(root, path.dirname(file), specifier));
       const target = [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]
         .find(candidate => fs.existsSync(path.join(root, candidate)) && fs.statSync(path.join(root, candidate)).isFile());
       assert.ok(target, `Module not found: ${specifier}`);

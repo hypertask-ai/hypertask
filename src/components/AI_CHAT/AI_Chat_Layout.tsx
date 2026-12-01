@@ -14,7 +14,6 @@ import { useMobileVisualViewport } from "@/hooks/General/useMobileVisualViewport
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8030_CHAT_OPEN_RACE_FLAG } from "@/lib/flags/definitions/htpr-8030-chat-open-race";
-import { HTPR_8042_AMOLED_CHAT_BORDER_FLAG } from "@/lib/flags/definitions/htpr-8042-amoled-chat-border";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
 import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
@@ -78,7 +77,6 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
   const chatCleanup = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
   const dockMinimizedTab = chatCleanup && minimized && !showQuickTips;
   const idempotentChatOpen = useFlag(HTPR_8030_CHAT_OPEN_RACE_FLAG);
-  const amoledChatBorder = useFlag(HTPR_8042_AMOLED_CHAT_BORDER_FLAG);
   const deferChatOpen = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const chatOpenFlagReady = useFlagReady(HTPR_8038_CHAT_OPENER_READY_FLAG);
@@ -172,7 +170,7 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
               zIndex={MOBILE_OVERLAY_SHEET_Z}
               panelClassName={cn(
                 mobileOverlayAppSheetPanelClass,
-                amoledChatBorder && "[outline:var(--outline-floating-panel)] [outline-offset:var(--offset-floating-panel-outline)] [border-radius:var(--radius-chat-sheet)]!",
+                "[outline:var(--outline-floating-panel)] [outline-offset:var(--offset-floating-panel-outline)] [border-radius:var(--radius-chat-sheet)]!",
               )}
               bodyClassName={cn(mobileOverlayAppSheetBodyClass, aiChatMobileComposerPad)}
               headerClassName={mobileOverlayAppSheetHandleHeaderClass}

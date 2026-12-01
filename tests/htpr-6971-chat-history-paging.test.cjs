@@ -78,7 +78,6 @@ async function withHistory(config, check) {
       '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
       '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
       '@/lib/flags/definitions/htpr-7762-chat-new-session-focus': { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG: 'htpr-7762-chat-new-session-focus' },
-      '@/lib/flags/definitions/htpr-7763-ctrl-tab-session-switch': { HTPR_7763_CTRL_TAB_SESSION_SWITCH_FLAG: 'htpr-7763-ctrl-tab-session-switch' },
       '@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup': { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: 'htpr-8263-full-screen-chat-cleanup' },
       '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: 'htpr-8824-ai-chat-one-composer' },
       '@/lib/flags/definitions/htpr-8963-sidebar-sections': { HTPR_8963_SIDEBAR_SECTIONS_FLAG: 'htpr-8963-sidebar-sections' },
@@ -439,7 +438,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
   let enabled = true, loads = 0, selected;
   const refreshes = [];
   const queryClient = { refetchQueries: async (options) => { refreshes.push(options); } };
-  const state = { sessions: [session(9)], historySessions: [session(9), session(1)], currentSession: session(9), hasMoreSessions: true,
+  const state = { runningSessionIds: [], sessions: [session(9)], historySessions: [session(9), session(1)], currentSession: session(9), hasMoreSessions: true,
     refreshHistorySessions: () => queryClient.refetchQueries({ queryKey: ["chat-session-summaries"], type: "active", stale: true }),
     isLoadingMoreSessions: false, pagingError: false, loadMoreSessions: async () => { loads++; }, selectSession: (value) => { selected = value; } };
   const tooltip = () => ({ text: '', keyCombination: [] });
@@ -459,7 +458,6 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     '@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen': { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: 'htpr-8032-phone-chat-fullscreen' },
     '@/lib/flags/definitions/htpr-7316-chat-scope-ticket': { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: 'htpr-7316-chat-scope-ticket' },
     './AI_Tiptap_Container': { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
-    "@/lib/flags/definitions/htpr-7764-chat-running": { HTPR_7764_CHAT_RUNNING_FLAG: "htpr-7764-chat-running" },
     '@/lib/flags/definitions/htpr-7575-phone-chat-delete': { HTPR_7575_PHONE_CHAT_DELETE_FLAG: 'htpr-7575-phone-chat-delete' },
     '../Common/Tooltip': { __esModule: true, default: () => null },
     '@/lib/contexts/mobileContext': { MobileViewContext: React.createContext(false) },

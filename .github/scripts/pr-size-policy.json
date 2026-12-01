@@ -17,7 +17,8 @@
     "pnpm-lock.yaml",
     "bun.lockb",
     "Cargo.lock",
-    "eslint-local-rules/style-guide-suppressions.json"
+    "eslint-local-rules/style-guide-suppressions.json",
+    "config/test-duration-weights.json"
   ],
   "excludedDirectories": ["src/generated/", "tests/fixtures/", ".claude/skills/ship/scripts/fixtures/", "e2e/smoke/__snapshots__/", "e2e/smoke/flag-modes/"],
   "excludedSuffixes": [".snap", ".generated.ts", ".generated.tsx"]
