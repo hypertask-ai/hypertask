@@ -4,11 +4,11 @@ Ship lane: protected
 
 Start with `/ship` and [.claude/skills/INDEX.md](.claude/skills/INDEX.md).
 House rules live in the shared source.
-Load each skill when its step starts.
-Read the reference section before acting.
+Load each skill at its step.
+Read references before acting.
 Command paths are repo-relative.
 
-Shared house rules stay authoritative; [HT Product Lead](.claude/agents/product-lead.md) and [Poteto Advisor](.claude/agents/poteto-advisor.md) keep their own references.
+Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and [Poteto Advisor](.claude/agents/poteto-advisor.md) keep their references.
 
 ## Always
 
@@ -33,7 +33,7 @@ Shared house rules stay authoritative; [HT Product Lead](.claude/agents/product-
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 
-Each rule's enforcing check is in [rule checks](.claude/reference/rule-checks.md).
+Enforcement: [rule checks](.claude/reference/rule-checks.md).
 
 ## Read X when Y
 
@@ -41,7 +41,7 @@ Read linked sections on demand.
 
 | When | Read |
 |---|---|
-| Checking what enforces an agent rule | [Rule checks](.claude/reference/rule-checks.md) |
+| Agent rule enforcement | [Rule checks](.claude/reference/rule-checks.md) |
 | Starting, claiming, delegating, shipping | [Session rules](.claude/reference/workflow.md#claude-code-and-codex-sessions), [claim rules](.claude/reference/boards.md#claim-a-ticket-before-working-it-collision-avoidance), `/ship` |
 | Reading or writing tickets | [Ticket access](.claude/reference/boards.md#hypertask-ticket-access), [comments](.claude/reference/boards.md#ticket-comments), [board exceptions](.claude/reference/boards.md#repo-board-exceptions), [template](docs/ticket-template.md) |
 | CLI or MCP work | [Repositories and credentials](.claude/reference/cli.md#cli-and-mcp-repositories) |

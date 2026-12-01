@@ -86,6 +86,23 @@ try {
       title: `Core smoke agent chat ${runKey}`,
     },
   });
+  if (flagKeys.includes("htpr-9079-older-rail-folded")) {
+    for (const [daysAgo, title] of [[0, "Rail today"], [2, "Rail previous week"], [10, "Rail older"]]) {
+      const updatedAt = new Date(Date.now() - daysAgo * 86400000);
+      const existing = await prisma.chatSession.findFirst({
+        where: { userId: user.id, agentId: null, title },
+        select: { id: true },
+      });
+      await prisma.chatSession.upsert({
+        where: { id: existing?.id ?? randomUUID() },
+        update: { updatedAt },
+        create: {
+          userId: user.id, title, updatedAt,
+          messages: { create: { role: "human", content: title, isDelivered: true } },
+        },
+      });
+    }
+  }
   const askedAt = new Date();
   const ask = (index) => prisma.chatMessage.create({
     data: {
