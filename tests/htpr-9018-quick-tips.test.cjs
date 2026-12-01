@@ -119,8 +119,10 @@ test("flag on: six tips, thin rules and the command menu keycaps", async () => {
       assert.match(key.className, new RegExp(COMMAND_MENU_KEYCAP), "keycaps use the command menu style");
       assert.doesNotMatch(key.className, /bg-\[var\(--bg-quick-tip-key\)\]/);
     }
-    const move = keycaps.filter((key) => ["J", "K"].includes(key.dataset.key));
-    assert.equal(move[0].parentElement, move[1].parentElement, "J and K sit in one move tip");
+    const jIndex = keycaps.findIndex((key) => key.dataset.key === "J");
+    const move = keycaps.slice(jIndex, jIndex + 2);
+    assert.deepEqual(move.map((key) => key.dataset.key), ["J", "K"]);
+    assert.ok(move[0].parentElement === move[1].parentElement, "J and K sit in one move tip");
     for (const hint of ["command center", "move", "add task", "quick add", "archive", "search"]) {
       assert.match(bar.textContent, new RegExp(hint));
     }
