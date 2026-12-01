@@ -544,12 +544,7 @@ function gatewayLanguageModel(
   }
   if (preferDirectAnthropic && isAnthropicModelId(catalogSlug)) {
     middlewares.push(
-      createHypertaskGatewayAnthropicFirstMiddleware(
-        catalogSlug,
-        gatewayApiKey,
-        fundingSource,
-        runtimeProvider,
-      ),
+      createHypertaskGatewayAnthropicFirstMiddleware(catalogSlug, gatewayApiKey, fundingSource, runtimeProvider),
     );
   }
   middlewares.push(

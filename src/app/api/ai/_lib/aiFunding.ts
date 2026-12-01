@@ -45,10 +45,7 @@ export type GatewayFailureReason =
   | "gateway_refusal"
   | "gateway_error";
 
-export type AiFundingIncidentCause =
-  | AnthropicFallbackReason
-  | GatewayFailureReason
-  | "token_pass_unavailable";
+export type AiFundingIncidentCause = AnthropicFallbackReason | GatewayFailureReason | "token_pass_unavailable";
 
 export type BasetenCredential = {
   kind: "baseten";
