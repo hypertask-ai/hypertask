@@ -20,6 +20,7 @@ const STATES = {
 const AGENT_FIXTURE = path.join(HOME, ".config/ht-qa/htpr-8090-agent.json");
 const SBX = 7049;
 const INVITE_BOARD = 7283;
+const FIXTURE_TASK = 1;
 const SBX_TEAM = "08f79efd-770e-4e32-9728-65e6d29ec893";
 const QA_TEAM = "9bca4a7c-798a-492f-af71-9324259b98ce";
 const PLAN_TEAMS = {
@@ -882,6 +883,8 @@ const featureRuns = {
     step("the labels route refuses no session", [401, 403].includes(anonLabels.status), { status: anonLabels.status });
     const sections = await api("flags", "POST", "/api/section/getProjectSections", { projectId: SBX });
     step("sections for the sandbox answer 200", sections.status === 200, { status: sections.status });
+    const meta = await api("flags", "GET", `/api/tasks/detailMeta?taskId=${FIXTURE_TASK}`);
+    step("the follower read answers for a fixture ticket", [200, 400, 404].includes(meta.status), { status: meta.status });
     const priority = await api("flags", "GET", "/api/priority/getByTask");
     step("the priority read asks for the task id it needs", priority.status === 400 && /Missing Required Task ID/i.test(priority.text), { status: priority.status });
     const anonPriority = await api(null, "GET", `/api/priority/getByTask?taskId=1`);

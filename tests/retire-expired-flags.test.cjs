@@ -10,7 +10,7 @@ const DEFAULT_BUGFIX_FLAG_MODE = "EVERYONE";
 export const FEATURE_FLAG_KEYS = FEATURE_FLAG_DEFINITIONS.map(({ key }) => key);
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n${keys.map((key) => `  "${key}",\n`).join("")}]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {\n${keys.map((key) => `  "${key}": true,\n`).join("")}} as const;\n`;
-async function fixture(t, count = 3, bad = "") {
+async function fixture(t, count = 3, bad = "", direct = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retire-flags-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   let committedAt = "2026-10-01T00:00:00Z";
@@ -28,10 +28,12 @@ async function fixture(t, count = 3, bad = "") {
     const extra = i === 0 && bad === "risk" ? ', releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access" }' : "";
     write(`src/lib/flags/definitions/${key}.ts`, `export const FLAG_${i} = "${key}";\nexport default { key: FLAG_${i}, description: "Fixture", shippedOn: "2026-10-01", defaultMode: "OWNER_AND_QA"${extra} } as const;\n`);
     flagStates[key] = { keep: i === 0 && bad === "keep", mode: "EVERYONE" };
-    modes.modes[key] = i === count ? "OFF" : i === 0 && ["OFF", "OWNER_ONLY"].includes(bad) ? bad : "EVERYONE";
+    modes.modes[key] = i === count ? "OFF" : i === 0 && ["OFF", "OWNER_ONLY", "OWNER_AND_QA"].includes(bad) ? bad : "EVERYONE";
     if (i < count) write(`e2e/smoke/flag-modes/${key}.json`, '{"mode":"EVERYONE"}\n');
   }
-  const ui = `import { useFlag } from "@/hooks/useFlag";\nimport { ${keys.map((_, i) => `FLAG_${i}`).join(", ")} } from "@/lib/flags/keys";\nexport function View() {\n${keys.map((_, i) => `  const enabled${i} = useFlag(FLAG_${i});\n`).join("")}  return [${keys.map((_, i) => `enabled${i} && <span />`).join(", ")}];\n}\n`;
+  const ui = direct
+    ? `import { isFeatureEnabled } from "@/lib/flags";\nimport { ${keys.map((_, i) => `FLAG_${i}`).join(", ")} } from "@/lib/flags/keys";\nexport async function View(userId) {\n  return [${keys.map((_, i) => `await isFeatureEnabled(FLAG_${i}, userId) ? <span /> : null`).join(", ")}];\n}\n`
+    : `import { useFlag } from "@/hooks/useFlag";\nimport { ${keys.map((_, i) => `FLAG_${i}`).join(", ")} } from "@/lib/flags/keys";\nexport function View() {\n${keys.map((_, i) => `  const enabled${i} = useFlag(FLAG_${i});\n`).join("")}  return [${keys.map((_, i) => `enabled${i} && <span />`).join(", ")}];\n}\n`;
   write("src/components/View.tsx", ui);
   write("src/prisma/migrations/20260101_init/migration.sql", `INSERT INTO "FeatureFlag" ("key") VALUES ('${keys[0]}');\n`);
   write("e2e/smoke/production-flag-modes.json", JSON.stringify(modes));
@@ -76,6 +78,43 @@ test("codemod dry-run is read-only and its deterministic five-flag batch passes 
   assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--count", "5"] }), summary);
   const result = await f.evaluate(); assert.equal(result.pass, true, result.reason);
 });
+test("direct server checks retire as a read-only dry-run and an exact five-flag cleanup", async (t) => {
+  const f = await fixture(t, 5, "", true), { retireExpiredFlags } = await codemod, args = { ...f, now };
+  const before = f.git("status", "--porcelain");
+  const summary = await retireExpiredFlags({ ...args, argv: ["--dry-run"] });
+  assert.deepEqual(summary, { eligible: 5, selected: f.keys });
+  assert.equal(f.git("status", "--porcelain"), before);
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: [] }), summary);
+  assert.equal(fs.readFileSync(path.join(f.root, "src/components/View.tsx"), "utf8"), `export async function View(userId) {\n  return [${f.keys.map(() => "(<span />)").join(", ")}];\n}\n`);
+  const result = await f.evaluate();
+  assert.equal(result.pass, true, result.reason);
+});
+
+for (const bad of ["OFF", "OWNER_AND_QA", "keep", "risk"]) {
+  test(`direct checks cannot bypass ${bad} eligibility protection`, async (t) => {
+    const f = await fixture(t, 3, bad, true), { retireExpiredFlags } = await codemod, args = { ...f, now };
+    assert.deepEqual((await retireExpiredFlags({ ...args, argv: ["--dry-run"] })).selected, f.keys.slice(1));
+    await assert.rejects(retireExpiredFlags({ ...args, argv: ["--dry-run", "--keys", f.keys[0]] }), /not safely eligible/);
+  });
+}
+
+for (const bad of ["source", "no-migration", "partial-sql", "sql", "OFF", "OWNER_AND_QA", "risk"]) {
+  test(`direct-check retirement gate rejects ${bad}`, async (t) => {
+    const f = await fixture(t, 3, bad, true);
+    await f.remove();
+    const result = await f.evaluate();
+    assert.equal(result.pass, false, result.reason);
+  });
+}
+
+test("direct checks with effectful arguments or external consumers remain ineligible", async (t) => {
+  const f = await fixture(t, 3, "", true), { retireExpiredFlags } = await codemod;
+  f.write("src/lib/effectful.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { FLAG_0 } from "@/lib/flags/keys";\nexport async function read() { return await isFeatureEnabled(FLAG_0, recordAccess()); }\n');
+  f.write("src/lib/property.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { FLAG_0 } from "@/lib/flags/keys";\nexport async function read(context) { return await isFeatureEnabled(FLAG_0, context.userId); }\n');
+  f.write("tests/external.cjs", 'const key = "htpr-101-fixture";\n');
+  assert.deepEqual(await retireExpiredFlags({ ...f, now, argv: ["--dry-run"] }), { eligible: 1, selected: [f.keys[2]] });
+});
+
 for (const file of ["tests/complex.cjs", "e2e/smoke/example.spec.ts", "e2e/smoke/spec.ts", "scripts/example.mjs", "scripts/check.mjs", ".github/check.mjs", "eslint-local-rules/check.js", "config.js"]) {
   test(`automatic selection skips external consumers: ${file}`, async (t) => {
     const f = await fixture(t, 3), { retireExpiredFlags } = await codemod, args = { ...f, now }, explicit = ["--dry-run", "--keys", f.keys[0]];
