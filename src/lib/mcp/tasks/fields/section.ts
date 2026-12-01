@@ -87,4 +87,5 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
             throw error
         }
         await moveResponse.json().catch(() => null)
+    }
 }
