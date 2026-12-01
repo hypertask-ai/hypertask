@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
@@ -15,7 +15,7 @@ let latestWrite = 0;
 
 export const useLeftSidebarHidden = () => {
   const enabled = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
-  const { data: preferences } = useGetUserPreferences(undefined, undefined, { enabled });
+  const { data: preferences, dataUpdatedAt } = useGetUserPreferences(undefined, undefined, { enabled });
   const queryClient = useQueryClient();
   const hidden = isLeftSidebarHidden(enabled, preferences?.leftSidebarHidden);
 
@@ -27,18 +27,30 @@ export const useLeftSidebarHidden = () => {
     [queryClient]
   );
 
+  const lastConfirmedRef = useRef(preferences?.leftSidebarHidden === true);
+  const confirmedAtRef = useRef(dataUpdatedAt);
+
+  useEffect(() => {
+    if (confirmedAtRef.current === dataUpdatedAt) return;
+    confirmedAtRef.current = dataUpdatedAt;
+    lastConfirmedRef.current = preferences?.leftSidebarHidden === true;
+  }, [dataUpdatedAt, preferences?.leftSidebarHidden]);
+
   const toggle = useCallback(() => {
     if (!enabled) return pendingWrites;
     const current =
       queryClient.getQueryData<IUserPreferences>(USER_PREFERENCES_QUERY_KEY)?.leftSidebarHidden === true;
+    const next = !current;
     const write = ++latestWrite;
-    setHidden(!current);
+    setHidden(next);
     pendingWrites = pendingWrites
-      .then(() => axios.post("/api/users/preferences", { leftSidebarHidden: !current }))
+      .then(() => axios.post("/api/users/preferences", { leftSidebarHidden: next }))
       .then(
-        () => undefined,
         () => {
-          if (write === latestWrite) setHidden(current);
+          lastConfirmedRef.current = next;
+        },
+        () => {
+          if (write === latestWrite) setHidden(lastConfirmedRef.current);
         }
       );
     return pendingWrites;

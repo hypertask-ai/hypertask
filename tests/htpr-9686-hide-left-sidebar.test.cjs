@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, {
@@ -86,9 +87,11 @@ test("hidden choice is saved per person in UserSetting and defaults to visible",
   assert.match(fetch, /inboxSplitsOverflowHidden: false, leftSidebarHidden: false,/);
   assert.match(read("src/hooks/General/useGetUserPreferences.tsx"), /leftSidebarHidden: false,\n\};/);
   const hook = read("src/hooks/General/useLeftSidebarHidden.ts");
-  assert.match(hook, /axios\.post\("\/api\/users\/preferences", \{ leftSidebarHidden: !current \}\)/);
-  assert.match(hook, /if \(!enabled\) return;/);
-  assert.match(hook, /catch \{\s*setHidden\(current\);/);
+  assert.match(hook, /const enabled = useFlag\(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG\)/);
+  assert.match(hook, /if \(!enabled\) return pendingWrites;/);
+  assert.match(hook, /axios\.post\("\/api\/users\/preferences", \{ leftSidebarHidden: next \}\)/);
+  assert.match(hook, /setHidden\(lastConfirmedRef\.current\)/);
+  assert.doesNotMatch(hook, /\/\/|\/\*/);
 });
 
 test("rail, reveal control, Ctrl+K entry and shortcut all branch on the flag (Off keeps today's behavior)", () => {
@@ -104,4 +107,164 @@ test("rail, reveal control, Ctrl+K entry and shortcut all branch on the flag (Of
   assert.match(shortcuts, /hideLeftSidebar && listen\s*\?/);
   assert.match(shortcuts, /if \(!sidebarKeysLive \|\| !isLeftSidebarShortcut\(event, isApple\)\) return;/);
   assert.match(shortcuts, /window\.addEventListener\(LEFT_SIDEBAR_TOGGLE_EVENT, toggle\)/);
+});
+
+function reactSlots() {
+  const slots = [];
+  const effects = [];
+  let cursor = 0;
+  const same = (a, b) => a && b && a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+  const react = {
+    useRef(initial) {
+      const index = cursor++;
+      slots[index] ??= { current: initial };
+      return slots[index];
+    },
+    useMemo(fn, deps) {
+      const index = cursor++;
+      if (!slots[index] || !same(slots[index].deps, deps)) slots[index] = { deps, value: fn() };
+      return slots[index].value;
+    },
+    useCallback(fn, deps) {
+      return react.useMemo(() => fn, deps);
+    },
+    useEffect(fn, deps) {
+      const index = cursor++;
+      if (!slots[index] || !same(slots[index].deps, deps)) {
+        slots[index] = { deps };
+        effects.push(fn);
+      }
+    },
+  };
+  return {
+    react,
+    render(fn) {
+      cursor = 0;
+      const value = fn();
+      effects.splice(0).forEach((effect) => effect());
+      return value;
+    },
+  };
+}
+
+function sidebarHarness({ server = false, enabled = true } = {}) {
+  const posts = [];
+  const inflight = [];
+  let data = { leftSidebarHidden: server };
+  let dataUpdatedAt = 0;
+  const client = {
+    setQueryData: (_key, update) => {
+      data = update(data);
+    },
+    getQueryData: () => data,
+  };
+  const slots = reactSlots();
+  const hook = loadModule("src/hooks/General/useLeftSidebarHidden.ts", {
+    react: slots.react,
+    axios: {
+      __esModule: true,
+      default: {
+        post: (url, body) => {
+          posts.push({ url, body });
+          return new Promise((resolve, reject) => inflight.push({ resolve, reject }));
+        },
+      },
+    },
+    "@tanstack/react-query": { useQueryClient: () => client },
+    "@/hooks/useFlag": { useFlag: () => enabled },
+    "@/hooks/General/useGetUserPreferences": {
+      USER_PREFERENCES_QUERY_KEY: ["user-preferences"],
+      useGetUserPreferences: () => ({ data, dataUpdatedAt }),
+    },
+  }).useLeftSidebarHidden;
+  const render = () => slots.render(() => hook());
+  const saved = () => data.leftSidebarHidden;
+  return {
+    posts,
+    inflight,
+    render,
+    saved,
+    hidden: () => render().hidden,
+    toggle: () => render().toggle(),
+    receive: (leftSidebarHidden) => {
+      data = { leftSidebarHidden };
+      dataUpdatedAt += 1;
+      return render();
+    },
+  };
+}
+
+const flushWrites = async () => {
+  for (let tick = 0; tick < 16; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+
+test("rapid toggles save one at a time and the last choice wins", async () => {
+  const sidebar = sidebarHarness();
+  sidebar.render();
+  sidebar.toggle();
+  sidebar.toggle();
+  await flushWrites();
+  assert.deepEqual(sidebar.posts, [{ url: "/api/users/preferences", body: { leftSidebarHidden: true } }]);
+  assert.equal(sidebar.inflight.length, 1);
+  assert.equal(sidebar.hidden(), false);
+  sidebar.inflight.shift().resolve();
+  await flushWrites();
+  assert.deepEqual(sidebar.posts.map(({ body }) => body.leftSidebarHidden), [true, false]);
+  assert.equal(sidebar.inflight.length, 1);
+  sidebar.inflight.shift().resolve();
+  await flushWrites();
+  assert.equal(sidebar.saved(), false);
+  assert.equal(sidebar.hidden(), false);
+});
+
+test("failed saves roll back to the last confirmed choice, not the optimistic one", async () => {
+  const sidebar = sidebarHarness();
+  sidebar.render();
+  sidebar.toggle();
+  sidebar.toggle();
+  await flushWrites();
+  sidebar.inflight.shift().reject(new Error("offline"));
+  await flushWrites();
+  sidebar.inflight.shift().reject(new Error("offline"));
+  await flushWrites();
+  assert.equal(sidebar.saved(), false);
+  assert.equal(sidebar.hidden(), false);
+});
+
+test("a saved toggle becomes the choice a later failed toggle falls back to", async () => {
+  const sidebar = sidebarHarness();
+  sidebar.render();
+  sidebar.toggle();
+  await flushWrites();
+  sidebar.inflight.shift().resolve();
+  await flushWrites();
+  assert.equal(sidebar.saved(), true);
+  sidebar.toggle();
+  await flushWrites();
+  sidebar.inflight.shift().reject(new Error("offline"));
+  await flushWrites();
+  assert.equal(sidebar.saved(), true);
+  assert.equal(sidebar.hidden(), true);
+});
+
+test("a choice fetched from the server becomes the fallback for a failed toggle", async () => {
+  const sidebar = sidebarHarness();
+  sidebar.render();
+  sidebar.receive(true);
+  sidebar.toggle();
+  await flushWrites();
+  sidebar.inflight.shift().reject(new Error("offline"));
+  await flushWrites();
+  assert.equal(sidebar.saved(), true);
+  assert.equal(sidebar.hidden(), true);
+});
+
+test("the flag off never writes and keeps the sidebar visible", () => {
+  const sidebar = sidebarHarness({ server: true, enabled: false });
+  const state = sidebar.render();
+  assert.equal(state.enabled, false);
+  assert.equal(state.hidden, false);
+  state.toggle();
+  assert.deepEqual(sidebar.posts, []);
+  assert.equal(sidebar.saved(), true);
 });
