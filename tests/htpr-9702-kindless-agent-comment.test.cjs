@@ -153,7 +153,7 @@ test('the pages comment route refuses an unknown kind before any write', async (
   assert.equal(writes.length, 0)
 })
 
-function aiTool({ actingAgentId, redis, taskIds = [99] }) {
+function aiTool({ actingAgentId, redis }) {
   const logCalls = { runs: [], activities: [] }
   const writes = []
   const { createAddCommentTool } = load('src/lib/ai/tools/addComment.ts', {
@@ -165,7 +165,7 @@ function aiTool({ actingAgentId, redis, taskIds = [99] }) {
     } },
     '@/lib/ai/tools/execution': {
       withToolErrors: (fn) => fn,
-      resolveTaskForTool: async (_user, { task_id }) => ({ task: taskIds.includes(task_id) ? { id: task_id } : null }),
+      resolveTaskForTool: async (_user, { task_id }) => ({ task: { id: task_id } }),
     },
     '@/lib/ai/tools/helpers': {
       sanitizeForJson: (value) => value,
