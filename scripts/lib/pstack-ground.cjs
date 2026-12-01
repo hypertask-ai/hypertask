@@ -115,6 +115,15 @@ function checkExpect(expect, index, context) {
 }
 
 function checkJourney(item, context) {
+  if (item.byViewport) {
+    const checked = Object.entries(item.byViewport).map(([viewport, lists]) => [viewport, checkJourney({ ...item, ...lists, byViewport: undefined }, context)]);
+    const byViewport = Object.fromEntries(checked.map(([viewport, result]) => [viewport, { actions: result.journey.actions, expect: result.journey.expect }]));
+    return {
+      journey: { ...item, ...byViewport.desktop, byViewport },
+      problems: checked.flatMap(([viewport, result]) => result.problems.map((text) => `${text} [${viewport}]`)),
+      dropped: checked.flatMap(([viewport, result]) => result.dropped.map((text) => `${text} [${viewport}]`)),
+    };
+  }
   const actions = [], expects = [], problems = [], dropped = [];
   const name = String(item?.journey ?? "change:primary");
   for (const [index, action] of (Array.isArray(item?.actions) ? item.actions : []).entries()) {
