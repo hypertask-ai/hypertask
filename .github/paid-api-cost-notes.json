@@ -1,4 +1,9 @@
 {
+  "src/lib/auth/boardAccountSwitch.ts:f9135a8c12d3fbd1ae60442668e01bb1f775423f6cd9b3a00956b5c366205ed8": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9819 posts a board ID to Hypertask's own same-origin /api/auth/ticket-account-switch route. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9819"
+  },
   "src/lib/tasks/saveLimit.ts:d44d22b4e94d8c5b09c9115bd9fbcfb1b92b2c7de0012e19257ad1c403c20d5d": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9106 moves the existing same-origin ticket save fetch into a helper with an eight-second deadline. No extra requests, retries or paid provider calls.",
