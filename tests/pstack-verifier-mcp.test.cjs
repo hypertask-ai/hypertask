@@ -50,3 +50,26 @@ test("/mcp grounds only against the App Router route handler", () => {
   assert.equal(routeIn(paths, "/project"), true);
   assert.equal(routeIn(["src/app/api/mcp/route.ts"], "/mcp"), false);
 });
+
+test("POST /mcp covers the MCP route and the server files it reaches", async () => {
+  const { coverageRoots } = await load();
+  const journeyLib = require("../scripts/lib/pstack-journeys.cjs");
+  const texts = {
+    "src/app/mcp/route.ts": "import { mcpHandler } from '@/lib/mcp-server/handler'\nexport { mcpHandler as GET, mcpHandler as POST, mcpHandler as DELETE }",
+    "src/lib/mcp-server/handler.ts": "import { tools } from './tools'\nexport const mcpHandler = tools",
+    "src/lib/mcp-server/tools.ts": "export const tools = []",
+    "src/app/feed/route.ts": "export async function GET() {}",
+  };
+  const options = { sources: Object.keys(texts), readSource: (file) => texts[file] ?? "" };
+  const files = ["src/lib/mcp-server/tools.ts"];
+  const covered = (actions) => coverageRoots({ ...options, journeys: [{ actions }] });
+  assert.deepEqual(journeyLib.journeyRoots(options).map((entry) => entry.file), ["src/app/mcp/route.ts"]);
+  const roots = covered([action("/mcp")]);
+  assert.deepEqual(roots.map((entry) => entry.file), ["src/app/mcp/route.ts"]);
+  const unmapped = journeyLib.uncoveredFiles({ files, surfaces: roots, readSource: options.readSource });
+  assert.deepEqual(unmapped, []);
+  assert.equal(journeyLib.uncoveredPassGate("PASS", { unmapped }).verdict, "PASS");
+  for (const miss of [[{ op: "goto", path: "/mcp" }], [{ ...action("/mcp"), method: "GET" }], [action("/api/mcp")]]) {
+    assert.deepEqual(journeyLib.uncoveredFiles({ files, surfaces: covered(miss), readSource: options.readSource }), files);
+  }
+});

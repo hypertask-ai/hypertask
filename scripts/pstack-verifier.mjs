@@ -1785,7 +1785,7 @@ export async function settleGrounding({ plan, request, pages, reach, ask, picked
 export function coverageRoots({ journeys = [], ...options } = {}) {
   const actions = journeys.flatMap((item) => variants(item).flatMap((variant) => variant.actions ?? []));
   return journeyLib.journeyRoots(options).filter((entry) => {
-    if (!/^src\/(?:app|pages)\/api\//.test(entry.file)) return actions.some((action) => action.op === "goto" && (entry.route ? routeKey(action.path) === routeKey(entry.route) : groundLib.routeIn([entry.pageFile ?? entry.file], action.path)));
+    if (!journeyLib.isRouteHandler(entry.file)) return actions.some((action) => action.op === "goto" && (entry.route ? routeKey(action.path) === routeKey(entry.route) : groundLib.routeIn([entry.pageFile ?? entry.file], action.path)));
     const api = actions.filter((action) => action.op === "api" && groundLib.routeIn([entry.file], action.path));
     return api.length && (entry.methods?.length ? entry.methods.every((method) => api.some((action) => (action.method || "GET").toUpperCase() === method)) : entry.file.startsWith("src/pages/api/"));
   });
