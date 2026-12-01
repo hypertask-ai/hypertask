@@ -197,9 +197,7 @@ export function AI_Tiptap_Container({
     void handleDroppedFiles(imageFiles);
   };
 
-  const [explicitOpenAt, setExplicitOpenAt] = useRecoilState(
-    aiChatExplicitOpenAtAtom
-  );
+  const [explicitOpenAt, setExplicitOpenAt] = useRecoilState(aiChatExplicitOpenAtAtom);
   const focusRootRef = useRef<HTMLDivElement>(null);
   const restoreComposerFocus = () => {
     if (controlledComposer) (controlledEditor?.view.dom ?? controlledComposer.inputRef.current)?.focus();
@@ -301,9 +299,7 @@ export function AI_Tiptap_Container({
       stackSubmenus
       thinkingControls={thinkingControlsEnabled}
       calm={calmModelPicker ? true : undefined}
-      effortLabelClassName={
-        oneComposer || pathname?.startsWith("/chat") ? undefined : "hidden"
-      }
+      effortLabelClassName={oneComposer || pathname?.startsWith("/chat") ? undefined : "hidden"}
     />
   );
   const scopePicker = controlledComposer ? null : (

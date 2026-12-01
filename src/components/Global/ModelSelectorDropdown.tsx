@@ -10,47 +10,21 @@ import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-aut
 import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { HTPR_8957_CALM_MODEL_PICKER_FLAG } from "@/lib/flags/definitions/htpr-8957-calm-model-picker";
-import { calmModelRows } from "@/lib/aiChat/calmModelPicker";
-import {
-  AI_THINKING_EFFORTS,
-  modelSupportsThinkingControl,
-  type TAiThinkingEffort,
-} from "@/lib/aiThinkingPreference";
+import { CalmModelFooter } from "@/components/Global/CalmModelFooter";
+import { AI_THINKING_EFFORTS, modelSupportsThinkingControl, type TAiThinkingEffort } from "@/lib/aiThinkingPreference";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import { hasHaikuByokProviderFlags, isByokProviderEnabledForSource } from "@/lib/byokSelectedProviderGate";
 import {
-  aiModelDefinitions,
-  AUTO_MODEL_OPTION_ID,
-  toAutoModelOption,
-  aiModelOptions,
-  isAiModelOptionVisible,
-  isGrokGemini4ModelKey,
-  isHtpr8207ModelKey,
-  defaultAiModelOption,
-  getDefaultAiModelOptionForPlan,
-  getAiModelDefinition,
-  getAiModelEfforts,
-  getAiEffortLabel,
-  getAiModelOption,
-  getAiModelOptionById,
-  getMobileAiChatModelLabel,
-  getNearestAiModelOption,
-  isPremiumAiModelDefinition,
-  MOBILE_AI_CHAT_QUICK_MODEL_IDS,
-  preferredAiModelOption,
-  pickAutoAiModelOption,
-  type TAiEffort,
-  type TAiModelKey,
-  type TAiModelOption,
+  aiModelDefinitions, AUTO_MODEL_OPTION_ID, toAutoModelOption, aiModelOptions, isAiModelOptionVisible, isGrokGemini4ModelKey, isHtpr8207ModelKey, defaultAiModelOption,
+  getDefaultAiModelOptionForPlan, getAiModelDefinition, getAiModelEfforts, getAiEffortLabel, getAiModelOption, getAiModelOptionById, getMobileAiChatModelLabel,
+  getNearestAiModelOption, isPremiumAiModelDefinition, MOBILE_AI_CHAT_QUICK_MODEL_IDS, preferredAiModelOption, pickAutoAiModelOption, type TAiEffort, type TAiModelKey,
+  type TAiModelOption
 } from "@/lib/aiModelOptions";
 import { AI_PROVIDERS } from "@/lib/aiProviders";
 import { useTeamAiProviders } from "@/hooks/useTeamAiProviders";
 import { useTeamCustomEndpoint } from "@/hooks/useTeamCustomEndpoint";
-import {
-  currentProjectAtom,
-  selectedSettingsTeamIdAtom,
-} from "@/store";
+import { currentProjectAtom, selectedSettingsTeamIdAtom } from "@/store";
 import { getSettingsPath } from "@/components/Modals/Settings/settingsNavigation";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useAiModelPreference, useAiThinkingPreference } from "@/hooks/General/useAiModelPreference";
@@ -68,29 +42,16 @@ import { ClassNameValue } from "tailwind-merge";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { TAiModal } from "@/models/AI_Task_writer_model";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
-import {
-  GUEST_DEFAULT_OPTION_ID,
-  isGuestAllowedModelKey,
-} from "@/lib/demo/guestModels";
+import { GUEST_DEFAULT_OPTION_ID, isGuestAllowedModelKey } from "@/lib/demo/guestModels";
 
 type Submenu = "model" | "effort";
-type SubmenuPlacement =
-  | "right"
-  | "left"
-  | "above"
-  | "below"
-  | "right-up"
-  | "left-up";
+type SubmenuPlacement = "right" | "left" | "above" | "below" | "right-up" | "left-up";
 
 const MENU_WIDTH_PX = 250;
 const MOBILE_MENU_WIDTH_PX = 210;
 const VIEWPORT_GUTTER_PX = 8;
 
-const thinkingEffortLabels: Record<TAiThinkingEffort, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-};
+const thinkingEffortLabels: Record<TAiThinkingEffort, string> = { low: "Low", medium: "Medium", high: "High" };
 
 const effortNotes: Record<TAiEffort, string> = {
   light: "fastest",
@@ -270,27 +231,6 @@ const AIModelDropDownList = ({
     modelSupportsThinkingControl(selectedOption.modelKey);
   const showCalm = Boolean(calm) && calmPicker && !mobileQuickPicker;
   const calmThinking = showCalm && thinkingFlag && thinkingModelSupported;
-  const calmCandidates: {
-    key: string;
-    label: string;
-    provider: string;
-    priceTier?: 1 | 2 | 3;
-  }[] = [];
-  if (showCalm) {
-    for (const model of aiModelDefinitions) {
-      const listed = isGuest
-        ? listedModelKeys.has(model.key)
-        : availableOptions.some((option) => option.modelKey === model.key);
-      if (!listed || model.provider === "custom") continue;
-      calmCandidates.push({
-        key: model.key,
-        label: model.label,
-        provider: model.provider,
-        priceTier: model.priceTier,
-      });
-    }
-  }
-  const calmRows = showCalm ? calmModelRows(AI_PROVIDERS, calmCandidates) : [];
 
   const isByokPlan =
     respectTeamAvailability && scopedBilling?.storePlanId === "BYOK";
@@ -682,7 +622,7 @@ const AIModelDropDownList = ({
           data-calm-model-picker={showCalm ? "" : undefined}
           className={cn(
             "absolute top-[calc(100%+6px)] z-50 max-w-[calc(100vw-16px)] rounded-[4px] bg-modalBackground p-1.5 text-dense text-white-black shadow-[0_8px_30px_rgba(0,0,0,0.45)]",
-            showCalm ? "w-[300px]" : "w-[250px]",
+            showCalm ? "flex max-h-[372px] w-[300px] flex-col" : "w-[250px]",
             menuAlign === "right" ? "right-0" : "left-0",
             className
           )}
@@ -708,142 +648,17 @@ const AIModelDropDownList = ({
             </div>
           ) : null}
 
-          {showCalm ? (
-            <div className="flex max-h-[360px] flex-col">
-              <div className="min-h-0 overflow-y-auto">
-                {autoOption ? (
-                  <SubmenuRow
-                    label={autoOption.title}
-                    selected={autoSelected}
-                    marker="auto"
-                    onClick={() => {
-                      optionCallback(autoOption);
-                      setSubmenu(null);
-                    }}
-                  />
-                ) : null}
-                {autoOption ? <div className="mx-2 my-1 border-t border-border-light-gray-thin" /> : null}
-                {calmRows.map((row) => {
-                  const definition = getAiModelDefinition(row.key as TAiModelKey);
-                  const option = availableOptions.find((candidate) => candidate.modelKey === row.key);
-                  const isGuestLocked = isGuest && !isGuestAllowedModelKey(row.key as TAiModelKey);
-                  const hasCustomerKey = !!option && isProviderEnabled(option.source);
-                  const isPremiumLocked =
-                    !isGuest &&
-                    respectTeamAvailability &&
-                    isPremiumAiModelDefinition(definition, freePlan) &&
-                    (scopedBilling?.storePlanId === "Free" ||
-                      (scopedBilling?.storePlanId === "BYOK" && !hasCustomerKey));
-                  const locked = isGuestLocked || isPremiumLocked;
-                  return (
-                    <SubmenuRow
-                      key={row.key}
-                      label={row.label}
-                      note={
-                        isGuestLocked
-                          ? "Sign up to unlock"
-                          : isPremiumLocked
-                            ? "Paid plan or BYOK"
-                            : undefined
-                      }
-                      aside={row.providerLabel}
-                      priceTier={definition?.priceTier}
-                      selected={!autoSelected && definition?.key === selectedOption.modelKey}
-                      locked={locked}
-                      marker="model"
-                      onClick={() => {
-                        if (isGuestLocked) {
-                          router.push("/login");
-                          return;
-                        }
-                        if (isPremiumLocked) {
-                          if (pricingHref) {
-                            selectSettingsTeam();
-                            router.push(pricingHref);
-                          }
-                          return;
-                        }
-                        selectModel(row.key as TAiModelKey);
-                      }}
-                    />
-                  );
-                })}
-                {customEndpoint.configured ? (
-                  <SubmenuRow
-                    label={customEndpoint.modelId ?? "Custom endpoint"}
-                    aside="Custom"
-                    selected={!autoSelected && selectedOption.source === "custom"}
-                    marker="model"
-                    disabled={isByokPlan && !isProviderEnabled("custom")}
-                    onClick={() => selectModel("custom")}
-                  />
-                ) : null}
-              </div>
-              {calmThinking ? (
-                <div className="mt-1 border-t border-border-light-gray-thin px-1.5 pt-1.5">
-                  <SettingsToggle
-                    square
-                    inputId="ai-model-thinking-toggle"
-                    label="Thinking"
-                    checked={thinkingPreference.enabled}
-                    onChange={() => setThinkingPreference({ enabled: !thinkingPreference.enabled })}
-                  />
-                  {thinkingPreference.enabled ? (
-                    <div className="flex flex-wrap items-center gap-1 px-1.5 pb-1">
-                      {AI_THINKING_EFFORTS.map((effort) => (
-                        <button
-                          key={effort}
-                          type="button"
-                          data-calm-thinking-effort={effort}
-                          aria-pressed={effort === thinkingPreference.effort}
-                          className={cn(
-                            "rounded-[4px] px-2 py-1",
-                            effort === thinkingPreference.effort
-                              ? "bg-hoverCardBackground text-white-black"
-                              : "text-text-light-gray",
-                          )}
-                          onClick={() => selectThinkingEffort(effort)}
-                        >
-                          {thinkingEffortLabels[effort]}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              ) : selectedEfforts.length > 0 && !autoSelected ? (
-                <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-border-light-gray-thin px-1.5 pt-1.5">
-                  <span className="px-1 text-text-light-gray">Effort</span>
-                  {selectedEfforts.map((effort) => (
-                    <button
-                      key={effort}
-                      type="button"
-                      data-calm-effort={effort}
-                      aria-pressed={effort === selectedOption.effort}
-                      className={cn(
-                        "rounded-[4px] px-2 py-1",
-                        effort === selectedOption.effort
-                          ? "bg-hoverCardBackground text-white-black"
-                          : "text-text-light-gray",
-                      )}
-                      onClick={() => selectEffort(effort)}
-                    >
-                      {getAiEffortLabel(selectedOption.modelKey, effort)}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : (
-          <>
+          {showCalm ? null : (
           <MenuRow
             label="Model"
             value={selectedModelLabel ?? "Select model"}
             expanded={submenu === "model"}
             onClick={() => openSubmenu("model")}
           />
-          {submenu === "model" ? (
+          )}
+          {showCalm || submenu === "model" ? (
             <div
-              className={cn(
+              className={showCalm ? "min-h-0 overflow-y-auto" : cn(
                 "z-10 max-h-[360px] overflow-y-auto rounded-[4px] bg-modalBackground p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.45)] scrollbar-thin scrollbar-track-transparent scrollbar-thumb-menu-scroll",
                 stackSubmenus
                   ? "relative mt-1 w-full"
@@ -854,12 +669,14 @@ const AIModelDropDownList = ({
                 <SubmenuRow
                   label={autoOption.title}
                   selected={autoSelected}
+                  marker={showCalm ? "auto" : undefined}
                   onClick={() => {
                     optionCallback(autoOption);
                     setSubmenu(null);
                   }}
                 />
               ) : null}
+              {autoOption && showCalm ? <div className="mx-2 my-1 border-t border-border-light-gray-thin" /> : null}
               {AI_PROVIDERS.map((provider) => {
                 const models = aiModelDefinitions.filter(
                   (model) =>
@@ -873,9 +690,11 @@ const AIModelDropDownList = ({
                 if (models.length === 0) return null;
                 return (
                   <div key={provider.key}>
+                    {showCalm ? null : (
                     <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
                       {provider.label}
                     </div>
+                    )}
                     {models.map((model) => {
                       const option = availableOptions.find(
                         (candidate) => candidate.modelKey === model.key
@@ -896,6 +715,8 @@ const AIModelDropDownList = ({
                         <SubmenuRow
                           key={model.key}
                           label={model.label}
+                          aside={showCalm ? provider.label : undefined}
+                          marker={showCalm ? "model" : undefined}
                           priceTier={model.priceTier}
                           selected={!autoSelected && model.key === selectedOption.modelKey}
                           locked={locked}
@@ -928,11 +749,15 @@ const AIModelDropDownList = ({
               })}
               {customEndpoint.configured ? (
                 <div>
+                  {showCalm ? null : (
                   <div className="px-2.5 pb-1 pt-2 text-micro font-semibold uppercase tracking-[0.08em] text-text-light-gray">
                     Custom
                   </div>
+                  )}
                   <SubmenuRow
                     label={customEndpoint.modelId ?? "Custom endpoint"}
+                    aside={showCalm ? "Custom" : undefined}
+                    marker={showCalm ? "model" : undefined}
                     selected={!autoSelected && selectedOption.source === "custom"}
                     disabled={isByokPlan && !isProviderEnabled("custom")}
                     onClick={() => selectModel("custom")}
@@ -941,6 +766,13 @@ const AIModelDropDownList = ({
               ) : null}
             </div>
           ) : null}
+          {showCalm ? (
+            <CalmModelFooter
+              thinking={calmThinking ? { enabled: thinkingPreference.enabled, efforts: AI_THINKING_EFFORTS, selected: thinkingPreference.effort, label: (effort) => thinkingEffortLabels[effort], onSelect: selectThinkingEffort, onToggle: () => setThinkingPreference({ enabled: !thinkingPreference.enabled }) } : undefined}
+              effort={selectedEfforts.length > 0 && !autoSelected ? { efforts: selectedEfforts, selected: selectedOption.effort, label: (effort) => getAiEffortLabel(selectedOption.modelKey, effort), onSelect: selectEffort } : undefined}
+            />
+          ) : (
+          <>
           {thinkingFlag && thinkingModelSupported ? (
             <>
               <SettingsToggle

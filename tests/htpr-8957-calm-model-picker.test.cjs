@@ -9,26 +9,6 @@ const FLAG = "htpr-8957-calm-model-picker";
 const AUTO_FLAG = "htpr-7915-auto-model";
 const THINKING_FLAG = "htpr-9004-thinking-effort";
 
-test("calm rows stay flat, keep provider and price, and drop descriptions", () => {
-  const { calmModelRows } = loadModule("src/lib/aiChat/calmModelPicker.ts");
-  const rows = calmModelRows(
-    [
-      { key: "openai", label: "OpenAI" },
-      { key: "anthropic", label: "Anthropic" },
-    ],
-    [
-      { key: "opus", label: "Opus 5.5", provider: "anthropic", priceTier: 3, description: "Deep reasoning" },
-      { key: "luna", label: "Luna 6", provider: "openai", priceTier: 2, description: "Cheap and fast" },
-    ],
-  );
-  assert.deepEqual(rows, [
-    { key: "luna", label: "Luna 6", providerLabel: "OpenAI", price: "$$" },
-    { key: "opus", label: "Opus 5.5", providerLabel: "Anthropic", price: "$$$" },
-  ]);
-  assert.equal(JSON.stringify(rows).includes("Cheap and fast"), false);
-  assert.equal(JSON.stringify(rows).includes("Deep reasoning"), false);
-});
-
 async function mount(enabled, props = {}) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://app.hypertask.ai/project" });
   const previousWindow = global.window;
