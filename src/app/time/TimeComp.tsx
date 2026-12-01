@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download } from "lucide-react";
@@ -17,6 +10,9 @@ import SettingsSectionShell from "@/components/Modals/Settings/SettingsSectionSh
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import MultiSelectDropdown from "@/components/TimeTracking/MultiSelectDropdown";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9828_TIME_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9828-time-layout-stability";
+import type { IUser } from "@/models/model";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useGetAllTeamMembers } from "@/hooks/MultiPages/useGetAllTeamMembers";
 import {
@@ -457,10 +453,11 @@ function ScopeField({
   );
 }
 
-const TimeComp = () => {
+const TimeComp = ({ initialUser = null }: { initialUser?: IUser | null }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentUser = useCurrentUser();
+  const layoutStable = useFlag(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG) || initialUser !== null;
+  const currentUser = useCurrentUser() ?? initialUser;
   const currentProject = useRecoilValue(currentProjectAtom);
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
@@ -573,7 +570,7 @@ const TimeComp = () => {
     from,
     to,
     running,
-  });
+  }, layoutStable);
   const entries = report.data?.entries ?? [];
   const canViewOthers = report.data?.canViewOthers ?? false;
   const pauseTimer = usePauseTimer();
