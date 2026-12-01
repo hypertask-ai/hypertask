@@ -3364,6 +3364,89 @@ export function Gallery({ isAdmin }) {
   assert.doesNotMatch(result.reason, /already on for everyone/);
 });
 
+for (const [expression, expected] of [
+  ["useFlag(GALLERY_FLAG)", "true"],
+  ["await isFeatureEnabled(GALLERY_FLAG, userId)", "true"],
+  ["useFlag(GALLERY_FLAG) && items", "(items)"],
+  ["useFlag(GALLERY_FLAG) || items", "true"],
+  ["!useFlag(GALLERY_FLAG) || items", "(items)"],
+  ["!useFlag(GALLERY_FLAG) && items", "false"],
+  ["(await isFeatureEnabled(GALLERY_FLAG, userId)) ? items : null", "(items)"],
+  ["!useFlag(GALLERY_FLAG) ? null : items", "(items)"],
+  ["isAdmin && await isFeatureEnabled(GALLERY_FLAG, userId)", "isAdmin && true"],
+  ["useFlag(GALLERY_FLAG) ? useFlag(GALLERY_FLAG) : null", "(true)"],
+  ["2 * (useFlag(GALLERY_FLAG) && items + 1)", "2 * ((items + 1))"],
+]) {
+  test(`direct flag expression folds safely: ${expression}`, async () => {
+    const { forceFlagOn } = await import(scriptUrl);
+    const imports = 'import { useFlag } from "@/hooks/useFlag";\nimport { isFeatureEnabled } from "@/lib/flags";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\n';
+    const body = (value) => `export async function load(userId, items, isAdmin) { return ${value}; }\n`;
+    assert.equal(forceFlagOn("src/components/Gallery.tsx", imports + body(expression), "GALLERY_FLAG"), body(expected));
+  });
+}
+
+for (const [branch, expected] of [
+  ["if (useFlag(GALLERY_FLAG)) { show(); } else { hide(); }", "{ show(); }"],
+  ["if (!(await isFeatureEnabled(GALLERY_FLAG, userId))) hide();", "{}"],
+  ["if (!useFlag(GALLERY_FLAG)) hide(); else show();", "{ show(); }"],
+  ["if (isAdmin) if (useFlag(GALLERY_FLAG)) show(); else hide();", "if (isAdmin) { show(); }"],
+  ["if (useFlag(GALLERY_FLAG)) { const items = 1; show(items); } const items = 2;", "{ const items = 1; show(items); } const items = 2;"],
+]) {
+  test(`direct flag branch preserves scope: ${branch}`, async () => {
+    const { forceFlagOn } = await import(scriptUrl);
+    const imports = 'import { useFlag } from "@/hooks/useFlag";\nimport { isFeatureEnabled } from "@/lib/flags";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\n';
+    const body = (value) => `export async function load(userId, isAdmin) { ${value} }\n`;
+    assert.equal(forceFlagOn("src/components/Gallery.tsx", imports + body(branch), "GALLERY_FLAG"), body(expected));
+  });
+}
+
+test("named checks also fold trivial branches without losing block scope", async () => {
+  const { forceFlagOn } = await import(scriptUrl);
+  const source = 'import { useFlag } from "@/hooks/useFlag";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\nexport function View(items) {\n  const enabled = useFlag(GALLERY_FLAG);\n  if (enabled) { show(); } else { hide(); }\n  return enabled ? items : null;\n}\n';
+  assert.equal(forceFlagOn("src/components/View.tsx", source, "GALLERY_FLAG"), 'export function View(items) {\n  { show(); }\n  return (items);\n}\n');
+});
+
+test("discarding a branch cannot remove function-scoped var bindings", async () => {
+  const { forceFlagOn } = await import(scriptUrl);
+  const source = 'import { useFlag } from "@/hooks/useFlag";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\nexport function View() { if (useFlag(GALLERY_FLAG)) show(); else { var hidden = 1; } return hidden; }\n';
+  assert.equal(forceFlagOn("src/components/View.tsx", source, "GALLERY_FLAG"), null);
+});
+
+for (const expression of [
+  "isFeatureEnabled(GALLERY_FLAG, userId)",
+  "readFeatureFlag(GALLERY_FLAG)",
+  "await isFeatureEnabled(GALLERY_FLAG, recordAccess())",
+  "await isFeatureEnabled(GALLERY_FLAG, userId++)",
+  "await isFeatureEnabled(GALLERY_FLAG, ++userId)",
+  "await isFeatureEnabled(GALLERY_FLAG, userId = 1)",
+  "await isFeatureEnabled(GALLERY_FLAG, ...userIds)",
+  "useFlag(GALLERY_FLAG, recordAccess())",
+]) {
+  test(`unsupported or effectful flag checks stay ineligible: ${expression}`, async () => {
+    const { forceFlagOn } = await import(scriptUrl);
+    const source = `import { isFeatureEnabled } from "@/lib/flags";\nimport { useFlag } from "@/hooks/useFlag";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\nexport async function load(userId) { return ${expression}; }\n`;
+    assert.equal(forceFlagOn("src/lib/load.ts", source, "GALLERY_FLAG"), source);
+  });
+}
+
+for (const [module, parameters] of [
+  ["@/hooks/useFlag", "useFlag"],
+  ["@/hooks/useFlag", "GALLERY_FLAG"],
+  ["@/unrelated", ""],
+]) {
+  test(`direct folding rejects shadowed or unrelated imports: ${module} ${parameters}`, async () => {
+    const { forceFlagOn } = await import(scriptUrl);
+    const source = `import { useFlag } from "${module}";\nimport { GALLERY_FLAG } from "@/lib/flags/keys";\nexport function View(${parameters}) { return useFlag(GALLERY_FLAG); }\n`;
+    assert.equal(forceFlagOn("src/components/View.tsx", source, "GALLERY_FLAG"), source);
+  });
+}
+
+test("direct folding keeps helpers and imports used by another flag", async () => {
+  const { forceFlagOn } = await import(scriptUrl);
+  const source = 'import { useFlag } from "@/hooks/useFlag";\nimport { GALLERY_FLAG, OTHER_FLAG } from "@/lib/flags/keys";\nexport const View = () => useFlag(GALLERY_FLAG) && useFlag(OTHER_FLAG);\n';
+  assert.equal(forceFlagOn("src/components/View.tsx", source, "GALLERY_FLAG"), 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport const View = () => (useFlag(OTHER_FLAG));\n');
+});
+
 test("removing a flag does not treat a flag call combined with another condition as the flag", async (t) => {
   const server = `import { isFeatureEnabled } from "@/lib/flags";
 import { GALLERY_FLAG } from "@/lib/flags/keys";
