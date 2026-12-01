@@ -8,6 +8,15 @@ The consolidated catalog is permanent for authenticated MCP clients. The rollout
 
 All 74 existing resource names plus both discovery names remain callable for clients with cached definitions. Hidden aliases forward the original arguments, bearer credential and invocation identity to the same existing implementation. The existing `hypertask_time` name is already consolidated; it accepts the previous flat arguments as well as the new nested input and returns the new envelope on MCP. Other aliases preserve their original response text and add structured content for JSON results. Turning the flag off intentionally removes new names from the advertised/callable catalog; clients should refresh discovery after a flag change.
 
+## Sandboxed Code Mode
+
+`htpr-9816-mcp-code-mode` adds two tools for Owner + QA on HTTP and legacy SSE. Off hides and refuses both; existing tools and permissions are unchanged.
+- `hypertask_code_search`: `query`, optional resource `category`, `limit` (default 5, maximum 10). Returns matching names, short descriptions and full input schemas from the caller's visible catalog, excluding hidden aliases and unavailable actions.
+- `hypertask_code_execute`: `code`, an async JavaScript body using `await hypertask.call(name, args)` and returning JSON as `{ result }`. For example: `return (await hypertask.call('hypertask_tasks', { action: 'list', input: { project_id: 15 } })).data.tasks`. Calls retain validation, credentials, board membership, team scope and permissions; refusals reject unless caught.
+- Isolation: a fresh QuickJS WebAssembly runtime with a frozen bridge, no Node, environment, filesystem, network, imports, dynamic code generation or guest WebAssembly. Code Mode cannot call itself or the search tool; globals and mutations never survive between invocations.
+- Limits: 16,384 script characters, 25 serialized calls, 5 seconds including tool waits and promise jobs, 16 MiB memory, 256 KiB stack, 262,144 JSON characters per argument, tool result or script result.
+- Writes are not rolled back on failure. In-flight writes may finish after timeout; queued calls are abandoned. Check state before retrying. Nested calls have distinct invocation identities.
+
 ## Usage inventory and resource decisions
 
 There is no reachable **30-day** per-tool usage query or stored transcript source in this checkout. `src/lib/mcp-server/utils/logger.ts` emits invocation records to **stderr**. `mcpSseAnalytics.ts` measures transport usage, while CLI telemetry and AI usage records are not per-tool MCP call counts. No production database or external log credentials were used. This is a resource-based inventory, not a claim about usage frequency. Revisit the grouping after the separately owned eval harness produces transcripts.
