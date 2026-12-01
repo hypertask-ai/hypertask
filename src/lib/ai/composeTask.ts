@@ -116,6 +116,7 @@ export async function createComposedTask({
   const writerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const writerStartedAt = measureAiSteps && typeof performance !== "undefined" ? performance.now() : 0;
   let writerMs: number | null = null;
+  let writerThrew = false;
   try {
     onProgress?.("Reading past tickets");
     const savedModelId = writerModel?.id ?? project.ai_custom_instructions?.[0]?.model_selected ?? undefined;
@@ -237,10 +238,12 @@ export async function createComposedTask({
     skills = readTaskWriterSkills(response.headers?.get(TASK_WRITER_SKILLS_HEADER));
   } catch (error) {
     if ((error as { code?: string })?.code === "PLAN_LIMIT_REACHED") throw error;
+    writerThrew = true;
     throw new Error(`The task writer failed. Your note is still here. Try again.${writerFailureReason ? ` ${writerFailureReason}` : ""}`);
   } finally {
     if (measureAiSteps && typeof performance !== "undefined") {
       writerMs = performance.now() - writerStartedAt;
+      if (writerThrew && trace) trace.complete("error", trace.begin(writerMs));
     }
   }
   if (guaranteeScreenshots && drafts.length === 1) {

@@ -212,8 +212,23 @@ for (const [label, config] of [
       const response = config.response?.clone();
       await withWriter({ ...config, ...(response ? { response } : {}) }, async ({ createComposedTask, project, creates, linked }) => {
         const stages = [];
-        await assert.rejects(createComposedTask({ text: '  Fix <login> & spacing\nKeep every line  ', files: [], project, userId: 985, existingTaskId, onProgress: (stage) => stages.push(stage) }),
+        const traceEvents = [];
+        const trace = {
+          begin: (writerMs) => {
+            const scope = { traceId: traceEvents.length + 1, writerMs };
+            traceEvents.push(['begin', writerMs]);
+            return scope;
+          },
+          complete: (result, scope) => {
+            traceEvents.push(['complete', result, scope?.writerMs ?? null]);
+            return true;
+          },
+        };
+        await assert.rejects(createComposedTask({ text: '  Fix <login> & spacing\nKeep every line  ', files: [], project, userId: 985, existingTaskId, trace, onProgress: (stage) => stages.push(stage) }),
           /The task writer failed\. Your note is still here\. Try again\./);
+        assert.deepEqual(traceEvents.map(([kind, value]) => [kind, typeof value === 'string' ? value : 'ms']), [['begin', 'ms'], ['complete', 'error', 'ms']],
+          'a failed writer still records its attempt and measured writer time');
+        assert.equal(typeof traceEvents[1][2], 'number');
         assert.deepEqual(creates, []);
         assert.deepEqual(linked, []);
         assert.ok(!stages.includes('Saving the ticket'));
