@@ -22,10 +22,14 @@ const Unauthorized = () => {
     const boardSwitchEnabled = useFlag(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG);
     const pathname = usePathname();
     const searchParams = useSearchParams();
-    useEffect(() => {
-        if (!boardSwitchEnabled) return;
-        void submitBoardAccountSwitch(boardSwitchEnabled);
-    }, [boardSwitchEnabled, pathname, searchParams]);
+    useEffect(
+        boardSwitchEnabled
+            ? () => {
+                void submitBoardAccountSwitch(true);
+            }
+            : () => {},
+        [boardSwitchEnabled, pathname, searchParams],
+    );
     useEffect(() => {
         setShowBoardManager(false)
     }, [setShowBoardManager])
