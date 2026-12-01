@@ -18,10 +18,7 @@ import {
   FULL_SCREEN_CHAT_RETURN_PARAM,
   resolveFullScreenChatReturnPath,
 } from "@/lib/aiChatDisplayMode";
-import {
-  nextCollapsedRailSections,
-  railCollapsedSections,
-} from "@/lib/aiChat/railSectionFold";
+import { nextCollapsedRailSections, railCollapsedSections } from "@/lib/aiChat/railSectionFold";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { IProject, ITeam } from "@/models/model";
 import {
@@ -448,12 +445,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const [aiChatPinnedSessionIds, setAiChatPinnedSessionIds] = useRecoilState(
     aiChatPinnedSessionIdsAtom
   );
-  const [storedCollapsedRailSections, setCollapsedRailSections] = useRecoilState(
-    aiChatCollapsedRailSectionsAtom
-  );
-  const collapsedRailSections = olderStartsShut
-    ? railCollapsedSections({ stored: storedCollapsedRailSections, foldOlderByDefault: true })
-    : storedCollapsedRailSections;
+  const [storedRailFolds, setCollapsedRailSections] = useRecoilState(aiChatCollapsedRailSectionsAtom);
+  const collapsedRailSections = railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: olderStartsShut });
   const fullScreenChatScope =
     typeof fullScreenChatScopeState === "number"
       ? fullScreenChatScopeState
@@ -644,20 +637,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
     onExpand: switchToDocked,
   });
 
-  const toggleRailSection = (title: string) => {
-    const wasShut =
-      railSectionsEnabled &&
-      searchQuery.trim().length === 0 &&
-      collapsedRailSections.includes(title);
-    setCollapsedRailSections((current) =>
-      nextCollapsedRailSections({
-        stored: current,
-        title,
-        wasShut,
-        foldOlderByDefault: olderStartsShut,
-      })
-    );
-  };
   const sectionLabelClass = `flex w-full items-center gap-1 rounded-[4px] pb-1 pt-2 text-left text-micro font-medium text-icon-dark-gray ${cleanupEnabled ? "px-1" : "px-3"}`;
   const sessionSections: React.ReactElement[] = [];
   for (const group of displayedSessionGroups) {
@@ -732,7 +711,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
             aria-expanded={!shut}
             onClick={() => {
               if (searchQuery.trim().length > 0) return;
-              toggleRailSection(group.title);
+              setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
             }}
             className={sectionLabelClass}
           >
