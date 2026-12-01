@@ -2,9 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const OWNER = 10;
-const MEMBER = 20;
-const FLAG = "htpr-7769-ai-team-settings";
+const OWNER = 10, MEMBER = 20, FLAG = "htpr-7769-ai-team-settings";
 
 function world() {
   const state = {
@@ -16,42 +14,24 @@ function world() {
     ],
     teams: { t1: { title: "One", owner: OWNER, members: [MEMBER, 30] }, t2: { title: "Two", owner: OWNER, members: [MEMBER] } },
     labels: [{ id: "00000000-0000-4000-8000-000000000002", projectId: 2, value: "Other team", tasks: 0 }],
-    receipts: [],
-    audits: [],
-    redis: new Map(),
+    receipts: [], audits: [], redis: new Map(),
   };
   const person = (userId) => ({ displayName: `User ${userId}`, email: `${userId}@example.com` });
-  const boardMatches = (project, where = {}) =>
-    (where.id === undefined || project.id === where.id) &&
-    (where.teamId === undefined || project.teamId === where.teamId) &&
-    (!where.OR || project.ownerId === where.OR[0].ownerId || project.members.some((m) => m.userId === where.OR[0].ownerId));
-  const shapeBoard = (project) => ({ ...project, members: project.members.map((m) => ({ ...m, user: person(m.userId) })) });
-  const labelMatches = (label, where) =>
-    (where.id === undefined || label.id === where.id) &&
-    (where.projectId === undefined || label.projectId === where.projectId) &&
-    (where.value === undefined || label.value === where.value) &&
-    (!where.project || boardMatches(state.projects.find((p) => p.id === label.projectId), where.project));
-  const shapeLabel = (label) => label && { ...label, project: { title: state.projects.find((p) => p.id === label.projectId).title } };
+  const boardMatches = (p, w = {}) => (w.id === undefined || p.id === w.id) && (w.teamId === undefined || p.teamId === w.teamId) && (!w.OR || p.ownerId === w.OR[0].ownerId || p.members.some((m) => m.userId === w.OR[0].ownerId));
+  const shapeBoard = (p) => ({ ...p, members: p.members.map((m) => ({ ...m, user: person(m.userId) })) });
+  const labelMatches = (l, w) => (w.id === undefined || l.id === w.id) && (w.projectId === undefined || l.projectId === w.projectId) && (w.value === undefined || l.value === w.value) && (!w.project || boardMatches(state.projects.find((p) => p.id === l.projectId), w.project));
+  const shapeLabel = (l) => l && { ...l, project: { title: state.projects.find((p) => p.id === l.projectId).title } };
   const teamRow = (teamId, userId) => state.teams[teamId]?.members.includes(userId) ? { userId, user: person(userId) } : null;
   const prisma = {
-    project: { findFirst: async ({ where }) => { const p = state.projects.find((project) => boardMatches(project, where)); return p ? shapeBoard(p) : null; } },
+    project: { findFirst: async ({ where }) => { const p = state.projects.find((item) => boardMatches(item, where)); return p ? shapeBoard(p) : null; } },
     label: {
-      findFirst: async ({ where }) => shapeLabel(state.labels.find((label) => labelMatches(label, where))) ?? null,
-      findMany: async ({ where }) => state.labels.filter((label) => labelMatches(label, where)),
+      findFirst: async ({ where }) => shapeLabel(state.labels.find((l) => labelMatches(l, where))) ?? null,
+      findMany: async ({ where }) => state.labels.filter((l) => labelMatches(l, where)),
       create: async ({ data }) => { const label = { id: `00000000-0000-4000-8000-00000000010${state.labels.length}`, tasks: 0, ...data }; state.labels.push(label); return label; },
-      update: async ({ where, data }) => Object.assign(state.labels.find((label) => label.id === where.id), data),
-      deleteMany: async ({ where }) => {
-        const before = state.labels.length;
-        state.labels = state.labels.filter((label) => label.id !== where.id || label.tasks > 0);
-        return { count: before - state.labels.length };
-      },
+      update: async ({ where, data }) => Object.assign(state.labels.find((l) => l.id === where.id), data),
+      deleteMany: async ({ where }) => { const n = state.labels.length; state.labels = state.labels.filter((l) => l.id !== where.id || l.tasks > 0); return { count: n - state.labels.length }; },
     },
-    member: {
-      findFirst: async ({ where }) => {
-        const member = state.projects.find((p) => p.id === where.projectId)?.members.find((m) => m.userId === where.userId);
-        return member ? { role: member.role, user: person(member.userId) } : null;
-      },
-    },
+    member: { findFirst: async ({ where }) => { const m = state.projects.find((p) => p.id === where.projectId)?.members.find((row) => row.userId === where.userId); return m ? { role: m.role, user: person(m.userId) } : null; } },
     member_Team: {
       findFirst: async ({ where }) => teamRow(where.teamId, where.userId),
       findMany: async ({ where }) => state.teams[where.teamId].members.map((userId) => teamRow(where.teamId, userId)),
@@ -81,31 +61,21 @@ function world() {
     "@/lib/mcp/managementKeyTeamScope": {
       getManagementKeyTeam: async (userId, teamId) => {
         const team = state.teams[teamId];
-        if (!team || (team.owner !== userId && !team.members.includes(userId))) return null;
-        return { id: teamId, title: team.title, isOwner: team.owner === userId, accessBinding: `${userId}:${state.generation}` };
+        return !team || (team.owner !== userId && !team.members.includes(userId)) ? null : { id: teamId, title: team.title, isOwner: team.owner === userId, accessBinding: `${userId}:${state.generation}` };
       },
     },
     "@/utils/controllers/projects/setMemberRole": {
-      default: async (actor, projectId, target, role, expected, receipt) => {
+      default: async (_actor, projectId, target, role, expected, receipt) => {
         const member = state.projects.find((p) => p.id === projectId).members.find((m) => m.userId === target);
         if (member.role !== expected) return { status: 409, json: { message: "changed" } };
-        member.role = role;
-        state.receipts.push(receipt);
-        return { status: 200, json: member };
+        member.role = role; state.receipts.push(receipt); return { status: 200, json: member };
       },
     },
     "@/utils/controllers/teams/leave": {
-      leaveTeam: async (teamId, target) => {
-        state.teams[teamId].members = state.teams[teamId].members.filter((userId) => userId !== target);
-        return { status: 200, json: {} };
-      },
+      leaveTeam: async (teamId, target) => { state.teams[teamId].members = state.teams[teamId].members.filter((id) => id !== target); return { status: 200, json: {} }; },
     },
   };
-  return {
-    state,
-    proposals: loadModule("src/lib/ai/settings/proposals.ts", stubs),
-    actions: loadModule("src/lib/ai/settings/actions.ts", stubs),
-  };
+  return { state, proposals: loadModule("src/lib/ai/settings/proposals.ts", stubs), actions: loadModule("src/lib/ai/settings/actions.ts", stubs) };
 }
 
 const scope = { section: "members", projectId: 1 };
@@ -113,19 +83,16 @@ const scope = { section: "members", projectId: 1 };
 test("chat creates a label on the open team's board, applies, undoes, and audits both", async () => {
   const { state, proposals } = world();
   const card = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-label", value: "Bug" });
-  assert.deepEqual([card.before, card.after, card.status, card.accessChange], ["No label", "Bug", "pending", false]);
-  assert.equal("teamGrant" in card, false);
+  assert.deepEqual([card.before, card.after, card.status, card.accessChange, "teamGrant" in card], ["No label", "Bug", "pending", false, false]);
   const key = [...state.redis.keys()].find((entry) => entry.endsWith(card.id));
   const nearlyExpired = JSON.parse(state.redis.get(key));
   nearlyExpired.teamGrant.expiresAt = Date.now() + 5_000;
   state.redis.set(key, JSON.stringify(nearlyExpired));
-  const applied = await proposals.actOnSettingProposal(OWNER, card.id, "apply", scope);
-  assert.equal(applied.proposal.status, "applied");
-  assert.ok(state.labels.some((label) => label.projectId === 1 && label.value === "Bug"));
+  assert.equal((await proposals.actOnSettingProposal(OWNER, card.id, "apply", scope)).proposal.status, "applied");
+  assert.ok(state.labels.some((l) => l.projectId === 1 && l.value === "Bug"));
   assert.ok(JSON.parse(state.redis.get(key)).teamGrant.expiresAt > Date.now() + 60_000);
-  const undone = await proposals.actOnSettingProposal(OWNER, card.id, "undo", scope);
-  assert.equal(undone.proposal.status, "undone");
-  assert.ok(!state.labels.some((label) => label.value === "Bug"));
+  assert.equal((await proposals.actOnSettingProposal(OWNER, card.id, "undo", scope)).proposal.status, "undone");
+  assert.ok(!state.labels.some((l) => l.value === "Bug"));
   assert.deepEqual(state.audits.map(({ type, LoggedById, entry }) => [type, LoggedById, entry.action, entry.from, entry.to, entry.teamId, entry.what]), [
     ["Team", OWNER, "apply", "No label", "Bug", "t1", "New label on Alpha"],
     ["Team", OWNER, "undo", "Bug", "No label", "t1", "New label on Alpha"],
@@ -136,10 +103,10 @@ test("a plain member can rename a label but owner-only member and role changes a
   const { state, proposals } = world();
   const created = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-label", value: "Bug" });
   await proposals.actOnSettingProposal(OWNER, created.id, "apply", scope);
-  const labelId = state.labels.find((label) => label.value === "Bug").id;
+  const labelId = state.labels.find((l) => l.value === "Bug").id;
   const rename = await proposals.createSettingProposal(MEMBER, "s1", scope, { kind: "team-label", labelId, value: "Defect" });
   await proposals.actOnSettingProposal(MEMBER, rename.id, "apply", scope);
-  assert.equal(state.labels.find((label) => label.id === labelId).value, "Defect");
+  assert.equal(state.labels.find((l) => l.id === labelId).value, "Defect");
   await assert.rejects(proposals.createSettingProposal(MEMBER, "s1", scope, { kind: "team-role", targetUserId: 30, value: "Admin" }), /Only the team owner/);
   await assert.rejects(proposals.createSettingProposal(MEMBER, "s1", scope, { kind: "team-member", targetUserId: 30, value: "Removed" }), /Only the team owner/);
   assert.deepEqual(state.teams.t1.members, [MEMBER, 30]);
@@ -153,35 +120,27 @@ test("cross-team asks are refused even when the person belongs to the other team
   await assert.rejects(proposals.actOnSettingProposal(OWNER, card.id, "apply", { section: "members", projectId: 2 }), /original settings page and board/);
 });
 
-test("owner role change shows an access card, applies, undoes, and audits", async () => {
+test("owner role change and member removal enforce audit, undo, and access-binding rules", async () => {
   const { state, proposals } = world();
-  const card = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-role", targetUserId: MEMBER, value: "Admin" });
-  assert.deepEqual([card.before, card.after, card.accessChange], ["Member", "Admin", true]);
-  await proposals.actOnSettingProposal(OWNER, card.id, "apply", scope);
+  const roleCard = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-role", targetUserId: MEMBER, value: "Admin" });
+  assert.deepEqual([roleCard.before, roleCard.after, roleCard.accessChange], ["Member", "Admin", true]);
+  await proposals.actOnSettingProposal(OWNER, roleCard.id, "apply", scope);
   assert.equal(state.projects[0].members[0].role, "Admin");
-  await proposals.actOnSettingProposal(OWNER, card.id, "undo", scope);
+  await proposals.actOnSettingProposal(OWNER, roleCard.id, "undo", scope);
   assert.equal(state.projects[0].members[0].role, "Member");
-  assert.deepEqual(state.audits.map(({ entry }) => [entry.who, entry.kind, entry.from, entry.to, entry.teamId]), [
-    [OWNER, "team-role", "Member", "Admin", "t1"],
-    [OWNER, "team-role", "Admin", "Member", "t1"],
-  ]);
-});
-
-test("member removal applies with an audit row and refuses an in-chat undo", async () => {
-  const { state, proposals } = world();
-  const card = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-member", targetUserId: 30, value: "Removed" });
-  assert.deepEqual([card.before, card.after, card.accessChange], ["Member", "Removed", true]);
-  await proposals.actOnSettingProposal(OWNER, card.id, "apply", scope);
+  const removeCard = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-member", targetUserId: 30, value: "Removed" });
+  assert.deepEqual([removeCard.before, removeCard.after, removeCard.accessChange], ["Member", "Removed", true]);
+  await proposals.actOnSettingProposal(OWNER, removeCard.id, "apply", scope);
   assert.deepEqual(state.teams.t1.members, [MEMBER]);
-  await assert.rejects(proposals.actOnSettingProposal(OWNER, card.id, "undo", scope), /Invite them again/);
-  assert.deepEqual(state.audits.map(({ entry }) => [entry.action, entry.from, entry.to, entry.teamId]), [["apply", "Member", "Removed", "t1"]]);
-});
-
-test("a changed team access binding voids the grant before apply", async () => {
-  const { state, proposals } = world();
-  const card = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-role", targetUserId: MEMBER, value: "Admin" });
+  await assert.rejects(proposals.actOnSettingProposal(OWNER, removeCard.id, "undo", scope), /Invite them again/);
+  assert.deepEqual(state.audits.map(({ entry }) => [entry.who, entry.kind, entry.action, entry.from, entry.to, entry.teamId]), [
+    [OWNER, "team-role", "apply", "Member", "Admin", "t1"],
+    [OWNER, "team-role", "undo", "Admin", "Member", "t1"],
+    [OWNER, "team-member", "apply", "Member", "Removed", "t1"],
+  ]);
+  const stale = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-role", targetUserId: MEMBER, value: "Admin" });
   state.generation += 1;
-  await assert.rejects(proposals.actOnSettingProposal(OWNER, card.id, "apply", scope), /access to this team changed/);
+  await assert.rejects(proposals.actOnSettingProposal(OWNER, stale.id, "apply", scope), /access to this team changed/);
   assert.equal(state.projects[0].members[0].role, "Member");
 });
 
@@ -194,6 +153,5 @@ test("flag Off refuses every team proposal, apply and read", async () => {
   await assert.rejects(proposals.loadSettingProposal(OWNER, card.id), /not available/);
   await assert.rejects(proposals.actOnSettingProposal(OWNER, card.id, "apply", scope), /not available/);
   assert.equal("team" in await actions.readSettingsPage(OWNER, scope), false);
-  assert.ok(!state.labels.some((label) => label.value === "Bug"));
-  assert.equal(state.audits.length, 0);
+  assert.ok(!state.labels.some((l) => l.value === "Bug") && state.audits.length === 0);
 });
