@@ -1,8 +1,8 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { RefusalError } from '@/lib/api/refusal';
-import type { TaskUpdateBody, TaskUpdateFieldContext, TaskUpdateTarget } from './types';
+import type { UpdateTaskBody, TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
-export function parseDueDateUpdate(requestBody: TaskUpdateBody): Date | null {
+export function parseDueDateUpdate(requestBody: UpdateTaskBody): Date | null {
     const value = requestBody.due_date;
     const parsed = value === null ? null : typeof value === 'string' ? new Date(value.trim()) : undefined;
     if (parsed === undefined || (parsed !== null && Number.isNaN(parsed.getTime()))) {
