@@ -39,6 +39,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
+import { useStableCanViewOthers } from "./useStableCanViewOthers";
 
 type GroupMode = "day" | "task" | "user";
 type PresetRange =
@@ -570,9 +571,9 @@ const TimeComp = ({ initialUser = null }: { initialUser?: IUser | null }) => {
     from,
     to,
     running,
-  }, layoutStable);
+  });
   const entries = report.data?.entries ?? [];
-  const canViewOthers = report.data?.canViewOthers ?? false;
+  const canViewOthers = useStableCanViewOthers(report.data?.canViewOthers, selectedTeamId, layoutStable);
   const pauseTimer = usePauseTimer();
   const resumeTimer = useResumeTimer();
   const stopTimer = useStopTimer();

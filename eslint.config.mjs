@@ -85,6 +85,7 @@ export default defineConfig([
       "src/app/layout.tsx",
       // HTPR-9546: server component; resolves the public share footer layout flag.
       "src/app/share/page.tsx",
+      "src/app/time/page.tsx",
     ],
     rules: {
       // Types are erased, so a type-only import never reaches the bundle.

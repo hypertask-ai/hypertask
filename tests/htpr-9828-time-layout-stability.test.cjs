@@ -10,6 +10,7 @@ const flag = loadModule("src/lib/flags/definitions/htpr-9828-time-layout-stabili
 const page = read("src/app/time/page.tsx");
 const timeComp = read("src/app/time/TimeComp.tsx");
 const hook = read("src/hooks/Task Detail/useTimeTracking.ts");
+const retention = read("src/app/time/useStableCanViewOthers.ts");
 
 test("the flag starts for the owner and QA only", () => {
   assert.equal(flag.HTPR_9828_TIME_LAYOUT_STABILITY_FLAG, "htpr-9828-time-layout-stability");
@@ -24,12 +25,23 @@ test("the server hands the signed-in user to the first paint only when the flag 
   assert.match(timeComp, /appShellRailOn && currentUser \? "pl-\[var\(--app-shell-rail-w,48px\)\]"/);
 });
 
-test("the report keeps its last answer while filters settle, so the User filter does not bounce", () => {
+test("a scope change empties the report instead of leaving the last team's rows actionable", () => {
+  assert.doesNotMatch(hook, /keepPreviousData/);
+  assert.doesNotMatch(hook, /placeholderData/);
+  assert.match(hook, /export function useTimeReport\(params: TimeReportParams\) \{/);
+  assert.match(timeComp, /const entries = report\.data\?\.entries \?\? \[\];/);
+});
+
+test("canViewOthers survives the refetch for the same team and never leaks across teams", () => {
   assert.match(timeComp, /const layoutStable = useFlag\(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG\) \|\| initialUser !== null;/);
-  assert.match(timeComp, /running,\n {2}\}, layoutStable\);/);
-  assert.match(hook, /export function useTimeReport\(params: TimeReportParams, keepPrevious = false\)/);
-  assert.match(hook, /placeholderData: keepPrevious \? keepPreviousData : undefined,/);
-  assert.match(timeComp, /const canViewOthers = report\.data\?\.canViewOthers \?\? false;/);
+  assert.match(timeComp, /running,\n {2}\}\);/);
+  assert.match(
+    timeComp,
+    /const canViewOthers = useStableCanViewOthers\(report\.data\?\.canViewOthers, selectedTeamId, layoutStable\);/
+  );
+  assert.match(retention, /if \(!layoutStable \|\| resolved === undefined \|\| !teamId\) return;/);
+  assert.match(retention, /previous\[teamId\] === resolved \? previous : \{ \.\.\.previous, \[teamId\]: resolved \}/);
+  assert.match(retention, /return resolved \?\? byTeam\[teamId\] \?\? false;/);
 });
 
 test("every time total and timer keeps fixed-width digits", () => {

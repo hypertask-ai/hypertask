@@ -1,6 +1,6 @@
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRecoilValue } from "@/lib/state";
 import {
@@ -400,7 +400,7 @@ export function useBoardRunningTimers(
   };
 }
 
-export function useTimeReport(params: TimeReportParams, keepPrevious = false) {
+export function useTimeReport(params: TimeReportParams) {
   return useQuery({
     queryKey: [...timeReportQueryKey, params],
     queryFn: async () => {
@@ -428,7 +428,6 @@ export function useTimeReport(params: TimeReportParams, keepPrevious = false) {
       return { canViewOthers: data.canViewOthers, entries: data.entries };
     },
     refetchOnWindowFocus: true,
-    placeholderData: keepPrevious ? keepPreviousData : undefined,
   });
 }
 
