@@ -41,6 +41,7 @@
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
 - `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
+- `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-chat-open-switches` With `htpr-7650-ai-chat-open-switches` on, Settings has three per-person switches: new tickets, opened tickets, and boards.
 - `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
 - `deepseek-flash-fast` With `htpr-7730-deepseek-flash-fast` on, the picker lists DeepSeek V4.1 Flash Fast. Off hides it and saved or requested choices use the plan default.
@@ -204,6 +205,8 @@ With `htpr-7530-keep-ai-chat-closed` on, and `htpr-7650-ai-chat-open-switches` o
 ### Settings changes from chat
 
 With `htpr-7622-ai-settings` on, open one Settings page and the personal AI chat beside it. Ask for one change that belongs on that page: theme on Appearance, a notification on Notifications, or a board role on the members page. The reply is a proposal card. Apply and Undo run the existing settings action after you confirm. Cancel drops the proposal. A proposal expires. An agent chat cannot make one. A board-role change is an access change: apply and undo it only as the board owner, on a board you can restore.
+
+With `htpr-7769-ai-team-settings` also on, the same card covers team changes on Members or Board members, for the team that owns the open board only. Any team member can create or rename a label on that team's boards; Undo of a new label deletes it while no ticket uses it. Only the team owner can change a board role (as that board's owner too) or remove a team member. Removal has no in-chat Undo: re-invite from Members. A plain member's role or removal ask, an ask naming another team, or a label from another team's board is refused before any card. Apply and Undo recheck the team access the card was issued for, and each one writes a `Logs` row of type Team with who, what, from, to and teamId. With the flag off, chat cannot propose, load or apply these changes.
 
 ### When chat opens by itself
 

@@ -4,7 +4,8 @@ import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { applySettingChange, readSettingChange } from "./actions";
-import { settingProposalCard, type SettingChange, type SettingProposal, type SettingsScope } from "./catalog";
+import { isTeamSettingChange, settingProposalCard, type SettingChange, type SettingProposal, type SettingsScope } from "./catalog";
+import { assertTeamSettingsEnabled, issueTeamGrant } from "./team";
 
 const TTL_SECONDS = 900;
 const proposalKey = (userId: number, id: string) => `ai-setting:${userId}:${id}`;
@@ -32,9 +33,10 @@ export async function createSettingProposal(userId: number, sessionId: string, s
   if (!session) throw new Error("Open a personal AI chat first.");
   const current = await readSettingChange(userId, scope, change);
   if (current.value === change.value) throw new Error("That setting already has the requested value.");
+  const teamGrant = isTeamSettingChange(change) ? await issueTeamGrant(userId, scope, change, TTL_SECONDS) : undefined;
   const proposal: SettingProposal = {
     id: randomUUID(), userId, sessionId, scope, change, label: current.label,
-    before: current.value, after: change.value, status: "pending",
+    before: current.value, after: change.value, status: "pending", ...(teamGrant ? { teamGrant } : {}),
   };
   const redis = await getRedis();
   await redis.set(proposalKey(userId, proposal.id), JSON.stringify(proposal), "EX", TTL_SECONDS);
@@ -48,6 +50,7 @@ export async function loadSettingProposal(userId: number, id: string) {
   if (!raw) throw new Error("This change expired or is not yours. Ask for a fresh proposal.");
   const proposal = JSON.parse(raw) as StoredProposal;
   if (proposal.userId !== userId || proposal.id !== id) throw new Error("Setting change not found.");
+  if (isTeamSettingChange(proposal.change)) await assertTeamSettingsEnabled(userId);
   const session = await prisma.chatSession.findFirst({ where: { id: proposal.sessionId, userId, agentId: null }, select: { id: true } });
   if (!session) throw new Error("Chat no longer available.");
   return proposal;

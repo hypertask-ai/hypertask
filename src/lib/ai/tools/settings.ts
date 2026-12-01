@@ -2,7 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { readSettingsPage } from "@/lib/ai/settings/actions";
 import { assertSettingsEnabled, createSettingProposal } from "@/lib/ai/settings/proposals";
-import { settingChangeSchema, settingsPages, settingsPageSchema } from "@/lib/ai/settings/catalog";
+import { isTeamSettingChange, settingChangeSchema, settingsPages, settingsPageSchema } from "@/lib/ai/settings/catalog";
 import { withToolErrors } from "./execution";
 import type { ToolContext } from "./context";
 
@@ -38,7 +38,7 @@ export function createSettingsTool(context: ToolContext) {
           const proposal = await createSettingProposal(context.user.id, context.body.session_id, scope, input.change);
           return { success: true, proposal, message: "Nothing changed yet. Ask the person to review the app's confirmation card and press Apply or Cancel." };
         } catch (error) {
-          const section = input.change.kind === "theme" ? "appearance" : input.change.kind === "notification" ? "notifications" : "board-members";
+          const section = isTeamSettingChange(input.change) ? scope.section : input.change.kind === "theme" ? "appearance" : input.change.kind === "notification" ? "notifications" : "board-members";
           context.send("settings", { path: `/settings/${section}` });
           return { success: false, error: error instanceof Error ? error.message : "Could not propose setting change", path: `/settings/${section}` };
         }
