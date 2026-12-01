@@ -47,7 +47,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
             }
 
             const removalAgentIds = await resolveRemovalAgentIds(context, task);
-            if (context.removeAgentRefs?.length) await validateTaskSection(context, task);
+            await validateTaskSection(context, task);
             await validateTaskLabels(context, task);
             const dueDateValue = hasDueDate ? parseDueDateUpdate(requestBody) : undefined;
             await removeTaskAgents(context, task, removalAgentIds);

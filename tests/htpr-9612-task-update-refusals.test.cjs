@@ -18,7 +18,7 @@ const types = load('src/lib/mcp/tasks/fields/types.ts');
 
 const stubbed = async () => {};
 const fieldUpdaters = {
-  './section': { updateTaskSection: stubbed },
+  './section': { updateTaskSection: stubbed, validateTaskSection: stubbed },
   './text': { updateTaskText: stubbed },
   './dueDate': { updateTaskDueDate: stubbed, parseDueDateUpdate: () => undefined },
   './priority': { updateTaskPriority: stubbed },

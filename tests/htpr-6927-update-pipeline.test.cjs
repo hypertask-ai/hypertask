@@ -73,6 +73,7 @@ const load = loader({
   '@/utils/controllers/urls/extractUrlsFromContent': { persistUrlsForDescription: async (text, taskId) => events().push(['description_urls', taskId, text]) },
   '@/utils/controllers/assignees/assign': { clearHumanAssignees: async (_user, taskId) => { events().push(['clear_assignees', taskId]); return { status: 200 } } },
   '@/lib/mcp/tasks/services': {
+    resolveLabelIds: async (_projectId, labels) => labels,
     setTaskLabels: async (id, projectId, labels, actor) => { events().push(['labels', id, projectId, labels, actor.id]); state.tasks.find((task) => task.id === id).labels = labels },
     mutateTaskLabels: async (id, projectId, mutation) => events().push(['mutate_labels', id, projectId, mutation]),
   },

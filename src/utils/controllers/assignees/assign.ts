@@ -2,6 +2,7 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
 import { IAssignees, IFCMReqBody, ITask, IUser } from "@/models/model";
 import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import createAssignedActivity, {
   assignmentActivityUserSelect,
 } from "../activities/createAssignedActivity";
@@ -30,6 +31,13 @@ import {
 } from "@/lib/mcp/tasks/agentMutationFence";
 
 export type AssigneeIntent = "assign" | "unassign" | "toggle";
+
+const assigneeAgentSelect = {
+  id: true,
+  userId: true,
+  photoURL: true,
+  displayName: true,
+} satisfies Prisma.AgentSelect;
 
 const ASSIGNEE_UNIQUE_INDEXES = [
   "Assignees_taskId_userId_person_key",
@@ -462,20 +470,10 @@ const createAssignee = async ({
           select: assignmentActivityUserSelect,
         },
         agent: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
         agentAssigner: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
       },
     });
@@ -732,20 +730,10 @@ export const removeMatchingAssignees = async ({
           select: assignmentActivityUserSelect,
         },
         agent: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
         agentAssigner: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
       },
     });
@@ -844,7 +832,7 @@ export const removeMatchingAssignees = async ({
       if (activityCommentId != null) activityCommentIds.push(activityCommentId);
     } catch (error) {
       if (!agentIds) throw error;
-      console.warn(`Failed to finish agent removal side effects for task ${taskId}`, error);
+      console.warn(`Failed to finish removal side effects for task ${taskId}`, error);
     }
   }
   return { outcome: "removed" as const, activityCommentIds };

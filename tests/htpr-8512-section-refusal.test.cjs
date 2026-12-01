@@ -112,6 +112,7 @@ test('the update route answers the section refusal with 400 and its field', asyn
     updateTaskSection: async () => {
       throw new refusal.RefusalError({ status: 400, reason: 'invalid_field', field: 'sectionId', message: 'sectionId must be a column on the task own board.' });
     },
+    validateTaskSection: async () => {},
   });
   const warn = console.warn;
   const error = console.error;
@@ -135,6 +136,7 @@ test('a genuine server fault still answers 500 with no field', async () => {
     updateTaskSection: async () => {
       throw new Error('database is unreachable');
     },
+    validateTaskSection: async () => {},
   });
   const warn = console.warn;
   const error = console.error;
