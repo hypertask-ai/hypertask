@@ -228,6 +228,7 @@ function barHarness({ enabled = true, mobile = false } = {}) {
   return {
     select,
     text: () => ui.container.textContent,
+    remount: () => { ui.render(null); ui.render(React.createElement(Bar)); },
     close: () => ui.close(),
   };
 }
@@ -241,6 +242,16 @@ test("flag on: the selection bar shows the mouse hint once", () => {
     assert.match(b.text(), hintPattern);
     b.select(0);
     b.select(1);
+    assert.doesNotMatch(b.text(), hintPattern);
+  } finally { b.close(); }
+});
+
+test("the mouse hint stays dismissed when the board bar remounts", () => {
+  const b = barHarness();
+  try {
+    b.select(1);
+    assert.match(b.text(), hintPattern);
+    b.remount();
     assert.doesNotMatch(b.text(), hintPattern);
   } finally { b.close(); }
 });

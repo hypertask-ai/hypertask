@@ -3,7 +3,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7260_KANBAN_SELECT_ALL_FLAG } from "@/lib/flags/keys";
 import { HTPR_8961_SELECTION_BAR_BUTTON_FLAG } from "@/lib/flags/definitions/htpr-8961-selection-bar-button";
 import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
-import { markMouseMultiselectHintSeen, mouseMultiselectHintSeen } from "@/lib/kanbanBulkSelection";
 import { BulkActionButtons } from "@/components/PageComponents/MyTasks/MyTasksBulkActionBar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
@@ -41,9 +40,15 @@ const KanbanBulkActionBar = () => {
       setShowHint(false);
       return;
     }
-    if (showHint || mouseMultiselectHintSeen()) return;
-    markMouseMultiselectHintSeen();
-    setShowHint(true);
+    if (showHint) return;
+    try {
+      const key = "htpr-8976-mouse-multiselect-hint";
+      if (window.localStorage.getItem(key) === "seen") return;
+      window.localStorage.setItem(key, "seen");
+      setShowHint(true);
+    } catch {
+      return;
+    }
   }, [isMobile, mouseMultiselect, selectedCount, showHint]);
 
   if (selectedCount === 0) return null;
