@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9816_MCP_CODE_MODE_FLAG } from '@/lib/flags/definitions/htpr-9816-mcp-code-mode'
-import { describeToolCatalog, firstSentence, searchToolCatalog } from './deferred-tools'
+import { describeToolCatalog, searchToolCatalog } from './deferred-tools'
 import { executeCodeSandbox, CODE_MODE_LIMITS } from './code-sandbox'
 import { executeToolResult } from './tool-response'
 import type { PortableTool } from './stateless-http'
@@ -20,9 +20,11 @@ const executeParameters = z.object({
 }).strict()
 
 export async function appendCodeModeTools(tools: readonly PortableTool[], userId: number): Promise<readonly PortableTool[]> {
-  if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) return tools
+  try {
+    if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId)) return tools
+  } catch { return tools }
   const catalog = tools.filter((tool) => !tool.hidden && tool.name !== CODE_SEARCH_NAME && tool.name !== CODE_EXECUTE_NAME)
-  const search: PortableTool = {
+  return [...tools, {
     name: CODE_SEARCH_NAME,
     description: 'Search the caller-accessible MCP operation specs by query and resource category. Returns names, short descriptions and complete input schemas for hypertask.call.',
     parameters: searchParameters,
@@ -32,13 +34,11 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
       if (!await isFeatureEnabled(HTPR_9816_MCP_CODE_MODE_FLAG, userId).catch(() => false)) throw new Error('Code Mode is unavailable')
       const { query, category, limit } = searchParameters.parse(args)
       const candidates = category ? catalog.filter((tool) => tool.name.replace(/^hypertask_/, '').includes(category.trim().toLowerCase())) : catalog
-      return JSON.stringify({ tools: searchToolCatalog(candidates, query, limit).map(({ name }) => {
-        const spec = describeToolCatalog(catalog, name)!
-        return { name, description: firstSentence(String(spec.description)), inputSchema: spec.inputSchema }
-      }) })
+      return JSON.stringify({ tools: searchToolCatalog(candidates, query, limit).map((tool) => ({
+        ...tool, inputSchema: describeToolCatalog(catalog, tool.name)!.inputSchema,
+      })) })
     },
-  }
-  const execute: PortableTool = {
+  }, {
     name: CODE_EXECUTE_NAME,
     description: 'Run an async JavaScript body in an isolated runtime exposing only hypertask.call(name, args). Return JSON. No Node, files, environment, network, imports or dynamic code generation. Maximum 25 serialized tool calls, 5 seconds, 16 MiB memory, 262144 JSON characters per boundary. Uses existing caller permissions; cannot invoke Code Mode recursively. Not a transaction: completed or in-flight writes are not rolled back on error or timeout; check before retrying.',
     parameters: executeParameters,
@@ -51,21 +51,14 @@ export async function appendCodeModeTools(tools: readonly PortableTool[], userId
         if (name === CODE_EXECUTE_NAME || name === CODE_SEARCH_NAME) throw new Error('Recursive Code Mode calls are not allowed')
         const tool = catalog.find((candidate) => candidate.name === name)
         if (!tool) throw new Error('Tool is unavailable for this caller')
-        const response = await executeToolResult(tool, input, token, invocation ? {
-          ...invocation,
-          requestId: `${invocation.requestId}:code:${index}`,
-        } : undefined)
-        if (response.isError) {
-          const message = response.content.find((item) => item.type === 'text')
-          throw new Error(message?.type === 'text' ? message.text : 'Tool call refused')
-        }
-        if (response.structuredContent) return response.structuredContent
+        const response = await executeToolResult(tool, input, token, invocation ? { ...invocation, requestId: `${invocation.requestId}:code:${index}` } : undefined)
         const text = response.content.find((item) => item.type === 'text')
+        if (response.isError) throw new Error(text?.type === 'text' ? text.text : 'Tool call refused')
+        if (response.structuredContent) return response.structuredContent
         if (text?.type !== 'text') return null
         try { return JSON.parse(text.text) } catch { return text.text }
       })
       return JSON.stringify({ result })
     },
-  }
-  return [...tools, search, execute]
+  }]
 }

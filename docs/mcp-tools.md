@@ -10,26 +10,12 @@ All 74 existing resource names plus both discovery names remain callable for cli
 
 ## Sandboxed Code Mode
 
-`htpr-9816-mcp-code-mode` adds two tools for Owner + QA. When off, neither tool is advertised or callable. Existing tools and permission checks stay unchanged in both modes, including HTTP and legacy SSE.
-
-- `hypertask_code_search` accepts `query`, an optional resource `category` such as `tasks` or `labels`, and `limit` (default 5, maximum 10). It returns matching tool names, short descriptions and complete input schemas from the caller's visible catalog. Unavailable actions and hidden aliases are excluded.
-- `hypertask_code_execute` accepts `code`, an async JavaScript function body. Use `await hypertask.call(name, args)` and return a JSON-serializable value. Results are returned as `{ result }`. Calls use the same validation, bearer credential, board membership, team scope and permission checks as normal MCP calls. A refused call rejects the script's promise and returns an MCP tool error unless the script handles it.
-
-For example, after searching for the `tasks` spec:
-
-```js
-const found = await hypertask.call('hypertask_tasks', {
-  action: 'list',
-  input: { project_id: 15 },
-});
-return found.data.tasks.map(task => ({ id: task.id, title: task.title }));
-```
-
-Each execution gets a fresh QuickJS WebAssembly runtime, not Node's `vm`. No Node objects, environment variables, filesystem, direct network APIs, imports, `eval`, `Function` constructors or WebAssembly APIs are exposed. The only host capability is a frozen `hypertask.call` bridge. Code Mode tools cannot call themselves or each other.
-
-Limits are 16,384 script characters, 25 serialized tool calls, 5 seconds including tool waits, 16 MiB guest memory, a 256 KiB stack, and 262,144 JSON characters per call argument, tool result or script result. Timeouts also interrupt loops after `await` and pending promise jobs. No sandbox globals or objects survive between invocations.
-
-Scripts are not transactions. Completed writes remain saved after errors; an already-running operation may finish after a timeout. Queued calls are abandoned when execution stops. Check existing state before retrying a write. Each nested call has its own invocation identity so identical writes within one script are not mistaken for retries.
+`htpr-9816-mcp-code-mode` adds two tools for Owner + QA on HTTP and legacy SSE. Off hides and refuses both; existing tools and permissions are unchanged.
+- `hypertask_code_search`: `query`, optional resource `category`, `limit` (default 5, maximum 10). Returns matching names, short descriptions and full input schemas from the caller's visible catalog, excluding hidden aliases and unavailable actions.
+- `hypertask_code_execute`: `code`, an async JavaScript body using `await hypertask.call(name, args)` and returning JSON as `{ result }`. For example: `return (await hypertask.call('hypertask_tasks', { action: 'list', input: { project_id: 15 } })).data.tasks`. Calls retain validation, credentials, board membership, team scope and permissions; refusals reject unless caught.
+- Isolation: a fresh QuickJS WebAssembly runtime with a frozen bridge, no Node, environment, filesystem, network, imports, dynamic code generation or guest WebAssembly. Code Mode cannot call itself or the search tool; globals and mutations never survive between invocations.
+- Limits: 16,384 script characters, 25 serialized calls, 5 seconds including tool waits and promise jobs, 16 MiB memory, 256 KiB stack, 262,144 JSON characters per argument, tool result or script result.
+- Writes are not rolled back on failure. In-flight writes may finish after timeout; queued calls are abandoned. Check state before retrying. Nested calls have distinct invocation identities.
 
 ## Usage inventory and resource decisions
 

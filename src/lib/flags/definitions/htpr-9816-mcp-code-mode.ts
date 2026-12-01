@@ -12,9 +12,6 @@ export default {
     risk: "new",
     highRisk: "access",
     reason: "Executes caller-supplied JavaScript with an authenticated MCP operation bridge.",
-    harmEvidence: {
-      harm: "auth-bypass",
-      scenario: "A sandbox escape or incorrectly scoped bridge could expose server secrets or let a script read or change another board without permission.",
-    },
+    harmEvidence: { harm: "auth-bypass", scenario: "A sandbox escape or incorrectly scoped bridge could expose server secrets or let a script read or change another board without permission." },
   },
 } as const satisfies FeatureFlagDefinition;
