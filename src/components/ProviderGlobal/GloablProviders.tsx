@@ -597,7 +597,7 @@ export default function GlobalProvider({
     inboxFavicon
       ? () => syncInboxFavicon(document, inboxFaviconCount.all)
       : () => restoreDefaultFavicon(document),
-    [inboxFavicon, inboxFaviconCount.all],
+    [inboxFavicon, inboxFaviconCount.all, pathname],
   );
   const { data: announcementsTQ } = useGetAnnouncements(
     currentUser?.id,
