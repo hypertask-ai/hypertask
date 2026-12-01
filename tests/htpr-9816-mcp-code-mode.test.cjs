@@ -58,6 +58,9 @@ async function fixture({ enabled = true, role = 'write', slow = false, managemen
   stubs['@/lib/mcp/tasks/services'] = loadModule('src/lib/mcp/tasks/services.ts', stubs)
   const handlers = loadModule('src/lib/mcp/operations/projects/[projectId]/labels/operation.ts', stubs)
   stubs['@/lib/mcp/operations'] = { executeMcpOperation: (request) => handlers[request.method](request, { params: Promise.resolve({ projectId: new URL(request.url).pathname.split('/')[3] }) }) }
+  stubs['@/lib/mcp/directOperationClient'] = loadModule('src/lib/mcp/directOperationClient.ts', {
+    ...stubs, './auth': stubs['@/lib/mcp/auth'], './operationContext': context, './operations': stubs['@/lib/mcp/operations'],
+  })
   const raw = ['list', 'create'].map((action) => {
     const tool = loadModule(`src/lib/mcp-server/tools/${action}-label${action === 'list' ? 's' : ''}.tool.ts`, stubs)[`${action}Label${action === 'list' ? 's' : ''}Tool`]
     return { ...tool, execute: async (...args) => { state.calls.push(args); if (slow) await new Promise((resolve) => { state.release = resolve }); return tool.execute(...args) } }
