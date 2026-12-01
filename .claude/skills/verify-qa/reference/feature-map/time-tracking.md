@@ -27,6 +27,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+With `htpr-9828-time-layout-stability` on, `/time` should not jump while it loads: the side rail and its padding are there on first paint, and the **User** filter does not appear, vanish and reappear as the URL fills in `team`, `from`, `to` and `group`. Check on a slow network with cache off at 1440x900 and 390x844.
+
 Do not confuse `/time` with the agent-run log on `/logs`. Running timers survive reload; pause or stop fixtures you start.
 
 ### What proof to collect
