@@ -170,7 +170,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
       keyboardAware
       bottomSlot={searchInput}
     >
-      <div className="pb-[env(safe-area-inset-bottom)]">
+      <div data-tabular-count={tabularCount ? "true" : undefined} className="pb-[env(safe-area-inset-bottom)]">
         <p className="px-4 pb-1 pt-2 text-micro font-bold uppercase tracking-wider text-text-light-gray">
           Boards
         </p>

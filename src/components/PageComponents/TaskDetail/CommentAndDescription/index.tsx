@@ -145,6 +145,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     >
       <RichTextPersonHovercards projectId={allowPerks ? currentTask?.projectId : undefined} />
       <div
+        data-steady-reactions={steadyReactions ? "true" : undefined}
         data-ticket-initial-scroll-ready={newCommentsSnapshotReady && !serverRowsShown}
         style={{
           height: _mbl && (!cachedLayout || numberOfComments || numberOfUploadingComments) ? `${virtualizer.getTotalSize()}px` : undefined,

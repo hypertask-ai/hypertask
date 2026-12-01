@@ -199,7 +199,7 @@ const Archived = ({
     if (!currentUser) return null;
 
     const content = (
-            <div className='flex items-center justify-center flex-col w-full min-h-screen bg-pageBackground scrollbar-w-[0] '>
+            <div data-steady-tab-count={steadyTabCount ? "true" : undefined} className='flex items-center justify-center flex-col w-full min-h-screen bg-pageBackground scrollbar-w-[0] '>
                 <div className={`global-view-width min-h-screen pt-24 pb-9 lg:pt-9 px-4 md:px-8 lg:px-16 flex flex-col items-start space-y-4 bg-containerBackground`}>
 
                     <div className="flex w-full items-center justify-between px-6 text-content">
