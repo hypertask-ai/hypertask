@@ -37,12 +37,14 @@ function createRetentionRunner() {
     },
   };
   const { useStableCanViewOthers } = loadModule("src/app/time/useStableCanViewOthers.ts", { react });
-  return ({ reported, teamId, layoutStable, initial }) => {
+  const frames = [];
+  const render = ({ reported, teamId, layoutStable, initial }) => {
     let result;
-    for (let render = 0; render < 10; render++) {
+    for (let pass = 0; pass < 10; pass++) {
       cursor = 0;
       dirty = false;
       result = useStableCanViewOthers(reported, teamId, layoutStable, initial);
+      frames.push(result);
       const effects = scheduled;
       scheduled = [];
       effects.forEach((effect) => effect());
@@ -50,6 +52,8 @@ function createRetentionRunner() {
     }
     throw new Error("the retention hook did not settle");
   };
+  render.frames = frames;
+  return render;
 }
 
 test("the flag starts for the owner and QA only", () => {
@@ -81,11 +85,19 @@ function renderPage({ flagOn, adminProjectIds, searchParams = {} }) {
 test("the server hands the signed-in user and the first canViewOthers answer to the first paint only when the flag is on", async () => {
   const on = await renderPage({ flagOn: true, adminProjectIds: [3] });
   assert.deepEqual(on.rendered.props, { initialUser: { slim: 7 }, initialCanViewOthers: true });
-  assert.deepEqual(on.scopes, [{ userId: 7, teamId: undefined }]);
+  assert.deepEqual(on.scopes, [{ userId: 7, teamId: undefined, boardIds: undefined }]);
 
   const scoped = await renderPage({ flagOn: true, adminProjectIds: [], searchParams: { team: "team-a" } });
   assert.equal(scoped.rendered.props.initialCanViewOthers, false);
-  assert.deepEqual(scoped.scopes, [{ userId: 7, teamId: "team-a" }]);
+  assert.deepEqual(scoped.scopes, [{ userId: 7, teamId: "team-a", boardIds: undefined }]);
+
+  const board = await renderPage({ flagOn: true, adminProjectIds: [], searchParams: { board: ["12", "13"] } });
+  assert.equal(board.rendered.props.initialCanViewOthers, false);
+  assert.deepEqual(board.scopes, [{ userId: 7, teamId: undefined, boardIds: [12, 13] }]);
+
+  const invalid = await renderPage({ flagOn: true, adminProjectIds: [3], searchParams: { board: "nope" } });
+  assert.equal(invalid.rendered.props.initialCanViewOthers, false);
+  assert.deepEqual(invalid.scopes, []);
 
   const off = await renderPage({ flagOn: false, adminProjectIds: [3] });
   assert.deepEqual(off.rendered.props, { initialUser: null, initialCanViewOthers: false });
@@ -140,9 +152,11 @@ test("the first team to resolve keeps the answer the unset team already had", ()
   const render = createRetentionRunner();
   assert.equal(render({ reported: undefined, teamId: "", layoutStable: true }), false);
   assert.equal(render({ reported: true, teamId: "", layoutStable: true }), true);
+  render.frames.length = 0;
   assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: true }), true);
   assert.equal(render({ reported: undefined, teamId: "team-a", layoutStable: true }), true);
   assert.equal(render({ reported: true, teamId: "team-a", layoutStable: true }), true);
+  assert.ok(render.frames.every(Boolean), String(render.frames));
   assert.equal(render({ reported: undefined, teamId: "team-b", layoutStable: true }), false);
 });
 
@@ -151,6 +165,7 @@ test("the server's first answer shows the User filter before any report resolves
   assert.equal(on({ reported: undefined, teamId: "", layoutStable: true, initial: true }), true);
   assert.equal(on({ reported: undefined, teamId: "team-a", layoutStable: true, initial: true }), true);
   assert.equal(on({ reported: true, teamId: "team-a", layoutStable: true, initial: true }), true);
+  assert.ok(on.frames.every(Boolean), String(on.frames));
   assert.equal(on({ reported: undefined, teamId: "team-b", layoutStable: true, initial: true }), false);
 
   const off = createRetentionRunner();
