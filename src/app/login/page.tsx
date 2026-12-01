@@ -40,16 +40,9 @@ const Login = async () => {
 	} catch {
 		enabled = false;
 	}
-	let layoutStable = false;
-	let boatDevModel = false;
-	let agentCodeSignIn = false;
-	try {
-		layoutStable = await isFeatureEnabled(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, userId ?? -1);
-		boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0);
-		if (boatDevModel) {
-			agentCodeSignIn = await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0);
-		}
-	} catch {}
+	const layoutStable = await isFeatureEnabled(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, userId ?? -1).catch(() => false);
+	const boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0).catch(() => false);
+	const agentCodeSignIn = boatDevModel ? await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0).catch(() => false) : false;
 	return (
 		<>
 			<SignupPageViewed enabled={enabled} userId={userId} />
