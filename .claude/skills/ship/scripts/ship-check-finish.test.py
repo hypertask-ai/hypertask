@@ -82,6 +82,40 @@ else:
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stderr
 
+    def test_deeper_proof_gate_label_case_preserves_exact_identity(self):
+        self.write('ht', '''#!/usr/bin/env python3
+import json, os, sys
+assert sys.argv[1:] == ['GET', '/mcp/tasks/HTPR-9785/agent-activity?limit=100']
+print(json.dumps({'activities': [{'type': 'thought', 'text': os.environ['ACTIVITY'],
+                                 'createdAt': '2026-11-29T00:00:00Z'}]}))
+''')
+        gate = self.repo / '.unlazy/s-session-/gates/extra.md'
+        gate.parent.mkdir(parents=True)
+        gate.write_text('- [ ] HTPR-9785.deeper-case-only-parsing: exact gate\n'
+                        '  CHECK: true\n  EXPECT: success\n')
+        prefix = ('Deeper: field: release engineering | raw source: ship-check | '
+                  'method: CLI fixture | outside proof: CI | breaks if: case changes | ')
+        for label in ['proof gate', 'Proof gate', 'PROOF GATE']:
+            for reference, error in [
+                ('HTPR-9785.deeper-case-only-parsing', None),
+                ('', 'must name its proof gate'),
+                ('HTPR-9785.deeper-', 'must name its proof gate'),
+                ('HTPR-9784.deeper-case-only-parsing', 'must name its proof gate'),
+                ('htpr-9785.deeper-case-only-parsing', 'must name its proof gate'),
+                ('HTPR-9785.DEEPER-case-only-parsing', 'must name its proof gate'),
+                ('HTPR-9785.deeper-CASE-only-parsing', 'must name its proof gate'),
+                ('HTPR-9785.deeper-nonexistent', 'has no gate with CHECK: and EXPECT:'),
+            ]:
+                with self.subTest(label=label, reference=reference):
+                    output = self.check('deeper', 'HTPR-9785', success=error is None,
+                                        ACTIVITY=f'{prefix}{label}: {reference}')
+                    if error is None:
+                        self.assertEqual(output, 'deeper ok\n')
+                    else:
+                        self.assertIn(error, output)
+        self.assertIn('no "proof gate:" part', self.check(
+            'deeper', 'HTPR-9785', success=False, ACTIVITY=prefix))
+
     def test_agent_deployment_requires_matching_live_proof_and_only_proven_path(self):
         ticket = 'HYCI-161'
         evidence = self.root / 'evidence' / ticket

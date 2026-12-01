@@ -155,6 +155,7 @@ test("mobile new chat blocks repeated requests and recovers after rejection", as
       },
     ],
     activeSession: "active",
+    runningSessionIds: [],
     currentSession: {
       id: "active",
       title: "Active chat",

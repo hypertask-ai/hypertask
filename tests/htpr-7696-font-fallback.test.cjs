@@ -2,31 +2,31 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const { validateGoogleFontFunctionCall } = require("next/dist/compiled/@next/font/dist/google/validate-google-font-function-call");
-const { getFallbackFontOverrideMetrics } = require("next/dist/compiled/@next/font/dist/google/get-fallback-font-override-metrics");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const localFontLoader = require("next/dist/compiled/@next/font/dist/local/loader").default;
 
 const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(path.join(root, "src/lib/fonts/ibmPlexSans.ts"), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const loaded = { exports: {} };
-new Function("require", "module", "exports", compiled)(name => {
-  assert.equal(name, "next/font/google");
-  return { IBM_Plex_Sans: options => options };
-}, loaded, loaded.exports);
-const options = loaded.exports.ibmPlexSans;
+const options = loadModule("src/lib/fonts/ibmPlexSans.ts", {
+  "next/font/local": { default: options => options },
+}).ibmPlexSans;
 
-test("Plex already has Next's size-adjust fallback enabled; swap is not a zero-shift guarantee", () => {
+test("Plex keeps Next's size-adjust fallback enabled; swap is not a zero-shift guarantee", async () => {
   assert.equal(options.variable, "--font-plex");
-  assert.equal(options.weight, "variable");
-  assert.deepEqual(options.subsets, ["latin"]);
+  assert.equal(options.src, "./files/ibm-plex-sans-latin-variable-normal.woff2");
+  assert.equal(options.weight, "100 700");
+  assert.equal(options.style, "normal");
   assert.equal(options.display, "swap");
   assert.equal(options.preload, true);
-  const validated = validateGoogleFontFunctionCall("IBM_Plex_Sans", options);
-  assert.equal(validated.adjustFontFallback, true);
-  const metrics = getFallbackFontOverrideMetrics(validated.fontFamily);
+  assert.equal(options.adjustFontFallback, undefined);
+  const { adjustFontFallback: metrics } = await localFontLoader({
+    functionName: "",
+    variableName: "ibmPlexSans",
+    data: [options],
+    emitFontFile: () => "/plex.woff2",
+    resolve: file => path.resolve(root, "src/lib/fonts", file),
+    loaderContext: { fs },
+  });
+  assert.ok(metrics);
   assert.equal(metrics.fallbackFont, "Arial");
   for (const key of ["ascentOverride", "descentOverride", "lineGapOverride", "sizeAdjust"]) {
     assert.match(metrics[key], /^\d+(?:\.\d+)?%$/);
