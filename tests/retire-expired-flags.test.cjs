@@ -110,6 +110,7 @@ for (const bad of ["source", "no-migration", "partial-sql", "sql", "OFF", "OWNER
 test("direct checks with effectful arguments or external consumers remain ineligible", async (t) => {
   const f = await fixture(t, 3, "", true), { retireExpiredFlags } = await codemod;
   f.write("src/lib/effectful.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { FLAG_0 } from "@/lib/flags/keys";\nexport async function read() { return await isFeatureEnabled(FLAG_0, recordAccess()); }\n');
+  f.write("src/lib/property.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { FLAG_0 } from "@/lib/flags/keys";\nexport async function read(context) { return await isFeatureEnabled(FLAG_0, context.userId); }\n');
   f.write("tests/external.cjs", 'const key = "htpr-101-fixture";\n');
   assert.deepEqual(await retireExpiredFlags({ ...f, now, argv: ["--dry-run"] }), { eligible: 1, selected: [f.keys[2]] });
 });

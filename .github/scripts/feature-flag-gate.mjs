@@ -2104,6 +2104,17 @@ function identifierNamed(node, name) {
   return typescript.isIdentifier(node) && node.text === name;
 }
 
+function foldedArgument(node, checker) {
+  if (typescript.isParenthesizedExpression(node) || typescript.isAsExpression(node) ||
+      typescript.isNonNullExpression(node) || typescript.isSatisfiesExpression(node)) {
+    return foldedArgument(node.expression, checker);
+  }
+  if (typescript.isStringLiteralLike(node) || typescript.isNumericLiteral(node) ||
+      typescript.isBigIntLiteral(node) || node.kind === typescript.SyntaxKind.TrueKeyword ||
+      node.kind === typescript.SyntaxKind.FalseKeyword || node.kind === typescript.SyntaxKind.NullKeyword) return true;
+  return typescript.isIdentifier(node) && checker.getSymbolAtLocation(node) !== undefined;
+}
+
 function flagCall(initializer, symbol, checker) {
   const awaited = typescript.isAwaitExpression(initializer);
   const call = awaited ? initializer.expression : initializer;
@@ -2116,21 +2127,9 @@ function flagCall(initializer, symbol, checker) {
   if (helper?.imported !== callee || key?.imported !== symbol ||
       !(FLAG_KEY_MODULES.has(key.module) || key.module.startsWith("@/lib/flags/definitions/")) ||
       helper.module !== (callee === "useFlag" ? "@/hooks/useFlag" : "@/lib/flags")) return false;
-  let effectful = false;
-  function checkArgument(node) {
-    if (typescript.isCallExpression(node) || typescript.isNewExpression(node) ||
-        typescript.isAwaitExpression(node) || typescript.isYieldExpression(node) ||
-        typescript.isSpreadElement(node) || typescript.isDeleteExpression(node) ||
-        typescript.isPostfixUnaryExpression(node) ||
-        (typescript.isPrefixUnaryExpression(node) && [typescript.SyntaxKind.PlusPlusToken, typescript.SyntaxKind.MinusMinusToken].includes(node.operator)) ||
-        (typescript.isBinaryExpression(node) && node.operatorToken.kind >= typescript.SyntaxKind.FirstAssignment &&
-          node.operatorToken.kind <= typescript.SyntaxKind.LastAssignment)) effectful = true;
-    typescript.forEachChild(node, checkArgument);
-  }
-  call.arguments.slice(1).forEach(checkArgument);
-  if (effectful) return false;
   if (!awaited && callee === "useFlag" && call.arguments.length === 1) return true;
-  return awaited && callee === "isFeatureEnabled" && call.arguments.length >= 2;
+  return awaited && callee === "isFeatureEnabled" && call.arguments.length >= 2 &&
+    call.arguments.slice(1).every((argument) => foldedArgument(argument, checker));
 }
 
 export function forceFlagOn(path, source, symbol) {

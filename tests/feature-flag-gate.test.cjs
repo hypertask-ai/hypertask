@@ -3420,6 +3420,9 @@ for (const expression of [
   "await isFeatureEnabled(GALLERY_FLAG, ++userId)",
   "await isFeatureEnabled(GALLERY_FLAG, userId = 1)",
   "await isFeatureEnabled(GALLERY_FLAG, ...userIds)",
+  "await isFeatureEnabled(GALLERY_FLAG, context.userId)",
+  "await isFeatureEnabled(GALLERY_FLAG, records[0])",
+  "await isFeatureEnabled(GALLERY_FLAG, user())",
   "useFlag(GALLERY_FLAG, recordAccess())",
 ]) {
   test(`unsupported or effectful flag checks stay ineligible: ${expression}`, async () => {
