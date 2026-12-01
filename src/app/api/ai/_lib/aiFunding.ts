@@ -47,7 +47,8 @@ export type GatewayFailureReason =
 
 export type AiFundingIncidentCause =
   | AnthropicFallbackReason
-  | GatewayFailureReason;
+  | GatewayFailureReason
+  | "token_pass_unavailable";
 
 export type BasetenCredential = {
   kind: "baseten";
@@ -660,6 +661,8 @@ function incidentTitle(cause: AiFundingIncidentCause): string {
       return "[URGENT] AI fell back to Vercel Gateway: ANTHROPIC_API_KEY is missing";
     case "anthropic_error":
       return "[URGENT] AI fell back to Vercel Gateway: direct Anthropic call failed";
+    case "token_pass_unavailable":
+      return "[URGENT] Auto fell back to paid Vercel Gateway: Token Pass unavailable";
     case "gateway_credit_exhausted":
       return "[URGENT] Vercel AI Gateway failed: credit exhausted";
     case "gateway_refusal":

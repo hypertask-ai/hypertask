@@ -16,6 +16,8 @@ import {
 import { searchComments, searchTasks, type TurbopufferCommentRow, type TurbopufferTaskRow } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { retrieveCustomInstructionFileContext } from "@/app/api/ai/_lib/customInstructions";
 import { configureAiModelUsage, inheritAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
+import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
+import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
 import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getTeamGatewayFunding, isOurGatewayKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
 import { sharedAiAllowanceErrorMessage } from "@/app/api/ai/_lib/sharedAllowance";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
@@ -893,6 +895,11 @@ export async function selectTaskWriterModel(args: {
       includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
     }
   );
+  if (autoPick && args.userId && await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, args.userId).catch(() => false)) {
+    configureAiModelUsage(selectedModel.model, {
+      autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings),
+    });
+  }
   const selected = {
     ...selectedModel,
     modelId: resolveHaikuModelId(selectedModel.modelId, haiku55Enabled),
