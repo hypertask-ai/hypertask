@@ -8,6 +8,29 @@ The consolidated catalog is permanent for authenticated MCP clients. The rollout
 
 All 74 existing resource names plus both discovery names remain callable for clients with cached definitions. Hidden aliases forward the original arguments, bearer credential and invocation identity to the same existing implementation. The existing `hypertask_time` name is already consolidated; it accepts the previous flat arguments as well as the new nested input and returns the new envelope on MCP. Other aliases preserve their original response text and add structured content for JSON results. Turning the flag off intentionally removes new names from the advertised/callable catalog; clients should refresh discovery after a flag change.
 
+## Sandboxed Code Mode
+
+`htpr-9816-mcp-code-mode` adds two tools for Owner + QA. When off, neither tool is advertised or callable. Existing tools and permission checks stay unchanged in both modes, including HTTP and legacy SSE.
+
+- `hypertask_code_search` accepts `query`, an optional resource `category` such as `tasks` or `labels`, and `limit` (default 5, maximum 10). It returns matching tool names, short descriptions and complete input schemas from the caller's visible catalog. Unavailable actions and hidden aliases are excluded.
+- `hypertask_code_execute` accepts `code`, an async JavaScript function body. Use `await hypertask.call(name, args)` and return a JSON-serializable value. Results are returned as `{ result }`. Calls use the same validation, bearer credential, board membership, team scope and permission checks as normal MCP calls. A refused call rejects the script's promise and returns an MCP tool error unless the script handles it.
+
+For example, after searching for the `tasks` spec:
+
+```js
+const found = await hypertask.call('hypertask_tasks', {
+  action: 'list',
+  input: { project_id: 15 },
+});
+return found.data.tasks.map(task => ({ id: task.id, title: task.title }));
+```
+
+Each execution gets a fresh QuickJS WebAssembly runtime, not Node's `vm`. No Node objects, environment variables, filesystem, direct network APIs, imports, `eval`, `Function` constructors or WebAssembly APIs are exposed. The only host capability is a frozen `hypertask.call` bridge. Code Mode tools cannot call themselves or each other.
+
+Limits are 16,384 script characters, 25 serialized tool calls, 5 seconds including tool waits, 16 MiB guest memory, a 256 KiB stack, and 262,144 JSON characters per call argument, tool result or script result. Timeouts also interrupt loops after `await` and pending promise jobs. No sandbox globals or objects survive between invocations.
+
+Scripts are not transactions. Completed writes remain saved after errors; an already-running operation may finish after a timeout. Queued calls are abandoned when execution stops. Check existing state before retrying a write. Each nested call has its own invocation identity so identical writes within one script are not mistaken for retries.
+
 ## Usage inventory and resource decisions
 
 There is no reachable **30-day** per-tool usage query or stored transcript source in this checkout. `src/lib/mcp-server/utils/logger.ts` emits invocation records to **stderr**. `mcpSseAnalytics.ts` measures transport usage, while CLI telemetry and AI usage records are not per-tool MCP call counts. No production database or external log credentials were used. This is a resource-based inventory, not a claim about usage frequency. Revisit the grouping after the separately owned eval harness produces transcripts.
