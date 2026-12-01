@@ -1,6 +1,5 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
-import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { createTokenPassFallbackMiddleware } from "./tokenPassFallback";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { fetchWithoutBrotli } from "@/lib/net/fetchWithoutBrotli";
 import { createHmac, randomUUID } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
@@ -131,14 +130,11 @@ function aiGatewayEnabledValue() {
 function defaultGatewayApiKey() {
   return process.env.AI_GATEWAY_API_KEY?.trim() || undefined;
 }
-
 const managedGatewayKeys = new Set<string>();
-
 export function registerManagedGatewayKey(apiKey: string) {
   const normalized = apiKey.trim();
   if (isVercelAiGatewayKey(normalized)) managedGatewayKeys.add(normalized);
 }
-
 export function gatewayFundingSourceForApiKey(
   apiKey: string,
 ): GatewayFundingSource {
@@ -147,12 +143,10 @@ export function gatewayFundingSourceForApiKey(
   if (managedGatewayKeys.has(normalized)) return "managed";
   return "customer";
 }
-
 const allowanceFundedModels = new WeakMap<object, number>();
-type RuntimeProvider = { provider?: string; modelId?: string; usageContext?: ModelUsageContext };
+export type RuntimeProvider = { provider?: string; modelId?: string; usageContext?: ModelUsageContext };
 const runtimeProviderOverrides = new WeakMap<object, RuntimeProvider>();
 const platformAnthropicFundedModels = new WeakSet<object>();
-
 const USER_VISIBLE_STREAM_CHUNK_TYPES = new Set([
   "text-delta",
   "reasoning-delta",
@@ -162,11 +156,9 @@ const USER_VISIBLE_STREAM_CHUNK_TYPES = new Set([
   "source",
   "finish",
 ]);
-
 function isFailedFinishChunk(chunk: { type?: string; finishReason?: { unified?: string } }): boolean {
   return chunk.type === "finish" && chunk.finishReason?.unified === "error";
 }
-
 async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext) {
   const inputTokens = usage?.inputTokens?.total ?? 0;
   const outputTokens = usage?.outputTokens?.total ?? 0;
@@ -280,7 +272,7 @@ function createGatewayFailureReportingMiddleware(
   };
 }
 
-async function wrapAnthropicStreamWithFallback<
+export async function wrapAnthropicStreamWithFallback<
   TResult extends { stream: ReadableStream<LanguageModelV4StreamPart> },
 >(
   startDirectStream: () => PromiseLike<TResult>,
@@ -528,93 +520,6 @@ function fundedAllowanceMiddleware(
   });
 }
 
-function createTokenPassFallbackMiddleware(
-  gatewayApiKey: string,
-  fundingSource: "managed" | "shared",
-  runtime: RuntimeProvider,
-): LanguageModelMiddleware {
-  const enabledModels = async () => {
-    const context = runtime.usageContext;
-    const userId = context?.userId;
-    if (!context?.autoTokenPassModels || !userId) return null;
-    try {
-      if (await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, userId)) return context.autoTokenPassModels;
-    } catch {}
-    return null;
-  };
-  const reportPaidFallback = () => {
-    runtime.provider = "gateway";
-    runtime.modelId = undefined;
-    const incident = {
-      cause: "token_pass_unavailable",
-      provider: "gateway",
-      fundingSource,
-      teamId: runtime.usageContext?.teamId ?? null,
-      feature: runtime.usageContext?.feature ?? null,
-    } as const;
-    console.error("[ai-funding] Auto fell back to paid Vercel Gateway", incident);
-    void reportAiFundingIncident(incident);
-  };
-  const tokenParams = (params: LanguageModelV4CallOptions) => ({
-    ...params,
-    tools: params.tools?.filter((tool) => tool.type !== "provider"),
-    providerOptions: {
-      gateway: {
-        ...(params.providerOptions?.gateway?.tags ? { tags: params.providerOptions.gateway.tags } : {}),
-        only: ["token-pass"],
-      },
-    },
-  });
-  return {
-    specificationVersion: "v4",
-    wrapGenerate: async ({ doGenerate, params }) => {
-      runtime.modelId = undefined;
-      const models = await enabledModels();
-      if (models === null || params.abortSignal?.aborted) return doGenerate();
-      for (const modelId of models) {
-        runtime.provider = "gateway";
-        runtime.modelId = modelId;
-        try {
-          const model = createFundingGatewayLanguageModel(modelId, gatewayApiKey) as LanguageModelV4;
-          const result = await model.doGenerate(tokenParams(params));
-          if (!failedFinishReason(result)) return result;
-        } catch (error) {
-          if (params.abortSignal?.aborted) throw error;
-        }
-        if (params.abortSignal?.aborted) throw params.abortSignal.reason;
-      }
-      reportPaidFallback();
-      return doGenerate();
-    },
-    wrapStream: async ({ doStream, params }) => {
-      runtime.modelId = undefined;
-      const models = await enabledModels();
-      if (models === null || params.abortSignal?.aborted) return doStream();
-      const next = async (index: number): Promise<Awaited<ReturnType<LanguageModelV4["doStream"]>>> => {
-        if (index === models.length) {
-          reportPaidFallback();
-          return doStream();
-        }
-        const modelId = models[index];
-        runtime.provider = "gateway";
-        runtime.modelId = modelId;
-        return wrapAnthropicStreamWithFallback(
-          () => {
-            const model = createFundingGatewayLanguageModel(modelId, gatewayApiKey) as LanguageModelV4;
-            return model.doStream(tokenParams(params));
-          },
-          () => next(index + 1),
-          () => {},
-          () => true,
-          () => Boolean(params.abortSignal?.aborted),
-          async () => {},
-        );
-      };
-      return next(0);
-    },
-  };
-}
-
 function gatewayLanguageModel(
   modelSlug: string,
   gatewayApiKey: string,
@@ -643,7 +548,7 @@ function gatewayLanguageModel(
     );
   }
   middlewares.push(
-    createTokenPassFallbackMiddleware(gatewayApiKey, fundingSource, runtimeProvider),
+    createTokenPassFallbackMiddleware(gatewayApiKey, fundingSource, runtimeProvider, wrapAnthropicStreamWithFallback),
     createGatewayFailureReportingMiddleware(fundingSource),
   );
   const funded = wrapLanguageModel({

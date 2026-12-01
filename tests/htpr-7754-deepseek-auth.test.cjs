@@ -188,6 +188,7 @@ function tracingHarness(options = {}) {
   const pending = [], rows = [], reports = [];
   const stubs = {
     "node:crypto": require("node:crypto"),
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/net/fetchWithoutBrotli": {},
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     "./aiUsage": { logAiUsage: async (row) => rows.push(row) },

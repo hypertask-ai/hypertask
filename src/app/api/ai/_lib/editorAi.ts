@@ -1,10 +1,8 @@
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG , HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 export { escapeHtml } from "./editorAiPrompts";
-
 export { NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts } from "./editorAiPrompts";
 import { cookies, headers } from "next/headers";
-
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { wrapLanguageModel, type FilePart, type LanguageModel, type ToolSet, type UserContent } from "ai";
 import {
@@ -36,9 +34,7 @@ import { getAiModelPreferenceIds, type TAiModelPreferenceSurface, type TAiModelP
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { excludeLoadedTaskRows } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { mergeTaskWriterContextBudget } from "@/app/api/ai/_lib/taskWriterBoardResearch";
-
 import prisma from "@/lib/prisma";
-
 async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
   if (isPlatformAnthropicCredential(apiKey)) {
     const team = typeof teamId === "string" ? teamId : "";
@@ -854,11 +850,9 @@ export async function selectTaskWriterModel(args: {
     );
     byokApiKey = await getSelectionApiKey(selection);
   }
-
   if (selection.modelOption?.modelKey === "claude-haiku-5-5" && haikuByok?.provider === "openrouter") {
     selection = { ...selection, provider: "openrouter", model: "anthropic/claude-haiku-5.5" };
   }
-
   const sonnetSelection = taskWriterSonnet && !autoPick && selection.modelOption?.modelKey === "claude-sonnet-5-5";
   const pinnedSonnet = sonnetSelection && !namedPickerOption;
   if (pinnedSonnet && selection.modelOption) {
@@ -878,7 +872,6 @@ export async function selectTaskWriterModel(args: {
       byokApiKey,
     );
   }
-
   const tags = gatewayTagsForLookup({
     teamId: teamContext.teamId ?? args.teamId,
     projectId: args.projectId,
@@ -895,14 +888,10 @@ export async function selectTaskWriterModel(args: {
       includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
     }
   );
-  if (autoPick && args.userId) {
-    try {
-      if (await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, args.userId)) {
-        configureAiModelUsage(selectedModel.model, {
-          autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings),
-        });
-      }
-    } catch {}
+  if (autoPick && args.userId && await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, args.userId).catch(() => false)) {
+    configureAiModelUsage(selectedModel.model, {
+      autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings),
+    });
   }
   const selected = {
     ...selectedModel,

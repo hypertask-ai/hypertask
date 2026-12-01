@@ -177,7 +177,7 @@ function loadTs(relativePath, stubs) {
 
 function loadProvider({ flagOn, reasoningModule }) {
   const filename = path.join(root, "src/app/api/ai/_lib/modelProvider.ts");
-  const extra = {};
+  const extra = { "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) } };
   const stubs = withStubs({
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } },
     "@/lib/flags": { isFeatureEnabled: async (key) => flagOn && key === "htpr-7854-ai-thinking-opt-in" },

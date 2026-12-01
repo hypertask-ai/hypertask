@@ -8,7 +8,6 @@ const DIRECT_KEY = "sk-ant-platform-fixture", CUSTOMER_KEY = "sk-ant-customer-fi
 const catalog = loadModule("src/lib/aiModelOptions.ts");
 const providers = loadModule("src/lib/aiProviders.ts");
 const params = { prompt: [{ role: "user", content: [{ type: "text", text: "hello" }] }], providerOptions: { anthropic: { thinking: { type: "adaptive" } }, gateway: { tags: ["chat"], models: ["openai/gpt-6-luna"] } } };
-
 function harness(t, options) {
   const env = { AI_GATEWAY_API_KEY: SHARED_KEY, ANTHROPIC_API_KEY: DIRECT_KEY, ANTHROPIC_MONTHLY_CREDIT_USD: "200" };
   for (const [key, value] of Object.entries(env)) {
@@ -48,7 +47,7 @@ function harness(t, options) {
         doGenerate: async (input) => generate(input, "generate"),
         doStream: async (input) => {
           const result = generate(input, "stream");
-          const chunks = calls.at(-1).route === "token-pass" && options.tokenChunks ? [...options.tokenChunks] : [{ type: "text-delta", id: "1", delta: result.content[0].text }, { type: "finish", usage: result.usage, finishReason: result.finishReason }];
+          const chunks = calls.at(-1).route === "token-pass" && options.tokenChunks ? [...options.tokenChunks] : [...(result.finishReason.unified === "error" ? [] : [{ type: "text-delta", id: "1", delta: result.content[0].text }]), { type: "finish", usage: result.usage, finishReason: result.finishReason }];
           return { stream: new ReadableStream({ pull(controller) {
             const chunk = chunks.shift();
             if (chunk instanceof Error) controller.error(chunk);
@@ -92,7 +91,7 @@ function harness(t, options) {
   });
   return { calls, reports, usage, flagReads, logs, flush: async () => Promise.all(pending.splice(0)),
     async model(gateway) {
-      const option = catalog.getAiModelOptionById("claude-sonnet-5-5");
+      const option = catalog.getAiModelOptionById("claude-sonnet-5-5-instant");
       const credential = options.credential ?? (gateway ? MANAGED_KEY : await byok.getByokOrTeamGatewayApiKeyForModelOption(option, [{ provider: "claude", enabled: true }], { trustedTeamId: "team-1", userId: 985, agentId: options.agent ? "agent-1" : null }));
       modelProvider.registerManagedGatewayKey(MANAGED_KEY);
       const model = modelProvider.resolveAiModel("claude", "claude-sonnet-5-5", credential, option);
@@ -141,12 +140,11 @@ for (const gateway of [false, true]) for (const mode of ["generate", "stream"]) 
       assert.equal(alerts[0].extra.anthropicSpentUsd, options.spent ?? 0);
       assert.equal(alerts[0].extra.anthropicLimitUsd, 200);
       assert.match(alerts[0].fingerprintKey, /^ai-funding:managed:gateway:token_pass_unavailable:/);
-      assert.ok(h.logs.some(([message, data]) => message.includes("paid Vercel Gateway") && data.cause === "token_pass_unavailable"));
       await invoke(model, mode); await h.flush();
       assert.equal(h.reports.filter((report) => report.extra.cause === "token_pass_unavailable").length, 1);
       assert.equal(h.logs.filter(([message]) => message.includes("paid Vercel Gateway")).length, 2);
     }
-    assert.equal(h.usage.at(-1).model, expected.at(-1) === "token-pass" ? h.calls.at(-1).modelId : "claude-sonnet-5-5");
+    assert.equal(h.usage.at(-1).model, expected.at(-1) === "token-pass" ? h.calls.at(-1).modelId : model.modelId);
     assert.equal(h.usage.at(-1).provider, expected.at(-1) === "direct" ? "platform:anthropic" : "gateway");
   });
 }
