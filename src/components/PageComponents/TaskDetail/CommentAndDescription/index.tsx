@@ -341,7 +341,7 @@ const Description = ({
         />
         <DescriptonBody draftTQ={draftsFromTQ} />
         {isUploadingDescription && <UploadingDescriptionContainer />}
-        {(cachedLayout && stableLayout) || steadyReactions ? (
+        {steadyReactions || (cachedLayout && stableLayout) ? (
           <div data-task-reactions-slot className="flow-root min-h-[38px]">
             <Suspense fallback={null}><DescriptionReactions /></Suspense>
           </div>
