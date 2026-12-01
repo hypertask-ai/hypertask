@@ -21,7 +21,7 @@ jobs:
       sha: ${{ steps.resolve.outputs.sha }}
       base: ${{ steps.resolve.outputs.base }}
       files: ${{ steps.resolve.outputs.files }}
-      author: ${{ steps.resolve.outputs.author }}
+      authors: ${{ steps.resolve.outputs.authors }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { ref: "${{ github.sha }}", fetch-depth: 1, persist-credentials: false }

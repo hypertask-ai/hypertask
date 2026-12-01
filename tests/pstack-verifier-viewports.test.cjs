@@ -54,7 +54,7 @@ test("a phone lane that never ran could not be evaluated rather than passing on 
 
 test("the judge is asked once per viewport and reports the one that broke", async () => {
   const { judgeJourneys } = await load();
-  const plan = { ...binding, authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash", viewports: ["desktop", "phone"], actions: [goto("/inbox")], expect: [{ text: "Inbox" }], journeys: [{ journey: "change:primary", actions: [goto("/inbox")], expect: [{ text: "Inbox" }] }] };
+  const plan = { ...binding, authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash", viewports: ["desktop", "phone"], actions: [goto("/inbox")], expect: [{ text: "Inbox" }], journeys: [{ journey: "change:primary", actions: [goto("/inbox")], expect: [{ text: "Inbox" }] }] };
   const runs = (desktop, phone) => [
     { journey: "change:primary", viewport: "desktop", ...okRun({ expects: [{ expect: { text: "Inbox" }, ok: desktop }] }) },
     { journey: "change:primary", viewport: "phone", ...okRun({ expects: [{ expect: { text: "Inbox" }, ok: phone }] }) },
@@ -79,7 +79,7 @@ test("a plan without journeys still fails when the phone run broke", async () =>
     { journey: "change:primary", viewport: "desktop", steps: [{ action: goto("/inbox"), ok: true }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] },
     { journey: "change:primary", viewport: "phone", steps: [{ action: goto("/inbox"), ok: false }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] },
   ] };
-  const result = decide({ model: { verdict: "PASS", notes: "" }, plan: { ...binding, actions: [goto("/inbox")], expect: [], authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash" }, evidence, binding });
+  const result = decide({ model: { verdict: "PASS", notes: "" }, plan: { ...binding, actions: [goto("/inbox")], expect: [], authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" }, evidence, binding });
   assert.equal(result.verdict, "FAIL");
   assert.match(result.notes, /a step failed at phone/);
 });
