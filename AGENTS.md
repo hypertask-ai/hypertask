@@ -1,5 +1,7 @@
 # Hypertask agent map
 
+Ship lane: protected
+
 Start with `/ship` and [.claude/skills/INDEX.md](.claude/skills/INDEX.md).
 House rules live in the shared source.
 Load each skill when its step starts.
