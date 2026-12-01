@@ -143,7 +143,7 @@ Cancel. Nothing is archived until you confirm. With the flag off, the same comma
 With `htpr-9693-dynamic-inbox-favicon` on, open any signed-in page with inbox rows.
 Read `document.querySelector('link[rel~="icon"]').dataset.inboxFaviconCount` and confirm it equals the sidebar Inbox badge.
 Comment on a sandbox ticket the QA account watches and confirm the count rises without a reload.
-Go from a board to `/inbox` and back; the attribute stays. At zero the attribute is gone and the plain icon shows.
+Go from a board to `/inbox` and back; the attribute stays. At zero it reads `0` and the plain icon shows.
 Flag off removes the attribute and puts the original `href` back.
 
 ## Gotchas

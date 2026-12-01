@@ -588,9 +588,13 @@ export default function GlobalProvider({
   useGetHyperAI(undefined, { enabled: secondaryStartupEnabled });
   useInboxRealtime(secondaryStartupEnabled ? (currentUser?.id ?? null) : null);
   const inboxFavicon = useFlag(HTPR_9693_DYNAMIC_INBOX_FAVICON_FLAG);
-  const { data: announcementsTQ } = useGetAnnouncements(currentUser?.id, undefined, {
-    enabled: secondaryStartupEnabled,
-  });
+  const { data: announcementsTQ } = useGetAnnouncements(
+    currentUser?.id,
+    undefined,
+    {
+      enabled: secondaryStartupEnabled,
+    },
+  );
 
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !mbl;
   useClickOutside(
