@@ -562,11 +562,11 @@ const AgentsRegister = (props: IProp) => {
       <div className="max-w-[1120px] mx-auto px-6 py-7">
         <h1 className="text-[22px] font-semibold">Agents</h1>
         {stableLayout ? (
-          <p className="mt-1 min-h-[20px] text-[13px] text-text-light-gray tabular-nums">
+          <p className="mt-1 min-h-[20px] text-dense text-text-light-gray tabular-nums">
             {agents && subtitle}
           </p>
         ) : (
-          agents && <p className="mt-1 text-[13px] text-text-light-gray">{subtitle}</p>
+          agents && <p className="mt-1 text-dense text-text-light-gray">{subtitle}</p>
         )}
 
         {agents && agents.length > 0 && (

@@ -36,25 +36,26 @@ const Login = async () => {
 	} catch {
 		enabled = false;
 	}
+	let layoutStable = false;
+	let boatDevModel = false;
+	let agentCodeSignIn = false;
 	try {
-		const { HTPR_9277_BOAT_DEV_MODEL_FLAG, HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } = await import("@/lib/flags");
-		const boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0);
+		const { HTPR_9277_BOAT_DEV_MODEL_FLAG, HTPR_7552_AGENT_CODE_SIGNIN_FLAG, HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+		layoutStable = await isFeatureEnabled(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, userId ?? -1);
+		boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0);
 		if (boatDevModel) {
-			const agentCodeSignIn = await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0);
-			return (
-				<>
-					<SignupPageViewed enabled={enabled} userId={userId} />
-					<UTMCookieHandler />
-					<LoginComponent boatDevModel agentCodeSignIn={agentCodeSignIn} />
-				</>
-			);
+			agentCodeSignIn = await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, userId ?? 0);
 		}
 	} catch {}
 	return (
 		<>
 			<SignupPageViewed enabled={enabled} userId={userId} />
 			<UTMCookieHandler />
-			<LoginComponent />
+			{boatDevModel ? (
+				<LoginComponent boatDevModel agentCodeSignIn={agentCodeSignIn} layoutStable={layoutStable} />
+			) : (
+				<LoginComponent layoutStable={layoutStable} />
+			)}
 		</>
 	);
 };

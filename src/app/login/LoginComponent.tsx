@@ -57,11 +57,11 @@ const plans = [
   },
 ] as const;
 
-const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn = false }: { invite?: boolean; boatDevModel?: boolean; agentCodeSignIn?: boolean }) => {
+const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn = false, layoutStable = false }: { invite?: boolean; boatDevModel?: boolean; agentCodeSignIn?: boolean; layoutStable?: boolean }) => {
   const searchParams = useSearchParams();
   const isMinimal = searchParams?.get("var") === "minimal";
   const { isAuthenticating } = useAuth();
-  const stableLayout = useFlag("htpr-9827-page-layout-stability");
+  const stableLayout = layoutStable || useFlag("htpr-9827-page-layout-stability");
 
   if (boatDevModel) {
     return (
@@ -77,7 +77,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
           </div>
         </header>
         <section aria-label="Sign in" className="flex flex-1 items-center justify-center px-6 py-12 lg:min-h-[100svh] lg:px-12">
-          <div className="flex w-full max-w-[400px] flex-col rounded-sm border border-border-light-gray-thin bg-cardBackground p-6 text-center sm:p-8">
+          <div className={cn("flex w-full max-w-[400px] flex-col rounded-sm border border-border-light-gray-thin bg-cardBackground p-6 text-center sm:p-8", stableLayout && "min-h-[531px]")}>
             {isAuthenticating ? (
               <div className="flex items-center justify-center gap-3" aria-live="polite" aria-busy="true">
                 <LoadingSpinner1 size={20} thickness={2} />

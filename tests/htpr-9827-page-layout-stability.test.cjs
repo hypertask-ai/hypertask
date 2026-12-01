@@ -78,5 +78,23 @@ test("pages header stays on one line and login box keeps its height with the fla
   assert.match(pages, /stableLayout \? " shrink-0 whitespace-nowrap" : ""/);
   const login = read("src/app/login/LoginComponent.tsx");
   assert.match(login, /stableLayout && "min-h-\[531px\]"/);
+  assert.match(login, /sm:p-8", stableLayout && "min-h-\[531px\]"/);
   assert.match(login, /stableLayout && "tabular-nums"/);
+});
+
+test("signed-out visitors get the layout flag from the server on /login", () => {
+  const page = read("src/app/login/page.tsx");
+  assert.match(page, /const \{ HTPR_9277_BOAT_DEV_MODEL_FLAG, [^}]*HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, isFeatureEnabled \} = await import\("@\/lib\/flags"\)/);
+  assert.match(page, /layoutStable = await isFeatureEnabled\(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG, userId \?\? -1\)/);
+  assert.match(page, /<LoginComponent boatDevModel agentCodeSignIn=\{agentCodeSignIn\} layoutStable=\{layoutStable\} \/>/);
+  assert.match(page, /<LoginComponent layoutStable=\{layoutStable\} \/>/);
+  const login = read("src/app/login/LoginComponent.tsx");
+  assert.match(login, /layoutStable = false/);
+  assert.match(login, /const stableLayout = layoutStable \|\| useFlag\("htpr-9827-page-layout-stability"\)/);
+});
+
+test("agents subtitle uses the 13px scale token, not an arbitrary size", () => {
+  const source = read("src/app/agents/AgentsRegister.tsx");
+  assert.match(source, /mt-1 min-h-\[20px\] text-dense text-text-light-gray tabular-nums/);
+  assert.match(source, /mt-1 text-dense text-text-light-gray">\{subtitle\}/);
 });
