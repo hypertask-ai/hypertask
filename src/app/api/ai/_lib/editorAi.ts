@@ -895,10 +895,14 @@ export async function selectTaskWriterModel(args: {
       includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
     }
   );
-  if (autoPick && args.userId && await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, args.userId).catch(() => false)) {
-    configureAiModelUsage(selectedModel.model, {
-      autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings),
-    });
+  if (autoPick && args.userId) {
+    try {
+      if (await isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, args.userId)) {
+        configureAiModelUsage(selectedModel.model, {
+          autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings),
+        });
+      }
+    } catch {}
   }
   const selected = {
     ...selectedModel,

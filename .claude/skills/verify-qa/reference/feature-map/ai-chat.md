@@ -232,6 +232,19 @@ With `htpr-7854-ai-thinking-opt-in` on, there is no new switch. Each AI feature 
 
 With `htpr-7861-chat-prompt-lean` on, send any chat message. The system prompt uses the lean agent instructions and names the tools this turn can call, instead of the longer repeated block. Confirmation, task scope, label safety and writing rules stay. The tool validators still decide what a tool may do. Nothing in the composer changes.
 
+### Auto funding order
+
+With `htpr-9732-token-pass-order` on, Hypertask-funded Auto in chat and
+Task Writer tries direct Anthropic credit, team-enabled Token Pass models,
+then paid Vercel Gateway. `src/app/api/ai/_lib/modelProvider.ts` owns that
+fallback, including pre-output stream failures. Paid fallback logs every
+attempt and raises a deduplicated urgent funding alert. Customer and agent
+keys bypass this order; Off preserves direct-to-paid behavior. Hosted cases
+in `tests/htpr-9732-token-pass-order.test.cjs` cover both call modes, key
+isolation, failed finishes, partial output, attribution and flag-read failure.
+Use the approved usage surface for live route evidence; do not incur paid
+calls solely for this check.
+
 ### Auto model
 
 With `htpr-7915-auto-model` on, open the model picker. Auto is the default, described as picking the right model for each job. A chat turn, and the other AI features that share this preference, route inside the models that team has already enabled. Off keeps the previous default pick.
