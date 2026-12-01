@@ -6,6 +6,7 @@
 - `phone-chat-delete` With `htpr-7575-phone-chat-delete` on, each personal chat row in the phone history list has a trash button labeled Delete chat. It asks "Delete this chat?" before it deletes. Agent rows do not get the button. Off, the button is hidden.
 - `phone-new-task-layout` With `htpr-8029-phone-new-task-layout` on, the phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged. Off keeps the full-screen sheet.
 - `phone-fab-dock-fallback` With `htpr-9829-board-mobile-layout-stability` on, Create task and Ask AI on board, calendar and other primary-dock routes start above the bottom tab bar (`src/components/Global/MobileFloatingActionButton.tsx`). They use at least the 65px tab bar height from `src/components/Global/mobileDockHeight.ts`, even when a dockless route left the dock height at 0px. Off keeps the 0px fallback.
+- `phone-profile-switcher` Phone only (390x844); desktop uses the sidebar account menu. With `htpr-9697-profile-account-switcher` on, the profile picture at the right of the phone top bar (`MobileTopBarActions`, after Commands) is a button labeled Switch account. Tapping it opens the Switch account dialog with every signed-in account and Add account. Settings stays under Commands and the side menu avatar. Off, the same button is labeled Settings and opens Settings > General.
 - `phone-chat-fullscreen` With `htpr-8032-phone-chat-fullscreen` on, phone AI chat opens as a full-screen dialog, and the board picker is one small chip in the header. Desktop stays the sidebar. Off restores the sheet and the large board picker.
 
 ## How to get to it (user POV)
@@ -93,6 +94,21 @@ inset, so the bar sits above the keyboard. `data-phone-new-task-short="on"`
 also appears whenever the keyboard is open, at any height. At desktop width, or
 with a desktop user agent, the sheet attributes are absent. Flag off, those
 attributes are absent and the sheet is full screen.
+
+### Profile picture on the phone
+
+Code: `src/components/Global/MobileTopBarActions.tsx`. This is a phone-only
+control: the phone top bar is `md:hidden`, so check it at 390x844 with a phone
+user agent. Desktop shows no top bar avatar; there the account switcher opens
+from the email button in the left sidebar account menu. Plan the phone viewport
+with the steps below and the desktop viewport with the sidebar account menu,
+never the top bar.
+
+At 390x844 with `htpr-9697-profile-account-switcher` on, open `/inbox` or
+`/project?id=1`. The last top bar button, after Commands, is the profile avatar
+with `aria-label="Switch account"`. Tap it. The Switch account dialog opens with
+every signed-in account and Add account, and Settings does not open. Flag off,
+the same button has `aria-label="Settings"` and opens Settings > General.
 
 ### Full-screen phone chat
 
