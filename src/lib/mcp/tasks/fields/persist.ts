@@ -10,7 +10,7 @@ import { toErrorMessage } from "@/lib/api/errorMessage";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import { PullRequestLinkError } from "@/lib/pullRequests/taskPullRequests";
 import { UpdateTaskPersistenceError, type TaskUpdateFieldContext, type TaskUpdateTarget, type TaskUpdateResult, type UpdateTaskResponse } from './types';
-import { updateTaskSection } from './section';
+import { updateTaskSection, validateTaskSection } from './section';
 import { updateTaskStatus } from './status';
 import { updateTaskText } from './text';
 import { updateTaskDueDate } from './dueDate';
@@ -46,6 +46,7 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 )
             }
 
+            if (context.removeAgentRefs?.length) await validateTaskSection(context, task);
             await removeTaskAgents(context, task);
             await updateTaskSection(context, task);
             await updateTaskStatus(context, task);

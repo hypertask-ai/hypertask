@@ -17,6 +17,7 @@ const prisma = {
     update: async () => { state.writes.push('task') },
   },
   user: { findUnique: async () => user },
+  section: { findUnique: async () => state.sectionInfo ?? null, findMany: async () => [] },
   agent: { findUnique: async () => ({ id: 'lead', userId: 6, displayName: 'Lead' }), findFirst: async () => ({ id: 'lead', displayName: 'Lead' }) },
   assignees: {
     findMany: async ({ where }) => state.assignees.filter((row) => where.agentId === null
@@ -99,6 +100,15 @@ test('ambiguous removals accompanying title, status and assignee updates write n
   assert.match(after.body.error, /Pass the agent id/)
   assert.deepEqual(state.writes, [])
   assert.deepEqual(remaining(), ['design', 'a', 'b'])
+})
+test('missing and cross-board sections refuse without removing agents or changing other fields', async () => {
+  for (const sectionInfo of [null, { projectId: 16, section_title: 'Other board' }]) {
+    const after = await execute({ task_id: 101, sectionId: 999, title: 'After', remove_agents: ['design'] }, { sectionInfo })
+    assert.equal(after.status, 400)
+    assert.equal(after.body.field, 'sectionId')
+    assert.deepEqual(remaining(), ['design', 'lead', null])
+    assert.deepEqual(state.writes, [])
+  }
 })
 test('failure on the second removal rolls back the whole batch before other fields change', async () => {
   const after = await execute({ task_id: 101, title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' })

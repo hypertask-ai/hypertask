@@ -23,7 +23,23 @@ function columnLine(context: TaskUpdateFieldContext, projectId: number): Promise
     return line;
 }
 
+export async function validateTaskSection(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
+    const { requestBody, sectionInfo } = context;
+    if (requestBody.sectionId && sectionInfo && sectionInfo.projectId !== task.projectId) {
+        throw new RefusalError({
+            status: 400, reason: 'invalid_field', field: 'sectionId',
+            message: `sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board.${await columnLine(context, task.projectId)}`,
+        })
+    } else if (requestBody.sectionId && !sectionInfo) {
+        throw new RefusalError({
+            status: 400, reason: 'invalid_field', field: 'sectionId',
+            message: `sectionId does not match a column. Pass a column id from the task's own board.${await columnLine(context, task.projectId)}`,
+        })
+    }
+}
+
 export async function updateTaskSection(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
+    await validateTaskSection(context, task);
     const { requestBody, sectionInfo, baseUrl, ctx, authCookieHeader } = context;
     const fetchOpts = {
         headers: {
@@ -71,15 +87,5 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
             throw error
         }
         await moveResponse.json().catch(() => null)
-    } else if (requestBody.sectionId && sectionInfo && sectionInfo.projectId !== task.projectId) {
-        throw new RefusalError({
-            status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId must be a column on the task's own board. Use hypertask_move_task_between_boards to move a task to another board.${await columnLine(context, task.projectId)}`,
-        })
-    } else if (requestBody.sectionId && !sectionInfo) {
-        throw new RefusalError({
-            status: 400, reason: 'invalid_field', field: 'sectionId',
-            message: `sectionId does not match a column. Pass a column id from the task's own board.${await columnLine(context, task.projectId)}`,
-        })
     }
 }
