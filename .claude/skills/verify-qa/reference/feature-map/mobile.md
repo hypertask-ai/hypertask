@@ -95,6 +95,15 @@ also appears whenever the keyboard is open, at any height. At desktop width, or
 with a desktop user agent, the sheet attributes are absent. Flag off, those
 attributes are absent and the sheet is full screen.
 
+### Profile picture on the phone
+
+Code: `src/components/Global/MobileTopBarActions.tsx`. At 390x844 with
+`htpr-9697-profile-account-switcher` on, open any board. The last top bar
+button, after Commands, has `aria-label="Switch account"`. Tap it. The Switch
+account dialog opens with every signed-in account and Add account, and
+Settings does not open. Flag off, the same button has `aria-label="Settings"`
+and opens Settings > General.
+
 ### Full-screen phone chat
 
 At 390x844 with an iPhone user agent, `htpr-8032-phone-chat-fullscreen` on, open AI chat
