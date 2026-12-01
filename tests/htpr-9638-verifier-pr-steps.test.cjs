@@ -31,6 +31,7 @@ Author-Model: codex
 
 const request = {
   ...binding,
+  authors: ["codex"],
   baseSha: "b".repeat(40),
   title: "HTPR-9612 [IMPROVE] Named MCP refusals keep their detail",
   body: BODY,

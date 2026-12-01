@@ -8,6 +8,7 @@ const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
 const CASES = JSON.parse(readFileSync(join(__dirname, "fixtures", "pstack-verifier", "plan-grounding-cases.json"), "utf8"));
 const request = (files, title = "HTPR-9670 [IMPROVE] Phone chat composer keeps its mic") => ({
   ...binding,
+  authors: ["codex"],
   baseSha: "b".repeat(40),
   title,
   body: "",
@@ -60,7 +61,7 @@ test("a plan that still names text the source lacks is not sure, not a failure",
   const { planFromRequest, decide } = await load();
   const bad = CASES["pr-3349-error-wording"];
   const answer = { actions: bad.journeys[0].actions, expect: bad.journeys[0].expect, reason: "the preference route" };
-  const plan = await planFromRequest({ ...request(["src/lib/ai/model-preference.ts"], "HTPR-9019 [IMPROVE] Model preference names its model"), author: "grok" }, {
+  const plan = await planFromRequest({ ...request(["src/lib/ai/model-preference.ts"], "HTPR-9019 [IMPROVE] Model preference names its model"), authors: ["grok"] }, {
     binding,
     altModel: "deepseek/deepseek-v4.1-flash",
     pages: [],
