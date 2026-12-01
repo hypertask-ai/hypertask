@@ -166,19 +166,18 @@ test("the flag is an improvement that starts with owner and QA", () => {
   assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
 });
 
-async function mountInboxFavicon({ flagOn, count, render }) {
+async function mountInboxFavicon({ accountId = 7, enabled = true, count, render }) {
   const { document, icon } = page();
   const previous = ["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
   global.window = document.defaultView;
   global.document = document;
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const queries = [];
-  const { useInboxFavicon } = loadModule("src/hooks/Inbox/useInboxFavicon.ts", {
+  const { default: InboxFavicon } = loadModule("src/components/InboxFavicon/InboxFavicon.ts", {
     "next/navigation": { usePathname: () => "/inbox" },
-    "@/hooks/useFlag": { useFlag: () => flagOn },
     "@/hooks/Inbox/useGetNotifications": {
-      useGetNotificationCount: (accountId, options) => {
-        queries.push({ accountId, ...options });
+      useGetNotificationCount: (id, options) => {
+        queries.push({ accountId: id, ...options });
         return { data: { all: count } };
       },
     },
@@ -190,11 +189,7 @@ async function mountInboxFavicon({ flagOn, count, render }) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  const Probe = () => {
-    useInboxFavicon(7, true);
-    return null;
-  };
-  await React.act(async () => root.render(React.createElement(Probe)));
+  await React.act(async () => root.render(React.createElement(InboxFavicon, { accountId, enabled })));
   const unmount = async () => {
     await React.act(async () => root.unmount());
     for (const [name, descriptor] of previous) {
@@ -205,9 +200,9 @@ async function mountInboxFavicon({ flagOn, count, render }) {
   return { icon, queries, unmount };
 }
 
-test("leaving the app shell restores the exact default icon", async () => {
+test("leaving the app shell or turning the flag off restores the exact default icon", async () => {
   const { render } = renderer();
-  const { icon, queries, unmount } = await mountInboxFavicon({ flagOn: true, count: 12, render });
+  const { icon, queries, unmount } = await mountInboxFavicon({ count: 12, render });
   await flush();
   assert.deepEqual(queries.at(-1), { accountId: 7, enabled: true });
   assert.equal(icon.getAttribute("href"), `data:image/png;base64,${Buffer.from("12").toString("base64")}`);
@@ -217,20 +212,18 @@ test("leaving the app shell restores the exact default icon", async () => {
 
 test("a badge that finishes rendering after the app shell is gone never comes back", async () => {
   const { pending, render } = deferredRenderer();
-  const { icon, unmount } = await mountInboxFavicon({ flagOn: true, count: 5, render });
+  const { icon, unmount } = await mountInboxFavicon({ count: 5, render });
   await unmount();
   pending[0].resolve("data:image/png;base64,stale");
   await flush();
   assert.equal(icon.outerHTML, page().icon.outerHTML);
 });
 
-test("flag off never loads the inbox count and leaves the icon alone", async () => {
-  const { labels, render } = renderer();
-  const { icon, queries, unmount } = await mountInboxFavicon({ flagOn: false, count: 12, render });
-  await flush();
-  assert.deepEqual(labels, []);
-  assert.equal(queries.at(-1).enabled, false);
-  assert.equal(icon.outerHTML, page().icon.outerHTML);
-  await unmount();
-  assert.equal(icon.outerHTML, page().icon.outerHTML);
+test("guests and a not yet started app never load the inbox count", async () => {
+  for (const props of [{ accountId: 0, enabled: true }, { accountId: 7, enabled: false }]) {
+    const { render } = renderer();
+    const { queries, unmount } = await mountInboxFavicon({ ...props, count: 0, render });
+    assert.equal(queries.at(-1).enabled, false);
+    await unmount();
+  }
 });
