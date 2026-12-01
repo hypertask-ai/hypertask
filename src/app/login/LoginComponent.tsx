@@ -2,6 +2,7 @@
 
 import LoadingSpinner1 from "@/components/LoadingSpinners/LoadingSpinner1";
 import { useAuth } from "@/hooks/General/useAuth";
+import { useFlag } from "@/hooks/useFlag";
 import { ibmPlexMono } from "@/lib/fonts/ibmPlexMono";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import Image from "next/image";
@@ -60,6 +61,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
   const searchParams = useSearchParams();
   const isMinimal = searchParams?.get("var") === "minimal";
   const { isAuthenticating } = useAuth();
+  const stableLayout = useFlag("htpr-9827-page-layout-stability");
 
   if (boatDevModel) {
     return (
@@ -129,7 +131,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
           </div>
 
           <div className="flex flex-1 items-center justify-center">
-            <div className="login-modal flex w-full max-w-[400px] flex-col text-center">
+            <div className={cn("login-modal flex w-full max-w-[400px] flex-col text-center", stableLayout && "min-h-[531px]")}>
               {isAuthenticating ? (
                 <div
                   className="flex items-center justify-center gap-3 text-white"
@@ -220,6 +222,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
                   className={cn(
                     newsreader.className,
                     "text-[42px] font-medium leading-none tracking-[-0.02em]",
+                    stableLayout && "tabular-nums",
                   )}
                 >
                   {plan.price}

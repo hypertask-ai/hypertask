@@ -17,6 +17,7 @@ import AgentWebhookPanel from "@/components/Modals/Agent/AgentWebhookPanel";
 import AgentSelect, { AgentOption } from "./AgentSelect";
 import McpClientEvalPanel from "./McpClientEvalPanel";
 import WorkingSpinner from "./WorkingSpinner";
+import { useFlag } from "@/hooks/useFlag";
 import AgentAvatar from "@/components/Agents/AgentAvatar";
 import {
   agentFiltersToQuery,
@@ -392,6 +393,7 @@ const AgentsRegister = (props: IProp) => {
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const router = useRouter();
   const searchParams = useSearchParams();
+  const stableLayout = useFlag("htpr-9827-page-layout-stability");
 
   const [agents, setAgents] = useState<TAgent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -548,19 +550,23 @@ const AgentsRegister = (props: IProp) => {
     [agents, clockTick],
   );
   const filtered = hasAgentContentFilters(filters);
+  const subtitle =
+    filters.active === "archived"
+      ? `${shown} archived agent${shown === 1 ? "" : "s"}`
+      : filtered
+        ? `${shown} of ${total} agent${total === 1 ? "" : "s"}`
+        : `${total} agent${total === 1 ? "" : "s"} · ${runningCount} running`;
 
   const content = (
     <div className="min-h-screen bg-pageBackground text-white-black text-[14px]">
       <div className="max-w-[1120px] mx-auto px-6 py-7">
         <h1 className="text-[22px] font-semibold">Agents</h1>
-        {agents && (
-          <p className="mt-1 text-[13px] text-text-light-gray">
-            {filters.active === "archived"
-              ? `${shown} archived agent${shown === 1 ? "" : "s"}`
-              : filtered
-                ? `${shown} of ${total} agent${total === 1 ? "" : "s"}`
-                : `${total} agent${total === 1 ? "" : "s"} · ${runningCount} running`}
+        {stableLayout ? (
+          <p className="mt-1 min-h-[20px] text-[13px] text-text-light-gray tabular-nums">
+            {agents && subtitle}
           </p>
+        ) : (
+          agents && <p className="mt-1 text-[13px] text-text-light-gray">{subtitle}</p>
         )}
 
         {agents && agents.length > 0 && (
@@ -574,7 +580,19 @@ const AgentsRegister = (props: IProp) => {
 
         {error && <p className="mt-6 text-[13px] text-red-500">{error}</p>}
 
-        {!error && !agents && (
+        {stableLayout && !error && !agents && (
+          <div role="status">
+            <span className="sr-only">Loading agents…</span>
+            <div className="mt-4 h-7 w-56 max-w-full rounded-[4px] bg-cardBackground" />
+            <div className="mt-6 grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
+              {[0, 1, 2].map((slot) => (
+                <div key={slot} className="h-[132px] rounded-[4px] bg-cardBackground" />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!stableLayout && !error && !agents && (
           <p className="mt-6 text-[13px] text-text-light-gray">
             Loading agents…
           </p>
@@ -609,7 +627,7 @@ const AgentsRegister = (props: IProp) => {
                     ) : (
                       "No board"
                     )}
-                    <span className="ml-2 text-text-light-gray">
+                    <span className={cn("ml-2 text-text-light-gray", stableLayout && "tabular-nums")}>
                       {cluster.agents.length}
                     </span>
                   </h2>
@@ -629,7 +647,15 @@ const AgentsRegister = (props: IProp) => {
           </div>
         )}
 
-        <McpClientEvalPanel currentUser={currentUser} />
+        {stableLayout ? (
+          (agents !== null || Boolean(error)) && (
+            <div className="tabular-nums">
+              <McpClientEvalPanel currentUser={currentUser} />
+            </div>
+          )
+        ) : (
+          <McpClientEvalPanel currentUser={currentUser} />
+        )}
       </div>
     </div>
   );
