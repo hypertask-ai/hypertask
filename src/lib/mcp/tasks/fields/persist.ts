@@ -45,8 +45,14 @@ export async function persistTaskUpdates(context: TaskUpdateFieldContext, tasks:
                 )
             }
 
+            if (context.removeAgentRefs) {
+                const { resolveRemovalAgentIds, removeTaskAgents } = await import('./removeAgents');
+                const agentIds = await resolveRemovalAgentIds(context, task);
+                await updateTaskStatus(context, task);
+                await removeTaskAgents(context, task, agentIds);
+            }
             await updateTaskSection(context, task);
-            await updateTaskStatus(context, task);
+            if (!context.removeAgentRefs) await updateTaskStatus(context, task);
             const dueDateValue = hasDueDate
                 ? (requestBody.due_date === null ? null : new Date(requestBody.due_date!.trim()))
                 : undefined

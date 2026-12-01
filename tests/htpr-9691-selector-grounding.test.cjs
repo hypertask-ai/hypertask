@@ -9,6 +9,7 @@ const CASES = JSON.parse(readFileSync(join(__dirname, "fixtures", "pstack-verifi
 const request = (files, title = "HTPR-9670 [IMPROVE] Phone chat composer keeps its mic") => ({
   ...binding,
   baseSha: "b".repeat(40),
+  authors: ["codex", "deepseek"],
   title,
   body: "",
   diff: "",
@@ -16,6 +17,22 @@ const request = (files, title = "HTPR-9670 [IMPROVE] Phone chat composer keeps i
   filesTruncated: false,
   boardPath: "/project?id={id}",
   taskPath: "/detail/project-{id}/1",
+});
+
+test("invalid author metadata stops the planner before asking for a plan", async () => {
+  const { planFromRequest, driveNeeded, askNeeded } = await load();
+  for (const authors of [undefined, [], ["unknown"], ["deepseek", "codex"], ["codex", "codex"]]) {
+    let calls = 0;
+    const plan = await planFromRequest({ ...request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), authors }, {
+      binding,
+      altModel: "zai/glm-5.3-flash",
+      ask() { calls++; throw new Error("invalid authors must not reach the planner"); },
+    });
+    assert.equal(calls, 0);
+    assert.equal(plan.unevaluated, "author model unknown");
+    assert.equal(driveNeeded(plan), false);
+    assert.equal(askNeeded(plan), false);
+  }
 });
 
 test("an icon-only control is clicked by its accessible name or data-testid, never by text it does not show", async () => {
@@ -32,6 +49,7 @@ test("the planner is given the real selectors of the changed components", async 
   const prompts = [];
   const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
     binding,
+    altModel: "zai/glm-5.3-flash",
     pages: [],
     ground,
     ask(prompt) {
@@ -39,6 +57,8 @@ test("the planner is given the real selectors of the changed components", async 
       return { actions: [{ op: "goto", path: "/chat" }, { op: "click", text: "Start dictation" }], expect: [{ path: "/chat" }], reason: "the mic on the phone composer" };
     },
   });
+  assert.deepEqual(plan.authorFamilies, ["codex", "deepseek"]);
+  assert.equal(plan.verifierModel, "zai/glm-5.3-flash");
   assert.match(prompts[0], /DATA: REAL CONTROLS IN THE HEAD SOURCE/);
   assert.match(prompts[0], /data-testid: chat-mic, chat-mic-agent, chat-mic-user/);
   assert.match(prompts[0], /accessible names \(aria-label/);
@@ -58,6 +78,7 @@ test("a plan that clicks text the component does not show gets one re-plan that 
   const prompts = [];
   const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
     binding,
+    altModel: "zai/glm-5.3-flash",
     pages: [],
     ground: item,
     ask(prompt) { prompts.push(prompt); return answers[Math.min(prompts.length - 1, answers.length - 1)]; },
@@ -92,6 +113,7 @@ test("a placeholder-only control triggers a re-plan instead of reaching the driv
   const prompts = [];
   const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
     binding,
+    altModel: "zai/glm-5.3-flash",
     pages: [],
     ground: { corpus: '<input placeholder="Search projects" aria-label="Project search" />', routes: [] },
     ask(prompt) {
@@ -168,6 +190,7 @@ test("an accessible-only expectation triggers a re-plan using displayed text", a
   const prompts = [];
   const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
     binding,
+    altModel: "zai/glm-5.3-flash",
     pages: [],
     ground: { corpus: '<button aria-label="Start dictation" data-testid="chat-mic" /><span>Listening</span>', routes: [] },
     ask(prompt) {
