@@ -103,8 +103,8 @@ export const TaskListRow = (props: IProps) => {
           <span
             className={cn(
               "ml-2 shrink-0 text-[13px] text-text-light-gray",
-              isOverdue && "text-[#F88F9C]",
-              tabularTime && "tabular-nums"
+              tabularTime && "tabular-nums",
+              isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
           >
@@ -156,8 +156,8 @@ export const TaskListRow = (props: IProps) => {
             className={cn(
               inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
               "flex @md:hidden min-w-fit",
-              isOverdue && "text-[#F88F9C]",
-              tabularTime && "tabular-nums"
+              tabularTime && "tabular-nums",
+              isOverdue && "text-[#F88F9C]"
             )}
             suppressHydrationWarning
             style={{
@@ -235,8 +235,8 @@ export const TaskListRow = (props: IProps) => {
           className={cn(
             inboxConfig.bulkSelectionStyling.timestamp(isBulkSelected),
             "hidden @md:block @md:min-w-[57px]",
-            isOverdue && "text-[#F88F9C]",
-            tabularTime && "tabular-nums"
+            tabularTime && "tabular-nums",
+            isOverdue && "text-[#F88F9C]"
           )}
           suppressHydrationWarning
           style={{
@@ -268,6 +268,7 @@ export const SplitTitle = ({
   onClick: any;
 }) => {
   const overdueCount = tab.overdueCount ?? 0;
+  const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   return (
     <div
       key={tab.project?.toString()}
@@ -293,13 +294,13 @@ export const SplitTitle = ({
         <span className="footer_tags">{tab.project}</span>
 
         {tab.length > 0 && (
-          <p className="font-normal footer_tags text-micro ">{tab.length}</p>
+          <p className={cn("font-normal footer_tags text-micro", tabularCount && "tabular-nums")}>{tab.length}</p>
         )}
         {overdueCount > 0 ? (
           <span
             data-htpr-6459-my-tasks-overdue-badges=""
             aria-label={`${overdueCount} overdue`}
-            className="font-semibold footer_tags text-micro text-destructive"
+            className={cn("font-semibold footer_tags text-micro text-destructive", tabularCount && "tabular-nums")}
           >
             {overdueCount}
             <Tooltip text={`${overdueCount} overdue`} left={0} bottom={-34} keyCombination={[]} portal />

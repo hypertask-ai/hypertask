@@ -97,6 +97,8 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
   const SplitTitle = load("src/components/notifications/inboxSplit/SplitTitle.tsx", {
     "@/hooks/Inbox/useInboxZeroStyling": { useInboxZeroStyling: () => ({ classes: {} }) },
     "lucide-react": { Circle: noop },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   });
   for (const contentGap of [false, true]) {
     const empty = new JSDOM(renderToString(React.createElement(SplitTitles, { contentGap }))).window.document;

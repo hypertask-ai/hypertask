@@ -17,7 +17,7 @@ interface IProps {
 
 const AttachmentView = (props: IProps) => {
   const compact = Boolean(props.compact);
-  const thumbSize = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG) ? 52 : undefined;
+  const steadyThumb = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const [unrenderable, setUnrenderable] = useState<Set<string>>(new Set());
   const markUnrenderable = (source: string) =>
     setUnrenderable((previous) =>
@@ -84,8 +84,8 @@ const AttachmentView = (props: IProps) => {
                         <img
                           className="h-full w-full rounded-md object-contain"
                           src={displaySrc}
-                          width={thumbSize}
-                          height={thumbSize}
+                          width={steadyThumb ? 52 : undefined}
+                          height={steadyThumb ? 52 : undefined}
                           alt={attachment.fileName}
                           onError={() => markUnrenderable(attachment.fileSource)}
                         />

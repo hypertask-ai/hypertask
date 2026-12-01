@@ -219,7 +219,7 @@ const Archived = ({
                                         className={``}>
                                         {tab.curr}
                                     </p>
-                                    <p data-archive-tab-count className={`font-normal text-micro${steadyTabCount ? " min-w-[4ch] tabular-nums" : ""}`}>
+                                    <p className={`font-normal text-micro${steadyTabCount ? " min-w-[4ch] tabular-nums" : ""}`}>
                                         {tab.curr==="Tasks Archive"
                                             ? tasksMeta?.total ?? tasksFromQuery.length
                                             : inboxMeta?.total ?? inboxFromQuery.length}

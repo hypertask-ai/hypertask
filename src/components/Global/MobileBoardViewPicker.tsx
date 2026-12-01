@@ -121,7 +121,7 @@ export const MobileBoardViewPicker = ({
         className="flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 text-left text-dense font-semibold text-white-black"
       >
         <span className="min-w-0 truncate">{activeItem.label}</span>
-        <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "tabular-nums")}>
+        <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "min-w-[2ch] text-right tabular-nums")}>
           {activeItem.count}
         </span>
         <ChevronDown
@@ -165,7 +165,7 @@ export const MobileBoardViewPicker = ({
                       )}
                     >
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                      <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "tabular-nums")}>
+                      <span className={cn("shrink-0 text-meta font-normal text-text-light-gray", tabularCount && "min-w-[2ch] text-right tabular-nums")}>
                         {item.count}
                       </span>
                     </button>
