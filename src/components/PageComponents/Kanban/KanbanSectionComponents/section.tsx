@@ -548,7 +548,7 @@ export const Section = ({
                   >
                     {(provided, snapshot) =>
                       renderMode === "skeleton" ? (
-                        <TaskSkeleton provided={provided} minHeight={stableCardHeight ? estimatedTaskCardHeight(task) : undefined} />
+                        <TaskSkeleton provided={provided} minHeight={stableCardHeight ? estimatedTaskCardHeight(task, currentSetting) : undefined} />
                       ) : renderMode === "placeholder" ? (
                         <ProgressiveTaskPlaceholder
                           task={task}
@@ -675,7 +675,7 @@ const TitleAndTasks = ({
           {title}
         </p>
         <p
-          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"}`}
+          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"} ${stableCardHeight ? "tabular-nums" : ""}`}
           title={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
           aria-label={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
         >

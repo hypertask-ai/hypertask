@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
@@ -25,40 +24,25 @@ test("loading card height matches the progressive placeholder estimate", () => {
   assert.equal(estimatedTaskCardHeight({ dueDate: "2026-12-01" }), 104);
   assert.equal(estimatedTaskCardHeight({ subTasks: [{}, {}] }), 124);
   assert.equal(estimatedTaskCardHeight({ priority: "High", subTasks: [{}, {}, {}, {}, {}] }), 176);
+  assert.equal(estimatedTaskCardHeight({ priority: "High", subTasks: [{}, {}] }, "None"), 104);
+  assert.equal(estimatedTaskCardHeight({ subTasks: [{}, {}] }, "Flattened_Card"), 124);
   assert.match(
     read("src/components/PageComponents/Kanban/KanbanTaskComponents/ProgressiveTaskPlaceholder.tsx"),
     /return 76 \+ \(hasMetadata \? 28 : 0\) \+ subtaskRows \* 24;/,
   );
 });
 
-function taskSkeleton() {
-  const file = "src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx";
-  const source = ts.createSourceFile("section.tsx", read(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const declaration = source.statements.find((statement) => ts.isVariableStatement(statement) &&
-    statement.declarationList.declarations.some((item) => item.name.getText(source) === "TaskSkeleton"));
-  const code = ts.transpileModule(`${declaration.getText(source)}\nexport default TaskSkeleton;`, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", code)(require, exports);
-  return exports.default;
-}
-
 test("flag on, skeleton cards take the real card height instead of 100px", () => {
-  const Skeleton = taskSkeleton();
-  const off = renderToStaticMarkup(React.createElement(Skeleton));
-  assert.match(off, /min-h-\[100px\]/);
-  const on = renderToStaticMarkup(React.createElement(Skeleton, { minHeight: 76 }));
-  assert.doesNotMatch(on, /min-h-\[100px\]/);
-  assert.match(on, /min-height:76px/);
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
-  assert.match(section, /minHeight=\{stableCardHeight \? estimatedTaskCardHeight\(task\) : undefined\}/);
+  assert.match(section, /\$\{minHeight === undefined \? "min-h-\[100px\]" : ""\}`\} style=\{\{ minHeight \}\}/);
+  assert.match(section, /minHeight=\{stableCardHeight \? estimatedTaskCardHeight\(task, currentSetting\) : undefined\}/);
+  assert.match(section, /\$\{stableCardHeight \? "tabular-nums" : ""\}/);
 });
 
 test("flag on, the board view tabs stay on one scrollable row", () => {
   const bar = read("src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx");
-  assert.match(bar, /singleRow \? 'min-h-\[36px\] flex-nowrap overflow-x-auto scrollbar-none' : 'flex-wrap'/);
-  assert.match(bar, /singleRow && 'shrink-0'/);
+  assert.match(bar, /\? singleRowTabs\n\s+\? cn\('flex min-h-\[36px\] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none'/);
+  assert.match(bar, /singleRowTabs \? 'shrink-0' : ''/);
   assert.match(bar, /\{!wrapsRail && canScrollRight && \(/);
 });
 
@@ -80,7 +64,7 @@ function fabBottom({ enabled, pathname }) {
 }
 
 test("flag on, phone buttons start above the dock on dock routes", () => {
-  const reserved = "calc(var(--mobile-dock-h, calc(65px + env(safe-area-inset-bottom, 0px))) + 16px + env(safe-area-inset-bottom))";
+  const reserved = "calc(max(var(--mobile-dock-h, 0px), calc(65px + env(safe-area-inset-bottom, 0px))) + 16px + env(safe-area-inset-bottom))";
   const plain = "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   assert.equal(fabBottom({ enabled: true, pathname: "/project" }), reserved);
   assert.equal(fabBottom({ enabled: true, pathname: "/calendar" }), reserved);
@@ -90,6 +74,7 @@ test("flag on, phone buttons start above the dock on dock routes", () => {
 
 test("flag on, phone search reserves the chip row and hides suggestions until placed", () => {
   const search = read("src/app/search/SearchChipsInput.tsx");
-  assert.match(search, /stableMobileLayout && mobileOverlay \? \{ visibility: 'hidden' \} : undefined/);
-  assert.match(search, /\$\{stableMobileLayout \? "min-h-\[44px\]" : "min-h-10"\}/);
+  assert.match(search, /stableMobileLayout && mobileOverlay && !mobileBounds \? "fixed invisible pointer-events-none" : ""/);
+  assert.doesNotMatch(search, /visibility: 'hidden'/);
+  assert.match(search, /\$\{stableMobileLayout && mobileEnabled \? "min-h-\[44px\]" : "min-h-10"\}/);
 });

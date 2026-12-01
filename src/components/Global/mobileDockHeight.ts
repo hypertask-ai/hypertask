@@ -29,3 +29,8 @@ export const clearMobileDockHeight = (
 };
 
 export const MOBILE_PRIMARY_DOCK_FALLBACK_HEIGHT = "calc(65px + env(safe-area-inset-bottom, 0px))";
+
+export const mobileFloatingDockHeight = (reserveDock: boolean) =>
+  reserveDock
+    ? `max(var(--mobile-dock-h, 0px), ${MOBILE_PRIMARY_DOCK_FALLBACK_HEIGHT})`
+    : "var(--mobile-dock-h, 0px)";

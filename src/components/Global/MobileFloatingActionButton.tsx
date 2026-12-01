@@ -1,8 +1,10 @@
+"use client";
+
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
-import { MOBILE_PRIMARY_DOCK_FALLBACK_HEIGHT } from "./mobileDockHeight";
+import { mobileFloatingDockHeight } from "./mobileDockHeight";
 import { shouldShowMobilePrimaryDock } from "./mobileShellVisibility";
 
 type MobileFloatingActionButtonProps = {
@@ -23,7 +25,8 @@ const MobileFloatingActionButton = ({
   stackOffset = 0,
 }: MobileFloatingActionButtonProps) => {
   const pathname = usePathname();
-  const reserveDock = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG) && shouldShowMobilePrimaryDock(pathname);
+  const stableDock = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
+  const dockHeight = mobileFloatingDockHeight(stableDock && shouldShowMobilePrimaryDock(pathname));
   return (
     <button
       type="button"
@@ -33,9 +36,7 @@ const MobileFloatingActionButton = ({
       style={{
         bottom:
           bottomOffset === undefined
-            ? reserveDock
-              ? `calc(var(--mobile-dock-h, ${MOBILE_PRIMARY_DOCK_FALLBACK_HEIGHT}) + 16px + env(safe-area-inset-bottom))`
-              : "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))"
+            ? `calc(${dockHeight} + 16px + env(safe-area-inset-bottom))`
             : `calc(${bottomOffset}px + 16px)`,
         transform: stackOffset > 0 ? `translateY(-${stackOffset}px)` : undefined,
       }}

@@ -37,7 +37,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const mobileFlagEnabled = useFlag(HTPR_6371_MOBILE_SEARCH_FLAG);
   const isMobile = useContext(MobileViewContext);
   const mobileEnabled = mobileFlagEnabled && isMobile;
-  const stableMobileLayout = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG) && mobileEnabled;
+  const stableMobileLayout = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const [composing, setComposing] = useState(false);
   const composingRef = useRef(false);
   const [mobileBounds, setMobileBounds] = useState<(ReturnType<typeof mobileSearchPickerBounds> & { left: number; width: number }) | null>(null);
@@ -115,7 +115,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? {
     position: 'fixed', top: mobileBounds.top, left: mobileBounds.left, width: mobileBounds.width,
     height: mobileBounds.height, marginTop: 0, overflowY: 'auto', overflowX: 'hidden', zIndex: 301,
-  } : stableMobileLayout && mobileOverlay ? { visibility: 'hidden' } : undefined;
+  } : undefined;
 
   useEffect(() => {
     if (!mobileOverlay) { setMobileBounds(null); return; }
@@ -448,7 +448,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
 
   return (
     <div ref={containerRef} className="relative w-full px-4 @md:px-9">
-      <div className={`flex ${stableMobileLayout ? "min-h-[44px]" : "min-h-10"} flex-wrap items-center gap-1`} onClick={() => inputRef.current?.focus()}>
+      <div className={`flex ${stableMobileLayout && mobileEnabled ? "min-h-[44px]" : "min-h-10"} flex-wrap items-center gap-1`} onClick={() => inputRef.current?.focus()}>
         {chips.map((chip: SearchToken, index: number) => (
           <button
             key={`${chip.start}-${index}`}
@@ -508,7 +508,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       </div>
       {open && layoutRequested ? (
         <div ref={pickerRef} id={listId} role="listbox" aria-label="Search suggestions" data-search-layout
-          style={pickerStyle} className={`w-full min-w-0 ${mobileOverlay ? "bg-containerBackground" : "mt-4"}`} onMouseDown={(event) => event.preventDefault()}>
+          style={pickerStyle} className={`w-full min-w-0 ${mobileOverlay ? "bg-containerBackground" : "mt-4"} ${stableMobileLayout && mobileOverlay && !mobileBounds ? "fixed invisible pointer-events-none" : ""}`} onMouseDown={(event) => event.preventDefault()}>
           {tips ? <>
             <h2 className="mb-2 text-meta font-medium text-text-light-gray">Recent searches</h2>
             {rows.filter((row) => row.kind === 'recent').map((row) => renderRow(row, rows.indexOf(row)))}
@@ -520,7 +520,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
           {!(mobileFlagEnabled && isMobile) && <div className="mt-4 text-meta text-text-light-gray">↑ ↓ to move · {plainSearch && !selectedRow ? 'Tab to accept · Enter to search' : 'Tab / Enter to accept'} · {escFooterText}</div>}
         </div>
       ) : open && (
-        <div ref={pickerRef} style={pickerStyle} className="absolute left-4 top-full z-30 max-w-[calc(100%-2rem)] @md:left-9" onMouseDown={(event) => event.preventDefault()}
+        <div ref={pickerRef} style={pickerStyle} className={`absolute left-4 top-full z-30 max-w-[calc(100%-2rem)] @md:left-9 ${stableMobileLayout && mobileOverlay && !mobileBounds ? "invisible pointer-events-none" : ""}`} onMouseDown={(event) => event.preventDefault()}
           onPointerDown={(event) => { if (mobileEnabled) event.preventDefault(); }}>
           {!mobileEnabled && <div className="rounded-t-sm bg-modalBackground px-3 pt-2 text-meta text-text-light-gray">{tips ? 'Search tips' : 'Suggestions'} · {tips ? '↑ ↓ or j/k' : '↑ ↓'} to move · Tab / Enter to accept · {escFooterText}</div>}
           {error && localRows === null && !tips ? <div id={listId} role="alert" className="rounded bg-modalBackground p-3 text-white-black">Could not load suggestions. Keep typing to retry.</div> : (
