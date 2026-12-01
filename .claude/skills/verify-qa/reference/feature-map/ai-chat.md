@@ -285,7 +285,7 @@ With `htpr-9004-thinking-effort` on, open the model selector in `src/components/
 
 ### Starter questions
 
-With `htpr-9031-chip-starters` on, open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. Off keeps the centered, full-width, 12px questions.
+With `htpr-9031-chip-starters` on, open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. On a ticket page, press Open AI chat (Ask AI on a phone): the welcome block under Summarize the current task shows the same layout. Off keeps the centered, full-width, 12px questions on both surfaces.
 
 ### Jev's effort guess
 
