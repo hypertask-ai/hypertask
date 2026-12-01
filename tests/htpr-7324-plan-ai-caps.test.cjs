@@ -657,6 +657,7 @@ test("BYOK shared-key call over $25 is refused; the same team's own-key call sti
   const observations = [];
   const options = load(path.join(root, "src/lib/aiModelOptions.ts"));
   const providers = moduleWithStubs("src/app/api/ai/_lib/modelProvider.ts", {
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/app/api/ai/_lib/sharedAllowance": allowance,
     "./planAllowancePolicy": policy,
     "@/lib/aiAllowancePolicy": constants,

@@ -798,9 +798,9 @@ ci_tests:
     lane_count: 8
     pull_request_lanes:
       pool_lanes: 3
-      serial_lanes: 1
-      lane_count: 4
-      note: HTPR-9450. A production push keeps the full-suite plan; a pull request runs the selector's scoped pick in four lanes.
+      serial_lanes: 2
+      lane_count: 5
+      note: HTPR-9826. A production push keeps the full-suite plan; a pull request runs the selector's scoped pick in five lanes.
     shard_constant: CI_TEST_SHARDS
     serial_shard_constant: CI_SERIAL_SHARDS
     required_check: ci-tests

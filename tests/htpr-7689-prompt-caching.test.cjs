@@ -57,6 +57,7 @@ function harness({ enabled = true, flagError = false, secret = fixtureSecret } =
   };
   const modelApi = load("src/app/api/ai/_lib/modelProvider.ts", {
     "@/lib/net/fetchWithoutBrotli": {},
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/flags/definitions/htpr-7689-prompt-caching": flag,
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
@@ -345,6 +346,8 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
     const { model, transform } = h.resolve("openai/gpt-fixture");
     const lookups = [];
     const turn = load("src/lib/ai/chatStream/turnModel.ts", {
+      "@/app/api/ai/_lib/tokenPassOrder": {},
+      "@/lib/flags/definitions/htpr-9732-token-pass-order": { HTPR_9732_TOKEN_PASS_ORDER_FLAG: "htpr-9732-token-pass-order" },
       "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => {} },
       "@/lib/flags/keys": { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG: "htpr-7730-deepseek-flash-fast" },
       "@/app/api/ai/_lib/autoModel": { isAutoRequest: () => false },

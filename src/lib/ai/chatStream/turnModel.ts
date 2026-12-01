@@ -6,7 +6,9 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 import { type LanguageModel } from "ai";
-import { type AiProviderOptions, type AiModelCredential, type AiGatewayTags, isCustomEndpointConfig, isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
+import { type AiProviderOptions, type AiModelCredential, type AiGatewayTags, configureAiModelUsage, isCustomEndpointConfig, isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
+import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
+import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
 import { isCustomerPaidCredential } from "@/app/api/ai/_lib/aiFunding";
 import { type TAiModelOption, type AiDefaultModelContext, preferredAiModelOption, getDefaultAiModelOptionForPlan, isLunaBlockedForPlan, getAiModelOptionById, getAiModelDefinition, isOpenAiOnlyPaidTeam, isGrokGemini4ModelKey } from "@/lib/aiModelOptions";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
@@ -203,6 +205,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     if (usesTeamOpenAiDefault) {
       selection = selectionFromModelOption(getAiModelOptionById("gpt-6-luna", true)!);
     }
+    let autoSelected = false;
     if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id))) {
       const stepUp = chatStepUp({ message: body.message, history: body.chat_history });
       const autoPick = pickAutoModelOption({
@@ -216,6 +219,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         stepUp,
       });
       if (autoPick) {
+        autoSelected = true;
         selection = selectionFromModelOption(autoPick);
         if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
           userId: dbUser.id,
@@ -372,6 +376,13 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       selection.modelOption,
       gatewayTags
     );
+    if (autoSelected && await import("@/lib/flags")
+      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, dbUser.id))
+      .catch(() => false)) {
+      configureAiModelUsage(resolvedModel.model, {
+        autoTokenPassModels: tokenPassModelsForSettings(teamProviderSettings),
+      });
+    }
     selected = {
       ...resolvedModel,
       provider: selection.provider,

@@ -1,7 +1,8 @@
+import { createTokenPassFallbackMiddleware } from "./tokenPassFallback";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { fetchWithoutBrotli } from "@/lib/net/fetchWithoutBrotli";
 import { createHmac, randomUUID } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
-import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { logAiUsage, type AiUsageRecord } from "./aiUsage";
 import { identifyPrompt } from "@/lib/ai/prompts/registry";
 import { recordAiChatTurn } from "@/lib/telemetry/aiChatObservability";
@@ -147,7 +148,7 @@ export function gatewayFundingSourceForApiKey(
 }
 
 const allowanceFundedModels = new WeakMap<object, number>();
-type RuntimeProvider = { provider?: string; usageContext?: ModelUsageContext };
+export type RuntimeProvider = { provider?: string; modelId?: string; usageContext?: ModelUsageContext };
 const runtimeProviderOverrides = new WeakMap<object, RuntimeProvider>();
 const platformAnthropicFundedModels = new WeakSet<object>();
 
@@ -160,11 +161,9 @@ const USER_VISIBLE_STREAM_CHUNK_TYPES = new Set([
   "source",
   "finish",
 ]);
-
 function isFailedFinishChunk(chunk: { type?: string; finishReason?: { unified?: string } }): boolean {
   return chunk.type === "finish" && chunk.finishReason?.unified === "error";
 }
-
 async function recordReplacedDirectUsage(modelId: string, usage: { inputTokens?: { total?: number; cacheRead?: number; cacheWrite?: number }; outputTokens?: { total?: number } } | undefined, context?: ModelUsageContext) {
   const inputTokens = usage?.inputTokens?.total ?? 0;
   const outputTokens = usage?.outputTokens?.total ?? 0;
@@ -278,7 +277,7 @@ function createGatewayFailureReportingMiddleware(
   };
 }
 
-async function wrapAnthropicStreamWithFallback<
+export async function wrapAnthropicStreamWithFallback<
   TResult extends { stream: ReadableStream<LanguageModelV4StreamPart> },
 >(
   startDirectStream: () => PromiseLike<TResult>,
@@ -389,12 +388,13 @@ function createDirectAnthropicWithGatewayFallbackMiddleware(
   };
   const fallbackModel = () => {
     runtimeProvider.provider = "gateway";
-    return gatewayLanguageModel(gatewaySlug, credential.fallbackGatewayApiKey!, false, false) as ReturnType<typeof wrapLanguageModel>;
+    return gatewayLanguageModel(gatewaySlug, credential.fallbackGatewayApiKey!, false, false, runtimeProvider) as ReturnType<typeof wrapLanguageModel>;
   };
   return {
     specificationVersion: "v4",
     wrapGenerate: async ({ doGenerate, params }) => {
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
+      runtimeProvider.modelId = undefined;
       try {
         const result = await doGenerate();
         const failure = failedFinishReason(result);
@@ -411,6 +411,7 @@ function createDirectAnthropicWithGatewayFallbackMiddleware(
     },
     wrapStream: async ({ doStream, params }) => {
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
+      runtimeProvider.modelId = undefined;
       return wrapAnthropicStreamWithFallback(
         doStream,
         () => fallbackModel().doStream(params),
@@ -461,6 +462,7 @@ function createHypertaskGatewayAnthropicFirstMiddleware(
         return doGenerate();
       }
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
+      runtimeProvider.modelId = undefined;
       try {
         const result = await direct.doGenerate(params);
         const failure = failedFinishReason(result);
@@ -484,6 +486,7 @@ function createHypertaskGatewayAnthropicFirstMiddleware(
         return doStream();
       }
       runtimeProvider.provider = PLATFORM_ANTHROPIC_USAGE_PROVIDER;
+      runtimeProvider.modelId = undefined;
       return wrapAnthropicStreamWithFallback(
         () => direct.doStream(params),
         () => {
@@ -527,12 +530,12 @@ function gatewayLanguageModel(
   gatewayApiKey: string,
   preferDirectAnthropic = true,
   enforceAllowance = true,
+  runtimeProvider: RuntimeProvider = {},
 ) {
   const catalogSlug = gatewayCatalogModelSlug(modelSlug);
   const model = createFundingGatewayLanguageModel(catalogSlug, gatewayApiKey);
   const fundingSource = gatewayFundingSourceForApiKey(gatewayApiKey);
   if (fundingSource === "customer") return model;
-  const runtimeProvider: RuntimeProvider = {};
   const middlewares: LanguageModelMiddleware[] = [];
   if (enforceAllowance) {
     middlewares.push(
@@ -541,15 +544,11 @@ function gatewayLanguageModel(
   }
   if (preferDirectAnthropic && isAnthropicModelId(catalogSlug)) {
     middlewares.push(
-      createHypertaskGatewayAnthropicFirstMiddleware(
-        catalogSlug,
-        gatewayApiKey,
-        fundingSource,
-        runtimeProvider,
-      ),
+      createHypertaskGatewayAnthropicFirstMiddleware(catalogSlug, gatewayApiKey, fundingSource, runtimeProvider),
     );
   }
   middlewares.push(
+    createTokenPassFallbackMiddleware(gatewayApiKey, fundingSource, runtimeProvider, wrapAnthropicStreamWithFallback),
     createGatewayFailureReportingMiddleware(fundingSource),
   );
   const funded = wrapLanguageModel({
@@ -778,6 +777,7 @@ function resolveUntracedAiModel(
 type ModelUsageContext = Partial<Pick<AiUsageRecord,
   "userId" | "teamId" | "projectId" | "taskId" | "agentId" | "feature" | "provider" | "promptId" | "promptVersion"
 >> & {
+  autoTokenPassModels?: readonly string[];
   initiatingUserId?: number | null;
   trustedChatSessionId?: string | null;
   promptCachingEnabled?: Promise<boolean>;
@@ -953,7 +953,7 @@ export function createUsageTracingMiddleware(
         agentId: attribution.agentId,
         feature: attribution.feature ?? "unattributed",
         provider: effectiveProvider,
-        model: modelId,
+        model: runtimeProvider?.modelId ?? modelId,
         promptId: attribution.promptId ?? identity.promptId,
         promptVersion: attribution.promptVersion ?? identity.promptVersion,
         traceId,
@@ -967,7 +967,7 @@ export function createUsageTracingMiddleware(
       };
       const errorClass = outcome === "failed" && error ? classifySafeProviderError(error) : "none";
       const observation = (async () => {
-        row.costUsd = await generationCostUsd(modelId, row.provider, inputTokens, outputTokens, cachedInputTokens ?? undefined, cacheWriteInputTokens ?? undefined);
+        row.costUsd = await generationCostUsd(row.model, row.provider, inputTokens, outputTokens, cachedInputTokens ?? undefined, cacheWriteInputTokens ?? undefined);
         let allowanceSnapshot: Awaited<ReturnType<typeof teamAllowanceSnapshot>> = null;
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {

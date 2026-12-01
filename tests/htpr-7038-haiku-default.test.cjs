@@ -55,6 +55,7 @@ function harness(enabled, plan = "Free") {
     },
   });
   const modelApi = moduleWithStubs("src/app/api/ai/_lib/modelProvider.ts", {
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/app/api/ai/_lib/planGate": gate,
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
     "@vercel/functions": { waitUntil: () => {} },

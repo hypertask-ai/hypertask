@@ -5,6 +5,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { HTPR_6371_MOBILE_SEARCH_FLAG, HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7563_SEARCH_ESC_FOOTER_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG } from "@/lib/flags/keys";
 import { isMobileSearchSubmit, mobileSearchPickerBounds } from "@/lib/search/mobile";
 import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
 import { MentionListRows } from "@/components/AI_CHAT/MentionListComp";
 import { candidateQuery, chipQuery, searchChipText, splitSearchChips } from "@/lib/search/chips";
@@ -36,6 +37,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const mobileFlagEnabled = useFlag(HTPR_6371_MOBILE_SEARCH_FLAG);
   const isMobile = useContext(MobileViewContext);
   const mobileEnabled = mobileFlagEnabled && isMobile;
+  const stableMobileLayout = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const [composing, setComposing] = useState(false);
   const composingRef = useRef(false);
   const [mobileBounds, setMobileBounds] = useState<(ReturnType<typeof mobileSearchPickerBounds> & { left: number; width: number }) | null>(null);
@@ -113,7 +115,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? {
     position: 'fixed', top: mobileBounds.top, left: mobileBounds.left, width: mobileBounds.width,
     height: mobileBounds.height, marginTop: 0, overflowY: 'auto', overflowX: 'hidden', zIndex: 301,
-  } : undefined;
+  } : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
 
   useEffect(() => {
     if (!mobileOverlay) { setMobileBounds(null); return; }
@@ -446,7 +448,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
 
   return (
     <div ref={containerRef} className="relative w-full px-4 @md:px-9">
-      <div className="flex min-h-10 flex-wrap items-center gap-1" onClick={() => inputRef.current?.focus()}>
+      <div className={`flex ${stableMobileLayout && mobileEnabled ? "min-h-11" : "min-h-10"} flex-wrap items-center gap-1`} onClick={() => inputRef.current?.focus()}>
         {chips.map((chip: SearchToken, index: number) => (
           <button
             key={`${chip.start}-${index}`}
