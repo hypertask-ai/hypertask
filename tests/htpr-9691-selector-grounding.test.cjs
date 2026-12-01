@@ -68,6 +68,43 @@ test("a plan that clicks text the component does not show gets one re-plan that 
   assert.equal(plan.unevaluated, "");
 });
 
+test("placeholder-only text is not a control name, but matching accessible names and testids remain valid", async () => {
+  const { review } = await import("../scripts/lib/pstack-ground.cjs");
+  const actions = [{ op: "click", text: "Search projects" }, { op: "fill", label: "Search projects", value: "Smoke" }];
+  for (const attribute of ['placeholder="Search projects"', "placeholder={'Search projects'}", 'aria-placeholder="Search projects"']) {
+    const checked = review({ journeys: [{ journey: "change:primary", actions, expect: [] }], corpus: `<input ${attribute} />` });
+    assert.deepEqual(checked.problems, [
+      'change:primary step 1 click: "Search projects" is not in the head source',
+      'change:primary step 2 fill: "Search projects" is not in the head source',
+    ]);
+    assert.deepEqual(checked.dropped, []);
+    const named = review({
+      journeys: [{ journey: "change:primary", actions: [...actions, { op: "click", testid: "project-search" }], expect: [] }],
+      corpus: `<input ${attribute} aria-label="Search projects" data-testid="project-search" />`,
+    });
+    assert.deepEqual(named.problems, []);
+    assert.deepEqual(named.journeys[0].actions, [...actions, { op: "click", testid: "project-search" }]);
+  }
+});
+
+test("a placeholder-only control triggers a re-plan instead of reaching the driver", async () => {
+  const { planFromRequest } = await load();
+  const prompts = [];
+  const plan = await planFromRequest(request(["src/components/AI_CHAT/AI_Tiptap_Container.tsx"]), {
+    binding,
+    pages: [],
+    ground: { corpus: '<input placeholder="Search projects" aria-label="Project search" />', routes: [] },
+    ask(prompt) {
+      prompts.push(prompt);
+      return { actions: [{ op: "fill", label: prompts.length === 1 ? "Search projects" : "Project search", value: "Smoke" }], expect: [{ text: "Smoke" }], reason: "search projects" };
+    },
+  });
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[1], /change:primary step 1 fill: "Search projects" is not in the head source/);
+  assert.deepEqual(plan.actions, [{ op: "fill", label: "Project search", value: "Smoke" }]);
+  assert.equal(plan.unevaluated, "");
+});
+
 test("a click by data-testid is carried through the plan and a made up one is refused", async () => {
   const { allowAction } = await load();
   assert.deepEqual(allowAction({ op: "click", testid: "chat-mic" }), { op: "click", testid: "chat-mic" });

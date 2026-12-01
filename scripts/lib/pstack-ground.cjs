@@ -161,7 +161,7 @@ function checkControl(action, { corpus, readable, testids }) {
     if (testids.has(testid)) return "";
     return `testid "${testid}" is not in the head source`;
   }
-  if (name && grounded(corpus, name)) return "";
+  if (name && grounded(withoutPlaceholders(corpus), name)) return "";
   return `"${name}" is not in the head source`;
 }
 
