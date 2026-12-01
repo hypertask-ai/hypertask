@@ -24,6 +24,7 @@ import type { BoardLastActivity } from "@/lib/boardSwitcherOrder";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { useFlag } from "@/hooks/useFlag";
+import { cn } from "@/utils/undoActions/helperFuncs";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 const EMPTY_BOARDS: IProject[] = [];
@@ -31,6 +32,7 @@ const EMPTY_BOARDS: IProject[] = [];
 const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
   const { goToProjectShortcut } = useProjectQuery();
   const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
+  const boardCountClass = cn("shrink-0 text-meta text-text-light-gray", tabularCount && "tabular-nums");
   const currentProject = useRecoilValue(currentProjectAtom);
   const currentUser = useRecoilValue(currentUserAtom);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -223,7 +225,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
                 {board.title ?? board.name}
               </span>
               {board._count?.tasks ? (
-                <span className={`shrink-0 text-meta text-text-light-gray${tabularCount ? " tabular-nums" : ""}`}>
+                <span className={boardCountClass}>
                   {board._count.tasks}
                 </span>
               ) : null}

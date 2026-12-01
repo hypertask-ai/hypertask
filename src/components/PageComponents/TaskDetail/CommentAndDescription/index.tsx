@@ -83,6 +83,12 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     showLiveRows,
   } = useTaskContext();
   const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
+  const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
+  const descriptionReactions = steadyReactions || (cachedLayout && stableLayout) ? (
+    <div data-task-reactions-slot className="flow-root min-h-[38px]">
+      <Suspense fallback={null}><DescriptionReactions /></Suspense>
+    </div>
+  ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>;
   let ticketChatSessionsReminder: React.ReactNode = null;
   if (ticketChatReminder) {
     ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
@@ -196,6 +202,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
+                reactions={descriptionReactions}
               />
             );
           } else if (currentItemIndex === descriptionBottomVirtualIndex) {
@@ -317,6 +324,7 @@ const Description = ({
   hasDraft,
   projectId,
   subject,
+  reactions,
 }: {
   name: string;
   pfp: string;
@@ -325,9 +333,8 @@ const Description = ({
   hasDraft: boolean;
   projectId?: number;
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
+  reactions: React.ReactNode;
 }) => {
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
-  const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const { cachedLayout } = useTaskContext();
   return (
     <>
@@ -341,11 +348,7 @@ const Description = ({
         />
         <DescriptonBody draftTQ={draftsFromTQ} />
         {isUploadingDescription && <UploadingDescriptionContainer />}
-        {steadyReactions || (cachedLayout && stableLayout) ? (
-          <div data-task-reactions-slot className="flow-root min-h-[38px]">
-            <Suspense fallback={null}><DescriptionReactions /></Suspense>
-          </div>
-        ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>}
+        {reactions}
         {isUploadingDescription || hasDraft ? null : cachedLayout ? (
           <DescriptionSubTask />
         ) : (
