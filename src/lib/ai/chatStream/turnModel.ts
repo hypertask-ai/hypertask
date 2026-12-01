@@ -187,7 +187,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
     const modelOptionIdForTurn = resolveAgentModelPin({
       requestedModelOptionId: requestedModel.modelOptionId,
       requestedModel: requestedModel.model,
-      agentModelOptionId: isServerChosenDefaultTurn(body, requestedModel) ? null : actingAgent?.modelOptionId,
+      agentModelOptionId: !autoRequested && isServerChosenDefaultTurn(body, requestedModel) ? null : actingAgent?.modelOptionId,
     });
     let selection = resolveModelSelection(
       requestedModel.provider,
