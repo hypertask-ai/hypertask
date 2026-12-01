@@ -275,7 +275,7 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
   );
 };
 
-function InlineToggle({
+export function InlineToggle({
   checked,
   label,
   onToggle,
