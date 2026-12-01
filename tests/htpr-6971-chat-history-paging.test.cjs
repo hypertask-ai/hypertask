@@ -75,7 +75,7 @@ async function withHistory(config, check) {
       '@/components/AI_CHAT/WelcomeScreen': { WelcomeScreen: () => null },
       '@/hooks/MultiPages/useGetAllTeamsMinimal': { useGetAllTeamsMinimal: () => ({ data: [{ id: 1, title: 'Team', projects: [{ id: 4, title: 'Board four' }, { id: 5, title: 'Board five' }] }] }) },
       '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => history },
-      '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
+      '@/hooks/useFlag': { useFlag: (key) => key === 'htpr-9079-older-rail-folded' ? !!config.foldOlder : key === 'htpr-8963-sidebar-sections' ? !!config.sections : key === flag && enabled },
       '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
       '@/lib/flags/definitions/htpr-7762-chat-new-session-focus': { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG: 'htpr-7762-chat-new-session-focus' },
       '@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup': { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: 'htpr-8263-full-screen-chat-cleanup' },
@@ -83,8 +83,14 @@ async function withHistory(config, check) {
       '@/lib/flags/definitions/htpr-8963-sidebar-sections': { HTPR_8963_SIDEBAR_SECTIONS_FLAG: 'htpr-8963-sidebar-sections' },
       '@/lib/flags/definitions/htpr-9079-older-rail-folded': { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: 'htpr-9079-older-rail-folded' },
       '@/lib/aiChat/railSectionFold': require('./helpers/loadModule.cjs').loadModule('src/lib/aiChat/railSectionFold.ts'),
-      '@/lib/state': { useRecoilValue: () => user, useRecoilState: (atom) => React.useState(atom === 'width' ? 280 : atom === 'scope' ? null : []) },
-      '@/store': { fullScreenChatRailWidthAtom: 'width', fullScreenChatScopeAtom: 'scope' },
+      '@/lib/state': { useRecoilValue: () => user, useRecoilState: (atom) => {
+        const state = React.useState(atom === 'width' ? 280 : atom === 'scope' ? null : atom === 'folds' ? config.savedFolds ?? [] : []);
+        return atom === 'folds' ? [state[0], (next) => state[1]((current) => {
+          config.savedFolds = next(current);
+          return config.savedFolds;
+        })] : state;
+      } },
+      '@/store': { fullScreenChatRailWidthAtom: 'width', fullScreenChatScopeAtom: 'scope', aiChatCollapsedRailSectionsAtom: 'folds' },
       '@/utils/aiChat/sortBoardsByRecent': { sortBoardsByRecent: (teams) => teams },
       '@/utils/undoActions/helperFuncs': { cn: (...values) => values.filter(Boolean).join(' ') },
       '@/utils/generateTime': { __esModule: true, default: () => '' },
@@ -122,6 +128,52 @@ async function withHistory(config, check) {
     for (const [key, descriptor] of original) { if (descriptor) Object.defineProperty(global, key, descriptor); else delete global[key]; }
   }
 }
+
+test('Older folds for ordinary users, remembers header choices, and flag off restores the rail', async () => {
+  const today = new Date();
+  const rows = [session(9, { updatedAt: today }), session(8, { updatedAt: new Date(today.getTime() - 2 * 86400000) }), session(7, { updatedAt: new Date(today.getTime() - 10 * 86400000) })];
+  const header = (title) => [...document.querySelectorAll('[data-chat-rail-section]')].find((button) => button.textContent.trim() === title);
+  for (const sections of [false, true]) {
+    const config = { rail: true, foldOlder: true, sections, rows, pageSize: 30 };
+    await withHistory(config, async ({ render, dom }) => {
+      assert.equal(header('Older').getAttribute('aria-expanded'), 'false');
+      assert.equal(header('Today').getAttribute('aria-expanded'), 'true');
+      assert.equal(header('Previous 7 days').getAttribute('aria-expanded'), 'true');
+      assert.equal(document.querySelectorAll('aside li').length, 2);
+      const search = document.querySelector('input[aria-label="Search chats"]');
+      await React.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(search, 'chat');
+        search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+      assert.equal(document.querySelectorAll('aside li').length, 3);
+      await React.act(async () => header('Older').click());
+      assert.equal(config.savedFolds, undefined, 'search must not overwrite saved folds');
+      await React.act(async () => {
+        Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(search, '');
+        search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+      });
+      assert.equal(header('Older').getAttribute('aria-expanded'), 'false');
+      config.foldOlder = false;
+      await render();
+      assert.equal(document.querySelectorAll('aside li').length, 3);
+      config.foldOlder = true;
+      await render();
+      await React.act(async () => header('Older').click());
+      await React.act(async () => header('Today').click());
+      assert.equal(header('Older').getAttribute('aria-expanded'), 'true');
+      assert.equal(header('Today').getAttribute('aria-expanded'), 'false');
+    });
+    await withHistory(config, async () => {
+      assert.equal(header('Older').getAttribute('aria-expanded'), 'true');
+      assert.equal(header('Today').getAttribute('aria-expanded'), 'false');
+      await React.act(async () => header('Older').click());
+    });
+    await withHistory(config, async () => {
+      assert.equal(header('Older').getAttribute('aria-expanded'), 'false');
+      assert.equal(header('Today').getAttribute('aria-expanded'), 'false');
+    });
+  }
+});
 
 test('fullscreen rail renders title-only history independently of the active transcript and pages on scroll', async () => {
   const transcript = deferred();

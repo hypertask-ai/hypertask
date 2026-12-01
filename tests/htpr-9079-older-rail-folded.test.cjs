@@ -1,11 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
-
-const root = path.resolve(__dirname, "..");
-const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "utf8");
 
 const {
   OLDER_CHAT_RAIL_SECTION,
@@ -68,14 +63,6 @@ test("other saved folds stay, and a fold already saved before the flag stays", (
     toggle(["Today"], "Today", true, false).includes("Today"),
     false,
   );
-});
-
-test("the full screen rail applies the flag to the saved fold list", () => {
-  const chat = read("src/app/chat/Chat.tsx");
-  assert.match(chat, /useFlag\(HTPR_9079_OLDER_RAIL_FOLDED_FLAG\)/);
-  assert.match(chat, /const collapsedRailSections = railCollapsedSections\(\{/);
-  assert.match(chat, /foldOlderByDefault: olderStartsShut/);
-  assert.match(chat, /nextCollapsedRailSections\(\{/);
 });
 
 test("HTPR-9079 ships to everyone and can be switched off", () => {
