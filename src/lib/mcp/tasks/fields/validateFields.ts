@@ -81,8 +81,11 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
             );
         }
         const raw = requestBody.remove_agents;
+        const trimmed = Array.isArray(raw)
+            ? raw.map((ref) => (typeof ref === 'string' ? ref.trim() : ref))
+            : [];
         const invalid = !Array.isArray(raw) || raw.length === 0 || raw.length > 20 ||
-            raw.some((ref) => typeof ref !== 'string' || ref.trim().length === 0 || ref.length > 120);
+            trimmed.some((ref) => typeof ref !== 'string' || ref.length === 0 || ref.length > 120);
         if (invalid) {
             return NextResponse.json(
                 {
@@ -96,7 +99,7 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
                 { status: 400 }
             );
         }
-        removeAgentRefs = [...new Set(raw.map((ref) => ref.trim()))];
+        removeAgentRefs = [...new Set(trimmed as string[])];
     }
 
     const hasLabels = requestBody.labels !== undefined && Array.isArray(requestBody.labels);
