@@ -84,11 +84,6 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   } = useTaskContext();
   const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
-  const descriptionReactions = steadyReactions || (cachedLayout && stableLayout) ? (
-    <div data-task-reactions-slot className="flow-root min-h-[38px]">
-      <Suspense fallback={null}><DescriptionReactions /></Suspense>
-    </div>
-  ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>;
   let ticketChatSessionsReminder: React.ReactNode = null;
   if (ticketChatReminder) {
     ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
@@ -202,7 +197,11 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
-                reactions={descriptionReactions}
+                reactions={steadyReactions || (cachedLayout && stableLayout) ? (
+                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                  </div>
+                ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>}
               />
             );
           } else if (currentItemIndex === descriptionBottomVirtualIndex) {
