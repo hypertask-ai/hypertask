@@ -23,11 +23,14 @@ import {
 import type { BoardLastActivity } from "@/lib/boardSwitcherOrder";
 import { markBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 const EMPTY_BOARDS: IProject[] = [];
 
 const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
   const { goToProjectShortcut } = useProjectQuery();
+  const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const currentProject = useRecoilValue(currentProjectAtom);
   const currentUser = useRecoilValue(currentUserAtom);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -167,7 +170,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
       keyboardAware
       bottomSlot={searchInput}
     >
-      <div className="pb-[env(safe-area-inset-bottom)]">
+      <div data-tabular-count={tabularCount ? "true" : undefined} className="pb-[env(safe-area-inset-bottom)]">
         <p className="px-4 pb-1 pt-2 text-micro font-bold uppercase tracking-wider text-text-light-gray">
           Boards
         </p>
@@ -220,7 +223,7 @@ const MobileTitleSheet = ({ onClose }: { onClose: () => void }) => {
                 {board.title ?? board.name}
               </span>
               {board._count?.tasks ? (
-                <span className="shrink-0 text-meta text-text-light-gray">
+                <span className={tabularCount ? "shrink-0 text-meta text-text-light-gray tabular-nums" : "shrink-0 text-meta text-text-light-gray"}>
                   {board._count.tasks}
                 </span>
               ) : null}
