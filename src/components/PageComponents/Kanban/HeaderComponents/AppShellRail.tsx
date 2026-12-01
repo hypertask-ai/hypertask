@@ -164,7 +164,7 @@ const AppShellRail = ({
   const tooltipLeft = wide ? 136 : 54;
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const leftSidebar = useLeftSidebarHidden();
-  const railHidden = hideLeftSidebar && leftSidebar.hidden;
+  const railHidden = leftSidebar.hidden;
 
   useEffect(() => setIsGuest(isGuestCookieUser()), []);
 
@@ -190,7 +190,7 @@ const AppShellRail = ({
   const onTimers = pathname?.startsWith("/time");
   const onAgents = pathname?.startsWith("/agents");
 
-  if (railHidden) {
+  if (hideLeftSidebar && railHidden) {
     return (
       <button
         onClick={leftSidebar.toggle}

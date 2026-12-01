@@ -93,9 +93,9 @@ test("hidden choice is saved per person in UserSetting and defaults to visible",
 
 test("rail, reveal control, Ctrl+K entry and shortcut all branch on the flag (Off keeps today's behavior)", () => {
   const rail = read("src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx");
-  assert.match(rail, /const railHidden = hideLeftSidebar && leftSidebar\.hidden;/);
+  assert.match(rail, /const railHidden = leftSidebar\.hidden;/);
   assert.match(rail, /appShellRailWidth\(railHidden, wide\)/);
-  assert.match(rail, /if \(railHidden\) \{\s*return \(\s*<button\s*onClick=\{leftSidebar\.toggle\}[\s\S]*?aria-label="Show left sidebar"/);
+  assert.match(rail, /if \(hideLeftSidebar && railHidden\) \{\s*return \(\s*<button\s*onClick=\{leftSidebar\.toggle\}[\s\S]*?aria-label="Show left sidebar"/);
   const palette = read("src/components/Modals/commands/HTC/commands.tsx");
   assert.match(palette, /if \(hideLeftSidebar\) registryGroups\.find\(\(group\) => group\.group === "App shell surfaces"\)/);
   assert.match(palette, /name: leftSidebarCommandName\(isRailHiddenOnPage\(\)\), keyboard: \["CTRL", LEFT_SIDEBAR_KEY\]/);
