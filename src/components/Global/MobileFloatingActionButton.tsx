@@ -26,7 +26,12 @@ const MobileFloatingActionButton = ({
 }: MobileFloatingActionButtonProps) => {
   const pathname = usePathname();
   const stableDock = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
-  const dockHeight = mobileFloatingDockHeight(stableDock && shouldShowMobilePrimaryDock(pathname));
+  const bottom =
+    bottomOffset !== undefined
+      ? `calc(${bottomOffset}px + 16px)`
+      : stableDock && shouldShowMobilePrimaryDock(pathname)
+        ? `calc(${mobileFloatingDockHeight(true)} + 16px + env(safe-area-inset-bottom))`
+        : "calc(var(--mobile-dock-h, 0px) + 16px + env(safe-area-inset-bottom))";
   return (
     <button
       type="button"
@@ -34,10 +39,7 @@ const MobileFloatingActionButton = ({
       onClick={onClick}
       className={`fixed right-4 z-menu inline-flex ${size === "secondary" ? "h-10 w-10" : "h-12 w-12"} items-center justify-center rounded-full border border-border-light-gray-thin bg-modalBackground p-0 text-content font-semibold text-white-black shadow-customshadow-2 transition-colors hover:bg-hover-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline md:hidden`}
       style={{
-        bottom:
-          bottomOffset === undefined
-            ? `calc(${dockHeight} + 16px + env(safe-area-inset-bottom))`
-            : `calc(${bottomOffset}px + 16px)`,
+        bottom,
         transform: stackOffset > 0 ? `translateY(-${stackOffset}px)` : undefined,
       }}
     >

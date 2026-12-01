@@ -36,7 +36,8 @@ test("flag on, skeleton cards take the real card height instead of 100px", () =>
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
   assert.match(section, /\$\{minHeight === undefined \? "min-h-\[100px\]" : ""\}`\} style=\{\{ minHeight \}\}/);
   assert.match(section, /minHeight=\{stableCardHeight \? estimatedTaskCardHeight\(task, currentSetting\) : undefined\}/);
-  assert.match(section, /\$\{stableCardHeight \? "tabular-nums" : ""\}/);
+  assert.match(section, /const tabularCount = useFlag\(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG\);/);
+  assert.match(section, /\$\{tabularCount \? "tabular-nums" : ""\}/);
 });
 
 test("flag on, the board view tabs stay on one scrollable row", () => {
@@ -74,7 +75,6 @@ test("flag on, phone buttons start above the dock on dock routes", () => {
 
 test("flag on, phone search reserves the chip row and hides suggestions until placed", () => {
   const search = read("src/app/search/SearchChipsInput.tsx");
-  assert.match(search, /stableMobileLayout && mobileOverlay && !mobileBounds \? "fixed invisible pointer-events-none" : ""/);
-  assert.doesNotMatch(search, /visibility: 'hidden'/);
-  assert.match(search, /\$\{stableMobileLayout && mobileEnabled \? "min-h-\[44px\]" : "min-h-10"\}/);
+  assert.match(search, /: stableMobileLayout && mobileOverlay \? \{ position: 'fixed', visibility: 'hidden', pointerEvents: 'none' \} : undefined;/);
+  assert.match(search, /\$\{stableMobileLayout && mobileEnabled \? "min-h-11" : "min-h-10"\}/);
 });

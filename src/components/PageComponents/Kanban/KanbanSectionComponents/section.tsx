@@ -661,6 +661,7 @@ const TitleAndTasks = ({
   cleanup?: boolean;
 }) => {
   const setShowCommands = useSetRecoilState(showCommandsAtom);
+  const tabularCount = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
 
   const toggleOnManageColumnsModal = () => {
     setShowCommands({ show: true, mode: CommandMode.ManageColumn })
@@ -675,7 +676,7 @@ const TitleAndTasks = ({
           {title}
         </p>
         <p
-          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"} ${stableCardHeight ? "tabular-nums" : ""}`}
+          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"} ${tabularCount ? "tabular-nums" : ""}`}
           title={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
           aria-label={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
         >
