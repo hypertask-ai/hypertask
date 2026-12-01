@@ -446,7 +446,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
     aiChatPinnedSessionIdsAtom
   );
   const [storedRailFolds, setCollapsedRailSections] = useRecoilState(aiChatCollapsedRailSectionsAtom);
-  const collapsedRailSections = railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: olderStartsShut });
+  const collapsedRailSections = olderStartsShut ? railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: true }) : storedRailFolds;
   const fullScreenChatScope =
     typeof fullScreenChatScopeState === "number"
       ? fullScreenChatScopeState
