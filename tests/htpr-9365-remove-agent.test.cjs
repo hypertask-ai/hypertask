@@ -14,7 +14,6 @@ const prisma = {
     },
     findUnique: async ({ where }) => state.tasks.find((task) => task.id === where.id),
     findUniqueOrThrow: async ({ where }) => state.tasks.find((task) => task.id === where.id),
-    update: async () => { state.writes.push('task') },
   },
   user: { findUnique: async () => user },
   section: { findUnique: async () => state.sectionInfo ?? null, findMany: async () => [] },
@@ -29,6 +28,7 @@ const prisma = {
   },
   subscribedDevices: { findMany: async () => [] },
   notification: { deleteMany: async () => {} },
+  $queryRaw: async (_, id, projectId) => (state.parents ?? []).filter((row) => row.id === id && row.projectId === projectId && row.status !== 'Deleted'),
   $transaction: async (run) => {
     const before = structuredClone(state.assignees)
     try { return await run(prisma) } catch (error) { state.assignees = before; throw error }
@@ -36,7 +36,6 @@ const prisma = {
 }
 const load = loader({
   '@/lib/prisma': { __esModule: true, default: prisma },
-  '@/lib/mcp/auth': { checkMcpRateLimit: async () => null, validateMcpAuth: async () => state.ctx },
   '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: (...args) => ({ scope: args }) },
   '@/lib/agents/visibility': { boardAgentVisibilityWhere: (userId) => ({ ownerUserId: userId }) },
   '@/lib/mcp/tasks/agentMutationFence': { assertAgentAssignmentChangeAllowed: async () => {} },
@@ -53,15 +52,13 @@ const load = loader({
   '@/utils/controllers/agents/boardMembers': {},
   '@/lib/mcp/tasks/services': {
     resolveLabelIds: async (projectId, labels) => {
-      const known = new Map((state.labels ?? []).map((label) => [label.value, label.id]))
-      const unresolved = labels.filter((label) => !known.has(label))
-      if (unresolved.length) throw new Error(`Unknown labels: ${unresolved.join(', ')}`)
-      return labels.map((label) => known.get(label))
+      const ids = labels.map((label) => state.labels.find((row) => row.value === label)?.id)
+      if (ids.includes(undefined)) throw new Error('Unknown label')
+      return ids
     },
     setTaskLabels: async (taskId, projectId, labels) => { state.writes.push(['labels', { labels }]) },
     mutateTaskLabels: async (taskId, projectId, changes) => { state.writes.push(['labels', changes]) },
   },
-  '@/lib/agents/publicAgent': {},
   '@/lib/agentWebhooks/outbox': {
     persistAgentWebhookEvent: async (_, event) => {
       if (event.agentId === state.failAgent) throw new Error('outbox failed')
@@ -87,9 +84,7 @@ async function execute(body, extra = {}) {
     return Response.json({ success: true })
   }
   try {
-    const request = new NextRequest('http://localhost/api/mcp/tasks/update', {
-      method: 'POST', headers: { Authorization: 'Bearer fixture-token' }, body: JSON.stringify(body),
-    })
+    const request = new NextRequest('http://localhost/api/mcp/tasks/update', { headers: { Authorization: 'Bearer fixture-token' } })
     const result = await executor({ request, ctx: state.ctx, requestBody: structuredClone(body) })
     return { status: result.response.status, body: await result.response.json() }
   } finally { globalThis.fetch = previous }
@@ -117,7 +112,10 @@ test('every ambiguous target is resolved before any removal or other field write
     assert.match(after.error, /Pass the agent id/)
   }
 })
-test('missing/cross-board sections, unknown labels and bad dates leave state unchanged', async () => {
+test('invalid parents, sections, labels and dates leave state unchanged', async () => {
+  for (const parents of [[], [{ id: 999, projectId: 15, status: 'Deleted' }], [{ id: 999, projectId: 16, status: 'Normal' }]]) {
+    await refuses({ parent_task_id: 999, title: 'After', status: 'Archive' }, { parents }, 404, 'parent_task_id')
+  }
   for (const sectionInfo of [null, { projectId: 16, section_title: 'Other board' }]) {
     await refuses({ sectionId: 999, title: 'After' }, { sectionInfo }, 400, 'sectionId')
   }
@@ -127,7 +125,8 @@ test('missing/cross-board sections, unknown labels and bad dates leave state unc
   await refuses({ add_labels: ['Shipped'], skip_if_labels_present: ['Missing'] }, { labels: [{ id: 'label-1', value: 'Shipped' }] }, 500)
   await refuses({ due_date: 'not-a-date' }, {}, 400, 'due_date')
 })
-test('runtime archive refusals do not remove agents or change other fields', async () => {
+test('runtime archive refusals and batch failures leave assignments unchanged', async () => {
+  await refuses({ title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' }, 500)
   for (const code of ['OPEN_OBSERVATION_GATE', 'TASK_IDENTITY_CONFLICT']) {
     const after = await refuses({ status: 'Archive', title: 'After' }, { statusRefusal: { code, message: 'Archive refused' } }, 409)
     assert.equal(after.code, code)
@@ -140,6 +139,8 @@ test('allowed ids, names, retries and mixed updates preserve unrelated agents an
     [{ remove_agents: ['Gone Runner'] }, {}, ['design', 'lead', null]],
     [{ remove_agents: ['design'], sectionId: 20, labels: ['Shipped'] }, { sectionInfo: { projectId: 15, section_title: 'Ready' }, labels: [{ id: 'label-1', value: 'Shipped' }] }, ['lead', null]],
     [{ remove_agents: ['design'], status: 'Archive' }, {}, ['lead', null]],
+    [{ remove_agents: ['design'], parent_task_id: 999 }, { parents: [{ id: 999, projectId: 15, status: 'Normal' }] }, ['lead', null]],
+    [{ remove_agents: ['design'], parent_task_id: null }, {}, ['lead', null]],
     [{ remove_agents: ['design', 'lead'], assignee: [985] }, { assignees: [agent('design'), agent('lead'), { id: 3, agentId: null, userId: 2547 }] }, [null]],
   ]) {
     const after = await execute({ task_id: 101, ...body }, extra)
@@ -151,9 +152,6 @@ test('allowed ids, names, retries and mixed updates preserve unrelated agents an
       { task_id: 101, user_ids: [985], mode: 'multiple', intent: 'assign' },
     ])
   }
-})
-test('failure on the second removal rolls back the batch before other fields change', async () => {
-  await refuses({ title: 'After', remove_agents: ['design', 'lead'] }, { failAgent: 'lead' }, 500)
 })
 test('inaccessible board, archived task and disabled flag refuse without writes', async () => {
   for (const [extra, status] of [

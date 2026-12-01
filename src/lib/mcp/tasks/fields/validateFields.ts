@@ -72,11 +72,11 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
     
     let removeAgentRefs: string[] | undefined;
     if (requestBody.remove_agents !== undefined) {
-        const enabled = userId !== undefined && await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId);
+        const enabled = await isFeatureEnabled(HTPR_9365_REMOVE_AGENTS_FLAG, userId ?? 0);
         const parsed = z.array(z.string().trim().min(1).max(120)).min(1).max(20).safeParse(requestBody.remove_agents);
-        if (!enabled || !parsed.success) {
+        if (userId === undefined || !enabled || !parsed.success) {
             return NextResponse.json({
-                ...buildFieldError('invalid_field', 'remove_agents', enabled
+                ...buildFieldError('invalid_field', 'remove_agents', userId !== undefined && enabled
                     ? 'remove_agents must be a list of 1-20 agent ids or display names'
                     : 'remove_agents is not available yet'),
                 ...(dryRun && { valid: false }),

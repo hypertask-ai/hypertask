@@ -4,6 +4,7 @@ import { forwardedRefusal } from '@/lib/api/refusal';
 import { removeMatchingAssignees } from '@/utils/controllers/assignees/assign';
 import { resolveLabelIds } from '@/lib/mcp/tasks/services';
 import { updateTaskSection } from './section';
+import { assertParentTaskOnBoard, ParentTaskNotFoundError } from '@/utils/controllers/tasks/parentTaskAccess';
 import type { IUser } from '@/models/model';
 import { taskBaseUri } from '@/utils';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
@@ -11,6 +12,14 @@ import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<string[]> {
     const { removeAgentRefs, userObj, requestBody, sectionInfo } = context;
     if (!removeAgentRefs?.length) return [];
+    if (requestBody.parent_task_id != null) {
+        try {
+            await assertParentTaskOnBoard(prisma, requestBody.parent_task_id, task.projectId);
+        } catch (error) {
+            if (error instanceof ParentTaskNotFoundError) throw forwardedRefusal(404, 'not_found', 'Parent task not found', 'parent_task_id');
+            throw error;
+        }
+    }
     if (requestBody.sectionId && sectionInfo?.projectId !== task.projectId) {
         await updateTaskSection(context, task);
     }
