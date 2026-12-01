@@ -12,7 +12,6 @@ import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-9620-account-switch-shortcut";
-import { ACCOUNT_SWITCH_SHORTCUT_KEYS } from "@/lib/keyboard/accountSwitchShortcut";
 
 const ShortcutsSection = () => {
   const isApple = useDeviceContext();
@@ -30,7 +29,7 @@ const ShortcutsSection = () => {
   if (accountSwitchShortcut) {
     shortcutGroups
       .find((group) => group.title === "Global Shortcuts")
-      ?.sub.push({ shortTitle: "Switch accounts", pressKey: ACCOUNT_SWITCH_SHORTCUT_KEYS });
+      ?.sub.push({ shortTitle: "Switch accounts", pressKey: ["CTRL", "SHIFT", "1-9"] });
   }
   const [searchTerm, setSearchTerm] = useState("");
 

@@ -1,7 +1,5 @@
-import { HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG } from "@/lib/flags/keys";
+import { HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
 import { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts";
-import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-9620-account-switch-shortcut";
-import { ACCOUNT_SWITCH_SHORTCUT_KEYS } from "@/lib/keyboard/accountSwitchShortcut";
 import { shortcutsPanelRight } from "@/lib/keyboard/sidebarChatTyping";
 import { useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -56,7 +54,7 @@ const KeyboardShortcuts = () => {
   if (accountSwitchShortcut) {
     mainData
       .find((group) => group.title === "Global Shortcuts")
-      ?.sub.push({ shortTitle: "Switch accounts", pressKey: ACCOUNT_SWITCH_SHORTCUT_KEYS });
+      ?.sub.push({ shortTitle: "Switch accounts", pressKey: ["CTRL", "SHIFT", "1-9"] });
   }
 
   const onKeyChange = (e: any) => {

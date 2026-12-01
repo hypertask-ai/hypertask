@@ -1,7 +1,8 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/keys";
+import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
+import AccountSwitchShortcut from "@/components/ProviderGlobal/AccountSwitchShortcut";
 import {
   lazy,
   ReactNode,
@@ -350,6 +351,7 @@ export default function GlobalProvider({
   useTaskBoxOutlinesFlag();
   const myTasksSingleCommandCenter = useFlag(HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG);
   const keepSidebarChatTyping = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
+  const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
@@ -1350,11 +1352,8 @@ export default function GlobalProvider({
       {showGuestLogin === true && (
         <GuestLoginModal onClose={() => setShowGuestLogin(false)} />
       )}
-      {showAccountSwitcher === true && (
-        <SwitchAccountModal
-          closeHandler={() => setShowAccountSwitcher(false)}
-        />
-      )}
+      {showAccountSwitcher === true && <SwitchAccountModal closeHandler={() => setShowAccountSwitcher(false)} />}
+      {accountSwitchShortcut && authenticatedUserId !== null && <AccountSwitchShortcut />}
 
       {agentChatMobileFullscreenAtomOn ||
       isAgentChatPath(pathname) ? null : (

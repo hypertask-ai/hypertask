@@ -5,8 +5,6 @@ export type AccountSwitchKeyEvent = Pick<
 
 type ShortcutAccount = { id: number; sessionToken: string };
 
-export const ACCOUNT_SWITCH_SHORTCUT_KEYS = ["CTRL", "SHIFT", "1-9"];
-
 export const accountSwitchShortcutLabel = (index: number) => `Ctrl+Shift+${index + 1}`;
 
 export const accountSwitchIndex = (event: AccountSwitchKeyEvent): number | null => {
