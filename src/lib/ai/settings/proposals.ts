@@ -125,6 +125,7 @@ export async function actOnSettingProposal(userId: number, id: string, action: "
       proposal.operation.committed = true;
       await redis.set(key, JSON.stringify(proposal), "EX", TTL_SECONDS);
       proposal.status = undo ? "undone" : "applied";
+      if (proposal.teamGrant && !undo) proposal.teamGrant.expiresAt = Date.now() + TTL_SECONDS * 1000;
       delete proposal.operation;
       await redis.set(key, JSON.stringify(proposal), "EX", TTL_SECONDS);
       void forgetOperation(operationId);

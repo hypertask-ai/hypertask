@@ -115,9 +115,14 @@ test("chat creates a label on the open team's board, applies, undoes, and audits
   const card = await proposals.createSettingProposal(OWNER, "s1", scope, { kind: "team-label", value: "Bug" });
   assert.deepEqual([card.before, card.after, card.status, card.accessChange], ["No label", "Bug", "pending", false]);
   assert.equal("teamGrant" in card, false);
+  const key = [...state.redis.keys()].find((entry) => entry.endsWith(card.id));
+  const nearlyExpired = JSON.parse(state.redis.get(key));
+  nearlyExpired.teamGrant.expiresAt = Date.now() + 5_000;
+  state.redis.set(key, JSON.stringify(nearlyExpired));
   const applied = await proposals.actOnSettingProposal(OWNER, card.id, "apply", scope);
   assert.equal(applied.proposal.status, "applied");
   assert.ok(state.labels.some((label) => label.projectId === 1 && label.value === "Bug"));
+  assert.ok(JSON.parse(state.redis.get(key)).teamGrant.expiresAt > Date.now() + 60_000);
   const undone = await proposals.actOnSettingProposal(OWNER, card.id, "undo", scope);
   assert.equal(undone.proposal.status, "undone");
   assert.ok(!state.labels.some((label) => label.value === "Bug"));
