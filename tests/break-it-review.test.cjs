@@ -60,7 +60,7 @@ function needsBubblewrap() {
 test("the break prompt carries the diff, the author family and the ticket, never the key", async () => {
   const { breakPrompt } = await load();
   process.env.OPENROUTER_EVAL_KEY = "sk-test-break-it-secret";
-  const prompt = breakPrompt({ author: "deepseek", ticket: "https://app.hypertask.ai/detail/project-15/9408", diff: "- old line\n+ new line", files: ["src/app/page.tsx"] });
+  const prompt = breakPrompt({ author: ["deepseek"], ticket: "https://app.hypertask.ai/detail/project-15/9408", diff: "- old line\n+ new line", files: ["src/app/page.tsx"] });
   delete process.env.OPENROUTER_EVAL_KEY;
   for (const expected of [/author model family is deepseek/, /\+ new line/, /https:\/\/app\.hypertask\.ai\/detail\/project-15\/9408/, /src\/app\/page\.tsx/, /at most 3 tests/, /under 1200 characters/, /whole answer under 3500 characters/]) assert.match(prompt, expected);
   assert.equal(prompt.includes("sk-test-break-it-secret"), false);
@@ -143,7 +143,7 @@ test("a second unreadable answer fails the step with the reason and asks no thir
 test("broken attempts are named as broken, held attempts as held, and the rest unproven", async () => {
   const { breakSummary } = await load();
   const tests = [{ name: "one", file: "break-it-one.test.cjs" }, { name: "two", file: "break-it-two.test.cjs" }];
-  const summary = (results) => breakSummary({ author: "claude", model: "deepseek/deepseek-v4.1-flash", tests, results });
+  const summary = (results) => breakSummary({ author: ["claude"], model: "deepseek/deepseek-v4.1-flash", tests, results });
   const broke = summary([{ file: tests[0].file, code: 1, output: "not ok 1 - adds\n  AssertionError: expected 1 to be 2" }, { file: tests[1].file, code: 0, output: "" }]);
   assert.deepEqual([broke.broke, /^BROKE one$/m.test(broke.text), /^HELD two$/m.test(broke.text), /1 of 2 break attempts found a hole/.test(broke.text)], [1, true, true, true]);
   const held = summary(tests.map((item) => ({ file: item.file, code: 0, output: "" })));
@@ -158,9 +158,9 @@ test("broken attempts are named as broken, held attempts as held, and the rest u
 
 test("the breaker is never the author's own model family", async () => {
   const { modelFor } = await load();
-  assert.deepEqual([modelFor("claude", ""), modelFor("grok", "x-ai/grok-4"), modelFor("deepseek", "x-ai/grok-4")], ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash", "x-ai/grok-4"]);
-  assert.throws(() => modelFor("deepseek", ""), /no other-family verifier configured/);
-  assert.throws(() => modelFor("deepseek", "deepseek/deepseek-v4.1-flash"), /no other-family/);
+  assert.deepEqual([modelFor(["claude"], ""), modelFor(["grok"], "x-ai/grok-4"), modelFor(["deepseek"], "x-ai/grok-4")], ["deepseek/deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash", "x-ai/grok-4"]);
+  assert.throws(() => modelFor(["deepseek"], ""), /no other-family verifier configured/);
+  assert.throws(() => modelFor(["deepseek"], "deepseek/deepseek-v4.1-flash"), /no other-family/);
 });
 
 test("a review that could not run prints its reason in the step log and fails the step", async () => {

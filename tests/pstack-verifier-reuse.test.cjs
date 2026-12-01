@@ -37,7 +37,7 @@ test("a patch id is a full sha and an unreadable patch gives nothing", async () 
   assert.equal(patchIdOf(diffFor(), () => ({ status: 0, stdout: "not-a-sha" })), "");
 });
 
-const artifact = (overrides = {}) => ({ run: RUN, attempt: "1", head: "d".repeat(40), tree: TREE, baseSha: BASE, patchId: "e".repeat(40), diffSha256: sha256(diffFor()), verdict: "PASS", authorFamily: "deepseek", verifierModel: "google/gemini-3.8-flash", ...overrides });
+const artifact = (overrides = {}) => ({ run: RUN, attempt: "1", head: "d".repeat(40), tree: TREE, baseSha: BASE, patchId: "e".repeat(40), diffSha256: sha256(diffFor()), verdict: "PASS", authorFamilies: ["deepseek"], verifierModel: "google/gemini-3.8-flash", ...overrides });
 
 test("a reused verdict posts a success only for the same trees, base, patch and diff", async () => {
   const { reusePayload } = await load();
@@ -170,7 +170,7 @@ test("a base that moved during the run leaves the verdict pending for the rechec
   const head = "d".repeat(40);
   const work = mkdtempSync(join(tmpdir(), "pv-moved-"));
   mkdirSync(join(work, "verdict"));
-  writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "PASS", notes: "", sha: head, run: "10", attempt: "1", baseSha: BASE, tree: TREE, authorFamily: "deepseek", verifierModel: "" }));
+  writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "PASS", notes: "", sha: head, run: "10", attempt: "1", baseSha: BASE, tree: TREE, authorFamilies: ["deepseek"], verifierModel: "google/gemini-3.8-flash" }));
   const savedEnv = ["GH_TOKEN", "GITHUB_REPOSITORY", "HEAD_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "PR", "WORK"].map((key) => [key, process.env[key]]);
   Object.assign(process.env, { GH_TOKEN: "t", GITHUB_REPOSITORY: REPO, HEAD_SHA: head, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1", PR: "5", WORK: work });
   const posts = [];
@@ -204,7 +204,7 @@ test("a verdict comment carries the marker reuse and base drift read", async () 
   const head = "d".repeat(40);
   const work = mkdtempSync(join(tmpdir(), "pv-marker-"));
   mkdirSync(join(work, "verdict"));
-  writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "PASS", notes: "", sha: head, run: "10", attempt: "1", baseSha: BASE, tree: TREE, authorFamily: "deepseek", verifierModel: "" }));
+  writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify({ verdict: "PASS", notes: "", sha: head, run: "10", attempt: "1", baseSha: BASE, tree: TREE, authorFamilies: ["deepseek"], verifierModel: "google/gemini-3.8-flash" }));
   const savedEnv = ["GH_TOKEN", "GITHUB_REPOSITORY", "HEAD_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "PR", "WORK"].map((key) => [key, process.env[key]]);
   Object.assign(process.env, { GH_TOKEN: "t", GITHUB_REPOSITORY: REPO, HEAD_SHA: head, GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "1", PR: "5", WORK: work });
   const pull = { state: "open", draft: false, base: { ref: "production", sha: BASE }, head: { sha: head, repo: { full_name: REPO } } };
