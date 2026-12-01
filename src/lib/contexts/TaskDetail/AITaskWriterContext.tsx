@@ -3,6 +3,7 @@ import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, uploadingStateCreateTaskModalAtom, type CurrentBoardBilling } from "@/store";
 import { TAiMode, TAiModal } from "@/models/AI_Task_writer_model";
 import { aiOptions } from "@/lib/constants/constants";
+import { AUTO_MODEL_OPTION_ID } from "@/lib/aiModelOptions";
 import useAITaskWriter from "@/hooks/MultiPages/AiWriter/useAiTaskWriter";
 import { ITask } from "@/models/model";
 import { processFiles } from "@/utils/helperFunctions/helperFunctions";
@@ -722,15 +723,15 @@ export const AITaskWriterProvider: React.FC<AITaskWriterProviderProps> = ({
     clearAttachments();
   }, [clearAttachments]);
 
-
   const dropDownButtonAICallback = useCallback((selected: TAiModal) => {
     const item = aiOptions.find(option => selected.id === option.id);
     if (item) {
       setAiOption(item);
       setDisplayAiOptions([item, ...aiOptions.filter(option => option.id !== item.id)]);
+      return;
     }
+    if (selected.id === AUTO_MODEL_OPTION_ID) setAiOption(selected);
   }, [setAiOption]);
-
 
   const contextValue: AITaskWriterContextType = {
     aiMode,
@@ -791,7 +792,6 @@ export const AITaskWriterProvider: React.FC<AITaskWriterProviderProps> = ({
     </AITaskWriterContext.Provider>
   );
 };
-
 
 export const useAITaskWriterContext = () => {
   const context = useContext(AITaskWriterContext);
