@@ -143,7 +143,8 @@ function checkJourney(item, context) {
 
 function review({ journeys, corpus = "", routes = [], fixtures = "" } = {}) {
   const list = Array.isArray(journeys) ? journeys : [];
-  const values = list.flatMap((item) => (item?.actions ?? []).map((action) => action?.value).filter((value) => typeof value === "string" && value.length > 1));
+  const actions = list.flatMap((item) => (item?.byViewport ? Object.values(item.byViewport) : [item]).flatMap((variant) => variant?.actions ?? []));
+  const values = actions.map((action) => action?.value).filter((value) => typeof value === "string" && value.length > 1);
   const context = { corpus: String(corpus ?? ""), routes: Array.isArray(routes) ? routes : [], extra: [fixtures, ...values].filter(Boolean), readable: flat(corpus).length > 0 };
   const checked = [], problems = [], dropped = [];
   for (const item of list) {

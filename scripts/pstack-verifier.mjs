@@ -1888,11 +1888,10 @@ export async function planJourneys({ request, pages, ask, key, model, models, bu
     return { items: [], actions: [], expect: [], reason: "", unevaluated: failureText(error, 160) };
   }
   parsed = withVerificationSteps(parsed, request.body, ground);
-  if (!parsed.actions.length) return { items: [], actions: [], expect: [], reason: parsed.reason, unevaluated: "changed-path actions are empty" };
-  const change = [{
+  const change = parsed.actions.length ? [{
     journey, page: "", actions: parsed.actions, expect: parsed.expect,
     ...(parsed.byViewport ? { byViewport: parsed.byViewport } : {}),
-  }];
+  }] : [];
   return { items: [...change, ...items], actions: parsed.actions, expect: parsed.expect, byViewport: parsed.byViewport, reason: parsed.reason, fail: "", unevaluated: "" };
 }
 export const driveNeeded = (plan) => !plan.fail && (plan.actions.length > 0 || (plan.journeys ?? []).some((item) => item.actions.length > 0));

@@ -93,8 +93,41 @@ test("planning, grounding and base selection retain both viewport lists and bind
   for (const key of ["sha", "baseSha", "tree", "patchId", "diffSha256"]) assert.equal(base[key], area[key]);
 });
 
-test("an empty changed-path plan cannot hide behind side coverage", async () => {
+test("an empty viewport changed-path plan cannot hide behind side coverage", async () => {
   const { planJourneys } = await load();
-  const result = await planJourneys({ request: { files: [], body: "" }, pages: [], ask: async () => ({ actions: [], expect: [], reason: "" }) });
-  assert.match(result.unevaluated, /changed-path actions are empty/);
+  let asked = 0;
+  const result = await planJourneys({
+    request: { files: ["src/app/chat/page.tsx"], body: "" },
+    pages: [{ name: "ai-chat", text: "Chat uses `src/app/chat/page.tsx`." }],
+    ask: async (prompt, options, read) => {
+      asked++;
+      const answer = input();
+      if (asked > 1) answer.byViewport.phone.actions = [];
+      return read(JSON.stringify(answer));
+    },
+  });
+  assert.equal(asked, 2);
+  assert.deepEqual(result.items, []);
+  assert.match(result.unevaluated, /viewport plan requires actions and expect lists/);
+});
+
+test("grounding accepts entered values from both viewport lists without a retry", async () => {
+  const { planFromRequest } = await load();
+  const answer = input();
+  for (const [viewport, variant] of Object.entries(answer.byViewport)) {
+    const value = `${viewport} entered title`;
+    variant.actions.push({ op: "fill", label: "Title", value });
+    variant.expect = [{ text: value }];
+  }
+  let asked = 0;
+  const plan = await planFromRequest({
+    ...binding, authors: ["codex"], title: "HTPR-9820 [IMPROVE] Check entered titles", body: "", diff: "", files: ["src/app/chat/page.tsx"],
+  }, {
+    binding, pages: [], sources: ["src/app/chat/page.tsx"], readSource: () => "export default function Chat() {}",
+    ground: { corpus: "Auto Choose AI model. Current: Auto Title", routes: ["src/app/chat/page.tsx"] },
+    ask: async (prompt, options, read) => { asked++; return read(JSON.stringify(answer)); },
+  });
+  assert.equal(asked, 1);
+  assert.equal(plan.unevaluated, "");
+  assert.deepEqual(plan.byViewport, answer.byViewport);
 });
