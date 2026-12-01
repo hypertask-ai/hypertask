@@ -21,6 +21,7 @@ import { getSmartSplitLabel } from '@/lib/smartSplits'
 import { useBoardStartup } from '@/lib/contexts/boardStartupContext'
 import { useFlag } from '@/hooks/useFlag'
 import { HTPR_8255_KANBAN_CLEANUP_FLAG } from '@/lib/flags/definitions/htpr-8255-kanban-cleanup'
+import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from '@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability'
 
 interface IProps {
   project: IProject
@@ -33,6 +34,8 @@ const SCROLL_STEP_PX = 160
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
   const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG)
+  const singleRow = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG) && appShellRail
+  const wrapsRail = appShellRail && !singleRow
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const { saveMyViewOrder } = useViewOrderActions(project.id)
   const { showManageViewsModal, toggleManageViewsModal, showViewsModal, toggleViewsModal } = useKanbanModalStatesContext()
@@ -69,7 +72,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
 
   useEffect(() => {
     const el = scrollerRef.current
-    if (!el || isMbl || appShellRail) return
+    if (!el || isMbl || wrapsRail) return
     const updateScrollState = () => {
       setCanScrollLeft(el.scrollLeft > 1)
       setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
@@ -82,16 +85,16 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
       el.removeEventListener('scroll', updateScrollState)
       resizeObserver.disconnect()
     }
-  }, [appShellRail, isMbl, renderedViews])
+  }, [wrapsRail, isMbl, renderedViews])
 
   useEffect(() => {
-    if (appShellRail) return
+    if (wrapsRail) return
     const scroller = scrollerRef.current
     const pill = activePillRef.current
     if (!scroller || !pill) return
     const centred = pill.offsetLeft - (scroller.clientWidth - pill.clientWidth) / 2
     scroller.scrollTo({ left: Math.max(0, centred), behavior: 'auto' })
-  }, [activeViewId, appShellRail, renderedViews.length])
+  }, [activeViewId, wrapsRail, renderedViews.length])
 
   if (renderedViews.length < 2 && !forceShow) return null
 
@@ -101,7 +104,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
     <div className={appShellRail
       ? 'pills-row relative flex w-full min-w-0 items-start'
       : 'pills-row relative w-[97%] mx-auto'}>
-            {!appShellRail && canScrollLeft && (
+            {!wrapsRail && canScrollLeft && (
               <button
                 type="button"
                 aria-label="Scroll view tabs left"
@@ -115,9 +118,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
               ref={scrollerRef}
               id="view-tabs-bar"
               className={appShellRail
-                ? cleanup
-                  ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
-                  : 'flex min-w-0 flex-1 flex-wrap items-center gap-[9px]'
+                ? cn('flex min-w-0 flex-1 items-center', singleRow ? 'min-h-[36px] flex-nowrap overflow-x-auto scrollbar-none' : 'flex-wrap', cleanup ? 'gap-x-6 gap-y-2' : 'gap-[9px]')
                 : 'flex items-center gap-1 overflow-x-auto scrollbar-none'}
             >
               {renderedViews.map((view, index) => {
@@ -165,7 +166,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                           dropTargetId === view.id && 'bg-hover-active rounded-sm',
                           appShellRail
                           ? cn(
-                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity', cleanup ? 'pr-0' : 'pr-[15px]'),
+                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity', cleanup ? 'pr-0' : 'pr-[15px]', singleRow && 'shrink-0'),
                               isActive
                                 ? 'text-white-black'
                                 : 'text-text-light-gray opacity-90 hover:opacity-100'
@@ -239,7 +240,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
             </div>
             {appShellRail && showManageViewsModal && <ManageViews toggle={toggleManageViewsModal} />}
             {appShellRail && showViewsModal && <ViewsForBoard toggle={toggleViewsModal} project={project} />}
-            {!appShellRail && canScrollRight && (
+            {!wrapsRail && canScrollRight && (
               <button
                 type="button"
                 aria-label="Scroll view tabs right"

@@ -17,6 +17,8 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG } from "@/lib/flags/definitions/htpr-7644-board-cards-first-draw";
 import { HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG } from "@/lib/flags/definitions/htpr-7695-column-reveal-ahead";
+import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
+import { estimatedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 const taskModule = rememberLoadedModule(() => import("../KanbanTaskComponents/task"));
 const loadTask = taskModule.load;
 if (typeof window !== "undefined") {
@@ -25,7 +27,7 @@ if (typeof window !== "undefined") {
 const SeededTask = dynamic(() => import("../KanbanTaskComponents/task"));
 const Task = dynamic(loadTask, {
   ssr: false,
-  loading: () => <TaskSkeleton />,
+  loading: () => <LoadingTaskSkeleton />,
 });
 import { activeItemAtom, activeSectionAtom, activeSectionIdAtom, showCommandsAtom, isActiveSectionSelector, tasksPlayListAtom } from "@/store";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -59,7 +61,7 @@ export const LARGE_BOARD_PROGRESSIVE_RENDER_THRESHOLD = 40;
 const INITIAL_PROGRESSIVE_TASKS_PER_SECTION = 2;
 const PROGRESSIVE_REVEAL_SETTLE_MS = 160;
 
-const TaskSkeleton = ({ provided }: { provided?: DraggableProvided }) => {
+const TaskSkeleton = ({ provided, minHeight }: { provided?: DraggableProvided; minHeight?: number }) => {
   return (
     <div
       ref={provided?.innerRef}
@@ -68,9 +70,14 @@ const TaskSkeleton = ({ provided }: { provided?: DraggableProvided }) => {
       data-kanban-task-skeleton=""
       className="outline-none rounded-[5px]"
     >
-      <div className="shadow-md border-l-4 border-transparent bg-cardBackground rounded-[5px] outline-none min-h-[100px]" />
+      <div className={`shadow-md border-l-4 border-transparent bg-cardBackground rounded-[4px] outline-none ${minHeight === undefined ? "min-h-[100px]" : ""}`} style={{ minHeight }} />
     </div>
   );
+};
+
+const LoadingTaskSkeleton = () => {
+  const stableHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
+  return <TaskSkeleton minHeight={stableHeight ? estimatedTaskCardHeight() : undefined} />;
 };
 
 export const Section = ({
@@ -134,6 +141,7 @@ export const Section = ({
   const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stickyHeader = useFlag(HTPR_8628_KANBAN_STICKY_HEADER_FLAG);
+  const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const activeItem = useRecoilValue(activeItemAtom);
   const active = useRecoilValue(isActiveSectionSelector(index));
   const setActiveSection = useSetRecoilState(activeSectionAtom);
@@ -540,7 +548,7 @@ export const Section = ({
                   >
                     {(provided, snapshot) =>
                       renderMode === "skeleton" ? (
-                        <TaskSkeleton provided={provided} />
+                        <TaskSkeleton provided={provided} minHeight={stableCardHeight ? estimatedTaskCardHeight(task) : undefined} />
                       ) : renderMode === "placeholder" ? (
                         <ProgressiveTaskPlaceholder
                           task={task}
