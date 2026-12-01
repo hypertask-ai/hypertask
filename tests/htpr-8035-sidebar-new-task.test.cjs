@@ -65,6 +65,9 @@ function renderRail({ enabled = true, fill = true, wide = false, apple = false, 
     "@/lib/flags/definitions/htpr-8035-new-task-fill": { HTPR_8035_NEW_TASK_FILL_FLAG: fillFlag.key },
     "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: "htpr-8264-inbox-row-fill" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
+    "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
+    "@/hooks/General/useLeftSidebarHidden": { useLeftSidebarHidden: () => ({ enabled: false, hidden: false, toggle: () => {} }) },
+    "@/lib/leftSidebar": load("src/lib/leftSidebar.ts", {}),
   };
   const Rail = load("src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx", dependencies).default;
   const tree = Rail({ variant: "global", currentUser: { id: 985 } });

@@ -70,6 +70,9 @@ import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-
 import { HTPR_8035_SIDEBAR_NEW_TASK_FLAG } from "@/lib/flags/definitions/htpr-8035-sidebar-new-task";
 import { HTPR_8146_SETTINGS_NAME_FLAG } from "@/lib/flags/definitions/htpr-8146-settings-name";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
+import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
+import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
+import { appShellRailWidth, LEFT_SIDEBAR_KEY } from "@/lib/leftSidebar";
 
 const FeedbackModal = dynamic(
   () => import("@/components/Modals/Feedback/FeedbackModal")
@@ -159,6 +162,9 @@ const AppShellRail = ({
   const [expanded, setExpanded] = useRecoilState(appShellRailExpandedAtom);
   const wide = expanded;
   const tooltipLeft = wide ? 136 : 54;
+  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
+  const leftSidebar = useLeftSidebarHidden();
+  const railHidden = leftSidebar.hidden;
 
   useEffect(() => setIsGuest(isGuestCookieUser()), []);
 
@@ -166,9 +172,9 @@ const AppShellRail = ({
     document.documentElement.removeAttribute("data-rail");
     document.documentElement.style.setProperty(
       "--app-shell-rail-w",
-      wide ? "130px" : "48px",
+      appShellRailWidth(railHidden, wide),
     );
-  }, [wide]);
+  }, [railHidden, wide]);
 
   const isAnnouncementUnread = useMemo(
     () =>
@@ -183,6 +189,19 @@ const AppShellRail = ({
   const onSearch = pathname?.startsWith("/search");
   const onTimers = pathname?.startsWith("/time");
   const onAgents = pathname?.startsWith("/agents");
+
+  if (hideLeftSidebar && railHidden) {
+    return (
+      <button
+        onClick={leftSidebar.toggle}
+        className="group fixed left-0 top-1/2 z-sticky flex h-[34px] -translate-y-1/2 w-[16px] items-center justify-center rounded-r-[4px] text-text-light-gray opacity-50 hover:bg-hover-active hover:text-white-black hover:opacity-100 focus-visible:opacity-100"
+        aria-label="Show left sidebar"
+      >
+        <><ChevronRight size={14} strokeWidth={1.5} className={defaultIconClass} /><IconoirNavArrowRight size={14} strokeWidth={1.5} className={graphite2IconClass} /></>
+        <Tooltip left={22} bottom={-8} text="Show left sidebar" keyCombination={[isApple ? "CMD" : "CTRL", LEFT_SIDEBAR_KEY]} />
+      </button>
+    );
+  }
 
   return (
     <>

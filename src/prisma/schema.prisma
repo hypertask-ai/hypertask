@@ -673,6 +673,7 @@ model UserSetting {
   emojiFrequency           Json?
   calendarViews            Json?
   cardParts                Json?
+  leftSidebarHidden        Boolean       @default(false)
 }
 
 // HTPR-7622: one row per setting change written to the database, created inside the same

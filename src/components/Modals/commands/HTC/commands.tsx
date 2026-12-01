@@ -10,6 +10,8 @@ import { HTPR_8947_CTRLK_NO_FOOTER_FLAG } from "@/lib/flags/definitions/htpr-894
 import { HTPR_8954_CTRLK_FILLED_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-8954-ctrlk-filled-search";
 import { HTPR_8055_FLOATING_ELEVATION_FLAG } from "@/lib/flags/definitions/htpr-8055-floating-elevation";
 import { HTPR_8991_RIGHT_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-8991-right-column";
+import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
+import { isRailHiddenOnPage, LEFT_SIDEBAR_KEY, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
   ADD_FIELD_COMMAND_PREFIX,
   ADD_FIELD_EVENT,
@@ -142,6 +144,7 @@ const Commands = (props: Props) => {
   const noFooterFlag = useFlag(HTPR_8947_CTRLK_NO_FOOTER_FLAG);
   const filledSearchFlag = useFlag(HTPR_8954_CTRLK_FILLED_SEARCH_FLAG);
   const rightColumnFlag = useFlag(HTPR_8991_RIGHT_COLUMN_FLAG);
+  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const columnArchiveEnabled = useFlag(HTPR_7907_COLUMN_ARCHIVE_FLAG);
   const triageInboxFlag = useFlag(HTPR_8044_TRIAGE_INBOX_FLAG);
   const safeInboxBatches = useFlag("htpr-8045-inbox-batches");
@@ -326,12 +329,7 @@ const Commands = (props: Props) => {
             };
           }
           if (command.commandMode === CommandMode.ToggleCalendarWeekends) {
-            return {
-              ...command,
-              name: calendarSettings.showWeekends
-                ? "Hide weekends"
-                : "Show weekends",
-            };
+            return { ...command, name: calendarSettings.showWeekends ? "Hide weekends" : "Show weekends" };
           }
           return command;
         }),
@@ -342,6 +340,9 @@ const Commands = (props: Props) => {
       commandMode: CommandMode.Command,
       keywords: "table title wrap truncate multiline single line",
     });
+    if (hideLeftSidebar && appShellRailOn && !isMobile) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
+      key: "toggleLeftSidebar", name: leftSidebarCommandName(isRailHiddenOnPage()), keyboard: ["CTRL", LEFT_SIDEBAR_KEY],
+      commandMode: CommandMode.Command, keywords: "hide show left sidebar rail navigation full width focus" });
     const boardsInsertIndex = contextOptions?.commentOptions ? 2 : 1;
     const commandGroups = [
       ...registryGroups.slice(0, boardsInsertIndex),
@@ -433,7 +434,7 @@ const Commands = (props: Props) => {
   }, [
     columnArchiveEnabled,
     triageInboxEnabled,
-    appShellRailOn,
+    appShellRailOn, hideLeftSidebar,
     kanbanSelectAllEnabled,
     selectedTasksFirst,
     boardLayout,
@@ -741,12 +742,8 @@ const Commands = (props: Props) => {
         resetShowCommands();
         return;
       }
-        setTimeout(() => {
-          handleAction&&handleAction(
-                    command.commandMode,
-                    command.payload ?? command.name
-                  );
-                }, 1);
+      if (command.key === "toggleLeftSidebar") { resetShowCommands(); if (hideLeftSidebar) window.dispatchEvent(new Event(LEFT_SIDEBAR_TOGGLE_EVENT)); return; }
+        setTimeout(() => handleAction?.(command.commandMode, command.payload ?? command.name), 1);
     }
 
   useEffect(() => {
