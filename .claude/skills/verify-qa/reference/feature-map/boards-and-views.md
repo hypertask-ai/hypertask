@@ -42,8 +42,10 @@
 - `board-github-repos` With `htpr-8951-board-github-repos` and `htpr-7515-connect-github-per-board` both on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Either flag off returns 404 not_found.
 - `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card keeps the blue border. Off restores the checkbox.
 - `selection-bar-button` With `htpr-8961-selection-bar-button` on for Owner + QA, Open actions on the board selection bar uses the neutral filled button. Off uses the indigo button. The label stays Open actions.
+- `mouse-multiselect` With `htpr-8976-mouse-multiselect` on, Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears. Off restores today's clicks: Ctrl+click opens a new tab and Shift+click toggles one card in the same column.
 - `calm-cards` With `htpr-8970-calm-cards` on for Owner + QA, cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden. Off restores the previous card, including up to three tags and the In inbox pill.
 - `table-sort-columns` With `htpr-8973-table-sort-columns` on for Owner + QA, the table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns. Off keeps the shared browser columns and the separate board sort button.
+- `quick-tips-bar` With `htpr-9018-quick-tips` on for Owner + QA, the quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. Off keeps today's eight round dots and nine tips. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
 
 ## How to get to it (user POV)
 
@@ -160,6 +162,8 @@ Shift+A: with `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` on
 Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has the blue border. Off, the checkbox returns.
 
 Open actions colour: with `htpr-8961-selection-bar-button` on, select a card. Open actions is the neutral filled button. Off, it is indigo. The words stay Open actions.
+
+Mouse multiselect: with `htpr-8976-mouse-multiselect` on, open a board. Ctrl+click a card and it is selected without a new tab. Ctrl+click a second card and both are selected. Shift+click a later card and every card between them is selected, across columns. Click empty column space and the selection clears. The board selection bar shows `Ctrl+click or Shift+click for more` the first time on desktop only; phones never show it. This hint is not on My Tasks and is not an API or agent-chat response. Plain click still opens the card. Off, Ctrl+click opens a new tab again. Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/KanbanBulkActionBar.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx`.
 
 Calm cards: with `htpr-8970-calm-cards` on, a card has 4px corners, one avatar stack, at most two tags, no brain- or design-pass tag, and no In inbox pill. Off, the pill and the third tag return.
 
@@ -422,3 +426,18 @@ staleness or blocked edge appears and then disappears. With tags on and the
 rest off, a reload draws the tag row on its first frame. Change a part in Board
 menu > Card settings and the cards update without a reload. Restore the QA
 account's parts afterwards.
+
+### Quick tips bar (HTPR-9018)
+
+With `htpr-9018-quick-tips` on, open a board at 1440x900. The bar at the
+bottom shows six tips in this order: Command center, Move (J K), Add task,
+Quick add, Archive, Search. One tip carries the `J` and `K` keycaps together,
+so the bar reads nine keycaps in total. Thin 1px rules separate the tips and
+one more sits before the link. The keycaps use the same fill as the Command
+center keycaps, the bar's corners are 4px, and no round dot is left in
+`src/components/Global/BottomSettings_QuickTips.tsx`. The bar ends with
+**All shortcuts**; click it and the shortcuts panel opens over the board
+while the Command center stays closed. Press Escape to close. Check the bar in
+Light, AMOLED and Graphite 2. With the flag off the bar keeps today's eight
+round dots and nine tips, including Change Board. The bar is hidden on a
+phone, so a phone check must record it as unreachable, never as a failure.

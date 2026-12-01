@@ -89,11 +89,17 @@ try {
   if (flagKeys.includes("htpr-9079-older-rail-folded")) {
     for (const [daysAgo, title] of [[0, "Rail today"], [2, "Rail previous week"], [10, "Rail older"]]) {
       const updatedAt = new Date(Date.now() - daysAgo * 86400000);
-      const railChat = await prisma.chatSession.create({
-        data: { userId: user.id, title, updatedAt },
+      const existing = await prisma.chatSession.findFirst({
+        where: { userId: user.id, agentId: null, title },
+        select: { id: true },
       });
-      await prisma.chatMessage.create({
-        data: { sessionId: railChat.id, role: "human", content: title, isDelivered: true },
+      await prisma.chatSession.upsert({
+        where: { id: existing?.id ?? randomUUID() },
+        update: { updatedAt },
+        create: {
+          userId: user.id, title, updatedAt,
+          messages: { create: { role: "human", content: title, isDelivered: true } },
+        },
       });
     }
   }
