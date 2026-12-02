@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import subprocess
@@ -24,7 +25,8 @@ RETIRED = '"$HOME/.local/lib/hypertask/merge-guard/gh-merge-guard" -- "$@" || ex
 LOCK_DIR = HOME / '.local/state/hypertask-merge'
 LOCK_TIMEOUT = 600
 FILES = ('gh-merge-guard', 'ship-check', 'ci-test-failures.py')
-API_MERGE = re.compile(r'(?:^|/)repos/(?:hypertask-ai|\{owner\})/[^/]+/pulls/[0-9]+/merge(?:$|[/?])', re.I)
+API_MERGE = re.compile(r'(?:^|/)repos/(?:hypertask-ai|\{owner\})/[^/]+/(?:pulls/[0-9]+/merge|merges|merge-upstream)$', re.I)
+DECODE_ROUNDS = 8
 SHORT_FIELD = re.compile(r'-i*F=?(.*)', re.S)
 GRAPHQL_MERGE = re.compile(r'mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest')
 BUILTINS = set('agent-task alias api attestation auth browse cache codespace completion config copilot extension gist gpg-key issue label licenses org preview pr project release repo ruleset run search secret ssh-key status variable version workflow help'.split())
@@ -80,8 +82,20 @@ def hold_lock(repo):
             time.sleep(0.2)
 
 
+def api_path(arg):
+    path = arg
+    for _ in range(DECODE_ROUNDS):
+        decoded = unquote(path)
+        if decoded == path:
+            break
+        path = decoded
+    path = re.split(r'[?#]', path, maxsplit=1)[0]
+    path = re.sub(r'^[a-z][a-z0-9+.-]*://[^/]*', '', path, flags=re.I)
+    return posixpath.normpath('/' + re.sub(r'/+', '/', path).lstrip('/'))
+
+
 def api_files(args):
-    graphql = any('graphql' in unquote(arg).lower() for arg in args)
+    graphql = any('graphql' in api_path(arg).lower() for arg in args)
     paths = []
     i = 0
     while i < len(args):
@@ -144,7 +158,7 @@ def guard(real, original):
     command = args[i]
     if command not in BUILTINS:
         raise ValueError('unsupported command; gh aliases are not supported')
-    if command == 'api' and any(API_MERGE.search(arg) or GRAPHQL_MERGE.search(arg) for arg in [*args[i + 1:], *api_files(args[i + 1:])]):
+    if command == 'api' and any(API_MERGE.search(api_path(arg)) or GRAPHQL_MERGE.search(arg) for arg in [*args[i + 1:], *api_files(args[i + 1:])]):
         raise ValueError('merging through gh api is refused: it skips the pstack-verifier check; use gh pr merge <number> -R <repo>')
     if command != 'pr':
         os.execv(real, [real, *args])

@@ -350,12 +350,28 @@ else:
         self.fake_checker(0)
         for args in (('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge', '-f', 'merge_method=merge'),
                      ('api', '--method=PUT', '/repos/{owner}/{repo}/pulls/3751/merge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/%6derge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/%256derge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask%2Fpulls%2F3751%2Fmerge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge?foo=1'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge#top'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/MERGE/'),
+                     ('api', '-X', 'PUT', '//repos/hypertask-ai//hypertask/pulls/3751/./merge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/files/../merge'),
+                     ('api', '-X', 'PUT', 'https://api.github.com/repos/hypertask-ai/hypertask/pulls/3751/%6derge'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/merges', '-f', 'base=production', '-f', 'head=abc'),
+                     ('api', '-X', 'POST', 'repos/{owner}/{repo}/%6derges', '-f', 'base=production', '-f', 'head=abc'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/merge-upstream', '-f', 'branch=production'),
                      ('api', 'graphql', '-f', 'query=mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }')):
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0, args)
-            self.assertIn('merging through gh api is refused', result.stderr.decode())
+            self.assertIn('merging through gh api is refused', result.stderr.decode(), args)
         self.assertFalse(self.log.exists())
-        self.assertEqual(self.call('api', 'repos/hypertask-ai/hypertask/pulls/3751').returncode, 0)
+        for args in (('api', 'repos/hypertask-ai/hypertask/pulls/3751'),
+                     ('api', 'repos/hypertask-ai/hypertask/pulls/3751/files'),
+                     ('api', 'repos/hypertask-ai/hypertask/pulls?state=closed&q=merge'),
+                     ('api', 'https://api.github.com/repos/hypertask-ai/hypertask/commits/production')):
+            self.assertEqual(self.call(*args).returncode, 0, args)
 
     def test_file_backed_api_merge_refused(self):
         self.assertEqual(self.install().returncode, 0)
@@ -386,7 +402,9 @@ else:
                      ('api', 'graphql', '-F', 'query=@missing.graphql'),
                      ('api', 'graphql', '--input', 'missing.json'),
                      ('api', 'graphql', '-F', 'query=@/dev/stdin'),
-                     ('api', 'graph%71l', '-iF', 'query=@-')):
+                     ('api', 'graph%71l', '-iF', 'query=@-'),
+                     ('api', 'graph%2571l', '-iF', 'query=@-'),
+                     ('api', 'https://api.github.com//graphql?x=1', '-F', 'query=@-')):
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0, args)
             self.assertIn('cannot inspect', result.stderr.decode(), args)
