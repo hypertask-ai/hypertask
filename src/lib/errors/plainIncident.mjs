@@ -88,16 +88,17 @@ function messageWords(text) {
 }
 
 function phraseFromMessage(text) {
-  const words = messageWords(text);
-  const meaningful = words.filter((word) => word.length > 1 && !GENERIC_WORDS.has(word.toLowerCase()));
-  if (meaningful.length < 2) return FALLBACK;
   const kept = [];
-  for (const word of words) {
+  for (const word of messageWords(text)) {
     if ([...kept, word].join(" ").length > PHRASE_LIMIT) break;
     kept.push(word);
   }
   while (kept.length && TRAILING_FILLER.has(kept.at(-1).toLowerCase())) kept.pop();
-  if (kept.length < 2) return FALLBACK;
+  const meaningful = kept.filter((word) => {
+    const lower = word.toLowerCase();
+    return word.length > 1 && !GENERIC_WORDS.has(lower) && !TRAILING_FILLER.has(lower);
+  });
+  if (meaningful.length < 2) return FALLBACK;
   const [first, ...rest] = kept;
   const lead = first === first.toUpperCase() ? first : first[0].toLowerCase() + first.slice(1);
   return [lead, ...rest].join(" ");
