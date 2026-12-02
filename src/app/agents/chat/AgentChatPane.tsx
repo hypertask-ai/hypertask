@@ -9,7 +9,6 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { ArrowLeft, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { useEffect } from "react";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/keys";
 import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { ActivityGroup, chatStatusText, emptyFeedText, FeedFilter, MessageBubble, ScrollToBottomButton } from "./AgentChatFeedItems";
 import type { useAgentChatComposer } from "./useAgentChatComposer";
@@ -115,7 +114,6 @@ export function AgentChatPane({
   composerLocked, isDictationProcessing, setIsRecording, setIsDictationProcessing, insertDictation,
   dictationProjectId, isRecording, handleSend,
 }: Props) {
-  const contextEnabled = useFlag(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG);
   const chatAllEnabled = useFlag(HTPR_7742_AGENT_CHAT_ALL_FLAG);
   useEffect(() => {
     if (embedded && !active) setIsRecording(false);
@@ -333,7 +331,7 @@ export function AgentChatPane({
                 <AI_Tiptap_Container
                   sidebarAgent={embedded ? selectedAgent.displayName : undefined}
                   controlledComposer={{
-                    ...(contextEnabled && embedded ? { showScope: true } : {}),
+                    ...(embedded ? { showScope: true } : {}),
                     value: draft,
                     inputRef: composerRef,
                     editorRef: composerEditorRef,

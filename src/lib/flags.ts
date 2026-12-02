@@ -145,6 +145,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7924-free-storage-2gb",
   "htpr-7938-fourteen-day-trial",
   "htpr-8100-no-paid-fallback",
+  "htpr-7734-agent-chat-context",
   "htpr-7289-resume-signup-provisioning",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
@@ -238,6 +239,7 @@ const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7924-free-storage-2gb": true,
   "htpr-7938-fourteen-day-trial": true,
   "htpr-8100-no-paid-fallback": true,
+  "htpr-7734-agent-chat-context": true,
   "htpr-7289-resume-signup-provisioning": true,
 } as const;
 
