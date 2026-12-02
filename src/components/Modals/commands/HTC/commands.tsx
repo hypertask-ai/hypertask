@@ -8,7 +8,6 @@ import { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG } from "@/lib/flags/definitions/htpr-8
 import { HTPR_8947_CTRLK_NO_FOOTER_FLAG } from "@/lib/flags/definitions/htpr-8947-ctrlk-no-footer";
 import { HTPR_8954_CTRLK_FILLED_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-8954-ctrlk-filled-search";
 import { HTPR_8055_FLOATING_ELEVATION_FLAG } from "@/lib/flags/definitions/htpr-8055-floating-elevation";
-import { HTPR_8991_RIGHT_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-8991-right-column";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_KEY, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
@@ -139,7 +138,6 @@ const Commands = (props: Props) => {
   const tabsOnTopFlag = useFlag(HTPR_8943_CTRLK_TABS_ON_TOP_FLAG);
   const noFooterFlag = useFlag(HTPR_8947_CTRLK_NO_FOOTER_FLAG);
   const filledSearchFlag = useFlag(HTPR_8954_CTRLK_FILLED_SEARCH_FLAG);
-  const rightColumnFlag = useFlag(HTPR_8991_RIGHT_COLUMN_FLAG);
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const columnArchiveEnabled = useFlag(HTPR_7907_COLUMN_ARCHIVE_FLAG);
   const triageInboxFlag = useFlag(HTPR_8044_TRIAGE_INBOX_FLAG);
@@ -488,8 +486,8 @@ const Commands = (props: Props) => {
     handleCommandSelect, hoveredGroup, setHoveredGroupIndex, setCurrentCommandIndex,
     setSelectedCommand,
   } = useHTC(
-    rightColumnFlag && scope === "add-field" ? addFieldCommands : paletteCommands,
-    rightColumnFlag && scope === "add-field" ? addFieldCommands : emptyQueryCommands,
+    scope === "add-field" ? addFieldCommands : paletteCommands,
+    scope === "add-field" ? addFieldCommands : emptyQueryCommands,
     !isMobile,
     refreshSearchOnCommandsChange,
   );
@@ -657,7 +655,7 @@ const Commands = (props: Props) => {
       if (!findCommandPosition(filterCommands, command)) return;
       if (isDemo) return callback()
       if(isInteractive) return callback(command)
-      if (rightColumnFlag && scope === "add-field" && addFieldPayload &&
+      if (scope === "add-field" && addFieldPayload &&
           command.key.startsWith(ADD_FIELD_COMMAND_PREFIX)) {
         resetShowCommands();
         const detail: AddFieldEventDetail = {

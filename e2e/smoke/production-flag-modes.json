@@ -424,7 +424,6 @@
     "htpr-8978-agent-upstash-skip": "EVERYONE",
     "htpr-8987-chat-blocker-read": "EVERYONE",
     "htpr-8988-chat-window-layout": "OWNER_AND_QA",
-    "htpr-8991-right-column": "EVERYONE",
     "htpr-8994-clear-waiting-agent": "EVERYONE",
     "htpr-8997-id-row": "EVERYONE",
     "htpr-9004-thinking-effort": "OWNER_AND_QA",

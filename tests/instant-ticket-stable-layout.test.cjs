@@ -57,8 +57,7 @@ const title = load("src/components/PageComponents/TaskDetail/TopRow/TaskDetailTi
   "./SubtaskLink": { default: marker("parent") },
   "./BaseTitleContainer": { default: ({ hasSummary, children }) => React.createElement("header", { "data-summary-space": String(hasSummary) }, children) },
   "./MobileTaskDueDate": { default: marker("due") },
-  "@/hooks/useFlag": { useFlag: key => key !== "htpr-8991-right-column" && cachedLayout },
-  "@/lib/flags/definitions/htpr-8991-right-column": { HTPR_8991_RIGHT_COLUMN_FLAG: "htpr-8991-right-column" },
+  "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/hooks/General/useCopyURL": { default: () => ({ copyTicketNumber: noop }) },
   "@/components/Common/Tooltip": { default: () => null },
   "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -169,8 +168,7 @@ test("flag-off title and mobile virtual rows retain the original layout and page
 
 const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx", {
   ...common,
-  "@/hooks/useFlag": { useFlag: key => key !== "htpr-8991-right-column" && cachedLayout },
-  "@/lib/flags/definitions/htpr-8991-right-column": { HTPR_8991_RIGHT_COLUMN_FLAG: "htpr-8991-right-column" },
+  "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
   "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
   "@/lib/api/typedClient": { getTaskCycle: noop },
@@ -182,6 +180,7 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
     AssigneeCard: marker("assignee"),
     ClickableSpan: ({ title }) => React.createElement("span", null, title),
     LocalRightSideInfo: ({ title }) => React.createElement("label", null, title),
+    QuietAddLink: ({ label }) => React.createElement("button", null, label),
     TaskInfoColumnContainer: ({ children }) => React.createElement("aside", null, children),
     TaskInfoLabel: ({ children }) => React.createElement("label", null, children),
     TaskInfoRow: ({ children }) => React.createElement("section", null, children),
@@ -214,11 +213,12 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
   "@prisma/client": { CustomFieldType: {} },
 });
 const fullTask = {
-  ...task, ticketNumber: "HTPR-42", section: "Bugs", project: { title: "Board" },
+  ...task, ticketNumber: "HTPR-42", section: "Bugs", project: { title: "Board" }, dueDate: "2026-11-14T00:00:00.000Z",
+  labels: [{ id: 1, label: { id: 1, value: "Growth" } }],
   pullRequests: [{ id: 1, number: 99, repositoryName: "app", url: "https://example.invalid/pull/99", lifecycle: "merged" }],
   relatedFromTasks: [{ id: 2, relationType: "Related", targetTask: { id: 43, projectId: 15, uniqueIndex: 43, ticketNumber: "HTPR-43", title: "Related ticket" } }],
 };
-const railProps = currentTask => ({ currentTask, _parsedTask: currentTask, followers: [], sectionsForProjectTQ: [], labelsFromTQ: [], removeRelationHandler: noop });
+const railProps = currentTask => ({ currentTask, _parsedTask: currentTask, followers: [], sectionsForProjectTQ: [], labelsFromTQ: currentTask.labels ?? [], removeRelationHandler: noop });
 
 test("real cached property rail keeps late PRs below regular desktop rows and out of the mobile top card", () => {
   cachedLayout = true;
