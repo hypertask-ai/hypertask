@@ -4,8 +4,7 @@ import test from "node:test";
 import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
-import { writingAssistanceEditorProps } from "../src/components/RTE/writingAssistance";
-import { LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
@@ -90,9 +89,7 @@ test("local writing assistance capitalizes typed sentence starts and remains und
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<p>hello.</p>",
     editorProps: writingAssistanceEditorProps,
@@ -128,17 +125,14 @@ test("local writing assistance capitalizes typed sentence starts and remains und
   assert.equal(dispatchTextInput(editor, "w"), false);
 });
 
-test("local writing assistance respects its flag and skips prose mid-sentence", (t) => {
+test("local writing assistance skips prose mid-sentence", (t) => {
   const dom = new JSDOM('<div id="editor"></div>');
   const restoreGlobals = installBrowserGlobals(dom.window);
-  let enabled = false;
   const editor = new Editor({
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => enabled,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<p>hello </p>",
     editorProps: writingAssistanceEditorProps,
@@ -148,10 +142,6 @@ test("local writing assistance respects its flag and skips prose mid-sentence", 
     restoreGlobals();
     dom.window.close();
   });
-
-  editor.commands.setTextSelection(1);
-  assert.equal(dispatchTextInput(editor, "w"), false);
-  enabled = true;
 
   editor.commands.setContent("<p></p>", { emitUpdate: false });
   assert.equal(dispatchTextInput(editor, "w"), true);
@@ -169,9 +159,7 @@ test("local writing assistance skips code blocks and unfinished keyboard input",
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<pre><code></code></pre>",
     editorProps: writingAssistanceEditorProps,
@@ -204,7 +192,6 @@ function makeUndoEditor(
     extensions: [
       StarterKit,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
         undoCapitalizationEnabled: () => options.undo,
         retypeLowercaseEnabled: () => options.retype ?? false,
       }),

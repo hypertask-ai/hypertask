@@ -6,12 +6,11 @@ import TaskList from "@tiptap/extension-task-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Extension, nodePasteRule, useEditor } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
-import { MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { MutableRefObject, useEffect, useMemo, useRef, useState, useContext } from "react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { RedirectMode } from "@/models/model";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { useContext } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { getRandomElement } from "@/utils/helperFunctions/helperFunctions";
 import globalConstants from "@/lib/constants";
@@ -28,7 +27,7 @@ import SlashCommands from "./Extensions/SlashCommands/SlashCommands";
 import Snippets from "./Extensions/Snippets/Snippets";
 import Link from "@tiptap/extension-link";
 import LazyEmoji from "./Extensions/LazyEmoji";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG, LOCAL_WRITING_ASSISTANCE_FLAG } from "@/lib/flags/keys";
+import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import suggestion from "./suggestion";
 import { createMentionData } from "./MentionData";
 import { Figma } from "./Extensions/FigmaTiptap";
@@ -48,8 +47,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { withMentionBackspaceDeletion } from "./Extensions/DeleteMentionOnBackspace";
 import { LinkableMention } from "./Extensions/LinkableMention";
 import { SafeSplitBlock } from "./Extensions/SafeSplitBlock";
-import { writingAssistanceEditorProps } from "./writingAssistance";
-import { LocalWritingAssistance } from "./writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "./writingAssistance";
 
 const defaultScrollMargin = 5;
 const descriptionCaretTopGutter = 8;
@@ -99,9 +97,6 @@ const useTiptap = ({
   skillProjectIdRef.current = mentionProjectId;
   const isApple = useDeviceContext();
   const newTaskWindow = mode === "read-edit-description";
-  const localWritingAssistance = useFlag(LOCAL_WRITING_ASSISTANCE_FLAG);
-  const localWritingAssistanceRef = useRef(localWritingAssistance);
-  localWritingAssistanceRef.current = localWritingAssistance;
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
@@ -227,7 +222,6 @@ const useTiptap = ({
       SafeSplitBlock,
       HypertaskPasteRule,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => localWritingAssistanceRef.current,
         undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),
