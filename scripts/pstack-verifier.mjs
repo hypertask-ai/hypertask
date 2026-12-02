@@ -11,6 +11,7 @@ const journeyLib = libRequire("./lib/pstack-journeys.cjs");
 const groundLib = libRequire("./lib/pstack-ground.cjs");
 const loadingLib = libRequire("./lib/pstack-loading.cjs");
 const compareLib = libRequire("./lib/pstack-compare.cjs");
+const videoLib = libRequire("./lib/pstack-video.cjs");
 
 export const FEATURE_MAP_DIR = ".claude/skills/verify-qa/reference/feature-map";
 export const AREA_JOURNEY_LIMIT = 6;
@@ -493,7 +494,7 @@ export function readVerdict(text, binding) {
   try { body = JSON.parse(text); } catch { return fail("schema/binding mismatch"); }
   if (!sameBinding(body, binding) || !["PASS", "PASS+NOTES", "FAIL", "PENDING", "UNEVALUATED"].includes(body.verdict)) return fail("schema/binding mismatch");
   if (!["FAIL", "UNEVALUATED"].includes(body.verdict) && !authorBindingMatches(body, body.authorFamilies) && !BOT_LOGINS.has(body.botLogin)) return fail("schema/binding mismatch");
-  return { verdict: body.verdict, notes: String(body.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 500), sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), botLogin: BOT_LOGINS.has(body.botLogin) ? body.botLogin : "", baseSha: String(body.baseSha ?? "").slice(0, 40), tree: String(body.tree ?? "").slice(0, 40), authorFamilies: body.authorFamilies ?? [], verifierModel: String(body.verifierModel ?? "").slice(0, 80) };
+  return { verdict: body.verdict, notes: String(body.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 500), sha: binding.sha, run: String(binding.run), attempt: String(binding.attempt), botLogin: BOT_LOGINS.has(body.botLogin) ? body.botLogin : "", baseSha: String(body.baseSha ?? "").slice(0, 40), tree: String(body.tree ?? "").slice(0, 40), authorFamilies: body.authorFamilies ?? [], verifierModel: String(body.verifierModel ?? "").slice(0, 80), ...(body.videos ? { videos: videoLib.readVideos(body.videos) } : {}) };
 }
 export function failingViewports(evidence) {
   const runs = Array.isArray(evidence?.journeys) ? evidence.journeys : [];
@@ -1162,20 +1163,32 @@ export async function runJourneys({ page, plan, base, projectId, taskId, bearer,
 export function driveViewportOptions(viewport) {
   return (VIEWPORTS.find((item) => item.name === viewport) ?? VIEWPORTS[0]).options;
 }
-async function driveLane({ browser, viewport, plan, base, shotsRoot, evidenceDir, origin, cookies, projectId, taskId, bearer, agentBearer, archivedProjectId, agentId }) {
+export async function openLane(browser, options, videoDir = "") {
+  if (videoDir) {
+    let context = null;
+    try {
+      context = await browser.newContext({ ...options, recordVideo: { dir: videoDir, size: options.viewport } });
+      return { context, page: await context.newPage() };
+    } catch (error) {
+      await context?.close().catch(() => {});
+      console.log(`video off: ${failureText(error, 160)}`);
+    }
+  }
+  const context = await browser.newContext(options);
+  return { context, page: await context.newPage() };
+}
+async function driveLane({ browser, viewport, plan, base, shotsRoot, videoDir, origin, cookies, projectId, taskId, bearer, agentBearer, archivedProjectId, agentId }) {
   const lanePlan = viewport && Array.isArray(plan.journeys)
     ? { ...forViewport(plan, viewport), journeys: plan.journeys.filter((item) => !Array.isArray(item.viewports) || item.viewports.includes(viewport)).map((item) => forViewport(item, viewport)) }
     : forViewport(plan, viewport);
   if (Array.isArray(lanePlan.journeys) && !lanePlan.journeys.length) return { journeys: [], steps: [], expects: [], navigations: [], offOrigin: [] };
   const options = driveViewportOptions(viewport);
-  const video = evidenceDir ? { recordVideo: { dir: path.join(evidenceDir, "video", viewport || "plain"), size: options.viewport } } : {};
   const offOrigin = [];
   const lane = { navigations: [] };
-  const context = await browser.newContext({ ...options, serviceWorkers: "block", ...video });
+  const { context, page } = await openLane(browser, { ...options, serviceWorkers: "block" }, videoDir ? path.join(videoDir, viewport || "plain") : "");
   try {
     await attachGuard(context, origin ?? base, offOrigin);
     if (Array.isArray(cookies) && cookies.length) await context.addCookies(cookies);
-    const page = await context.newPage();
     page.on("response", (response) => {
       const request = response.request();
       if (request.isNavigationRequest() && request.frame() === page.mainFrame()) recordNav(lane.navigations, response.url(), response.status());
@@ -1186,8 +1199,8 @@ async function driveLane({ browser, viewport, plan, base, shotsRoot, evidenceDir
     await context.close();
   }
 }
-export async function drivePlan({ browser, plan, base, shotsRoot, evidenceDir = "", origin = base, cookies = [], offOrigin = [], projectId, taskId, bearer, agentBearer, archivedProjectId, agentId }) {
-  const lanes = await Promise.all(planViewports(plan).map((viewport) => driveLane({ browser, viewport, plan, base, shotsRoot, evidenceDir, origin, cookies, projectId, taskId, bearer, agentBearer, archivedProjectId, agentId })));
+export async function drivePlan({ browser, plan, base, shotsRoot, videoDir = "", origin = base, cookies = [], offOrigin = [], projectId, taskId, bearer, agentBearer, archivedProjectId, agentId }) {
+  const lanes = await Promise.all(planViewports(plan).map((viewport) => driveLane({ browser, viewport, plan, base, shotsRoot, videoDir, origin, cookies, projectId, taskId, bearer, agentBearer, archivedProjectId, agentId })));
   const first = lanes[0] ?? { steps: [], expects: [], navigations: [], offOrigin: [] };
   return { journeys: lanes.flatMap((lane) => lane.journeys), steps: first.steps, expects: first.expects, navigations: first.navigations, offOrigin: [...offOrigin, ...lanes.flatMap((lane) => lane.offOrigin)] };
 }
@@ -1894,7 +1907,11 @@ export async function planFromRequest(request, deps = {}) {
     plan.unmapped = journeyLib.uncoveredFiles({ files: request.coverageFiles ?? listed.files, surfaces: coverageRoots({ journeys: plan.journeys, sources: deps.sources, readSource: deps.readSource, boardPath: request.boardPath, taskPath: request.taskPath }), readSource: deps.readSource });
   }
   if (driveNeeded(plan)) plan.viewports = [...VIEWPORT_NAMES];
+  if (visibleChange(plan)) plan.visible = true;
   return plan;
+}
+export function visibleChange(plan) {
+  return driveNeeded(plan) && !plan.unevaluated && !plan.botLogin && videoLib.uiFiles(appFiles(plan.files)).length > 0 && (plan.journeys ?? []).some(videoLib.filmedJourney);
 }
 export async function planJourneys({ request, pages, ask, key, model, models, bugfix = false, reach = [], feedback = "", changeOnly = false, ground = {} }) {
   const readJourney = async (input) => {
@@ -2029,19 +2046,21 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
   let areas = 0;
   for (const item of plan.journeys) {
     const repro = plan.bugfix === true && item?.journey === "change:repro";
-    if ((!repro && (!compareLib.areaOf(item?.journey) || areas >= cap)) || !Array.isArray(item.actions) || !item.actions.length) continue;
+    const filmed = plan.visible === true && videoLib.filmedJourney(item);
+    if ((!repro && !filmed && (!compareLib.areaOf(item?.journey) || areas >= cap)) || !Array.isArray(item.actions) || !item.actions.length) continue;
     const failed = viewports.filter((viewport) => {
       const head = runs.find((run) => run.journey === item.journey && runViewport(run) === viewport) ?? null;
       return compareLib.classifyRun(head, forViewport(item, viewport)).state === "failed";
     });
-    if (!failed.length) continue;
-    const named = failed.filter(Boolean);
+    if (!failed.length && !filmed) continue;
+    const named = filmed ? [] : failed.filter(Boolean);
     selected.push(named.length
       ? { journey: item.journey, page: item.page ?? "", actions: item.actions, expect: item.expect ?? [], ...(item.byViewport ? { byViewport: item.byViewport } : {}), viewports: named }
-      : { journey: item.journey, page: item.page ?? "", actions: item.actions, expect: item.expect ?? [] });
-    if (!repro) areas += 1;
+      : { journey: item.journey, page: item.page ?? "", actions: item.actions, expect: item.expect ?? [], ...(item.byViewport ? { byViewport: item.byViewport } : {}) });
+    if (compareLib.areaOf(item.journey)) areas += 1;
   }
   if (!selected.length) return null;
+  const filming = plan.visible === true && selected.some(videoLib.filmedJourney);
   const usedViewports = VIEWPORT_NAMES.filter((name) => selected.some((item) => Array.isArray(item.viewports) && item.viewports.includes(name)));
   const next = {
     sha: plan.sha,
@@ -2057,9 +2076,11 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
     expect: [],
     reason: "base side journey check",
     journeys: selected,
+    ...(filming ? { visible: true } : {}),
   };
   const splitRepro = selected.some((item) => item.journey === "change:repro" && item.byViewport);
   if (usedViewports.length) next.viewports = splitRepro ? [...VIEWPORT_NAMES] : usedViewports;
+  if (filming && viewports.some(Boolean)) next.viewports = [...VIEWPORT_NAMES];
   return next;
 }
 export function basePlanCommand({ work = workDir(), binding = bindingNow() } = {}) {
@@ -2209,12 +2230,13 @@ async function judgeCommand() {
     } catch (error) { console.log(`ci checks unread: ${failureText(error)}`); }
   }
   if (bugfixNoPath && !reproFirst) checksPending = false;
-  const verdict = journeyMode(plan) && plan.unevaluated
+  const videos = plan.visible === true ? videoLib.readVideos({ before: process.env.BEFORE_VIDEO, after: process.env.AFTER_VIDEO }) : null;
+  const verdict = videoLib.videoGate(journeyMode(plan) && plan.unevaluated
     ? { verdict: "UNEVALUATED", notes: String(plan.unevaluated).slice(0, 500) }
-    : compared ?? decide({ model, plan, evidence, binding, checksPassed, checksPending, reproFirstPassed: reproFirst });
+    : compared ?? decide({ model, plan, evidence, binding, checksPassed, checksPending, reproFirstPassed: reproFirst }), videos);
   const dir = path.join(workDir(), "verdict");
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, "verdict.json"), `${JSON.stringify({ ...verdict, ...binding, botLogin: plan.botLogin || "", baseSha: plan.baseSha || "", tree: plan.tree || "", patchId: plan.patchId || "", diffSha256: plan.diffSha256 || "", authorFamilies: plan.authorFamilies || [], verifierModel: plan.botLogin ? "" : (plan.verifierModel || "") })}\n`, { mode: 0o600 });
+  writeFileSync(path.join(dir, "verdict.json"), `${JSON.stringify({ ...verdict, ...binding, botLogin: plan.botLogin || "", baseSha: plan.baseSha || "", tree: plan.tree || "", patchId: plan.patchId || "", diffSha256: plan.diffSha256 || "", authorFamilies: plan.authorFamilies || [], verifierModel: plan.botLogin ? "" : (plan.verifierModel || ""), ...(videos ? { videos } : {}) })}\n`, { mode: 0o600 });
 }
 export function runMinutes(startedAt, now = Date.now()) {
   const started = Date.parse(String(startedAt ?? ""));
@@ -2283,7 +2305,7 @@ export async function postCommand(io = {}) {
   const minutes = runMinutes(io.startedAt ?? process.env.RUN_STARTED_AT, io.now);
   const notes = redact(saved.notes, secretValues());
   const marker = saved.tree && saved.baseSha ? compareLib.buildMarker({ run: binding.run, attempt: saved.attempt, head: binding.sha, tree: saved.tree, base: saved.baseSha }) : "";
-  await postComment(repo, pr, marker ? `${verdictComment(saved.verdict, notes, minutes)}\n\n${marker}` : verdictComment(saved.verdict, notes, minutes), io.fetch);
+  await postComment(repo, pr, [verdictComment(saved.verdict, notes, minutes), videoLib.videoLines(saved.videos), marker].filter(Boolean).join("\n\n"), io.fetch);
 }
 export async function markCommand(io = {}) {
   const mode = String(process.env.MARK ?? "");
