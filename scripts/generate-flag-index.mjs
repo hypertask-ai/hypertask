@@ -4,7 +4,8 @@ import { lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-process.env.FEATURE_FLAG_TYPESCRIPT_PATH = createRequire(import.meta.url).resolve("typescript");
+const require = createRequire(import.meta.url);
+process.env.FEATURE_FLAG_TYPESCRIPT_PATH = require.resolve("typescript");
 const { FLAG_DEFINITIONS_DIRECTORY, parseFlagFiles } = await import("../.github/scripts/feature-flag-registry.mjs");
 
 export function generateFlagIndex(root = process.cwd()) {
