@@ -167,10 +167,14 @@ function harness(options = {}) {
     "@/lib/ai/chatStream/errors": errors,
   });
   const create = moduleWithStubs("src/lib/ai/tools/createTask.ts", {
-    "@/lib/flags/definitions/htpr-7758-progressive-chat-create": { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG: "htpr-7758-progressive-chat-create" },
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/utils/helperFunctions/escapeHtml": load(path.join(root, "src/utils/helperFunctions/escapeHtml.ts")),
-    "./updateOneTask": { createTaskUpdater: () => { throw new Error("Legacy creation must not complete another ticket"); } },
+    "./updateOneTask": { createTaskUpdater: (_context, input) => async ({ task_id }) => {
+      const row = Object.assign(saved[task_id - 1], { title: input.title, description: input.description,
+        priorityIndex: constants.PriorityConstants.find((p) => p.Priority_Value === input.priority).priority_index, estimateIndex: input.estimate,
+        labels: [...(saved[task_id - 1].labels ?? []), ...(input.add_labels ?? [])] });
+      return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
+    } },
     ai,
     "@/app/api/ai/chat/stream/bulkTools": { buildBulkOperationKey: (kind, tasks) => JSON.stringify([kind, tasks]) },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async (args) => { confirmations.push(args); return options.confirmed ? "execute" : "preview"; } },
@@ -207,7 +211,7 @@ function harness(options = {}) {
   });
   const context = {
     user: { id: 985 }, actingAgentId: options.agentId ?? null,
-    sendStatus() {}, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
+    sendStatus() {}, send: () => true, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
     abortSignal: signal,
     ...(options.enabled === undefined ? {} : { chatTaskWriterEnabled: options.enabled }),
   };

@@ -126,10 +126,14 @@ function harness(options = {}) {
     "@/lib/ai/chatStream/errors": errors,
   });
   const create = moduleWithStubs("src/lib/ai/tools/createTask.ts", {
-    "@/lib/flags/definitions/htpr-7758-progressive-chat-create": { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG: "htpr-7758-progressive-chat-create" },
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/utils/helperFunctions/escapeHtml": load(path.join(root, "src/utils/helperFunctions/escapeHtml.ts")),
-    "./updateOneTask": { createTaskUpdater: () => { throw new Error("Legacy creation must not update another ticket"); } },
+    "./updateOneTask": { createTaskUpdater: (_context, input) => async ({ task_id }) => {
+      const row = Object.assign(saved[task_id - 1], { title: input.title, description: input.description,
+        priorityIndex: constants.PriorityConstants.find((p) => p.Priority_Value === input.priority).priority_index, estimateIndex: input.estimate,
+        labels: [...(saved[task_id - 1].labels ?? []), ...(input.add_labels ?? [])] });
+      return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
+    } },
     "@/lib/flags/keys": keys,
     "@/lib/flags": { isFeatureEnabled: async () => false },
     ai,
@@ -165,7 +169,7 @@ function harness(options = {}) {
   });
   const context = {
     user: { id: 985 }, actingAgentId: options.agentId ?? null,
-    sendStatus() {}, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
+    sendStatus() {}, send: () => true, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
     abortSignal: signal,
     ...(options.enabled === undefined ? {} : { chatTaskWriterEnabled: options.enabled }),
   };
@@ -276,12 +280,16 @@ test("placement, date, parent, assignee and agent checks all precede writer call
   }
 });
 
-test("writer failure, disabled writer, empty title and empty body never save or fall back", async () => {
-  for (const options of [{ fail: true }, { featureDisabled: true }, { output: "<p>No title</p>" }, { output: '<h1 id="ai-generated-task-title">Only title</h1>' }, { output: "" }]) {
+test("writer failure, empty title and empty body keep only the title-only ticket; a disabled writer saves nothing", async () => {
+  for (const options of [{ fail: true }, { output: "<p>No title</p>" }, { output: '<h1 id="ai-generated-task-title">Only title</h1>' }, { output: "" }]) {
     const h = harness({ enabled: true, ...options });
-    assert.equal((await h.execute({ project_id: 15, brief: "Full user brief", title: "Never save this", description: "Never save this" })).success, false);
-    assert.equal(h.saved.length, 0);
+    const result = await h.execute({ project_id: 15, brief: "Full user brief", title: "Never save this", description: "Never save this" });
+    assert.match(result.warning, /description unfinished/);
+    assert.deepEqual(h.saved.map(({ title, description }) => ({ title, description })), [{ title: "Full user brief", description: "" }]);
   }
+  const disabled = harness({ enabled: true, featureDisabled: true });
+  assert.equal((await disabled.execute({ project_id: 15, brief: "Full user brief" })).success, false);
+  assert.equal(disabled.saved.length, 0);
 });
 
 test("4+ tasks require cross-message confirmation keyed by target board and full brief before spend", async () => {
@@ -308,14 +316,16 @@ test("confirmed bulk: at most three simultaneous writer calls; exactly one call 
   assert.equal(h.maxActive, 3);
 });
 
-test("cancellation during generation and save-time access revocation never report a saved task", async () => {
+test("cancellation during generation keeps the title-only ticket; save-time access revocation saves nothing and spends nothing", async () => {
   const controller = new AbortController();
-  for (const options of [{ controller, onGenerate: () => controller.abort() }, { saveDenied: true }]) {
-    const h = harness({ enabled: true, ...options });
-    assert.equal((await h.execute({ project_id: 15, brief: "Create it" })).success, false);
-    assert.equal(h.calls.length, 1);
-    assert.equal(h.saved.length, 0);
-  }
+  const cancelled = harness({ enabled: true, controller, onGenerate: () => controller.abort() });
+  assert.match((await cancelled.execute({ project_id: 15, brief: "Create it" })).warning, /description unfinished/);
+  assert.equal(cancelled.calls.length, 1);
+  assert.equal(cancelled.saved.length, 1);
+  const denied = harness({ enabled: true, saveDenied: true });
+  assert.equal((await denied.execute({ project_id: 15, brief: "Create it" })).success, false);
+  assert.equal(denied.calls.length, 0);
+  assert.equal(denied.saved.length, 0);
 });
 
 test("CLI validation, empty-draft failure, typed permission errors and provider errors keep status and JSON", async () => {
