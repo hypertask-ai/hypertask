@@ -229,8 +229,8 @@ for the QA 985 plus-composer default; see the harness gap above.
 None; reading the palette and the help list writes nothing.
 ### Desktop New Task entry
 
-While `htpr-8035-sidebar-new-task` and the compose task writer are on, the
-left sidebar has a primary plus button. Hover shows New Task and Ctrl+J
+While the compose task writer is on, the left sidebar has a primary plus
+button. Hover shows New Task and Ctrl+J
 (Cmd+J on Apple); expanding the sidebar also shows the text label. Clicking
 opens the same New Task compose tab as the shortcut, without changing routes.
 Check a board, task, Inbox, My Tasks, Calendar and Search; cancel with Escape,
