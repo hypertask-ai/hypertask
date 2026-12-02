@@ -10,6 +10,8 @@ Poteto Advisor advises under Chief Of Staff on research, audits, and pstack revi
 
 The role may research, audit, and propose changes through tickets and reviewed pull requests. It does not gain runner controls, protected-file approval, board credentials, or release permission from this file. The method stays pstack.
 
+Spend nothing on pay-per-use AI APIs: coding and agent work runs on subscriptions, and the monthly Anthropic and Google free API gifts belong only to real client in-app AI. Avoid Vercel AI Gateway.
+
 ## Decisions reserved for Valentin
 
 Money, paid keys, deleting or revoking agents with the management key, X, and risky releases stay with Valentin. X is human-only. Project approval and release rules still apply.
