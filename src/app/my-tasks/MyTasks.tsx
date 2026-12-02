@@ -9,9 +9,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8144_PHONE_MY_TASKS_FLAG } from "@/lib/flags/definitions/htpr-8144-phone-my-tasks";
 import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
 import {
-  MY_TASKS_PRIORITY_FILTER_FLAG,
-} from "@/lib/flags/keys";
-import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
   parseMyTasksListPayload,
@@ -183,7 +180,6 @@ const MyTasks = ({
   );
   const lastColumnsPickerRequest = useRef(columnsPickerRequest);
 
-  const filterEnabled = useFlag(MY_TASKS_PRIORITY_FILTER_FLAG);
   const [prioritySelection, setPrioritySelection] = useState<
     IPrioritiesConstants[]
   >([]);
@@ -386,7 +382,7 @@ const MyTasks = ({
   );
   const dirty = JSON.stringify(viewConfig) !== JSON.stringify(baselineConfig);
 
-  const selectedPriorities = filterEnabled ? prioritySelection : [];
+  const selectedPriorities = prioritySelection;
   const priorityFilteredSections = useMemo(
     () => filterMyTasksByPriority(sections, selectedPriorities),
     [sections, selectedPriorities]
