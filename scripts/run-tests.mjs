@@ -11,6 +11,7 @@ import { checkOutcome, createTapParser, loadQuarantine } from "./test-quarantine
 import { combineCounters, createExecutionCounter, executionFailure } from "./test-execution-count.mjs";
 import { findPassingTodos, todoRemovalMessages } from "./todo-passing.mjs";
 import { ensureFlagIndex } from "./lib/flag-index.cjs";
+import { countMatchedCases, parseSelection } from "./test-selection.mjs";
 import { LANE_BATCH, batchLaneFiles, chainBatches, chainBudgets, classifySuite, partitionSafeFiles, positiveInt } from "./test-lanes.mjs";
 
 const startedAt = performance.now();
@@ -20,6 +21,7 @@ const fileDurations = [];
 const sharedFileDurations = [];
 let timingFiles = 0;
 const passingTodos = [];
+let matchedCases = 0;
 let timingDirectory;
 const testsRoot = path.join(root, "tests");
 const FILE_TIMEOUT = `--test-timeout=${process.env.TEST_FILE_TIMEOUT_MS ?? 20 * 60 * 1000}`;
@@ -51,6 +53,18 @@ const quarantineFile = process.env.QUARANTINE_CONFIG || path.join(root, "config/
 const quarantine = loadQuarantine(quarantineFile);
 const execution = { stdout: createExecutionCounter(), stderr: createExecutionCounter() };
 
+const { files: requested, namePatterns, problems } = parseSelection(process.argv.slice(2), process.env.npm_config_test_name_pattern);
+delete process.env.npm_config_test_name_pattern;
+if (problems.length > 0) {
+  for (const problem of problems) console.error(problem);
+  process.exit(1);
+}
+const namePatternArgs = namePatterns.map((pattern) => `--test-name-pattern=${pattern}`);
+const typeScriptEnv = namePatterns.length === 0 ? process.env : {
+  ...process.env,
+  NODE_OPTIONS: [process.env.NODE_OPTIONS, ...namePatterns.map((pattern) => `--test-name-pattern=${JSON.stringify(pattern)}`)].join(" "),
+};
+
 function run(command, args, label, { concurrency = 1, lane = 0, serial = false, deferred = false } = {}) {
   const nodeTests = args[0] === "--test";
   const runIndex = timingFiles++;
@@ -62,24 +76,27 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
       "--test-reporter=spec", "--test-reporter-destination=stdout",
       `--test-reporter=tap`, `--test-reporter-destination=${todoFile}`,
       `--test-reporter=${durationReporter}`, `--test-reporter-destination=${timingFile}`,
+      ...namePatternArgs,
       ...args,
     ];
   }
   const runStartedAt = performance.now();
   const buffered = [];
+  const typeScriptCases = createExecutionCounter();
   const write = lane > 0 ? (chunk) => buffered.push(chunk) : (chunk) => process.stdout.write(chunk);
   console.log(lane > 0 ? `\n> ${label} (started)` : `\n> ${label}`);
   const parser = createTapParser();
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: root,
-      env: process.env,
+      env: nodeTests ? process.env : typeScriptEnv,
       stdio: ["inherit", "pipe", "pipe"],
     });
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       write(chunk);
+      if (!nodeTests) typeScriptCases.push(chunk);
       parser.push(chunk);
       execution.stdout.push(chunk);
     });
@@ -95,7 +112,9 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
       const reported = new Set();
       if (nodeTests) {
         if (existsSync(todoFile)) {
-          passingTodos.push(...findPassingTodos(readFileSync(todoFile, "utf8")));
+          const tap = readFileSync(todoFile, "utf8");
+          passingTodos.push(...findPassingTodos(tap));
+          matchedCases += countMatchedCases(tap, files);
           rmSync(todoFile, { force: true });
         }
         for (const line of (existsSync(timingFile) ? readFileSync(timingFile, "utf8") : "").trim().split("\n").filter(Boolean)) {
@@ -109,6 +128,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
         }
       } else {
         fileDurations.push({ file: args.at(-1), durationMs, concurrency, serial });
+        matchedCases += typeScriptCases.finish().executed;
       }
       const outcome = checkOutcome(status ?? 1, parser.finish(), quarantine);
       if (signal && deferred && files.length > 0) {
@@ -135,7 +155,6 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
   });
 }
 
-const requested = process.argv.slice(2);
 ensureFlagIndex(root);
 const { candidates, supported, unsupported } = await discoverTestFiles({
   root,
@@ -326,6 +345,11 @@ if (cjsTests.length > 0) {
 const tsxCli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
 for (const file of tsTests) {
   await run(process.execPath, [tsxCli, file], `TypeScript test: ${file}`);
+}
+
+if (namePatterns.length > 0 && matchedCases === 0) {
+  console.error(`No test case matched ${namePatternArgs.join(" ")} in ${selected.join(", ")}.`);
+  process.exit(1);
 }
 
 const counted = combineCounters(execution.stdout.finish(), execution.stderr.finish());
