@@ -36,4 +36,4 @@ Use with `verify-hypertask` (before the PR), `simplify-before-pr` and `design-co
 ## Notes
 
 - Features stay behind their ticket flag in its declared mode. They do not get the "bug fixes may deploy directly to production" exception that `fix-bug` has.
-- New or changed visible UI needs his yes on the ticket's clickable wireframe before code: load `wireframe` and move to **UX Sign-off**. UX decisions inside an approved wireframe are yours (Valentin, 2026-10-10).
+- New or changed visible UI needs his yes on the ticket's clickable wireframe before code: load `wireframe` and move to **UX Sign-off**. UX decisions inside an approved wireframe are yours (Valentin, 2026-10-10). Reused UI with no new `src/components/` file (such as a keyboard shortcut or a hint in an existing screen) needs no wireframe and never moves to **UX Sign-off**; it ships behind its ticket flag (YPER4-627).

@@ -596,6 +596,12 @@ ok("board 15 with known absent section does not move")
 full_publish(FAIL_SECTIONS="1")
 full_publish("YPER4-255", move=False, PROJECT_ID="4060", FAIL_SECTIONS="1")
 ok("unknown sections fall back to a move only on board 15")
+reused = ("publish", "HTPR-255", "--question", "Switch accounts with Ctrl+1-9? New elements: none", "--why", "It reuses the shortcuts list.")
+p, log = invoke(*reused, fail=True)
+assert "Refused: wireframe declares 'New elements: none'" in p.stderr and not events(log, "http") and not events(log, "vcc")
+p, log = invoke(*reused, "--allow-reused-ui")
+assert [e["args"][:2] for e in events(log, "vcc")] == [["comment", "add"], ["task", "move"]]
+ok("HTPR-9620 New elements: none is refused before upload or UX Sign-off unless --allow-reused-ui")
 
 (home / "HTPR-255/index.html").write_text("unreviewed local edit")
 for status in ("waiting", "approved", "rejected"):

@@ -538,6 +538,17 @@ def live_styles_guard(file):
         raise SystemExit(LIVE_STYLES_MESSAGE.format(record=record))
 
 
+REUSED_UI_MESSAGE = ("Refused: wireframe declares 'New elements: none'. Reused UI with no new component file ships behind its ticket flag "
+                     "without a wireframe or UX Sign-off, so do not move the ticket to UX Sign-off or block Valentin. "
+                     "Pass --allow-reused-ui only if Valentin explicitly asked for a redesign wireframe.")
+
+
+def reused_ui_guard(file, question):
+    page = re.sub(r"(?is)<(script|style)\b.*?</\1\s*>", " ", file.read_text(errors="replace"))
+    if re.search(r"\bNew elements:\s*none\b", html.unescape(re.sub(r"<[^>]*>", " ", page)) + " " + question, re.I):
+        raise SystemExit(REUSED_UI_MESSAGE)
+
+
 def publish_guard(file, turl):
     link_guard(file, turl)
     live_styles_guard(file)
@@ -840,6 +851,7 @@ def main():
             parser.add_argument("--question")
             parser.add_argument("--why")
             parser.add_argument("--recommendation", default="Yes")
+            parser.add_argument("--allow-reused-ui", action="store_true")
         else:
             parser.add_argument("status", choices=("waiting", "approved", "rejected"))
         opts = parser.parse_args(a[1:])
@@ -857,6 +869,8 @@ def main():
         if cmd == "publish" and not f.is_file():
             raise SystemExit(f"local file missing: {f}; run: wireframe new {t}")
         title, turl, project_id = ("Base kit: full app", "https://app.hypertask.ai/detail/project-4060/255", 4060) if base else ticket_info(t)
+        if comment and not opts.allow_reused_ui:
+            reused_ui_guard(f, opts.question)
         if cmd == "publish" and not base:
             publish_guard(f, turl)
         sh = share()
