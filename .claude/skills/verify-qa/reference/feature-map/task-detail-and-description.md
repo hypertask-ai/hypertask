@@ -9,7 +9,7 @@
 - `local-writing-assistance` A lowercase letter typed at a paragraph start or after sentence punctuation is capitalized in an editable editor when the browser does not do it.
 - `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
-- `unread-ticket-opens-top` With `htpr-7315-unread-ticket-opens-top` on (Owner + QA), a ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
+- `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` With `htpr-7395-cached-static-first` on (Everyone), a cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path. Off mounts the editor immediately.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
@@ -52,8 +52,7 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
 (Owner + QA). On 2026-11-20 these read EVERYONE while their rows here say
-Owner + QA: `htpr-9025-ai-box-outline`, `htpr-7315-unread-ticket-opens-top`,
-`htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
+Owner + QA: `htpr-9025-ai-box-outline`, `htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
 unreachable and the test named in that row is the off proof, not a flag switch.
 `htpr-6177-auto-task-descriptions` read OFF, so its on screen is the unreached
 state.
@@ -94,13 +93,12 @@ not the flag. Follow the Batch 3 proof rule for the flag's live mode.
 
 ### Where a ticket opens
 
-With `htpr-7315-unread-ticket-opens-top` on, open three disposable tickets
+Open three disposable tickets
 that have no hash deep link: never read, already read with no new comments,
 and one with a newer comment than last read. They land on the description,
 the newest comment, and the first unread comment. A comment hash still wins.
 From a board, a scroll setting other than Bottom stays at the top. From an
-inbox item, scroll setting None stays at the top. Do not switch
-`htpr-7315-unread-ticket-opens-top` Off. Off proof:
+inbox item, scroll setting None stays at the top. Test:
 `tests/htpr-7315-initial-ticket-position.test.cjs`.
 
 ### Ticket chat reminder

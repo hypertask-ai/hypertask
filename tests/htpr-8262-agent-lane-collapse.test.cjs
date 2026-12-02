@@ -145,8 +145,6 @@ test("the real thread hook toggles all rows across a refresh", async () => {
   let currentUser = null;
   let events = null;
   const useHook = loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts", {
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/keys": { HTPR_7315_UNREAD_TICKET_OPENS_TOP_FLAG: "unread" },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => context },
     "@/utils/helperFunctions/helperFunctions": { emptyDescription: "", returnIfModalOrInputActive: () => false },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
@@ -168,7 +166,7 @@ test("the real thread hook toggles all rows across a refresh", async () => {
     "@/lib/constants/keyboard-handler": { KeyCodes: {} },
     "@/lib/constants/constants": {},
   }).default;
-  const queryClient = { getQueryData: () => ({}) };
+  const queryClient = { getQueryData: () => ({}), setQueryData: () => {} };
   let result;
   function Harness() {
     const [stacked, setStackedState] = React.useState({ 0: false, 1: false, 2: false });
