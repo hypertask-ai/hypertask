@@ -82,6 +82,7 @@ const setMemberRole = async (
     }
 
     if (expectedRole !== undefined) {
+      if (auditLog && !(await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, actingUserId))) return { status: 403, json: { message: "AI team changes are not available for this account." } };
       const where = {
         id: member.id,
         userId: targetUserId,
@@ -94,7 +95,7 @@ const setMemberRole = async (
         ? await prisma.$transaction(async (tx) => {
           const result = await tx.member.updateMany({ where, data: { role } });
           if (result.count === 1) await tx.aiSettingOperation.create({ data: operation });
-          if (result.count === 1 && auditLog && await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, actingUserId)) await tx.logs.create({ data: auditLog });
+          if (result.count === 1 && auditLog) await tx.logs.create({ data: auditLog });
           return result;
         })
         : await prisma.member.updateMany({ where, data: { role } });
