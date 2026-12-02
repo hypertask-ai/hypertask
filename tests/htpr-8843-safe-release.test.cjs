@@ -27,7 +27,6 @@ const HELD = {
   "htpr-7509-agent-role-screen": "access",
   "htpr-7509-write-agents-create-boards": "access",
   "htpr-7529-mcp-act-as-agent": "access",
-  "htpr-7577-add-existing-agent": "access",
   "htpr-7582-agent-access-request": "access",
   "htpr-7622-ai-settings": "access",
   "htpr-7663-scoped-agent-skills": "access",
