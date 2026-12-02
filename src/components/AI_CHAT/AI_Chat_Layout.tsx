@@ -15,7 +15,6 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8030_CHAT_OPEN_RACE_FLAG } from "@/lib/flags/definitions/htpr-8030-chat-open-race";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import {
   MOBILE_OVERLAY_SHEET_Z,
@@ -74,8 +73,7 @@ const ChatPanelsContent = ({ chat }: { chat: ChatContextType }) => {
     minimized,
   } = chat;
   const sideBySide = useFlag(HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG);
-  const chatCleanup = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
-  const dockMinimizedTab = chatCleanup && minimized && !showQuickTips;
+  const dockMinimizedTab = minimized && !showQuickTips;
   const idempotentChatOpen = useFlag(HTPR_8030_CHAT_OPEN_RACE_FLAG);
   const deferChatOpen = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);

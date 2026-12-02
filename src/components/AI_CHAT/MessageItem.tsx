@@ -1,5 +1,4 @@
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
 import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
@@ -349,9 +348,9 @@ const AssistantStreamingStatus: FC<AssistantStreamingStatusProps> = ({
   showCursor,
   isContentEmpty,
 }) => {
-  const chatCleanupEnabled = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
   const pathname = usePathname();
-  if (agentStatus && chatCleanupEnabled && !pathname?.startsWith("/chat")) {
+  const chatCleanupEnabled = !pathname?.startsWith("/chat");
+  if (agentStatus && chatCleanupEnabled) {
     return <div data-chat-status-indicator className="font-bold text-white-black">{agentStatus}</div>;
   }
   if (agentStatus) {
@@ -374,7 +373,7 @@ const AssistantStreamingStatus: FC<AssistantStreamingStatusProps> = ({
   return (
     <span
       data-chat-typing-cursor
-      data-chat-cleanup={chatCleanupEnabled && !pathname?.startsWith("/chat") ? "" : undefined}
+      data-chat-cleanup={chatCleanupEnabled ? "" : undefined}
       className={showCursor ? "inline-block" : "hidden"}
     />
   );

@@ -1,4 +1,3 @@
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/definitions/htpr-7316-chat-scope-ticket";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
@@ -175,7 +174,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const router = useRouter();
   const pathname = usePathname();
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
-  const chatCleanup = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG) && !isFullScreenChat;
+  const chatCleanup = !isFullScreenChat;
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatDelete = useFlag(HTPR_7575_PHONE_CHAT_DELETE_FLAG);
   const chatHeaderNameEnabled = useFlag(HTPR_7773_CHAT_HEADER_NAME_FLAG);
