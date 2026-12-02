@@ -1264,6 +1264,11 @@ test('HTPR-8998: a newer ask or a different wireframe needs a fresh yes', async 
     const repost = htpr8998Note({ id: 460000, createdAt: '2026-11-30T00:00:00.000Z', text: `<p>Updated wireframe: ${htpr8998Link}</p>${ask}` });
     assert.equal((await decision(htpr8998({ extra: [repost] }))).state, 'failure', ask);
   }
+  const published = htpr8998Note({ id: 460002, createdAt: '2026-11-30T00:00:00.000Z', text: '<p><strong>What this is:</strong> a picture of Jump to top, before any code is written.</p>' +
+    `<p><strong>Wireframe ready for Jump to top.</strong></p><p><a href="${htpr8998Link}">${htpr8998Link}</a></p>` +
+    '<p><span data-type="mention" class="mention" data-id="Valentin Yeo" data-label="name-6">Valentin Yeo</span> Question: <strong>Is the round button right?</strong></p>' +
+    "<p>Yes: it gets built as shown, behind the ticket's flag.</p><p>No: nothing gets built; say what to change.</p>" });
+  assert.equal((await decision(htpr8998({ extra: [published] }))).state, 'failure');
   const other = htpr8998Note({ id: 460001, createdAt: '2026-11-30T00:00:00.000Z', text: '<p>Wireframe: https://hypertask.app/wireframes/htpr-9000</p>' });
   assert.equal((await decision(htpr8998({ extra: [other] }))).state, 'failure');
   assert.equal((await decision(htpr8998({ note: { text: '<p>Wireframe: https://hypertask.app/wireframes/htpr-9000</p>' } }))).state, 'failure');
