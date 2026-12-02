@@ -18,6 +18,7 @@ import {
   showCommandsAtom,
   appShellRailAtom,
   kanbanRunningOnlyAtom,
+  boardSearchAtom,
 } from "../../../../store";
 
 import { IAgent, ILabel, IProject, ISection, IUser, IPriority, IEstimate, ITaskLabel, ITask, IStatus, IAllCommands } from "@/models/model";
@@ -51,7 +52,6 @@ import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/Conn
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
 import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFilterHelperFunction";
-import { boardSearchAtom } from "@/store";
 import { useGetArchivedTasksOnBoard } from "@/hooks/Homepage/useGetArchivedTasksOnBoard";
 import { useShowArchivedOnBoard } from "@/hooks/Homepage/useShowArchivedOnBoard";
 import { useBoardRealtime } from "@/hooks/realtime/useBoardRealtime";
