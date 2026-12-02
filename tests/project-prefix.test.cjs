@@ -478,7 +478,6 @@ test("transaction locks and fresh prefix reads protect concurrent create and mov
   assert.match(single, /requestedMutation.ticketNumber = `\$\{destination.uniqueIdentifier\}-/);
   assert.match(single, /requestedMutation.projectId !== undefined && !enforceMoveLimits/);
   const enforcedMove = single.indexOf("if (enforceMoveLimits)");
-  assert.ok(enforcedMove > single.indexOf("await assertTaskCountTransition"));
   assert.ok(enforcedMove < single.indexOf("updateData.ticketNumber ="));
   assert.doesNotMatch(single, /ticketNumber: currentState.ticketNumber,\s+parentTaskId/);
 });

@@ -22,9 +22,8 @@ process.on("exit", () => {
   else global.React = previousReact;
 });
 
-const legacy = { planLimits: false, unlimitedTickets: false };
-const capped = { planLimits: true, unlimitedTickets: false };
-const boardsAndFilesOnly = { planLimits: true, unlimitedTickets: true };
+const legacy = { planLimits: false };
+const capped = { planLimits: true };
 
 function text(flags) {
   const lines = limits.freePlanLimitCopy(flags);
@@ -51,28 +50,23 @@ test("free plan copy with the limits flag off matches the legacy rule and states
   assert.equal(text(legacy).includes("Unlimited tickets"), true);
   assert.equal(/MB|250|Up to 2 boards/.test(text(legacy)), false);
   assert.deepEqual(freeAmounts(legacy), lines);
-  assert.deepEqual(freeAmounts({ planLimits: false, unlimitedTickets: true }), lines);
 });
 
-test("free plan copy with the limits flag on uses the enforced board, ticket and file values", () => {
+test("free plan copy with the limits flag on uses the enforced board and file values and unlimited tickets", () => {
   const lines = limits.freePlanLimitCopy(capped);
   const megabytes = limits.FREE_PLAN_MAX_FILE_BYTES / (1024 * 1024);
   assert.deepEqual(lines.slice(0, 3), [
     `Up to ${limits.FREE_PLAN_MAX_BOARDS} boards (archived don't count)`,
-    `Up to ${limits.FREE_PLAN_MAX_TICKETS} open tickets`,
+    "Unlimited tickets",
     `Up to ${megabytes} MB each on tickets and comments`,
   ]);
   assert.equal(lines[0], "Up to 2 boards (archived don't count)");
-  assert.equal(lines[1], "Up to 250 open tickets");
   assert.equal(lines[2], "Up to 10 MB each on tickets and comments");
-  assert.equal(lines.includes("Unlimited tickets"), false);
   assert.equal(lines.includes("Up to 2 GB attachment storage per team"), true);
   assert.equal(limits.freePlanLimitCopy(legacy).some((line) => line.includes("2 GB")), false);
   const shown = text(capped);
   assert.equal(shown.includes("Up to 2 boards (archived don't count)"), true);
-  assert.equal(shown.includes("Up to 250 open tickets"), true);
   assert.equal(shown.includes("Up to 10 MB each on tickets and comments"), true);
-  assert.equal(shown.includes("Unlimited tickets"), false);
   assert.deepEqual(freeAmounts(capped), lines);
 });
 
@@ -85,25 +79,11 @@ test("the file line uses freeFileByteLimit: 10 MB, or 25 MB when that flag is on
   assert.equal(twentyFive, "Up to 25 MB each on tickets and comments");
   assert.equal(limits.freePlanLimitCopy(capped).includes(ten), true);
   assert.equal(limits.freePlanLimitCopy({ ...capped, raisedFileLimit: true }).includes(twentyFive), true);
-  assert.equal(limits.freePlanLimitCopy({ ...boardsAndFilesOnly, raisedFileLimit: true }).includes(twentyFive), true);
-  const limitsOff = { planLimits: false, unlimitedTickets: false, raisedFileLimit: true };
+  const limitsOff = { planLimits: false, raisedFileLimit: true };
   assert.equal(limits.freePlanLimitCopy(limitsOff).some((line) => line.includes("MB")), false);
   assert.equal(text(limitsOff).includes("MB"), false);
   assert.equal(text({ ...capped, raisedFileLimit: true }).includes(twentyFive), true);
   assert.deepEqual(freeAmounts({ ...capped, raisedFileLimit: true }).includes(twentyFive), true);
-});
-
-test("an enabled ticket-cap bypass keeps board and file limits and says tickets are unlimited", () => {
-  const lines = limits.freePlanLimitCopy(boardsAndFilesOnly);
-  assert.equal(lines[0], "Up to 2 boards (archived don't count)");
-  assert.equal(lines[1], "Unlimited tickets");
-  assert.equal(lines[2], "Up to 10 MB each on tickets and comments");
-  assert.equal(lines.some((line) => line.includes("250")), false);
-  const shown = text(boardsAndFilesOnly);
-  assert.equal(shown.includes("Unlimited tickets"), true);
-  assert.equal(shown.includes("Up to 10 MB each"), true);
-  assert.equal(shown.includes("250"), false);
-  assert.deepEqual(freeAmounts(boardsAndFilesOnly), lines);
 });
 
 test("shown BYOK and Pro prices are $10 or $20 monthly and $96 or $192 yearly", () => {

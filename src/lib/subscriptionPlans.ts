@@ -233,7 +233,7 @@ const subscriptionPlanTemplates: ISubscriptionPlan[] = [
   },
 ];
 
-const legacyFreePlan: FreePlanLimitFlags = { planLimits: false, unlimitedTickets: false };
+const legacyFreePlan: FreePlanLimitFlags = { planLimits: false };
 
 function withFreeLimits(plan: ISubscriptionPlan, flags: FreePlanLimitFlags): ISubscriptionPlan {
   if (plan.id !== "Free") return plan;

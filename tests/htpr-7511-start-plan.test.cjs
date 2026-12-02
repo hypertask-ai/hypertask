@@ -43,7 +43,6 @@ async function withButton(fn, backend) {
     if (
       name === "htpr-7686-free-plan-limits"
       || name === "htpr-7922-unlimited-free-boards"
-      || name === "htpr-7923-unlimited-free-tickets"
       || name === "htpr-7924-free-file-25mb"
     ) return false;
     assert.fail(`unexpected flag ${name}`);

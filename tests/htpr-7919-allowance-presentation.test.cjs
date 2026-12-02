@@ -7,7 +7,7 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 const plans = load("src/lib/subscriptionPlans.ts", {
   "@/lib/freePlanLimits": load("src/lib/freePlanLimits.ts"),
 });
-const limits = { planLimits: false, unlimitedTickets: false };
+const limits = { planLimits: false };
 
 test("plan copy changes only the Pro allowance perk, never prices or limits", () => {
   const before = plans.subscriptionPlansFor(limits);

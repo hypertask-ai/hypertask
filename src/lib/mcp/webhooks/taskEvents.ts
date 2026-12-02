@@ -1,5 +1,4 @@
 import type { Prisma, PrismaClient } from '@prisma/client'
-import { assertProjectTicketRoom, isPlanLimitsEnabled } from '@/lib/planLimits'
 import { persistBoardWebhookEvent } from './outbox'
 import type { WebhookDelivery, WebhookTaskStatus } from './events'
 import { enqueueTaskCreated, processAnalyticsIntentSoon, type CreationChannel } from '../../telemetry/savedWork'
@@ -48,11 +47,9 @@ export async function createTaskWithBoardWebhookOutbox<T>(
   ) => Promise<CreatedTaskResult<T>>,
   channel: CreationChannel,
   analyticsAgentId: string | null = null,
-  projectId?: number,
+  _projectId?: number,
 ): Promise<{ result: T; boardWebhookDeliveryIds: string[] }> {
-  const enforceLimits = await isPlanLimitsEnabled(actor.actingUserId ?? actor.userId)
-  if (enforceLimits && projectId == null) throw new Error("Ticket destination is required")
-  return createTaskWithOutbox(db, actor, createTask, channel, analyticsAgentId, enforceLimits ? projectId : undefined)
+  return createTaskWithOutbox(db, actor, createTask, channel, analyticsAgentId)
 }
 
 export async function createProvisionedTaskWithBoardWebhookOutbox<T>(
@@ -72,16 +69,8 @@ async function createTaskWithOutbox<T>(
   createTask: (tx: Prisma.TransactionClient) => Promise<CreatedTaskResult<T>>,
   channel: CreationChannel,
   analyticsAgentId: string | null,
-  projectId?: number,
 ): Promise<{ result: T; boardWebhookDeliveryIds: string[] }> {
   const committed = await db.$transaction(async (tx) => {
-    if (projectId != null) {
-      await assertProjectTicketRoom(tx, projectId, 1, {
-        actorUserId: actor.actingUserId ?? actor.userId,
-        agentId: actor.actingAgentId ?? actor.agentId,
-        entryPoint: `task.create.${channel}`,
-      })
-    }
     const created = await createTask(tx)
     const boardWebhookDeliveryIds = await persistTaskCreatedWebhook(
       tx,
