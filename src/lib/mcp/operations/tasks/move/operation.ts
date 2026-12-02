@@ -224,8 +224,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const taskState = await prisma.task.findUnique({
-      where: { id: taskRef.id },
+    const taskState = await prisma.task.findFirst({
+      where: { id: taskRef.id, project: getProjectWhere(user.id, ctx.agentId, ctx.teamScope) },
       select: { status: true },
     });
     if (taskState?.status === "Archive") {

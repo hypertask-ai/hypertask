@@ -36,11 +36,8 @@ function loadMove({ taskStatus, agentId = "agent-a" }) {
     "@/lib/prisma": {
       default: {
         task: {
-          findFirst: async () => SOURCE_TASK,
-          findUnique: async ({ select } = {}) =>
-            select?.status
-              ? { status: taskStatus }
-              : { id: SOURCE_TASK.id, projectId: TARGET_BOARD, title: "On the target board" },
+          findFirst: async ({ select } = {}) => (select?.status ? { status: taskStatus } : SOURCE_TASK),
+          findUnique: async () => ({ id: SOURCE_TASK.id, projectId: TARGET_BOARD, title: "On the target board" }),
         },
         user: {
           findUnique: async () => ({ id: 6, email: "owner@example.invalid", displayName: "Owner", photoURL: null }),
