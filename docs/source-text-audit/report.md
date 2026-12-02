@@ -104,7 +104,7 @@ Seconds are the sum of per-file child-process wall time, so they overlap across 
 | `tests/flags-page-dropdown-filters.test.cjs` | mixed | 1 | 10 | src/app/admin/flags/FeatureFlagsAdmin.tsx, src/app/admin/flags/useFlagsPageFilters.ts, ... | rewrite (rewrite:mixed) | 10 behaviour tests in this file |
 | `tests/get-session-user-fast-path.test.cjs` | mixed | 1 | 13 | @/lib/auth/agentScope, @/lib/auth/agentTeamScope, ... | keep (keep:ticket) | HTPR-5820 |
 | `tests/guest-adoption.test.cjs` | mixed | 1 | 6 | src/lib/telemetry/activationOccurrences.ts, src/utils/controllers/demo/adoptGuestBoards.ts | rewrite (rewrite:mixed) | 6 behaviour tests in this file |
-| `tests/haiku-5-5-default.test.cjs` | mixed | 1 | 15 | @/lib/flags, @/lib/flags/definitions/htpr-7634-openai-only-default, ... | rewrite (rewrite:mixed) | 15 behaviour tests in this file |
+| `tests/haiku-5-5-default.test.cjs` | mixed | 1 | 15 | @/lib/flags, @/lib/flags/definitions/htpr-7732-baseten-byok, ... | rewrite (rewrite:mixed) | 15 behaviour tests in this file |
 | `tests/haiku-5-5-model.test.cjs` | mixed | 3 | 26 | @/app/api/ai/_lib/planGate, @/app/api/ai/_lib/sharedAllowance, ... | rewrite (rewrite:mixed) | 26 behaviour tests in this file |
 | `tests/heavy-job.test.cjs` | mixed | 1 | 18 | scripts/run-tests.mjs | keep (keep:policy) | scripts/run-tests.mjs |
 | `tests/htpr-6371-mobile-search.test.cjs` | mixed | 6 | 4 | src/app/search/SearchChipsInput.tsx, src/lib/flags/definitions/htpr-6371-mobile-search.ts, ... | rewrite (rewrite:mixed) | 4 behaviour tests in this file |

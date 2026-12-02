@@ -165,7 +165,6 @@
     "htpr-7622-ai-settings": "OWNER_AND_QA",
     "htpr-7624-sealed-webhook-keys": "EVERYONE",
     "htpr-7627-ticket-first-screen": "EVERYONE",
-    "htpr-7634-openai-only-default": "EVERYONE",
     "htpr-7644-board-cards-first-draw": "EVERYONE",
     "htpr-7649-sidebar-view-saved": "EVERYONE",
     "htpr-7650-ai-chat-open-switches": "EVERYONE",
