@@ -216,6 +216,27 @@ function pickerHarness() {
   return { query, groupArgs, rows };
 }
 
+test.describe("picker eligibility", () => {
+  test(`existing caller intersects server eligibility before grouping`, async () => {
+    const h = pickerHarness();
+    assert.equal(h.groupArgs[4], true);
+    assert.deepEqual(h.query.queryKey, ["htpr-7577-owned-agents", 6, "hypertask"]);
+    const urls = [];
+    const previous = global.fetch;
+    global.fetch = async url => {
+      urls.push(url);
+      return Response.json({ success: true, agents: url === "/api/agents/owned" ? h.rows : [{ id: "mini-boss" }] });
+    };
+    try {
+      const rows = await h.query.queryFn();
+      assert.deepEqual(rows.map(row => row.id), ["mini-boss"]);
+      assert.deepEqual(urls, ["/api/agents/owned", "/api/agents?teamId=hypertask"]);
+    } finally {
+      global.fetch = previous;
+    }
+  });
+});
+
 test("picker refuses to offer candidates when server eligibility fails", async () => {
   const h = pickerHarness();
   const previous = global.fetch;
@@ -293,6 +314,24 @@ function detailHarness({ changes = {}, targetMembership = null, actingAgentId = 
     }),
   };
 }
+
+test.describe("direct Board access", () => {
+  test(`direct Board access exposes eligible cross-team board`, async () => {
+    const h = detailHarness();
+    const response = await h.get();
+    assert.equal(response.status, 200);
+    const { agent: result } = await response.json();
+    const targetBoard = result.boardAccess.find(board => board.id === 4060);
+    assert.equal(targetBoard.member, false);
+    assert.equal(targetBoard.canChange, true);
+    assert.equal(targetBoard.unavailableReason, null);
+    assert.deepEqual(result.boards.map(board => board.id), [2128]);
+    assert.equal(result.boardAccess.find(board => board.id === 2128).canChange, true);
+    for (const key of ["credentialTeamId", "credentialTeamAccessBinding", "crossTeamHomeTeamId", "crossTeamAccessGranted"]) {
+      assert.equal(Object.hasOwn(result, key), false);
+    }
+  });
+});
 
 for (const status of ["Accepted", "Pending"]) {
   test(`direct Board access respects owner team membership ${status}`, async () => {

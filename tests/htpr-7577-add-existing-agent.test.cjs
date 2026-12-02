@@ -366,7 +366,7 @@ test("picker: arrow keys wrap over enabled agents only and Enter opens confirmat
 
 test("picker: confirmed Add calls the existing mutation, refreshes the board, toasts and closes", async () => {
   await withPicker({ agents: [agent("Docs Bot")] }, async ({ key, calls, invalidations, successes, closes, queries }) => {
-    assert.deepEqual(queries[0].queryKey, ["htpr-7577-owned-agents", 42, "team-a", false]);
+    assert.deepEqual(queries[0].queryKey, ["htpr-7577-owned-agents", 42, "team-a"]);
     await key(13);
     await key(13);
     assert.deepEqual(calls, [{ projectId: 15, agentId: "Docs Bot" }]);
