@@ -33,7 +33,22 @@ function visibleFiles(files) {
       (filename.startsWith('src/pages/') && !filename.startsWith('src/pages/api/')) ||
       (filename.startsWith('src/app/') && !filename.startsWith('src/app/api/'))) &&
     /\.(tsx|jsx|css|scss)$/.test(filename) &&
-    !/(?:\.(?:test|spec|stories)\.|(?:^|\/)__tests__\/)/.test(filename));
+    !/(?:\.(?:test|spec|stories)\.|(?:^|\/)__tests__\/)/.test(filename)).filter((file) => !isHeadlessAddedComponent(file));
+}
+
+const IMPERATIVE_UI = /\b(?:createElementNS|createElement|insertAdjacentHTML|innerHTML|outerHTML|jsxDEV|jsxs|jsx)\b/g;
+
+function isHeadlessAddedComponent(file) {
+  if (file.status !== 'added' || !file.filename.startsWith('src/components/') || !/\.(tsx|jsx)$/.test(file.filename) ||
+    file.deletions !== 0 || typeof file.patch !== 'string' || !(file.additions > 0)) return false;
+  const [header, ...rows] = file.patch.replace(/\n$/, '').split('\n');
+  const count = /^@@ -0,0 \+1(?:,(\d+))? @@/.exec(header);
+  if (!count || Number(count[1] ?? 1) !== file.additions || rows.length !== file.additions ||
+    rows.some((row) => row[0] !== '+')) return false;
+  const source = rows.map((row) => row.slice(1)).join('\n') + '\n';
+  const scanned = scanFlagSource(source);
+  if (!scanned) return false;
+  return scanned.elements.size === 0 && ![...source.matchAll(IMPERATIVE_UI)].some((match) => scanned.code.has(match.index));
 }
 
 const PRODUCTION_MODES = 'e2e/smoke/production-flag-modes.json';

@@ -125,5 +125,29 @@
     "src/components/notifications/comment.tsx": 1,
     "src/components/sidebars/RightSidebar/Notifications Sidebar/MentionNotificationsSidebar.tsx": 1,
     "src/components/sidebars/RightSidebar/Single section items/index.tsx": 1
+  },
+  "no-headless-component-files": {
+    "src/components/Analytics/PostHogAnalytics.tsx": 1,
+    "src/components/Common/AttachmentsUpload/FileUploadHandler.tsx": 1,
+    "src/components/ErrorBoundary/ClientErrorReporter.tsx": 1,
+    "src/components/FilesImageFallback.tsx": 1,
+    "src/components/PageComponents/Calendar/task-form.tsx": 1,
+    "src/components/PageComponents/TaskDetail/CommentAndDescription/ContextMenu/useGetSelectionDetails.tsx": 1,
+    "src/components/RTE/Extensions/SlashCommands/RenderCommands.tsx": 1,
+    "src/components/RTE/Extensions/SlashCommands/SlashCommands.tsx": 1,
+    "src/components/RTE/Extensions/Snippets/RenderSnippets.tsx": 1,
+    "src/components/RTE/Extensions/Snippets/Snippets.tsx": 1,
+    "src/components/RTE/Extensions/YoutubeTiptap/index.tsx": 1,
+    "src/components/RTE/TipTapTaskDetail.tsx": 1,
+    "src/components/RTE/taskDetailEditorPresentation.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorDrafts.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorEvents.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorFocus.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorKeyboard.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorSave.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorState.tsx": 1,
+    "src/components/RTE/useTaskDetailEditorWriter.tsx": 1,
+    "src/components/System/DeploySkewGuard.tsx": 1,
+    "src/components/analytics/StoreUTM.tsx": 1
   }
 }

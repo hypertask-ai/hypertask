@@ -2423,3 +2423,35 @@ process.stdout.write('HTTP/2.0 200 OK\\r\\n\\r\\n' + JSON.stringify(data));
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('HTPR-9620 headless listener beside reused UI passes without a wireframe; rendered, imperative or unreadable files still fail', async () => {
+  const { evaluate } = await gate;
+  const source = [
+    'import { useEffect, useState } from "react";',
+    'import { getActiveAccountId, listAccounts, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";',
+    'const AccountSwitchShortcut = () => {',
+    '  const [accounts, setAccounts] = useState<SwitchAccount[]>([]);',
+    '  useEffect(() => {',
+    '    const onKeyDown = (event: KeyboardEvent) => runAccountSwitchShortcut({ event, accounts, activeId: getActiveAccountId(), switchAccount });',
+    '    window.addEventListener("keydown", onKeyDown, true);',
+    '    return () => window.removeEventListener("keydown", onKeyDown, true);',
+    '  }, [accounts]);',
+    '  return null;',
+    '};',
+    'export default AccountSwitchShortcut;',
+  ].join('\n');
+  const added = (text) => ({ filename: 'src/components/ProviderGlobal/AccountSwitchShortcut.tsx', status: 'added', deletions: 0,
+    additions: text.split('\n').length, patch: [`@@ -0,0 +1,${text.split('\n').length} @@`, ...text.split('\n').map((line) => `+${line}`)].join('\n') });
+  const check = (file) => evaluate({ title: 'HTPR-9620 [FEATURE] Keyboard shortcut to switch accounts', author: 'builder', comments: [], files: [
+    { filename: 'src/components/Modals/Settings/ShortcutsSection.tsx', status: 'modified' },
+    { filename: 'src/components/sidebars/keyboardShortcuts.tsx', status: 'modified' }, file] });
+  assert.deepEqual(check(added(source)), { state: 'success', description: 'No new component file; reused UI ships behind its flag without a wireframe', details: [] });
+  const headless = added(source);
+  for (const file of [
+    added(source.replace('return null;', 'return <button>Switch</button>;')),
+    added(source.replace('return null;', 'document.body.append(document.createElement("div"));')),
+    { ...headless, patch: undefined },
+    { ...headless, patch: headless.patch.split('\n').slice(0, -2).join('\n') },
+    { ...headless, patch: `${headless.patch}\n\\ No newline at end of file` },
+  ]) assert.equal(check(file).state, 'failure', file.patch);
+});

@@ -183,3 +183,17 @@ test("ordinary saves beside preview, review or shared view controls remain valid
     '<button onClick={saveAs}>Download file</button>;',
   ]) assert.deepEqual(await lint(code), [], code);
 });
+
+test("HTPR-9620 headless listener under src/components/ fails; JSX, .ts hooks and baselined files pass", async () => {
+  const rule = "no-headless-component-files";
+  const shortcut = 'import { useEffect } from "react";\nconst AccountSwitchShortcut = () => {\n  useEffect(() => {\n    window.addEventListener("keydown", onKeyDown, true);\n  }, []);\n  return null;\n};\nexport default AccountSwitchShortcut;\n';
+  const failed = await lint(shortcut, "src/components/ProviderGlobal/AccountSwitchShortcut.tsx", rule);
+  assert.equal(failed.length, 1);
+  assert.match(failed[0].message, /src\/hooks\/ or src\/lib\/ as a \.ts file.*triggers UX sign-off/);
+  assert.deepEqual(await lint(shortcut.replace("return null;", "return <></>;"), "src/components/ProviderGlobal/AccountSwitchShortcut.tsx", rule), []);
+  assert.deepEqual(await lint(shortcut.replace("return null;", "return <kbd>Ctrl</kbd>;"), "src/components/ProviderGlobal/AccountSwitchShortcut.tsx", rule), []);
+  assert.deepEqual(await lint(shortcut, "src/hooks/General/useAccountSwitchShortcut.ts", rule), []);
+  for (const filename of Object.keys(require("../eslint-local-rules/ui-patterns-baseline.json")[rule])) {
+    assert.deepEqual(await lint(readFileSync(resolve(root, filename), "utf8"), filename, rule), [], filename);
+  }
+});

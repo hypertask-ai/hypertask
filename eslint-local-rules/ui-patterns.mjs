@@ -128,12 +128,32 @@ const noNewSelectionStyles = ratchet(
   ],
 );
 
+const noHeadlessComponentFiles = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: { headless: "Files under src/components/ with no JSX belong in src/hooks/ or src/lib/ as a .ts file, not a .tsx/.jsx component. Adding a .tsx/.jsx file under src/components/ classifies the change as new visible UI and triggers UX sign-off." },
+  },
+  create(context) {
+    const file = relative(root, context.filename).replaceAll("\\", "/");
+    if (!/^src\/components\/.*\.(?:tsx|jsx)$/.test(file) || /(?:\.(?:test|spec|stories)\.|(?:^|\/)__tests__\/)/.test(file)) return {};
+    let jsx = 0;
+    return {
+      "JSXElement, JSXFragment"() { jsx++; },
+      "Program:exit"(node) {
+        if (jsx === 0 && baseline["no-headless-component-files"]?.[file] !== 1) context.report({ node, messageId: "headless" });
+      },
+    };
+  },
+};
+
 export const uiPatternsPlugin = {
   meta: { name: "hypertask-ui-reuse", version: cacheVersion },
   rules: {
     "no-new-choice-menus": noNewChoiceMenus,
     "no-new-view-save-actions": noNewViewSaveActions,
     "no-new-selection-styles": noNewSelectionStyles,
+    "no-headless-component-files": noHeadlessComponentFiles,
   },
 };
 
