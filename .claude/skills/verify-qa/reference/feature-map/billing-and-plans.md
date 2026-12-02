@@ -15,6 +15,7 @@
 - `trial-paywall` An onboarded person whose trial is still unused can open `/trial` and sees a full-screen Choose Your Plan paywall. Anyone else is sent home.
 - `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. Anything else shows "Something Went Wrong".
 - `plan-ai-caps` With `htpr-7324-plan-ai-caps` on for the team owner, included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. Off keeps the older $40 paid and $1 free monthly caps.
+- `free-auto-ai-cap` With `htpr-7925-free-auto-ai-cap` on for the team owner, a Free team's automatic AI stops at $2 a month and runs only on boards a person opened or edited in the last 14 days. BYOK, comped Pro and paid teams are unchanged.
 - `remaining-ai-spend` With `htpr-7394-remaining-ai-spend` on for the team owner, Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys.
 - `internal-team-saved-plan` The internal team uses its saved subscription or comp for AI access, board admission, and the open board billing chip.
 - `vercel-budget-alerts` A signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
@@ -70,6 +71,14 @@ Open `/trial-plan-confirmation` while signed in. The page tries to create a Stri
 ### Plan AI caps
 
 `htpr-7324-plan-ai-caps` has no page of its own. It follows the team owner. On, included AI for a paid or comped Pro seat is $5 times the highest seat count seen that month. BYOK is $2.50 times the highest member count seen that month, with no daily cap. Free is $1 for the month and $0.25 for the day. A guest demo account keeps the free daily cap. Off, paid included AI stays $40 for the month and free stays $1 for the month, with no daily cap. A team that spends the month sees "This team has used its included AI allowance for this month. Upgrade or add your own AI key to continue." A team that spends the day sees "This team has used today's included AI allowance. Try again tomorrow, upgrade or add your own AI key."
+
+### Free automatic AI cap
+
+`htpr-7925-free-auto-ai-cap` has no page of its own. It follows the team owner and defaults to Owner + QA. It applies only to a team on the shared Hypertask key that `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` treats as Free. A shared-key team with a saved BYOK plan or a comped Pro plan gets the seat allowance there, so it is not Free and keeps the old limits even with the flag on. A guest demo owner counts as Free. Managed paid keys never reach the check.
+
+On, automatic AI (summaries, task questions) on a Free team stops at $2 for the month, set in `src/app/api/ai/_lib/freeAutomaticAi.ts`. The refusal reads "Automatic summaries are paused for this month on the Free plan." It resumes on the 1st. With `htpr-7324-plan-ai-caps` also on, the plan cap of $1 a month and $0.25 a day already covers automatic AI, so only the board check below is added. A call tagged with one board also needs a person to have opened that board, opened a task on it or created or edited a task there in the last 14 days. Agents and CLI tokens do not count. An idle board's call reads "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on." A call with no board tag, such as a Slack summary, is capped but not board-checked. Manual AI keeps the $1 Free allowance. Off, automatic AI keeps 10 times the manual allowance and every board stays eligible. If the owner, flag or saved plan cannot be read, the check counts as Off.
+
+Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-cap.test.cjs` covers the $2 cap, the 14-day board window, and BYOK and comped Pro staying unchanged.
 
 ### Remaining AI spend
 

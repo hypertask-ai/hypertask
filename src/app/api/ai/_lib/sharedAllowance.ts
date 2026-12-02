@@ -997,7 +997,8 @@ async function reserveSharedAllowance(args: {
       committed: Number(decision[1]), liveHolds: Number(decision[2]), requestedHold: amountMicroUsd, policyMode: "legacy",
       fundingSource: args.fundingSource ?? "unknown",
     }, month.key);
-    throw new SharedAiAllowanceExceededError(month.key, "month", args.freeAutomatic ? FREE_AUTOMATIC_AI_PAUSED_MESSAGE : undefined);
+    if (args.freeAutomatic) throw new SharedAiAllowanceExceededError(month.key, "month", FREE_AUTOMATIC_AI_PAUSED_MESSAGE);
+    throw new SharedAiAllowanceExceededError(month.key);
   }
 
   return {

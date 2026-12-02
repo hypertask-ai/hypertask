@@ -51,9 +51,34 @@ export async function teamPlanAllowanceEnabled(teamId: string): Promise<boolean>
   return await planMode(teamId) !== "legacy";
 }
 
+async function ownerIsGuest(owner: { userId: number; uid?: string }): Promise<boolean> {
+  if (owner.uid === undefined) {
+    const user = await prisma.user.findUnique({ where: { id: owner.userId }, select: { uid: true } });
+    if (!user) throw new Error("AI allowance owner identity is unavailable");
+    owner.uid = user.uid;
+  }
+  return owner.uid.startsWith("guest_");
+}
+
+async function seatAllowanceBasis(
+  teamId: string,
+  owner: { compedPro: boolean },
+  fundingSource: FundingSource,
+  demoGlobal: boolean,
+): Promise<"seats" | "members" | null> {
+  if (demoGlobal) return null;
+  if (fundingSource === "managed") return "seats";
+  if (fundingSource !== "shared") return null;
+  const savedPlan = await storePlanIdForProject(null, teamId);
+  if (savedPlan === "BYOK") return "members";
+  return savedPlan === "Pro" && owner.compedPro ? "seats" : null;
+}
+
 export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<boolean> {
   try {
-    return await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, (await teamOwner(teamId)).userId);
+    const owner = await teamOwner(teamId);
+    if (!(await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, owner.userId))) return false;
+    return await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
   } catch {
     return false;
   }
@@ -156,19 +181,11 @@ export async function resolveTeamAllowancePolicy(
   let ownerIdentityConfirmed = false;
   try {
     const owner = await teamOwner(teamId);
-    if (owner.uid === undefined) {
-      const user = await prisma.user.findUnique({ where: { id: owner.userId }, select: { uid: true } });
-      if (!user) throw new Error("AI allowance owner identity is unavailable");
-      owner.uid = user.uid;
-    }
-    demoGlobal = owner.uid.startsWith("guest_");
+    demoGlobal = await ownerIsGuest(owner);
     ownerIdentityConfirmed = true;
-    const savedPlan = fundingSource === "shared" && !demoGlobal
-      ? await storePlanIdForProject(null, teamId)
-      : null;
-    const byok = savedPlan === "BYOK";
-    const compedPro = savedPlan === "Pro" && owner.compedPro;
-    if ((fundingSource === "managed" || byok || compedPro) && !demoGlobal) {
+    const basis = await seatAllowanceBasis(teamId, owner, fundingSource, demoGlobal);
+    const byok = basis === "members";
+    if (basis !== null) {
       const month = aiAllowancePeriod();
       const seats = await cachedPaidSeats(teamId, month.key, byok);
       const highWaterKey = `ai-allowance:${month.key}:${teamId}:${byok ? "members-high" : "seats-high"}`;

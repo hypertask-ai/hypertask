@@ -8,6 +8,9 @@ const PAUSED = "Automatic summaries are paused for this month on the Free plan."
 let currentRedis;
 let flagOwners = new Set();
 let ownerLookupFails = false;
+const FLAG_OWNER = 7925;
+const FLAG_OWNER_TEAMS = new Set(["flag-team", "byok-team", "comped-pro-team", "guest-team"]);
+const SAVED_PLANS = { "byok-team": "BYOK", "comped-pro-team": "Pro", "guest-team": "BYOK" };
 const stubs = {
   "@/lib/redis": { getRedis: async () => currentRedis },
   "@/lib/flags": {
@@ -18,11 +21,24 @@ const stubs = {
       team: {
         findUnique: async ({ where }) => {
           if (ownerLookupFails) throw new Error("owner lookup unavailable");
-          return { googleAccount: { userId: where.id === "flag-team" ? 7925 : 1 }, compedUntil: null, compedPlan: null };
+          const comped = where.id === "comped-pro-team";
+          return {
+            googleAccount: { userId: FLAG_OWNER_TEAMS.has(where.id) ? FLAG_OWNER : 1 },
+            compedUntil: comped ? new Date(Date.now() + 30 * DAY_MS) : null,
+            compedPlan: comped ? "Pro" : null,
+          };
         },
+      },
+      user: {
+        findUnique: async ({ where }) => ({ uid: where.id === FLAG_OWNER && guestOwner ? "guest_7925" : `user_${where.id}` }),
       },
     },
   },
+};
+let guestOwner = false;
+const policyStubs = {
+  ...stubs,
+  "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async (_projectId, teamId) => SAVED_PLANS[teamId] ?? "Free" },
 };
 
 function fakeRedis() {
@@ -350,14 +366,61 @@ test("only people mark a board active; agents and CLI tokens never do", async ()
 });
 
 test("the flag is read for the team owner and fails closed to Off", async () => {
-  const { freeAutomaticAiLimitsEnabled } = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", stubs);
-  flagOwners = new Set([7925]);
+  const { freeAutomaticAiLimitsEnabled } = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
+  flagOwners = new Set([FLAG_OWNER]);
   assert.equal(await freeAutomaticAiLimitsEnabled("flag-team"), true);
   assert.equal(await freeAutomaticAiLimitsEnabled("other-team"), false);
   ownerLookupFails = true;
   assert.equal(await freeAutomaticAiLimitsEnabled("missing-team"), false);
   ownerLookupFails = false;
   flagOwners = new Set();
+});
+
+test("flag on: BYOK and comped Pro teams on the shared key are paid, so no $2 cap and no board check", async (t) => {
+  withClock(t, "2026-12-02T10:00:00.000Z");
+  const planPolicy = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
+  flagOwners = new Set([FLAG_OWNER]);
+  try {
+    for (const team of ["byok-team", "comped-pro-team"]) {
+      currentRedis = fakeRedis();
+      assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled(team), false, team);
+      const wrapped = createSharedAllowanceMiddleware({
+        allowanceUsd: 1,
+        fundingSource: "shared",
+        gatewayApiKey: "vck_shared",
+        modelSlug: "test/summary",
+        freeAutomaticLimits: planPolicy.freeAutomaticAiLimitsEnabled,
+      });
+      const board = freshBoard();
+      for (let call = 0; call < 6; call += 1) await automaticCall(wrapped, { team, board });
+      assert.equal(await boardHasRecentHumanActivity(board), false, `${team} ran $3 on an idle board`);
+    }
+
+    currentRedis = fakeRedis();
+    assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled("flag-team"), true);
+    const free = createSharedAllowanceMiddleware({
+      allowanceUsd: 1,
+      fundingSource: "shared",
+      gatewayApiKey: "vck_shared",
+      modelSlug: "test/summary",
+      freeAutomaticLimits: planPolicy.freeAutomaticAiLimitsEnabled,
+    });
+    await assert.rejects(automaticCall(free, { team: "flag-team", board: freshBoard() }), /paused on this board/);
+  } finally {
+    flagOwners = new Set();
+  }
+});
+
+test("flag on: a guest demo owner is Free even with a saved BYOK plan", async () => {
+  const planPolicy = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
+  flagOwners = new Set([FLAG_OWNER]);
+  guestOwner = true;
+  try {
+    assert.equal(await planPolicy.freeAutomaticAiLimitsEnabled("guest-team"), true);
+  } finally {
+    guestOwner = false;
+    flagOwners = new Set();
+  }
 });
 
 test("flag definition is Owner + QA money-risk with charge evidence", () => {
