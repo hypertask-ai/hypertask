@@ -33,6 +33,7 @@ function harness(env = local) {
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     "./aiUsage": { logAiUsage: async () => {} },
     "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
+    "@/app/api/ai/_lib/teamProviderGuard": { createTeamProviderGuardMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({ promptId: "fixture", promptVersion: "1" }) },
     "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async () => {} },
     "@/lib/errors/reportError": { reportError: async () => {} },
