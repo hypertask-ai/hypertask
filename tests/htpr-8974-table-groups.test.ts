@@ -2,18 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { IProject, ISection, ITask } from "../src/models/model";
 import {
-  applyTableGroupAction, buildTableSectionsForGrouping, effectiveTableGrouping,
+  applyTableGroupAction, buildTableSectionsForGrouping,
   getActiveTableGroupingFromProject, parseTableGrouping, sanitizeTableGrouping,
   serializeEffectiveTableGrouping,
 } from "../src/lib/table-view/tableGroupByTag";
 
 const project = (value: string) => ({ project_view: { user_project_views: [{ appliedView: { table_group_by: value } }] } }) as unknown as IProject;
 
-test("new grouping needs the ticket flag and assignee grouping is stable", () => {
-  const value = (setting: string, modes: boolean) => serializeEffectiveTableGrouping(effectiveTableGrouping(project(setting), modes));
-  assert.equal(value("assignee", false), "column");
-  assert.equal(value("tag", false), "tag");
-  assert.equal(value("tag:l2,l1", true), "tag:l2,l1");
+test("saved grouping round-trips and assignee grouping is stable", () => {
+  const value = (setting: string) => serializeEffectiveTableGrouping(getActiveTableGroupingFromProject(project(setting)));
+  assert.equal(value("assignee"), "assignee");
+  assert.equal(value("tag"), "tag");
+  assert.equal(value("tag:l2,l1"), "tag:l2,l1");
   const people = [{ userId: 9, user: { displayName: "Zoe" } }, { userId: 3, user: { displayName: "Ada" } }];
   const titles = (assignees: typeof people) => buildTableSectionsForGrouping([{ section_title: "Backlog", items: [{ id: 1, assignees } as unknown as ITask] }], { mode: "assignee", tagIds: [], allTags: false }).map((section) => section.section_title);
   assert.deepEqual([titles(people), titles([...people].reverse())], [["Ada"], ["Ada"]]);
@@ -73,9 +73,7 @@ test("hide and filter work for column, priority, size and assignee groups", () =
   }
 });
 
-test("visibility never leaks into another grouping mode or the flag-off path", () => {
-  const filtered = serializeEffectiveTableGrouping(applyTableGroupAction(grouping, "filter", "tag:mobile"));
-  assert.equal(serializeEffectiveTableGrouping(effectiveTableGrouping(project(filtered), false)), "tag");
+test("visibility never leaks into another grouping mode", () => {
   assert.deepEqual(parseTableGrouping("priority"), { mode: "priority", tagIds: [], allTags: false });
   assert.deepEqual(memberships(grouping), [["Mobile", [1]], ["Desktop", [2]], ["Agent Features", [4]], ["Other", [3]]]);
 });

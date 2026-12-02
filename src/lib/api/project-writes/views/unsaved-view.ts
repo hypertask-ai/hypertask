@@ -17,8 +17,7 @@ import {
   shouldUseTransientTabSettings,
 } from "@/utils/helperFunctions/Views/TransientTabView";
 import { boardDefaultSubtaskSetting } from "@/models/Views/model";
-import { sanitizeTableCollapsedSectionsForWrite } from "@/lib/table-view/tableGroupByTag";
-import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
+import { sanitizeTableCollapsedSectionsForWrite, sanitizeTableGrouping } from "@/lib/table-view/tableGroupByTag";
 import { sanitizeTableColumns, storedTableSortStack } from "@/lib/table-view/tableViewSettings";
 import { tableViewCompareData, tableViewSettingsForWrite, tableViewWriteData } from "./gate-table-view-settings";
 import {
@@ -71,7 +70,7 @@ const route = taskWriteRoute({
       req.body,
       "table_group_by",
     )
-      ? await gatedTableGroupByForViewWrite(table_group_by, userId)
+      ? sanitizeTableGrouping(table_group_by)
       : undefined;
     const sanitizedTableCollapsedSections = Object.prototype.hasOwnProperty.call(
       req.body,

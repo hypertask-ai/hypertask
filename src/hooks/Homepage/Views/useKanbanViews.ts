@@ -54,7 +54,7 @@ import {
   TTableSort,
 } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { isProjectViewResponseForBoard } from "@/utils/helperFunctions/Views/ProjectViewState";
-import { applyTableGroupAction, effectiveTableGrouping, getActiveTableCollapsedSectionsFromProject, getActiveTableGroupByFromProject, serializeEffectiveTableGrouping, serializeTableCollapsedSections, serializeTableGrouping, type TableGroupAction } from "@/lib/table-view/tableGroupByTag";
+import { applyTableGroupAction, getActiveTableCollapsedSectionsFromProject, getActiveTableGroupByFromProject, getActiveTableGroupingFromProject, serializeEffectiveTableGrouping, serializeTableCollapsedSections, serializeTableGrouping, type TableGroupAction } from "@/lib/table-view/tableGroupByTag";
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -84,7 +84,6 @@ const useKanbanViews = (project: IProject | null) => {
   const deletedViewLeavesTabs = useFlag(HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG);
   const boardDefaultSubtasks = useFlag(HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG);
   const boardViewFiltersEnabled = useFlag(HTPR_8881_BOARD_VIEW_FILTERS_FLAG);
-  const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
   const router = useRouter();
   const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom);
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
@@ -251,7 +250,7 @@ const useKanbanViews = (project: IProject | null) => {
     table_sort_direction: getActiveTableSortFromProject(queuedProject)?.direction ?? null,
     table_sort_stack: getActiveTableSortStackFromProject(queuedProject),
     table_columns: getActiveTableColumnsFromProject(queuedProject),
-    table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(queuedProject, tableGroupModesEnabled)),
+    table_group_by: serializeEffectiveTableGrouping(getActiveTableGroupingFromProject(queuedProject)),
     table_collapsed_sections: serializeTableCollapsedSections(
       getActiveTableCollapsedSectionsFromProject(queuedProject),
     ),
@@ -440,10 +439,9 @@ const useKanbanViews = (project: IProject | null) => {
     tableGroupBy: ReturnType<typeof getActiveTableGroupByFromProject>,
     tagIds: string[] = [],
   ) => {
-    const value = tableGroupBy === "tag" && !tableGroupModesEnabled ? "tag" : serializeTableGrouping(tableGroupBy, tagIds);
     return apiHandler(
       (queuedProject) => buildUnsavedBody(queuedProject, {
-        table_group_by: value,
+        table_group_by: serializeTableGrouping(tableGroupBy, tagIds),
       }),
       project,
     );
@@ -454,11 +452,10 @@ const useKanbanViews = (project: IProject | null) => {
     action: TableGroupAction,
     groupId: string,
   ) => {
-    if (!tableGroupModesEnabled) return;
     return apiHandler(
       (queuedProject) => buildUnsavedBody(queuedProject, {
         table_group_by: serializeEffectiveTableGrouping(applyTableGroupAction(
-          effectiveTableGrouping(queuedProject, true), action, groupId,
+          getActiveTableGroupingFromProject(queuedProject), action, groupId,
         )),
       }),
       project,
@@ -604,7 +601,7 @@ const useKanbanViews = (project: IProject | null) => {
             ...body,
             view_settings: {
               ...body.view_settings,
-              table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(project, tableGroupModesEnabled)),
+              table_group_by: serializeEffectiveTableGrouping(getActiveTableGroupingFromProject(project)),
             },
           }
         : body;

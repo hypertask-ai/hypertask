@@ -24,8 +24,8 @@ import { getActiveTableColumnsFromProject } from "@/utils/helperFunctions/Views/
 import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import {
   buildTableSectionsForGrouping,
-  effectiveTableGrouping,
   getActiveTableCollapsedSectionsFromProject,
+  getActiveTableGroupingFromProject,
 } from "@/lib/table-view/tableGroupByTag";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
@@ -46,7 +46,6 @@ export function useTableState(context: Context) {
     _currentProject?.project_view?.user_project_views?.[0]?.unsavedView?.id ??
     _currentProject?.project_view?.user_project_views?.[0]?.appliedView?.id ??
     _currentProject?.project_view?.default_view?.id;
-  const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
   const queryClient = useQueryClient();
   const myTasksSnoozeEnabled = Boolean(myTasksSnoozeActive);
   const router = useRouter();
@@ -300,7 +299,7 @@ export function useTableState(context: Context) {
     sections = getFilteredEmptySections(sortedSections, _currentProject);
   }
   if (_currentProject) {
-    const grouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled);
+    const grouping = getActiveTableGroupingFromProject(_currentProject);
     sections = buildTableSectionsForGrouping(sections, grouping) as typeof sections;
   }
 
