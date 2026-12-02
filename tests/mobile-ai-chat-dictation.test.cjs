@@ -377,7 +377,7 @@ test("mobile composer follows live recording state without remounting recorder",
     assert.match(contextScroll.className, /overflow-x-auto/);
 
     const composer = container.querySelector("[data-ai-chat-composer]");
-    assert.match(composer.className, /!rounded-\[5px\]/);
+    assert.match(composer.className, /!rounded-\[4px\]/);
     assert.doesNotMatch(composer.className, /!rounded-\[22px\]/);
     assert.doesNotMatch(composer.className, /!rounded-lg/);
     assert.match(composer.className, /bg-ai-tiptap/);
@@ -637,7 +637,7 @@ test("controlled Agent Chat mode uses the real mobile AI composer frame", async 
     );
     assert.equal(container.querySelector("[data-ai-chat-mobile-overflow]"), null);
     await act(async () =>
-      container.querySelector('button[aria-label="Send message"]').click(),
+      container.querySelector('button[aria-label="Send"]').click(),
     );
     assert.equal(sent, true);
   } finally {
