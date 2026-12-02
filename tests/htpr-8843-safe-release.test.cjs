@@ -26,7 +26,6 @@ const HELD = {
   "htpr-7730-deepseek-flash-fast": "money",
   "htpr-7509-agent-role-screen": "access",
   "htpr-7509-write-agents-create-boards": "access",
-  "htpr-7529-mcp-act-as-agent": "access",
   "htpr-7582-agent-access-request": "access",
   "htpr-7622-ai-settings": "access",
   "htpr-7663-scoped-agent-skills": "access",
