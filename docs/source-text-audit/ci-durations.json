@@ -1763,12 +1763,8 @@
 8282.8
 ],
 [
-"tests/htpr-7549-first-task-pointer.test.cjs",
+"tests/htpr-7549-pointer.test.cjs",
 1518.2
-],
-[
-"tests/htpr-7549-flag.test.cjs",
-443.8
 ],
 [
 "tests/htpr-7549-starter-task.test.cjs",

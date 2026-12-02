@@ -27,7 +27,7 @@
 - `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
 - `desktop-server-board` With `htpr-7406-desktop-server-board` on, a desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved. Off skips that server board while chat is open.
 - `github-per-board` With `htpr-7515-connect-github-per-board` on for Owner + QA, Commands lists Connect GitHub and Settings keeps the GitHub section. Off hides that command and sends the GitHub settings section back to MCP. Existing pull-request routing stays.
-- `first-task-pointer` With `htpr-7549-first-task-pointer` on for the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it. Off shows no pointer.
+- `first-task-pointer` For the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it.
 - `persist-size-once` With `htpr-7555-persist-size-once` on, unchanged saved query data is not measured again on every cache event. There is no screen. Off measures on every event. Same filters and the same byte limit.
 - `board-shortcut-from-device` With `htpr-7588-board-shortcut-from-device` on, G then B (Go to task board) opens the board at once when that board is already in the list on the device, and refreshes the list in the background. Off waits for a fresh list on every press.
 - `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
@@ -136,7 +136,7 @@ Desktop first paint: with `htpr-7406-desktop-server-board` on, reload a desktop 
 
 GitHub on a board: with `htpr-7515-connect-github-per-board` on, Ctrl+K lists Connect GitHub and Settings keeps GitHub. Off, the command is hidden and the GitHub settings section returns to MCP. GET `/api/mcp/projects/<projectId>/github` lists the board repositories and PUT replaces them. Off, it returns 404 not_found. Do not attach a private repository to a shared board.
 
-First task: with `htpr-7549-first-task-pointer` on, a new owner's seeded board shows Write your first task here under the starter column. The button opens compose. Add a real task and the pointer leaves. Off, it never appears.
+First task: a new owner's seeded board shows Write your first task here under the starter column. The button opens compose. Add a real task and the pointer leaves.
 
 Saved cache size: `htpr-7555-persist-size-once` has no screen. On, an unchanged query is not measured again. Off, every cache event measures it. Compare the two paths in the persist check, not in the browser.
 

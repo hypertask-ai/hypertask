@@ -5,7 +5,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7677-board-card-data-once";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-import { HTPR_7549_FIRST_TASK_POINTER_FLAG } from "@/lib/flags/keys";
 
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useRecoilValue } from "@/lib/state";
@@ -899,10 +898,9 @@ const HomePage = ({
     : null;
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
-  const firstTaskPointerEnabled = useFlag(HTPR_7549_FIRST_TASK_POINTER_FLAG);
   const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const pointerTaskIds = useMemo(() => {
-    if (!firstTaskPointerEnabled || (_currentProject.tasks?.length ?? 0) > 1) return null;
+    if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
     for (const section of sections) {
       if ((section.items?.length ?? 0) > 1) return null;
@@ -912,8 +910,8 @@ const HomePage = ({
       }
     }
     return Array.from(ids);
-  }, [firstTaskPointerEnabled, _currentProject.tasks, sections]);
-  const pointerFiltered = !firstTaskPointerEnabled || Boolean(
+  }, [_currentProject.tasks, sections]);
+  const pointerFiltered = Boolean(
     getActiveFiltersFromProject(_currentProject).addedFilters?.length ||
     (searchProjectId === _currentProject.id && searchKeyword.trim()) ||
     runningOnly ||
@@ -956,7 +954,7 @@ const HomePage = ({
                 renderAllTasks={renderAllTasks}
                 dragDisabled={mobileBoardZoomedOut}
                 project={_currentProject}
-                firstTaskPointer={firstTaskPointerEnabled ? (
+                firstTaskPointer={
                   <FirstTaskPointer
                     projectId={_currentProject.id}
                     sectionId={sec.sectionId ?? sec.id!}
@@ -966,7 +964,7 @@ const HomePage = ({
                     writable={Number(_currentProject.ownerId) === currentUser.id}
                     filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlay.blocked}
                   />
-                ) : null}
+                }
               />)}
               </Draggable>
             ));

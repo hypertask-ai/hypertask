@@ -33,7 +33,6 @@ const HELD = {
   "htpr-8231-agent-archive-done": "access",
   "htpr-8216-agent-task-share": "access",
   "htpr-7328-rounded-theme": undefined,
-  "htpr-7549-first-task-pointer": undefined,
   "htpr-7146-agent-scope-enforce": "access",
 };
 
@@ -82,8 +81,6 @@ test("reversible flags ship to everyone and the release migration names each one
   assert.equal(price.releaseRisk.reason.includes("8 times"), true);
   const enforce = byKey.get("htpr-7146-agent-scope-enforce");
   assert.equal(enforce.defaultMode, "OFF");
-  const pointer = byKey.get("htpr-7549-first-task-pointer");
-  assert.equal(pointer.defaultMode, "OWNER_ONLY");
 
   for (const definition of definitions) {
     if (modeOf(definition) === "EVERYONE") continue;
