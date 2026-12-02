@@ -38,7 +38,7 @@ function checkList(list, read, label, owner) {
   const findings = [], kept = [];
   for (const [index, item] of (list ?? []).entries()) {
     const where = `${owner} ${label} ${index + 1}${item?.op ? ` ${item.op}` : ""}`;
-    if (index >= PLAN_STEP_LIMIT) { findings.push(`${where}: the checker reads only the first ${PLAN_STEP_LIMIT}, so this never runs`); continue; }
+    if (kept.length >= PLAN_STEP_LIMIT) { findings.push(`${where}: the checker keeps only the first ${PLAN_STEP_LIMIT} valid entries, so this never runs`); continue; }
     try { read(item); } catch (error) { findings.push(`${where}: ${error.message} in ${JSON.stringify(item)}`); continue; }
     kept.push(index + 1);
     const ignored = ignoredFields(read, item);

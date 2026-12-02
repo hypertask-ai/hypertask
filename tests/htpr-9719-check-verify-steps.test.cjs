@@ -134,7 +134,13 @@ test("invalid expect shapes and plan shapes are caught", async () => {
   const empty = await check({ actions: [{ op: "wait", ms: 500 }], expect: [] });
   flagged(empty, /rejects the whole plan: action is not allowed: action wait is not allowed/);
   const long = await check({ actions: Array.from({ length: 13 }, () => ({ op: "goto", path: "/project?id={id}" })), expect: [] });
-  flagged(long, /step 13 goto: the checker reads only the first 12, so this never runs/);
+  flagged(long, /step 13 goto: the checker keeps only the first 12 valid entries, so this never runs/);
+  const { parsePlan } = await import("../scripts/pstack-verifier.mjs");
+  const shifted = { actions: [{ op: "navigate" }, ...Array.from({ length: 11 }, () => ({ op: "goto", path: "/project?id={id}" })), { op: "click", text: "Publish" }], expect: [] };
+  const counted = await check(shifted);
+  assert.ok(!counted.findings.some((text) => /never runs/.test(text)));
+  assert.equal(counted.journeys[0].actions.length, parsePlan(JSON.stringify(shifted)).actions.length);
+  flagged(counted, /step 13 click: "Publish" is not in the head source/);
   const { checkSteps } = await load();
   flagged(checkSteps("{ not json", ground), /not valid JSON/);
 });
