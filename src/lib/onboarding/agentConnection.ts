@@ -1,9 +1,7 @@
 import { LogType, Status } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { sendEmail } from "@/lib/email/sendEmail";
 import { renderAgentConnectedEmail } from "@/lib/onboarding/emails/agentConnected";
-import { renderAgentConnectedEmail as renderLegacyAgentConnectedEmail } from "@/utils/controllers/notifications/emailTemplates";
 import { trackActivation } from "@/lib/telemetry/activationAnalytics";
 
 const CLIENT_NAMES: Record<string, string> = {
@@ -66,8 +64,7 @@ export async function sendFirstAgentConnectedEmail(userId: number, logId: number
       orderBy: { id: "asc" },
       select: { id: true },
     });
-    const sharedLayout = await isFeatureEnabled(HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG, userId).catch(() => false);
-    const email = (sharedLayout ? renderAgentConnectedEmail : renderLegacyAgentConnectedEmail)(client, board?.id);
+    const email = renderAgentConnectedEmail(client, board?.id);
     try {
       await prisma.webhookEvent.create({ data: { userId, eventType: "agent_connected_email" } });
     } catch (error) {

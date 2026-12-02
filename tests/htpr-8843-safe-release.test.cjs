@@ -60,7 +60,6 @@ test("reversible flags ship to everyone and the release migration names each one
   }
   assert.equal(migration.includes("flag.mode = 'OWNER_AND_QA'"), true);
   assert.equal(migration.includes("live-qa-failed:%"), true);
-  assert.equal(migration.includes("'htpr-7037-shared-email-layout'"), false);
   assert.equal(migration.includes("'htpr-7730-deepseek-flash-fast'"), false);
   assert.equal(migration.includes("'htpr-8216-agent-task-share'"), false);
   assert.equal(migration.includes("'htpr-7146-agent-scope-enforce'"), false);
