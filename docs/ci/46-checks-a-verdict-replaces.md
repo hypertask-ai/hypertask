@@ -55,8 +55,9 @@ steps a build away buys nothing a red check on the head does not already say.
 
 ### Test lanes on a pull request
 
-A production push still runs the full suite in six pool lanes plus two serial
-lanes. A pull request runs the selector's scoped pick in three pool lanes plus one
-serial lane, so a head pays four test jobs instead of eight. The lane plan is the
-same `shard-tests.mjs` partition; only its lane count changes, and `--check`,
-`--prove` and the shard matrix all read the same two numbers.
+A production push runs the full suite in six pool lanes plus two serial lanes.
+Since HTPR-9848 a pull request runs the selector's pick in the same six pool
+lanes plus two serial lanes, so a full-suite pull request waits about half as
+long on its slowest lane as it did on three. The lane plan is the same
+`shard-tests.mjs` partition, and `--check`, `--prove` and the shard matrix all
+read the same two numbers.
