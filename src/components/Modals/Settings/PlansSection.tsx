@@ -2,12 +2,11 @@
 
 import axios from "axios";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7686_FREE_PLAN_COPY_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-copy";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
 import { HTPR_7923_UNLIMITED_FREE_TICKETS_FLAG } from "@/lib/flags/definitions/htpr-7923-unlimited-free-tickets";
 import { HTPR_7924_FREE_FILE_25MB_FLAG } from "@/lib/flags/definitions/htpr-7924-free-file-25mb";
-import { visibleFreePlanCopy } from "@/lib/freePlanLimits";
+import { freePlanLimitCopy } from "@/lib/freePlanLimits";
 import { subscriptionPlansFor ,
   ISubscriptionPlan,
 } from "@/lib/subscriptionPlans";
@@ -40,7 +39,6 @@ import { currentUserAtom } from "@/store";
 type BillingIntervalIndex = 0 | 1;
 
 const PlansSection = () => {
-  const showFreePlanCopy = useFlag(HTPR_7686_FREE_PLAN_COPY_FLAG);
   const unlimitedBoards = useFlag(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG);
   const freePlanLimits = {
     planLimits: useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG),
@@ -52,7 +50,7 @@ const PlansSection = () => {
     ...freePlanLimits,
     unlimitedBoards: unlimitedBoards ? true : undefined,
   };
-  const freePlanCopy = visibleFreePlanCopy(showFreePlanCopy, entitlementFlags);
+  const freePlanCopy = freePlanLimitCopy(entitlementFlags);
   const freePlanDescription = <>Free plan</>;
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -72,10 +70,10 @@ const PlansSection = () => {
 
   const plans = useMemo(
     () =>
-      [...subscriptionPlansFor(entitlementFlags, true, showFreePlanCopy)].sort(
+      [...subscriptionPlansFor(entitlementFlags, true, true)].sort(
         (left, right) => STORE_PLAN_RANK[left.id] - STORE_PLAN_RANK[right.id],
       ),
-    [planLimits, unlimitedBoards, unlimitedTickets, raisedFileLimit, showFreePlanCopy],
+    [planLimits, unlimitedBoards, unlimitedTickets, raisedFileLimit],
   );
 
   useEffect(() => {

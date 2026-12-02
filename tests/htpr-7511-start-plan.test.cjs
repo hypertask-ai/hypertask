@@ -41,8 +41,7 @@ async function withButton(fn, backend) {
   const router = { push: (url) => pushes.push(url), refresh: () => { refreshes++; } };
   const flagMock = { useFlag: (name) => {
     if (
-      name === "htpr-7686-free-plan-copy"
-      || name === "htpr-7686-free-plan-limits"
+      name === "htpr-7686-free-plan-limits"
       || name === "htpr-7922-unlimited-free-boards"
       || name === "htpr-7923-unlimited-free-tickets"
       || name === "htpr-7924-free-file-25mb"
@@ -72,10 +71,9 @@ async function withButton(fn, backend) {
     "@/lib/serverActions": { getTeamById: async () => ({ ...state.board.team, totalSeats: 3, googleAccountId: "account" }) },
     "@/lib/subscriptionPlans": {
       subscriptionPlansFor: () => [{ perks: [] }, { perks: [] }],
-      trialPlanBlurb: (corrected) => corrected ? "Risk free, cancel anytime." : "Use Hypertask as much as you want with no board or task amount limitations with unlimited AI. Risk free, cancel anytime.",
-      trialComparisonColumns: () => ({ sharedTitles: [], starter: [], proWithAi: [] }),
+      trialPlanBlurb: "Risk free, cancel anytime.",
+      trialComparisonColumns: () => ({ starter: [], proWithAi: [] }),
     },
-    "@/lib/flags/definitions/htpr-7686-free-plan-copy": { HTPR_7686_FREE_PLAN_COPY_FLAG: "htpr-7686-free-plan-copy" },
     "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton": buttonModule,
     "@/hooks/useFlag": flagMock,
     "@/lib/flags/keys": {},
