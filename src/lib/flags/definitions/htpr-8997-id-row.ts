@@ -8,10 +8,9 @@ export default {
   defaultMode: "EVERYONE",
   shippedOn: "2026-11-10",
   description:
-    "Restores the ticket ID row in the ticket properties column, above Status, when the HTPR-8991 right column is on.",
-  related: ["htpr-8991-right-column"],
+    "Restores the ticket ID row in the ticket properties column, above Status.",
   releaseRisk: {
     risk: "small",
-    reason: "Brings back an existing row in its old place. Off hides it again under the HTPR-8991 right column.",
+    reason: "Brings back an existing row in its old place. Off hides it again and shows the ID beside the title.",
   },
 } as const satisfies FeatureFlagDefinition;

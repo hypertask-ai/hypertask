@@ -8,7 +8,7 @@ import useViewOrderActions from '@/hooks/Homepage/Views/useViewOrderActions'
 import { activeBuiltinViewsAtom } from '@/store'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { cn } from '@/utils/undoActions/helperFuncs'
-import { Settings2, ChevronLeft, ChevronRight, House, Lock, Sparkles } from "lucide-react";
+import { Settings2, ChevronLeft, ChevronRight, House, Lock } from "lucide-react";
 import { ViewVisibility } from "@prisma/client";
 
 import Tooltip from '@/components/Common/Tooltip'
@@ -16,11 +16,8 @@ import ManageViews from '@/components/Modals/ViewModals/ManageViewsModals'
 import ViewsForBoard from '@/components/Modals/ViewModals/ViewsForBoardModal'
 import { useKanbanModalStatesContext } from '@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext'
 import { getActiveBoardViewId, isBuiltinView } from '@/lib/constants/builtinViews'
-import { useGetAllProjectLabels } from '@/hooks/MultiPages/useGetAllProjectLabels'
-import { getSmartSplitLabel } from '@/lib/smartSplits'
-import { useBoardStartup } from '@/lib/contexts/boardStartupContext'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_8255_KANBAN_CLEANUP_FLAG } from '@/lib/flags/definitions/htpr-8255-kanban-cleanup'
+import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from '@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability'
 
 interface IProps {
   project: IProject
@@ -32,18 +29,13 @@ const SCROLL_STEP_PX = 160
 
 const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRail = false }) => {
   const isMbl = useContext(MobileViewContext)
-  const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG)
+  const singleRowTabs = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG)
+  const wrapsRail = appShellRail && !singleRowTabs
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const { saveMyViewOrder } = useViewOrderActions(project.id)
   const { showManageViewsModal, toggleManageViewsModal, showViewsModal, toggleViewsModal } = useKanbanModalStatesContext()
   const { switchViewHandler } = useKanbanViews(project)
   const { renderedViews, orderedViews, viewTaskCounts } = useRenderedViews(project)
-  const { secondaryStartupEnabled } = useBoardStartup()
-  const { data: projectLabels = [] } = useGetAllProjectLabels(
-    project.id,
-    undefined,
-    { enabled: secondaryStartupEnabled },
-  )
   const scrollerRef = useRef<HTMLDivElement>(null)
   const activePillRef = useRef<HTMLButtonElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
@@ -69,7 +61,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
 
   useEffect(() => {
     const el = scrollerRef.current
-    if (!el || isMbl || appShellRail) return
+    if (!el || isMbl || wrapsRail) return
     const updateScrollState = () => {
       setCanScrollLeft(el.scrollLeft > 1)
       setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
@@ -82,16 +74,16 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
       el.removeEventListener('scroll', updateScrollState)
       resizeObserver.disconnect()
     }
-  }, [appShellRail, isMbl, renderedViews])
+  }, [wrapsRail, isMbl, renderedViews])
 
   useEffect(() => {
-    if (appShellRail) return
+    if (wrapsRail) return
     const scroller = scrollerRef.current
     const pill = activePillRef.current
     if (!scroller || !pill) return
     const centred = pill.offsetLeft - (scroller.clientWidth - pill.clientWidth) / 2
     scroller.scrollTo({ left: Math.max(0, centred), behavior: 'auto' })
-  }, [activeViewId, appShellRail, renderedViews.length])
+  }, [activeViewId, wrapsRail, renderedViews.length])
 
   if (renderedViews.length < 2 && !forceShow) return null
 
@@ -101,7 +93,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
     <div className={appShellRail
       ? 'pills-row relative flex w-full min-w-0 items-start'
       : 'pills-row relative w-[97%] mx-auto'}>
-            {!appShellRail && canScrollLeft && (
+            {!wrapsRail && canScrollLeft && (
               <button
                 type="button"
                 aria-label="Scroll view tabs left"
@@ -115,9 +107,9 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
               ref={scrollerRef}
               id="view-tabs-bar"
               className={appShellRail
-                ? cleanup
-                  ? 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
-                  : 'flex min-w-0 flex-1 flex-wrap items-center gap-[9px]'
+                ? singleRowTabs
+                  ? 'flex min-h-[36px] min-w-0 flex-1 flex-nowrap items-center overflow-x-auto scrollbar-none gap-x-6 gap-y-2'
+                  : 'flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-2'
                 : 'flex items-center gap-1 overflow-x-auto scrollbar-none'}
             >
               {renderedViews.map((view, index) => {
@@ -126,7 +118,6 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                 const label = isDefault ? project.title : view.title
                 const count = viewTaskCounts.get(view.id) ?? 0
                 const canDrag = !isMbl && !isDefault
-                const smartLabel = isBuiltinView(view) ? null : getSmartSplitLabel(view, projectLabels, orderedViews)
                 return (
                       <button
                         key={view.id}
@@ -165,7 +156,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                           dropTargetId === view.id && 'bg-hover-active rounded-sm',
                           appShellRail
                           ? cn(
-                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity', cleanup ? 'pr-0' : 'pr-[15px]'),
+                              cn('!cursor-default relative group flex h-8 max-w-full min-w-0 items-center justify-start gap-1 whitespace-nowrap text-content transition-opacity pr-0', singleRowTabs ? 'shrink-0' : ''),
                               isActive
                                 ? 'text-white-black'
                                 : 'text-text-light-gray opacity-90 hover:opacity-100'
@@ -184,14 +175,6 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                                 size={13}
                                 strokeWidth={1.75}
                                 className="shrink-0 self-center"
-                              />
-                            )}
-                            {smartLabel && !cleanup && (
-                              <Sparkles
-                                size={13}
-                                strokeWidth={1.75}
-                                className="shrink-0 self-center text-hypertasks-ai-purple"
-                                aria-label="Smart split"
                               />
                             )}
                             <span className={cn('footer_tags min-w-0 max-w-[min(18rem,calc(100vw-8rem))] truncate', isActive && '!font-semibold')}>
@@ -222,14 +205,6 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
                         ) : (
                           <>
                             {isDefault && <House size={12}  strokeWidth={1.75}/>}
-                            {smartLabel && !cleanup && (
-                              <Sparkles
-                                size={12}
-                                strokeWidth={1.75}
-                                className="shrink-0 text-hypertasks-ai-purple"
-                                aria-label="Smart split"
-                              />
-                            )}
                             {label}
                           </>
                         )}
@@ -239,7 +214,7 @@ const ViewTabsBar: React.FC<IProps> = ({ project, forceShow = false, appShellRai
             </div>
             {appShellRail && showManageViewsModal && <ManageViews toggle={toggleManageViewsModal} />}
             {appShellRail && showViewsModal && <ViewsForBoard toggle={toggleViewsModal} project={project} />}
-            {!appShellRail && canScrollRight && (
+            {!wrapsRail && canScrollRight && (
               <button
                 type="button"
                 aria-label="Scroll view tabs right"

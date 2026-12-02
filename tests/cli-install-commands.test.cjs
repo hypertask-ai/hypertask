@@ -35,7 +35,6 @@ const flagReads = [];
 let enabled = true;
 const flagsMock = {
   HTPR_7033_CLI_INSTALL_COMMAND_FLAG: key,
-  HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer",
   isFeatureEnabled: async (flag, userId) => {
     if (flag !== key) return false;
     flagReads.push([flag, userId]);
@@ -75,7 +74,6 @@ const mocks = {
   "@/utils/helperFunctions/Views/BoardFilterSanitizer": {},
   "./generateDemoBoard": {},
 };
-const onboarding = load("src/utils/controllers/users/completeOnboardingStep.ts", mocks);
 const demo = load("src/lib/demo/provisionGuest.ts", mocks);
 const cli = load("src/components/Modals/Settings/CliSection.tsx", {
   "@/hooks/useFlag": { useFlag: (flag) => { assert.equal(flag, key); return enabled; } },
@@ -115,20 +113,15 @@ for (const flag of [true, false]) {
     enabled = flag;
     flagReads.length = 0;
     taskCalls.length = 0;
-    await onboarding.createOnboardingSampleBoardProject({ exist_user: { id: 77 }, boardTitle: "Test", Team: { id: "team" }, googleAccount: { id: "google" } });
-    assert.equal(taskCalls.length, 1);
-    const onboardingText = taskCalls[0].description;
-    taskCalls.length = 0;
     await demo.provisionGuestBoard("", { userId: 78, teamId: "team", googleAccountId: "google" });
     assert.equal(taskCalls.length, 4);
     const cliText = taskCalls.find((task) => task.title === "Hypertask CLI").description;
     const mcpText = taskCalls.find((task) => task.title === "Hypertask MCP").description;
-    assert.deepEqual(flagReads, [[key, 77], [key, 78]]);
+    assert.deepEqual(flagReads, [[key, 78]]);
     if (flag) {
-      for (const text of [onboardingText, cliText]) assertCurrent(text);
+      assertCurrent(cliText);
       assert.ok(mcpText.split(/<[^>]*>/).some((value) => value === commands.MCP_ADD_COMMAND));
     } else {
-      assert.equal(onboardingText, legacy.onboarding);
       assert.equal(cliText, legacy.guestCli);
       assert.equal(mcpText, legacy.guestMcp);
       assert.deepEqual(seeds.getGuestSeedTasksInProgress(false), seeds.GUEST_SEED_TASKS_IN_PROGRESS);
@@ -176,10 +169,9 @@ test("every dynamic install surface reads the shared constants, not a copied com
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   };
   taskCalls.length = 0;
-  await load("src/utils/controllers/users/completeOnboardingStep.ts", sharedMocks).createOnboardingSampleBoardProject({ exist_user: { id: 77 }, boardTitle: "Test", Team: { id: "team" }, googleAccount: { id: "google" } });
   await load("src/lib/demo/provisionGuest.ts", sharedMocks).provisionGuestBoard("", { userId: 78, teamId: "team", googleAccountId: "google" });
   const ui = renderToStaticMarkup(React.createElement(load("src/components/Modals/Settings/CliSection.tsx", sharedMocks).default));
-  for (const surface of [taskCalls[0].description, taskCalls.find((task) => task.title === "Hypertask CLI").description, ui]) {
+  for (const surface of [taskCalls.find((task) => task.title === "Hypertask CLI").description, ui]) {
     for (const value of [sentinel.CLI_INSTALL_COMMAND, sentinel.CLI_LOGIN_COMMAND, sentinel.CLI_WINDOWS_NOTE]) assert.ok(surface.includes(value));
   }
   assert.ok(taskCalls.find((task) => task.title === "Hypertask MCP").description.includes(sentinel.MCP_ADD_COMMAND));
@@ -189,7 +181,5 @@ test("every dynamic install surface reads the shared constants, not a copied com
 test("retired CLI absence check rejects the legacy positive control", () => {
   assert.throws(() => assertNoRetiredCli(legacy.guestCli));
   assert.match(legacy.guestCli, /@hypertask\/hypertask_cli/);
-  for (const file of ["src/utils/controllers/users/completeOnboardingStep.ts", "src/lib/demo/guestSeedTasks.ts"]) {
-    assert.match(read(file), /from "@\/lib\/onboarding\/installCommands"/);
-  }
+  assert.match(read("src/lib/demo/guestSeedTasks.ts"), /from "@\/lib\/onboarding\/installCommands"/);
 });

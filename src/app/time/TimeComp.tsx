@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download } from "lucide-react";
@@ -17,6 +10,9 @@ import SettingsSectionShell from "@/components/Modals/Settings/SettingsSectionSh
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import MultiSelectDropdown from "@/components/TimeTracking/MultiSelectDropdown";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9828_TIME_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9828-time-layout-stability";
+import type { IUser } from "@/models/model";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useGetAllTeamMembers } from "@/hooks/MultiPages/useGetAllTeamMembers";
 import {
@@ -43,6 +39,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom, currentProjectAtom } from "@/store";
+import { useStableCanViewOthers } from "./useStableCanViewOthers";
 
 type GroupMode = "day" | "task" | "user";
 type PresetRange =
@@ -457,10 +454,11 @@ function ScopeField({
   );
 }
 
-const TimeComp = () => {
+const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initialUser?: IUser | null; initialCanViewOthers?: boolean }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentUser = useCurrentUser();
+  const layoutStable = useFlag(HTPR_9828_TIME_LAYOUT_STABILITY_FLAG) || initialUser !== null;
+  const currentUser = useCurrentUser() ?? initialUser;
   const currentProject = useRecoilValue(currentProjectAtom);
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
@@ -575,7 +573,7 @@ const TimeComp = () => {
     running,
   });
   const entries = report.data?.entries ?? [];
-  const canViewOthers = report.data?.canViewOthers ?? false;
+  const canViewOthers = useStableCanViewOthers(report.data?.canViewOthers, selectedTeamId, layoutStable, initialCanViewOthers);
   const pauseTimer = usePauseTimer();
   const resumeTimer = useResumeTimer();
   const stopTimer = useStopTimer();

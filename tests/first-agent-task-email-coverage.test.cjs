@@ -102,7 +102,6 @@ function fixture(options = {}) {
       calls.scheduled.push(work);
     } },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/flags": { HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG: "htpr-7037-shared-email-layout", isFeatureEnabled: async () => true },
     "@/lib/mcp/boards/columnRole": load("src/lib/mcp/boards/columnRole.ts", {}),
     "@/lib/telemetry/activationAnalytics": { trackActivation: () => {} },
     "@/lib/email/sendEmail": { sendEmail: async (input) => {
@@ -112,7 +111,6 @@ function fixture(options = {}) {
     } },
     "@/lib/email/unsubscribe": { unsubscribeHeaders: () => ({}) },
     "@/lib/onboarding/emails/agentFirstTask": { renderAgentFirstTaskEmail: ({ taskTitle }) => ({ subject: "First task", html: taskTitle }) },
-    "./emailTemplates": {},
   });
   const service = load(serviceFile, {
     "@/lib/flags/definitions/htpr-7975-column-work-limits": require("./task-route-loader.cjs").load("src/lib/flags/definitions/htpr-7975-column-work-limits.ts", {}),

@@ -54,12 +54,9 @@ import { AiChatOneComposerBelowRow, AiChatOneComposerRow } from "./AiChatOneComp
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { AttachmentButton } from "./AttachmentButton";
 import { AiComposerTextarea } from "./AiComposerTextarea";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/keys";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
+import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
@@ -112,9 +109,6 @@ export function AI_Tiptap_Container({
 } = {}) {
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const ticketScopeFlag = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
-  const agentContextFlag = useFlag(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG);
-  const cleanupFlag = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
-  const chatCleanupFlag = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const thinkingControlsFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
@@ -124,10 +118,8 @@ export function AI_Tiptap_Container({
   let thinkingControlsEnabled = false;
   if (thinkingControlsFlag) thinkingControlsEnabled = true;
   const pathname = usePathname();
-  const fullScreenCleanup = cleanupFlag && (pathname?.startsWith("/chat") ?? false);
-  const chatCleanupEnabled = chatCleanupFlag && !pathname?.startsWith("/chat");
-  let hideMicrophonePicker = fullScreenCleanup;
-  if (chatCleanupEnabled) hideMicrophonePicker = true;
+  const fullScreenCleanup = pathname?.startsWith("/chat") ?? false;
+  const chatCleanupEnabled = !pathname?.startsWith("/chat");
   const isMbl = useContext(MobileViewContext);
   const oneComposer = oneComposerFlag && !isMbl && !controlledComposer;
   const [controlledEditor, setControlledEditor] = useState<Editor | null>(null);
@@ -204,11 +196,10 @@ export function AI_Tiptap_Container({
     else editor?.commands.focus("end");
   };
   const audioButtonId = `ai-chat-audio-button-${useId()}`;
-  const agentSessionsEnabled = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
   useEffect(() => {
-    if (!agentSessionsEnabled || !editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed || !editor.view || !editor.state) return;
     editor.view.dispatch(editor.state.tr);
-  }, [agentSessionsEnabled, editor, sidebarAgent]);
+  }, [editor, sidebarAgent]);
   useEffect(() => {
     if (
       explicitOpenAt === null ||
@@ -281,9 +272,8 @@ export function AI_Tiptap_Container({
       : "order-4 ml-auto";
   }
 
-  let composerClassName = "!rounded-lg p-2";
+  let composerClassName = "!rounded-[4px] p-2";
   if (isMbl) composerClassName = `${chatCleanupEnabled ? "!rounded-[4px]" : "!rounded-[5px]"} px-3 pb-2 pt-3`;
-  else if (oneComposer || fullScreenCleanup || chatCleanupEnabled) composerClassName = "!rounded-[4px] p-2";
 
   const modelPicker = controlledComposer ? null : (
     <AIModelDropDownButton
@@ -308,7 +298,7 @@ export function AI_Tiptap_Container({
   );
 
   return (
-    <div className={`p-2 relative${phoneChatFullscreen && isMbl ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={agentSessionsEnabled ? sidebarAgent : undefined} inert={disabled || !active || undefined}
+    <div className={`p-2 relative${phoneChatFullscreen && isMbl ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={sidebarAgent} inert={disabled || !active || undefined}
       onKeyDownCapture={controlledComposer ? (event) => {
         if (isMbl || !active || disabled || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.keyCode !== 68) return;
         const recorder = focusRootRef.current?.querySelector<HTMLElement>(`[id="${audioButtonId}"]`);
@@ -326,7 +316,7 @@ export function AI_Tiptap_Container({
           onRemove={removeQueuedMessage}
         />
       )}
-      {(!controlledComposer || (agentContextFlag && agentContextEnabled)) && isMbl && (
+      {(!controlledComposer || agentContextEnabled) && isMbl && (
         <div
           data-ai-chat-mobile-context-row
           className="mb-2 flex min-w-0 items-center gap-2"
@@ -392,7 +382,7 @@ export function AI_Tiptap_Container({
               : "ai-chat-tiptap-editor"
           }
           title={
-            (fullScreenCleanup || chatCleanupEnabled) && sharedShortcuts
+            sharedShortcuts
               ? `Focus · ${chatShortcutHint("focus")}`
               : undefined
           }
@@ -401,7 +391,7 @@ export function AI_Tiptap_Container({
           {controlledComposer ? (
             controlledComposer.useTiptapEditor ? (
               <ControlledComposerEditor
-                agentMentionProjectId={agentSessionsEnabled && sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
+                agentMentionProjectId={sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
                 value={controlledComposer.value}
                 onChange={controlledComposer.onChange}
                 onKeyDown={controlledComposer.onKeyDown}
@@ -447,7 +437,7 @@ export function AI_Tiptap_Container({
           mobileDictating={mobileDictating}
           hasText={hasComposerText}
           leadingControls={
-            controlledComposer ? (agentContextFlag && agentContextEnabled ? <ChatScopeControl onRestoreFocus={restoreComposerFocus} ticketScopeEnabled={ticketScopeEnabled} /> : null) : (
+            controlledComposer ? (agentContextEnabled ? <ChatScopeControl onRestoreFocus={restoreComposerFocus} ticketScopeEnabled={ticketScopeEnabled} /> : null) : (
               <>
                 {modelPicker}
                 {!pathname?.startsWith("/chat") && scopePicker}
@@ -535,7 +525,7 @@ export function AI_Tiptap_Container({
                 editor={editor}
                 id={audioButtonId}
                 active={active}
-                hideDevicePicker={hideMicrophonePicker}
+                hideDevicePicker
                 compactRecordingPill={fullScreenCleanup}
                 toggleRecording={toggleRecording!}
                 globalRecording={isRecording}
@@ -562,7 +552,7 @@ export function AI_Tiptap_Container({
                 queueMode={controlledComposer.queueMode}
                 mobile={Boolean(isMbl)}
                 textOnMobile={chatCleanupEnabled}
-                label={fullScreenCleanup || chatCleanupEnabled ? "Send" : undefined}
+                label="Send"
                 textButton={chatCleanupEnabled && !isMbl}
                 onClick={controlledComposer.onSend}
               />
@@ -573,7 +563,7 @@ export function AI_Tiptap_Container({
                 queueMode={isTyping}
                 mobile={Boolean(isMbl)}
                 textOnMobile={chatCleanupEnabled}
-                label={fullScreenCleanup || chatCleanupEnabled ? "Send" : undefined}
+                label="Send"
                 textButton={chatCleanupEnabled && !isMbl}
                 onClick={() => handleSendMessage()}
               />
@@ -727,9 +717,7 @@ function ContextList({
   mobile?: boolean;
 }) {
   const pathname = usePathname();
-  const cleanup =
-    useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG) &&
-    (pathname?.startsWith("/chat") ?? false);
+  const cleanup = pathname?.startsWith("/chat") ?? false;
 
   if (mobile) {
     return (

@@ -7,19 +7,9 @@ const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 const { loader } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-8975-ctrl-j-write-with-ai";
 const empty = () => null;
 
-test("HTPR-8975 flag ships at Owner + QA as an improvement", () => {
-  const { default: flag, HTPR_8975_CTRL_J_WRITE_WITH_AI_FLAG: key } = load("src/lib/flags/definitions/htpr-8975-ctrl-j-write-with-ai.ts");
-  assert.equal(key, flagKey);
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.releaseRisk.risk, "small");
-});
-
-function editorContainer({ enabled, mode, isEditModeActive = true }) {
+function editorContainer({ mode, isEditModeActive = true }) {
   const panels = [];
   const Provider = () => ({
     mode,
@@ -32,7 +22,7 @@ function editorContainer({ enabled, mode, isEditModeActive = true }) {
   });
   const { default: TiptapMainContainer } = load("src/components/RTE/Components/TiptapMainContainer.tsx", {
     "@/lib/contexts/TaskDetail/TiptapProvider": { useTiptapGlobalContext: Provider },
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/styles/tiptap.module.scss": { default: {} },
     "./CreatedInfoTiptap": { default: empty },
@@ -46,17 +36,14 @@ function editorContainer({ enabled, mode, isEditModeActive = true }) {
   return { marked: Boolean(document.querySelector("[data-ctrl-j-write-with-ai]")), panel: panels.at(-1) };
 }
 
-test("editable ticket editors carry the Ctrl+J marker and pass the app controls to Write with AI only with the flag on", () => {
+test("editable ticket editors carry the Ctrl+J marker and pass the app controls to Write with AI", () => {
   for (const mode of ["create-comment", "read-edit-comments", "read-edit-description"]) {
-    const on = editorContainer({ enabled: true, mode });
-    assert.equal(on.marked, true, mode);
-    assert.equal(on.panel.matchCommentRowControls, true, mode);
-    const off = editorContainer({ enabled: false, mode });
-    assert.equal(off.marked, false, mode);
-    assert.equal(off.panel.matchCommentRowControls, undefined, mode);
+    const { marked, panel } = editorContainer({ mode });
+    assert.equal(marked, true, mode);
+    assert.equal(panel.matchCommentRowControls, true, mode);
   }
   assert.equal(
-    editorContainer({ enabled: true, mode: "read-edit-description", isEditModeActive: false }).marked,
+    editorContainer({ mode: "read-edit-description", isEditModeActive: false }).marked,
     false,
     "a description that is not being edited keeps today's Ctrl+J",
   );
@@ -128,7 +115,7 @@ test("Ctrl+J that reaches comment, comment edit and description editors opens Wr
   }
 });
 
-function panel(t, enabled, { onClose = () => {}, onParentKeyDown } = {}) {
+function panel(t, { onClose = () => {}, onParentKeyDown } = {}) {
   const micProps = [];
   const arrow = () => React.createElement("svg", { "data-arrow": "" });
   const { default: InlineDraftAiFloat } = load("src/components/RTE/Components/InlineDraftAiFloat.tsx", {
@@ -147,7 +134,6 @@ function panel(t, enabled, { onClose = () => {}, onParentKeyDown } = {}) {
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeAiHtml: (html) => html },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
     "react-hot-toast": { default: { dismiss: () => {}, error: () => {}, promise: (request) => request } },
   });
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
@@ -197,7 +183,7 @@ function panel(t, enabled, { onClose = () => {}, onParentKeyDown } = {}) {
       editor,
       onClose,
       toggleRecording: () => {},
-      matchCommentRowControls: enabled,
+      matchCommentRowControls: true,
     }),
   )));
   t.after(() => {
@@ -261,10 +247,10 @@ function answerWith(t, response) {
 
 const formalReply = async () => ({ ok: true, json: async () => ({ corrected_html: "<p>Formal reply</p>" }) });
 
-function wiredPanel(t, enabled) {
+function wiredPanel(t) {
   const events = [];
   let parentKeyDown = () => {};
-  const box = panel(t, enabled, {
+  const box = panel(t, {
     onClose: () => events.push(["close"]),
     onParentKeyDown: (event) => parentKeyDown(event),
   });
@@ -272,8 +258,8 @@ function wiredPanel(t, enabled) {
   return { ...box, events };
 }
 
-test("Write with AI box shows one white mic, a Rewrite word and the comment box colour with the flag on", (t) => {
-  const { container, mic } = panel(t, true);
+test("Write with AI box shows one white mic, a Rewrite word and the comment box colour", (t) => {
+  const { container, mic } = panel(t);
   assert.equal(container.querySelectorAll("[data-mic]").length, 1);
   assert.equal(mic.primaryMic, true);
   assert.equal(mic.compactListeningPill, true);
@@ -288,18 +274,9 @@ test("Write with AI box shows one white mic, a Rewrite word and the comment box 
   assert.doesNotMatch(box.className, /purple|shadow-md/);
 });
 
-test("flag off keeps today's purple arrow, plain mic and purple border in the Write with AI box", (t) => {
-  const { container, mic } = panel(t, false);
-  assert.equal(mic.primaryMic, undefined);
-  assert.equal(mic.hoverTooltip, undefined);
-  assert.ok(container.querySelector('[aria-label="Send AI instruction"] [data-arrow]'));
-  assert.equal([...container.querySelectorAll("button")].some((button) => button.textContent.trim() === "Rewrite"), false);
-  assert.match(container.querySelector('[aria-label="Write with AI"]').className, /border-hypertasks-ai-purple\/70 bg-comment-description/);
-});
-
 test("Ctrl+Enter in the Write with AI box after Rewrite keeps the result, closes the box and sends the rewritten comment", async (t) => {
   answerWith(t, formalReply);
-  const box = wiredPanel(t, true);
+  const box = wiredPanel(t);
   await box.rewrite("make it formal");
   assert.equal(box.doneShown(), true, "result state shows Done");
   assert.ok(box.box().contains(document.activeElement), "focus comes back to the box");
@@ -309,7 +286,7 @@ test("Ctrl+Enter in the Write with AI box after Rewrite keeps the result, closes
 
 test("Ctrl+Enter while the rewrite is still loading sends nothing and keeps the box open", async (t) => {
   answerWith(t, () => new Promise(() => {}));
-  const box = wiredPanel(t, true);
+  const box = wiredPanel(t);
   const input = await box.rewrite("make it formal");
   for (const target of [document.activeElement, input, box.box(), document.body]) {
     box.press(target, { key: "Enter", ctrlKey: true });
@@ -319,7 +296,7 @@ test("Ctrl+Enter while the rewrite is still loading sends nothing and keeps the 
 
 test("Ctrl+J in the result state closes Write with AI, returns focus to the editor and opens nothing else", async (t) => {
   answerWith(t, formalReply);
-  const box = wiredPanel(t, true);
+  const box = wiredPanel(t);
   await box.rewrite("make it formal");
   assert.equal(box.doneShown(), true);
   assert.ok(box.box().contains(document.activeElement), "Ctrl+J starts inside the box, not on the page");
@@ -333,14 +310,4 @@ test("Ctrl+J in the result state closes Write with AI, returns focus to the edit
   assert.deepEqual(box.events, [["close"]]);
   assert.deepEqual(pageListener, [], "page shortcuts such as New task never see this Ctrl+J");
   assert.equal(box.editor.focusCalls, focusBefore + 1);
-});
-
-test("flag off keeps today's Ctrl+Enter in the Write with AI box: no send, no close, no focus change", async (t) => {
-  answerWith(t, formalReply);
-  const box = wiredPanel(t, false);
-  const input = await box.rewrite("make it formal");
-  assert.equal(box.doneShown(), true);
-  box.press(input, { key: "Enter", ctrlKey: true });
-  assert.deepEqual(box.events, []);
-  assert.equal(box.box().getAttribute("tabindex"), null);
 });

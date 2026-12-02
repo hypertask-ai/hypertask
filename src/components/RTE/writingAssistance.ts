@@ -25,8 +25,6 @@ const autoCapitalKey = new PluginKey<AutoCapital | null>("autoCapitalUndo");
 const AUTO_CAPITAL_HINT_MS = 1800;
 
 function capitalizeTypedSentenceStart(
-  localCapitalizationEnabled: () => boolean,
-  undoEnabled: () => boolean,
   retypeEnabled: () => boolean,
   view: EditorView,
   from: number,
@@ -35,7 +33,6 @@ function capitalizeTypedSentenceStart(
   memory: RetypeMemory,
 ) {
   if (
-    !localCapitalizationEnabled() ||
     !view.editable ||
     view.composing ||
     !lowerCaseLetter.test(text)
@@ -64,7 +61,7 @@ function capitalizeTypedSentenceStart(
   }
 
   const textAfter = view.state.doc.resolve(to).nodeAfter;
-  if (undoEnabled() && textAfter?.isText && /^[\p{L}\p{N}]/u.test(textAfter.text ?? "")) {
+  if (textAfter?.isText && /^[\p{L}\p{N}]/u.test(textAfter.text ?? "")) {
     return false;
   }
 
@@ -85,23 +82,21 @@ function capitalizeTypedSentenceStart(
   if (capitalized === text || [...capitalized].length !== 1) return false;
 
   const tr = view.state.tr.insertText(capitalized, from, to).scrollIntoView();
-  if (undoEnabled() || retypeEnabled()) {
-    tr.setMeta(autoCapitalKey, {
-      kind: "capital", pos: from, original: text, capital: capitalized,
-      hint: undoEnabled(), allowUndo: undoEnabled(),
-    });
-  }
+  tr.setMeta(autoCapitalKey, {
+    kind: "capital", pos: from, original: text, capital: capitalized,
+    hint: true, allowUndo: true,
+  });
   memory.pos = null;
   view.dispatch(tr);
   return true;
 }
 
-function restoreLowercase(undoEnabled: () => boolean, view: EditorView, event: KeyboardEvent) {
+function restoreLowercase(view: EditorView, event: KeyboardEvent) {
   const last = autoCapitalKey.getState(view.state);
   const isUndo =
     (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z";
   const isBackspace = event.key === "Backspace" && !event.ctrlKey && !event.metaKey && !event.altKey;
-  if (last?.kind !== "capital" || !last.allowUndo || !undoEnabled() || !(isUndo || isBackspace)) return false;
+  if (last?.kind !== "capital" || !last.allowUndo || !(isUndo || isBackspace)) return false;
   const { selection, doc } = view.state;
   if (
     !selection.empty ||
@@ -119,16 +114,12 @@ function restoreLowercase(undoEnabled: () => boolean, view: EditorView, event: K
 }
 
 export const LocalWritingAssistance = Extension.create<{
-  localCapitalizationEnabled: () => boolean;
-  undoCapitalizationEnabled: () => boolean;
   retypeLowercaseEnabled: () => boolean;
 }>({
   name: "localWritingAssistance",
 
   addOptions() {
     return {
-      localCapitalizationEnabled: () => false,
-      undoCapitalizationEnabled: () => false,
       retypeLowercaseEnabled: () => false,
     };
   },
@@ -136,9 +127,7 @@ export const LocalWritingAssistance = Extension.create<{
   priority: 1000,
 
   addProseMirrorPlugins() {
-    const { localCapitalizationEnabled, undoCapitalizationEnabled, retypeLowercaseEnabled } = this.options;
-    const undoEnabled = () => localCapitalizationEnabled() && undoCapitalizationEnabled();
-    const retypeEnabled = () => localCapitalizationEnabled() && retypeLowercaseEnabled();
+    const { retypeLowercaseEnabled: retypeEnabled } = this.options;
     const memory: RetypeMemory = { pos: null };
     return [
       new Plugin<AutoCapital | null>({
@@ -226,11 +215,9 @@ export const LocalWritingAssistance = Extension.create<{
               }),
             ]);
           },
-          handleKeyDown: (view, event) => restoreLowercase(undoEnabled, view, event),
+          handleKeyDown: (view, event) => restoreLowercase(view, event),
           handleTextInput: (view, from, to, text) =>
             capitalizeTypedSentenceStart(
-              localCapitalizationEnabled,
-              undoEnabled,
               retypeEnabled,
               view,
               from,

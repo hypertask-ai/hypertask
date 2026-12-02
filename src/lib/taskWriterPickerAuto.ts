@@ -6,13 +6,8 @@ import {
 } from "@/lib/aiModelOptions";
 import type { TAiModelPreferenceSurface } from "@/lib/aiModelPreferences";
 
-export function autoDefaultForSurface(
-  surface: TAiModelPreferenceSurface,
-  taskWriterAuto: boolean,
-  autoModelEnabled: boolean,
-): boolean {
-  if (surface === "taskWriter") return taskWriterAuto;
-  return surface === "aiChat" && autoModelEnabled;
+export function autoDefaultForSurface(surface: TAiModelPreferenceSurface): boolean {
+  return surface === "taskWriter" || surface === "aiChat";
 }
 
 export function preferredPickerOption(
@@ -50,20 +45,13 @@ export function taskWriterPickerOption(
 }
 
 export function taskWriterDefersModel(
-  pickerAuto: boolean,
   teamModelPending: boolean,
   pickedAuto: boolean | null,
   namedPick: boolean,
 ): boolean {
-  return pickerAuto && teamModelPending && pickedAuto == null && !namedPick;
+  return teamModelPending && pickedAuto == null && !namedPick;
 }
 
-export function autoModelPreferenceAllowed(
-  surface: string,
-  optionId: string,
-  taskWriterAuto: boolean,
-): boolean {
-  if (optionId !== AUTO_MODEL_OPTION_ID) return false;
-  if (surface === "aiChat") return true;
-  return surface === "taskWriter" && taskWriterAuto;
+export function autoModelPreferenceAllowed(surface: string, optionId: string): boolean {
+  return optionId === AUTO_MODEL_OPTION_ID && (surface === "aiChat" || surface === "taskWriter");
 }

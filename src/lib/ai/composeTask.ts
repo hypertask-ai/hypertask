@@ -73,13 +73,12 @@ export type ComposeTaskTrace = {
 
 export async function createComposedTask({
   text, files, project, userId, existingTaskId, onProgress, viewProject, fields, explainWriterFailure, inlineAgentImages = false,
-  applyWriterProperties = false, invokeSkills = false, writerModel, guaranteeScreenshots = false, trace,
+  applyWriterProperties = false, invokeSkills = false, writerModel, trace,
 }: {
   text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
   invokeSkills?: boolean;
   inlineAgentImages?: boolean;
-  guaranteeScreenshots?: boolean;
   applyWriterProperties?: boolean;
   trace?: ComposeTaskTrace;
   onProgress?: (stage: ComposeTaskStage) => void;
@@ -251,7 +250,7 @@ export async function createComposedTask({
     }
   }
   if (!drafts.length) drafts = [{ title, description }];
-  if (guaranteeScreenshots && drafts.length === 1) {
+  if (drafts.length === 1) {
     drafts = [{
       ...drafts[0],
       description: guaranteeCreationScreenshots(drafts[0].description, {

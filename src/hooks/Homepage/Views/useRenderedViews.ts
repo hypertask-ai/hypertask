@@ -1,5 +1,4 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG } from "@/lib/flags/definitions/htpr-9362-hide-active-view";
 import { useMemo } from 'react'
 import { useRecoilValue } from '@/lib/state'
@@ -30,9 +29,6 @@ const useRenderedViews = (project: IProject | null) => {
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
   const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-  const tagHideFilterEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG)
-  let tagHideOn = false
-  if (tagHideFilterEnabled) tagHideOn = true
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
   const orderedViews = useOrderedViews(project)
   const hiddenViewTabIds = useRecoilValue(hiddenViewTabIdsAtom)
@@ -43,9 +39,8 @@ const useRenderedViews = (project: IProject | null) => {
   const filterRuntimeContext = useMemo(() => ({
     legacyAgentAssigneeMatch: !assigneeFixEnabled,
     agentCreatorFilterEnabled,
-    tagHideFilterEnabled: tagHideOn,
     runningTaskIds: new Set(runningTimers.keys()),
-  }), [agentCreatorFilterEnabled, tagHideOn, assigneeFixEnabled, runningTimers])
+  }), [agentCreatorFilterEnabled, assigneeFixEnabled, runningTimers])
   const defaultViewId = project?.project_view?.default_view_id
   const activeViewId = getActiveBoardViewId(project, activeBuiltinViews)
 

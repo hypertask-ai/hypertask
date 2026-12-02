@@ -188,7 +188,7 @@ test("the minute clock uses one interval for many subscribers and clears it at z
   }
 });
 
-test("the rendered chip keeps fresh status, hides stale or absent status, and subscribes only when needed", () => {
+test("the card tag row leaves agent status to the avatar stack", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const subscriptions = [];
@@ -230,7 +230,6 @@ test("the rendered chip keeps fresh status, hides stale or absent status, and su
     "@/components/Modals/TaskEstimate/EstimateLabelComponent": { __esModule: true, default: Empty },
     "@/components/Modals/TaskPriority/PriorityLabelComponent": { __esModule: true, default: Empty },
     "./BlockerChip": { __esModule: true, default: Empty, BlockerTaskChip: Empty },
-    "@/lib/flags/definitions/htpr-8970-calm-cards": {},
     "@/lib/kanban/cardLabels": load("src/lib/kanban/cardLabels.ts"),
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   };
@@ -240,13 +239,9 @@ test("the rendered chip keeps fresh status, hides stale or absent status, and su
     project: { sections: [{ id: 2, section_title: "In Progress" }] },
   }));
   const fresh = render({ agentName: "RUNNER 11", at: minutesAgo(1).toISOString() });
-  assert.equal((fresh.match(/data-testid="agent-status-chip"/g) ?? []).length, 1);
-  assert.match(fresh, /RUNNER 11: working/);
-  assert.match(fresh, /min-w-0 max-w-full overflow-hidden/);
-  assert.match(fresh, /class="min-w-0 truncate"/);
+  assert.equal(fresh, "");
   assert.equal(render({ agentName: "STALE", at: minutesAgo(360).toISOString() }), "");
   assert.equal(render(null), "");
-  assert.deepEqual(subscriptions, [true, true, false]);
 });
 
 test("run start and stop bypass the throttle, activity inside the window does not", async () => {

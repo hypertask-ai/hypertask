@@ -10,14 +10,9 @@ const read = (relative: string) => readFileSync(path.join(root, relative), "utf8
 
 const gatewayUsage = () => import("@/app/api/settings/ai-usage/gatewayUsage");
 
-test("the team breakdown ships at Owner and QA behind its own flag", () => {
-  const definition = read("src/lib/flags/definitions/htpr-7788-team-ai-breakdown.ts");
+test("the usage screen lists one card per owned team", () => {
   const section = read("src/components/Modals/Settings/AiUsageSection.tsx");
 
-  assert.match(definition, /kind: "improvement"/);
-  assert.match(definition, /defaultMode: "OWNER_AND_QA"/);
-  assert.match(section, /useFlag\(HTPR_7788_TEAM_AI_BREAKDOWN_FLAG\)/);
-  assert.match(section, /if \(teamBreakdown\) return <AllTeamsAiUsage \/>;/);
   assert.match(section, /\/api\/settings\/ai-usage\/owned-teams/);
   assert.match(section, /members\.length > 0/);
 });
@@ -26,10 +21,9 @@ test("only the team owner reaches the team-wide list and member rows", () => {
   const list = read("src/app/api/settings/ai-usage/owned-teams/route.ts");
   const usage = read("src/app/api/settings/ai-usage/route.ts");
 
-  assert.match(list, /isFeatureEnabled\(HTPR_7788_TEAM_AI_BREAKDOWN_FLAG/);
   assert.match(list, /googleAccount: \{ userId: user\.id \}/);
   assert.doesNotMatch(list, /members: \{ some/, "team members stay out");
-  assert.match(usage, /isTeamOwner &&\s*\n\s*!customerFunded &&\s*\n\s*\(await isFeatureEnabled\(HTPR_7788_TEAM_AI_BREAKDOWN_FLAG/);
+  assert.match(usage, /isTeamOwner &&\s*\n\s*!customerFunded\s*\n\s*\? await loadMemberSpendRows\(/);
   assert.match(usage, /buildGatewayMemberSpendRows\(/);
 });
 

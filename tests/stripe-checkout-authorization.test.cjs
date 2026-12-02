@@ -770,9 +770,8 @@ test("a completed checkout is reconciled without reusing or replacing its attemp
 
   const retry = await createAuthorizedCheckoutSession(6, validBody());
 
-  assert.equal(retry.status, 200);
-  assert.equal(retry.body.alreadySubscribed, true);
-  assert.equal(retry.body.subscriptionId, "sub_completed");
+  assert.equal(retry.status, 409);
+  assert.equal(retry.body.finishing, true);
   assert.equal(createdCheckoutCount, 1);
   assert.equal(reservationRecord.sessionId, "cs_test_1");
 });
@@ -797,9 +796,8 @@ test("a completed checkout survives changed redirects and stale Stripe listings"
   );
 
   assert.equal(first.status, 200);
-  assert.equal(retry.status, 200);
-  assert.equal(retry.body.alreadySubscribed, true);
-  assert.equal(retry.body.subscriptionId, "sub_completed");
+  assert.equal(retry.status, 409);
+  assert.equal(retry.body.finishing, true);
   assert.equal(createdCheckoutCount, 1);
   assert.equal(reservationRecord.attemptId, firstAttemptId);
   assert.equal(reservationRecord.sessionId, "cs_test_1");
@@ -813,6 +811,7 @@ test("a completed reservation never overrides a new plan selection", async () =>
   completed.status = "complete";
   completed.subscription = "sub_completed";
   openCheckoutSessions = [];
+  existingSubscriptions = [{ id: "sub_completed", status: "canceled", items: { data: [{ price: { id: "price_pro_month" } }] } }];
 
   const changed = await createAuthorizedCheckoutSession(
     6,

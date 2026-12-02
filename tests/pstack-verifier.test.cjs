@@ -370,7 +370,8 @@ test("a server-only bug fix passes on green checks and a changed test that fails
   assert.match(unproved.notes, /^the bug fix has no changed test that fails on the old code: /);
   assert.match(unproved.notes, /server startup instrumentation/);
   assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, reproFirstPassed: true }).verdict, "FAIL");
-  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: true, checksPending: true }).verdict, "PENDING");
+  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, checksPending: true, reproFirstPassed: true }).verdict, "PENDING");
+  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, checksPending: true }).verdict, "FAIL");
   assert.equal(decide({ model: {}, plan: plan([], { ...server, bugfix: false }), evidence: null, binding, checksPassed: true, reproFirstPassed: true }).verdict, "FAIL");
   assert.equal(reproFirstPassed([{ name: REPRO_FIRST_JOB, conclusion: "success" }]), true);
   assert.equal(reproFirstPassed([{ name: REPRO_FIRST_JOB, conclusion: "failure" }]), false);
@@ -1649,8 +1650,8 @@ test("captured planner answers with drifted actions are read, not rejected", asy
   assert.equal(invites.actions.filter((action) => action.op === "api").every((action) => action.expectStatus === 200), true);
   assert.deepEqual(invites.expect, [{ text: "QA Team Board" }, { text: "Resend" }, { text: "Cancel" }]);
   const feedback = bySource("area:ai-feedback-reports");
-  assert.equal(feedback.actions.length, 7);
-  assert.equal(feedback.actions.some((action) => action.op === "api"), false);
+  assert.equal(feedback.actions.length, 8);
+  assert.deepEqual(feedback.actions.filter((action) => action.op === "api").map((action) => [action.method, action.path, action.body.method]), [["POST", "/mcp", "tools/call"]]);
   assert.deepEqual(feedback.expect, [{ text: "Remove unsupported fields nonsense_field from input" }]);
 });
 

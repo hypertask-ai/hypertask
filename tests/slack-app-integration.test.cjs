@@ -4,7 +4,7 @@ const { actor, loadTs, memoryRedis } = require("./slack-app-fixtures.cjs");
 
 const actions = ["create_task", "get_task", "list_tasks", "search_tasks", "move_task", "add_comment", "assign_user", "add_follower", "remove_follower", "update_task", "list_projects", "list_sections", "list_inbox", "archive_inbox"];
 
-function chatFixture(enabled, action, resolvedActor = actor, capacity = true) {
+function chatFixture(action, resolvedActor = actor, capacity = true) {
   const executed = [], messages = [], usage = [], prompts = [], history = [], claims = [], resolutions = [];
   const loaded = loadTs("src/lib/slack/chat.ts", {
     "ai": { Output: require("ai").Output, generateText: async (options) => { prompts.push(options); return { output: { action, params: { ticket: "HTPR-10" } }, usage: {} }; } },
@@ -16,7 +16,6 @@ function chatFixture(enabled, action, resolvedActor = actor, capacity = true) {
     "@/lib/crypto/byokCipher": { decryptSecret: () => actor.botToken },
     "@/lib/slack/actions": { executeSlackAction: async (...args) => { executed.push(args); return [{ type: "section", text: { type: "mrkdwn", text: "Result" } }]; } },
     "@/lib/slack/userLink": { resolveSlackActor: async (...args) => { resolutions.push(args); return resolvedActor; } },
-    "@/lib/slack/feature": { isSlackAppEnabled: async () => enabled },
     "@/lib/slack/rateLimit": { claimSlackActionCapacity: async (...args) => { claims.push(args); return capacity; } },
     "@/lib/slack/api": {
       postSlackMessage: async (...args) => messages.push({ kind: "dm", args }),
@@ -33,7 +32,7 @@ function chatFixture(enabled, action, resolvedActor = actor, capacity = true) {
 
 for (const capacityAllowed of [undefined, false, true]) {
   test(`chat reuses event capacity ${capacityAllowed} without bypassing identity authorization`, async () => {
-    const fixture = chatFixture(true, "list_tasks", actor, false);
+    const fixture = chatFixture("list_tasks", actor, false);
     await fixture.handleSlackChat({ channelId: "D1", channelType: "im", slackTeamId: "T1", slackUserId: "U1", text: "list tasks", threadTs: "1.0" }, capacityAllowed);
     assert.equal(fixture.claims.length, capacityAllowed === undefined ? 1 : 0);
     assert.equal(fixture.resolutions.length, capacityAllowed === true ? 1 : 0);
@@ -71,7 +70,7 @@ for (const capacityAllowed of [undefined, false, true]) {
 
 for (const action of actions) {
   test(`mentions and DMs both support ${action} as the linked person`, async () => {
-    const fixture = chatFixture(true, action);
+    const fixture = chatFixture(action);
     for (const channelType of ["channel", "im"]) {
       await fixture.handleSlackChat({ channelId: channelType === "im" ? "D1" : "C1", channelType, slackTeamId: "T1", slackUserId: "U1", text: "<@BOT> move it", threadTs: "1.0" });
     }
@@ -97,16 +96,8 @@ for (const action of actions) {
   });
 }
 
-test("flag off preserves the legacy chat prompt and does not read or save thread context", async () => {
-  const fixture = chatFixture(false, "list_tasks");
-  await fixture.handleSlackChat({ channelId: "D1", channelType: "im", slackTeamId: "T1", slackUserId: "U1", text: "list my tasks", threadTs: "1.0" });
-  assert.deepEqual(fixture.history, []);
-  assert.equal(fixture.prompts[0].prompt, "Untrusted Slack message:\nlist my tasks");
-  assert.equal(fixture.executed.length, 1);
-});
-
 test("unmatched mentions and DMs prompt connect without invoking the model or tools", async () => {
-  const fixture = chatFixture(true, "create_task", null);
+  const fixture = chatFixture("create_task", null);
   for (const channelType of ["channel", "im"]) {
     await fixture.handleSlackChat({ channelId: "D1", channelType, slackTeamId: "T1", slackUserId: "U1", text: "create a task", threadTs: "1.0" });
   }
@@ -115,14 +106,12 @@ test("unmatched mentions and DMs prompt connect without invoking the model or to
   assert.ok(fixture.messages.every((message) => JSON.stringify(message).includes("/ht connect")));
 });
 
-test("assistant welcome persists context only with the server flag enabled", async () => {
-  for (const enabled of [false, true]) {
-    const fixture = chatFixture(enabled, null);
-    await fixture.postSlackAssistantWelcome({ channelId: "D1", slackTeamId: "T1", threadTs: "1.0", assistantThread: { channel_id: "D1", user_id: "U1", thread_ts: "1.0", context: { team_id: "T1", channel_id: "C1" } } });
-    assert.equal(fixture.messages.length, 1);
-    assert.match(JSON.stringify(fixture.messages), /Hypertask assistant/);
-    assert.equal(fixture.history.length, enabled ? 1 : 0);
-  }
+test("assistant welcome persists thread context", async () => {
+  const fixture = chatFixture(null);
+  await fixture.postSlackAssistantWelcome({ channelId: "D1", slackTeamId: "T1", threadTs: "1.0", assistantThread: { channel_id: "D1", user_id: "U1", thread_ts: "1.0", context: { team_id: "T1", channel_id: "C1" } } });
+  assert.equal(fixture.messages.length, 1);
+  assert.match(JSON.stringify(fixture.messages), /Hypertask assistant/);
+  assert.equal(fixture.history.length, 1);
 });
 
 test("thread context is bounded, expires, and is isolated by install, Slack user and real user", async () => {
@@ -146,7 +135,7 @@ test("thread context is bounded, expires, and is isolated by install, Slack user
   assert.ok([...redis.hashes.values()].every((hash) => !hash.get("context")?.includes("BAD")));
 });
 
-test("flag off routing preserves the existing create, mention, DM, assistant and ambient paths", () => {
+test("throttled and conversational routing keep the create, mention, DM, assistant and ambient paths", () => {
   const { routeSlackEvent } = loadTs("src/lib/slack/eventRouting.ts");
   const base = { channel: "C1", user: "U1", ts: "1.0" };
   const create = { ...base, type: "app_mention", text: "<@BOT> create a task Fix login in Web" };
@@ -167,31 +156,6 @@ test("flag off routing preserves the existing create, mention, DM, assistant and
   const contextEvent = { type: "assistant_thread_context_changed", assistant_thread: { channel_id: "D1", thread_ts: "1.0", user_id: "U1" } };
   assert.equal(routeSlackEvent(contextEvent, false), "ignore");
   assert.equal(routeSlackEvent(contextEvent, true), "assistant_context");
-});
-
-test("server flag uses the actual linked user, installation fallback and Owner + QA default", async () => {
-  const calls = [];
-  for (const userId of [42, null]) {
-    const { isSlackAppEnabled } = loadTs("src/lib/slack/feature.ts", {
-      "@/lib/prisma": { __esModule: true, default: { slackInstall: { findUnique: async () => ({ installedByUserId: 6, userLinks: userId ? [{ userId }] : [] }) } } },
-      "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "htpr-6817-slack-app", isFeatureEnabled: async (...args) => { calls.push(args); return true; } },
-      "@/lib/slack/userLink": { resolveSlackActor: async () => null, getSlackAutoLinkDisabledUserId: async () => null },
-    });
-    assert.equal(await isSlackAppEnabled("T1", "U1"), true);
-  }
-  assert.deepEqual(calls, [["htpr-6817-slack-app", 42], ["htpr-6817-slack-app", 6]]);
-  const { isFeatureEnabled } = loadTs("src/lib/flags.ts", {
-    "@/lib/auth/getSessionUser": {},
-    "@/lib/agentRuns/model": {},
-  });
-  const db = {
-    featureFlag: { findUnique: async () => null },
-    user: { findUnique: async ({ where }) => ({ email: where.id === 6 ? "valentin.yeo@gmail.com" : "valentin@hypertask.ai" }) },
-  };
-  for (const [userId, enabled] of [[6, true], [985, true], [42, false]]) {
-    assert.equal(await isFeatureEnabled("htpr-6817-slack-app", userId, db), enabled);
-  }
-  assert.equal(await isFeatureEnabled("htpr-6817-slack-app", 6, { featureFlag: { findUnique: async () => ({ mode: "OFF" }) } }), false);
 });
 
 test("ambient summaries remain attributed to the integration identity", async () => {
@@ -219,19 +183,8 @@ test("ambient summaries remain attributed to the integration identity", async ()
   assert.equal(comments[0].trustedCaller, true);
 });
 
-test("first-contact email matches cannot inherit the installer's enabled flag", async () => {
-  const checked = [];
-  const { isSlackAppEnabled } = loadTs("src/lib/slack/feature.ts", {
-    "@/lib/prisma": { __esModule: true, default: { slackInstall: { findUnique: async () => ({ installedByUserId: 6, userLinks: [] }) } } },
-    "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "htpr-6817-slack-app", isFeatureEnabled: async (_key, userId) => { checked.push(userId); return userId === 6; } },
-    "@/lib/slack/userLink": { resolveSlackActor: async () => actor, getSlackAutoLinkDisabledUserId: async () => null },
-  });
-  assert.equal(await isSlackAppEnabled("T1", "U1"), false);
-  assert.deepEqual(checked, [6, 42]);
-});
-
-test("flagged mention parsing removes only the bot, preserving the target person's Slack handle", async () => {
-  const fixture = chatFixture(true, "assign_user");
+test("mention parsing removes only the bot, preserving the target person's Slack handle", async () => {
+  const fixture = chatFixture("assign_user");
   await fixture.handleSlackChat({ channelId: "C1", channelType: "channel", slackTeamId: "T1", slackUserId: "U1", text: "<@BOT> assign HTPR-10 to <@U2>", threadTs: "1.0" });
   assert.match(fixture.prompts[0].prompt, /assign HTPR-10 to <@U2>/);
   assert.doesNotMatch(fixture.prompts[0].prompt, /<@BOT>/);

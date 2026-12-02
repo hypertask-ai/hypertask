@@ -20,7 +20,6 @@ import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_8008_GATEWAY_KEY_ERRORS_FLAG } from "@/lib/flags/definitions/htpr-8008-gateway-key-errors";
 import { HTPR_7743_AI_USAGE_AUTH_FLAG } from "@/lib/flags/definitions/htpr-7743-ai-usage-auth";
-import { HTPR_7788_TEAM_AI_BREAKDOWN_FLAG } from "@/lib/flags/definitions/htpr-7788-team-ai-breakdown";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -524,8 +523,7 @@ export async function GET(request: Request) {
     const customerFunded = funding.source === "customer";
     const members =
       isTeamOwner &&
-      !customerFunded &&
-      (await isFeatureEnabled(HTPR_7788_TEAM_AI_BREAKDOWN_FLAG, user.id))
+      !customerFunded
         ? await loadMemberSpendRows(teamId, tagPayload, totalPlatformUsd)
         : [];
 

@@ -40,10 +40,10 @@ const HUMAN_MESSAGE_SUBTYPES = new Set([
 
 export function routeSlackEvent(
   event: SlackEvent | undefined,
-  slackAppEnabled = false,
+  conversational = false,
 ): SlackEventRoute {
   if (
-    slackAppEnabled &&
+    conversational &&
     event?.type === "assistant_thread_context_changed" &&
     event.assistant_thread?.channel_id &&
     event.assistant_thread.thread_ts &&
@@ -53,7 +53,7 @@ export function routeSlackEvent(
   }
   if (
     isCreateTaskMention(event) &&
-    (!slackAppEnabled || /\b(?:from|for|of)\s+(?:this|the)\s+(?:thread|discussion|conversation)\b|\b(?:this|the)\s+(?:thread|discussion|conversation)\s+as\s+a\s+(?:task|ticket)\b/i.test(event.text))
+    (!conversational || /\b(?:from|for|of)\s+(?:this|the)\s+(?:thread|discussion|conversation)\b|\b(?:this|the)\s+(?:thread|discussion|conversation)\s+as\s+a\s+(?:task|ticket)\b/i.test(event.text))
   ) return "create_task";
   if (isGeneralChatEvent(event)) return "general_chat";
   if (

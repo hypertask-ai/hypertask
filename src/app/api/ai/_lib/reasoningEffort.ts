@@ -1,7 +1,3 @@
-import { HTPR_7854_AI_THINKING_OPT_IN_FLAG } from "@/lib/flags/definitions/htpr-7854-ai-thinking-opt-in";
-
-export { HTPR_7854_AI_THINKING_OPT_IN_FLAG };
-
 export const CHAT_TITLE_MAX_OUTPUT_TOKENS = 64;
 
 export const DEEPSEEK_NONE_UNCHANGED_NOTE =
@@ -95,16 +91,6 @@ export type ReasoningTranslation = {
   note?: string;
   clearThinking?: boolean;
 };
-
-export async function aiThinkingOptInEnabled(userId: number | null | undefined): Promise<boolean> {
-  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0) return false;
-  try {
-    const { isFeatureEnabled } = require("@/lib/flags") as typeof import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_7854_AI_THINKING_OPT_IN_FLAG, userId);
-  } catch {
-    return false;
-  }
-}
 
 export function effortForFeature(feature: string | null | undefined, explicit?: ReasoningEffort | null): ReasoningEffort {
   if (explicit === "none" || explicit === "low" || explicit === "medium" || explicit === "high") return explicit;

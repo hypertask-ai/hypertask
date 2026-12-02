@@ -1,15 +1,10 @@
 'use client'
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG } from "@/lib/flags/definitions/htpr-8243-board-switch-address";
 import Unauthorized from "../unauthorized/page";
-import { HTPR_7799_PROJECT_ENTRY_FLAG, HTPR_7885_INVITE_LINK_DIALOG_FLAG } from "@/lib/flags/keys";
-import { HTPR_7775_SAVED_URL_VIEW_FLAG } from "@/lib/flags/keys";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG } from "@/lib/flags/keys";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
+import { HTPR_7885_INVITE_LINK_DIALOG_FLAG , HTPR_7775_SAVED_URL_VIEW_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG , HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
-import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase } from "@/lib/analytics/boardReadinessPhases";
+import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase , createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 
 import { useLandingSection } from "./LandingPageSection";
@@ -28,7 +23,6 @@ import nookies from "nookies"
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
-import { HTPR_7550_CONNECT_OVERLAY_FLAG } from "@/lib/flags/keys";
 import { CommandMode } from "@/models/enums";
 import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, showAIChatInterfaceAtom, openAiChatByDefaultAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -71,7 +65,6 @@ import { getBoardSyncPilotEnabled, persistBoardSyncPilotPreference } from "@/lib
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
 
-import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
 import { shouldReleaseSecondaryStartupForTerminalBoard, shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
@@ -91,9 +84,6 @@ const queryClient = useQueryClient();
 const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
 const restoreUrlViewSections = useFlag(HTPR_7775_SAVED_URL_VIEW_FLAG)
 const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-const tagHideFilterEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG)
-let tagHideOn = false
-if (tagHideFilterEnabled) tagHideOn = true
 const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
 const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
 const router = useRouter()
@@ -189,7 +179,7 @@ const markLocalBoardPublished = useCallback(
           )
         : undefined
     if (!localProject) return
-    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, tagHideFilterEnabled: tagHideOn, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections))
+    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections))
     setBoardAccess((current) =>
       current.key === boardAccessKey &&
       (current.status === "authorized" || current.status === "denied")
@@ -200,7 +190,6 @@ const markLocalBoardPublished = useCallback(
   [
     assigneeFixEnabled,
     agentCreatorFilterEnabled,
-    tagHideOn,
     defaultFiltersFixEnabled,
     restoreUrlViewSections,
     boardAccessKey,
@@ -595,9 +584,6 @@ type useLandingBoardSurfaceContext = Pick<LandingPageInput, "user"> &
 export function useLandingBoardSurface(context: useLandingBoardSurfaceContext) {
   const restoreUrlViewSections = useFlag(HTPR_7775_SAVED_URL_VIEW_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-const tagHideFilterEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG)
-let tagHideOn = false
-if (tagHideFilterEnabled) tagHideOn = true
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
   const {
@@ -727,10 +713,10 @@ const projectsForSection = useMemo(() => {
   if (!data?.updatedProjects) return []
   const projects = [...data.updatedProjects]
   if (projectIndex >= 0 && projects[projectIndex]) {
-    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, tagHideFilterEnabled: tagHideOn, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections)
+    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections)
   }
   return projects
-}, [assigneeFixEnabled, agentCreatorFilterEnabled, tagHideOn, defaultFiltersFixEnabled, restoreUrlViewSections, data?.updatedProjects, projectIndex, currentView])
+}, [assigneeFixEnabled, agentCreatorFilterEnabled, defaultFiltersFixEnabled, restoreUrlViewSections, data?.updatedProjects, projectIndex, currentView])
 
 const pinnedProject = projectsForSection[projectIndex]
 const boardLayoutForRender =
@@ -1001,8 +987,6 @@ const  LandingPage= ({
   user: IUser,
   authenticated: boolean,
 }) =>{
-  const connectOverlayEnabled = useFlag(HTPR_7550_CONNECT_OVERLAY_FLAG);
-  const projectEntryEnabled = useFlag(HTPR_7799_PROJECT_ENTRY_FLAG);
   const {
   queryClient, router, releaseSecondaryStartup, secondaryStartupEnabled, isMblForChat,
   searchParams, slugs, pilotParameter, currentView, requestedSurface,
@@ -1196,14 +1180,14 @@ const boardRender =
       : null)
 
 return (
-    <BoardDocumentBoundary fallback={projectEntryEnabled ? (
+    <BoardDocumentBoundary fallback={
       <div className="flex min-h-[50vh] items-center justify-center text-content text-secondary" role="status">
         Loading board…
       </div>
-    ) : <></>}>
+    }>
       <FirstScreenMobileChrome currentUser={user} />
 
-      {projectEntryEnabled && (projectLookupFailed || currentBoardAccessStatus === "denied" || (!data && !boardRender && (projectsError || (!dataFetching && fetchedData)))) ? (
+      {(projectLookupFailed || currentBoardAccessStatus === "denied" || (!data && !boardRender && (projectsError || (!dataFetching && fetchedData)))) ? (
         <Unauthorized />
       ) : data &&
       Array.isArray(data.updatedProjects) &&
@@ -1223,7 +1207,7 @@ return (
             _readinessSource={boardRender.readinessSource}
             _readinessProjectId={boardRender.readinessProjectId}
             _readinessRouteEntryId={boardRender.readinessRouteEntryId}
-            connectOverlayEnabled={connectOverlayEnabled ? boardRender.boardLayout !== "table" : false}
+            connectOverlayEnabled={boardRender.boardLayout !== "table"}
             />   
       ) : data?.updatedProjects?.[projectIndex] ? (
         hydrationFailedProjectId === data.updatedProjects[projectIndex].id ? (
@@ -1242,11 +1226,11 @@ return (
             Loading board…
           </div>
         )
-      ) : projectEntryEnabled ? (
+      ) : (
         <div className="flex min-h-[50vh] items-center justify-center text-content text-secondary" role="status">
           Loading board…
         </div>
-      ) : null}
+      )}
     </BoardDocumentBoundary>
 )
 

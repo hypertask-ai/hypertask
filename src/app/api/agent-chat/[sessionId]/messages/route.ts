@@ -20,7 +20,6 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { AGENT_CHAT_ADHD_REPLY_GUIDANCE } from "@/lib/flags/keys";
 import { agentChatDeliveryMode, retainUndeliveredAgentChat } from "@/lib/agents/chatAvailability";
 import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
-import { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/definitions/htpr-7734-agent-chat-context";
 import { defaultContextSchema } from "@/lib/ai/chatStream/request";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -77,8 +76,7 @@ export async function POST(
     }
 
     let messageContext: Prisma.JsonObject | undefined;
-    if (sidebarChatProjectId(request.headers) !== undefined && body?.default_context !== undefined &&
-        await isFeatureEnabled(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG, userId)) {
+    if (sidebarChatProjectId(request.headers) !== undefined && body?.default_context !== undefined) {
       const parsed = defaultContextSchema.safeParse(body.default_context);
       if (!parsed.success || (parsed.data.surface_path?.length ?? 0) > 500) {
         return NextResponse.json({ success: false, error: "Invalid chat context" }, { status: 400 });

@@ -64,7 +64,7 @@ concurrency:
 # stays ci-tests.
 env:
   CI_TEST_SHARDS: ${{ github.event_name == 'pull_request' && '3' || '6' }}
-  CI_SERIAL_SHARDS: ${{ github.event_name == 'pull_request' && '1' || '2' }}
+  CI_SERIAL_SHARDS: 2
 
 jobs:
   ci-prepare:

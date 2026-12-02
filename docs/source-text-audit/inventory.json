@@ -1138,7 +1138,6 @@
       "behaviourTests": 15,
       "targets": [
         "@/lib/flags",
-        "@/lib/flags/definitions/htpr-7634-openai-only-default",
         "@/lib/flags/definitions/htpr-7732-baseten-byok",
         "@/lib/net/downloadWithoutBrotli",
         "src/app/api/ai/_lib/sharedAllowance.ts",
@@ -1176,7 +1175,6 @@
         "@/lib/aiUsageClassification",
         "@/lib/errors/reportError",
         "@/lib/flags",
-        "@/lib/flags/definitions/htpr-7634-openai-only-default",
         "@/lib/flags/definitions/htpr-7732-baseten-byok",
         "@/lib/flags/keys",
         "@/lib/internalCompTeams",

@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `pages` Pages.
+- `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` With `htpr-6872-page-image-gallery` on, a plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. Off, the click only places the cursor.
 - `smart-page-search` With `htpr-9017-smart-page-search` on, Search pages on the Pages list can return a page whose words differ, from the page index of its text and meaning. Results stay on boards you can open. Archived pages and boards that are not Normal stay out. Off, only a title or body that contains the words matches.

@@ -2,13 +2,12 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-7509-agent-role-screen";
 const legend = "Read sees boards and tasks. Write also edits tasks and creates boards. Admin also gives other agents access.";
 const labels = ["Read · sees boards and tasks", "Write · edits tasks, creates boards", "Admin · also gives other agents access"];
 const box = ({ children }) => React.createElement("div", null, children);
 
-function harness({ enabled = true, owner = true, failSave = false, showBoards = true, forceRoles = false, userId } = {}) {
-  const state = { teamId: "team", calls: [], notices: [], flagReads: [] };
+function harness({ owner = true, failSave = false, showBoards = true, userId } = {}) {
+  const state = { teamId: "team", calls: [], notices: [] };
   const seeds = [
     { id: "read-agent", displayName: "Reader", role: "read", revokedAt: "2026-10-01" },
     { id: "write-agent", displayName: "Writer", role: "write" },
@@ -17,8 +16,6 @@ function harness({ enabled = true, owner = true, failSave = false, showBoards = 
     { id: "native-agent", displayName: "Native helper", role: "read", runtimeType: "NATIVE" },
   ].map(agent => ({ ...agent, boards: [{ id: 15, name: "Team board" }] }));
   const load = loader({
-    "@/hooks/useFlag": { useFlag: key => { state.flagReads.push(key); return key === flag && enabled; } },
-    "@/lib/flags/keys": { HTPR_7509_AGENT_ROLE_SCREEN_FLAG: flag },
     "@/lib/state": { useRecoilValue: () => ({ id: userId ?? (owner ? 6 : 7) }) },
     "@/store": { currentUserAtom: {} },
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
@@ -54,29 +51,26 @@ function harness({ enabled = true, owner = true, failSave = false, showBoards = 
   const Component = load("src/components/Modals/Settings/TeamAgentsSection.tsx").default;
   const List = load("src/components/Modals/Settings/AgentSettingsList.tsx").default;
   const view = mount();
-  const element = showBoards ? React.createElement(Component) : React.createElement(List, { agents: seeds, isLoading: false, emptyLabel: "None", showRoles: forceRoles });
+  const element = showBoards ? React.createElement(Component) : React.createElement(List, { agents: seeds, isLoading: false, emptyLabel: "None" });
   view.render(element);
   const buttons = () => [...view.container.querySelectorAll("button")];
   const click = element => React.act(() => element.dispatchEvent(new window.MouseEvent("click", { bubbles: true })));
   return { ...view, state, buttons, click, rerender: () => view.render(React.createElement(Component)) };
 }
 
-for (const enabled of [false, true]) {
-  for (const owner of [false, true]) {
-    test(`${owner ? "owner" : "member"} sees approved role screen with flag ${enabled ? "On" : "Off"}`, () => {
-      const h = harness({ enabled, owner });
-      try {
-        assert.ok(h.container.textContent.includes("Agents attached to boards in the selected team."));
-        assert.equal(h.container.textContent.includes(legend), enabled);
-        assert.equal(h.buttons().filter(button => button.textContent === "Change role").length, enabled && owner ? 4 : 0);
-        const roles = [...h.container.querySelectorAll("span")].filter(span => ["Read", "Write", "Admin"].includes(span.textContent));
-        assert.deepEqual(roles.map(span => span.textContent), enabled ? ["Read", "Write", "Admin", "Read"] : []);
-        assert.ok(h.container.textContent.includes("Disabled"));
-        assert.ok(h.container.textContent.includes("Team board"));
-        assert.ok(h.state.flagReads.filter(key => key === flag).length >= 2);
-      } finally { h.close(); }
-    });
-  }
+for (const owner of [false, true]) {
+  test(`${owner ? "owner" : "member"} sees approved role screen`, () => {
+    const h = harness({ owner });
+    try {
+      assert.ok(h.container.textContent.includes("Agents attached to boards in the selected team."));
+      assert.ok(h.container.textContent.includes(legend));
+      assert.equal(h.buttons().filter(button => button.textContent === "Change role").length, owner ? 4 : 0);
+      const roles = [...h.container.querySelectorAll("span")].filter(span => ["Read", "Write", "Admin"].includes(span.textContent));
+      assert.deepEqual(roles.map(span => span.textContent), ["Read", "Write", "Admin", "Read"]);
+      assert.ok(h.container.textContent.includes("Disabled"));
+      assert.ok(h.container.textContent.includes("Team board"));
+    } finally { h.close(); }
+  });
 }
 
 test("Change role opens the existing command option picker with exact labels and Current hint", async () => {
@@ -119,7 +113,7 @@ test("Escape closes only the picker without saving", () => {
   } finally { h.close(); }
 });
 
-test("board-scoped lists remain unchanged even when the team role flag is On", () => {
+test("board-scoped lists show no roles or role buttons", () => {
   const h = harness({ showBoards: false });
   try {
     assert.equal(h.buttons().length, 0);
@@ -127,13 +121,6 @@ test("board-scoped lists remain unchanged even when the team role flag is On", (
   } finally { h.close(); }
 });
 
-
-test("the row's own flag check hides roles even if a caller requests them", () => {
-  const h = harness({ enabled: false, showBoards: false, forceRoles: true });
-  try {
-    assert.equal([...h.container.querySelectorAll("span")].some(span => span.textContent === "Read"), false);
-  } finally { h.close(); }
-});
 
 test("changing teams dismisses the previous agent's picker", () => {
   const h = harness();
@@ -178,14 +165,4 @@ test("a missing role shows no chip and no Current mark in the picker", () => {
     assert.deepEqual(h.buttons().filter(button => button.id.startsWith("option-picker-")).map(button => button.textContent), labels);
     assert.equal(h.container.textContent.includes("Current"), false);
   } finally { h.close(); }
-});
-
-test("agent role access flag defaults to Owner + QA with explicit high-risk access", () => {
-  const definition = loader()("src/lib/flags/definitions/htpr-7509-agent-role-screen.ts").default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.risk, "new");
-  assert.equal(definition.releaseRisk.highRisk, "access");
-  assert.ok(definition.releaseRisk.reason.trim());
 });

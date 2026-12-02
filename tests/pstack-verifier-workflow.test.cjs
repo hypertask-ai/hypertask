@@ -416,6 +416,7 @@ test("a listening preview stays ready when node -e imports the verifier", async 
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-compare.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-ground.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-video.cjs"));
   writeFileSync(join(bin, "docker"), dockerStub(join(dir, "docker.log")), { mode: 0o755 });
   const ready = join(dir, "ready.env");
   const stop = join(dir, "stop");
@@ -472,6 +473,7 @@ test("a smoke boot that never writes ready records a down preview", (t) => {
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(scripts, "lib", "pstack-compare.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(scripts, "lib", "pstack-ground.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(scripts, "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(scripts, "lib", "pstack-video.cjs"));
   symlinkSync(playwrightModules(), join(trusted, "node_modules"));
   writeFileSync(join(scripts, "run-app-smoke-isolated.sh"), "#!/bin/bash\nexit 1\n", { mode: 0o755 });
   const result = spawnSync("bash", [join(root, "scripts/pstack-verifier-job.sh"), trusted, join(dir, "candidate"), work], {

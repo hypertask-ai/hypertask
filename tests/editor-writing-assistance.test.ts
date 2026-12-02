@@ -4,8 +4,7 @@ import test from "node:test";
 import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
-import { writingAssistanceEditorProps } from "../src/components/RTE/writingAssistance";
-import { LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
@@ -90,9 +89,7 @@ test("local writing assistance capitalizes typed sentence starts and remains und
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<p>hello.</p>",
     editorProps: writingAssistanceEditorProps,
@@ -128,17 +125,14 @@ test("local writing assistance capitalizes typed sentence starts and remains und
   assert.equal(dispatchTextInput(editor, "w"), false);
 });
 
-test("local writing assistance respects its flag and skips prose mid-sentence", (t) => {
+test("local writing assistance skips prose mid-sentence", (t) => {
   const dom = new JSDOM('<div id="editor"></div>');
   const restoreGlobals = installBrowserGlobals(dom.window);
-  let enabled = false;
   const editor = new Editor({
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => enabled,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<p>hello </p>",
     editorProps: writingAssistanceEditorProps,
@@ -148,10 +142,6 @@ test("local writing assistance respects its flag and skips prose mid-sentence", 
     restoreGlobals();
     dom.window.close();
   });
-
-  editor.commands.setTextSelection(1);
-  assert.equal(dispatchTextInput(editor, "w"), false);
-  enabled = true;
 
   editor.commands.setContent("<p></p>", { emitUpdate: false });
   assert.equal(dispatchTextInput(editor, "w"), true);
@@ -169,9 +159,7 @@ test("local writing assistance skips code blocks and unfinished keyboard input",
     element: dom.window.document.querySelector("#editor"),
     extensions: [
       StarterKit,
-      LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
-      }),
+      LocalWritingAssistance,
     ],
     content: "<pre><code></code></pre>",
     editorProps: writingAssistanceEditorProps,
@@ -195,7 +183,7 @@ test("local writing assistance skips code blocks and unfinished keyboard input",
 
 function makeUndoEditor(
   t: { after: (fn: () => void) => void },
-  options: { undo: boolean; retype?: boolean },
+  options: { retype?: boolean },
 ) {
   const dom = new JSDOM('<div id="editor"></div>');
   const restoreGlobals = installBrowserGlobals(dom.window);
@@ -204,8 +192,6 @@ function makeUndoEditor(
     extensions: [
       StarterKit,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => true,
-        undoCapitalizationEnabled: () => options.undo,
         retypeLowercaseEnabled: () => options.retype ?? false,
       }),
     ],
@@ -233,8 +219,8 @@ function underlined(editor: Editor) {
   return editor.view.dom.querySelectorAll("span[style*='underline']").length;
 }
 
-test("HTPR-6906: delete-and-retype at a sentence start stays lowercase with undo enabled", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+test("HTPR-6906: delete-and-retype at a sentence start stays lowercase", (t) => {
+  const editor = makeUndoEditor(t, {});
   editor.commands.setContent("<p>hello. World</p>", { emitUpdate: false });
   editor.commands.setTextSelection(9);
   assert.equal(pressKey(editor, { key: "Backspace" }), false);
@@ -246,8 +232,8 @@ test("HTPR-6906: delete-and-retype at a sentence start stays lowercase with undo
   assert.equal(underlined(editor), 0);
 });
 
-test("HTPR-6906: select-and-retype at a sentence start stays lowercase with undo enabled", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+test("HTPR-6906: select-and-retype at a sentence start stays lowercase", (t) => {
+  const editor = makeUndoEditor(t, {});
   editor.commands.setContent("<p>hello. World</p>", { emitUpdate: false });
   editor.commands.setTextSelection({ from: 8, to: 9 });
   assert.equal(dispatchTextInput(editor, "w"), false);
@@ -256,20 +242,8 @@ test("HTPR-6906: select-and-retype at a sentence start stays lowercase with undo
   assert.equal(underlined(editor), 0);
 });
 
-test("HTPR-6906: delete-and-retype still capitalizes with only local capitalization enabled", (t) => {
-  const editor = makeUndoEditor(t, { undo: false });
-  editor.commands.setContent("<p>hello. World</p>", { emitUpdate: false });
-  editor.commands.setTextSelection(9);
-  assert.equal(pressKey(editor, { key: "Backspace" }), false);
-  editor.commands.deleteRange({ from: 8, to: 9 });
-  assert.equal(editor.getText(), "hello. orld");
-  assert.equal(dispatchTextInput(editor, "w"), true);
-  assert.equal(editor.getText(), "hello. World");
-  assert.equal(underlined(editor), 0);
-});
-
-test("HTPR-6906: forward typing at a sentence start still capitalizes with undo enabled", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+test("HTPR-6906: forward typing at a sentence start still capitalizes", (t) => {
+  const editor = makeUndoEditor(t, {});
   assert.equal(dispatchTextInput(editor, "w"), true);
   assert.equal(editor.getText(), "hello. W");
   assert.equal(underlined(editor), 1);
@@ -279,7 +253,7 @@ test("HTPR-6906: forward typing at a sentence start still capitalizes with undo 
 });
 
 test("HTPR-6906: Backspace right after an auto-capital restores lowercase and it stays lowercase", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+  const editor = makeUndoEditor(t, {});
   assert.equal(dispatchTextInput(editor, "w"), true);
   assert.equal(editor.getText(), "hello. W");
   assert.equal(underlined(editor), 1);
@@ -297,7 +271,7 @@ for (const [name, init] of [
   ["Cmd+Z", { metaKey: true }],
 ] as const) {
   test(`HTPR-6906: ${name} right after an auto-capital restores lowercase`, (t) => {
-    const editor = makeUndoEditor(t, { undo: true });
+    const editor = makeUndoEditor(t, {});
     dispatchTextInput(editor, "w");
     assert.equal(pressKey(editor, { key: "z", ...init }), true);
     assert.equal(editor.getText(), "hello. w");
@@ -305,7 +279,7 @@ for (const [name, init] of [
 }
 
 test("HTPR-6906: Backspace after more was typed behaves normally", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+  const editor = makeUndoEditor(t, {});
   dispatchTextInput(editor, "w");
   editor.commands.insertContent("x");
   assert.equal(pressKey(editor, { key: "Backspace" }), false);
@@ -313,7 +287,7 @@ test("HTPR-6906: Backspace after more was typed behaves normally", (t) => {
 });
 
 test("HTPR-6906: Backspace after the cursor moved away and back behaves normally", (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+  const editor = makeUndoEditor(t, {});
   dispatchTextInput(editor, "w");
   editor.commands.setTextSelection(2);
   editor.commands.setTextSelection(editor.state.doc.content.size - 1);
@@ -322,7 +296,7 @@ test("HTPR-6906: Backspace after the cursor moved away and back behaves normally
 });
 
 test("HTPR-6906: the underline clears on its own after a moment but undo still works", async (t) => {
-  const editor = makeUndoEditor(t, { undo: true });
+  const editor = makeUndoEditor(t, {});
   dispatchTextInput(editor, "w");
   assert.equal(underlined(editor), 1);
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -331,19 +305,9 @@ test("HTPR-6906: the underline clears on its own after a moment but undo still w
   assert.equal(editor.getText(), "hello. w");
 });
 
-test("HTPR-6906: with the undo flag off nothing changes", (t) => {
-  const editor = makeUndoEditor(t, { undo: false });
-  assert.equal(dispatchTextInput(editor, "w"), true);
-  assert.equal(editor.getText(), "hello. W");
-  assert.equal(underlined(editor), 0);
-  assert.equal(pressKey(editor, { key: "Backspace" }), false);
-  pressKey(editor, { key: "z", ctrlKey: true });
-  assert.equal(editor.getText(), "hello.");
-});
-
 
 test("HTPR-5908: deleting the whole corrected word lets you retype it lowercase", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   assert.equal(dispatchTextInput(editor, "h"), true);
   for (const letter of "ello") {
     assert.equal(dispatchTextInput(editor, letter), false);
@@ -362,7 +326,7 @@ test("HTPR-5908: deleting the whole corrected word lets you retype it lowercase"
 });
 
 test("HTPR-5908: replacing the whole corrected word also keeps lowercase", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   dispatchTextInput(editor, "h");
   editor.commands.insertContent("ello");
   editor.commands.setTextSelection({ from: 8, to: 13 });
@@ -372,7 +336,7 @@ test("HTPR-5908: replacing the whole corrected word also keeps lowercase", (t) =
 });
 
 test("HTPR-5908: retyping after a full deletion still capitalizes with the fix off", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: false });
+  const editor = makeUndoEditor(t, { retype: false });
   dispatchTextInput(editor, "h");
   editor.commands.insertContent("ello");
   editor.commands.deleteRange({ from: 8, to: 13 });
@@ -381,7 +345,7 @@ test("HTPR-5908: retyping after a full deletion still capitalizes with the fix o
 });
 
 test("HTPR-5908: replacing a corrected word with a paragraph still capitalizes", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   dispatchTextInput(editor, "h");
   editor.commands.insertContent("ello");
   editor.commands.setTextSelection({ from: 8, to: 13 });
@@ -392,7 +356,7 @@ test("HTPR-5908: replacing a corrected word with a paragraph still capitalizes",
 
 
 test("HTPR-5908: Select All and delete also preserves lowercase on retyping", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   editor.commands.setContent("<p></p>", { emitUpdate: false });
   dispatchTextInput(editor, "h");
   editor.commands.insertContent("ello");
@@ -404,7 +368,7 @@ test("HTPR-5908: Select All and delete also preserves lowercase on retyping", (t
 });
 
 test("HTPR-6906: deleting the only word with a plain selection also preserves lowercase on retyping", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   editor.commands.setContent("<p></p>", { emitUpdate: false });
   editor.commands.setTextSelection(1);
   dispatchTextInput(editor, "h");
@@ -419,7 +383,7 @@ test("HTPR-6906: deleting the only word with a plain selection also preserves lo
 });
 
 test("HTPR-6906: a document rewrite after the word is deleted still keeps the retype lowercase", (t) => {
-  const editor = makeUndoEditor(t, { undo: true, retype: true });
+  const editor = makeUndoEditor(t, { retype: true });
   editor.commands.setContent("<p></p>", { emitUpdate: false });
   editor.commands.setTextSelection(1);
   dispatchTextInput(editor, "z");

@@ -2,12 +2,14 @@
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote
 
 try:
     import fcntl
@@ -23,6 +25,10 @@ RETIRED = '"$HOME/.local/lib/hypertask/merge-guard/gh-merge-guard" -- "$@" || ex
 LOCK_DIR = HOME / '.local/state/hypertask-merge'
 LOCK_TIMEOUT = 600
 FILES = ('gh-merge-guard', 'ship-check', 'ci-test-failures.py')
+API_MERGE = re.compile(r'(?:^|/)repos/(?:hypertask-ai|\{owner\})/[^/]+/(?:pulls/[0-9]+/merge|merges|merge-upstream)$', re.I)
+DECODE_ROUNDS = 8
+SHORT_FIELD = re.compile(r'-i*F=?(.*)', re.S)
+GRAPHQL_MERGE = re.compile(r'mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest')
 BUILTINS = set('agent-task alias api attestation auth browse cache codespace completion config copilot extension gist gpg-key issue label licenses org preview pr project release repo ruleset run search secret ssh-key status variable version workflow help'.split())
 
 
@@ -76,6 +82,59 @@ def hold_lock(repo):
             time.sleep(0.2)
 
 
+def api_path(arg):
+    path = arg
+    for _ in range(DECODE_ROUNDS):
+        decoded = unquote(path)
+        if decoded == path:
+            break
+        path = decoded
+    path = re.split(r'[?#]', path, maxsplit=1)[0]
+    path = re.sub(r'^[a-z][a-z0-9+.-]*://[^/]*', '', path, flags=re.I)
+    return posixpath.normpath('/' + re.sub(r'/+', '/', path).lstrip('/'))
+
+
+def api_files(args):
+    graphql = any('graphql' in api_path(arg).lower() for arg in args)
+    paths = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        short = SHORT_FIELD.fullmatch(arg)
+        if arg in ('--input', '--field') or (short and not arg.endswith('=') and not short.group(1)):
+            if i + 1 >= len(args):
+                if graphql:
+                    raise ValueError('cannot inspect a missing ' + arg + ' value for a merge mutation')
+                break
+            i += 1
+            value = args[i]
+        elif arg.startswith(('--input=', '--field=')):
+            value = arg.split('=', 1)[1]
+        elif short:
+            value = short.group(1)
+        else:
+            i += 1
+            continue
+        if arg.startswith('--input'):
+            paths.append(value)
+        elif value.partition('=')[2].startswith('@'):
+            paths.append(value.partition('=')[2][1:])
+        i += 1
+    bodies = []
+    for path in paths:
+        if path == '-' or not os.path.isfile(path):
+            if graphql:
+                raise ValueError('cannot inspect ' + path + ' for a merge mutation; pass the GraphQL request from a regular file or inline with -f')
+            continue
+        text = Path(path).read_bytes().decode('utf-8', 'replace')
+        bodies.append(text)
+        try:
+            bodies.append(json.dumps(json.loads(text), ensure_ascii=False))
+        except ValueError:
+            pass
+    return bodies
+
+
 def guard(real, original):
     args = list(original)
     prefix = []
@@ -99,6 +158,8 @@ def guard(real, original):
     command = args[i]
     if command not in BUILTINS:
         raise ValueError('unsupported command; gh aliases are not supported')
+    if command == 'api' and any(API_MERGE.search(api_path(arg)) or GRAPHQL_MERGE.search(arg) for arg in [*args[i + 1:], *api_files(args[i + 1:])]):
+        raise ValueError('merging through gh api is refused: it skips the pstack-verifier check; use gh pr merge <number> -R <repo>')
     if command != 'pr':
         os.execv(real, [real, *args])
     i += 1
@@ -169,6 +230,8 @@ def guard(real, original):
     repo = re.sub(r'^github\.com/', '', repo, flags=re.I).lower()
     if not re.fullmatch(r'[a-z0-9_.-]+/[a-z0-9_.-]+', repo):
         raise ValueError('unsupported repository')
+    if '--admin' in args and repo.startswith('hypertask-ai/'):
+        raise ValueError('--admin is refused: it merges over a failed pstack-verifier verdict; merge only after a fresh PASS on the head')
     command = 'gh pr merge ' + target + ' -R ' + repo
     checker = DEST / 'ship-check'
     env = os.environ.copy()

@@ -126,7 +126,6 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "next/dynamic": { default: () => Assign },
     "@/lib/assignees": assignees,
-    "@/lib/flags/definitions/htpr-8991-right-column": { HTPR_8991_RIGHT_COLUMN_FLAG: "htpr-8991-right-column" },
     "@/lib/taskDetail/rightColumnFields": { ADD_FIELD_EVENT: "task-add-field" },
   });
   const common = { "react-hot-toast": { default: noop }, "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": constants };
@@ -199,7 +198,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
   return {
     requests, state: () => state, serverRows: () => serverRows,
     loadCount: () => loadCount, cachedTask: () => cachedQueryClient.getQueryData(cachedQueryKey),
-    row: () => document.getElementById("root").firstElementChild.textContent,
+    row: () => document.getElementById("root").firstElementChild?.textContent ?? "",
     async open() { state.lastM_APress.current = null; await React.act(async () => state.aHandler()); },
     async select() { await React.act(async () => document.getElementById(`task_${user.id}`).click()); },
     async escape() {
@@ -242,7 +241,7 @@ test("joined shared prefetch keeps an assignee selected before its stale respons
   assert.equal(picker.state().currentTask.section, "Doing", "other server fields still refresh");
   await picker.refresh();
   await picker.completeLoad([]);
-  assert.equal(picker.row(), "AssigneesThe Assignees", "later remote removals still apply");
+  assert.equal(picker.row(), "", "later remote removals still apply");
 });
 
 test("joined shared prefetch accepts server assignees when no local selection occurred", async t => {
@@ -264,7 +263,7 @@ test("realtime 500 keeps the previous shared task rendered and cached", async t 
   assert.equal(picker.cachedTask(), previous);
   assert.equal(document.getElementById("root").firstElementChild, rendered, "the cached view remains mounted");
   assert.equal(picker.state().currentTask.title, previous.title);
-  assert.equal(picker.row(), "AssigneesThe Assignees");
+  assert.equal(picker.row(), "");
 });
 
 for (const loadPath of ["realtime", "initial"]) {
@@ -282,7 +281,7 @@ for (const loadPath of ["realtime", "initial"]) {
     assert.equal(picker.state().currentTask.section, "Doing", "unrelated server fields still refresh");
     await picker.refresh();
     await picker.completeLoad([]);
-    assert.equal(picker.row(), "AssigneesThe Assignees", "a later remote removal without a local toggle still applies");
+    assert.equal(picker.row(), "", "a later remote removal without a local toggle still applies");
   });
 }
 
@@ -296,7 +295,7 @@ for (const loadPath of ["realtime", "initial"]) for (const intent of ["assign", 
     await picker.select();
     await picker.escape();
     const localRows = picker.state().currentTask.assignees;
-    const expected = intent === "assign" ? "AssigneesQA user" : "AssigneesThe Assignees";
+    const expected = intent === "assign" ? "AssigneesQA user" : "";
     assert.equal(picker.row(), expected);
     assert.equal(picker.requests[0].body.intent, intent);
     assert.deepEqual(picker.serverRows(), initialAssignees, "the outbound write has not committed");
@@ -310,7 +309,7 @@ for (const loadPath of ["realtime", "initial"]) for (const intent of ["assign", 
     assert.equal(picker.state().currentTask.assignees, picker.serverRows());
     await picker.refresh();
     await picker.completeLoad(initialAssignees);
-    assert.equal(picker.row(), intent === "assign" ? "AssigneesThe Assignees" : "AssigneesQA user", "after acknowledgement, remote changes apply normally");
+    assert.equal(picker.row(), intent === "assign" ? "" : "AssigneesQA user", "after acknowledgement, remote changes apply normally");
   });
 }
 
@@ -327,10 +326,10 @@ for (const intent of ["assign", "unassign"]) {
     await picker.select();
     await picker.escape();
     await picker.completeSave();
-    assert.equal(picker.row(), intent === "assign" ? "AssigneesThe Assignees" : "AssigneesQA user");
+    assert.equal(picker.row(), intent === "assign" ? "" : "AssigneesQA user");
     await picker.refresh();
     await picker.completeLoad(intent === "assign" ? assigned : []);
-    assert.equal(picker.row(), intent === "assign" ? "AssigneesQA user" : "AssigneesThe Assignees", "a failed write cannot leave a pending marker behind");
+    assert.equal(picker.row(), intent === "assign" ? "AssigneesQA user" : "", "a failed write cannot leave a pending marker behind");
   });
 }
 
@@ -358,7 +357,7 @@ test("removing the last person cannot be undone by a pre-removal refetch", async
   await picker.select();
   await picker.escape();
   await picker.completeLoad(initialAssignees);
-  assert.equal(picker.row(), "AssigneesThe Assignees");
+  assert.equal(picker.row(), "");
   assert.deepEqual(picker.serverRows(), []);
 });
 
@@ -371,7 +370,7 @@ test("a failed assignment still rolls back instead of keeping an unsaved name", 
   await picker.select();
   await picker.escape();
   await picker.completeLoad();
-  assert.equal(picker.row(), "AssigneesThe Assignees");
+  assert.equal(picker.row(), "");
   assert.deepEqual(picker.serverRows(), []);
 });
 
@@ -410,7 +409,7 @@ test("initial and subsequent revalidation accept server assignees when no local 
   assert.equal(picker.row(), "AssigneesQA user");
   await picker.refresh();
   await picker.completeLoad([]);
-  assert.equal(picker.row(), "AssigneesThe Assignees");
+  assert.equal(picker.row(), "");
 });
 
 test("a pick during a subsequent cached-query revalidation wins over that response", async t => {

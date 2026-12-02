@@ -1,11 +1,8 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { HTPR_8255_KANBAN_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8255-kanban-cleanup";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8628_KANBAN_STICKY_HEADER_FLAG } from "@/lib/flags/definitions/htpr-8628-kanban-sticky-header";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG } from "@/lib/flags/keys";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 
 
 import dynamic from "next/dynamic";
@@ -17,6 +14,8 @@ import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG } from "@/lib/flags/definitions/htpr-7644-board-cards-first-draw";
 import { HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG } from "@/lib/flags/definitions/htpr-7695-column-reveal-ahead";
+import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
+import { estimatedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 const taskModule = rememberLoadedModule(() => import("../KanbanTaskComponents/task"));
 const loadTask = taskModule.load;
 if (typeof window !== "undefined") {
@@ -25,7 +24,7 @@ if (typeof window !== "undefined") {
 const SeededTask = dynamic(() => import("../KanbanTaskComponents/task"));
 const Task = dynamic(loadTask, {
   ssr: false,
-  loading: () => <TaskSkeleton />,
+  loading: () => <LoadingTaskSkeleton />,
 });
 import { activeItemAtom, activeSectionAtom, activeSectionIdAtom, showCommandsAtom, isActiveSectionSelector, tasksPlayListAtom } from "@/store";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -59,7 +58,7 @@ export const LARGE_BOARD_PROGRESSIVE_RENDER_THRESHOLD = 40;
 const INITIAL_PROGRESSIVE_TASKS_PER_SECTION = 2;
 const PROGRESSIVE_REVEAL_SETTLE_MS = 160;
 
-const TaskSkeleton = ({ provided }: { provided?: DraggableProvided }) => {
+const TaskSkeleton = ({ provided, minHeight }: { provided?: DraggableProvided; minHeight?: number }) => {
   return (
     <div
       ref={provided?.innerRef}
@@ -68,9 +67,14 @@ const TaskSkeleton = ({ provided }: { provided?: DraggableProvided }) => {
       data-kanban-task-skeleton=""
       className="outline-none rounded-[5px]"
     >
-      <div className="shadow-md border-l-4 border-transparent bg-cardBackground rounded-[5px] outline-none min-h-[100px]" />
+      <div className={`shadow-md border-l-4 border-transparent bg-cardBackground rounded-[4px] outline-none ${minHeight === undefined ? "min-h-[100px]" : ""}`} style={{ minHeight }} />
     </div>
   );
+};
+
+const LoadingTaskSkeleton = () => {
+  const stableHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
+  return <TaskSkeleton minHeight={stableHeight ? estimatedTaskCardHeight() : undefined} />;
 };
 
 export const Section = ({
@@ -131,9 +135,9 @@ export const Section = ({
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stickyHeader = useFlag(HTPR_8628_KANBAN_STICKY_HEADER_FLAG);
+  const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const activeItem = useRecoilValue(activeItemAtom);
   const active = useRecoilValue(isActiveSectionSelector(index));
   const setActiveSection = useSetRecoilState(activeSectionAtom);
@@ -154,9 +158,6 @@ export const Section = ({
 
   const isMbl = useContext(MobileViewContext);
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
-  const tagHideFilterEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG);
-  let tagHideOn = false;
-  if (tagHideFilterEnabled) tagHideOn = true;
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const revealAheadInColumn = useFlag(HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG);
@@ -381,10 +382,10 @@ export const Section = ({
             archivedTasks,
             section.sectionId,
             currentProject,
-            { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, tagHideFilterEnabled: tagHideOn, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled },
+            { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled },
           )
         : [],
-    [archivedTasks, agentCreatorFilterEnabled, tagHideOn, assigneeFixEnabled, defaultFiltersFixEnabled, currentProject, section.sectionId, showArchivedOnBoard]
+    [archivedTasks, agentCreatorFilterEnabled, assigneeFixEnabled, defaultFiltersFixEnabled, currentProject, section.sectionId, showArchivedOnBoard]
   );
   const archivedTasksPlayList = useMemo(
     () =>
@@ -435,7 +436,7 @@ export const Section = ({
           {...draggableProps}
           tabIndex={-1}
           onClick={handleSectionClick}
-          data-kanban-cleanup={cleanup ? "" : undefined}
+          data-kanban-cleanup=""
           className={`
               ${hiddenBySearch ? "hidden" : ""}
               ${
@@ -464,25 +465,21 @@ export const Section = ({
             className={`
               ${isMbl ? "" : cardOverflowClamp ? "overflow-x-hidden overflow-y-auto " : "overflow-y-auto "}
               w-full sm:pb-20 h-full  max-h-inherit 
-              
               scrollbar-thin 
               hover:scrollbar-thumb-list-scroll-hover
               scrollbar-thumb-list-scroll
               scrollbar-track-kanban-column-scrollbar
               `}
-            data-kanban-cleanup-scroll={cleanup ? "" : undefined}
+            data-kanban-cleanup-scroll=""
           >
             <div
               {...dragHandleProps}
               data-sticky-header-fix={stickyHeader ? "" : undefined}
-              className={`task-detail-heading-tag bg-containerBackground py-2 !cursor-default ${
-                cleanup ? "pl-5 pr-2" : "px-2"
-              }`}
+              className="task-detail-heading-tag bg-containerBackground py-2 pl-5 pr-2 !cursor-default"
             >
               <TitleAndTasks
                 itemLen={section.items?.length ?? 0}
                 wipLimit={workLimits ? section.wipLimit : null}
-                cleanup={cleanup}
                 wipCount={!workLimits || section.wipLimit == null ? 0 : getManageColumnRows([section], currentProject.tasks)[0].taskCount}
                 title={section.section_title}
                 id={section.sectionId!}
@@ -540,7 +537,7 @@ export const Section = ({
                   >
                     {(provided, snapshot) =>
                       renderMode === "skeleton" ? (
-                        <TaskSkeleton provided={provided} />
+                        <TaskSkeleton provided={provided} minHeight={stableCardHeight ? estimatedTaskCardHeight(task, currentSetting) : undefined} />
                       ) : renderMode === "placeholder" ? (
                         <ProgressiveTaskPlaceholder
                           task={task}
@@ -548,7 +545,6 @@ export const Section = ({
                           onReveal={revealTask}
                           onOpen={openTask}
                           keyboardAccessible={taskModuleFailed}
-                          cleanup={cleanup}
                         />
                       ) : (
                         <TaskRenderer
@@ -643,16 +639,15 @@ const TitleAndTasks = ({
   wipCount,
   title,
   id,
-  cleanup = false,
 }: {
   itemLen: number;
   wipLimit?: number | null;
   wipCount: number;
   title: string;
   id: number;
-  cleanup?: boolean;
 }) => {
   const setShowCommands = useSetRecoilState(showCommandsAtom);
+  const tabularCount = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
 
   const toggleOnManageColumnsModal = () => {
     setShowCommands({ show: true, mode: CommandMode.ManageColumn })
@@ -667,7 +662,7 @@ const TitleAndTasks = ({
           {title}
         </p>
         <p
-          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"}`}
+          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${tabularCount ? "tabular-nums" : ""}`}
           title={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
           aria-label={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
         >

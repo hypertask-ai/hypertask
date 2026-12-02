@@ -1,5 +1,4 @@
 import { decryptSecret } from "@/lib/crypto/byokCipher";
-import { isFeatureEnabled, GOOGLE_CALENDAR_FLAG } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
@@ -299,16 +298,6 @@ async function processConnection(
               disconnectRequestedAt: new Date(),
               syncEnabled: false,
             },
-          });
-        }
-        if (
-          connection.syncEnabled &&
-          !(await isFeatureEnabled(GOOGLE_CALENDAR_FLAG, userId))
-        ) {
-          lease.assertOwned();
-          await prisma.googleCalendarConnection.update({
-            where: { userId },
-            data: { cleanupPending: true, syncEnabled: false },
           });
         }
         const accessToken = await getGoogleCalendarAccessTokenUnlocked(

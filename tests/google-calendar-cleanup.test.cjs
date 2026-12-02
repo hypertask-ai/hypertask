@@ -87,7 +87,6 @@ stub("src/lib/crypto/byokCipher.ts", {
     value === "rotated" ? "rotated-refresh-token" : "refresh-token",
 });
 stub("src/lib/flags.ts", {
-  GOOGLE_CALENDAR_FLAG: "htpr-3533-google-calendar",
   isFeatureEnabled: async () => true,
 });
 stub("src/utils/controllers/projects/getAllIncludes.ts", {

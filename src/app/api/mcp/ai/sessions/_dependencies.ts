@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from '@/lib/prisma';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from '@/lib/flags/definitions/htpr-7734-agent-chat-context';
 import { agentChatContextPayload, readableAgentChatContextIds } from '@/lib/agents/chatContext';
 import { checkMcpRateLimit, validateMcpAuth, type McpAuthContext } from '@/lib/mcp/auth';
 import { requireRole } from '@/lib/mcp/agents/scopes';
@@ -108,7 +106,7 @@ export const aiSessionDependencies: AiSessionHandlerDependencies<McpAuthContext>
   },
   messages: async (ctx, id, limit, offset) => {
     const where = { ...(await accessibleSessionWhere(ctx)), id };
-    const contextEnabled = Boolean(ctx.agentId) && await isFeatureEnabled(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG, ctx.user.id);
+    const contextEnabled = Boolean(ctx.agentId);
     const [session, messages, total] = await Promise.all([
       prisma.chatSession.findFirst({ where, select: sessionSelect }),
       prisma.chatMessage.findMany({

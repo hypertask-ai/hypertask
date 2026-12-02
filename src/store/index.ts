@@ -261,11 +261,6 @@ export const myTasksTableColumnsPickerRequestAtom = atom<number>({
     key: "myTasksTableColumnsPickerRequestAtom",
     default: 0,
 });
-export const tableTimeColumnSeededBoardsAtom = atom<number[]>({
-    key: "tableTimeColumnSeededBoardsAtom",
-    default: [],
-    effects_UNSTABLE: [persistAtom],
-});
 export const tableColumnWidthsAtom = atom<Record<string, number>>({
     key: "tableColumnWidthsAtom",
     default: {},

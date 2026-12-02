@@ -5,6 +5,7 @@
 - `agents-register` Agents directory surface.
 - `agents-chat` Agents directory surface.
 - `wiki-agents` Agents directory surface.
+- `layout-stability` With `htpr-9827-page-layout-stability` on, `/agents` holds the subtitle line and shows a filter-bar and card skeleton while agents load, and the MCP client eval panel (`src/app/agents/AgentsRegister.tsx`) waits for the agents list so it never shows above it. Counts use even-width digits.
 
 ## How to get to it (user POV)
 

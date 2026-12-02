@@ -68,7 +68,7 @@ export default defineConfig([
       "src/app/admin/flags/page.tsx",
       "src/app/admin/flags/\\[key\\]/page.tsx",
       "src/app/admin/comp/page.tsx",
-      // HTPR-4857: server component; gates the public /add-to-slack page.
+      // HTPR-6921: server component; gates the Marketplace links on /add-to-slack.
       "src/app/add-to-slack/page.tsx",
       // HTPR-6921: server component; gates the public Slack support page.
       "src/app/slack/support/page.tsx",
@@ -85,6 +85,7 @@ export default defineConfig([
       "src/app/layout.tsx",
       // HTPR-9546: server component; resolves the public share footer layout flag.
       "src/app/share/page.tsx",
+      "src/app/time/page.tsx",
     ],
     rules: {
       // Types are erased, so a type-only import never reaches the bundle.

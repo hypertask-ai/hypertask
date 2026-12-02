@@ -27,39 +27,36 @@ test("empty or markup-only text gives no title", () => {
   assert.equal(names.deriveChatTitle(""), "");
   assert.equal(names.deriveChatTitle(null), "");
   assert.equal(names.deriveChatTitle("<p> </p>"), "");
-  assert.equal(names.firstMessageChatTitle(true, "New AI Chat", "   ", {}), null);
+  assert.equal(names.firstMessageChatTitle("New AI Chat", "   ", {}), null);
 });
 
 test("fallback order before any message: ticket, then board, then default", () => {
-  assert.equal(names.initialChatTitle(true, { taskTitle: "Fix login", boardName: "Web" }), "Fix login");
-  assert.equal(names.initialChatTitle(true, { taskTitle: " ", boardName: "Web" }), "Web");
-  assert.equal(names.initialChatTitle(true, {}), null);
-});
-
-test("flag off keeps New AI Chat", () => {
-  assert.equal(names.initialChatTitle(false, { taskTitle: "Fix login", boardName: "Web" }), null);
-  assert.equal(names.firstMessageChatTitle(false, "New AI Chat", "hello there", {}), null);
+  assert.equal(names.initialChatTitle({ taskTitle: "Fix login", boardName: "Web" }), "Fix login");
+  assert.equal(names.initialChatTitle({ taskTitle: " ", boardName: "Web" }), "Web");
+  assert.equal(names.initialChatTitle({}), null);
 });
 
 test("first message replaces the default or a ticket-name placeholder", () => {
-  assert.equal(names.firstMessageChatTitle(true, "New AI Chat", "Hello there", {}), "Hello there");
-  assert.equal(names.firstMessageChatTitle(true, "Fix login", "Why does it fail?", { taskTitle: "Fix login" }), "Why does it fail?");
-  assert.equal(names.firstMessageChatTitle(true, "Web", "Why?", { boardName: "Web" }), "Why?");
+  assert.equal(names.firstMessageChatTitle("New AI Chat", "Hello there", {}), "Hello there");
+  assert.equal(names.firstMessageChatTitle("Fix login", "Why does it fail?", { taskTitle: "Fix login" }), "Why does it fail?");
+  assert.equal(names.firstMessageChatTitle("Web", "Why?", { boardName: "Web" }), "Why?");
 });
 
 test("a manual rename is never overwritten", () => {
-  assert.equal(names.firstMessageChatTitle(true, "My own name", "Hello there", { taskTitle: "Fix login" }), null);
+  assert.equal(names.firstMessageChatTitle("My own name", "Hello there", { taskTitle: "Fix login" }), null);
   assert.equal(names.isAutoChatTitle("My own name", {}), false);
 });
 
-test("server names chats where titles are written, behind the flag", () => {
+test("server names chats where titles are written", () => {
   const create = read("src/app/api/ai-chat/create-session/route.ts");
-  assert.match(create, /isFeatureEnabled\(HTPR_7052_CHAT_NAMES_FLAG, userId\)/);
+  assert.match(create, /initialTitle = initialChatTitle\(\{ taskTitle: task\?\.title/);
+  assert.doesNotMatch(create, /HTPR_7052_CHAT_NAMES_FLAG/);
   assert.match(create, /\.\.\.\(initialTitle \? \{ title: initialTitle \} : \{\}\)/);
   const stream = read("src/lib/ai/chatStream/chatNames.ts");
-  assert.match(stream, /isFeatureEnabled\(HTPR_7052_CHAT_NAMES_FLAG, input\.userId\)/);
+  assert.match(stream, /firstMessageChatTitle\(session\.title, input\.message, context\)/);
+  assert.doesNotMatch(stream, /isFeatureEnabled/);
   const modelTurn = read("src/lib/ai/chatStream/modelTurn.ts");
   assert.match(modelTurn, /chatNameGuardTitle !== null/);
   assert.match(modelTurn, /chatNameGuardTitle === undefined \? \{\} : \{ title: chatNameGuardTitle \}/);
-  assert.match(read("src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts"), /const chatNames = useFlag\(HTPR_7052_CHAT_NAMES_FLAG\)/);
+  assert.match(read("src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts"), /nameBoardRef\.current = scopedBoardId;/);
 });

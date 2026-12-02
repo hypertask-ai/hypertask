@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-function setup({ enabled = true, user = { id: 985, email: "member@example.com" }, project = { id: 7049 } } = {}) {
+function setup({ user = { id: 985, email: "member@example.com" }, project = { id: 7049 } } = {}) {
   const calls = { switcher: [], boardManager: [], navigation: [], signOut: 0, lookup: 0 };
   let currentUser = user;
   const setBoardManager = value => calls.boardManager.push(value);
@@ -13,12 +13,18 @@ function setup({ enabled = true, user = { id: 985, email: "member@example.com" }
       useSetRecoilState: atom => { assert.equal(atom, "switcher"); return value => calls.switcher.push(value); },
       useRecoilState: atom => { assert.equal(atom, "manager"); return [false, setBoardManager]; },
     },
-    "@/hooks/useFlag": { useFlag: key => { assert.equal(key, "htpr-7799-project-entry"); return enabled; } },
-    "@/lib/flags/keys": { HTPR_7799_PROJECT_ENTRY_FLAG: "htpr-7799-project-entry" },
+    "@/hooks/useFlag": { useFlag: key => {
+      assert.equal(key, "htpr-9819-board-link-auto-switch");
+      return false;
+    } },
     "@/utils/api/Homepage": { getFirstProject: async () => { calls.lookup++; return { data: project }; } },
     "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: async () => { calls.signOut++; } }) },
     "next/head": { default: () => null },
-    "next/navigation": { useRouter: () => ({ replace: url => calls.navigation.push(url) }) },
+    "next/navigation": {
+      useRouter: () => ({ replace: url => calls.navigation.push(url) }),
+      usePathname: () => "/unauthorized",
+      useSearchParams: () => new URLSearchParams(),
+    },
   });
   const Page = load("src/app/unauthorized/page.tsx").default;
   const view = mount();
@@ -53,8 +59,8 @@ test("unavailable board names only the current account and opens the shared swit
   } finally { view.close(); }
 });
 
-test("flag-off and anonymous recovery preserve the existing unavailable screen", () => {
-  for (const options of [{ enabled: false }, { user: null }, { user: { id: 985 } }]) {
+test("anonymous recovery preserves the existing unavailable screen", () => {
+  for (const options of [{ user: null }, { user: { id: 985 } }]) {
     const { view, calls } = setup(options);
     try {
       assert.equal(view.container.textContent.includes("Signed in as"), false);
@@ -67,8 +73,8 @@ test("flag-off and anonymous recovery preserve the existing unavailable screen",
 });
 
 test("legitimate members still return to their readable board through the unchanged recovery boundary", async () => {
-  for (const enabled of [true, false]) {
-    const { view, calls } = setup({ enabled });
+  for (const user of [{ id: 985, email: "member@example.com" }, null]) {
+    const { view, calls } = setup({ user });
     try {
       await React.act(async () => button(view, "Return to previous board").click());
       assert.equal(calls.lookup, 1);

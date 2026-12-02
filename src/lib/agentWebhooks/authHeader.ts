@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { AGENT_WEBHOOK_AUTH_HEADER_FLAG } from "@/lib/flags/definitions/htpr-7905-agent-webhook-auth-header";
 import { sealWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
 
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
@@ -36,10 +34,7 @@ function text(value: unknown, field: string): string | undefined {
   return value;
 }
 
-export async function parseAuthHeaderChange(
-  body: Record<string, unknown>,
-  userId: number,
-): Promise<AuthHeaderChange> {
+export async function parseAuthHeaderChange(body: Record<string, unknown>): Promise<AuthHeaderChange> {
   const name = text(body.authHeaderName, "authHeaderName");
   const value = text(body.authHeaderValue, "authHeaderValue");
   const bearer = text(body.bearerSecret, "bearerSecret");
@@ -49,9 +44,6 @@ export async function parseAuthHeaderChange(
   }
   const supplied = name !== undefined || value !== undefined || bearer !== undefined;
   if (!supplied && !clear) return { kind: "keep" };
-  if (!(await isFeatureEnabled(AGENT_WEBHOOK_AUTH_HEADER_FLAG, userId))) {
-    throw new AuthHeaderInputError("Webhook auth headers are not available yet", "authHeaderName");
-  }
   if (clear) {
     if (supplied) throw new AuthHeaderInputError("clearAuthHeader cannot be combined with a new header", "clearAuthHeader");
     return { kind: "clear" };
