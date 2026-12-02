@@ -208,10 +208,8 @@ test("recheck waits on production, reruns only a verifier wait, and pages past a
   assert.deepEqual(recheck.on.workflow_run.workflows, ["CI Tests", "PR Guards"]);
   assert.equal(recheck.on.workflow_run.workflows.includes("Pstack Verifier Request"), false);
   assert.deepEqual(recheck.jobs.recheck.permissions, { contents: "read", "pull-requests": "read", statuses: "read", actions: "write" });
-  assert.equal(recheck.jobs.chain.permissions.actions, "write");
-  assert.equal(recheck.jobs.chain.permissions.statuses, undefined);
-  assert.match(recheck.jobs.chain.steps.at(-1).run, /--chain-events workflow_dispatch/);
-  assert.match(recheck.jobs.chain.steps.at(-1).run, /--gap-minutes 30/);
+  assert.deepEqual(Object.keys(recheck.jobs), ["recheck"]);
+  assert.deepEqual(Object.keys(recheck.on).sort(), ["schedule", "workflow_dispatch", "workflow_run"]);
   const enabled = (expr, env) => Function(`return (${expr
     .replaceAll("!cancelled()", "true")
     .replaceAll("github.event.workflow_run.event", JSON.stringify(env.workflowRunEvent ?? ""))
@@ -220,7 +218,6 @@ test("recheck waits on production, reruns only a verifier wait, and pages past a
     .replaceAll("==", "===")});`)();
   for (const job of Object.values(recheck.jobs)) assert.equal(enabled(job.if, { eventName: "workflow_dispatch", ref: "refs/heads/feature" }), false);
   assert.equal(enabled(recheck.jobs.recheck.if, { eventName: "workflow_dispatch", ref: "refs/heads/production" }), true);
-  assert.equal(enabled(recheck.jobs.chain.if, { eventName: "workflow_run", workflowRunEvent: "pull_request" }), false);
   const helper = await import("../.github/scripts/pstack-verifier-recheck.mjs");
   const { CONTEXT } = await import("../scripts/pstack-verifier.mjs");
   assert.equal(helper.sourceStartsRecheck("Pstack Verifier Request"), false);
