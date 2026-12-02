@@ -24,10 +24,9 @@ import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionB
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
-import { autoForcedProvider, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
+import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
 import { getAiFeatureModelOverride, resolveUserFacingModelOption, type UserFacingModelFeature } from "@/lib/systemModelLadder";
 import { getAiModelPreferenceIds, type TAiModelPreferenceSurface, type TAiModelPreferences } from "@/lib/aiModelPreferences";
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
@@ -723,7 +722,7 @@ export async function selectTaskWriterModel(args: {
     ? getAiModelOptionById(args.modelOptionId, haiku55Enabled)
     : undefined;
   const requestAuto = pickerSelection === "auto" || explicitAutoRequest || (personalAuto && !explicitOption);
-  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await isFeatureEnabled(HTPR_7915_AUTO_MODEL_FLAG, args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
     ? pickAutoModelOption({
         feature: args.aiFeature,
         settings: teamContext.settings,

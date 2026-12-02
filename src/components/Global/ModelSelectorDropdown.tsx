@@ -6,7 +6,6 @@ import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import {
@@ -218,15 +217,11 @@ const AIModelDropDownList = ({
       isGuest,
     ]
   );
-  const autoFlag = useFlag(HTPR_7915_AUTO_MODEL_FLAG);
-  const pickerAutoFlag = useFlag(HTPR_8995_PICKER_AUTO_FLAG);
   const thinkingFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
   const { preference: thinkingPreference, setPreference: setThinkingPreference } = useAiThinkingPreference();
   const savedModelAuto = useFlag(HTPR_9019_SAVED_MODEL_AUTO_FLAG);
-  const autoOption = autoFlag || pickerAutoFlag
-    ? currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
-      (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined)
-    : undefined;
+  const autoOption = currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
+    (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined);
   const defaultContext = useAiDefaultModelContext(settingsTeamId);
   const freePlan = scopedBilling?.storePlanId === "Free";
   const planDefaultOption = getDefaultAiModelOptionForPlan(
@@ -251,7 +246,7 @@ const AIModelDropDownList = ({
     fallbackOption ??
     (haiku55Enabled ? planDefaultOption : defaultAiModelOption);
   const selectedModel = getAiModelDefinition(selectedOption.modelKey);
-  const savedAutoOption = savedModelAuto && autoFlag ? toAutoModelOption(selectedOption) : undefined;
+  const savedAutoOption = savedModelAuto ? toAutoModelOption(selectedOption) : undefined;
   const autoSelected = Boolean(autoOption ?? savedAutoOption) && aiSelected?.id === AUTO_MODEL_OPTION_ID;
   const selectedModelLabel = autoSelected
     ? "Auto"

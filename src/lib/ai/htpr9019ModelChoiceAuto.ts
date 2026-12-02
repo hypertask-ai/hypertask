@@ -4,13 +4,9 @@ import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { featureFlagCandidateUserIds, isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 
 export async function sweepHtpr9019ModelChoices() {
-  const audiences = await Promise.all(
-    [HTPR_9019_SAVED_MODEL_AUTO_FLAG, HTPR_7915_AUTO_MODEL_FLAG].map((key) => featureFlagCandidateUserIds(key)),
-  );
-  if (audiences.some((audience) => audience !== null)) return { skipped: "waiting for Everyone" };
+  if ((await featureFlagCandidateUserIds(HTPR_9019_SAVED_MODEL_AUTO_FLAG)) !== null) return { skipped: "waiting for Everyone" };
   const users = await prisma.$queryRaw<{ userId: number }[]>`
     SELECT settings."userId" FROM "UserSetting" settings
     LEFT JOIN htpr_9019_model_choice_auto_done done ON done.user_id = settings."userId"
@@ -36,7 +32,6 @@ export const ensureHtpr9019ModelChoiceAuto = cache(async (userId: number): Promi
     const done = await prisma.htpr9019ModelChoiceAutoDone.findUnique({ where: { userId }, select: { userId: true } });
     if (done) return "done";
     if (!(await isFeatureEnabled(HTPR_9019_SAVED_MODEL_AUTO_FLAG, userId))) return "done";
-    if (!(await isFeatureEnabled(HTPR_7915_AUTO_MODEL_FLAG, userId))) return "done";
 
     const switched = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(7038, ${userId}::int)`;

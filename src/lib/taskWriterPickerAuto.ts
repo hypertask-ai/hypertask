@@ -9,10 +9,9 @@ import type { TAiModelPreferenceSurface } from "@/lib/aiModelPreferences";
 export function autoDefaultForSurface(
   surface: TAiModelPreferenceSurface,
   taskWriterAuto: boolean,
-  autoModelEnabled: boolean,
 ): boolean {
   if (surface === "taskWriter") return taskWriterAuto;
-  return surface === "aiChat" && autoModelEnabled;
+  return surface === "aiChat";
 }
 
 export function preferredPickerOption(
