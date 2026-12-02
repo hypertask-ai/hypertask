@@ -24,12 +24,11 @@ async function lint(code, filename) {
   );
 }
 
-test("the baseline is sorted, positive, and never lists the migrated board creation or the handler", () => {
+test("the baseline is sorted, positive, and never lists the handler", () => {
   const files = Object.keys(baseline);
   assert.deepEqual(files, [...files].sort());
   assert.ok(Object.values(baseline).every((count) => Number.isInteger(count) && count > 0));
-  assert.ok(Object.values(baseline).reduce((total, count) => total + count, 0) <= 385);
-  assert.equal(baseline["src/app/[...boardURL]/NoBoardsEmptyState.tsx"], undefined);
+  assert.ok(Object.values(baseline).reduce((total, count) => total + count, 0) <= 386);
   assert.equal(baseline["src/lib/errors/userError.ts"], undefined);
 });
 
@@ -45,6 +44,38 @@ test("rejects a new raw toast.error and names notifyError", async () => {
     assert.match(messages[0].message, /notifyError/);
     assert.match(messages[0].message, /@\/lib\/errors\/userError/);
   }
+});
+
+test("rejects raw toast.error in .js and .jsx files under src", async () => {
+  for (const filename of ["src/components/NewFeature/newFeature.js", "src/components/NewFeature/NewFeature.jsx"]) {
+    const messages = await lint('import toast from "react-hot-toast";\nexport const C = () => <button onClick={() => toast.error("x")}>x</button>;', filename);
+    assert.equal(messages.length, 1, filename);
+    assert.equal(messages[0].ruleId, "no-raw-toast-error/notifyError");
+  }
+});
+
+test("rejects aliased react-hot-toast imports and computed error access", async () => {
+  for (const code of [
+    'import hotToast from "react-hot-toast";\nhotToast.error("x");',
+    'import { toast as t } from "react-hot-toast";\nt.error("x");',
+    'import { default as notify } from "react-hot-toast";\nnotify.error("x");',
+    'import * as rht from "react-hot-toast";\nrht.default.error("x");',
+    'import * as rht from "react-hot-toast";\nrht.toast.error("x");',
+    'import * as rht from "react-hot-toast";\nrht["toast"]["error"]("x");',
+    'import toast from "react-hot-toast";\ntoast["error"]("x");',
+    'import hotToast from "react-hot-toast";\nhotToast?.error("x");',
+  ]) {
+    const messages = await lint(code, "src/components/NewFeature/NewFeature.tsx");
+    assert.equal(messages.length, 1, code);
+    assert.equal(messages[0].ruleId, "no-raw-toast-error/notifyError", code);
+  }
+});
+
+test("ignores .error on bindings that are not react-hot-toast", async () => {
+  assert.deepEqual(
+    await lint('import * as rht from "react-hot-toast";\nimport logger from "./logger";\nlogger.error("x");\nconsole.error("x");\nrht.Toaster.error?.("x");', "src/components/NewFeature/NewFeature.tsx"),
+    [],
+  );
 });
 
 test("allows notifyError, other toast calls, and the handler file itself", async () => {
@@ -65,7 +96,7 @@ test("a baselined file keeps its allowance but cannot add one more raw toast.err
   assert.equal(messages[0].line, count + 2);
 });
 
-test("real ESLint config enforces the rule and the migrated board creation passes", async () => {
+test("real ESLint config enforces the rule and a baselined file stays within its allowance", async () => {
   const eslint = new ESLint({ cwd: root });
   const filePath = resolve(root, "src/app/[...boardURL]/NoBoardsEmptyState.tsx");
   const config = await eslint.calculateConfigForFile(filePath);

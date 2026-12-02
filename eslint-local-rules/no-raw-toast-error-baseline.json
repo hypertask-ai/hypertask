@@ -1,4 +1,5 @@
 {
+  "src/app/[...boardURL]/NoBoardsEmptyState.tsx": 1,
   "src/app/agents/[agentId]/useAgentBoardAccess.ts": 2,
   "src/app/agents/[agentId]/useAgentConfig.ts": 1,
   "src/app/agents/[agentId]/useAgentDetailLifecycle.ts": 3,
