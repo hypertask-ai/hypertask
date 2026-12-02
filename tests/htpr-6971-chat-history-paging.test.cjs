@@ -509,7 +509,6 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     '@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen': { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: 'htpr-8032-phone-chat-fullscreen' },
     '@/lib/flags/definitions/htpr-7316-chat-scope-ticket': { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: 'htpr-7316-chat-scope-ticket' },
     './AI_Tiptap_Container': { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
-    '@/lib/flags/definitions/htpr-7575-phone-chat-delete': { HTPR_7575_PHONE_CHAT_DELETE_FLAG: 'htpr-7575-phone-chat-delete' },
     '../Common/Tooltip': { __esModule: true, default: () => null },
     '@/lib/contexts/mobileContext': { MobileViewContext: React.createContext(false) },
     '@/lib/contexts/deviceContext': { useDeviceContext: () => false },

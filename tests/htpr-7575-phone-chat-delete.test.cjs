@@ -7,10 +7,9 @@ const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 
-const phoneFlag = "htpr-7575-phone-chat-delete";
 const pagingFlag = "htpr-6971-chat-history-paging";
 
-async function withHistory({ enabled = true, mobile = true, paging = false } = {}, run) {
+async function withHistory({ mobile = true, paging = false } = {}, run) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project" });
   const keys = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -46,13 +45,12 @@ async function withHistory({ enabled = true, mobile = true, paging = false } = {
     "next/navigation": { usePathname: () => "/project", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
     "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
-    "@/hooks/useFlag": { useFlag: (key) => key === phoneFlag ? enabled : key === pagingFlag && paging },
+    "@/hooks/useFlag": { useFlag: (key) => key === pagingFlag && paging },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
     "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: pagingFlag },
     "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
     "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
-    "@/lib/flags/definitions/htpr-7575-phone-chat-delete": { HTPR_7575_PHONE_CHAT_DELETE_FLAG: phoneFlag },
     "@/lib/flags/definitions/htpr-7773-chat-header-name": { HTPR_7773_CHAT_HEADER_NAME_FLAG: "htpr-7773-chat-header-name" },
     "../Common/Tooltip": { __esModule: true, default: ({ children }) => children },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
@@ -133,12 +131,12 @@ for (const paging of [false, true]) {
   });
 }
 
-test("flag Off and desktop keep selection-only history; flag On gives phone rows delete", async () => {
-  for (const options of [{ enabled: false }, { mobile: false }, { enabled: true }]) {
+test("desktop keeps selection-only history; phone rows get delete", async () => {
+  for (const options of [{ mobile: false }, { mobile: true }]) {
     await withHistory(options, async ({ container, click, titles, selected }) => {
       assert.deepEqual(titles(), ["Active chat", "Older chat"]);
       assert.equal(container.querySelectorAll('#ai-chat-session-history [aria-label="Delete chat"]').length,
-        options.enabled === false || options.mobile === false ? 0 : 2);
+        options.mobile ? 2 : 0);
       await click(container.querySelector("#ai-chat-session-history li button"));
       assert.deepEqual(selected, ["active"]);
       assert.equal(container.querySelector("#ai-chat-session-history"), null);
