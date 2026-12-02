@@ -152,7 +152,7 @@ async function sendFixture({ name, args }, mode, recipientUserId) {
     "@vercel/functions": { waitUntil: (work) => scheduled.push(work) },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/flags": flags,
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer", HTPR_7550_CONNECT_OVERLAY_FLAG: "htpr-7550-connect-overlay" },
+    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer" },
     "@/lib/telemetry/activationAnalytics": { trackActivation: async () => {} },
     "@/lib/email/sendEmail": { sendEmail: async (mail) => sent.push(mail) },
     "@/lib/email/unsubscribe": { unsubscribeHeaders: () => ({ "List-Unsubscribe": "existing-header" }) },
