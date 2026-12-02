@@ -887,7 +887,6 @@
   "tests/htpr-7675-ctrlj-enter-before-text-renders.test.cjs": 1174,
   "tests/htpr-7677-board-card-data-once.test.cjs": 20,
   "tests/htpr-7680-inbox-playlist-restore.test.cjs": 2,
-  "tests/htpr-7681-agent-team-openai-default.test.cjs": 1,
   "tests/htpr-7682-archive-post.test.cjs": 1283,
   "tests/htpr-7683-ai-chat-ticket-rows.test.cjs": 1060,
   "tests/htpr-7684-desktop-ai-chat-bearer.test.cjs": 1787,

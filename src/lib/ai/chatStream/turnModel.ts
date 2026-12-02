@@ -1,5 +1,4 @@
 import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG } from "@/lib/flags/definitions/htpr-7681-agent-team-openai-default";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
@@ -164,13 +163,9 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       defaultContext.haikuDefaultEnabled,
       defaultContext,
     );
-    const agentTeamOpenaiDefaultEnabled = await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG, dbUser.id))
-      .catch(() => false);
     const teamKeyLookupContext = { ...keyLookupContext, agentId: null };
     const serverDefaultContext: AiDefaultModelContext = defaultContext;
-    const teamOpenAiOnlyContext = agentTeamOpenaiDefaultEnabled &&
-      actingAgent !== null &&
+    const teamOpenAiOnlyContext = actingAgent !== null &&
       body.modelFromDefault === true &&
       serverDefaultContext.hasClaudeRoute === false
       ? await getAiDefaultModelContext(teamKeyLookupContext, true, storePlanId, body.byokProviderFlags)
