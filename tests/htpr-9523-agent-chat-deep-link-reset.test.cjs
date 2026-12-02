@@ -73,6 +73,7 @@ async function sidebarSession(state) {
     seen,
     render,
     loadedBoard: () => seen.header?.target,
+    opening: () => view.container.querySelector('[aria-busy="true"]')?.textContent ?? null,
     close() { global.fetch = originalFetch; view.close(); },
   };
 }
@@ -131,6 +132,39 @@ test("opening the sidebar without a link still shows the plain AI chat", async (
     state.holdRoster = true;
     await session.render();
     assert.equal(session.loadedBoard().kind, "ai");
+    assert.deepEqual(session.seen.posts, []);
+  } finally { session.close(); }
+});
+
+test("a cold link shows the agent chat opening, never the plain AI chat, until the linked agent is selected", async () => {
+  const state = {
+    enabled: true, project: { id: FIRST_BOARD }, user: { id: 985 },
+    searchParams: { sidebarAgent: LINKED_AGENT }, holdRoster: true,
+  };
+  const session = await sidebarSession(state);
+  try {
+    await session.render();
+    assert.equal(session.opening(), "Opening agent chat", "the roster is still loading, so the sidebar shows the agent chat opening");
+
+    state.holdRoster = false;
+    state.project = { id: RESOLVED_BOARD };
+    await session.render();
+    assert.equal(session.loadedBoard().kind, "external-agent");
+    assert.equal(session.loadedBoard().agent.id, LINKED_AGENT);
+    assert.equal(session.opening(), null, "the opening state ends once the linked agent is selected");
+  } finally { session.close(); }
+});
+
+test("a link to an agent missing from the roster falls back to the plain AI chat", async () => {
+  const state = {
+    enabled: true, project: { id: FIRST_BOARD }, user: { id: 985 },
+    searchParams: { sidebarAgent: "agent-gone" }, holdRoster: false,
+  };
+  const session = await sidebarSession(state);
+  try {
+    await session.render();
+    assert.equal(session.loadedBoard().kind, "ai");
+    assert.equal(session.opening(), null, "an unknown agent must not leave the sidebar opening forever");
     assert.deepEqual(session.seen.posts, []);
   } finally { session.close(); }
 });

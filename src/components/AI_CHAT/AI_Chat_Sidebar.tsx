@@ -28,6 +28,7 @@ import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Ch
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { ChatHeader } from "./ChatHeader";
 import { AI_Tiptap_Container } from "./AI_Tiptap_Container";
+import FullScreenChatLoading from "./FullScreenChatLoading";
 import { AiChatSidebarResizeHandle } from "./AiChatSidebarResizeHandle";
 import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -72,6 +73,8 @@ export const AI_Chat_Sidebar = ({
   const drafts = useRef(new Map<string, { html: string; files: typeof chat.fileItems }>());
   const sidebarEnabled = enabled && !!projectId && !!currentUser;
   const deepLink = searchParams?.get("sidebarAgent");
+  const [settledLink, setSettledLink] = useState<string | null>(null);
+  const linkPending = sidebarEnabled && !!deepLink && settledLink !== deepLink && !rosterError;
 
   const loadRoster = useCallback(async () => {
     if (!enabled || !projectId) return;
@@ -326,9 +329,12 @@ export const AI_Chat_Sidebar = ({
   useEffect(() => {
     if (!sidebarEnabled || !deepLink || handledDeepLink.current === deepLink) return;
     const agent = agents.find((item) => item.id === deepLink);
-    if (!agent) return;
+    if (!agent) {
+      if (rosterProject.current === projectId) setSettledLink(deepLink);
+      return;
+    }
     handledDeepLink.current = deepLink;
-    void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent });
+    void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }).finally(() => setSettledLink(deepLink));
   }, [agents, deepLink, sidebarEnabled]);
 
   const embeddedAgents = useMemo(() => visited.map((agent): TAgent => ({
@@ -389,8 +395,13 @@ export const AI_Chat_Sidebar = ({
             onStartAgentSession: (agent: SidebarChatAgent) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { newSession: true }),
           } : undefined} />
 
+        {!minimized && linkPending && (
+          <div aria-busy="true" className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <FullScreenChatLoading inline label="Opening agent chat" />
+          </div>
+        )}
         {!minimized && (
-          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && target.kind === "external-agent" && "hidden")}>
+          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && (target.kind === "external-agent" || linkPending) && "hidden")}>
             <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
               {sidebarEnabled ? (
                 <>
