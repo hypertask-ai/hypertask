@@ -50,7 +50,7 @@ function harness(options = {}) {
   });
   const tool = createCreateTaskTool({
     user: { id: 985 }, actingAgentId: options.agent ? "agent" : null,
-    body: {}, chatTaskWriterEnabled: true, inlineAgentImagesEnabled: options.inlineImages, sendStatus() {},
+    body: {}, inlineAgentImagesEnabled: options.inlineImages, sendStatus() {},
     confirmationSessionId: "session", bulkPreviewsIssued: new Set(),
     provisionalTickets: options.provisionalTickets,
     send: (event, data) => { events.push({ event, data }); return true; },

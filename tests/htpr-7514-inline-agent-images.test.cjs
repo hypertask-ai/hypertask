@@ -307,8 +307,8 @@ for (const enabled of [false, true]) {
         "@/utils/controllers/urls/extractUrlsFromContent": { persistUrlsForComment: async () => {}, persistUrlsForDescription: async () => {} },
         "@/lib/realtime/server": { broadcastTaskComment() {}, broadcastBoardChange() {}, broadcastTaskChange() {} },
         "@/lib/ai/chatStream/prompt": { COMMENT_TASK_LINK_RULE: "" },
-        "@/app/api/ai/_lib/taskWriterDraft": {},
-        "@/app/api/ai/_lib/taskWriterRun": {},
+        "@/app/api/ai/_lib/taskWriterDraft": { generateTaskWriterDraft: async ({ PROMPT }) => ({ success: true, title: PROMPT, html: PROMPT === "Second" ? "<p>Second evidence</p>" : html }) },
+        "@/app/api/ai/_lib/taskWriterRun": { taskWriterRequestSchema: { parse: (value) => value } },
         "@/utils/controllers/agents/boardMembers": {},
         "@/utils/controllers/getMemberAndOwnerForBoard": {},
         "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": {},
@@ -321,7 +321,7 @@ for (const enabled of [false, true]) {
       const { createAddCommentTool } = load("src/lib/ai/tools/addComment.ts", stubs);
       const { createUpdateCommentTool } = load("src/lib/ai/tools/updateComment.ts", stubs);
       const { createDraftTool } = load("src/lib/ai/tools/draft.ts", stubs);
-      assert.equal((await createCreateTaskTool(context).hypertask_create_task.execute({ project_id: 15, title: "Evidence", description: html })).success, true);
+      assert.equal((await createCreateTaskTool(context).hypertask_create_task.execute({ project_id: 15, brief: "Evidence" })).success, true);
       assert.equal((await createTaskUpdater(context, { description: html })({ task_id: 91 })).success, true);
       assert.equal((await createAddCommentTool(context).hypertask_add_comment.execute({ task_id: 91, text: html })).success, true);
       assert.equal((await createUpdateCommentTool(context).hypertask_update_comment.execute({ comment_id: 44, text: html })).success, true);
@@ -337,8 +337,8 @@ for (const enabled of [false, true]) {
       const createTool = createCreateTaskTool(context).hypertask_create_task;
       const other = "https://files.hypertask.app/other.png";
       assert.equal((await createTool.execute({ tasks: [
-        { project_id: 15, title: "First", description: html },
-        { project_id: 15, title: "Second", description: "<p>Second evidence</p>", ...(enabled ? { image_urls: [other] } : {}) },
+        { project_id: 15, brief: "First" },
+        { project_id: 15, brief: "Second", ...(enabled ? { image_urls: [other] } : {}) },
       ] })).success, true);
       const bulkWrites = writes.slice(5, 7);
       const firstWrite = bulkWrites.find((value) => !value.includes("Second evidence"));
@@ -518,7 +518,7 @@ for (const [creatorId, expectedInline] of [[985, true], [7, false]]) {
   });
 }
 
-for (const mode of ["update", "comment", "create", "writer-create"]) {
+for (const mode of ["update", "comment", "create"]) {
   for (const enabled of [false, true]) {
     test(`bulk ${mode} binds supplied image fields and preserves legacy keys, flag ${enabled}`, async () => {
       const { buildBulkOperationKey } = load("src/app/api/ai/chat/stream/bulkTools.ts", {});
@@ -527,9 +527,8 @@ for (const mode of ["update", "comment", "create", "writer-create"]) {
       });
       const keys = [];
       const taskIds = [91, 92, 93, 94];
-      const creating = mode === "create" || mode === "writer-create";
-      const writer = mode === "writer-create";
-      const tasks = taskIds.map((id) => ({ project_id: 15, ...(writer ? { brief: `Evidence ${id}` } : { title: `Evidence ${id}` }) }));
+      const creating = mode === "create";
+      const tasks = taskIds.map((id) => ({ project_id: 15, brief: `Evidence ${id}` }));
       const input = creating ? { tasks } : mode === "update"
         ? { task_ids: taskIds, description: html } : { task_ids: taskIds, text: `  ${html}  ` };
       const stubs = {
@@ -559,7 +558,7 @@ for (const mode of ["update", "comment", "create", "writer-create"]) {
         "@/app/api/ai/_lib/taskWriterRun": {},
         "@/utils/controllers/agents/boardMembers": {},
       };
-      const context = { inlineAgentImagesEnabled: enabled, chatTaskWriterEnabled: writer, user: { id: 985 }, confirmationSessionId: "image-confirmation", bulkPreviewsIssued: new Set(), sendStatus() {} };
+      const context = { inlineAgentImagesEnabled: enabled, user: { id: 985 }, confirmationSessionId: "image-confirmation", bulkPreviewsIssued: new Set(), sendStatus() {} };
       const tool = creating
         ? load("src/lib/ai/tools/createTask.ts", stubs).createCreateTaskTool(context).hypertask_create_task
         : mode === "update"
@@ -571,7 +570,7 @@ for (const mode of ["update", "comment", "create", "writer-create"]) {
         assert.equal(result.confirmation_required, true);
         return { key: keys.at(-1), fields: creating ? result.affected[taskIndex] : result };
       };
-      const legacyKey = creating ? buildBulkOperationKey("create-tasks", tasks.map((task) => ({ key: JSON.stringify(["project", task.project_id, writer ? "brief" : "title", writer ? task.brief : task.title]) })))
+      const legacyKey = creating ? buildBulkOperationKey("create-tasks", tasks.map((task) => ({ key: JSON.stringify(["project", task.project_id, "brief", task.brief]) })))
         : buildBulkOperationKey(mode === "update" ? "update-tasks" : "comment-on-tasks", [], [[mode === "update" ? "description" : "text", html]]);
       const baseline = await preview();
       assert.equal(baseline.key, legacyKey);

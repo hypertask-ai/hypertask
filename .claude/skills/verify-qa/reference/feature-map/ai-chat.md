@@ -37,7 +37,7 @@
 - `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
 - `chat-names` With `htpr-7052-chat-names` on, a new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
 - `chat-scope-ticket` With `htpr-7316-chat-scope-ticket` on, docked chat on an open ticket offers Current ticket and limits context to that title, description and comments.
-- `chat-task-writer` With `htpr-7363-chat-task-writer` on, sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
+- `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
 - `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
@@ -192,7 +192,7 @@ With `htpr-7316-chat-scope-ticket` on, open a ticket and the docked AI chat. The
 
 ### Tasks written from chat
 
-With `htpr-7363-chat-task-writer` on, ask the sidebar chat to create a task from a brief. The create path runs the task writer, including its authoring style, priority and size, before the ticket is saved. If the writer fails or returns an empty title, the turn refuses the write. Chat-authored text is not saved in its place.
+Ask the sidebar chat to create a task from a brief. The create path runs the task writer, including its authoring style, priority and size, before the ticket is saved. If the writer fails or returns an empty title, the turn refuses the write. Chat-authored text is not saved in its place.
 
 ### Agents in the sidebar
 
