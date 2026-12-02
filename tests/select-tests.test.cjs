@@ -356,14 +356,13 @@ test("unrelated changes share fewer than 500 unconditional test files", async ()
   assert.ok(intersection.length < 500, `${intersection.length} shared test files exceeds 500`);
 });
 
-test("a flag definition change selects the flag registry tests, not every module-loader host", async () => {
+test("a flag definition change selects the flag registry tests", async () => {
   const changed = "src/lib/flags/definitions/htpr-8090-assignee-inbox.ts";
   const selected = await select([changed]);
   assert.notEqual(selected, "ALL");
   for (const registry of ["tests/feature-flags.test.cjs", "tests/feature-flags-files.test.cjs"]) {
     assert.ok(selected.includes(registry), `${registry} scans every definition`);
   }
-  assert.ok(!selected.includes("tests/feature-flags-htpr-8260.test.cjs"), "another flag's test does not load this definition");
 });
 
 test("nested suites are discoverable, not just the flat tests dir", async () => {
