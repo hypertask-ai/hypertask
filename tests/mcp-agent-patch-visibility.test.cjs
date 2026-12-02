@@ -128,6 +128,9 @@ function loadHandler({ user, visibilityResult, agentRow } = {}) {
     if (request === "./updateBoards") {
       return loadReal("src/lib/mcp/agents/updateBoards.ts");
     }
+    if (request === "@/lib/flags" || request === "./agentPicture") {
+      return { __esModule: true };
+    }
     if (request.startsWith("@/")) {
       const resolved = "src" + request.slice(1);
       return loadReal(resolved.endsWith(".ts") ? resolved : resolved + ".ts");
