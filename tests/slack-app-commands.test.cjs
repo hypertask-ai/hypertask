@@ -34,7 +34,7 @@ for (const [text, actionName, params] of cases) {
         calls.push(action);
         return [{ type: "section", text: { type: "mrkdwn", text: "Done" } }];
       } },
-      "@/lib/slack/userLink": { resolveSlackActor: async () => actor, setSlackAutoLinkDisabled: async (installId, slackUserId, userId) => { assert.equal(installId, actor.installId); assert.equal(slackUserId, actor.slackUserId); assert.equal(userId, null); } },
+      "@/lib/slack/userLink": { resolveSlackActor: async () => actor, setSlackAutoLinkDisabled: async (installId, slackUserId, userId) => { assert.equal(installId, actor.installId); assert.equal(slackUserId, actor.slackUserId); assert.equal(userId, text === "disconnect" ? actor.user.id : null); } },
       "@/lib/slack/rateLimit": { claimSlackActionCapacity: async () => true },
       "@/lib/slack/api": { postSlackResponseUrl: async (...args) => responses.push(args) },
     });

@@ -5,7 +5,7 @@
 - `slack-app` Slack app.
 - `integrations-page` `/integrations` is the Integrations screen. Slack is the live card: task notifications, project updates, and sharing tasks to channels. Discord and Microsoft Teams stay disabled and say Coming Soon. `success=true` shows “Slack integration connected successfully!” Access denied, a missing code, a Slack failure, and a server error each show their own error. Connect Slack starts a connection, so a read-only check does not click it.
 - `slack-account-link` `/settings/slack/link` is Connect Slack, and it requires a signed-in user. A valid link shows the Hypertask email and Slack workspace, then Connect account posts the confirmation. `status=linked` says the Slack account now uses the Hypertask identity. An already-linked account, a team the user is not in, and an invalid or used link each say why and tell the user to run `/ht connect` in Slack again. A valid confirmation shows that same command, says it expires in 10 minutes, and says it works once.
-- `slack-app-parity` With `htpr-6817-slack-app` on, an ordinary task mention in Slack is handled as chat with the thread context, and the turn is saved. A mention that asks to make a task from this thread still creates the task from the thread. Assistant thread context is stored. Disconnect keeps that Slack user from being auto-linked again, and connect clears that mark. Off creates the task from a task mention directly and does not keep the disconnect.
+- `slack-app-parity` An ordinary task mention in Slack is handled as chat with the thread context, and the turn is saved. A mention that asks to make a task from this thread still creates the task from the thread. Assistant thread context is stored. Disconnect keeps that Slack user from being auto-linked again, and connect clears that mark.
 
 ## How to get to it (user POV)
 
@@ -27,10 +27,10 @@
 8. Record a short WebM of `/add-to-slack`, clicking Slack app support, then scrolling the support page. Keep it under 3 MB.
 9. Open `/integrations` at 1440x900 and 390x844. Confirm the Slack card is active and Discord and Microsoft Teams say Coming Soon. Do not press Connect Slack.
 10. Open `/settings/slack/link` signed in, with no token. Confirm the invalid-link copy and that the address stays on this page. Signed out lands on `/login`. Do not post the form.
-11. `htpr-6817-slack-app` is proved in a real Slack workspace, which this run already records as UNREACHABLE. Do not install, disconnect, or send a Slack message to manufacture it.
+11. Slack app parity is proved in a real Slack workspace, which this run already records as UNREACHABLE. Do not install, disconnect, or send a Slack message to manufacture it.
 
-Worked on production, 2026-11-20, QA 985. Live modes: `htpr-4857-add-to-slack`,
-`htpr-6921-slack-marketplace` and `htpr-6817-slack-app` all read EVERYONE.
+Worked on production, 2026-11-20, QA 985. Live modes: `htpr-4857-add-to-slack` and
+`htpr-6921-slack-marketplace` both read EVERYONE.
 
 ```text
 /add-to-slack        200  title "Add Hypertask to Slack"
@@ -65,7 +65,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Manifest subscriptions omit uninstall or token-revocation events; subscription presence alone does not prove handlers ran.
 - `/integrations` is treated as the install overview, or Connect Slack is clicked.
 - `/settings/slack/link` is opened with a real confirmation token, or Connect account is submitted.
-- A headless run is recorded as proof that `htpr-6817-slack-app` saved a Slack turn or kept a disconnect.
+- A headless run is recorded as proof that Slack app parity saved a Slack turn or kept a disconnect.
 
 ### What proof to collect
 

@@ -46,9 +46,8 @@ this code change. Do not retire the Worker before live parity is verified.
 - Personal identity: `/ht connect` links an account through confirmation.
   The app can also automatically link a confirmed Slack email to exactly
   one verified member of the connected Hypertask team. `/ht disconnect`
-  removes the link; with `htpr-6817-slack-app` enabled it persistently blocks
-  automatic relinking until `/ht connect`. With that rollout off, legacy
-  automatic email linking can occur again.
+  removes the link and persistently blocks automatic relinking until
+  `/ht connect`.
 - Features: `/ht` commands, task creation from thread mentions, watched-thread
   summaries on Hypertask tickets, direct messages, and assistant sidebar chat.
   Actions enforce the linked user's existing Hypertask permissions.
@@ -89,7 +88,7 @@ Database data associated with `SlackInstall`:
 
 Other retained data:
 
-- With `htpr-6817-slack-app` enabled, Redis stores recent conversation text and
+- Redis stores recent conversation text and
   bot results, bounded to **8,000 bytes per history**, plus assistant channel,
   workspace, and enterprise metadata. It is isolated by install, Slack user,
   channel, thread, and Hypertask user. A **24-hour TTL**, refreshed on history

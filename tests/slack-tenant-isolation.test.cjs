@@ -248,7 +248,6 @@ function userLinkFixture() {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/crypto/byokCipher": { decryptSecret: (cipher) => `token-for-${cipher}` },
     "@/lib/redis": { getRedis: async () => ({ get: async () => null }) },
-    "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "flag", isFeatureEnabled: async () => true },
     "@/lib/slack/api": { callSlackApi: async () => ({ ok: true, user: { is_email_confirmed: false } }) },
   });
   return { ...loaded, installs, members, deleted };
