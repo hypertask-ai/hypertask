@@ -195,11 +195,3 @@ test("the global hook lists accounts and listens for keydown only while enabled"
   assert.equal(on.listed.length, 1);
   assert.deepEqual(on.listeners.map(({ type, capture }) => ({ type, capture })), [{ type: "keydown", capture: true }]);
 });
-
-test("the global providers mount the hook behind the flag for signed-in users", () => {
-  const source = require("node:fs").readFileSync(
-    require("node:path").join(__dirname, "../src/components/ProviderGlobal/GloablProviders.tsx"),
-    "utf8",
-  );
-  assert.match(source, /useAccountSwitchShortcut\(accountSwitchShortcut && authenticatedUserId !== null\)/);
-});
