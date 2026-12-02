@@ -33,14 +33,14 @@ test("no saved setting, or junk, keeps People, number, inbox icon and tags on", 
   assert.equal(saved.size, false);
 });
 
-function renderCard({ saved, peopleEnabled = false }) {
+function renderCard({ saved }) {
   const seen = {};
   const capture = (name) => (props) => {
     seen[name] = props;
     return React.createElement("section", { "data-part": name }, props.staleClock ?? props.children);
   };
   const Card = loader({
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9026-card-people" && peopleEnabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useCardParts": { useCardParts: () => parts.parseCardParts(saved) },
     "@/utils/undoActions/helperFuncs": { cn },
     "@/lib/flags/keys": {},
@@ -87,10 +87,10 @@ test("no saved setting: name, people, number, inbox icon and tags show, nothing 
   assert.ok(!html.includes("in column"), "no staleness line");
 });
 
-test("every part saved off: the card keeps only name and people", () => {
+test("every part saved off: the card keeps only the name", () => {
   const { html, seen } = renderCard({ saved: parts.EMPTY_CARD_PARTS });
   assert.ok(html.includes("Name stays"));
-  assert.deepEqual(seen.top.assignees, [{ id: 7 }]);
+  assert.deepEqual(seen.top.assignees, []);
   assert.equal(seen.top.ticketNumber, "");
   assert.equal(seen.top.countNotifications, 0);
   assert.deepEqual(seen.top.notifications, []);
@@ -165,10 +165,10 @@ test("Card settings is a Profile section made only of switches, one per part", (
   const html = renderToStaticMarkup(React.createElement(Section));
   assert.ok(html.includes("Only affects you. Every board."));
   const switches = [...html.matchAll(/<button[^>]*role="switch"[^>]*>/g)].map(([tag]) => tag);
-  assert.equal(switches.length, 12);
-  assert.ok(switches.slice(0, 2).every((tag) => / disabled=""/.test(tag)), "name and people are always shown");
+  assert.equal(switches.length, parts.CARD_PARTS.length);
+  assert.ok(switches.every((tag) => !/ disabled=""/.test(tag)));
   const states = [...html.matchAll(/aria-checked="(true|false)"[^>]*aria-label="([^"]+)"/g)].map(([, on, label]) => [label, on]);
-  assert.deepEqual(states.slice(2).filter(([, on]) => on === "true"), [["Tags", "true"]]);
+  assert.deepEqual(states.filter(([, on]) => on === "true"), [["People", "true"], ["Tags", "true"]]);
 });
 
 function preferencesApi() {
@@ -250,20 +250,16 @@ test("toggling a switch updates the board at once and posts the whole card setti
 });
 
 test("People off hides both assignee kinds in both rows, without hiding the name or tags", () => {
-  const { html, seen, task } = renderCard({ peopleEnabled: true, saved: { people: false, tags: true } });
+  const { html, seen, task } = renderCard({ saved: { people: false, tags: true } });
   assert.ok(html.includes("Name stays"));
   assert.deepEqual(seen.top.assignees, []);
   assert.deepEqual(seen.top.agentAssignees, []);
   assert.equal(seen.tags.taskLabels, task.taskLabels);
 });
 
-test("People stays visible for legacy preferences, enabled choices and the People flag off", () => {
-  for (const options of [
-    { peopleEnabled: true, saved: { tags: true } },
-    { peopleEnabled: true, saved: { people: true } },
-    { peopleEnabled: false, saved: { people: false } },
-  ]) {
-    const { seen } = renderCard(options);
+test("People stays visible for legacy preferences and enabled choices", () => {
+  for (const saved of [{ tags: true }, { people: true }]) {
+    const { seen } = renderCard({ saved });
     assert.deepEqual(seen.top.assignees, [{ id: 7 }]);
     assert.deepEqual(seen.top.agentAssignees, [{ id: "agent-1" }]);
   }

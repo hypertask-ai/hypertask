@@ -1,7 +1,6 @@
 import { HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8629-kanban-hover-layout";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8960_BORDER_ONLY_SELECT_FLAG } from "@/lib/flags/definitions/htpr-8960-border-only-select";
-import { HTPR_9026_CARD_PEOPLE_FLAG } from "@/lib/flags/definitions/htpr-9026-card-people";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
 import { useCardParts } from "@/hooks/General/useCardParts";
@@ -113,7 +112,6 @@ const KanbanTaskCard = ({
   const stableHoverLayout = useFlag(HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG);
   const borderOnlySelect = useFlag(HTPR_8960_BORDER_ONLY_SELECT_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const cardPeople = useFlag(HTPR_9026_CARD_PEOPLE_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
@@ -201,8 +199,8 @@ const KanbanTaskCard = ({
         _count={card.commentCount}
         notifications={card.notifications}
         ticketNumber={card.ticketNumber}
-        assignees={cardPeople && !parts.people ? [] : assignedUsers}
-        agentAssignees={cardPeople && !parts.people ? [] : agentAssignees}
+        assignees={parts.people ? assignedUsers : []}
+        agentAssignees={parts.people ? agentAssignees : []}
         countNotifications={card.notificationCount}
         countSubtasks={card.subTaskCount}
         subTaskSetting={currentSetting}
