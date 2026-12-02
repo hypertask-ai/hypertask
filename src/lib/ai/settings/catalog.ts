@@ -63,8 +63,18 @@ export const settingChangeSchema = z.discriminatedUnion("kind", [
     value: z.boolean(),
   }).strict(),
   z.object({ kind: z.literal("board-role"), targetUserId: z.number().int().positive(), value: z.enum(["Admin", "Member"]) }).strict(),
+  z.object({ kind: z.literal("team-label"), labelId: z.string().uuid().optional(), value: z.string().trim().min(1).max(60), teamId: z.string().min(1).max(64).optional() }).strict(),
+  z.object({ kind: z.literal("team-role"), targetUserId: z.number().int().positive(), value: z.enum(["Admin", "Member"]), teamId: z.string().min(1).max(64).optional() }).strict(),
+  z.object({ kind: z.literal("team-member"), targetUserId: z.number().int().positive(), value: z.literal("Removed"), teamId: z.string().min(1).max(64).optional() }).strict(),
 ]);
+export const boardSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeSchema.options[0], settingChangeSchema.options[1], settingChangeSchema.options[2]]);
 export type SettingChange = z.infer<typeof settingChangeSchema>;
+export type TeamSettingChange = Extract<SettingChange, { kind: "team-label" | "team-role" | "team-member" }>;
+export type TeamSettingGrant = { teamId: string; accessBinding: string; expiresAt: number };
+
+export function isTeamSettingChange(change: SettingChange): change is TeamSettingChange {
+  return change.kind === "team-label" || change.kind === "team-role" || change.kind === "team-member";
+}
 export type SettingValue = string | boolean;
 export type SettingProposal = {
   id: string;
@@ -76,10 +86,12 @@ export type SettingProposal = {
   before: SettingValue;
   after: SettingValue;
   status: "pending" | "applied" | "cancelled" | "undone";
+  teamGrant?: TeamSettingGrant;
 };
 export type SettingProposalCard = Pick<SettingProposal, "id" | "label" | "before" | "after" | "status"> & {
   path: string;
   accessChange: boolean;
+  canUndo?: boolean;
 };
 
 export function settingsScopeFromPath(path: string | null | undefined, projectId?: number, theme?: SettingsScope["theme"]): SettingsScope | undefined {
@@ -104,7 +116,8 @@ export function settingProposalCard(proposal: SettingProposal): SettingProposalC
     after: proposal.after,
     status: proposal.status,
     path: `/settings/${proposal.scope.section}`,
-    accessChange: proposal.change.kind === "board-role",
+    accessChange: ["board-role", "team-role", "team-member"].includes(proposal.change.kind),
+    ...(proposal.change.kind === "team-member" ? { canUndo: false } : {}),
   };
 }
 

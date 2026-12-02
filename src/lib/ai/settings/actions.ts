@@ -7,7 +7,8 @@ import { availableThemeOptions, normalizeThemePreference } from "@/lib/themePref
 import setMemberRole from "@/utils/controllers/projects/setMemberRole";
 import { notificationCategories, notificationCellValue, updateNotificationMatrix } from "@/utils/controllers/notifications/updateNotificationMatrix";
 import { broadcastBoardChange } from "@/lib/realtime/server";
-import { assertSettingPage, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
+import { assertSettingPage, isTeamSettingChange, type SettingChange, type SettingProposal, type SettingsScope, type SettingValue } from "./catalog";
+import { applyTeamSettingChange, readTeamSettingChange, readTeamSettingsPage } from "./team";
 
 export class SettingChangeRejectedError extends Error {}
 
@@ -52,13 +53,14 @@ export async function readSettingsPage(userId: number, scope: SettingsScope) {
       },
     });
     if (!project) throw new Error("Board not found or access denied.");
-    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members };
+    return { board: project.title, ownerId: project.ownerId, canChangeRoles: project.ownerId === userId, members: project.members, ...(await readTeamSettingsPage(userId, scope)) };
   }
   return { manualOnly: true };
 }
 
 export async function readSettingChange(userId: number, scope: SettingsScope, change: SettingChange, destination: SettingValue = change.value) {
   assertSettingPage(scope, change);
+  if (isTeamSettingChange(change)) return readTeamSettingChange(userId, scope, change);
   if (change.kind === "theme") {
     const [graphite2, visibility] = await Promise.all([isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, userId), readThemeVisibility(userId)]);
     if (!visibility.restore && graphite2 && (["graphite", "dia", "rounded"].includes(String(destination)) || (destination === "system" && change.value === "system"))) {
@@ -103,6 +105,11 @@ export async function applySettingChange(proposal: SettingProposal, undo: boolea
   const current = await readSettingChange(proposal.userId, scope, proposal.change, next);
   if (current.value !== expected) throw new SettingChangeRejectedError("This setting changed since the preview. Ask for a fresh proposal.");
   const change = proposal.change;
+  if (isTeamSettingChange(change)) {
+    if (!operation) throw new Error("Team changes need a recorded operation.");
+    await applyTeamSettingChange({ ...proposal, change }, scope, undo, operation);
+    return {};
+  }
   if (change.kind === "theme") {
     if (next === "rounded" && !(await isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, proposal.userId))) throw new Error("Material theme is not available for your account.");
     return { theme: next as SettingsScope["theme"] };
