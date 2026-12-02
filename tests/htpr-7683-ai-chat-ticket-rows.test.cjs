@@ -173,7 +173,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "@/lib/ai/tools/metadata": { writeToolNames: new Set() },
     "@/lib/ai/chatStream/title": {},
     "@/lib/ai/tools": { buildTools: (...args) => {
-      const options = args[13];
+      const options = args[12];
       return { hypertask_get_tasks: {}, hypertask_show_ticket_rows: d.rowsTool([{ name: "hypertask_get_tasks", result: { success: true, tasks: [{ id: 1 }] } }], options?.setGroups ?? (() => undefined)) };
     } },
     "./modelReply": { generateModelReply: async (_, inputs) => {
@@ -193,7 +193,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
 test("flag Off keeps the original prompt, tool set, persistence and done payload", async () => {
   const h = modelTurn(false);
   await h.run();
-  assert.equal(h.captured[0].instructions, "original prompt");
+  assert.match(h.captured[0].instructions, /^original prompt\n\nFor bulk task updates[^\n]*$/);
   assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
   assert.equal(Object.hasOwn(h.events[0][1], "ticketGroups"), false);
   assert.deepEqual(h.events.at(-1), ["done", "complete", { user_message_persisted: true, assistant_persisted: true }]);
@@ -217,7 +217,7 @@ test("flag On changes prompt and delivers hydrated rows only after successful pe
 test("flag On turn without persistence IDs keeps the original prompt and tool set", async () => {
   const h = modelTurn(true, { stateless: true });
   await h.run();
-  assert.equal(h.captured[0].instructions, "original prompt");
+  assert.match(h.captured[0].instructions, /^original prompt\n\nFor bulk task updates[^\n]*$/);
   assert.deepEqual(Object.keys(h.captured[0].tools), ["hypertask_get_tasks"]);
   assert.equal(h.events.includes("hydrate"), false);
 });
@@ -285,7 +285,7 @@ test("actual tool registration always lists display for the parity catalog and a
   const { buildTools } = load("src/lib/ai/tools/index.ts", mocks);
   const off = buildTools({ id: 985 }, {}, () => {}, () => {});
   assert.equal(typeof off.hypertask_show_ticket_rows.execute, "function");
-  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, false, undefined, false, null, false, false, { executions: [], setGroups() {} });
+  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, false, undefined, false, null, false, { executions: [], setGroups() {} });
   assert.equal(typeof on.hypertask_show_ticket_rows.execute, "function");
   assert.deepEqual(Object.keys(on), Object.keys(off));
   const { isNativeReadOnlyCall } = load("src/lib/ai/tools/readAgentGate.ts", { "@/lib/mcp/agents/readRoleGuard": {} });
