@@ -10,7 +10,6 @@ const migration = fs.readFileSync(
 );
 
 const RELEASED = [
-  "htpr-3533-google-calendar",
   "htpr-6906-autocap-undo",
   "htpr-6921-slack-marketplace",
   "htpr-7363-chat-task-writer",

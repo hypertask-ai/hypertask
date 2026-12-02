@@ -41,6 +41,7 @@ export const FEATURE_FLAG_QA_USER = {
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8971-card-settings",
   "htpr-8970-calm-cards",
+  "htpr-3533-google-calendar",
   "htpr-8951-board-github-repos",
   "htpr-7854-ai-thinking-opt-in",
   "htpr-7758-progressive-chat-create",
@@ -124,6 +125,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-8971-card-settings": true,
   "htpr-8970-calm-cards": true,
+  "htpr-3533-google-calendar": true,
   "htpr-8951-board-github-repos": true,
   "htpr-7854-ai-thinking-opt-in": true,
   "htpr-7758-progressive-chat-create": true,

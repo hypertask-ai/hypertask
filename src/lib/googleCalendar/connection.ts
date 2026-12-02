@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 
 import { decryptSecret, encryptSecret } from "@/lib/crypto/byokCipher";
-import { GOOGLE_CALENDAR_FLAG, isFeatureEnabled } from "@/lib/flags";
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import {
@@ -31,9 +30,6 @@ export class GoogleCalendarLockLostError extends Error {}
 export type GoogleCalendarLease = {
   assertOwned: () => void;
 };
-
-export const googleCalendarEnabledFor = (userId: number) =>
-  isFeatureEnabled(GOOGLE_CALENDAR_FLAG, userId);
 
 export const googleCalendarDisconnectData = () => ({
   cleanupPending: true,

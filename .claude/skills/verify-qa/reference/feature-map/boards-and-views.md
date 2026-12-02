@@ -22,7 +22,7 @@
 - `table-group-actions` Table grouping, tag checklist, hide and filter.
 - `board-catch-all` Board URLs come from `src/app/[...boardURL]/page.tsx`. `/project` with an id opens the board. One segment `project-<id>` redirects to `/project?id=<id>`. Any other path is not found. No session cookie sends the visitor to `/login`. A user with no board sees the empty state.
 - `board-settings-route` `/settings/board` redirects into board settings. The path may name board-general, board-ai, board-skills, board-files, board-members, or board-agents. Any other section, and a bare `/settings/board`, opens board general.
-- `google-calendar-sync` With `htpr-3533-google-calendar` on, Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal. Off hides the card and turns sync off.
+- `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
 - `ticket-prefix` With `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General lets an editor change it. A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused. Off hides both fields and the server refuses the write.
 - `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
 - `desktop-server-board` With `htpr-7406-desktop-server-board` on, a desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved. Off skips that server board while chat is open.
@@ -128,7 +128,7 @@ check the bulk endpoint refuses the request and neither board changes.
 
 Open a signed-in board. For `/settings/board`, confirm the address becomes the board-general settings URL, then open board-ai from the path and confirm that section. Flag off means the control is absent. Do not change another account's saved view.
 
-Google Calendar: Settings, Calendar. With `htpr-3533-google-calendar` on, the Google Calendar card shows Connect or Disconnect. Off, the card is absent. Do not disconnect a calendar you did not connect for this check.
+Google Calendar: Settings, Calendar. The Google Calendar card shows Connect or Disconnect. Do not disconnect a calendar you did not connect for this check.
 
 Ticket prefix: with `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General shows the same field. Blur saves. The hint names PREFIX-123 and says old IDs keep working. A duplicate prefix in the team is refused. Restore the QA board's prefix.
 

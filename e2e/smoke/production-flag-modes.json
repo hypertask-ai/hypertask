@@ -3,7 +3,6 @@
   "view": "plain-qa",
   "capturedAt": "2026-11-30T23:46:53.655Z",
   "modes": {
-    "htpr-3533-google-calendar": "EVERYONE",
     "htpr-4857-add-to-slack": "EVERYONE",
     "htpr-5908-retype-lowercase": "EVERYONE",
     "htpr-6177-auto-task-descriptions": "OFF",
