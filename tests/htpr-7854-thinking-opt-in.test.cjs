@@ -175,13 +175,11 @@ function loadTs(relativePath, stubs) {
   return loadedModule.exports;
 }
 
-function loadProvider({ flagOn, reasoningModule }) {
+function loadProvider({ reasoningModule } = {}) {
   const filename = path.join(root, "src/app/api/ai/_lib/modelProvider.ts");
-  const extra = {};
+  const extra = { "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) } };
   const stubs = withStubs({
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } },
-    "@/lib/flags": { isFeatureEnabled: async (key) => flagOn && key === "htpr-7854-ai-thinking-opt-in" },
-    "@/lib/flags/definitions/htpr-7854-ai-thinking-opt-in": reasoning,
     "@vercel/functions": { waitUntil: () => undefined },
     "./aiUsage": { logAiUsage: async () => undefined },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({ promptId: "fixture", promptVersion: "1" }) },
@@ -199,6 +197,7 @@ function loadProvider({ flagOn, reasoningModule }) {
     "@/lib/aiUsageClassification": { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG: "included", isSystemAiFeature: () => false },
     "@/lib/ai/customEndpoint": { isCustomEndpointConfig: () => false, normalizeCustomEndpointConfig: (value) => value },
   }, extra);
+  extra["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
   extra["@/app/api/ai/_lib/reasoningEffort"] = reasoningModule ?? loadTs("src/app/api/ai/_lib/reasoningEffort.ts", stubs);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -218,9 +217,8 @@ async function sent(api, { flagContext, modelId, params }) {
   return middleware.transformParams({ params: { prompt: [], ...params } });
 }
 
-test("flag on sends the mapped effort and flag off keeps today's Haiku default", async () => {
-  const on = loadProvider({ flagOn: true });
-  const off = loadProvider({ flagOn: false });
+test("every signed-in call sends the mapped effort", async () => {
+  const on = loadProvider();
   const haiku = "claude-haiku-5-5";
   for (const [feature, level] of Object.entries(EXPECTED)) {
     const params = await sent(on, {
@@ -265,29 +263,14 @@ test("flag on sends the mapped effort and flag off keeps today's Haiku default",
     params: {},
   });
   assert.equal(google.providerOptions.google.thinkingConfig.thinkingLevel, "low");
-  const unchanged = await sent(off, {
-    flagContext: { userId: 7, provider: "anthropic", reasoningFeature: "chat-title" },
+  const anonymous = await sent(on, {
+    flagContext: { provider: "anthropic", reasoningFeature: "chat-title" },
     modelId: haiku,
     params: { maxOutputTokens: 4000 },
   });
-  assert.equal(unchanged.providerOptions.anthropic.thinking.type, "adaptive");
-  assert.equal(unchanged.providerOptions.anthropic.effort, "medium");
-  const short = await sent(off, {
-    flagContext: { userId: 7, provider: "openrouter", feature: "summary" },
-    modelId: haiku,
-    params: { maxOutputTokens: 500, providerOptions: { openrouter: { reasoning: { effort: "high" } }, anthropic: { cacheControl: { type: "ephemeral" } } } },
-  });
-  assert.equal(short.providerOptions.anthropic.thinking.type, "disabled");
-  assert.equal(short.providerOptions.anthropic.effort, "low");
-  assert.equal(short.providerOptions.openrouter.reasoning.enabled, false);
-  const other = await sent(off, {
-    flagContext: { userId: 7, provider: "openai", reasoningFeature: "chat" },
-    modelId: "gpt-6-luna",
-    params: { temperature: 1 },
-  });
-  assert.equal(other.providerOptions, undefined);
-  assert.equal(other.temperature, 1);
-  const missing = loadProvider({ flagOn: true, reasoningModule: {} });
+  assert.equal(anonymous.providerOptions.anthropic.thinking.type, "adaptive");
+  assert.equal(anonymous.providerOptions.anthropic.effort, "medium");
+  const missing = loadProvider({ reasoningModule: {} });
   const untouched = await sent(missing, {
     flagContext: { userId: 7, provider: "openai", reasoningFeature: "chat" },
     modelId: "gpt-6-luna",

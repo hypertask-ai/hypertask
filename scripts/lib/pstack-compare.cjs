@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { LOADING_NOTE } = require("./pstack-loading.cjs");
 
 const HEX40 = /^[0-9a-f]{40}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -34,6 +35,17 @@ function judgedVerdict(run) {
   return String(field ?? "").trim().toUpperCase();
 }
 
+function loadingOnly(run) {
+  const entries = [...(Array.isArray(run?.steps) ? run.steps : []), ...(Array.isArray(run?.expects) ? run.expects : [])];
+  const failed = entries.filter((entry) => entry?.ok !== true);
+  return failed.length > 0 && failed.every((entry) => String(entry?.note ?? "").includes(LOADING_NOTE));
+}
+
+function strayTraffic(run) {
+  const navigations = Array.isArray(run?.navigations) ? run.navigations : [];
+  return navigations.some((item) => !(Number(item?.status) >= 200 && Number(item?.status) < 400)) || (Array.isArray(run?.offOrigin) && run.offOrigin.length > 0);
+}
+
 function classifyRun(run, plan) {
   if (!run || run.preview === "down") return { state: "unavailable", failIndex: -1 };
   const steps = Array.isArray(run.steps) ? run.steps : null;
@@ -41,11 +53,9 @@ function classifyRun(run, plan) {
   if (!steps || !expects) return { state: "unavailable", failIndex: -1 };
   const index = firstFailure(steps, expects);
   const tail = steps.length + expects.length;
-  if (index >= 0) return { state: "failed", failIndex: index };
-  const navigations = Array.isArray(run.navigations) ? run.navigations : [];
-  const badNav = navigations.some((item) => !(Number(item?.status) >= 200 && Number(item?.status) < 400));
-  if (badNav || (Array.isArray(run.offOrigin) && run.offOrigin.length)) return { state: "failed", failIndex: tail };
-  if (!apiOnlyRun(run, plan) && navigations.length === 0) return { state: "failed", failIndex: tail };
+  if (index >= 0) return loadingOnly(run) ? { state: "unjudged", failIndex: -1, loading: true } : { state: "failed", failIndex: index };
+  if (strayTraffic(run)) return { state: "failed", failIndex: tail };
+  if (!apiOnlyRun(run, plan) && !(Array.isArray(run.navigations) && run.navigations.length)) return { state: "failed", failIndex: tail };
   const judged = judgedVerdict(run);
   if (judged === "UNEVALUATED") return { state: "unjudged", failIndex: -1 };
   if (judged && !PASS_VERDICTS.includes(judged)) return { state: "failed", failIndex: tail };
@@ -70,6 +80,23 @@ function failureNote(run, failIndex) {
   return `${note}${screenNote(run)}`;
 }
 
+function entryOutcomes(run) {
+  return [...run.steps, ...run.expects].map((entry) => entry?.ok === true);
+}
+
+function reproAgainstBase(head, base) {
+  if (!Array.isArray(base?.steps) || !Array.isArray(base?.expects) || base.preview === "down") return { outcome: "unknown" };
+  const withChange = entryOutcomes(head);
+  const without = entryOutcomes(base);
+  if (withChange.length !== without.length) return { outcome: "unknown" };
+  const broken = withChange.findIndex((ok, index) => !ok && without[index]);
+  if (broken >= 0) return { outcome: "broken", step: broken };
+  const step = withChange.findIndex((ok) => !ok);
+  const target = withChange.findIndex((ok, index) => ok && !without[index]);
+  if (step < 0 || target < 0 || (strayTraffic(head) && !strayTraffic(base))) return { outcome: "unknown" };
+  return { outcome: "shared", target, step };
+}
+
 function areaOf(journey) {
   const value = String(journey ?? "");
   return value.startsWith("area:") ? value.slice(5) : "";
@@ -83,6 +110,7 @@ function decideHeadOnly({ journeys, redFeatures = [], bugfix = false, bugfixUnev
     base: classifyRun(item?.base, item?.plan),
     hasBase: item?.base != null,
     run: item?.head ?? null,
+    baseRun: item?.base ?? null,
   }));
   if (!list.length) return { verdict: "FAIL", notes: "no journey was planned" };
   const red = new Set((Array.isArray(redFeatures) ? redFeatures : []).map(String));
@@ -92,14 +120,20 @@ function decideHeadOnly({ journeys, redFeatures = [], bugfix = false, bugfixUnev
   const notes = [];
   const unjudged = [];
   const unrun = [];
+  const loading = [];
   const label = (item) => (item.viewport ? `${item.journey} [${item.viewport}]` : item.journey);
   for (const item of list) {
     const where = label(item);
     const area = areaOf(item.journey);
     if (item.head.state === "unavailable") unrun.push(`${where}: the run did not finish`);
-    else if (item.head.state === "unjudged") unjudged.push(where);
+    else if (item.head.state === "unjudged") (item.head.loading ? loading : unjudged).push(where);
     else if (item.head.state === "ok") continue;
-    else if (red.has(area)) notes.push(`${where} is already red on production, so the nightly live pass owns it`);
+    else if (bugfix && item.journey === "change:repro") {
+      const compared = reproAgainstBase(item.run, item.baseRun);
+      if (compared.outcome === "shared") unrun.push(`${where}: the fix turns step ${compared.target + 1} green, but step ${compared.step + 1} fails with and without the change, so it could not be evaluated`);
+      else if (compared.outcome === "broken") problems.push(`${where}: step ${compared.step + 1} fails only with the change`);
+      else problems.push(`${where}: ${failureNote(item.run, item.head.failIndex)}`);
+    } else if (red.has(area)) notes.push(`${where} is already red on production, so the nightly live pass owns it`);
     else if (area && item.hasBase && (baseChecked.has(item.journey) || baseChecked.size < limit)) {
       baseChecked.add(item.journey);
       if (item.base.state === "failed") notes.push(`${where} also fails on production`);
@@ -111,7 +145,7 @@ function decideHeadOnly({ journeys, redFeatures = [], bugfix = false, bugfixUnev
     else if (bugfixUnevaluated) unrun.push(`the bug fix has no repro journey: ${bugfixUnevaluated}`.slice(0, 240));
     else problems.push("the bug fix has no repro journey");
   }
-  const notesOut = [...new Set([...unrun, ...unjudged.map((journey) => `${journey}: the judge model did not answer`)])];
+  const notesOut = [...new Set([...unrun, ...unjudged.map((journey) => `${journey}: the judge model did not answer`), ...loading.map((journey) => `${journey}: ${LOADING_NOTE} ran past the wait, so the run could not be judged`)])];
   const verdict = problems.length ? "FAIL" : notesOut.length ? "UNEVALUATED" : notes.length ? "PASS+NOTES" : "PASS";
   return { verdict, notes: [...problems, ...notesOut, ...notes].join(" ").replace(/\s+/g, " ").trim().slice(0, 480) };
 }
@@ -177,6 +211,7 @@ module.exports = {
   classifyRun,
   decideHeadOnly,
   isPass,
+  loadingOnly,
   parseMarker,
   reusableVerdict,
   sha256,

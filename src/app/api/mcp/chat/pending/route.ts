@@ -5,7 +5,6 @@ import { Prisma } from "@prisma/client";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/definitions/htpr-7734-agent-chat-context";
 import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
 import { agentChatContextPayload, readableAgentChatContextIds } from "@/lib/agents/chatContext";
 import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
@@ -46,7 +45,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const contextEnabled = await isFeatureEnabled(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG, ctx.user.id);
     const chatAllEnabled = await isFeatureEnabled(HTPR_7742_AGENT_CHAT_ALL_FLAG, ctx.user.id);
     const unanswered = new URL(request.url).searchParams.get("unanswered") === "true";
     let transactionStarted = false;
@@ -83,7 +81,7 @@ export async function GET(request: NextRequest) {
             message."id",
             message."sessionId",
             message."content" AS "text",
-            ${contextEnabled ? Prisma.sql`message."context"` : Prisma.sql`NULL::jsonb`} AS "context",
+            message."context",
             COALESCE(author."displayName", owner."displayName") AS "userName",
             message."createdAt"
           FROM "ChatMessage" message
@@ -116,9 +114,7 @@ export async function GET(request: NextRequest) {
         JOIN delivered ON delivered."id" = pending."id"
         ORDER BY pending."createdAt" ASC, pending."id" ASC
       `;
-      const readableContextIds = contextEnabled
-        ? await readableAgentChatContextIds(tx, { userId: agent.userId, agentId, teamScope: ctx.teamScope }, messages)
-        : new Set<string>();
+      const readableContextIds = await readableAgentChatContextIds(tx, { userId: agent.userId, agentId, teamScope: ctx.teamScope }, messages);
       return { found: true, messages, readableContextIds };
     }, { maxWait: 5000, ...(ctx.teamScope != null ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable } : {}) });
     let result: Awaited<ReturnType<typeof loadPending>>;

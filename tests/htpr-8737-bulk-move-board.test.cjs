@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./task-route-loader.cjs');
 
-function fixture({ enabled = true, sourceAllowed = true, targetAllowed = true, targetVisible = true, partial = false, refuse = false, cleanupFailure = false, planFailure = false } = {}) {
+function fixture({ sourceAllowed = true, targetAllowed = true, targetVisible = true, partial = false, refuse = false, cleanupFailure = false, planFailure = false } = {}) {
   const tasks = [
     { id: 1, parentTaskId: null, projectId: 10 },
     { id: 2, parentTaskId: 1, projectId: 10 },
@@ -20,8 +20,6 @@ function fixture({ enabled = true, sourceAllowed = true, targetAllowed = true, t
   };
   const route = load('src/lib/api/task-writes/bulk-move-board.ts', {
     './route': { taskWriteRoute: options => async body => options.operation(body, { session: { userId: 6, teamScope: null }, currentUser: { id: 6 } }) },
-    '@/lib/flags': { isFeatureEnabled: async () => enabled },
-    '@/lib/flags/definitions/htpr-8737-bulk-move-board': { HTPR_8737_BULK_MOVE_BOARD_FLAG: 'flag' },
     '@/lib/auth/sessionUserRecord': {},
     '@/lib/prisma': { default: prisma, ...prisma },
     '@/utils/controllers/projects/getAllIncludes': { taskWriteAccessWhere: () => ({}) },
@@ -85,7 +83,7 @@ test('per-tree refusal leaves that family while another tree moves', async () =>
 });
 
 test('board permissions refuse unauthorized moves and allow authorized moves at the same endpoint', async () => {
-  for (const options of [{ enabled: false }, { sourceAllowed: false }, { targetAllowed: false }]) {
+  for (const options of [{ sourceAllowed: false }, { targetAllowed: false }]) {
     const f = fixture(options);
     assert.equal((await f.route(body)).status, 404);
     assert.deepEqual(f.calls, []);

@@ -57,7 +57,8 @@ const ALWAYS = [
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"];
 const LITERAL_RE = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
 const JOIN_RE = /\b(?:path\.)?(?:join|resolve)\(/g;
-const DYNAMIC_RE = /\b(?:require|import)\((?!\s*(?:["'`)]|(?:path\.)?(?:join|resolve)\())/;
+const STATIC_ARGUMENT = String.raw`\s*(?:["'\x60)]|(?:path\.)?(?:join|resolve)\(|process\.env\.FEATURE_FLAG_TYPESCRIPT_PATH\s*\))`;
+const DYNAMIC_RE = new RegExp(String.raw`\b(?:require|import)\((?!${STATIC_ARGUMENT})`);
 
 const DYNAMIC_G = new RegExp(DYNAMIC_RE.source, "g");
 
@@ -71,7 +72,7 @@ const DYNAMIC_G = new RegExp(DYNAMIC_RE.source, "g");
 // is called with a path the picker cannot read.
 const KEYWORDS = new Set(["if", "for", "while", "switch", "catch", "function", "return", "with", "else", "do", "try"]);
 const FN_RE =
-  /\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(([^()]*)\)\s*\{|\(([^()]*)\)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{/g;
+  /\bfunction\s*([A-Za-z_$][\w$]*)?\s*\(|\(([^()]*)\)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*=>|(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{/g;
 
 // Index of the closer matching the opener at `open`, or -1.
 function matchClose(text, open) {
@@ -107,32 +108,39 @@ function functionRanges(text) {
   let m;
   while ((m = FN_RE.exec(text))) {
     let name = m[1] ?? "";
-    const params = m[2] ?? m[3] ?? m[4] ?? m[6] ?? "";
-    const after = FN_RE.lastIndex;
-    if (m[5] !== undefined) {
-      if (KEYWORDS.has(m[5])) continue;
-      name = m[5];
+    let params = m[2] ?? m[3] ?? m[5] ?? "";
+    let after = FN_RE.lastIndex;
+    if (m[4] !== undefined) {
+      if (KEYWORDS.has(m[4])) continue;
+      name = m[4];
     }
     let start;
     let end;
-    if (m[3] !== undefined || m[4] !== undefined) {
+    if (m[2] !== undefined || m[3] !== undefined) {
       start = after + text.slice(after).match(/^\s*/)[0].length;
       end = text[start] === "{" ? matchClose(text, start) : expressionEnd(text, start);
     } else {
-      start = after - 1;
+      if (text[after - 1] === "(") {
+        const close = matchClose(text, after - 1);
+        if (close === -1) continue;
+        params = text.slice(after, close);
+        after = close + 1;
+        start = after + text.slice(after).match(/^\s*/)[0].length;
+        if (text[start] !== "{") continue;
+      } else start = after - 1;
       end = matchClose(text, start);
     }
     if (end === -1) continue;
     if (!name) {
       const before = text.slice(Math.max(0, m.index - 80), m.index);
-      const decl = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?$/.exec(before);
-      if (decl) name = decl[1];
+      const decl = /(?:(?:\b(?:const|let|var)\s+|\bexports\.)([A-Za-z_$][\w$]*)\s*=|[{,]\s*([A-Za-z_$][\w$]*)\s*:)\s*(?:async\s*)?$/.exec(before);
+      if (decl) name = decl[1] ?? decl[2];
     }
     const ids = params
       .split(",")
-      .map((p) => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)\s*(?:=|$)/.exec(p)?.[1])
-      .filter(Boolean);
-    fns.push({ name, params: new Set(ids), first: ids[0], start, end });
+      .map((p) => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)\s*(?:=|$)/.exec(p)?.[1]);
+    const sandbox = /\bnew\s+Function\s*\([^()]*\)\s*\(\s*$/.test(text.slice(0, m.index));
+    fns.push({ name, params: new Set(ids), first: ids[0], start, end, sandbox });
   }
   return fns;
 }
@@ -143,11 +151,55 @@ function classifyDynamic(text, allowLoaders) {
   const loaders = new Set();
   let dynamic = false;
   const fns = functionRanges(text);
-  DYNAMIC_G.lastIndex = 0;
+  const masked = maskNonCode(text);
+  const loaderBindings = new Set();
+  for (const call of masked.matchAll(/\b(createJiti|createRequire)\s*\(/g)) {
+    const binding = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:(?:[\w$.]+|require\s*\([^()]*\))\s*\.\s*)?$/.exec(masked.slice(0, call.index));
+    if (call[1] === "createRequire") {
+      if (binding) loaderBindings.add(binding[1]);
+      else dynamic = true;
+      continue;
+    }
+    const close = matchClose(masked, call.index + call[0].length - 1);
+    const chained = close === -1 ? null : /^\s*\(/.exec(masked.slice(close + 1));
+    if (allowLoaders && chained) {
+      loaders.add("createJiti");
+      const rest = text.slice(close + 1 + chained[0].length);
+      const arg = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(rest) ??
+        /^\s*(?:path\.)?(?:join|resolve)\(\s*root\s*,\s*([A-Za-z_$][\w$]*)\s*\)\s*[,)]/.exec(rest);
+      const around = fns.filter((f) => f.start <= call.index && call.index <= f.end);
+      if (arg && around.some((f) => f.name && f.first === arg[1])) {
+        for (const f of around) if (f.name) loaders.add(f.name);
+      }
+    } else if (!allowLoaders || !binding || close === -1) dynamic = true;
+    else {
+      loaders.add(binding[1]);
+      loaderBindings.add(binding[1]);
+    }
+  }
+  const calls = loaderBindings.size === 0 ? DYNAMIC_G : new RegExp(
+    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...loaderBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!${STATIC_ARGUMENT})`,
+    "g",
+  );
+  calls.lastIndex = 0;
   let m;
-  while ((m = DYNAMIC_G.exec(text))) {
-    const arg = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(text.slice(DYNAMIC_G.lastIndex));
+  while ((m = calls.exec(text))) {
+    const arg = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(text.slice(calls.lastIndex));
     const around = fns.filter((f) => f.start <= m.index && m.index <= f.end);
+    const guard = /\bif\s*\(([^;{}]*)\)\s*return\s*$/.exec(text.slice(0, m.index));
+    if (
+      allowLoaders && arg && guard &&
+      /^if\b[\s\S]*\breturn\s*$/.test(masked.slice(guard.index, m.index)) &&
+      around.some((f) => f.sandbox && f.first === arg[1])
+    ) {
+      const excluded = guard[1].split("&&").map((part) => {
+        const prefix = /^\s*!([\w$]+)\.startsWith\((["'])([^"']+)\2\)\s*$/.exec(part);
+        if (prefix?.[1] === arg[1]) return prefix[3];
+        if (part.trim() === `!path.isAbsolute(${arg[1]})`) return "/";
+        return null;
+      });
+      if (excluded.every(Boolean) && [".", "/", "@/", "src/", "scripts/"].every((p) => excluded.includes(p))) continue;
+    }
     // Only test files and test helpers may hide a forwarding require behind a
     // loader (their callers are validated). In src/ and scripts/, and for a
     // loader with no traceable name (module.exports = (p) => require(p)), the
@@ -159,7 +211,6 @@ function classifyDynamic(text, allowLoaders) {
       dynamic = true;
       continue;
     }
-    // Every named function around the forwarding require is a loader.
     for (const n of names) loaders.add(n);
   }
   return { dynamic, loaders };
@@ -242,17 +293,36 @@ function loaderLiterals(file, text, name, loaders) {
   const key = `${file}\0${name}\0${[...loaders].sort().join(",")}`;
   if (callCache.has(key)) return callCache.get(key);
   const masked = maskNonCode(text);
-  const re = new RegExp(`(?<![\\w$])${name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")}(?![\\w$])`, "g");
-  let bad = false;
+  const ranges = rangesOf(file, text);
+  const localScopes = [];
+  if (!analyze(file).dynamic && !analyze(file).loaders.has(name)) {
+    const declarations = new RegExp(`\\bfunction\\s+${name}\\s*\\(|\\b(?:const|let|var)\\s+${name}\\s*=\\s*(?:\\([^()]*\\)|[\\w$]+)\\s*=>`, "g");
+    for (const decl of masked.matchAll(declarations)) {
+      const blocks = [];
+      for (let i = 0; i < decl.index; i++) {
+        if (masked[i] === "{") blocks.push(i);
+        else if (masked[i] === "}") blocks.pop();
+      }
+      const start = blocks.at(-1) ?? 0;
+      const end = blocks.length ? matchClose(masked, start) : text.length;
+      if (!/\bcreateJiti\b/.test(masked.slice(start, end))) localScopes.push({ start, end });
+    }
+  }
+  const escaped = name.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const re = new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`, "g");
+  let bad = new RegExp(`\\[\\s*(?:"${escaped}"|'${escaped}'|\`${escaped}\`)\\s*\\]`).test(text);
   const lits = [];
   let m;
   while (!bad && (m = re.exec(masked))) {
     const at = m.index;
     const before = masked.slice(0, at).trimEnd();
     const next = masked.slice(at + name.length);
+    if (!/\.$/.test(before) && localScopes.some((f) => f.start <= at && at <= f.end)) continue;
     // The loader's own definition.
     if (/\bfunction\s*\*?$/.test(before) || /\b(?:const|let|var)$/.test(before)) continue;
     if (/\bexports\s*\.$/.test(before) && /^\s*=(?!=)/.test(next)) continue;
+    if (/[{,]$/.test(before) && /^\s*:\s*(?:\([^()]*\)|[A-Za-z_$][\w$]*)\s*=>/.test(next)) continue;
+    if (new RegExp(`\\bexports\\s*\\.\\s*${name}\\s*=\\s*$`).test(before) && /^\s*(?:;|$)/.test(next)) continue;
     if (/\bimport$/.test(before) && /^\s+from\b/.test(next)) continue;
     const call = /^\s*\(/.exec(next);
     if (!call) {
@@ -260,7 +330,7 @@ function loaderLiterals(file, text, name, loaders) {
       // `export { name }`, `module.exports = { name }`. Everything else is a
       // reference the picker cannot follow (.map(name), alias, bind, spread).
       let ok = false;
-      if (/[{,]$/.test(before) && /^\s*[,}]/.test(next)) {
+      if (/[{,:]$/.test(before) && /^\s*[,}]/.test(next)) {
         let depth = 0;
         let j = at - 1;
         for (; j >= 0; j--) {
@@ -285,7 +355,13 @@ function loaderLiterals(file, text, name, loaders) {
       bad = true;
       break;
     }
-    const open = at + name.length + call[0].length - 1;
+    let open = at + name.length + call[0].length - 1;
+    if (name === "createJiti") {
+      const factoryClose = matchClose(masked, open);
+      const chained = factoryClose === -1 ? null : /^\s*\(/.exec(masked.slice(factoryClose + 1));
+      if (!chained) continue;
+      open = factoryClose + chained[0].length;
+    }
     // Method definition `name(params) {`.
     const closeCall = matchClose(masked, open);
     if (closeCall !== -1 && /^\s*\{/.test(masked.slice(closeCall + 1)) && !/\.$/.test(before)) continue;
@@ -293,13 +369,13 @@ function loaderLiterals(file, text, name, loaders) {
     // A nested call that forwards the enclosing loader's own first parameter
     // unchanged adds nothing; its callers are checked instead. Any other nested
     // call is validated like a normal call.
-    const fwd = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(rest);
-    if (
-      fwd &&
-      rangesOf(file, text).some(
-        (f) => f.name && loaders.has(f.name) && f.first === fwd[1] && f.start <= at && at <= f.end,
-      )
-    ) continue;
+    const fwd = /^\s*([A-Za-z_$][\w$]*)\s*[,)]/.exec(rest) ??
+      /^\s*(?:path\.)?(?:join|resolve)\(\s*root\s*,\s*([A-Za-z_$][\w$]*)\s*\)\s*[,)]/.exec(rest);
+    if (fwd && ranges.some((f) =>
+      (f.name && loaders.has(f.name) || f.sandbox && ranges.some((parent) =>
+        parent.name && analyze(file).loaders.has(parent.name) && parent.start < f.start && f.end < parent.end
+      )) && f.first === fwd[1] && f.start <= at && at <= f.end
+    )) continue;
     const plain = /^\s*(?:"([^"\n]*)"|'([^'\n]*)'|`([^`$]*)`)\s*[,)]/.exec(rest);
     if (plain) {
       lits.push({ lit: plain[1] ?? plain[2] ?? plain[3], bases: ["caller", "loader", "root"] });
@@ -311,6 +387,14 @@ function loaderLiterals(file, text, name, loaders) {
       const close = matchClose(text, inner);
       if (close !== -1) {
         const args = text.slice(inner + 1, close).split(",").map((a) => a.trim());
+        const prefix = joinRefs(text.slice(inner - j[0].length + 1, close + 1), path.posix.dirname(file))[0];
+        const entry = ranges.find((f) => !f.name && f.first === args.at(-1) && f.start <= at && at <= f.end);
+        const enumeration = entry && /\b([\w$]+)\(\)\.map\(\s*\([\w$]+\)\s*=>\s*$/.exec(text.slice(0, entry.start));
+        const scan = enumeration && new RegExp(`\\bconst\\s+${enumeration[1]}\\s*=\\s*\\(\\)\\s*=>\\s*fs\\.readdirSync\\(\\s*([\\w$]+)\\s*\\)\\.filter\\(\\s*\\(([\\w$]+)\\)\\s*=>\\s*\\2\\s*!==\\s*(?:"[^"\\n]*"|'[^'\\n]*')\\s*\\)\\.sort\\(\\)\\s*;`).exec(text);
+        const directory = scan && new RegExp(`\\bconst\\s+${scan[1]}\\s*=\\s*((?:path\\.)?join\\(\\s*root\\s*,\\s*(?:"[^"\\n]*"|'[^'\\n]*')\\s*\\))\\s*;`).exec(text);
+        if (args[0] === "root" && prefix?.prefix && prefix.ref.includes("/") && directory &&
+          joinRefs(directory[1], path.posix.dirname(file))[0]?.ref === prefix.ref &&
+          args.slice(1, -1).every((a) => /^(?:"[^"]*"|'[^']*'|`[^`$]*`)$/.test(a))) continue;
         if (args.every((a) => LOADER_ARG_OK.has(a) || /^(?:"[^"]*"|'[^']*'|`[^`$]*`)$/.test(a))) {
           const base = args[0] === "__dirname" ? "caller" : args[0] === "root" ? "root" : "";
           const segs = args
@@ -442,11 +526,13 @@ function analyze(file) {
   for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
   // Any non-literal require/import makes the file unresolvable, whatever else
   // it resolves.
-  if (DYNAMIC_RE.test(text)) {
+  const masked = maskNonCode(text);
+  if (DYNAMIC_RE.test(text) || /\b(?:createJiti|createRequire)\s*\(/.test(masked)) {
     const { dynamic, loaders } = classifyDynamic(text, file.startsWith("tests/"));
     result.dynamic = dynamic;
     result.loaders = loaders;
   }
+  if (/\brequire\s*\([^)]*\)\s*\[/.test(masked)) result.dynamic = true;
   return result;
 }
 
@@ -455,17 +541,19 @@ const refMatches = ({ ref, prefix }, file) =>
 
 // Which changed files can this test reach? An unresolvable dynamic
 // require/import in the test or a test helper makes it reach everything (null).
-function reaches(testFile, changed) {
+export function reaches(testFile, changed) {
   const hit = new Set();
   const weak = new Set();
   const seen = new Set([testFile]);
   const queue = [testFile];
   const loaders = new Set();
   const loaderDirs = new Map();
+  const prefixes = [];
   const visit = () => {
     while (queue.length > 0) {
     const file = queue.pop();
     const { edges, refs, dynamic, loaders: found } = analyze(file);
+    prefixes.push(...refs.filter((ref) => ref.prefix));
     for (const name of found) {
       loaders.add(name);
       if (!loaderDirs.has(name)) loaderDirs.set(name, new Set());
@@ -518,7 +606,7 @@ function reaches(testFile, changed) {
             const baseDirs = b === "loader" ? [...(loaderDirs.get(name) ?? [])] : [dirs[b]];
             for (const bd of baseDirs) for (const r of rels) cands.add(clean(path.posix.join(bd, r)));
           }
-          let found = false;
+          let found = [...cands].some((ref) => prefixes.some((prefix) => refMatches(prefix, ref)));
           for (const ref of cands) {
             for (const ext of EXTENSIONS) {
               for (const cand of [ref + ext, `${ref}/index${ext}`]) {

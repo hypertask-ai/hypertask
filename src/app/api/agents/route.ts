@@ -13,8 +13,7 @@ import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMember
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isFeatureEnabled, isOwnerOrQaUserId } from "@/lib/flags";
-import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG, HTPR_7574_OWNED_UNATTACHED_AGENTS_FLAG } from "@/lib/flags/keys";
+import { isOwnerOrQaUserId } from "@/lib/flags";
 import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
@@ -54,10 +53,6 @@ export async function GET(request: NextRequest) {
     await ensureDefaultTeamAgent(currentUserId, teamId, prisma);
   }
 
-  const includeOwnedUnattached = await isFeatureEnabled(
-    HTPR_7574_OWNED_UNATTACHED_AGENTS_FLAG,
-    currentUserId,
-  );
   const crossTeamEnabled = await crossTeamAgentsEnabled(currentUserId);
   const canListOwnedAcrossTeams = crossTeamEnabled && Boolean(
     await prisma.team.findFirst({
@@ -96,7 +91,7 @@ export async function GET(request: NextRequest) {
         ] }] : []),
         canListOwnedAcrossTeams
           ? { OR: [teamMember, ownedEligible] }
-          : includeOwnedUnattached ? { OR: [teamMember, ownedUnattached] } : teamMember,
+          : { OR: [teamMember, ownedUnattached] },
       ],
     },
     orderBy: { createdAt: "desc" },
@@ -139,7 +134,7 @@ export async function GET(request: NextRequest) {
       crossTeamEnabled ||
       (agent.crossTeamAccessGranted && agent.crossTeamHomeTeamId
         ? agent.crossTeamHomeTeamId === teamId
-        : (includeOwnedUnattached && agent.userId === currentUserId && agent.members.length === 0) ||
+        : (agent.userId === currentUserId && agent.members.length === 0) ||
           getAgentTeamId(
             agent.members.map(({ project: memberProject }) => memberProject.teamId),
           ) === teamId),
@@ -186,16 +181,10 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  const agentRolesEnabled = await isFeatureEnabled(
-    HTPR_7509_AGENT_ROLE_SCREEN_FLAG,
-    currentUserId,
-  );
   const agentsWithOAuth = scopedAgents.map(
     ({ members, permissions, mcpTokenJti, mcpTokenExpiresAt, byokApiKeys, crossTeamHomeTeamId: _crossTeamHomeTeamId, crossTeamAccessGranted: _crossTeamAccessGranted, ...a }) => ({
       ...a,
-      ...(agentRolesEnabled
-        ? { role: (permissions as AgentScopes | null)?.role ?? "write" }
-        : {}),
+      role: (permissions as AgentScopes | null)?.role ?? "write",
       providerKey:
         a.userId === currentUserId ? maskAgentProviderKey(byokApiKeys) : null,
       postsToImportant:

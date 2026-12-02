@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { ITask } from "@/models/model";
 import { useShowArchivedOnBoard } from "@/hooks/Homepage/useShowArchivedOnBoard";
-import { activeItemAtom, showCommandsAtom, tasksPlayListAtom, tableVisibleColumnsAtom, tableColumnWidthsAtom, tableTimeColumnSeededBoardsAtom, tableSortAccountAtom, tableColumnsAccountAtom, normalizeTableVisibleColumns, normalizeMyTasksTableVisibleColumns } from "@/store";
+import { activeItemAtom, showCommandsAtom, tasksPlayListAtom, tableVisibleColumnsAtom, tableColumnWidthsAtom, tableSortAccountAtom, tableColumnsAccountAtom, normalizeTableVisibleColumns, normalizeMyTasksTableVisibleColumns } from "@/store";
 import { returnSortedItems } from "@/utils/helperFunctions/helperFunctions";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
@@ -20,13 +20,12 @@ import { useRouter } from "next/navigation";
 import { type TableRowDragData } from "./tableRowDrag";
 import { tableSectionKey, tableSectionNumber } from "./tableCreateTask";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8972_TABLE_GROUP_FOLD_FLAG } from "@/lib/flags/definitions/htpr-8972-table-group-fold";
 import { getActiveTableColumnsFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import {
   buildTableSectionsForGrouping,
-  effectiveTableGrouping,
   getActiveTableCollapsedSectionsFromProject,
+  getActiveTableGroupingFromProject,
 } from "@/lib/table-view/tableGroupByTag";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
 import { useTaskProjectFallback } from "@/lib/keyboard/taskProjectFallback";
@@ -43,15 +42,10 @@ export function useTableState(context: Context) {
   } = context;
 
   const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
-  const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
-  const tableSortColumnsEnabled =
-    useFlag("htpr-8973-table-sort-columns");
   const tableViewId =
     _currentProject?.project_view?.user_project_views?.[0]?.unsavedView?.id ??
     _currentProject?.project_view?.user_project_views?.[0]?.appliedView?.id ??
     _currentProject?.project_view?.default_view?.id;
-  const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
-  const legacyTableGroupEnabled = useFlag("htpr-8630-table-group-by-tag");
   const queryClient = useQueryClient();
   const myTasksSnoozeEnabled = Boolean(myTasksSnoozeActive);
   const router = useRouter();
@@ -67,14 +61,14 @@ export function useTableState(context: Context) {
   const isApple = useDeviceContext();
   const setTasksPlayList = useSetRecoilState(tasksPlayListAtom);
   const myTasksColumnsControlled = myTasksVisibleColumns !== undefined;
-  const [atomVisibleColumns, setAtomVisibleColumns] = useRecoilState(tableVisibleColumnsAtom);
+  const setAtomVisibleColumns = useSetRecoilState(tableVisibleColumnsAtom);
   const [accountColumns, setAccountColumns] = useRecoilState(tableColumnsAccountAtom);
   const sortAccount = useRecoilValue(tableSortAccountAtom);
   const setSortAccount = useSetRecoilState(tableSortAccountAtom);
-  const savedTableColumns = tableSortColumnsEnabled && !myTasksColumnsControlled
+  const savedTableColumns = !myTasksColumnsControlled
     ? getActiveTableColumnsFromProject(_currentProject)
     : null;
-  const accountForView = tableSortColumnsEnabled && accountColumns?.viewId === tableViewId
+  const accountForView = accountColumns?.viewId === tableViewId
     ? accountColumns
     : null;
   const defaultVisibleColumns = normalizeTableVisibleColumns(undefined);
@@ -87,9 +81,7 @@ export function useTableState(context: Context) {
     ? myTasksVisibleColumns
     : accountForView
       ? accountForView.keys
-      : tableSortColumnsEnabled
-        ? savedOrDefaultKeys
-        : atomVisibleColumns;
+      : savedOrDefaultKeys;
   const normalizeVisibleColumns = myTasksColumnsControlled
     ? normalizeMyTasksTableVisibleColumns
     : normalizeTableVisibleColumns;
@@ -101,7 +93,7 @@ export function useTableState(context: Context) {
         onMyTasksVisibleColumnsChange(typeof next === "function" ? next(current) : next);
         return;
       }
-      if (tableSortColumnsEnabled && tableViewId) {
+      if (tableViewId) {
         const current = accountForView?.keys ?? savedOrDefaultKeys;
         const keys = typeof next === "function" ? next(current) : next;
         if (keys === current || (keys.length === current.length && keys.every((key, index) => key === current[index]))) return;
@@ -124,22 +116,18 @@ export function useTableState(context: Context) {
       savedTableColumns?.widths,
       setAccountColumns,
       setAtomVisibleColumns,
-      tableSortColumnsEnabled,
       tableViewId,
     ],
-  );
-  const [timeColumnSeededBoards, setTimeColumnSeededBoards] = useRecoilState(
-    tableTimeColumnSeededBoardsAtom,
   );
   const [atomColumnWidths, setAtomColumnWidths] = useRecoilState(tableColumnWidthsAtom);
   const columnWidths = accountForView
     ? accountForView.widths
-    : tableSortColumnsEnabled && !myTasksColumnsControlled
+    : !myTasksColumnsControlled
       ? (savedTableColumns?.widths ?? {})
       : atomColumnWidths;
   const setColumnWidths = useCallback(
     (next: Record<string, number> | ((current: Record<string, number>) => Record<string, number>)) => {
-      if (tableSortColumnsEnabled && tableViewId && !myTasksColumnsControlled) {
+      if (tableViewId && !myTasksColumnsControlled) {
         const current = accountForView?.widths ?? savedTableColumns?.widths ?? {};
         const widths = typeof next === "function" ? next(current) : next;
         setAccountColumns({
@@ -159,7 +147,6 @@ export function useTableState(context: Context) {
       savedTableColumns?.widths,
       setAccountColumns,
       setAtomColumnWidths,
-      tableSortColumnsEnabled,
       tableViewId,
     ],
   );
@@ -212,7 +199,7 @@ export function useTableState(context: Context) {
   );
   const [excludedTaskIds, setExcludedTaskIds] = useState<Set<number>>(() => new Set());
   const [sortState, setSortState] = useState<SortState>(() =>
-    myTasksSort ? resolveMyTasksSortState(myTasksSort) : resolveSortState(_currentProject, tableSortColumnsEnabled),
+    myTasksSort ? resolveMyTasksSortState(myTasksSort) : resolveSortState(_currentProject, true),
   );
   const {
     setTableSortViewAndReturn,
@@ -224,7 +211,7 @@ export function useTableState(context: Context) {
   const lastSavedColumns = useRef("");
   const pendingColumnsWrite = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!tableSortColumnsEnabled || myTasksColumnsControlled || !tableViewId || !_currentProject) return;
+    if (myTasksColumnsControlled || !tableViewId || !_currentProject) return;
     if (!accountColumns || accountColumns.viewId !== tableViewId) return;
     const signature = JSON.stringify({ viewId: tableViewId, keys: accountColumns.keys, widths: accountColumns.widths });
     if (signature === lastSavedColumns.current) return;
@@ -243,13 +230,12 @@ export function useTableState(context: Context) {
     accountColumns,
     myTasksColumnsControlled,
     setTableColumnsViewAndReturn,
-    tableSortColumnsEnabled,
     tableViewId,
     _currentProject,
   ]);
   useEffect(() => () => {
-    if (tableSortColumnsEnabled) pendingColumnsWrite.current?.();
-  }, [tableSortColumnsEnabled]);
+    pendingColumnsWrite.current?.();
+  }, []);
   const didRestore = useRef(false);
   const timerToggling = useRef(false);
   const lastGAt = useRef<number | null>(null);
@@ -258,20 +244,6 @@ export function useTableState(context: Context) {
     _currentProject?.project_view?.user_project_views?.[0]?.appliedView?.id ??
     _currentProject?.project_view?.default_view?.id;
   useEffect(() => {
-    if (tableSortColumnsEnabled) return;
-    setSortState(
-      myTasksSort ? resolveMyTasksSortState(myTasksSort) : resolveSortState(_currentProject, false),
-    );
-  }, [
-    activeSortViewId,
-    myTasksSort?.direction,
-    myTasksSort?.field,
-    myTasksSortKey,
-    _currentProject?.showTimeTotals,
-    tableSortColumnsEnabled,
-  ]);
-  useEffect(() => {
-    if (!tableSortColumnsEnabled) return;
     if (sortAccount != null && sortAccount.viewId === activeSortViewId && sortAccount.sort) {
       setSortState(sortAccount.sort as SortState);
       return;
@@ -285,7 +257,6 @@ export function useTableState(context: Context) {
     myTasksSort?.field,
     myTasksSortKey,
     sortAccount,
-    tableSortColumnsEnabled,
     _currentProject,
   ]);
   useEffect(() => {
@@ -298,13 +269,13 @@ export function useTableState(context: Context) {
         const next = new Set(previous);
         if (next.has(key)) next.delete(key);
         else next.add(key);
-        if (_currentProject && tableGroupFoldEnabled) {
+        if (_currentProject) {
           void setTableCollapsedSectionsViewAndReturn(_currentProject, next);
         }
         return next;
       });
     },
-    [_currentProject, setTableCollapsedSectionsViewAndReturn, tableGroupFoldEnabled],
+    [_currentProject, setTableCollapsedSectionsViewAndReturn],
   );
   const sortedSections = useMemo(() => {
     const base = filteredSections ?? _sections ?? [];
@@ -327,8 +298,8 @@ export function useTableState(context: Context) {
   } else if (_currentProject) {
     sections = getFilteredEmptySections(sortedSections, _currentProject);
   }
-  if (_currentProject && (tableGroupModesEnabled || legacyTableGroupEnabled)) {
-    const grouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled, legacyTableGroupEnabled);
+  if (_currentProject) {
+    const grouping = getActiveTableGroupingFromProject(_currentProject);
     sections = buildTableSectionsForGrouping(sections, grouping) as typeof sections;
   }
 
@@ -381,10 +352,10 @@ export function useTableState(context: Context) {
   toggleCreateTaskGlobally, updateActiveItemAndItemInView, removeFromListWithStatus, updateTaskInCache, starTask,
   showCommands, setShowCommands, persistedActiveItem, myTasksBulk, showArchivedOnBoard,
   isApple, setTasksPlayList, myTasksColumnsControlled, storedVisibleColumns, normalizeVisibleColumns,
-  setStoredVisibleColumns, timeColumnSeededBoards, setTimeColumnSeededBoards, columnWidths, setColumnWidths,
+  setStoredVisibleColumns, columnWidths, setColumnWidths,
   timeTotals, timeNow, draggedColumn, setDraggedColumn, draggedTaskRef,
   dragOverSectionId, setDragOverSectionId, moveTaskToSection, dragOverColumn, setDragOverColumn,
-  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef, customFields,
+  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef,
   selectedIndex, setSelectedIndex, assignTask, setAssignTask, assignProject,
   expanded, setExpanded, collapsedSections, toggleCollapsedSection, setExcludedTaskIds, sortState, setSortState,
   setTableSortViewAndReturn, setTableGroupVisibilityViewAndReturn, setSortAccount, changeBoardLayout, didRestore, timerToggling, lastGAt,

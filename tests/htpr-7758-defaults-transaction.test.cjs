@@ -3,12 +3,10 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
 for (const scenario of [
-  { enabled: false, initializeWriterDefaults: true, priority: undefined, writes: 0, priorityIndex: undefined, estimateIndex: undefined },
-  { enabled: true, initializeWriterDefaults: true, priority: undefined, writes: 2, priorityIndex: 0, estimateIndex: 0 },
-  { enabled: false, initializeWriterDefaults: false, priority: { priority_index: 1, Priority_Value: "Urgent" }, writes: 1, priorityIndex: 1, estimateIndex: undefined },
-  { enabled: true, initializeWriterDefaults: false, priority: { priority_index: 1, Priority_Value: "Urgent" }, writes: 1, priorityIndex: 1, estimateIndex: undefined },
+  { initializeWriterDefaults: true, priority: undefined, writes: 2, priorityIndex: 0, estimateIndex: 0 },
+  { initializeWriterDefaults: false, priority: { priority_index: 1, Priority_Value: "Urgent" }, writes: 1, priorityIndex: 1, estimateIndex: undefined },
 ]) {
-  const { enabled, initializeWriterDefaults, priority } = scenario;
+  const { initializeWriterDefaults, priority } = scenario;
   test(`creation preserves supplied priority outside provisional writing: ${JSON.stringify(scenario)}`, async () => {
     const writes = [];
     let committed = false;
@@ -27,7 +25,7 @@ for (const scenario of [
     };
     const { POST } = load("src/lib/api/task-writes/create-global.ts", {
       "@/lib/prisma": { default: db },
-      "@/lib/flags": { isFeatureEnabled: async (key) => enabled && key === "htpr-7758-progressive-chat-create" },
+      "@/lib/flags": { isFeatureEnabled: async () => false },
       "@/lib/auth/agentScope": { recordAgentBoardScopeMiss() {} },
       "@/lib/auth/session": { verifySession: () => ({}) },
       "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: null }) },
@@ -59,6 +57,6 @@ for (const scenario of [
     assert.equal(result.newTask.priority?.priority_index, scenario.priorityIndex);
     assert.equal(result.newTask.estimate?.estimate_index, scenario.estimateIndex);
     assert.deepEqual(writes.map(([kind, data]) => [kind, data.taskId]),
-      scenario.writes === 2 ? [["priority", 1], ["estimate", 1]] : scenario.writes === 1 ? [["priority", 1]] : []);
+      scenario.writes === 2 ? [["priority", 1], ["estimate", 1]] : [["priority", 1]]);
   });
 }

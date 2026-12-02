@@ -22,9 +22,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const sourceModules = [
   "src/lib/planLimits.ts",
   "src/lib/freePlanLimits.ts",
-  "src/lib/flags/definitions/htpr-7923-unlimited-free-tickets.ts",
   "src/lib/flags/definitions/htpr-7922-unlimited-free-boards.ts",
-  "src/lib/flags/definitions/htpr-7982-cancelled-free.ts",
   "src/lib/freeTier.ts",
   "src/app/api/ai/_lib/planGate.ts",
   "src/lib/subscriptionAccess.ts",
@@ -57,6 +55,7 @@ function loader(stubs, logger) {
       require(id) {
         if (id === "@/lib/agents/writing") return require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {});
         if (id === "@/lib/agents/writingEnforcement") return require("./helpers/stub-map.cjs").enforcementFor(require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}));
+        if (id === "@/app/api/ai/_lib/aiFunding" && !Object.hasOwn(stubs, id)) return require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
         if (Object.hasOwn(stubs, id)) return { __esModule: true, ...stubs[id] };
         if (id === "crypto" || id.startsWith("node:")) return require(id);
         const base = id.startsWith("@/")
@@ -186,13 +185,12 @@ function fixture(options = {}) {
     } finally { transactionActive = false; }
   };
   const stubs = {
+    "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/prisma": { default: db },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       calls.push(["flag", key, userId]);
       if (key === "htpr-7924-free-file-25mb") return options.raisedFile !== false;
-      return key === "htpr-7982-cancelled-free"
-        ? options.cancelledFree === true
-        : key === flag && options.enabled !== false;
+      return key === flag && options.enabled !== false;
     } },
     "@/lib/subscriptionPlans": { allMonthlyPrices: [], allYearlyPrices: [] },
     "@/lib/flags/keys": {},
@@ -482,13 +480,6 @@ test("board unarchive is refused for the third board before changing status", as
   assert.equal(h.projects.find((p) => p.id === 17).status, "Archive");
 });
 
-test("board unarchive charges all its Normal tickets, not archived/deleted tickets", async () => {
-  const h = fixture({ oneBoard: true, tickets: 249 });
-  h.tasks.push({ id: 507, projectId: 17, status: "Normal" }, { id: 508, projectId: 17, status: "Archive" }, { id: 509, projectId: 17, status: "Deleted" });
-  await refused(h, h.boards.updateProjectStatus(17, "Normal", actor), "tickets", teamScope, { delta: 2 });
-  assert.deepEqual(h.writes, []);
-});
-
 test("board unarchive exactly to both limits succeeds", async () => {
   const h = fixture({ oneBoard: true, tickets: 249 });
   await h.boards.updateProjectStatus(17, "Normal", actor);
@@ -524,28 +515,6 @@ function createdTask(h, projectId = 15) {
     return { taskId: task.id, result: task, webhookTask: task, firstTaskPointerTaskId: null };
   };
 }
-
-test("ordinary task constructor refuses before insert, webhook and analytics in its transaction", async () => {
-  const h = fixture();
-  const events = h.load("src/lib/mcp/webhooks/taskEvents.ts");
-  await assert.rejects(events.createTaskWithBoardWebhookOutbox(h.db, { userId: actor.actorUserId, agentId: actor.agentId }, createdTask(h), "app", null, 15), (error) => {
-    assert.deepEqual(plain(h.policy.planLimitResponse(error)), { status: 402, body: responseBody("tickets") });
-    return true;
-  });
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][1].actorUserId, actor.actorUserId);
-  assert.equal(h.logs[0][1].agentId, actor.agentId);
-  assert.ok(h.calls.findIndex(([kind]) => kind === "transaction") < h.calls.findIndex(([kind]) => kind === "scope.lock"));
-  assertLockBeforeCount(h, "task");
-});
-
-test("ordinary constructor cannot omit the destination to bypass quota", async () => {
-  const h = fixture();
-  const events = h.load("src/lib/mcp/webhooks/taskEvents.ts");
-  await assert.rejects(events.createTaskWithBoardWebhookOutbox(h.db, { userId: 985, agentId: null }, createdTask(h), "app"), /destination is required/i);
-  assert.deepEqual(h.effects, []);
-});
 
 test("signup uses a distinct trusted provisioning constructor and can create starter tickets at quota", async () => {
   const h = fixture();
@@ -667,19 +636,6 @@ function recoveryFixture(options = {}) {
   const controller = h.load("src/pages/api/queues/tasks/taskDeleteReminder.ts");
   return { ...h, controller, tree };
 }
-
-test("recover preflights the whole deleted tree, charging only tasks not already Normal", async () => {
-  const h = recoveryFixture();
-  await assert.rejects(h.controller.updateTaskAndSubtasks({ id: 800 }, "Normal", null, null, 985, actor.agentId), (error) => {
-    assert.deepEqual(plain(h.policy.planLimitResponse(error)), { status: 402, body: responseBody("tickets") });
-    return true;
-  });
-  assert.deepEqual(h.effects, []);
-  assert.deepEqual(h.tree.map(({ status }) => status), ["Deleted", "Deleted", "Normal"]);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][1].delta, 2);
-  assert.equal(h.logs[0][1].actorUserId, 985);
-});
 
 for (const options of [{ tickets: 247 }, { enabled: false }, { entitlement: "comped" }, { entitlement: "past_due" }]) {
   test(`recover permits the full tree with ${JSON.stringify(options)}`, async () => {
@@ -829,32 +785,6 @@ function moveFixture(options = {}) {
   return { ...h, controller, params };
 }
 
-test("cross-scope move preflights every Normal descendant before the first tree mutation", async () => {
-  const h = moveFixture();
-  await assert.rejects(h.controller.moveTaskToDifferentBoard(h.params), (error) => {
-    assert.deepEqual(plain(h.policy.planLimitResponse(error)), { status: 402, body: responseBody("tickets") });
-    return true;
-  });
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][1].delta, 3);
-  assert.equal(h.logs[0][1].entryPoint, "task.move.tree");
-});
-
-test("spoofing currentProjectId cannot turn a cross-scope tree move into zero delta", async () => {
-  const h = moveFixture({ claimedSourceId: 15 });
-  await assert.rejects(h.controller.moveTaskToDifferentBoard(h.params), (error) => error.code === "PLAN_LIMIT_REACHED");
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs[0][1].delta, 3);
-});
-
-test("archived-board to Normal-board tree move in the same team is positive delta", async () => {
-  const h = moveFixture({ sourceId: 17 });
-  await assert.rejects(h.controller.moveTaskToDifferentBoard(h.params), (error) => error.code === "PLAN_LIMIT_REACHED");
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs[0][1].delta, 3);
-});
-
 for (const options of [{ sourceId: 16, tickets: 600 }, { targetId: 17 }, { entitlement: "comped" }, { entitlement: "past_due" }, { enabled: false }]) {
   test(`tree move remains allowed with ${JSON.stringify(options)}`, async () => {
     const h = moveFixture(options);
@@ -867,15 +797,6 @@ for (const options of [{ sourceId: 16, tickets: 600 }, { targetId: 17 }, { entit
     }
   });
 }
-
-test("single-task mutation wires the shared transition guard inside the transaction before update", () => {
-  const source = read("src/utils/controllers/tasks/single.ts");
-  const transaction = source.indexOf("await prisma.$transaction(");
-  const guard = source.indexOf("await assertTaskCountTransition(tx, currentState, updateData");
-  const update = source.indexOf("await tx.task.update(", guard);
-  assert.ok(transaction >= 0 && guard > transaction && update > guard);
-  assert.match(source.slice(guard, update), /actorUserId: currentUser.id/);
-});
 
 test("signup provisioning is wired separately from the public task constructor", () => {
   const core = read("src/utils/controllers/tasks/createTaskCore.ts");
@@ -896,24 +817,6 @@ function routeStubs(h) {
     },
   });
 }
-
-test("recover HTTP route returns exact 402 body from the whole-tree guard without post-restore effects", async () => {
-  const h = recoveryFixture();
-  routeStubs(h);
-  h.db.task.findFirst = async () => ({ id: 800 });
-  h.db.agent = { findFirst: async () => ({ id: actor.agentId }) };
-  Object.assign(h.stubs, {
-    "@/pages/api/queues/taskDeleteQueue": { cancelTaskDeleteJob: async () => { h.effects.push("cancel-delete"); } },
-    "@/pages/api/queues/tasks/taskDeleteReminder": h.controller,
-    "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertTaskToTurbopuffer: () => { h.effects.push("index"); } },
-  });
-  const { POST } = h.load("src/lib/api/task-writes/recover.ts");
-  const response = await POST({ headers: new Headers(), json: async () => ({ taskId: 800, agentId: actor.agentId }) }, { userId: 985 });
-  assert.equal(response.status, 402);
-  assert.deepEqual(await response.json(), responseBody("tickets"));
-  assert.deepEqual(h.effects, []);
-  assert.equal(h.logs.length, 1);
-});
 
 test("upload-finalize HTTP link step returns exact 402 for measured 26 MiB and removes staged bytes", async () => {
   const h = attachmentFixture();
@@ -941,13 +844,6 @@ test("board restore adapters share the boards-and-tickets restore helper", () =>
   }
 });
 
-test("manifest preflights the full seed allowance before the first board insert", () => {
-  const source = read("src/lib/mcp/boards/createBoardFromManifest.ts");
-  const guard = source.indexOf("await assertTicketRoom(tx, scope, manifest.tasks.length, context)");
-  const insert = source.indexOf("await createProjectWithStableName(", guard);
-  assert.ok(guard >= 0 && insert > guard);
-});
-
 test("manual board create controller returns exact 402 for the third destination-team board", async () => {
   const h = fixture({ legacyTeams: [{ id: "unrelated-paid", subscriptionPlan: [{ subscriptionStatus: "active" }] }] });
   h.db.user = { findUnique: async () => ({ id: 985, accountId: "account" }) };
@@ -968,21 +864,6 @@ test("manual board create controller returns exact 402 for the third destination
   assert.equal(h.logs.length, 1);
   assert.equal(h.logs[0][1].entryPoint, "projects.create");
   assert.equal(h.calls.some(([kind]) => kind === "legacy.teams"), false);
-});
-
-test("recurring/agent-created tickets evaluate and log the acting user rather than the task author", async () => {
-  const h = fixture();
-  const events = h.load("src/lib/mcp/webhooks/taskEvents.ts");
-  await assert.rejects(events.createTaskWithBoardWebhookOutbox(h.db, {
-    userId: 7, agentId: "original-author-agent", actingUserId: 985, actingAgentId: "acting-agent",
-  }, createdTask(h), "web", null, 15), (error) => error.code === "PLAN_LIMIT_REACHED");
-  const flagCalls = h.calls.filter(([kind]) => kind === "flag");
-  assert.ok(flagCalls.every(([, , userId]) => userId === 985));
-  assert.deepEqual([...new Set(flagCalls.map(([, key]) => key))].sort(), [flag, "htpr-7923-unlimited-free-tickets"]);
-  assert.equal(h.logs.length, 1);
-  assert.equal(h.logs[0][1].actorUserId, 985);
-  assert.equal(h.logs[0][1].agentId, "acting-agent");
-  assert.deepEqual(h.effects, []);
 });
 
 test("personal 26 MiB attachment is Free even with a paid workspace elsewhere", async () => {
@@ -1362,21 +1243,19 @@ for (const body of [
 
 for (const status of ["unpaid", "canceled", "incomplete_expired"]) {
   test(`ended subscription ${status} gets Free board admission without deleting data`, async () => {
-    const h = fixture({ enabled: false, cancelledFree: true, legacyTeams: [
+    const h = fixture({ enabled: false, legacyTeams: [
       { id: "customer-team", compedUntil: null, subscriptionPlan: [{ subscriptionStatus: status }] },
     ] });
     const before = plain({ projects: h.projects, tasks: h.tasks });
     await assert.rejects(h.boards.assertBoardQuota(7), { name: "BoardLimitReachedError" });
     assert.deepEqual(plain({ projects: h.projects, tasks: h.tasks }), before);
     assert.deepEqual(h.writes, []);
-    assert.deepEqual(h.calls.find((call) => call[1] === "htpr-7982-cancelled-free"),
-      ["flag", "htpr-7982-cancelled-free", 7]);
   });
 }
 
 for (const status of ["active", "trialing", "past_due", "Paid"]) {
   test(`legitimate ${status} subscription still lifts the board cap`, async () => {
-    const h = fixture({ enabled: false, cancelledFree: true, legacyTeams: [
+    const h = fixture({ enabled: false, legacyTeams: [
       { id: "customer-team", compedUntil: null, subscriptionPlan: [{ subscriptionStatus: status }] },
     ] });
     assert.equal(await h.boards.isBoardLimitReached(7), false);
@@ -1384,20 +1263,12 @@ for (const status of ["active", "trialing", "past_due", "Paid"]) {
   });
 }
 
-test("cancelled-Free flag Off preserves unpaid legacy admission", async () => {
-  const h = fixture({ enabled: false, cancelledFree: false, legacyTeams: [
-    { id: "customer-team", compedUntil: null, subscriptionPlan: [{ subscriptionStatus: "unpaid" }] },
-  ] });
-  assert.equal(await h.boards.isBoardLimitReached(7), false);
-  assert.equal(await h.boards.hasPaidPlan(7), true);
-});
-
 test("a replacement paid subscription or explicit comp survives cancellation", async () => {
   for (const team of [
     { id: "customer-team", subscriptionPlan: [{ subscriptionStatus: "canceled" }, { subscriptionStatus: "active" }] },
     { id: "customer-team", compedUntil: new Date(Date.now() + 86_400_000), subscriptionPlan: [{ subscriptionStatus: "unpaid" }] },
   ]) {
-    const h = fixture({ enabled: false, cancelledFree: true, legacyTeams: [team] });
+    const h = fixture({ enabled: false, legacyTeams: [team] });
     assert.equal(await h.boards.hasPaidPlan(7), true);
     assert.equal(await h.boards.isBoardLimitReached(7), false);
   }

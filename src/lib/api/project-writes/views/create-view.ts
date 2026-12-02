@@ -9,7 +9,7 @@ import { ISection } from "@/models/model";
 import { TCreate_view_body } from "@/models/Views/model";
 import getProjectView, { getUniqueSlug } from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
-import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
+import { sanitizeTableGrouping } from "@/lib/table-view/tableGroupByTag";
 import { tableViewSettingsForWrite, tableViewWriteData } from "./gate-table-view-settings";
 import {
   getBoardLayoutRequestUpdate,
@@ -113,9 +113,9 @@ const route = taskWriteRoute({
         );
       }
 
-      const tableSettings = await tableViewSettingsForWrite(userId, view_settings as Record<string, unknown>, null);
+      const tableSettings = tableViewSettingsForWrite(view_settings as Record<string, unknown>, null);
       const sanitizedTableGroupBy =
-        (await gatedTableGroupByForViewWrite(view_settings.table_group_by, userId)) ?? "column";
+        sanitizeTableGrouping(view_settings.table_group_by) ?? "column";
       const sanitizedBoardFilters = sanitizeBoardFilters(
         view_settings.board_filters
       );

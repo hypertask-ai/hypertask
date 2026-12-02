@@ -32,7 +32,7 @@ try {
     base: ready.url,
     origin: new URL(ready.url).origin,
     shotsRoot: shotsDir,
-    evidenceDir,
+    videoDir: plan.visible === true ? path.join(work, "video") : "",
     cookies: cookiesFromHeader(seeded.CORE_SMOKE_COOKIE, ready.url),
     ...smokeDriveIds(seeded),
   });

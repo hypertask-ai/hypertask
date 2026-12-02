@@ -1,14 +1,17 @@
 import { PlanLimitRefusal } from "@/lib/planLimitsClient";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
-import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG } from "@/lib/flags/keys";
+import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { HTPR_8028_MOBILE_WRITER_SAVE_FLAG } from "@/lib/flags/definitions/htpr-8028-mobile-writer-save";
-import { HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG } from "@/lib/flags/keys";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
-import { useRecoilValue, useSetRecoilState } from "@/lib/state";
-import { showCommandsAtom } from "@/store";
+import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
+import { showCommandsAtom ,
+  currentProjectAtom,
+  showCreateTaskModalAtom,
+  uploadingStateCreateTaskModalAtom,
+} from "@/store";
 import { CommandMode } from "@/models/enums";
 import { isComposePaletteShortcut } from "@/lib/constants/commandCenterShortcut";
 import React, {
@@ -32,12 +35,6 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import type { IForm } from "@/models/CreateTaskModalModels/model";
 import { TSendBackButtonParam } from "@/models/CreateTaskModalModels/model";
 import toast from "react-hot-toast";
-import {
-  currentProjectAtom,
-  showCreateTaskModalAtom,
-  uploadingStateCreateTaskModalAtom,
-} from "@/store";
-import { useRecoilState } from "@/lib/state";
 import { useAsyncRoutePush } from "@/hooks/General/useAsyncPush";
 import { AITaskWriterWithProvider as AITaskWriterContainer } from "../PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer";
 import DragHandle from "@tiptap/extension-drag-handle-react";
@@ -66,7 +63,6 @@ import type {
 import type { IAgent, IUser } from "@/models/model";
 import { extractTaskProperties, mergeMobileCreateTaskWriterResult } from "@/utils/aiWriterUtils";
 import InlineDraftAiFloat from "@/components/RTE/Components/InlineDraftAiFloat";
-import { HTPR_9002_CTRL_J_NEW_TASK_FLAG } from "@/lib/flags/definitions/htpr-9002-ctrl-j-new-task";
 import {
   isNewTaskCtrlJ,
   requestNewTaskWrite,
@@ -88,7 +84,6 @@ import {
   type TaskCreateTraceScope,
 } from "@/lib/analytics/productPerformance";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import {
   createTaskUploadCount,
   discardUnboundCreateTaskUploads,
@@ -204,8 +199,6 @@ const TiptapCreateTaskModal = () => {
   const mobileWriterSave = Boolean(isMbl && mobileWriterSaveFlag);
   const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
   const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
-  const newTaskCtrlJFlag = useFlag(HTPR_9002_CTRL_J_NEW_TASK_FLAG);
-  const guaranteeScreenshots = useFlag(HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const startAiStepTimer = useCallback(
     () => (aiStepTimingEnabled && typeof performance !== "undefined" ? performance.now() : null),
@@ -217,7 +210,7 @@ const TiptapCreateTaskModal = () => {
   );
   let composeShortcutCapture = true;
   if (ctrlJSidebarOnNewTask) composeShortcutCapture = false;
-  if (newTaskCtrlJFlag && !isMbl) composeShortcutCapture = false;
+  if (!isMbl) composeShortcutCapture = false;
   const newTaskWindow = !mobileWriterSave;
   const [inlineAiOpen, setInlineAiOpen] = useState(false);
   const setCommands = useSetRecoilState(showCommandsAtom);
@@ -311,7 +304,7 @@ const TiptapCreateTaskModal = () => {
     return () => window.removeEventListener("keydown", openNewTask, composeShortcutCapture);
   }, [newTaskWindow, composeShortcutCapture, isApple, pathname, projectForContext, setCommands, closeComposedTaskForm]);
   useEffect(() => {
-    if (!newTaskCtrlJFlag || !newTaskWindow || isMbl) return;
+    if (!newTaskWindow || isMbl) return;
     const toggleInlineWrite = (event: KeyboardEvent) => {
       if (!isNewTaskCtrlJ(event, isApple) || showCommands.show || showAssignModal) return;
       if (document.activeElement?.closest("#htc, .chatwindow, [data-ai-chat-panel]") || document.querySelector("#htc")) return;
@@ -322,7 +315,7 @@ const TiptapCreateTaskModal = () => {
     };
     window.addEventListener("keydown", toggleInlineWrite, true);
     return () => window.removeEventListener("keydown", toggleInlineWrite, true);
-  }, [newTaskCtrlJFlag, newTaskWindow, isMbl, isApple, showCommands.show, showAssignModal]);
+  }, [newTaskWindow, isMbl, isApple, showCommands.show, showAssignModal]);
   const { data: projectLabels } = useGetAllProjectLabels(
     projectId ?? undefined,
   );
@@ -362,11 +355,11 @@ const TiptapCreateTaskModal = () => {
   }, [formValues.currentProject?.id, formValues.status?.sectionId]);
   useEffect(() => {
     if (!editor) return;
-    descriptionPlaceholderRef.current = newTaskCtrlJFlag && newTaskWindow && !isMbl
+    descriptionPlaceholderRef.current = newTaskWindow && !isMbl
       ? `Add a description, or press ${isApple ? "Cmd" : "Ctrl"}+J to write it with AI`
       : null;
     editor.view.dispatch(editor.state.tr);
-  }, [editor, newTaskCtrlJFlag, newTaskWindow, isMbl, isApple]);
+  }, [editor, newTaskWindow, isMbl, isApple]);
   const writeChips = useNewTaskWriteChips(projectId, inlineAiOpen);
   const newTaskWriter = React.useMemo<NewTaskWriter>(
     () => ({
@@ -380,7 +373,6 @@ const TiptapCreateTaskModal = () => {
           instruction,
           chip,
           currentTitle: getCurrentTitle(),
-          guaranteeScreenshots,
         });
         if (latestProjectIdRef.current !== projectForContext.id) {
           throw new Error("The board changed while writing. Please write again.");
@@ -418,7 +410,6 @@ const TiptapCreateTaskModal = () => {
     [
       applyTaskWriterTitle,
       getCurrentTitle,
-      guaranteeScreenshots,
       handleChange,
       projectAssignees,
       projectForContext,
@@ -679,17 +670,15 @@ const TiptapCreateTaskModal = () => {
       releaseSubmission();
       return;
     }
-    if (guaranteeScreenshots) {
-      const hostedFiles = await hostedScreenshotFiles(attachmentsAtSave.map((attachment) => attachment.file));
-      if (saveEpochRef.current !== epochAtSave) {
-        releaseSubmission();
-        return;
-      }
-      descriptionAtSave = guaranteeCreationScreenshots(descriptionAtSave, {
-        instructions: `${titleAtSave} ${descriptionAtSave}`,
-        attachments: creationScreenshotAttachments(hostedFiles),
-      });
+    const hostedFiles = await hostedScreenshotFiles(attachmentsAtSave.map((attachment) => attachment.file));
+    if (saveEpochRef.current !== epochAtSave) {
+      releaseSubmission();
+      return;
     }
+    descriptionAtSave = guaranteeCreationScreenshots(descriptionAtSave, {
+      instructions: `${titleAtSave} ${descriptionAtSave}`,
+      attachments: creationScreenshotAttachments(hostedFiles),
+    });
     if (param === "Save") {
       setUploadInProgress(true);
       let traceScope: TaskCreateTraceScope | null = null;
@@ -812,7 +801,7 @@ const TiptapCreateTaskModal = () => {
   };
 
   const inlineWriteOr = (fallback: () => void) => () => {
-    if (newTaskCtrlJFlag && newTaskWindow && !isMbl) {
+    if (newTaskWindow && !isMbl) {
       setInlineAiOpen((open) => !open);
       return;
     }
@@ -1140,7 +1129,7 @@ const TiptapCreateTaskModal = () => {
                 id={divIds.popoverId}
                 backgroundContent={taskWriterDescription}
                 defaultMode="AiTaskWriter"
-                guaranteeScreenshots={guaranteeScreenshots}
+                guaranteeScreenshots
                 autoTrigger={taskWriterOpening.autoTrigger}
                 initialPrompt={taskWriterOpening.initialPrompt}
                 projectLabels={projectLabels}
@@ -1258,7 +1247,7 @@ const TiptapCreateTaskModal = () => {
             ) : (
               <div className="h-[21px]"></div>
             )}
-            {newTaskCtrlJFlag && newTaskWindow && !isMbl && inlineAiOpen && editor && (
+            {newTaskWindow && !isMbl && inlineAiOpen && editor && (
               <InlineDraftAiFloat
                 editor={editor}
                 onClose={() => setInlineAiOpen(false)}

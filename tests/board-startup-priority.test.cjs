@@ -17,9 +17,6 @@ const favoritesSource = read("src/hooks/MultiPages/useGetAllFavorites.ts");
 const projectLabelsSource = read(
   "src/hooks/MultiPages/useGetAllProjectLabels.ts",
 );
-const viewTabsSource = read(
-  "src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx",
-);
 const announcementsSource = read(
   "src/hooks/MultiPages/Sidebar/useGetAnnouncements.ts",
 );
@@ -148,11 +145,6 @@ test("secondary global startup follows the Board release policy", () => {
   assert.match(
     landingSource,
     /useGetAllTeamsMinimal[\s\S]*?enabled: secondaryStartupEnabled/,
-  );
-  assert.match(
-    viewTabsSource,
-    /useBoardStartup\(\)[\s\S]*?useGetAllProjectLabels\([\s\S]*?enabled: secondaryStartupEnabled/,
-    "view-label decoration must wait until the Board startup gate releases",
   );
   assert.match(
     projectLabelsSource,

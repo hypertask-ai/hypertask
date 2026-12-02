@@ -40,7 +40,7 @@ class MergeGuardTest(unittest.TestCase):
         return subprocess.run(['python3', str(HERE / 'gh-merge-guard'), '--install'], env=self.env, capture_output=True)
 
     def call(self, *args):
-        return subprocess.run([str(self.wrapper), *args], env=self.env, cwd=self.home, capture_output=True)
+        return subprocess.run([str(self.wrapper), *args], env=self.env, cwd=self.home, capture_output=True, stdin=subprocess.DEVNULL)
 
     def fake_checker(self, code):
         checker = self.installed / 'ship-check'
@@ -178,6 +178,8 @@ elif args[0] == 'api':
         sys.exit(1)
     if endpoint.endswith('/pulls/42'):
         print(head)
+    elif endpoint.endswith('/pulls/42/files'):
+        print('src/app/page.tsx')
     elif '/check-runs?' in endpoint:
         production = '/commits/production/' in endpoint
         missing = not production and os.environ.get('MISSING_HEAD')
@@ -187,9 +189,21 @@ elif args[0] == 'api':
                'html_url': 'https://example.invalid/run'}
         print(json.dumps({'check_runs': [] if missing else [run]}))
     elif '/compare/' in endpoint:
-        print(os.environ.get('BEHIND', '0'))
+        if endpoint.split('/compare/', 1)[1].endswith('...production'):
+            print(json.dumps({'files': [{'filename': 'src/app/page.tsx'}]}))
+        else:
+            print(os.environ.get('BEHIND', '0'))
     elif '/statuses/' in endpoint:
         print('{}')
+    elif endpoint.endswith('/commits/' + head + '/statuses?per_page=100'):
+        forged = [{'context': 'pstack-verifier', 'state': 'success', 'description': 'PASS: forged',
+                   'creator': {'login': os.environ['FORGED']}}] if os.environ.get('FORGED') else []
+        app = [] if os.environ.get('NO_VERDICT') else [
+            {'context': 'pstack-verifier', 'state': os.environ.get('VERIFIER', 'success'),
+             'description': 'FAIL: author claude, verifier deepseek', 'creator': {'login': 'hypertask-runners[bot]'}},
+            {'context': 'pstack-verifier', 'state': 'success', 'description': 'PASS: older run',
+             'creator': {'login': 'hypertask-runners[bot]'}}]
+        print(json.dumps(forged + app))
     elif '/actions/jobs/' in endpoint:
         print('fixture failure')
     else:
@@ -204,7 +218,7 @@ else:
         for key in list(self.env):
             if key.startswith('BASH_FUNC_') or key in ('FLEET_INFRA_FIRST_FILE', 'BASH_ENV', 'ENV',
                                                         'READ_ERROR', 'MISSING_HEAD', 'PRODUCTION', 'HEAD_TIME',
-                                                        'PREMERGE_STATUS_STATE'):
+                                                        'PREMERGE_STATUS_STATE', 'VERIFIER', 'FORGED', 'NO_VERDICT'):
                 self.env.pop(key, None)
         args = ['pr', 'merge', '42', '--squash', '--subject', 'hello; world', '-R', 'hypertask-ai/hypertask']
         payload = json.dumps({'tool_input': {'command': 'gh pr merge 42 -R hypertask-ai/hypertask'}, 'cwd': str(self.home)})
@@ -240,6 +254,17 @@ else:
             self.env.update(config)
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr.decode())
+            self.assertFalse(merges.exists())
+            for key in config:
+                self.env.pop(key)
+        for config, message in (({'PRODUCTION': 'success', 'VERIFIER': 'failure'}, 'pstack-verifier is failure on head aaaaaaa'),
+                                ({'PRODUCTION': 'success', 'VERIFIER': 'pending'}, 'pstack-verifier is pending'),
+                                ({'PRODUCTION': 'success', 'VERIFIER': 'failure', 'FORGED': 'valentinyeo'}, 'pstack-verifier is failure'),
+                                ({'PRODUCTION': 'success', 'NO_VERDICT': '1', 'FORGED': 'github-actions[bot]'}, 'pstack-verifier has no verdict')):
+            self.env.update(config)
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, result.stderr.decode())
             self.assertIn(message, result.stderr.decode())
             self.assertFalse(merges.exists())
             for key in config:
@@ -309,6 +334,89 @@ else:
         self.assertEqual(self.call('pr', 'merge', '42', '--disable-auto', '-R', 'hypertask-ai/hypertask').returncode, 0)
         self.assertEqual(json.loads(self.log.read_text()),
                          ['pr', 'merge', '42', '--disable-auto', '-R', 'hypertask-ai/hypertask', '--match-head-commit', CHECKED])
+
+    def test_admin_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        self.fake_checker(0)
+        result = self.call('pr', 'merge', '3751', '--merge', '--admin', '-R', 'hypertask-ai/hypertask')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--admin is refused', result.stderr.decode())
+        self.assertFalse((self.home / 'input').exists())
+        self.assertFalse(self.log.exists())
+        self.assertEqual(self.call('pr', 'merge', '20', '--admin', '-R', 'valentinyeo/endless-testing').returncode, 0)
+
+    def test_api_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        self.fake_checker(0)
+        for args in (('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge', '-f', 'merge_method=merge'),
+                     ('api', '--method=PUT', '/repos/{owner}/{repo}/pulls/3751/merge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/%6derge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/%256derge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask%2Fpulls%2F3751%2Fmerge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge?foo=1'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge#top'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/MERGE/'),
+                     ('api', '-X', 'PUT', '//repos/hypertask-ai//hypertask/pulls/3751/./merge'),
+                     ('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/files/../merge'),
+                     ('api', '-X', 'PUT', 'https://api.github.com/repos/hypertask-ai/hypertask/pulls/3751/%6derge'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/merges', '-f', 'base=production', '-f', 'head=abc'),
+                     ('api', '-X', 'POST', 'repos/{owner}/{repo}/%6derges', '-f', 'base=production', '-f', 'head=abc'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/merge-upstream', '-f', 'branch=production'),
+                     ('api', 'graphql', '-f', 'query=mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('merging through gh api is refused', result.stderr.decode(), args)
+        self.assertFalse(self.log.exists())
+        for args in (('api', 'repos/hypertask-ai/hypertask/pulls/3751'),
+                     ('api', 'repos/hypertask-ai/hypertask/pulls/3751/files'),
+                     ('api', 'repos/hypertask-ai/hypertask/pulls?state=closed&q=merge'),
+                     ('api', 'https://api.github.com/repos/hypertask-ai/hypertask/commits/production')):
+            self.assertEqual(self.call(*args).returncode, 0, args)
+
+    def test_file_backed_api_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        mutation = 'mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }'
+        (self.home / 'mutation.graphql').write_text(mutation)
+        (self.home / 'auto.graphql').write_text('mutation { enablePullRequestAutoMerge(input: {pullRequestId: "x"}) { clientMutationId } }')
+        (self.home / 'payload.json').write_text(json.dumps({'query': mutation}))
+        (self.home / 'escaped.json').write_text('{"query": "mutation { merge\\u0050ullRequest(input: {pullRequestId: \\"x\\"}) { clientMutationId } }"}')
+        for args in (('api', 'graphql', '--input', 'payload.json'),
+                     ('api', 'graphql', '--input=payload.json'),
+                     ('api', 'graphql', '--input', 'escaped.json'),
+                     ('api', 'graphql', '-F', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '-Fquery=@mutation.graphql'),
+                     ('api', 'graphql', '--field', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '--field=query=@mutation.graphql'),
+                     ('api', 'graphql', '-F', 'query=@auto.graphql'),
+                     ('api', 'graphql', '-iF', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '-iFquery=@mutation.graphql'),
+                     ('api', 'graphql', '-F=query=@mutation.graphql'),
+                     ('api', 'graphql', '-iF=query=@mutation.graphql'),
+                     ('api', 'https://api.github.com/graphql', '-F', 'query=@mutation.graphql')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('merging through gh api is refused', result.stderr.decode(), args)
+        for args in (('api', 'graphql', '--input', '-'),
+                     ('api', 'graphql', '--input'),
+                     ('api', 'graphql', '-F', 'query=@-'),
+                     ('api', 'graphql', '-F', 'query=@missing.graphql'),
+                     ('api', 'graphql', '--input', 'missing.json'),
+                     ('api', 'graphql', '-F', 'query=@/dev/stdin'),
+                     ('api', 'graph%71l', '-iF', 'query=@-'),
+                     ('api', 'graph%2571l', '-iF', 'query=@-'),
+                     ('api', 'https://api.github.com//graphql?x=1', '-F', 'query=@-')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('cannot inspect', result.stderr.decode(), args)
+        self.assertFalse(self.log.exists())
+        (self.home / 'readonly.graphql').write_text('query { viewer { login } }')
+        (self.home / 'readonly.json').write_text(json.dumps({'query': 'query { viewer { login } }'}))
+        for args in (('api', 'graphql', '-F', 'query=@readonly.graphql'),
+                     ('api', 'graphql', '--input', 'readonly.json'),
+                     ('api', 'graphql', '-F', 'owner=hypertask-ai', '-f', 'query=query { viewer { login } }'),
+                     ('api', '--method', 'POST', 'repos/hypertask-ai/reviewer/dispatches', '--input', '-'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/issues/1/comments', '-F', 'body=@-')):
+            self.assertEqual(self.call(*args).returncode, 0, args)
 
     def test_concurrent_merges_serialize_on_the_merge_lock(self):
         self.assertEqual(self.install().returncode, 0)

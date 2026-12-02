@@ -1,7 +1,7 @@
 import { type TAiModelOption, defaultAiModelOption, getAiModelOptionById, resolveAiModelOption } from "@/lib/aiModelOptions";
 import { type UserFacingModelFeature, resolveUserFacingModelOption } from "@/lib/systemModelLadder";
 import { filterModelOptionForTeam } from "@/app/api/ai/_lib/providerGate";
-import { type AiModelCredential, type AiGatewayTags, type AiProviderOptions, aiUsageProviderForCredential, isVercelAiGatewayKey, resolveAiModel, providerOptionsForAiModel, isCustomEndpointConfig } from "@/app/api/ai/_lib/modelProvider";
+import { type AiModelCredential, type AiGatewayTags, type AiProviderOptions, aiUsageProviderForCredential, isPlatformAnthropicCredential, isVercelAiGatewayKey, resolveAiModel, providerOptionsForAiModel, isCustomEndpointConfig } from "@/app/api/ai/_lib/modelProvider";
 import { type LanguageModel } from "ai";
 import { CLAUDE_TEMPERATURE_UNSUPPORTED_PREFIXES } from "@/lib/ai/chatStream/prompt";
 import { ProviderId } from "@/lib/ai/chatStream/types";
@@ -39,7 +39,6 @@ export function defaultModelSelection(
   customEndpointConfigured = true,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ) {
   const option = resolveUserFacingModelOption(
     feature,
@@ -48,7 +47,7 @@ export function defaultModelSelection(
     { customEndpointConfigured, defaultModelOption, haiku55Enabled },
   );
   if (!option) throw new Error("This AI feature is turned off for your team");
-  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled), settings, haiku55Enabled));
+  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
 }
 
 export function normalizeProviderId(provider: string | null | undefined): ProviderId {
@@ -74,7 +73,6 @@ export function resolveModelSelection(
   personalModelOptionId: string | null,
   defaultModelOption: TAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ): ModelSelection {
   const provider = normalizeProviderId(providerInput);
   const requestedModel = modelInput?.trim();
@@ -87,7 +85,7 @@ export function resolveModelSelection(
     haiku55Enabled
       ? getAiModelOptionById(modelOptionId, true) ?? getAiModelOptionById(requestedModel, true)
       : getAiModelOptionById(modelOptionId) ?? getAiModelOptionById(requestedModel);
-  if (modelOption) return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled));
+  if (modelOption) return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
 
   return defaultModelSelection(
     settings,
@@ -96,7 +94,6 @@ export function resolveModelSelection(
     true,
     defaultModelOption,
     haiku55Enabled,
-    deepseekFlashFastEnabled,
   );
 }
 
@@ -126,11 +123,11 @@ export function selectModel(
         requestedModel && CLAUDE_MODELS.has(requestedModel)
           ? requestedModel
           : DEFAULT_CLAUDE_MODEL;
-      const directModel = typeof byokCredential === "string" &&
-        !isVercelAiGatewayKey(byokCredential)
+      const directModel = (typeof isPlatformAnthropicCredential === "function" && isPlatformAnthropicCredential(byokCredential)) ||
+        (typeof byokCredential === "string" && !isVercelAiGatewayKey(byokCredential))
         ? modelOption?.directModel ?? model
         : model;
-      const aiModel = resolveAiModel(provider, directModel, byokCredential);
+      const aiModel = resolveAiModel(provider, directModel, byokCredential, modelOption);
       return {
         model: aiModel,
         resolvedModelId: model,

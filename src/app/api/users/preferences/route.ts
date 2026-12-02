@@ -22,7 +22,6 @@ import {
   type TAiModelPreferences,
   type TAiModelPreferencesBySurface,
 } from "@/lib/aiModelPreferences";
-import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import {
   aiImageModelDefinitions,
   AUTO_MODEL_OPTION_ID,
@@ -37,7 +36,7 @@ import {
 import { HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG } from "@/lib/flags/definitions/htpr-7649-sidebar-view-saved";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
-import { HTPR_8971_CARD_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-8971-card-settings";
+import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isAllTasksDateRange } from "@/lib/configs/allTasks.config";
 import type { ISnippet } from "@/lib/snippets";
 import type { Prisma } from "@prisma/client";
@@ -114,6 +113,7 @@ export async function GET(request: NextRequest) {
           aiChatOpenNewTickets: null,
           aiChatOpenTickets: null,
           aiChatOpenBoards: null,
+          leftSidebarHidden: false,
         },
       },
       { status: 500 },
@@ -182,6 +182,7 @@ export async function POST(request: NextRequest) {
       aiChatOpenTickets?: boolean;
       aiChatOpenBoards?: boolean;
       cardParts?: Prisma.InputJsonValue;
+      leftSidebarHidden?: boolean;
     } = {};
 
     for (const key of AI_CHAT_AUTO_OPEN_KEYS) {
@@ -262,6 +263,17 @@ export async function POST(request: NextRequest) {
         data.inboxSplitsOverflowHidden = body.inboxSplitsOverflowHidden;
       }
     }
+    if (Object.hasOwn(body, "leftSidebarHidden")) {
+      if (typeof body.leftSidebarHidden !== "boolean") {
+        return NextResponse.json(
+          { success: false, error: "Invalid left sidebar preference" },
+          { status: 400 },
+        );
+      }
+      if (await isFeatureEnabled(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG, user.id)) {
+        data.leftSidebarHidden = body.leftSidebarHidden;
+      }
+    }
     if (body.inboxAdvanceOnSend !== undefined) {
       data.inboxAdvanceOnSend = body.inboxAdvanceOnSend as boolean;
     }
@@ -297,7 +309,7 @@ export async function POST(request: NextRequest) {
       }
       data.allTasksDateRange = body.allTasksDateRange;
     }
-    if (body.cardParts !== undefined && (await isFeatureEnabled(HTPR_8971_CARD_SETTINGS_FLAG, user.id))) {
+    if (body.cardParts !== undefined) {
       const parts = body.cardParts;
       const valid =
         !!parts &&
@@ -342,18 +354,13 @@ export async function POST(request: NextRequest) {
       }
 
       const preferenceUpdates = Object.entries(body.aiModelPreferences);
-      let taskWriterAuto = false;
-      if (await isFeatureEnabled(HTPR_8995_PICKER_AUTO_FLAG, user.id)) {
-        taskWriterAuto = true;
-      }
       const invalidPreference = preferenceUpdates.find(([surface, optionId]) => {
         if (!isAiModelPreferenceSurface(surface) || typeof optionId !== "string") return true;
         if (surface === "imageGeneration") {
           return !aiImageModelDefinitions.some((model) => model.key === optionId);
         }
         if (getAiModelOptionById(optionId)) return false;
-        if (surface === "aiChat" && optionId === AUTO_MODEL_OPTION_ID) return false;
-        if (surface === "taskWriter" && optionId === AUTO_MODEL_OPTION_ID && taskWriterAuto) return false;
+        if (optionId === AUTO_MODEL_OPTION_ID) return false;
         return true;
       });
 
@@ -571,6 +578,7 @@ export async function POST(request: NextRequest) {
       aiChatOpenTickets: true,
       aiChatOpenBoards: true,
       cardParts: true,
+      leftSidebarHidden: true,
     } as const;
     const updateWithCalendarOperation = async () => {
       for (

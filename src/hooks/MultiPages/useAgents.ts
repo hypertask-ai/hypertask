@@ -2,11 +2,9 @@ import { currentProjectAtom, currentUserAtom } from "@/store";
 import type { IAgent } from "@/models/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRecoilValue } from "@/lib/state";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG } from "@/lib/flags/keys";
 
-export const agentsQueryKey = (userId: number, teamId: string, agentRolesEnabled: boolean) =>
-  ["agents", userId, teamId, agentRolesEnabled] as const;
+export const agentsQueryKey = (userId: number, teamId: string) =>
+  ["agents", userId, teamId] as const;
 
 export const boardAgentsQueryKey = (projectId: number) =>
   ["boardAgents", projectId] as const;
@@ -85,7 +83,6 @@ export function useAgents(
     teamId?: string | null;
   } = {},
 ) {
-  const agentRolesEnabled = useFlag(HTPR_7509_AGENT_ROLE_SCREEN_FLAG);
   const currentUser = useRecoilValue(currentUserAtom);
   const currentProject = useRecoilValue(currentProjectAtom);
   const userId = currentUser?.id;
@@ -98,7 +95,7 @@ export function useAgents(
   const listQuery = useQuery({
     queryKey:
       typeof userId === "number" && teamId
-        ? agentsQueryKey(userId, teamId, agentRolesEnabled)
+        ? agentsQueryKey(userId, teamId)
         : ["agents", "none"],
     queryFn: () => fetchAgents(teamId!),
     enabled: typeof userId === "number" && Boolean(teamId),
@@ -177,7 +174,6 @@ export function useAgents(
 
   const changeAgentRole = useMutation({
     mutationFn: async ({ id, role }: { id: string; role: NonNullable<IAgent["role"]> }) => {
-      if (!agentRolesEnabled) throw new Error("Agent role changes are not available");
       if (!teamId) throw new Error("Select a team before changing an agent role");
       const res = await fetch(`/api/agents/${id}`, {
         method: "PATCH",
@@ -197,7 +193,7 @@ export function useAgents(
     onSuccess: (updatedAgent) => {
       if (typeof userId === "number") {
         queryClient.setQueryData<IAgent[]>(
-          agentsQueryKey(userId, updatedAgent.teamId, agentRolesEnabled),
+          agentsQueryKey(userId, updatedAgent.teamId),
           (agents) => agents?.map((agent) =>
             agent.id === updatedAgent.id ? { ...agent, role: updatedAgent.role } : agent,
           ),
@@ -234,7 +230,7 @@ export function useAgents(
     onSuccess: (updatedAgent) => {
       if (typeof userId === "number" && teamId) {
         queryClient.setQueryData<IAgent[]>(
-          agentsQueryKey(userId, teamId, agentRolesEnabled),
+          agentsQueryKey(userId, teamId),
           (agents) => mergeAgentRevocation(agents, updatedAgent),
         );
       }

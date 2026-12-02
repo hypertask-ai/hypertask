@@ -1,18 +1,14 @@
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import "server-only";
 import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { HTPR_7799_PROJECT_ENTRY_FLAG } from "@/lib/flags/keys";
-import { HTPR_7406_DESKTOP_SERVER_BOARD_FLAG } from "@/lib/flags/keys";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG } from "@/lib/flags/keys";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7406_DESKTOP_SERVER_BOARD_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 import { featureFlagsForUser } from "@/lib/flags";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
-import getFirst from "@/utils/controllers/projects/getFirst";
+import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import notificationGetCount from "@/utils/controllers/notifications/getCountWithBoardAccessRequests";
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from "./boardDisplay";
 import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
@@ -33,16 +29,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   if (performance.now() > deadline) return null;
   if (!display.isMobile && (display.board.chatPinned || (display.board.openChat && !display.board.chatSuppressed)) &&
       flags[HTPR_7406_DESKTOP_SERVER_BOARD_FLAG] !== true) return null;
-  const cookieStore = await cookies();
-  let projectId = Number(url.searchParams.get("id"));
-  if (flags[HTPR_7799_PROJECT_ENTRY_FLAG] && (!Number.isSafeInteger(projectId) || projectId <= 0)) return null;
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-    projectId = Number(cookieStore.get("previousBoard")?.value.split("|&|")[0].replace("project-", ""));
-  }
-  if (!Number.isSafeInteger(projectId) || projectId <= 0) {
-    const first = await getFirst(user.id);
-    projectId = Number((first.json as { id?: number })?.id);
-  }
+  const projectId = Number(url.searchParams.get("id"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || performance.now() > deadline) return null;
   const [response, counts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id), notificationGetCount(user.id, principal),
@@ -51,10 +38,10 @@ export async function readBoardDocument(route: string, displayCookie: string | u
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;
   const payload = projectBoardDocumentPayload(response.json as unknown as BoardTasksPayload);
   if (payload.project?.id !== projectId) return null;
+  void recordHumanBoardActivity(projectId, principal);
   const viewSlug = url.searchParams.get("view");
   const runtimeContext = {
     agentCreatorFilterEnabled: flags[HTPR_7865_AGENT_CREATOR_FILTER_FLAG] === true,
-    tagHideFilterEnabled: flags[HTPR_8171_HIDE_TAGS_FLAG] === true,
     legacyAgentAssigneeMatch: flags[HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG] === false,
     legacyMissingPersonalViewFilters: flags[HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG] === false,
   };

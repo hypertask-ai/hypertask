@@ -9,11 +9,9 @@ const reasoning = load(path.join(root, "src/app/api/ai/_lib/reasoningEffort.ts")
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
 const preference = load(path.join(root, "src/lib/aiThinkingPreference.ts"));
 
-function loadProvider({ flag7854 }) {
+function loadProvider() {
   const stubs = {
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("Unexpected network request"); } },
-    "@/lib/flags": { isFeatureEnabled: async (key) => flag7854 && key === "htpr-7854-ai-thinking-opt-in" },
-    "@/lib/flags/definitions/htpr-7854-ai-thinking-opt-in": reasoning,
     "@vercel/functions": { waitUntil: () => undefined },
     "./aiUsage": { logAiUsage: async () => undefined },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({ promptId: "fixture", promptVersion: "1" }) },
@@ -114,10 +112,10 @@ test("providers without a knob receive nothing", () => {
   }
 });
 
-test("the saved choice applies even when the 7854 flag is off", async () => {
-  const api = loadProvider({ flag7854: false });
+test("the saved choice applies even without a signed-in user", async () => {
+  const api = loadProvider();
   const on = await sent(api, {
-    context: { userId: 7, provider: "openai", reasoningFeature: "chat", reasoningEffort: "medium", userReasoning: true },
+    context: { provider: "openai", reasoningFeature: "chat", reasoningEffort: "medium", userReasoning: true },
     modelId: "gpt-6-luna",
   });
   assert.equal(on.providerOptions.openai.reasoningEffort, "medium");
@@ -129,17 +127,8 @@ test("the saved choice applies even when the 7854 flag is off", async () => {
   assert.equal(off.providerOptions.openai.reasoningEffort, "none");
 });
 
-test("without the saved choice nothing changes from HTPR-7854", async () => {
-  const flagOff = loadProvider({ flag7854: false });
-  const untouched = { providerOptions: { openai: { reasoningEffort: "high" } } };
-  const result = await sent(flagOff, {
-    context: { userId: 7, provider: "openai", reasoningFeature: "chat" },
-    modelId: "gpt-6-luna",
-    params: untouched,
-  });
-  assert.deepEqual(result.providerOptions, untouched.providerOptions);
-  const flagOn = loadProvider({ flag7854: true });
-  const chat = await sent(flagOn, {
+test("without the saved choice chat sends the mapped low effort", async () => {
+  const chat = await sent(loadProvider(), {
     context: { userId: 7, provider: "openai", reasoningFeature: "chat" },
     modelId: "gpt-6-luna",
   });

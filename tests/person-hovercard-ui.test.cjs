@@ -9,7 +9,7 @@ const read = (file) =>
 test("person hovercard is interactive, keyboard reachable, and viewport safe", () => {
   const source = read("src/components/Common/PersonHovercard.tsx");
 
-  assert.match(source, /safePolygon/);
+  assert.doesNotMatch(source, /useHover|safePolygon/);
   assert.match(source, /useFocus/);
   assert.match(source, /useDismiss/);
   assert.match(source, /onFloatingFocusEnter/);

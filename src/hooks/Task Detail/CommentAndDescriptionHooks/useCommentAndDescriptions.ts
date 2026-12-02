@@ -1,6 +1,4 @@
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7315_UNREAD_TICKET_OPENS_TOP_FLAG } from "@/lib/flags/keys";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { IAttachment, IComment } from "@/models/model";
 import {
@@ -155,7 +153,6 @@ const useDescriptionAndCommentsStates = () => {
     toggleEmojiPickerDescription,
     emojiClickHandlerDescriptionr,
   } = useDescriptionReactions();
-  const unreadTicketOpensTop = useFlag(HTPR_7315_UNREAD_TICKET_OPENS_TOP_FLAG);
   const commentsStackedRef = useRef<boolean | undefined>(undefined);
   commentsStackedRef.current = foldCommentsFromFirstPaint ? stackData : undefined;
   const _parsedTask = useMemo(() => JSON.parse(parsed_task), [parsed_task]);
@@ -180,10 +177,6 @@ const useDescriptionAndCommentsStates = () => {
     key: null,
     request: null,
   });
-  const [allStacked, setAllStacked] = useState<boolean>(true);
-  const collapseAgentLaneFlag = useFlag("htpr-8262-agent-lane-collapse");
-  let collapseAgentLane = false;
-  if (collapseAgentLaneFlag) collapseAgentLane = true;
   const [allCommentsSignal] = useRecoilState(toggleAllCommentsSignalAtom);
   const allCommentsSignalRef = useRef(allCommentsSignal);
   const [showCommentOptions, setShowCommentOptions] = useState<IShow>();
@@ -238,26 +231,19 @@ const useDescriptionAndCommentsStates = () => {
     preserveEditorContent,
   });
 
-  let readCacheQueryClient: typeof queryClient | undefined;
-  if (unreadTicketOpensTop) {
-    readCacheQueryClient = queryClient;
-  }
-
   const markTaskReadOnLeave = useCallback(
     (useBeacon = false) => {
       if (isShareView || !currentUser?.id || !currentTask?.id) return;
 
-      if (readCacheQueryClient) {
-        const lastReadAt = new Date().toISOString();
-        readCacheQueryClient.setQueryData(
-          [globalConstants.CommentsTQPrefixKey, currentTask.id],
-          (payload: any) => payload === undefined ? undefined : {
-            ...(Array.isArray(payload) ? {} : payload),
-            ...normalizeCommentsQueryPayload(payload),
-            lastReadAt,
-          }
-        );
-      }
+      const lastReadAt = new Date().toISOString();
+      queryClient.setQueryData(
+        [globalConstants.CommentsTQPrefixKey, currentTask.id],
+        (payload: any) => payload === undefined ? undefined : {
+          ...(Array.isArray(payload) ? {} : payload),
+          ...normalizeCommentsQueryPayload(payload),
+          lastReadAt,
+        }
+      );
 
       const body = JSON.stringify({ taskId: currentTask.id });
       if (
@@ -281,7 +267,7 @@ const useDescriptionAndCommentsStates = () => {
         console.log("🤔 ~ markTaskReadOnLeave ~ error:", error);
       });
     },
-    [currentTask?.id, currentUser?.id, isShareView, readCacheQueryClient]
+    [currentTask?.id, currentUser?.id, isShareView, queryClient]
   );
 
   useEffect(() => {
@@ -467,21 +453,18 @@ const useDescriptionAndCommentsStates = () => {
     if (commentsListFromQuery) {
       setComments(commentsListFromQuery);
       setAgentRunActivities(agentRunActivitiesFromQuery);
-      if (!collapseAgentLane) {
-        setStacked((prev) => ensureAtLeastOneCommentIsOpen(commentsListFromQuery, prev));
-      }
     }
     void updateSeen();
-  }, [agentRunActivitiesFromQuery, commentsListFromQuery, collapseAgentLane, isShareView, setAgentRunActivities, updateSeen]);
+  }, [agentRunActivitiesFromQuery, commentsListFromQuery, isShareView, setAgentRunActivities, updateSeen]);
 
   useLayoutEffect(() => {
-    if (!collapseAgentLane || isShareView || !commentsListFromQuery) return;
+    if (isShareView || !commentsListFromQuery) return;
     setStacked((prev) =>
       agentLaneFold.taskId === currentTask?.id && agentLaneFold.collapsed
         ? { ...Object.fromEntries(commentsListFromQuery.map((_, index) => [index, true])), ...prev }
         : ensureAtLeastOneCommentIsOpen(commentsListFromQuery, prev)
     );
-  }, [commentsListFromQuery, collapseAgentLane, agentLaneFold, currentTask?.id, isShareView, setStacked]);
+  }, [commentsListFromQuery, agentLaneFold, currentTask?.id, isShareView, setStacked]);
 
   useLayoutEffect(() => {
     updateStackFromSidebar();
@@ -628,19 +611,13 @@ const useDescriptionAndCommentsStates = () => {
   };
 
   const toggleAllComments = () => {
-    const collapsed = collapseAgentLane
-      ? !(agentLaneFold.taskId === currentTask?.id && agentLaneFold.collapsed)
-      : !allStacked;
+    const collapsed = !(agentLaneFold.taskId === currentTask?.id && agentLaneFold.collapsed);
     const initialMap: Record<number, boolean> = {};
     comments.forEach((_, index) => {
       initialMap[index] = collapsed;
     });
-    setStacked(collapseAgentLane ? initialMap : ensureAtLeastOneCommentIsOpen(comments, initialMap));
-    if (collapseAgentLane) {
-      setAgentLaneFold((prev) => ({ taskId: currentTask?.id, collapsed, version: prev.version + 1 }));
-    } else {
-      setAllStacked((prev) => !prev);
-    }
+    setStacked(initialMap);
+    setAgentLaneFold((prev) => ({ taskId: currentTask?.id, collapsed, version: prev.version + 1 }));
   };
 
   useEffect(() => {

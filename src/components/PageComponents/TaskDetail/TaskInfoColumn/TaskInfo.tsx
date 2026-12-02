@@ -2,8 +2,6 @@ import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7868_EMPTY_FIELD_LABELS_FLAG } from "@/lib/flags/definitions/htpr-7868-empty-field-labels";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
-import { HTPR_8991_RIGHT_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-8991-right-column";
-import { HTPR_8992_STICKY_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8992-sticky-title";
 import { HTPR_8997_ID_ROW_FLAG } from "@/lib/flags/definitions/htpr-8997-id-row";
 import {
   ADD_FIELD_EVENT,
@@ -187,9 +185,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     ? EstimateConstants.find((x) => x.estimate_index === estimate_?.estimate_index)
         ?.estimate_full_value
     : undefined;
-  const rightColumnFlag = useFlag(HTPR_8991_RIGHT_COLUMN_FLAG);
   const idRowFlag = useFlag(HTPR_8997_ID_ROW_FLAG);
-  const stickyTitleFlag = useFlag(HTPR_8992_STICKY_TITLE_FLAG);
   const [revealedCustomField, setRevealedCustomField] = useState<{
     taskId: number;
     fieldId: string;
@@ -239,36 +235,30 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       scope: "add-field",
       payload: { taskId: currentTask.id, options: emptyFieldOptions },
     });
-  useEffect(
-    rightColumnFlag
-      ? () => {
-          const openers: Partial<Record<string, () => void>> = {
-            dueDate: () => toggleDueDate(),
-            cycle: () => setShowCyclePicker(true),
-            priority: () => togglePriorityModal(),
-            size: () => toggleEstimateModal(),
-            tags: () => toggleLabelModal(),
-          };
-          const onAddField = (event: Event) => {
-            const { taskId, key } = (event as CustomEvent<AddFieldEventDetail>).detail;
-            if (taskId !== currentTask.id) return;
-            const fieldId = customFieldIdFromOptionKey(key);
-            if (fieldId !== null) setRevealedCustomField({ taskId, fieldId });
-            else openers[key]?.();
-          };
-          window.addEventListener(ADD_FIELD_EVENT, onAddField);
-          return () => window.removeEventListener(ADD_FIELD_EVENT, onAddField);
-        }
-      : () => {},
-    [
-      rightColumnFlag,
-      currentTask.id,
-      toggleDueDate,
-      togglePriorityModal,
-      toggleEstimateModal,
-      toggleLabelModal,
-    ]
-  );
+  useEffect(() => {
+    const openers: Partial<Record<string, () => void>> = {
+      dueDate: () => toggleDueDate(),
+      cycle: () => setShowCyclePicker(true),
+      priority: () => togglePriorityModal(),
+      size: () => toggleEstimateModal(),
+      tags: () => toggleLabelModal(),
+    };
+    const onAddField = (event: Event) => {
+      const { taskId, key } = (event as CustomEvent<AddFieldEventDetail>).detail;
+      if (taskId !== currentTask.id) return;
+      const fieldId = customFieldIdFromOptionKey(key);
+      if (fieldId !== null) setRevealedCustomField({ taskId, fieldId });
+      else openers[key]?.();
+    };
+    window.addEventListener(ADD_FIELD_EVENT, onAddField);
+    return () => window.removeEventListener(ADD_FIELD_EVENT, onAddField);
+  }, [
+    currentTask.id,
+    toggleDueDate,
+    togglePriorityModal,
+    toggleEstimateModal,
+    toggleLabelModal,
+  ]);
   const waitingOnUser = useMemo(() => {
     const users: IUser[] = [
       ...(membersAndOwner?.owner ? [membersAndOwner.owner] : []),
@@ -484,18 +474,17 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         _mbl
           ? { top: dynamicTopValue }
           : {
-              ...(stickyTitleFlag
-                ? { top: dynamicTopValue + 16, maxHeight: `calc(100dvh - ${dynamicTopValue}px - 32px)` }
-                : { top: dynamicTopValue, maxHeight: `calc(100dvh - ${dynamicTopValue}px - 16px)` }),
+              top: dynamicTopValue + 16,
+              maxHeight: `calc(100dvh - ${dynamicTopValue}px - 32px)`,
               overflowY: "auto",
               scrollbarGutter: cachedLayout ? "stable" : undefined,
               overscrollBehavior: "contain",
             }
       }
     >
-      {rightColumnFlag && idRowFlag && idRow}
-      {rightColumnFlag && statusRow}
-      {rightColumnFlag && projectRow}
+      {idRowFlag && idRow}
+      {statusRow}
+      {projectRow}
 
       <AssigneesContainer
         showAssigneeModal={showAssignModal}
@@ -547,13 +536,9 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         </TaskInfoRow>
       )}
 
-      {!rightColumnFlag && idRow}
-
-      {!rightColumnFlag && statusRow}
-
       {!cachedLayout && <PullRequestRows pullRequests={pullRequests} />}
       {(currentTask.project?.cyclesEnabled || currentTask.cycle) &&
-        (!rightColumnFlag || filled.cycle || showCyclePicker) && (
+        (filled.cycle || showCyclePicker) && (
         <TaskInfoRow>
           <LocalRightSideInfo
             onClick={() => setShowCyclePicker(true)}
@@ -580,7 +565,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         </TaskInfoRow>
       )}
 
-      {(!rightColumnFlag || filled.dueDate) && (
+      {filled.dueDate && (
       <TaskInfoRow>
         <LocalRightSideInfo
           onClick={toggleDueDate}
@@ -691,9 +676,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         />
       )}
 
-      {!rightColumnFlag && projectRow}
-
-      {(!rightColumnFlag || filled.priority) && (
+      {filled.priority && (
       <TaskInfoRow>
         <LocalRightSideInfo
           onClick={togglePriorityModal}
@@ -731,7 +714,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       </TaskInfoRow>
       )}
 
-      {(!rightColumnFlag || filled.size) && (
+      {filled.size && (
       <TaskInfoRow>
         <LocalRightSideInfo
           onClick={toggleEstimateModal}
@@ -765,7 +748,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       </TaskInfoRow>
       )}
 
-      {(!rightColumnFlag || filled.tags) && (
+      {filled.tags && (
       <TaskInfoRow alignTop>
         <LocalRightSideInfo
           onClick={toggleLabelModal}
@@ -817,10 +800,9 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       <CustomFieldRows
         task={currentTask}
-        onlyFilled={rightColumnFlag}
-        revealedFieldId={rightColumnFlag ? revealedCustomFieldId : null}
+        revealedFieldId={revealedCustomFieldId}
         customEdits={customEdits}
-        onValueSaved={rightColumnFlag ? recordCustomValue : undefined}
+        onValueSaved={recordCustomValue}
       />
 
       {followers.length > 0 && (
@@ -854,7 +836,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         </TaskInfoRow>
       )}
 
-      {rightColumnFlag && emptyFieldOptions.length > 0 && (
+      {emptyFieldOptions.length > 0 && (
         <QuietAddLink label="Add field" onClick={openAddField} />
       )}
 
@@ -1021,28 +1003,24 @@ function TaskRelations({ currentTask, removeRelationHandler }: Pick<ITaskInfoCon
 
 function CustomFieldRows({
   task,
-  onlyFilled,
   revealedFieldId,
   customEdits,
   onValueSaved,
 }: {
   task: ITaskInfoContainer["currentTask"];
-  onlyFilled: boolean;
   revealedFieldId: string | null;
   customEdits: CustomFieldValueEdits;
-  onValueSaved?: (fieldId: number | string, value: string) => void;
+  onValueSaved: (fieldId: number | string, value: string) => void;
 }) {
   const customFields = task.project?.customFields ?? [];
   const [expanded, setExpanded] = useState(false);
   if (customFields.length === 0) return null;
 
-  const visibleFields = onlyFilled
-    ? customFields.filter(
-        (field) =>
-          String(field.id) === revealedFieldId ||
-          isCustomFieldFilled(field.id, task.customFieldValues, customEdits)
-      )
-    : customFields;
+  const visibleFields = customFields.filter(
+    (field) =>
+      String(field.id) === revealedFieldId ||
+      isCustomFieldFilled(field.id, task.customFieldValues, customEdits)
+  );
   const shownFields = visibleFields.filter(
     (field) => field.showInRail !== false || String(field.id) === revealedFieldId
   );

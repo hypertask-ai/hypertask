@@ -377,7 +377,7 @@ test("mobile composer follows live recording state without remounting recorder",
     assert.match(contextScroll.className, /overflow-x-auto/);
 
     const composer = container.querySelector("[data-ai-chat-composer]");
-    assert.match(composer.className, /!rounded-\[5px\]/);
+    assert.match(composer.className, /!rounded-\[4px\]/);
     assert.doesNotMatch(composer.className, /!rounded-\[22px\]/);
     assert.doesNotMatch(composer.className, /!rounded-lg/);
     assert.match(composer.className, /bg-ai-tiptap/);
@@ -419,10 +419,14 @@ test("mobile composer follows live recording state without remounting recorder",
       mobileModelControl,
       "the model gauge belongs immediately after Plus",
     );
-    assert.strictEqual(
-      mobileModelControl.nextElementSibling,
-      recorderBefore,
-      "the mounted recorder follows the model gauge",
+    const streamControl = mobileModelControl.nextElementSibling;
+    assert.ok(
+      streamControl?.hasAttribute("data-ai-chat-stream-control"),
+      "the stream control slot follows the model gauge",
+    );
+    assert.ok(
+      streamControl.nextElementSibling === recorderBefore,
+      "the mounted recorder follows the stream control slot",
     );
     const overflowActions = overflow
       .querySelector('[role="group"]')
@@ -494,11 +498,11 @@ test("mobile composer follows live recording state without remounting recorder",
       "[data-ai-chat-primary-send] button",
     );
     assert.ok(primarySend);
-    assert.match(primarySend.className, /h-11 w-11/);
-    assert.match(primarySend.className, /rounded-sm/);
+    assert.match(primarySend.className, /h-11 px-3/);
+    assert.match(primarySend.className, /rounded-\[4px\]/);
     assert.doesNotMatch(primarySend.className, /rounded-full/);
     assert.match(primarySend.className, /bg-shadcn-primary/);
-    assert.equal(primarySend.querySelector("svg")?.getAttribute("viewBox"), "0 0 105 105");
+    assert.equal(primarySend.textContent, "Send");
 
     overflow.open = true;
     await act(async () => reactRoot.render(renderComposer(true, false)));
@@ -546,7 +550,7 @@ test("mobile composer follows live recording state without remounting recorder",
       reactRoot.render(renderComposer(false, true, {}, false)),
     );
     const desktopComposer = container.querySelector("[data-ai-chat-composer]");
-    assert.match(desktopComposer.className, /!rounded-lg/);
+    assert.match(desktopComposer.className, /!rounded-\[4px\]/);
     assert.match(desktopComposer.className, /\bp-2\b/);
     assert.doesNotMatch(desktopComposer.className, /\bpx-3\b/);
     assert.equal(
@@ -637,7 +641,7 @@ test("controlled Agent Chat mode uses the real mobile AI composer frame", async 
     );
     assert.equal(container.querySelector("[data-ai-chat-mobile-overflow]"), null);
     await act(async () =>
-      container.querySelector('button[aria-label="Send message"]').click(),
+      container.querySelector('button[aria-label="Send"]').click(),
     );
     assert.equal(sent, true);
   } finally {

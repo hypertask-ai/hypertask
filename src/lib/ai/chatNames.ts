@@ -27,8 +27,7 @@ export function deriveChatTitle(message: string | null | undefined) {
   return `${head.replace(/[.,;:!?\s]+$/, "")}...`;
 }
 
-export function initialChatTitle(enabled: boolean, context: NamingContext) {
-  if (!enabled) return null;
+export function initialChatTitle(context: NamingContext) {
   const title = clean(context.taskTitle) || clean(context.boardName);
   return title ? title.slice(0, 120) : null;
 }
@@ -43,11 +42,10 @@ export function isAutoChatTitle(currentTitle: string | null | undefined, context
 }
 
 export function firstMessageChatTitle(
-  enabled: boolean,
   currentTitle: string | null | undefined,
   message: string | null | undefined,
   context: NamingContext,
 ) {
-  if (!enabled || !isAutoChatTitle(currentTitle, context)) return null;
+  if (!isAutoChatTitle(currentTitle, context)) return null;
   return deriveChatTitle(message) || null;
 }

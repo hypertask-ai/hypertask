@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 const ai = require("ai");
+const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
@@ -15,7 +16,8 @@ const composer = load(path.join(root, "src/app/api/android/ai/composer/config.ts
 const policy = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
 
 function moduleWithStubs(file, stubs, extra = "") {
-  stubs = { "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7915-auto-model": { HTPR_7915_AUTO_MODEL_FLAG: "htpr-7915-auto-model" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/flags/definitions/htpr-8100-no-paid-fallback": { HTPR_8100_NO_PAID_FALLBACK_FLAG: "htpr-8100-no-paid-fallback" }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -53,6 +55,7 @@ function harness(enabled, plan = "Free") {
     },
   });
   const modelApi = moduleWithStubs("src/app/api/ai/_lib/modelProvider.ts", {
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/app/api/ai/_lib/planGate": gate,
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
     "@vercel/functions": { waitUntil: () => {} },

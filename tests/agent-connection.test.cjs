@@ -3,11 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { loadModule: load, root } = require("./helpers/loadModule.cjs");
-const LAYOUT_FLAG = "htpr-7037-shared-email-layout";
 const enums = { LogType: { Signup: "Signup" }, Status: { Normal: "Normal" } };
 
 function harness({ rows = [], email = "fixture@example.test", fail = false } = {}) {
-  const flagReads = [];
   const claims = new Set();
   const sends = [];
   const queries = [];
@@ -43,13 +41,10 @@ function harness({ rows = [], email = "fixture@example.test", fail = false } = {
     "@/lib/telemetry/activationAnalytics": { trackActivation: (...args) => { activations.push(args); return new Promise(() => {}); } },
     "@prisma/client": enums,
     "@/lib/prisma": prisma,
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer", HTPR_7550_CONNECT_OVERLAY_FLAG: "htpr-7550-connect-overlay" },
-    "@/lib/flags": { HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG: LAYOUT_FLAG, isFeatureEnabled: async (key, id) => { assert.equal(key, LAYOUT_FLAG); assert.equal(id, 42); flagReads.push([key, id]); return true; } },
     "@/lib/email/sendEmail": { sendEmail: async (email) => { sends.push(email); if (fail) throw new Error("Delivery failed"); } },
     "@/lib/onboarding/emails/agentConnected": { renderAgentConnectedEmail: (client, boardId) => ({ subject: "Your agent is connected", html: `${client}:${boardId}` }) },
-    "@/utils/controllers/notifications/emailTemplates": {},
   };
-  return { module: load("src/lib/onboarding/agentConnection.ts", mocks), prisma, rows, sends, claims, queries, updates, flagReads, activations };
+  return { module: load("src/lib/onboarding/agentConnection.ts", mocks), prisma, rows, sends, claims, queries, updates, activations };
 }
 const row = (id, log, at = id) => ({ id, log, LoggedById: 42, createdAt: new Date(at * 1000) });
 
@@ -95,13 +90,11 @@ test("signup is eligible for the card and one-time email without a flag or QA ma
   const h = harness({ email: " Fresh@MAIL.TM " });
   assert.equal((await h.module.getAgentConnectCardState(42)).eligible, true);
   assert.equal((await h.module.getAgentConnectCardState(42)).boardId, 7);
-  assert.deepEqual(h.flagReads, []);
   h.rows.push(row(1, "mcp_connected:codex"));
   await h.module.sendFirstAgentConnectedEmail(42, 1);
   await h.module.sendFirstAgentConnectedEmail(42, 1);
   assert.equal(h.sends.length, 1);
   assert.equal(h.sends[0].html, "Codex:7");
-  assert.deepEqual(h.flagReads, [[LAYOUT_FLAG, 42], [LAYOUT_FLAG, 42]]);
 });
 
 for (const email of [null, ""]) {
@@ -114,8 +107,7 @@ for (const email of [null, ""]) {
     await h.module.sendFirstAgentConnectedEmail(42, 1);
     assert.equal(h.sends.length, 0);
     assert.equal(h.claims.size, 0);
-    assert.deepEqual(h.flagReads, []);
-  });
+    });
 }
 
 test("status route keeps first state, client label and dismissal permanently available", async () => {

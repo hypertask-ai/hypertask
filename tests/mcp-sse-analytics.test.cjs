@@ -29,7 +29,6 @@ source('src/lib/mcp-server/legacy-sse.ts', {
 const flagChecks = []
 source('src/lib/flags.ts', {
   HTPR_7203_MCP_FLAT_SCHEMA_FLAG: 'htpr-7203-mcp-flat-schema',
-  HTPR_7529_MCP_ACT_AS_AGENT_FLAG: 'htpr-7529-mcp-act-as-agent',
   isFeatureEnabled: async (key, userId) => {
     flagChecks.push({ key, userId })
     return false
@@ -123,7 +122,6 @@ test('transport analytics evaluates remaining schema flags through an isolated f
     await call(endpoint)
     assert.deepEqual(flagChecks, [
       { key: 'htpr-7902-team-id', userId: 2343 },
-      { key: 'htpr-7529-mcp-act-as-agent', userId: 2343 },
       { key: 'htpr-7203-mcp-flat-schema', userId: 2343 },
       { key: 'htpr-7863-mcp-page-alias', userId: 2343 },
       { key: 'htpr-7895-task-number-alias', userId: 2343 },
@@ -134,6 +132,7 @@ test('transport analytics evaluates remaining schema flags through an isolated f
       { key: 'htpr-7894-task-id-ticket-reference', userId: 2343 },
       { key: 'htpr-7910-renamed-field-hint', userId: 2343 },
       { key: 'htpr-7934-nearest-field-hint', userId: 2343 },
+      { key: 'htpr-9816-mcp-code-mode', userId: 2343 },
       { key: 'htpr-8453-unknown-tool-hint', userId: 2343 },
     ])
   }

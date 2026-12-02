@@ -103,12 +103,6 @@ export const getActiveTableGroupingFromProject = (project?: IProject | null): Ta
   parseTableGrouping(getActiveTableGroupingValueFromProject(project));
 export const getActiveTableGroupByFromProject = (project?: IProject | null): TableGroupBy =>
   getActiveTableGroupingFromProject(project).mode;
-export const effectiveTableGrouping = (project: IProject | null | undefined, modesEnabled: boolean, legacyTagEnabled: boolean): TableGrouping => {
-  const grouping = getActiveTableGroupingFromProject(project);
-  if (modesEnabled) return grouping;
-  if (legacyTagEnabled && grouping.mode === "tag") return { mode: "tag", tagIds: [], allTags: true };
-  return { mode: "column", tagIds: [], allTags: false };
-};
 export const serializeEffectiveTableGrouping = (grouping: TableGrouping): string => {
   const groupBy = grouping.mode === "tag" && grouping.allTags ? "tag" : serializeTableGrouping(grouping.mode, grouping.tagIds);
   const hiddenGroupIds = [...new Set(grouping.hiddenGroupIds ?? [])].sort();

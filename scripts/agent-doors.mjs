@@ -267,7 +267,7 @@ const SECONDARY = [
   {
     id: "navigate",
     person: "Go to a screen, switch the app shell or expand the sidebar",
-    commands: /^(GoTo|Goto|goTo|appShellBoard|appShellCalendar|appShellInbox|appShellTable|toggleAppShellRail|toggleRailExpanded|manageFavorites)/,
+    commands: /^(GoTo|Goto|goTo|appShellBoard|appShellCalendar|appShellInbox|appShellTable|toggleAppShellRail|toggleRailExpanded|toggleLeftSidebar|manageFavorites)/,
   },
   {
     id: "appearance",

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 
 import { scheduleBackfillAiLabel } from "@/lib/ai/labelClassifier";
 import prisma from "@/lib/prisma";
-import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
+import { sanitizeTableGrouping } from "@/lib/table-view/tableGroupByTag";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import {
   buildSmartSplitBoardFilters,
@@ -283,7 +283,7 @@ const createSmartSplit = async (
     });
     const base = projectView.default_view;
     const inheritedTableGroupBy =
-      (await gatedTableGroupByForViewWrite(base.table_group_by, userId)) ?? "column";
+      sanitizeTableGrouping(base.table_group_by) ?? "column";
     const view = await tx.view.create({
       data: {
         id: splitId,

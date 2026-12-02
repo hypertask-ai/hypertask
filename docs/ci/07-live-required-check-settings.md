@@ -11,6 +11,16 @@ requires exactly it. Drift and unreadable settings still fail the monitor; this
 is not a required PR context. Detection lags until the next hourly run, plus
 scheduling and any rate-limit wait.
 
+No login merges over the verifier (HTPR-9658). PR 3751 merged over a FAIL
+`pstack-verifier` verdict through `gh pr merge --admin` by a login on the
+ruleset's bypass list. The ruleset's bypass list must stay empty; the repository
+token cannot read that list, so the monitor cannot check it and an administrator
+owns it. The VPS merge guard
+([gh-merge-guard](../.claude/skills/ship/scripts/gh-merge-guard) with
+`ship-check guard`) refuses `--admin`, refuses merges through `gh api`, and
+merges only when the newest `pstack-verifier` status from
+`hypertask-runners[bot]` on the pinned head is `success`.
+
 CI Tests no longer reads repository settings on PRs or production pushes, and it no longer reads review commit statuses: every non-draft pull request builds and tests, whatever `ai-review` or `claude-review` says (HTPR-9450). Independent
 required review contexts continue to block merging without approval.
 Previously every production push and CI-policy PR made three settings API calls.

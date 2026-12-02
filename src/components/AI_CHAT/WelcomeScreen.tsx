@@ -10,11 +10,8 @@ import { isGuestCookieUser } from "@/lib/demo/isGuestClient"
 import { isGuestBoardBuild } from "@/lib/demo/guestBoardBuild"
 import { GuestBoardSpotlight } from "./GuestBoardSpotlight"
 import formatDateDifference from "@/utils/generateTime"
-import { Sparkles } from "lucide-react"
 import { taskSummaryActionFor } from "./taskSummaryAction"
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup"
 import { HTPR_7586_ONE_QUESTIONS_CALL_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys"
 import { useHydrated } from "@/hooks/General/useHydrated"
 import { HTPR_9031_CHIP_STARTERS_FLAG } from "@/lib/flags/definitions/htpr-9031-chip-starters"
@@ -125,9 +122,7 @@ export const WelcomeScreen = () => {
   const sections = currentProject?.sections ?? null;
   const taskId = isDetailPage ? inViewObject?.taskId : undefined;
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
-  const chatCleanupEnabled = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
-  const fullScreenCleanup = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
-  const chipStarters = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
+  const chipStartersEnabled = useFlag(HTPR_9031_CHIP_STARTERS_FLAG);
   const editTaskId = useRecoilValue(aiChatEditTaskIdAtom);
   const isEditMode = Boolean(taskId) && editTaskId === taskId;
   const taskSummaryAction = taskSummaryActionFor(taskId);
@@ -315,32 +310,22 @@ export const WelcomeScreen = () => {
     };
 
     return (
-      <div className="flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4">
-        <div className="flex flex-col gap-2 w-full max-w-md">
+      <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
+        <div className={chipStartersEnabled ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
           {isEditMode && <p className="px-2 text-meta">How do you want to edit this task?</p>}
           {!isEditMode && taskSummaryAction && (
             <button
               type="button"
-              className={chatCleanupEnabled
-                ? "flex w-full items-center gap-2 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2 text-left text-xs text-white-black hover:bg-hover-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-icon-dark-gray"
-                : "flex w-full items-center gap-2 rounded border-thin border-hypertasks-ai-purple/70 bg-hypertasks-ai-purple/10 p-2 text-left text-xs text-white-black hover:bg-hypertasks-ai-purple/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-hypertasks-ai-purple"}
+              className="flex w-full items-center gap-2 rounded-[4px] border-thin border-border-light-gray-thin bg-kanban-active-cardbg p-2 text-left text-xs text-white-black hover:bg-hover-active focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-icon-dark-gray"
               onClick={() => clickChip(taskSummaryAction.prompt, -1, "summary-action", taskSummaryAction.label)}
             >
-              {!chatCleanupEnabled && (
-                <Sparkles
-                  aria-hidden="true"
-                  className="shrink-0 text-hypertasks-ai-purple"
-                  size={14}
-                  strokeWidth={1.75}
-                />
-              )}
               <span>{taskSummaryAction.label}</span>
             </button>
           )}
           {displayedQuestions.map((suggestion, index) => (
             <button
               key={suggestion}
-              className="bg-kanban-active-cardbg hover:bg-hover-active rounded p-2 text-xs text-left w-full"
+              className={chipStartersEnabled ? "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full" : "bg-kanban-active-cardbg hover:bg-hover-active rounded p-2 text-xs text-left w-full"}
               onClick={() => clickChip(isEditMode ? EDIT_PROMPTS(ticketRef!)[index] : suggestion, index, shownType, suggestion)}
             >
               {suggestion}
@@ -391,7 +376,7 @@ export const WelcomeScreen = () => {
           {BOARD_BUILD_EXAMPLES.map((example, index) => (
             <button
               key={example}
-              className={`bg-kanban-active-cardbg hover:bg-hover-active ${fullScreenCleanup ? "rounded-[4px]" : "rounded"} text-white-black p-2 text-meta text-left w-full`}
+              className="bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-meta text-left w-full"
               onClick={() => clickChip(example, index, "board-example")}
             >
               {example}
@@ -403,12 +388,12 @@ export const WelcomeScreen = () => {
     )
 
   return (
-    <div className={chipStarters ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
-      <div className={chipStarters ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
+    <div className={chipStartersEnabled ? "flex flex-grow text-white-black flex-col items-start justify-end h-full px-3 pb-2" : "flex flex-grow text-white-black flex-col items-center justify-center h-full px-10 py-4"}>
+      <div className={chipStartersEnabled ? "flex flex-col items-start gap-2 max-w-full" : "flex flex-col gap-2 w-full max-w-md"}>
         {suggestions.map((suggestion, index) => (
           <button
             key={suggestion}
-            className={chipStarters ? "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full" : `bg-kanban-active-cardbg hover:bg-hover-active ${fullScreenCleanup ? "rounded-[4px]" : "rounded"} text-white-black p-2 text-meta text-left w-full`}
+            className={chipStartersEnabled ? "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-content font-normal text-left w-fit max-w-full" : "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-meta text-left w-full"}
             onClick={() => clickChip(suggestion, index, shownType)}
           >
             {suggestion}

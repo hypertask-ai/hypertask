@@ -248,7 +248,6 @@ function userLinkFixture() {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/crypto/byokCipher": { decryptSecret: (cipher) => `token-for-${cipher}` },
     "@/lib/redis": { getRedis: async () => ({ get: async () => null }) },
-    "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "flag", isFeatureEnabled: async () => true },
     "@/lib/slack/api": { callSlackApi: async () => ({ ok: true, user: { is_email_confirmed: false } }) },
   });
   return { ...loaded, installs, members, deleted };
@@ -293,9 +292,7 @@ function oauthFixture(boundWorkspaces) {
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => ORIGIN },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => ({ id: 42 }) },
     "@/lib/auth/safeReturnTo": { SLACK_SETTINGS_PATH: "/settings/slack" },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/crypto/byokCipher": { encryptSecret: (value) => `enc:${value.length}` },
-    "@/lib/flags/keys": { HTPR_4857_ADD_TO_SLACK_FLAG: "flag" },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
   });
   async function connect(teamId, slackTeamId) {

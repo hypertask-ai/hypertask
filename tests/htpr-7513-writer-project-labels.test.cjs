@@ -41,6 +41,7 @@ function moduleWithStubs(file, stubs) {
     console: { log() {}, info() {}, warn() {}, error() {} },
     require: (id) => {
       if (id in stubs) return stubs[id];
+      if (id === "@/app/api/ai/_lib/aiErrorReport") return moduleWithStubs("src/app/api/ai/_lib/aiErrorReport.ts", stubs);
       if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
       if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false };
       if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
@@ -48,7 +49,7 @@ function moduleWithStubs(file, stubs) {
       if (id === "@/app/api/ai/_lib/skillAccess") return { AccountSkillAccessError: class extends Error {} };
       if (id === "@/lib/auth/agentScope") return require("./helpers/agent-board-scope.cjs").enforcedScope;
       if (["@/lib/ai/taskWriterSkills", "./taskWriterSkills"].includes(id)) return load(path.join(root, "src/lib/ai/taskWriterSkills.ts"));
-      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html };
+      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots };
       if (id === "@/lib/media/inlineAgentImages") return load(path.join(root, "src/lib/media/inlineAgentImages.ts"));
       if (id === "@/lib/ai/prompts/registry") return load(path.join(root, "src/lib/ai/prompts/registry.ts"));
       if (["@/lib/ai/taskWriterCustomFields", "./taskWriterCustomFields"].includes(id)) return fieldTools();
@@ -166,10 +167,14 @@ function harness(options = {}) {
     "@/lib/ai/chatStream/errors": errors,
   });
   const create = moduleWithStubs("src/lib/ai/tools/createTask.ts", {
-    "@/lib/flags/definitions/htpr-7758-progressive-chat-create": { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG: "htpr-7758-progressive-chat-create" },
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/utils/helperFunctions/escapeHtml": load(path.join(root, "src/utils/helperFunctions/escapeHtml.ts")),
-    "./updateOneTask": { createTaskUpdater: () => { throw new Error("Legacy creation must not complete another ticket"); } },
+    "./updateOneTask": { createTaskUpdater: (_context, input) => async ({ task_id }) => {
+      const row = Object.assign(saved[task_id - 1], { title: input.title, description: input.description,
+        priorityIndex: constants.PriorityConstants.find((p) => p.Priority_Value === input.priority).priority_index, estimateIndex: input.estimate,
+        labels: [...(saved[task_id - 1].labels ?? []), ...(input.add_labels ?? [])] });
+      return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
+    } },
     ai,
     "@/app/api/ai/chat/stream/bulkTools": { buildBulkOperationKey: (kind, tasks) => JSON.stringify([kind, tasks]) },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async (args) => { confirmations.push(args); return options.confirmed ? "execute" : "preview"; } },
@@ -206,9 +211,8 @@ function harness(options = {}) {
   });
   const context = {
     user: { id: 985 }, actingAgentId: options.agentId ?? null,
-    sendStatus() {}, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
+    sendStatus() {}, send: () => true, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
     abortSignal: signal,
-    ...(options.enabled === undefined ? {} : { chatTaskWriterEnabled: options.enabled }),
   };
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
@@ -315,7 +319,7 @@ const savedIds = (h, surface) => surface === "chat" ? h.saved.map((task) => task
 
 for (const [name, id] of [["Multiprompt", "multiprompt-id"], ["Wazig", "wazig-id"]]) {
   test(`chat: ${name} project label survives the real writer and save path`, async () => {
-    const h = harness({ enabled: true, output: output + labelMarker([id]) });
+    const h = harness({ output: output + labelMarker([id]) });
     const result = await h.execute({ project_id: 15, brief: `Fix ${name}; the other project is only a comparison` });
     assert.equal(result.success, true);
     assert.deepEqual(savedIds(h, "chat"), [[id]]);
@@ -328,26 +332,26 @@ for (const [name, id] of [["Multiprompt", "multiprompt-id"], ["Wazig", "wazig-id
   });
 }
 test("chat: unknown, foreign ids, invented names and duplicates are ignored", async () => {
-  const h = harness({ enabled: true, output: output + labelMarker(["wazig-id", "foreign-id", "unknown", "Invented Project", "Multiprompt", "wazig-id"]) });
+  const h = harness({ output: output + labelMarker(["wazig-id", "foreign-id", "unknown", "Invented Project", "Multiprompt", "wazig-id"]) });
   assert.equal((await h.execute({ project_id: 15, brief: "Fix Wazig" })).success, true);
   assert.deepEqual(savedIds(h, "chat"), [["wazig-id"]]);
   assert.deepEqual(h.labelCreates, []);
 });
 test("chat: unclear project never falls back to the first label", async () => {
-  const h = harness({ enabled: true, output: output + labelMarker(["Invented Project"]) });
+  const h = harness({ output: output + labelMarker(["Invented Project"]) });
   await h.execute({ project_id: 15, brief: "Fix something" });
   assert.equal(h.saved.length, 1);
   assert.deepEqual(savedIds(h, "chat"), [[]]);
   assert.deepEqual(h.labelCreates, []);
 });
 test("chat: explicit labels win over writer labels", async () => {
-  const h = harness({ enabled: true, output: output + labelMarker(["wazig-id"]) });
+  const h = harness({ output: output + labelMarker(["wazig-id"]) });
   await h.execute({ project_id: 15, brief: "Fix Wazig", labels: ["multiprompt-id", "bug-id"] });
   assert.deepEqual(savedIds(h, "chat"), [["multiprompt-id", "bug-id"]]);
 });
 test("chat: label flag off keeps old label behavior including explicit choices", async () => {
   for (const explicit of [false, true]) {
-    const h = harness({ enabled: true, labels: false, output: output + labelMarker(["wazig-id"]) });
+    const h = harness({ labels: false, output: output + labelMarker(["wazig-id"]) });
     await h.execute({ project_id: 15, brief: "Fix Wazig", ...(explicit ? { labels: ["bug-id"] } : {}) });
     assert.deepEqual(savedIds(h, "chat"), [explicit ? ["bug-id"] : []]);
     assert.equal(h.saved.length, 1);
@@ -485,7 +489,7 @@ test("chat: a brain board always gets exactly one brain label, picked by the wri
     [["Invented", "brain-hard", "foreign-id"], ["b-medium"]],
   ];
   for (const [written, expected] of cases) {
-    const h = harness({ enabled: true, brain: true, boardLabels: brainBoard, output: output + (written.length ? labelMarker(written) : "") });
+    const h = harness({ brain: true, boardLabels: brainBoard, output: output + (written.length ? labelMarker(written) : "") });
     assert.equal((await h.execute({ project_id: 15, brief: "Fix Wazig" })).success, true);
     const [saved] = savedIds(h, "chat");
     assert.deepEqual(sorted(saved), sorted(expected));
@@ -497,7 +501,7 @@ test("chat: a brain board always gets exactly one brain label, picked by the wri
 
 test("chat: brain flag off or a board without brain labels keeps the old labels and prompt", async () => {
   for (const options of [{ brain: false, boardLabels: brainBoard }, { brain: true, boardLabels }]) {
-    const h = harness({ enabled: true, ...options, output: output + labelMarker(["wazig-id"]) });
+    const h = harness({ ...options, output: output + labelMarker(["wazig-id"]) });
     assert.equal((await h.execute({ project_id: 15, brief: "Fix Wazig" })).success, true);
     assert.deepEqual(savedIds(h, "chat"), [["wazig-id"]]);
     assert.doesNotMatch(JSON.stringify(h.calls[0].prompt), /exactly one brain label/);
@@ -505,13 +509,13 @@ test("chat: brain flag off or a board without brain labels keeps the old labels 
 });
 
 test("chat: explicit labels from the caller are kept and get the writer's brain label unless they already have one", async () => {
-  const h = harness({ enabled: true, brain: true, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
+  const h = harness({ brain: true, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
   await h.execute({ project_id: 15, brief: "Fix Wazig", labels: ["bug-id"] });
   assert.deepEqual(sorted(savedIds(h, "chat")[0]), ["b-hard", "bug-id"]);
-  const own = harness({ enabled: true, brain: true, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
+  const own = harness({ brain: true, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
   await own.execute({ project_id: 15, brief: "Fix Wazig", labels: ["bug-id", "b-light"] });
   assert.deepEqual(savedIds(own, "chat"), [["bug-id", "b-light"]]);
-  const off = harness({ enabled: true, brain: false, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
+  const off = harness({ brain: false, boardLabels: brainBoard, output: output + labelMarker(["wazig-id", "b-hard"]) });
   await off.execute({ project_id: 15, brief: "Fix Wazig", labels: ["bug-id"] });
   assert.deepEqual(savedIds(off, "chat"), [["bug-id"]]);
 });
@@ -689,10 +693,10 @@ test("MCP drafts: a model that wrote no priority still gets Urgent from the note
 });
 
 test("chat: an urgent brief saves the ticket as Urgent and a calm one keeps the writer's priority", async () => {
-  const urgent = harness({ enabled: true, urgency: true });
+  const urgent = harness({ urgency: true });
   assert.equal((await urgent.execute({ project_id: 15, brief: "Checkout is broken, fix it right now" })).success, true);
   assert.equal(urgent.saved[0].priorityIndex, urgentPriority);
-  const calm = harness({ enabled: true, urgency: true });
+  const calm = harness({ urgency: true });
   assert.equal((await calm.execute({ project_id: 15, brief: "Checkout copy looks off" })).success, true);
   assert.equal(calm.saved[0].priorityIndex, 2);
 });

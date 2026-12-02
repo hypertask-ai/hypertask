@@ -1,4 +1,4 @@
-# Slack Marketplace submission package (HTPR-4857, HTPR-6921)
+# Slack Marketplace submission package (HTPR-6921)
 
 Code preparation for the Slack Marketplace review of the Hypertask Slack app.
 The listing uses the same dedicated Hypertask-owned Slack app that already
@@ -24,13 +24,12 @@ this code change. Do not retire the Worker before live parity is verified.
    `team.id`; enterprise-only installs are not supported yet.
 4. Fill the directory form: name, short and long description, icon, and
    screenshots of Settings, Slack, and the bot in action.
-5. After Owner + QA verification, the owner must set both
-   `htpr-4857-add-to-slack` and `htpr-6921-slack-marketplace` to **Everyone** at
-   https://app.hypertask.ai/admin/flags before submission. The new flag defaults
-   to **Owner + QA**, not Everyone. While restricted, the install and support
-   pages return 404 for anonymous visitors under their respective flags;
-   the new legal/support links on Add to Slack also stay hidden. The no-state
-   Marketplace callback requires the install flag to resume via login.
+5. After Owner + QA verification, the owner must set
+   `htpr-6921-slack-marketplace` to **Everyone** at
+   https://app.hypertask.ai/admin/flags before submission. While restricted,
+   the support page returns 404 for anonymous visitors and the legal/support
+   links on Add to Slack stay hidden. The install page and the no-state
+   Marketplace callback, which resumes via login, are always on.
 6. Verify parity in a real workspace, submit, and answer reviewer questions.
    Neither this document nor the local tests prove a live install or review.
 
@@ -46,9 +45,8 @@ this code change. Do not retire the Worker before live parity is verified.
 - Personal identity: `/ht connect` links an account through confirmation.
   The app can also automatically link a confirmed Slack email to exactly
   one verified member of the connected Hypertask team. `/ht disconnect`
-  removes the link; with `htpr-6817-slack-app` enabled it persistently blocks
-  automatic relinking until `/ht connect`. With that rollout off, legacy
-  automatic email linking can occur again.
+  removes the link and persistently blocks automatic relinking until
+  `/ht connect`.
 - Features: `/ht` commands, task creation from thread mentions, watched-thread
   summaries on Hypertask tickets, direct messages, and assistant sidebar chat.
   Actions enforce the linked user's existing Hypertask permissions.
@@ -89,7 +87,7 @@ Database data associated with `SlackInstall`:
 
 Other retained data:
 
-- With `htpr-6817-slack-app` enabled, Redis stores recent conversation text and
+- Redis stores recent conversation text and
   bot results, bounded to **8,000 bytes per history**, plus assistant channel,
   workspace, and enterprise metadata. It is isolated by install, Slack user,
   channel, thread, and Hypertask user. A **24-hour TTL**, refreshed on history

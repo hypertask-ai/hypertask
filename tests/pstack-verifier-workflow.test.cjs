@@ -14,7 +14,7 @@ const trusted = read(".github/workflows/pstack-verifier.yml");
 const request = read(".github/workflows/pstack-verifier-request.yml");
 const policy = read("docs/ci-policy.yml");
 const expected = {
-  resolve: { contents: "read", "pull-requests": "read", actions: "read" },
+  resolve: { contents: "read", "pull-requests": "read", actions: "write" },
   plan: { contents: "read" },
   drive: { contents: "read", packages: "read" },
   judge: { contents: "read", packages: "read", checks: "read", statuses: "read", actions: "read" },
@@ -45,6 +45,102 @@ function tokenGaps(jobs) {
   }
   return gaps;
 }
+
+test("concurrency isolates request SHAs before resolve validates the head", () => {
+  assert.deepEqual(trusted.concurrency, { group: "pstack-verifier-${{ github.event.workflow_run.head_sha }}", "cancel-in-progress": true });
+});
+for (const scenario of ["current", "stale", "production", "moved", "rate-limited", "completed"]) test(`resolve cancellation handles ${scenario}`, async (t) => {
+  const { resolveCommand } = await import("../scripts/pstack-verifier.mjs"), work = mkdtempSync(join(tmpdir(), "pstack-resolve-")), sha = "a".repeat(40), cancelled = [];
+  const env = { GITHUB_REPOSITORY: "acme/app", GITHUB_RUN_ID: "42", GITHUB_RUN_NUMBER: "10", GITHUB_RUN_ATTEMPT: "4", GITHUB_OUTPUT: join(work, "output"), WORK: work };
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]); Object.assign(process.env, env);
+  t.after(() => { for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value); rmSync(work, { recursive: true, force: true }); });
+  const head = { sha: scenario === "stale" ? "b".repeat(40) : sha, ref: scenario === "production" ? "production" : "feature", repo: { full_name: "acme/app" } };
+  const item = { number: 5, state: "open", draft: false, base: { ref: "production" }, head };
+  const run = { id: 1, run_number: 1, event: "workflow_run", status: "in_progress", head_sha: "b".repeat(40), head_branch: "feature", head_repository: { full_name: "acme/app" } };
+  const runs = [run, ...["queued", "waiting", "pending", "requested"].map((status, i) => ({ ...run, id: i + 2, status })), { ...run, id: 6, head_sha: sha }];
+  runs.push(...[{ id: 42 }, { id: 7, head_branch: "production" }, { id: 8, head_repository: { full_name: "fork/app" } }, { id: 9, head_sha: sha, run_number: 11 }, { id: 10, status: "completed" }, { id: 11, event: "push" }, { id: 12, head_branch: "other" }].map((patch) => ({ ...run, ...patch })));
+  let pulls = 0;
+  await resolveCommand({ event: { workflow_run: { conclusion: "success", head_sha: sha, pull_requests: [{ number: 5 }] } }, gh: (args) => {
+    if (args[1] === "repos/acme/app/pulls/5") { pulls++; return JSON.stringify(scenario === "moved" && pulls > 1 ? { ...item, head: { ...head, sha: "c".repeat(40) } } : item); }
+    if (args.includes("--method")) { cancelled.push(Number(args.at(-1).split("/").at(-2))); if (scenario === "completed") throw new Error("HTTP 409"); return ""; }
+    if (args.at(-1).includes("/actions/workflows/")) { if (scenario === "rate-limited") throw new Error("HTTP 429"); return JSON.stringify([{ workflow_runs: runs.slice(0, 1) }, { workflow_runs: runs.slice(1) }]); }
+    if (args.at(-1).endsWith("/commits")) return "[[]]";
+    throw new Error(`unexpected gh call: ${args}`);
+  } });
+  assert.deepEqual(cancelled, ["current", "completed"].includes(scenario) ? [1, 2, 3, 4, 5, 6] : []);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /stop=true/);
+  if (["stale", "moved"].includes(scenario)) assert.match(readFileSync(env.GITHUB_OUTPUT, "utf8"), /mark=skip/);
+});
+
+test("drive and base judge restore only trusted dependencies and still prepare browsers and Prisma", () => {
+  const ciSteps = read(".github/workflows/ci-tests.yml").jobs["ci-prepare"].steps, ciVersion = ciSteps.find((step) => step.id === "dependency-cache-version"), ciCache = ciSteps.find((step) => step.id === "restore-node-modules");
+  assert.equal(strings(trusted).some((value) => /^actions\/cache(?:@|\/save@)/.test(value)), false);
+  for (const name of ["drive", "judge"]) {
+    const steps = trusted.jobs[name].steps;
+    const version = steps.find((step) => step.id === "dependency-cache-version"), cache = steps.find((step) => step.id === "restore-node-modules");
+    const [install, browser, prisma] = ["npm ci --no-audit --no-fund", "npx playwright install --with-deps chromium", "npx prisma generate"].map((run) => steps.find((step) => step.run === run));
+    assert.deepEqual([version.name, version.run, cache.uses, cache.with], ["Resolve dependency cache version", ciVersion.run, "actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830", ciCache.with]);
+    const order = [version, cache, install, browser, prisma].map((step) => steps.indexOf(step));
+    assert.equal(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), true);
+    const checkouts = steps.filter((step) => String(step.uses ?? "").startsWith("actions/checkout@"));
+    assert.deepEqual([checkouts.filter((step) => !step.with.path).map((step) => step.with.ref), checkouts.every((step) => step.with["persist-credentials"] === false)], [["${{ github.sha }}"], true]);
+    for (const needed of [false, true]) for (const hit of [false, true]) {
+      const enabled = (step) => !step.if || Function(`return (${step.if.replaceAll("steps.base-plan.outputs.needed", JSON.stringify(String(needed))).replaceAll("steps.restore-node-modules.outputs.cache-hit", JSON.stringify(String(hit)))});`)();
+      const active = name === "drive" || needed;
+      assert.deepEqual([version, cache, browser, prisma, install].map(enabled), [active, active, active, active, active && !hit]);
+    }
+  }
+});
+
+for (const scenario of [
+  { name: "current verdict", current: {}, downloads: [], source: 4 },
+  { name: "latest prior verdict", artifacts: { 3: {} }, downloads: [3], source: 3 },
+  { name: "missing or expired recent verdict", artifacts: { 2: {} }, downloads: [3, 2], source: 2 },
+  ...[{ sha: "f".repeat(40) }, { run: "99" }, { attempt: "1" }].map((bad) => ({ name: `wrong ${Object.keys(bad)[0]}`, artifacts: { 3: bad, 2: {} }, downloads: [3, 2], source: 2 })),
+  { name: "no matching SHA", artifacts: { 3: { sha: "f".repeat(40) } }, downloads: [3, 2, 1] },
+  { name: "no artifacts", downloads: [3, 2, 1] },
+  { name: "invalid current verdict", current: { sha: "f".repeat(40) }, downloads: [], state: "failure" },
+  ...["failure", "cancelled", "skipped", ""].map((judgeResult) => ({ name: `judge ${judgeResult}`, judgeResult, artifacts: { 3: {} }, downloads: [] })),
+  ...["2026-01-01T00:01:00Z", "2026-01-01T00:02:00Z", "invalid"].map((completedAt) => ({ name: `judge completed ${completedAt}`, completedAt, artifacts: { 3: {} }, downloads: [] })),
+  ...[{ startedAt: "" }, { jobsError: true }, { conclusion: "failure" }].map((bad) => ({ name: JSON.stringify(bad), ...bad, artifacts: { 3: {} }, downloads: [] })),
+]) test(`post rerun handles ${scenario.name} with the HEAD_SHA binding`, async (t) => {
+  const { postCommand } = await import("../scripts/pstack-verifier.mjs"), { buildMarker } = require("../scripts/lib/pstack-compare.cjs");
+  const work = mkdtempSync(join(tmpdir(), "pstack-post-rerun-"));
+  const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: "a".repeat(40), GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "4", PR: "5", WORK: work, JUDGE_RESULT: scenario.judgeResult ?? "success", RUN_STARTED_AT: scenario.startedAt ?? "2026-01-01T00:01:00Z" };
+  const previous = Object.keys(env).map((key) => [key, process.env[key]]); Object.assign(process.env, env);
+  t.after(() => { for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value); rmSync(work, { recursive: true, force: true }); });
+  const verdict = (attempt, overrides) => ({ verdict: "PASS", notes: "", sha: env.HEAD_SHA, run: "42", attempt: String(attempt), baseSha: "b".repeat(40), tree: "c".repeat(40), authorFamilies: ["claude"], verifierModel: "deepseek/deepseek-v4.1-flash", ...overrides });
+  if (scenario.current) { mkdirSync(join(work, "verdict")); writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify(verdict(4, scenario.current))); }
+  const postSteps = trusted.jobs.post.steps, post = postSteps.find((step) => String(step.run ?? "").includes("pstack-verifier.mjs post"));
+  assert.equal(postSteps.find((step) => step.with?.name?.startsWith("pstack-verdict-"))["continue-on-error"], true);
+  assert.deepEqual([post.env.HEAD_SHA, post.env.GH_TOKEN, post.env.JUDGE_RESULT, trusted.jobs.post.permissions.actions], ["${{ needs.resolve.outputs.sha }}", "${{ github.token }}", "${{ needs.judge.result }}", "read"]);
+  const downloads = [], posts = [];
+  await postCommand({ gh: (args) => {
+    if (args[0] === "run") {
+      const attempt = Number(args[args.indexOf("--name") + 1].split("-").at(-1));
+      downloads.push(attempt);
+      assert.deepEqual(args.slice(0, 5), ["run", "download", "42", "--repo", "acme/app"]);
+      assert.equal(args[args.indexOf("--name") + 1], `pstack-verdict-42-${attempt}`);
+      if (!scenario.artifacts?.[attempt]) throw new Error("Artifact not found");
+      const dir = args[args.indexOf("--dir") + 1]; mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "verdict.json"), JSON.stringify(verdict(attempt, scenario.artifacts[attempt])));
+      return "";
+    }
+    if (args[1] === "repos/acme/app/actions/runs/42/attempts/4/jobs?per_page=100") {
+      if (scenario.jobsError) throw new Error("HTTP 429");
+      return JSON.stringify([{ jobs: [] }, { jobs: [{ name: "judge", conclusion: scenario.conclusion ?? "success", run_attempt: 4, completed_at: scenario.completedAt ?? "2026-01-01T00:00:00Z" }] }]);
+    }
+    if (args[1] === "repos/acme/app/pulls/5") return JSON.stringify({ state: "open", draft: false, base: { ref: "production", sha: "b".repeat(40) }, head: { sha: env.HEAD_SHA, repo: { full_name: "acme/app" } } });
+    if (args[1] === `repos/acme/app/commits/${env.HEAD_SHA}/statuses`) return JSON.stringify([{ context: "pstack-verifier", creator: { login: "hypertask-runners[bot]" }, target_url: "https://github.com/acme/app/actions/runs/42/attempts/4" }]);
+    throw new Error(`unexpected gh call: ${args}`);
+  }, token: "app-token",
+    fetch: async (url, options) => { posts.push({ url: String(url), body: JSON.parse(options.body) }); return { ok: true }; },
+  });
+  assert.deepEqual([downloads, posts[0].body.state, posts[0].body.target_url], [scenario.downloads, scenario.state ?? (scenario.source ? "success" : "error"), "https://github.com/acme/app/actions/runs/42/attempts/4"]);
+  const comments = posts.filter((item) => item.url.includes("/comments"));
+  if (scenario.source) { assert.equal(comments.length, 1); assert.ok(comments[0].body.body.includes(buildMarker({ run: "42", attempt: String(scenario.source), head: env.HEAD_SHA, tree: "c".repeat(40), base: "b".repeat(40) }))); }
+  else if (!scenario.state) { assert.equal(comments.length, 0); assert.match(posts[0].body.description, /the judge lane did not produce a verdict/); }
+});
 
 test("drive generates the database client before the drive script runs", () => {
   const steps = trusted.jobs.drive.steps;
@@ -318,6 +414,9 @@ test("a listening preview stays ready when node -e imports the verifier", async 
   copyFileSync(join(root, "scripts/pstack-verifier.mjs"), join(dir, "trusted", "scripts", "pstack-verifier.mjs"));
   copyFileSync(join(root, "scripts/lib/pstack-journeys.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-journeys.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-compare.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-ground.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-video.cjs"));
   writeFileSync(join(bin, "docker"), dockerStub(join(dir, "docker.log")), { mode: 0o755 });
   const ready = join(dir, "ready.env");
   const stop = join(dir, "stop");
@@ -372,6 +471,9 @@ test("a smoke boot that never writes ready records a down preview", (t) => {
   copyFileSync(join(root, "scripts/pstack-verifier.mjs"), join(scripts, "pstack-verifier.mjs"));
   copyFileSync(join(root, "scripts/lib/pstack-journeys.cjs"), join(scripts, "lib", "pstack-journeys.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(scripts, "lib", "pstack-compare.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(scripts, "lib", "pstack-ground.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(scripts, "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(scripts, "lib", "pstack-video.cjs"));
   symlinkSync(playwrightModules(), join(trusted, "node_modules"));
   writeFileSync(join(scripts, "run-app-smoke-isolated.sh"), "#!/bin/bash\nexit 1\n", { mode: 0o755 });
   const result = spawnSync("bash", [join(root, "scripts/pstack-verifier-job.sh"), trusted, join(dir, "candidate"), work], {

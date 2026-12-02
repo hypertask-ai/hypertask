@@ -1,9 +1,9 @@
 import { appendFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import path from "node:path";
 
 const options = JSON.parse(process.argv[2]);
-const { chromium } = createRequire(path.join(options.repo, "package.json"))("playwright");
+const { loadPlaywright } = createRequire(import.meta.url)("./playwright-runtime.cjs");
+const { chromium } = loadPlaywright({ path: options.playwright });
 const log = (line) => appendFileSync(options.log, `${new Date().toISOString()} ${line}\n`);
 
 const browser = await chromium.launch({ headless: true, args: [`--remote-debugging-port=${options.port}`] });

@@ -77,7 +77,7 @@
           "name": "hypertask_create_task",
           "arguments": {
             "project_id": 99,
-            "title": "Check invoices"
+            "brief": "Check invoices"
           }
         }
       ],

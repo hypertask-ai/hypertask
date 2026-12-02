@@ -9,19 +9,11 @@ import type { TableViewProps } from "./tableViewShared";
 import type { useTableState } from "./useTableState";
 import { getSortComparator, Row, SECTION_CAP, isTaskRow } from "./tableViewShared";
 import { tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8972_TABLE_GROUP_FOLD_FLAG } from "@/lib/flags/definitions/htpr-8972-table-group-fold";
-
-const NO_COLLAPSED_SECTIONS: ReadonlySet<string> = new Set();
 
 type Context = Pick<TableViewProps, "myTasksSort" | "_currentProject" | "enableMyTasksBulkSelection"> &
   Pick<ReturnType<typeof useTableState>, "sortState" | "customFieldBySortColumnRef" | "sectionOrderBySid" | "timeTotals" | "timeNow" | "sections" | "expanded" | "collapsedSections" | "myTasksBulk" | "setExcludedTaskIds" | "persistedActiveItem" | "showArchivedOnBoard" | "isApple" | "myTasksSnoozeEnabled" | "setSelectedIndex" | "updateActiveItemAndItemInView" | "setExpanded">;
 
 export function useTableRows(context: Context) {
-  const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
-  const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
-  if (tableSortColumnsEnabled) getSortComparator("updated", "desc", new Map());
   const snapshot = useFirstScreenSurface();
   const {
   sortState, myTasksSort, _currentProject, customFieldBySortColumnRef, sectionOrderBySid,
@@ -33,8 +25,7 @@ export function useTableRows(context: Context) {
 
   const isPrioritySort = sortState[0]?.column === "priority";
   const savedViewPrioritySort = myTasksSort?.field === "priority";
-  const effectiveCollapsed = tableGroupFoldEnabled ? collapsedSections : NO_COLLAPSED_SECTIONS;
-  const foldGroups = (tableGroupFoldEnabled || tableGroupModesEnabled) && Boolean(_currentProject);
+  const foldGroups = Boolean(_currentProject);
 
   const rows = useMemo(() => {
     if (sortState.length > 0) {
@@ -82,7 +73,7 @@ export function useTableRows(context: Context) {
       const next: Row[] = [];
       sections.forEach((section, index) => {
         const sid = tableSectionKey(section) ?? `i${index}`;
-        if (effectiveCollapsed.has(String(sid))) return;
+        if (collapsedSections.has(String(sid))) return;
         const items = sortTasks(section.items || []);
         const shown = expanded.has(sid) ? items : items.slice(0, SECTION_CAP);
         shown.forEach((task) =>
@@ -102,8 +93,8 @@ export function useTableRows(context: Context) {
     const next: Row[] = [];
     sections.forEach((section, index) => {
       const sid = tableSectionKey(section) ?? `i${index}`;
-      if (effectiveCollapsed.has(String(sid))) return;
-      const items = tableSortColumnsEnabled && _currentProject
+      if (collapsedSections.has(String(sid))) return;
+      const items = _currentProject
         ? [...(section.items || [])].sort((a, b) => (a.ranking ?? "").localeCompare(b.ranking ?? ""))
         : (section.items || []);
       const shown = expanded.has(sid) ? items : items.slice(0, SECTION_CAP);
@@ -122,11 +113,9 @@ export function useTableRows(context: Context) {
   }, [
     sections,
     expanded,
-    effectiveCollapsed,
-    tableGroupFoldEnabled,
+    collapsedSections,
     foldGroups,
     sortState,
-    tableSortColumnsEnabled,
     sectionOrderBySid,
     _currentProject,
     timeNow,

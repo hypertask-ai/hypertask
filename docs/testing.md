@@ -69,7 +69,10 @@ Run focused tests while developing:
 ```bash
 npm run test:file -- tests/auth-url-safety.test.cjs
 npm run test:file -- tests/security/getCount.test.ts
+npm run test:file -- tests/auth-url-safety.test.cjs --test-name-pattern="parseSafeReturnTo"
 ```
+
+A `--test-name-pattern` runs only the matching cases in the named files. It fails when no case matches, when no file is named, or when npm swallowed it because it came before `--`. Any other option fails instead of being read as a file. With no arguments the runner keeps the full suite.
 
 Name tests after the behavior or regression they protect. Ticket numbers may appear in comments, but the filename and test title must remain understandable after the ticket is forgotten.
 

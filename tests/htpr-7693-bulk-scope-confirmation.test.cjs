@@ -269,7 +269,6 @@ function loadUpdateTool(redis, updated, request) {
   };
   const context = {
     inlineAgentImagesEnabled: false,
-    chatTaskWriterEnabled: false,
     user: { id: 985 },
     confirmationSessionId: "chat-7693",
     bulkPreviewsIssued: request,

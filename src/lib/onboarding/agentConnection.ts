@@ -1,10 +1,7 @@
 import { LogType, Status } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7549_FIRST_TASK_POINTER_FLAG, HTPR_7550_CONNECT_OVERLAY_FLAG } from "@/lib/flags/keys";
 import { sendEmail } from "@/lib/email/sendEmail";
 import { renderAgentConnectedEmail } from "@/lib/onboarding/emails/agentConnected";
-import { renderAgentConnectedEmail as renderLegacyAgentConnectedEmail } from "@/utils/controllers/notifications/emailTemplates";
 import { trackActivation } from "@/lib/telemetry/activationAnalytics";
 
 const CLIENT_NAMES: Record<string, string> = {
@@ -67,8 +64,7 @@ export async function sendFirstAgentConnectedEmail(userId: number, logId: number
       orderBy: { id: "asc" },
       select: { id: true },
     });
-    const sharedLayout = await isFeatureEnabled(HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG, userId).catch(() => false);
-    const email = (sharedLayout ? renderAgentConnectedEmail : renderLegacyAgentConnectedEmail)(client, board?.id);
+    const email = renderAgentConnectedEmail(client, board?.id);
     try {
       await prisma.webhookEvent.create({ data: { userId, eventType: "agent_connected_email" } });
     } catch (error) {
@@ -90,11 +86,7 @@ export async function sendFirstAgentConnectedEmail(userId: number, logId: number
   }
 }
 
-export async function getAgentConnectCardState(userId: number, overlay = false) {
-  const eligible = overlay
-    ? await isFeatureEnabled(HTPR_7549_FIRST_TASK_POINTER_FLAG, userId) && await isFeatureEnabled(HTPR_7550_CONNECT_OVERLAY_FLAG, userId)
-    : true;
-  if (!eligible) return { eligible, connected: false, dismissed: false };
+export async function getAgentConnectCardState(userId: number) {
   const [connection, dismissed, board] = await Promise.all([
     getFirstAgentConnection(userId),
     prisma.logs.findFirst({
@@ -107,7 +99,7 @@ export async function getAgentConnectCardState(userId: number, overlay = false) 
       select: { id: true },
     }),
   ]);
-  return { eligible, connected: !!connection, at: connection?.at, client: connection?.client, dismissed: !!dismissed, boardId: board?.id };
+  return { eligible: true, connected: !!connection, at: connection?.at, client: connection?.client, dismissed: !!dismissed, boardId: board?.id };
 }
 
 export async function dismissAgentConnectCard(userId: number): Promise<void> {

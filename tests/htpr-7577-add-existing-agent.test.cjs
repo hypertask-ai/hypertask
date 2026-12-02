@@ -2,8 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7577-add-existing-agent";
-
 function controllerHarness({ owner = false, member = true, ownsAgent = true, revoked = false, agentTeamId = "team-a" } = {}) {
   const created = [];
   const agent = { id: "owned-agent", userId: 42, members: [{ project: { teamId: agentTeamId } }] };
@@ -234,16 +232,6 @@ test("grouping: a board without a team cannot offer agents for attachment", () =
   assert.deepEqual(result.unavailable, [{ agent: unattached, reason: "Board does not belong to a team" }]);
 });
 
-test("flag: access-risk feature is limited to owner and QA by default", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7577-add-existing-agent.ts", {}).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.shippedOn, "2026-10-22");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.equal(definition.releaseRisk.highRisk, "access");
-});
-
 async function withPicker({ agents, addError } = {}, run) {
   const path = require("node:path");
   const React = require("react");
@@ -366,7 +354,7 @@ test("picker: arrow keys wrap over enabled agents only and Enter opens confirmat
 
 test("picker: confirmed Add calls the existing mutation, refreshes the board, toasts and closes", async () => {
   await withPicker({ agents: [agent("Docs Bot")] }, async ({ key, calls, invalidations, successes, closes, queries }) => {
-    assert.deepEqual(queries[0].queryKey, ["htpr-7577-owned-agents", 42, "team-a", false]);
+    assert.deepEqual(queries[0].queryKey, ["htpr-7577-owned-agents", 42, "team-a"]);
     await key(13);
     await key(13);
     assert.deepEqual(calls, [{ projectId: 15, agentId: "Docs Bot" }]);

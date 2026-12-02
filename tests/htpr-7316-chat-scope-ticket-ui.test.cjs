@@ -15,7 +15,7 @@ function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, s
     "next/navigation": { usePathname: () => pathname },
     "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/keys": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: flag, HTPR_7734_AGENT_CHAT_CONTEXT_FLAG: "htpr-7734-agent-chat-context" },
+    "@/lib/flags/keys": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: flag },
     "@/store": atoms,
     "@/lib/state": {
       useRecoilValue: value,

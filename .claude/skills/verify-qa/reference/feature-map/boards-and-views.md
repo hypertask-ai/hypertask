@@ -22,28 +22,31 @@
 - `table-group-actions` Table grouping, tag checklist, hide and filter.
 - `board-catch-all` Board URLs come from `src/app/[...boardURL]/page.tsx`. `/project` with an id opens the board. One segment `project-<id>` redirects to `/project?id=<id>`. Any other path is not found. No session cookie sends the visitor to `/login`. A user with no board sees the empty state.
 - `board-settings-route` `/settings/board` redirects into board settings. The path may name board-general, board-ai, board-skills, board-files, board-members, or board-agents. Any other section, and a bare `/settings/board`, opens board general.
-- `google-calendar-sync` With `htpr-3533-google-calendar` on, Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal. Off hides the card and turns sync off.
+- `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
 - `ticket-prefix` With `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General lets an editor change it. A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused. Off hides both fields and the server refuses the write.
 - `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
 - `desktop-server-board` With `htpr-7406-desktop-server-board` on, a desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved. Off skips that server board while chat is open.
 - `github-per-board` With `htpr-7515-connect-github-per-board` on for Owner + QA, Commands lists Connect GitHub and Settings keeps the GitHub section. Off hides that command and sends the GitHub settings section back to MCP. Existing pull-request routing stays.
-- `first-task-pointer` With `htpr-7549-first-task-pointer` on for the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it. Off shows no pointer.
+- `first-task-pointer` For the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it.
 - `persist-size-once` With `htpr-7555-persist-size-once` on, unchanged saved query data is not measured again on every cache event. There is no screen. Off measures on every event. Same filters and the same byte limit.
 - `board-shortcut-from-device` With `htpr-7588-board-shortcut-from-device` on, G then B (Go to task board) opens the board at once when that board is already in the list on the device, and refreshes the list in the background. Off waits for a fresh list on every press.
 - `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
 - `board-card-data-once` With `htpr-7677-board-card-data-once` on, the board reads drafts and running timers once and shares them with every card. The choice is fixed when the board opens. Off lets each card read both lists itself.
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
-- `kanban-cleanup` With `htpr-8255-kanban-cleanup` on, cards and columns use a 4px radius, Graphite 2 scroll thumbs are square, desktop card avatars are 20px, and plain cards drop the extra hover shadow and the hidden left stroke. Off restores the previous classes. Column order and the other views stay.
 - `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
-- `table-group-by-tag` With `htpr-8630-table-group-by-tag` on for Owner + QA, table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view. Off keeps column grouping unless `htpr-8974-table-group-modes` is also on.
-- `bulk-move-board` With `htpr-8737-bulk-move-board` on for Owner + QA, selected tickets can move to another board. The drive is under Bulk move between boards. Off hides the command and the bulk endpoint refuses.
+- `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
+- `bulk-move-board` Selected tickets can move to another board. The drive is under Bulk move between boards.
 - `bulk-archive-instant-hide` With `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` both on, archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path. Off waits on that path.
-- `column-select-all` With `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` both on for Owner + QA, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once. Off leaves only Ctrl/Cmd+A for the whole board.
-- `board-github-repos` With `htpr-8951-board-github-repos` and `htpr-7515-connect-github-per-board` both on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Either flag off returns 404 not_found.
+- `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
+- `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
 - `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card keeps the blue border. Off restores the checkbox.
-- `selection-bar-button` With `htpr-8961-selection-bar-button` on for Owner + QA, Open actions on the board selection bar uses the neutral filled button. Off uses the indigo button. The label stays Open actions.
-- `calm-cards` With `htpr-8970-calm-cards` on for Owner + QA, cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden. Off restores the previous card, including up to three tags and the In inbox pill.
-- `table-sort-columns` With `htpr-8973-table-sort-columns` on for Owner + QA, the table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns. Off keeps the shared browser columns and the separate board sort button.
+- `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
+- `mouse-multiselect` With `htpr-8976-mouse-multiselect` on, Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears. Off restores today's clicks: Ctrl+click opens a new tab and Shift+click toggles one card in the same column.
+- `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
+- `table-sort-columns` The table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns.
+- `quick-tips-bar` With `htpr-9018-quick-tips` on for Owner + QA, the quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. Off keeps today's eight round dots and nine tips. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
+- `board-mobile-layout-stability` With `htpr-9829-board-mobile-layout-stability` on for Owner + QA, nothing jumps while a board loads. Loading cards in `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx` take the real card height (76px plus the placeholder's metadata and subtask rows, no subtask rows when the board hides subtasks) instead of 100px, and the column count uses tabular digits. The view tabs in `src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx` stay on one row that scrolls sideways with arrow buttons instead of wrapping when views and tags arrive. Phone buttons and `/search` are in [mobile.md](mobile.md) and [search.md](search.md). Off restores the old heights and wrapping tabs.
+- `hide-left-sidebar` With `htpr-9686-hide-left-sidebar` on for Owner + QA, Ctrl+K lists Hide left sidebar (Show left sidebar while hidden) in App shell surfaces, and Ctrl+\ (Cmd+\ on Mac) does the same on desktop. Hidden removes the left rail (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx`), sets `--app-shell-rail-w` to 0px so pages use the full width, and leaves a small arrow tab in the middle of the left edge that shows the rail again. The palette entry lives in `src/components/Modals/commands/HTC/commands.tsx`. The choice is saved per person as `UserSetting.leftSidebarHidden` through `src/app/api/users/preferences/route.ts`, which ignores it while the flag is off for that person, so it survives reload and other devices. Everyone starts visible; flag Off always shows the rail even if hidden was saved. Phones have no rail, so nothing changes there. Proof: hide, reload, check the rail is still gone and `getComputedStyle(document.documentElement).getPropertyValue('--app-shell-rail-w')` is `0px`; press the arrow tab and check the rail is back. Clean up by showing the rail again.
 
 ## How to get to it (user POV)
 
@@ -74,7 +77,7 @@ tab before reading the board.
 
 ### Table grouping and group actions
 
-With `htpr-8974-table-group-modes` enabled (Owner + QA), open a board's table view.
+Open a board's table view.
 Choose **Group table → Tags**; select Mobile, Desktop and Agent Features in that order.
 Check the search and counts; empty tags stay absent. Each ticket belongs to its first
 selected tag, exactly once, with unmatched tickets in **Other** at the end.
@@ -90,7 +93,6 @@ active. Changing grouping clears the previous group's visibility restriction.
 Save a private QA view and reload; check that another view and the board layout
 remain unchanged. Restore the QA account's original view and remove only that fixture.
 Capture desktop and phone in Light, AMOLED and Graphite 2, plus the action menu.
-Flag-off users retain the existing grouping with no actions or visibility restriction.
 CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
@@ -102,15 +104,13 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 ### Bulk archive selected cards
 
-With `htpr-9066-bulk-archive` on, select 50 owned fixtures in one test-board column and press Ctrl+E.
+Select 50 owned fixtures in one test-board column and press Ctrl+E.
 Record the screen: one `/api/tasks/bulk-archive` request, all 50 hidden within five seconds, none back
 after a stale refresh or reload, with Running-only off and on. Failed cards stay selected and named.
-Flag-off users keep the existing per-card path.
 
 ### Bulk move between boards
 
-With `htpr-8737-bulk-move-board` on for Owner + QA, use two writable boards. On the
-source board, select three tickets, including a parent and its child. Open
+Use two writable boards. On the source board, select three tickets, including a parent and its child. Open
 Ctrl+K, choose **Move selected tasks to board**, then pick the target board
 and an active column. Check all three leave the source. Reload the source
 and check they remain absent. Open the target and reload it; check all three
@@ -118,14 +118,14 @@ are in the chosen column and the child still belongs to its parent.
 
 Repeat with a ticket the actor cannot move and one they can. Check the failed
 ticket stays selected and is named in the error. Reload both boards and check
-only the permitted move persisted. As a user without the flag or write access,
-check the bulk endpoint refuses the request and neither board changes.
+only the permitted move persisted. As a user without write access, check the
+bulk endpoint refuses the request and neither board changes.
 
 ### Coverage drives for the remaining board flags
 
 Open a signed-in board. For `/settings/board`, confirm the address becomes the board-general settings URL, then open board-ai from the path and confirm that section. Flag off means the control is absent. Do not change another account's saved view.
 
-Google Calendar: Settings, Calendar. With `htpr-3533-google-calendar` on, the Google Calendar card shows Connect or Disconnect. Off, the card is absent. Do not disconnect a calendar you did not connect for this check.
+Google Calendar: Settings, Calendar. The Google Calendar card shows Connect or Disconnect. Do not disconnect a calendar you did not connect for this check.
 
 Ticket prefix: with `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General shows the same field. Blur saves. The hint names PREFIX-123 and says old IDs keep working. A duplicate prefix in the team is refused. Restore the QA board's prefix.
 
@@ -133,9 +133,9 @@ Agent pulse: with `htpr-7339-agent-pulse-dot` on, a fresh working agent shows a 
 
 Desktop first paint: with `htpr-7406-desktop-server-board` on, reload a desktop board while chat is open or pinned. The board is in the first response, with the chat column space reserved. Off, that server board is skipped while chat is open.
 
-GitHub on a board: with `htpr-7515-connect-github-per-board` on, Ctrl+K lists Connect GitHub and Settings keeps GitHub. Off, the command is hidden and the GitHub settings section returns to MCP. With `htpr-8951-board-github-repos` also on, GET `/api/mcp/projects/<projectId>/github` lists the board repositories and PUT replaces them. Either flag off returns 404 not_found. Do not attach a private repository to a shared board.
+GitHub on a board: with `htpr-7515-connect-github-per-board` on, Ctrl+K lists Connect GitHub and Settings keeps GitHub. Off, the command is hidden and the GitHub settings section returns to MCP. GET `/api/mcp/projects/<projectId>/github` lists the board repositories and PUT replaces them. Off, it returns 404 not_found. Do not attach a private repository to a shared board.
 
-First task: with `htpr-7549-first-task-pointer` on, a new owner's seeded board shows Write your first task here under the starter column. The button opens compose. Add a real task and the pointer leaves. Off, it never appears.
+First task: a new owner's seeded board shows Write your first task here under the starter column. The button opens compose. Add a real task and the pointer leaves.
 
 Saved cache size: `htpr-7555-persist-size-once` has no screen. On, an unchanged query is not measured again. Off, every cache event measures it. Compare the two paths in the persist check, not in the browser.
 
@@ -147,23 +147,23 @@ Shared card data: with `htpr-7677-board-card-data-once` on, reload and confirm D
 
 Calendar controls: with `htpr-7962-calendar-control-state` on, the filter button's accessible name is Filter, off or Filter, N active, and sort is Sort, off or Sort, by the mode. Off, the names are Show filter options and Show sorting options. The active icon stays raw blue.
 
-Kanban cleanup: with `htpr-8255-kanban-cleanup` on, cards and columns are 4px radius, Graphite 2 thumbs are square, and desktop avatars are 20px. Off restores the previous radius, thumb, and shadow.
-
 Leave out columns: with `htpr-8536-section-not-filter` on, an agent list or search with filter.section_not set to one column title omits that column. The same call with filter.section as well is a validation refusal. Off, the exclusion is ignored.
 
-Group by tag: with `htpr-8630-table-group-by-tag` on, open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Off, Group table is absent unless `htpr-8974-table-group-modes` is on. Restore the view's grouping.
+Group by tag: open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Restore the view's grouping.
 
 Instant bulk archive: with `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` on, select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
 
-Shift+A: with `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears. Off, Shift+A does nothing.
+Shift+A: with `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears.
 
 Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has the blue border. Off, the checkbox returns.
 
-Open actions colour: with `htpr-8961-selection-bar-button` on, select a card. Open actions is the neutral filled button. Off, it is indigo. The words stay Open actions.
+Open actions colour: select a card. Open actions is the neutral filled button. The words stay Open actions.
 
-Calm cards: with `htpr-8970-calm-cards` on, a card has 4px corners, one avatar stack, at most two tags, no brain- or design-pass tag, and no In inbox pill. Off, the pill and the third tag return.
+Mouse multiselect: with `htpr-8976-mouse-multiselect` on, open a board. Ctrl+click a card and it is selected without a new tab. Ctrl+click a second card and both are selected. Shift+click a later card and every card between them is selected, across columns. Click empty column space and the selection clears. The board selection bar shows `Ctrl+click or Shift+click for more` the first time on desktop only; phones never show it. This hint is not on My Tasks and is not an API or agent-chat response. Plain click still opens the card. Off, Ctrl+click opens a new tab again. Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/KanbanBulkActionBar.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx`.
 
-Table sort and columns: with `htpr-8973-table-sort-columns` on, use the table Sort button and a column header. Both change the same stack. Reload the view and the stack and the visible columns remain. Off, Sort opens the board sort, and columns stay the shared browser set. Restore the QA view's sort and columns.
+Calm cards: a card has 4px corners, one avatar stack, at most two tags, no brain- or design-pass tag, and no In inbox pill.
+
+Table sort and columns: use the table Sort button and a column header. Both change the same stack. Reload the view and the stack and the visible columns remain. Restore the QA view's sort and columns.
 
 ### Hands-free drive on production
 
@@ -199,7 +199,7 @@ of the bugs above only showed up after a refresh or a second board switch.
 
 ### First agent connection
 
-https://app.hypertask.ai/detail/project-15/7026 adds a compact Connect your agent card above the columns or table on the user's earliest active owned board (the seeded MyBoard, including after rename). The card shows for a never-connected, non-dismissed user when `htpr-7078-remove-connect-block` is false. The removal flag defaults to Everyone and suppresses this inline card. Read effective flags before running the card checks; if removed, record the inline path as unreachable rather than enabling it or failing for a missing card. Users with any previous CLI or MCP connection, or a server-persisted dismissal, do not see it.
+https://app.hypertask.ai/detail/project-15/9752 permanently removes the inline Connect your agent card above board columns and tables. Record the inline path as unreachable rather than enabling it or failing for a missing card. Users with any previous CLI or MCP connection, or a server-persisted dismissal, do not see it.
 
 On a disposable new-user fixture, confirm Claude Code, Cursor, Codex appear first. Select a tool and use the shared onboarding CLI or MCP instructions. While the card is in view, the status checks every four seconds; hidden tabs and offscreen cards stop polling. The first connection shows the actual recorded client or the onboarding choice, plus Ask your agent to pick up the top task. Dismiss and reload, then check another device: the card stays hidden. A connection also hides it on the next visit without needing dismissal. Confirm flag-off users cannot read first-run card state or save a dismissal.
 
@@ -402,23 +402,36 @@ https://app.hypertask.ai/detail/project-15/8629 uses `htpr-8629-kanban-hover-lay
 
 ### Card People visibility (HTPR-9026)
 
-With `htpr-8971-card-settings` and `htpr-9026-card-people` enabled, open
-Board menu > Card settings. People is enabled by default, including for
+Open Board menu > Card settings. People is enabled by default, including for
 preferences saved before the People switch existed. Name has no switch.
 Switch People off, return to a board containing human and agent assignees,
 and confirm both disappear while task names and other selected parts stay.
 Reload the board and settings; People remains off. Switch it on and confirm
 both kinds of assignee return without changing assignments. Check Light,
 AMOLED and Graphite 2 on desktop and phone. Switches use 4px corners.
-Without either flag, cards keep showing their assignees even if a saved
-People choice is false. Restore the QA account's preferences afterward.
+Restore the QA account's preferences afterward.
 
 ### Card settings on reload (HTPR-9097)
 
-With `htpr-8971-card-settings` enabled and every card part off, reload a board
+With every card part off, reload a board
 five times. Every frame of a reload draws cards with no detail parts: no ticket
 number, people, inbox icon, comments, sub-tasks, priority, size, due date, tags,
 staleness or blocked edge appears and then disappears. With tags on and the
 rest off, a reload draws the tag row on its first frame. Change a part in Board
 menu > Card settings and the cards update without a reload. Restore the QA
 account's parts afterwards.
+
+### Quick tips bar (HTPR-9018)
+
+With `htpr-9018-quick-tips` on, open a board at 1440x900. The bar at the
+bottom shows six tips in this order: Command center, Move (J K), Add task,
+Quick add, Archive, Search. One tip carries the `J` and `K` keycaps together,
+so the bar reads nine keycaps in total. Thin 1px rules separate the tips and
+one more sits before the link. The keycaps use the same fill as the Command
+center keycaps, the bar's corners are 4px, and no round dot is left in
+`src/components/Global/BottomSettings_QuickTips.tsx`. The bar ends with
+**All shortcuts**; click it and the shortcuts panel opens over the board
+while the Command center stays closed. Press Escape to close. Check the bar in
+Light, AMOLED and Graphite 2. With the flag off the bar keeps today's eight
+round dots and nine tips, including Change Board. The bar is hidden on a
+phone, so a phone check must record it as unreachable, never as a failure.

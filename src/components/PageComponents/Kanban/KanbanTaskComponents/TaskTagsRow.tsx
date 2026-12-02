@@ -1,10 +1,8 @@
 import DueDateLabel from '@/components/Labels/DueDateLabel';
-import LabelWrapper from '@/components/Labels/LabelWrapper';
-import { FaRobot } from 'react-icons/fa6';
 import TaskLabelComponent from '@/components/Modals/CreateLabel/TaskLabelComponent';
 import EstimateLabelComponent from '@/components/Modals/TaskEstimate/EstimateLabelComponent';
 import PriorityLabelComponent from '@/components/Modals/TaskPriority/PriorityLabelComponent';
-import { IAgent, IEstimate, IPriority, IProject, ITaskLabel, ITask } from '@/models/model';
+import { IEstimate, IPriority, IProject, ITaskLabel, ITask } from '@/models/model';
 import { formatElapsed } from '@/lib/timeDuration';
 import { useBoardRunningTimers, useTimerNow } from '@/hooks/Task Detail/useTimeTracking';
 import { displayedBoardTimeSeconds, type BoardTimeTotal } from '@/lib/boardTimeTotals';
@@ -13,16 +11,11 @@ import type { CustomFieldType } from '@prisma/client';
 import axios from 'axios';
 import React from 'react'
 import { useFlag } from '@/hooks/useFlag';
-import { agentStatusIsFresh, agentStatusText, agentStepFor } from '@/lib/agentStatus/chip';
-import { useMinuteClock } from '@/lib/agentStatus/minuteClock';
-import AgentStatusChip from '@/lib/agentStatus/AgentStatusChip';
 import BlockerChip, { BlockerTaskChip, type BlockerUser } from './BlockerChip';
 import { useBoardCardData } from './BoardCardData';
 import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from '@/lib/flags/definitions/htpr-7677-board-card-data-once';
-import { HTPR_8970_CALM_CARDS_FLAG } from '@/lib/flags/definitions/htpr-8970-calm-cards';
 import { cardLabels } from '@/lib/kanban/cardLabels';
 import { cn } from '@/utils/undoActions/helperFuncs';
-import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from '@/lib/flags/definitions/htpr-7339-agent-pulse-dot';
 
 interface ITaskTopRow {
     task:ITask;
@@ -39,7 +32,6 @@ interface ITaskTopRow {
     taskLabels?:ITaskLabel[];
     hasDraft?: boolean;
     blockingUser?: BlockerUser;
-    agents?: IAgent[];
     cardOverflowClamp?: boolean;
 }
 type TaskTimeOnCard = {
@@ -76,29 +68,15 @@ const TaskTagsRowWithOwnTimers:React.FC<ITaskTopRow> = (props) => {
 
 const TaskTagsRowContent:React.FC<ITaskTopRow & TaskTimeOnCard>  = ({
     task,
-    project,
     setShowEstimateModal,
     setShowPriorityModal,
     setShowCreateLabelModal,
     setShowAssignModal,
     toggleDueDate,
     updateActiveItemAndItemInView:updateTaskFocus,
-    dueDate,priority, estimate, taskLabels, hasDraft = false, blockingUser, agents = [],
+    dueDate,priority, estimate, taskLabels, hasDraft = false, blockingUser,
     showTimeTotals, runningTimer, timeTotal, cardOverflowClamp = false}) => {
 
-      const agentPulseDot = useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG)
-      const agentMinute = useMinuteClock(Boolean(task.agentStatus))
-      const agentStatusLine = task.agentStatus && agentStatusIsFresh(task.agentStatus.at, agentMinute)
-        ? agentStatusText(
-            task.agentStatus.agentName,
-            agentStepFor(
-              project?.sections?.find((section) => section.id === task.sectionId)?.section_title,
-              (taskLabels ?? []).map((taskLabel) => taskLabel.label?.value ?? ""),
-            ),
-            task.agentStatus.at,
-          )
-        : null
-      const calm = useFlag(HTPR_8970_CALM_CARDS_FLAG)
       const calmLabels = cardLabels(taskLabels ?? [], (taskLabel) => taskLabel.label?.value ?? "")
       const customFieldValues = (task as ITask & { customFieldValues?: CustomFieldValue[] }).customFieldValues
 
@@ -117,39 +95,13 @@ const TaskTagsRowContent:React.FC<ITaskTopRow & TaskTimeOnCard>  = ({
 
   return (
 
-    (!calm && (agentStatusLine||agents.length>0))||blockingUser||(task.blockingTasks?.length ?? 0)>0||runningTimer||(showTimeTotals && (timeTotal?.totalSeconds ?? 0) > 0)||hasDraft||priority||estimate||dueDate||(calm ? calmLabels.shown.length>0 : (taskLabels&&taskLabels?.length>0))||hasCustomFieldValues?
+    blockingUser||(task.blockingTasks?.length ?? 0)>0||runningTimer||(showTimeTotals && (timeTotal?.totalSeconds ?? 0) > 0)||hasDraft||priority||estimate||dueDate||calmLabels.shown.length>0||hasCustomFieldValues?
     <div
       className={cn(
         cardOverflowClamp ? "basis-full flex min-w-0 max-w-full flex-wrap gap-1 overflow-x-hidden" : "basis-full flex gap-1 flex-wrap",
-        calm && "[&_.label-pill]:!h-5 [&_.label-pill]:!min-h-5 [&_.label-pill]:!py-0 [&_.label-pill]:!px-1.5 [&_.label-pill]:!rounded-[4px] [&_.label-pill]:!text-micro [&_.label-pill]:!leading-4 [&_.label-pill_.lucide-calendar]:!size-3 [&>span]:!h-5 [&>span]:!leading-5",
+        "[&_.label-pill]:!h-5 [&_.label-pill]:!min-h-5 [&_.label-pill]:!py-0 [&_.label-pill]:!px-1.5 [&_.label-pill]:!rounded-[4px] [&_.label-pill]:!text-micro [&_.label-pill]:!leading-4 [&_.label-pill_.lucide-calendar]:!size-3 [&>span]:!h-5 [&>span]:!leading-5",
       )}
     >
-    {!calm && task.agentStatus && agentStatusLine && (
-      agentPulseDot ? (
-        <AgentStatusChip
-          agentName={task.agentStatus.agentName}
-          at={task.agentStatus.at}
-          sectionTitle={project?.sections?.find((section) => section.id === task.sectionId)?.section_title}
-          labelValues={(taskLabels ?? []).map((taskLabel) => taskLabel.label?.value ?? "")}
-          pulseDot
-          truncate
-          className="min-w-0 max-w-full overflow-hidden"
-        />
-      ) : (
-        <LabelWrapper title={agentStatusLine} className="min-w-0 max-w-full overflow-hidden" data-testid="agent-status-chip">
-          <FaRobot className="h-3 w-3 shrink-0 text-icon-dark-gray" />
-          <span className="min-w-0 truncate">{agentStatusLine}</span>
-        </LabelWrapper>
-      )
-    )}
-    {!calm && agents.map((agent) => (
-      <AgentChip
-        key={`agent-${agent.id}`}
-        agent={agent}
-        cardOverflowClamp={cardOverflowClamp}
-        onClick={() => handleClick("Assignees")}
-      />
-    ))}
     {blockingUser && (cardOverflowClamp ? (
       <span className="inline-flex min-w-0 max-w-full overflow-hidden">
         <BlockerChip user={blockingUser} />
@@ -220,8 +172,6 @@ const TaskTagsRowContent:React.FC<ITaskTopRow & TaskTimeOnCard>  = ({
           }
 
 
-          {calm ? (
-            <>
               {calmLabels.shown.map((taskLabel) => (
                 <TaskLabelComponent key={`Label-component-${taskLabel.id}`} stopPropogation={true} fontWeight={500}
                   onClick={() => handleClick("TaskLabels")} flexBasis={false} nowrap={cardOverflowClamp} labelValue={taskLabel.label?.value ?? ""} />
@@ -231,35 +181,6 @@ const TaskTagsRowContent:React.FC<ITaskTopRow & TaskTimeOnCard>  = ({
                   +{calmLabels.more}
                 </span>
               )}
-            </>
-          ) : (() => {
-            const MAX_LABELS = 3;
-            const labels = (taskLabels ?? []).filter(l => l.label?.value);
-            const extra = labels.length - MAX_LABELS;
-            return (
-              <>
-                {labels.slice(0, MAX_LABELS).map((taskLabel) => (
-                  <TaskLabelComponent
-                    key={`Label-component-${taskLabel.id}`}
-                    stopPropogation={true}
-                    fontWeight={500}
-                    onClick={() => handleClick("TaskLabels")}
-                    flexBasis={false}
-                    nowrap={cardOverflowClamp}
-                    labelValue={taskLabel.label?.value ?? ""} />
-                ))}
-                {extra > 0 && (
-                  <span
-                    onClick={() => handleClick("TaskLabels")}
-                    className="opacity-60 cursor-pointer"
-                    style={{ fontSize: 11 }}
-                  >
-                    +{extra}
-                  </span>
-                )}
-              </>
-            );
-          })()}
 
           {hasCustomFieldValues && <CustomFieldChips projectId={task.projectId} values={customFieldValues} cardOverflowClamp={cardOverflowClamp} />}
 
@@ -270,28 +191,6 @@ const TaskTagsRowContent:React.FC<ITaskTopRow & TaskTimeOnCard>  = ({
 
 type TCustomField = { id: string; name: string; type: CustomFieldType };
 type CustomFieldValue = { fieldId: string; value: string; numericValue: number | null };
-
-const AgentChip = ({
-  agent,
-  onClick,
-  cardOverflowClamp,
-}: {
-  agent: IAgent;
-  onClick: () => void;
-  cardOverflowClamp: boolean;
-}) => (
-  <LabelWrapper
-    onClick={(e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      onClick();
-    }}
-    className={cardOverflowClamp ? "min-w-0 max-w-full cursor-pointer overflow-hidden" : "cursor-pointer"}
-  >
-    <FaRobot className="h-3 w-3 shrink-0 text-icon-dark-gray" />
-    <span className={cardOverflowClamp ? "min-w-0 truncate" : "truncate"}>{agent.displayName}</span>
-  </LabelWrapper>
-);
 
 const CustomFieldChips = ({
   projectId,

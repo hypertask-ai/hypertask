@@ -1675,10 +1675,6 @@
 21932.8
 ],
 [
-"tests/htpr-7509-agent-role-cache.test.cjs",
-1565.8
-],
-[
 "tests/htpr-7509-agent-role-screen.test.cjs",
 2969.0
 ],
@@ -1763,12 +1759,8 @@
 8282.8
 ],
 [
-"tests/htpr-7549-first-task-pointer.test.cjs",
+"tests/htpr-7549-pointer.test.cjs",
 1518.2
-],
-[
-"tests/htpr-7549-flag.test.cjs",
-443.8
 ],
 [
 "tests/htpr-7549-starter-task.test.cjs",
@@ -2153,10 +2145,6 @@
 [
 "tests/htpr-7919-allowance-presentation.test.cjs",
 1384.6
-],
-[
-"tests/htpr-7938-fourteen-day-trial.test.cjs",
-2707.9
 ],
 [
 "tests/htpr-7956-bulk-archive-query-count.test.cjs",

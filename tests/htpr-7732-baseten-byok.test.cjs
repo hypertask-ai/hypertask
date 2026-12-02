@@ -24,6 +24,9 @@ const expectedMap = {
 };
 
 function loadModule(relativePath, stubs) {
+  if (!stubs["@/app/api/ai/_lib/aiFunding"]) {
+    stubs = { ...stubs, "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs) };
+  }
   const filename = path.join(root, relativePath);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
@@ -70,7 +73,6 @@ function routingHarness({ enabled = true, plan = "Pro", saved = true, keyEnabled
     } },
     "@/lib/flags/definitions/htpr-7732-baseten-byok": flag,
     "@/lib/flags/definitions/htpr-8207-qwen-max-byok": qwenMaxFlag,
-    "@/lib/flags/definitions/htpr-7634-openai-only-default": {},
     "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false },
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
     "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")),
@@ -87,7 +89,6 @@ function routingHarness({ enabled = true, plan = "Pro", saved = true, keyEnabled
     "@/app/api/ai/_lib/managedGatewayKeys": { MANAGED_TEAM_GATEWAY_PROVIDER: "managed_gateway" },
     "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => plan },
     "@/app/api/ai/chat/stream/modelFallback": {},
-    "@/lib/flags/definitions/htpr-8100-no-paid-fallback": { HTPR_8100_NO_PAID_FALLBACK_FLAG: "htpr-8100-no-paid-fallback" },
     "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false },
   });
   return { api, calls };

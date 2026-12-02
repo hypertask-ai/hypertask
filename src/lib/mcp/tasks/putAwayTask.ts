@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8215_AGENT_ARCHIVE_DELETE_FLAG } from '@/lib/flags/definitions/htpr-8215-agent-archive-delete'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
@@ -43,9 +41,6 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
     if (!ctx) return await mcpRouteUnauthorizedResponse(request)
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
-    if (!(await isFeatureEnabled(HTPR_8215_AGENT_ARCHIVE_DELETE_FLAG, ctx.user.id))) {
-      return NextResponse.json({ success: false, error: `Task ${kind} is not enabled` }, { status: 404 })
-    }
 
     const parsed = await readJsonBody<PutAwayBody>(request)
     if (!parsed.ok) return parsed.response

@@ -280,7 +280,11 @@ test("calendar cards show person and task blockers in month, week, and day views
         cardClassName(taskBlockedByTasks, view),
         /border-\[hsl\(0_62\.8%_30\.6%\)\]/,
       );
-      assert.match(cardClassName(unblockedTask, view), /border-transparent/);
+      assert.match(cardClassName(unblockedTask, view), /border-l-0/);
+      assert.doesNotMatch(
+        cardClassName(unblockedTask, view),
+        /border-\[hsl\(0_62\.8%_30\.6%\)\]/,
+      );
 
       const taskBlockedCard = cardDocument(taskBlockedByTasks, view).querySelector(
         ".kanban-task-card",
