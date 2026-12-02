@@ -52,7 +52,6 @@ for (const mobile of [false, true]) {
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
       "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging" },
       "@/lib/flags/definitions/htpr-7773-chat-header-name": flag,
-      "@/lib/flags/definitions/htpr-7575-phone-chat-delete": { HTPR_7575_PHONE_CHAT_DELETE_FLAG: "htpr-7575-phone-chat-delete" },
       "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
       "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
       "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
@@ -79,7 +78,7 @@ for (const mobile of [false, true]) {
       await render();
       assert.equal(title().textContent, "triage done column");
       await React.act(async () => container.querySelector('[aria-label="Chat history"]').click());
-      const rows = [...container.querySelectorAll("#ai-chat-session-history li button")];
+      const rows = [...container.querySelectorAll("#ai-chat-session-history li button:not([aria-label=\"Delete chat\"])")];
       assert.deepEqual(rows.map((row) => row.textContent), ["triage done column", "Release checklist"]);
       await React.act(async () => rows[1].click());
       await render();

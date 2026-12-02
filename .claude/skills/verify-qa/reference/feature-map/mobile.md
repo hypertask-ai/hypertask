@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `phone-zoom` Phone zoom.
-- `phone-chat-delete` With `htpr-7575-phone-chat-delete` on, each personal chat row in the phone history list has a trash button labeled Delete chat. It asks "Delete this chat?" before it deletes. Agent rows do not get the button. Off, the button is hidden.
+- `phone-chat-delete` Each personal chat row in the phone history list has a trash button labeled Delete chat. It asks "Delete this chat?" before it deletes. Agent rows do not get the button.
 - `phone-new-task-layout` With `htpr-8029-phone-new-task-layout` on, the phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged. Off keeps the full-screen sheet.
 - `phone-fab-dock-fallback` With `htpr-9829-board-mobile-layout-stability` on, Create task and Ask AI on board, calendar and other primary-dock routes start above the bottom tab bar (`src/components/Global/MobileFloatingActionButton.tsx`). They use at least the 65px tab bar height from `src/components/Global/mobileDockHeight.ts`, even when a dockless route left the dock height at 0px. Off keeps the 0px fallback.
 - `phone-profile-switcher` Phone only (390x844); desktop uses the sidebar account menu. With `htpr-9697-profile-account-switcher` on, the profile picture at the right of the phone top bar (`MobileTopBarActions`, after Commands) is a button labeled Switch account. Tapping it opens the Switch account dialog with every signed-in account and Add account. Settings stays under Commands and the side menu avatar. Off, the same button is labeled Settings and opens Settings > General.
@@ -70,13 +70,11 @@ change shared provider settings. Delete only this run's QA fixtures.
 
 ### Delete a chat on the phone
 
-At 390x844, with `htpr-7575-phone-chat-delete` on, open AI chat and open
-the chat history list. A personal row has an icon button with
+At 390x844, open AI chat and open the chat history list. A personal row has an icon button with
 `aria-label="Delete chat"` (not visible row text).
 Tap it. The browser asks "Delete this chat?". Confirm, and that chat
 leaves the list. Cancel, and it stays. An agent chat row has no trash
-button. Flag off, the trash button is absent on every row. Desktop
-delete is the same confirm and the same delete action.
+button. Desktop delete is the same confirm and the same delete action.
 
 ### New task sheet on the phone
 
