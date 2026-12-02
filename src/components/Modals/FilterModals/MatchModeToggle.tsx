@@ -1,6 +1,4 @@
 import useFilters from "@/hooks/Homepage/Filters/useFilters";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { nextFilterMatch, supportsMatchMode, TFilter, TFilterMatch } from "@/models/Filters/model";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useRecoilValue } from "@/lib/state";
@@ -20,7 +18,6 @@ type Props = {
 const MatchModeToggle = ({ type, noun, view }: Props) => {
   const currentProject = useRecoilValue(currentProjectAtom);
   const { toggleFilterValueMatch } = useFilters();
-  const tagHideEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG);
   const myTasksFilters = useMyTasksFilterController();
   const kanbanActive = getActiveFiltersFromProject(currentProject).addedFilters.find(
     (filter) => filter.type === type
@@ -29,8 +26,7 @@ const MatchModeToggle = ({ type, noun, view }: Props) => {
     (filter) => filter.type === type
   );
   const activeFilter = view === "MyTasks" ? myTasksActive : kanbanActive;
-  let hideEnabled = false;
-  if (tagHideEnabled && type === "Labels") hideEnabled = true;
+  const hideEnabled = type === "Labels";
   const storedMatch = activeFilter?.match;
   let match: TFilterMatch = "ANY";
   if (storedMatch === "HIDE" && hideEnabled) match = "HIDE";

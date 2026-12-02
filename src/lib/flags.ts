@@ -146,6 +146,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7938-fourteen-day-trial",
   "htpr-8100-no-paid-fallback",
   "htpr-7289-resume-signup-provisioning",
+  "htpr-8171-hide-tags",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-8971-card-settings": true,
@@ -239,6 +240,7 @@ const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7938-fourteen-day-trial": true,
   "htpr-8100-no-paid-fallback": true,
   "htpr-7289-resume-signup-provisioning": true,
+  "htpr-8171-hide-tags": true,
 } as const;
 
 export const FEATURE_FLAG_KEYS = FEATURE_FLAG_DEFINITIONS.map(({ key }) => key);
