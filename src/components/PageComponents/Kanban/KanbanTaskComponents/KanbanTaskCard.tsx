@@ -1,6 +1,5 @@
 import { HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8629-kanban-hover-layout";
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { HTPR_8255_KANBAN_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8255-kanban-cleanup";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8960_BORDER_ONLY_SELECT_FLAG } from "@/lib/flags/definitions/htpr-8960-border-only-select";
 import { HTPR_8970_CALM_CARDS_FLAG } from "@/lib/flags/definitions/htpr-8970-calm-cards";
@@ -117,7 +116,6 @@ const KanbanTaskCard = ({
   phoneHoldSelect = false,
 }: KanbanTaskCardProps) => {
   const isMobile = useContext(MobileViewContext);
-  const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG);
   const stableHoverLayout = useFlag(HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG);
   const borderOnlySelect = useFlag(HTPR_8960_BORDER_ONLY_SELECT_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
@@ -221,7 +219,7 @@ const KanbanTaskCard = ({
         archiveNotificationCallback={archiveNotificationCallback}
         hover={hover}
         handleStarTask={handleStarTask}
-        avatarSize={cleanup ? (isMobile ? 18 : 20) : undefined}
+        avatarSize={isMobile ? 18 : 20}
         staleClock={showsStaleClock ? (
           <TaskStaleClock
             enabled={getActiveStalenessFromProject(project)}

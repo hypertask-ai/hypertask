@@ -6,7 +6,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7614_SELECTED_CARD_BORDER_FLAG } from "@/lib/flags/keys";
-import { HTPR_8255_KANBAN_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8255-kanban-cleanup";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 interface ITaskDraggableContainer {
@@ -44,7 +43,6 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
 }) => {
   const isMbl = useContext(MobileViewContext);
   const selectedCardBorder = useFlag(HTPR_7614_SELECTED_CARD_BORDER_FLAG);
-  const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const selectionLine = selectedCardBorder
@@ -61,9 +59,8 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       : blocked
         ? "blocked"
         : "plain";
-  const legacyStroke = blocked ? "border-l-[3px]" : "border-l-4";
   const selectedKeepsLayout = Boolean(onSelectToggle) && active && !blocked;
-  const cleanupStroke = {
+  const stroke = {
     "selected-blocked": "border-l-4 border-[hsl(0_62.8%_30.6%)]",
     selected: selectedKeepsLayout ? "border-l-4 border-transparent" : "border-l-0",
     "active-blocked": "border-l-4 border-[hsl(0_62.8%_30.6%)]",
@@ -71,15 +68,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
     blocked: "border-l-4 border-[hsl(0_62.8%_30.6%)]",
     plain: "border-l-0",
   }[cardState];
-  const cardStateClasses = {
-    "selected-blocked": `${selectionLine} border-[hsl(0_62.8%_30.6%)] bg-kanban-active-cardbg hover:bg-hover-active`,
-    selected: `${selectionLine} border-transparent bg-kanban-active-cardbg hover:bg-hover-active`,
-    "active-blocked": "border-[hsl(0_62.8%_30.6%)] bg-kanban-active-cardbg hover:bg-hover-active",
-    active: "border-white-black bg-kanban-active-cardbg hover:bg-hover-active",
-    blocked: "border-[hsl(0_62.8%_30.6%)] bg-cardBackground hover:bg-hoverCardBackground hover:shadow-md",
-    plain: "border-transparent bg-cardBackground hover:bg-hoverCardBackground hover:shadow-md",
-  }[cardState];
-  const cleanupStateClasses = {
+  const stateClasses = {
     "selected-blocked": `${selectionLine} bg-kanban-active-cardbg hover:bg-hover-active`,
     selected: `${selectionLine} bg-kanban-active-cardbg hover:bg-hover-active`,
     "active-blocked": "bg-kanban-active-cardbg hover:bg-hover-active",
@@ -118,8 +107,8 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       className={cn(
         isMbl ? "shadow-sm" : "shadow-md",
         isMbl && snapshot?.isDragging && "shadow-md",
-        cleanup ? cleanupStroke : legacyStroke,
-        cleanup ? cleanupStateClasses : cardStateClasses,
+        stroke,
+        stateClasses,
         cardBody,
         cardOverflowClamp && "min-w-0 max-w-full",
         parentClassName
@@ -147,9 +136,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       <Link
         prefetch={false}
         className={cn(
-          cleanup
-            ? `flex items-center gap-1.5 flex-wrap ${stroked ? "p-2" : "py-2 pr-2 pl-3"}`
-            : "flex items-center p-2 gap-1.5 flex-wrap",
+          `flex items-center gap-1.5 flex-wrap ${stroked ? "p-2" : "py-2 pr-2 pl-3"}`,
         cardOverflowClamp &&
           "min-w-0 w-full max-w-full overflow-x-hidden",
           linkClassName

@@ -33,7 +33,6 @@
 - `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
 - `board-card-data-once` With `htpr-7677-board-card-data-once` on, the board reads drafts and running timers once and shares them with every card. The choice is fixed when the board opens. Off lets each card read both lists itself.
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
-- `kanban-cleanup` With `htpr-8255-kanban-cleanup` on, cards and columns use a 4px radius, Graphite 2 scroll thumbs are square, desktop card avatars are 20px, and plain cards drop the extra hover shadow and the hidden left stroke. Off restores the previous classes. Column order and the other views stay.
 - `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
 - `table-group-by-tag` With `htpr-8630-table-group-by-tag` on for Owner + QA, table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view. Off keeps column grouping unless `htpr-8974-table-group-modes` is also on.
 - `bulk-move-board` With `htpr-8737-bulk-move-board` on for Owner + QA, selected tickets can move to another board. The drive is under Bulk move between boards. Off hides the command and the bulk endpoint refuses.
@@ -150,8 +149,6 @@ First card draw: with `htpr-7644-board-cards-first-draw` on, reload a board whos
 Shared card data: with `htpr-7677-board-card-data-once` on, reload and confirm Draft marks and running timers still match, with one drafts read and one timers read for the board. Off, each card reads both.
 
 Calendar controls: with `htpr-7962-calendar-control-state` on, the filter button's accessible name is Filter, off or Filter, N active, and sort is Sort, off or Sort, by the mode. Off, the names are Show filter options and Show sorting options. The active icon stays raw blue.
-
-Kanban cleanup: with `htpr-8255-kanban-cleanup` on, cards and columns are 4px radius, Graphite 2 thumbs are square, and desktop avatars are 20px. Off restores the previous radius, thumb, and shadow.
 
 Leave out columns: with `htpr-8536-section-not-filter` on, an agent list or search with filter.section_not set to one column title omits that column. The same call with filter.section as well is a validation refusal. Off, the exclusion is ignored.
 

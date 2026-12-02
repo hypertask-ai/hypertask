@@ -25,7 +25,6 @@ function render(enabled, mobile, props = {}) {
     "@/hooks/useFlag": {
       useFlag: (key) => key === flagKey && enabled,
     },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
     "@/lib/flags/keys": flag,
     "@/lib/contexts/mobileContext": { MobileViewContext },
