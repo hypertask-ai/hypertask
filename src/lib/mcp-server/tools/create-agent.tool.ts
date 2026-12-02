@@ -1,4 +1,4 @@
-import { HTPR_7529_MCP_ACT_AS_AGENT_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7118_MCP_AGENT_CREATE_FLAG } from "@/lib/flags/keys";
 import { getMcpExecutionContext } from "@/lib/mcp/operationContext";
 import { TOOL_METADATA } from "../config/tool-metadata";
@@ -14,13 +14,10 @@ export const createAgentTool = {
     executeWithService(context, ManagementService, async (service, input) => {
       const userId =
         typeof context === "string" ? getMcpExecutionContext(context)?.user.id : undefined;
-      const enabled = (flag: string) =>
-        userId ? isFeatureEnabled(flag, userId).catch(() => false) : Promise.resolve(false);
-      const useBearerRoute = await enabled(HTPR_7118_MCP_AGENT_CREATE_FLAG);
+      const useBearerRoute = userId
+        ? await isFeatureEnabled(HTPR_7118_MCP_AGENT_CREATE_FLAG, userId).catch(() => false)
+        : false;
       if (!CreateAgentInputSchema.parse(input).ensure) return service.createAgent(input, { useBearerRoute });
-      if (!(await enabled(HTPR_7529_MCP_ACT_AS_AGENT_FLAG))) {
-        throw new Error("agents ensure is not switched on for this account yet; use agents list and create.");
-      }
       return service.ensureAgent(input, { useBearerRoute });
     }, args),
 };

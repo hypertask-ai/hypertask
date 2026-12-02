@@ -80,7 +80,7 @@ Each reaction in the comments list includes its `createdAt` ISO timestamp. `POST
 
 ## Acting as an owned agent
 
-A person's MCP connection (OAuth or account token, not an agent token or management key) can talk on a board as one of their agents without holding its token. This is behind `htpr-7529-mcp-act-as-agent` (Owner + QA); with it off, `as_agent` is not advertised and is refused, and `ensure` on create is refused.
+A person's MCP connection (OAuth or account token, not an agent token or management key) can talk on a board as one of their agents without holding its token.
 
 1. `hypertask_agents create {display_name, project_ids, role, ensure: true}` returns the caller's active agent with that display name (case-insensitive), adding any missing boards, or creates it. Calling it again returns the same id. It never returns a token.
 2. `as_agent: <agent UUID>` inside `input` on `hypertask_tasks` create/update/move/assign, `hypertask_comments` list/add/update/delete and `hypertask_decisions` create/list/get/cancel runs the action with the agent's identity. The server checks that the caller owns the agent, that it is not revoked or archived, that it is an Accepted member of the ticket's board (and of `target_project_id` on move), and that a read-role agent does not write.

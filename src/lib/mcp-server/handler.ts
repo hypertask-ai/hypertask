@@ -152,7 +152,7 @@ export async function mcpHandler(request: Request): Promise<Response> {
       const resolvedTools = resolvePortableTools(MCP_TOOLS as PortableTool[]).map((tool) =>
         tool.name === presenceTool.name ? presenceTool : tool,
       )
-      const actAsAgent = await actAsAgentAvailable(ctx)
+      const actAsAgent = actAsAgentAvailable(ctx)
       const availableTools = await boardAccessCatalog(resolvedTools, ctx)
       const portableTools = await appendCodeModeTools(observeFeedbackTools(await appendAgentChatTools(selectMcpTools(
         availableTools,

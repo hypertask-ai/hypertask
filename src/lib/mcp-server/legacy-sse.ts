@@ -174,7 +174,7 @@ export async function handleLegacySseRequest(
             }
             if (method === 'tools/list' || method === 'tools/call') {
               const presenceTool = await getAgentPresenceTool(userId)
-              const actAsAgent = Boolean(ctx && await actAsAgentAvailable(ctx))
+              const actAsAgent = Boolean(ctx && actAsAgentAvailable(ctx))
               const available = await boardAccessCatalog(tools
                 .map((tool) => tool.name === presenceTool.name ? presenceTool : tool), ctx)
               const catalog = await appendCodeModeTools(observeFeedbackTools(await appendAgentChatTools(selectMcpTools(available, true, {
