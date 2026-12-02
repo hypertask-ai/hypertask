@@ -594,7 +594,7 @@ test("a fixture that cannot be resolved is unrunnable and never rolls back", asy
   }
 });
 
-test("the chained watch replaces the crons and keeps the production fixture serialized", async () => {
+test("the cron watch replaces the prod-health schedule without a sleeping hand-off and keeps the production fixture serialized", async () => {
   const workflow = await readFile(".github/workflows/prod-health.yml", "utf8");
   const watch = await readFile(".github/workflows/production-watch.yml", "utf8");
 
@@ -604,7 +604,7 @@ test("the chained watch replaces the crons and keeps the production fixture seri
     watch,
     /group: production-watch\n  cancel-in-progress: false/,
   );
-  assert.match(watch, /hand-off --workflow production-watch\.yml/);
+  assert.doesNotMatch(watch, /hand-off --workflow production-watch\.yml/);
   assert.match(
     workflow,
     /group: prod-health\n  cancel-in-progress: false/,
