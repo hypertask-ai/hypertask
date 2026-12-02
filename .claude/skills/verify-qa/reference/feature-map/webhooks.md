@@ -53,8 +53,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 ## Gotchas
 
 - Signing keys stored encrypted (`enc:v1:`, HTPR-7624; every new or rotated key, and a 10-minute sweep encrypts old plain keys): a key that cannot be opened (wrong or replaced `BYOK_CIPHER_SECRET`, damaged value) makes the delivery fail with "Webhook signing key is unavailable" and no request is sent. The hint then shows `unavailable`.
-- Old plain-text keys must keep delivering until the backfill cron (`/api/cron/webhook-signing-key-sweep`, runs only when the flag is Everyone) seals them.
-- Rollback: once any key is sealed, reverting below HTPR-7624 makes those endpoints sign with the stored ciphertext, so receivers reject the deliveries. Switch the flag Off instead.
+- Old plain-text keys must keep delivering until the backfill cron (`/api/cron/webhook-signing-key-sweep`, runs unconditionally) seals them.
+- Rollback floor: once any key is sealed, never revert below HTPR-7624 (older builds sign with the stored ciphertext and receivers reject deliveries). Roll back only to a build that can decrypt `enc:v1:` keys, or rotate affected webhook signing keys after fixing `BYOK_CIPHER_SECRET`.
 - Team-owner checks: only the team owner can manage workspace webhooks (403 otherwise), and a board must belong to the chosen team.
 - A sealed header that cannot be opened. The delivery fails and no request is sent.
 - Combining `bearer_secret` with `auth_header_name`. The save is rejected.
