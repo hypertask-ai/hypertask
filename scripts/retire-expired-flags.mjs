@@ -17,15 +17,15 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     "dry-run": { type: "boolean" }, "migration-name": { type: "string", default: "retire_expired_flags_batch" },
   } });
   const count = Number(values.count), requested = values.keys?.split(",");
-  if (!Number.isInteger(count) || count < 1 || count > 5 || (requested &&
-      (!requested.length || requested.length > 5 || new Set(requested).size !== requested.length)) ||
-      !/^[a-z][a-z0-9_]*$/.test(values["migration-name"])) throw new Error("Use 1..5 unique keys, --count 1..5 and a lowercase migration name");
+  if (!Number.isInteger(count) || count < 1 || count > 25 || (requested &&
+      (!requested.length || requested.length > 25 || new Set(requested).size !== requested.length)) ||
+      !/^[a-z][a-z0-9_]*$/.test(values["migration-name"])) throw new Error("Use 1..25 unique keys, --count 1..25 and a lowercase migration name");
   const read = (file) => readFileSync(path.join(root, file), "utf8");
   if (flagStates === undefined && values["flag-states"]) flagStates = JSON.parse(readFileSync(path.resolve(root, values["flag-states"]), "utf8"));
   else if (flagStates === undefined) {
     const token = env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN;
     if (!token) throw new Error("Provide --flag-states <admin-flags.json> or AGENT_TOKEN/HYPERTASKS_JWT_TOKEN to verify persisted FeatureFlag.keep state");
-    const res = await fetchImpl("https://app.hypertask.ai/api/admin/flags", { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const res = await fetchImpl("https://app.hypertask.ai/api/mcp/flags", { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`Failed to load persisted feature flag state: ${res.status}`);
     flagStates = (await res.json()).flags;
   }

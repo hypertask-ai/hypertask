@@ -60,22 +60,23 @@ async function fixture(t, count = 3, bad = "", direct = false) {
   };
   return { root, git, write, commit, keys, flagStates, remove, evaluate };
 }
-for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
+for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [25, ""], [26, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
   test(`exact retirement of ${count} flags: ${bad || "valid"}`, async (t) => {
     const f = await fixture(t, count, bad); await f.remove();
     const result = await f.evaluate();
-    assert.equal(result.pass, count <= 5 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
+    assert.equal(result.pass, count <= 25 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
     if (result.pass) assert.match(result.reason, /already on for everyone/);
   });
 }
-test("codemod dry-run is read-only and its deterministic five-flag batch passes the gate", async (t) => {
-  const f = await fixture(t, 5), { retireExpiredFlags } = await codemod, args = { ...f, now }, before = f.git("status", "--porcelain");
-  const summary = await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "5"] });
-  assert.deepEqual(summary, { eligible: 5, selected: f.keys });
-  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "5"] }), summary);
+test("codemod dry-run is read-only and its deterministic 25-flag batch passes the gate", async (t) => {
+  const f = await fixture(t, 25), { retireExpiredFlags } = await codemod, args = { ...f, now }, before = f.git("status", "--porcelain");
+  const summary = await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "25"] });
+  assert.deepEqual(summary, { eligible: 25, selected: f.keys });
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "25"] }), summary);
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--keys", f.keys.join(",")] }), summary);
   assert.equal(fs.existsSync(path.join(f.root, "src/lib/flags/definitions/index.generated.ts")), false);
   assert.equal(f.git("status", "--porcelain"), before);
-  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--count", "5"] }), summary);
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--count", "25"] }), summary);
   const result = await f.evaluate(); assert.equal(result.pass, true, result.reason);
 });
 test("direct server checks retire as a read-only dry-run and an exact five-flag cleanup", async (t) => {
@@ -141,7 +142,7 @@ test("persisted keep state is required, loaded from JSON or authenticated API, a
     assert.equal((await retireExpiredFlags({ ...args, argv: [...args.argv, "--flag-states", "docs/admin-flags.json"] })).eligible, Number(!keep));
   }
   const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://app.hypertask.ai/api/admin/flags"); assert.equal(options.headers.Authorization, "Bearer tok");
+    assert.equal(url, "https://app.hypertask.ai/api/mcp/flags"); assert.equal(options.headers.Authorization, "Bearer tok");
     assert.equal(options.redirect, "error"); assert.ok(options.signal instanceof AbortSignal);
     return { ok: true, json: async () => ({ flags }) };
   };
@@ -187,5 +188,6 @@ test("explicit release dates override persisted dates and are accepted from JSON
 test("codemod uses an inclusive fourteen-day release window and rejects oversized batches", async (t) => {
   const f = await fixture(t, 3), { retireExpiredFlags } = await codemod;
   for (const [date, eligible] of [["2026-10-14T23:59:59.999Z", 0], ["2026-10-15T00:00:00Z", 3]]) assert.equal((await retireExpiredFlags({ ...f, now: new Date(date), argv: ["--dry-run"] })).eligible, eligible);
-  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--count", "6"] }), /1\.\.5/);
+  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--count", "26"] }), /1\.\.25/);
+  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--keys", Array.from({ length: 26 }, (_, i) => `htpr-${100 + i}-fixture`).join(",")] }), /1\.\.25/);
 });
