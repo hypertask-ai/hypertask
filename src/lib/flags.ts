@@ -97,6 +97,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7871-ctrlk-ellipsis",
   "htpr-7852-internal-team-saved-plan",
   "htpr-7924-free-storage-2gb",
+  "htpr-8100-no-paid-fallback",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7982-cancelled-free": true,
@@ -141,6 +142,7 @@ const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7871-ctrlk-ellipsis": true,
   "htpr-7852-internal-team-saved-plan": true,
   "htpr-7924-free-storage-2gb": true,
+  "htpr-8100-no-paid-fallback": true,
 } as const;
 
 export const FEATURE_FLAG_KEYS = FEATURE_FLAG_DEFINITIONS.map(({ key }) => key);
