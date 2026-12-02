@@ -74,7 +74,6 @@ const TaskTopRow = loadComponent(
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
-    "@/lib/flags/definitions/htpr-8970-calm-cards": { HTPR_8970_CALM_CARDS_FLAG: "htpr-8970-calm-cards" },
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
     "@/lib/flags/definitions/htpr-9075-card-property-row": { HTPR_9075_CARD_PROPERTY_ROW_FLAG: "htpr-9075-card-property-row" },
     "@/lib/agentStatus/cardStatus": { useCardAgentStatus: () => null, stackFaces: (users, agents) => ({ users, agents }) },
@@ -232,10 +231,10 @@ for (const enabled of [false, true]) {
         assert.ok(link.textContent.includes("HTPR-1: Parent card"));
         assert.ok(link.textContent.includes("HTPR-42"));
         assert.ok(link.textContent.includes("Example card"));
-        assert.ok(link.querySelector(".task-ticket-id").parentElement.querySelector("svg"), "unread notification remains visible");
+        assert.ok(link.querySelector("[data-testid='card-inbox-flag'] svg"), "unread notification remains visible");
         assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), !enabled);
         assert.equal(link.classList.contains("pl-7"), selecting);
-        if (!selecting) assert.ok(link.classList.contains("pl-3"));
+        if (!selecting) assert.ok(link.classList.contains("px-3"));
         assert.equal(button.classList.contains("-left-2"), enabled && !selecting);
         assert.equal(button.classList.contains("left-2"), !enabled || selecting);
         assert.equal(button.style.width, "15px");

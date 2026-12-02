@@ -4,7 +4,6 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { loader, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const PULSE_FLAG = "htpr-7339-agent-pulse-dot";
-const CALM_FLAG = "htpr-8970-calm-cards";
 const cn = loader({
   "@/lib/constants/APIRouteConstants": {},
   "@/lib/realtime/client": {},
@@ -14,7 +13,7 @@ const empty = () => null;
 const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 function topRow({ pulse, at = minutesAgo(2), sectionTitle = "In Progress", agentAssignees } = {}) {
-  const flags = { [CALM_FLAG]: true, [PULSE_FLAG]: pulse };
+  const flags = { [PULSE_FLAG]: pulse };
   const TaskTopRow = loader({
     "@/hooks/useFlag": { useFlag: (key) => Boolean(flags[key]) },
     "@/utils/undoActions/helperFuncs": { cn },

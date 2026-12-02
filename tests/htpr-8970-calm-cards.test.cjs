@@ -3,8 +3,6 @@ const test = require("node:test");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { loader, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-8970-calm-cards";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
 const { cardLabels } = loader()("src/lib/kanban/cardLabels.ts");
 const cn = loader({
   "@/lib/constants/APIRouteConstants": {},
@@ -17,16 +15,11 @@ const empty = () => null;
 
 function load(file, enabled, mocks = {}) {
   return loader({
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/utils/undoActions/helperFuncs": { cn },
     ...mocks,
   })(`src/components/PageComponents/Kanban/KanbanTaskComponents/${file}`).default;
 }
-
-test("the flag ships at Owner + QA as an improvement with small risk", () => {
-  const { key, kind, defaultMode, releaseRisk } = flag.default;
-  assert.deepEqual([key, kind, defaultMode, releaseRisk.risk], [flagKey, "improvement", "OWNER_AND_QA", "small"]);
-});
 
 test("cards hide routing tags, put the type tag first and show at most two", () => {
   const values = ["brain-medium", "🗺️ MOBILE", "IMPROVEMENT ⚒️", "design-pass", "DESIGN 🎨", "AI CHAT 💬"];
@@ -56,7 +49,7 @@ function topRow(enabled, props) {
   }));
 }
 
-test("flag on: one inbox icon, blue when unread and grey when read, and a stack with the working dot last", () => {
+test("one inbox icon, blue when unread and grey when read, and a stack with the working dot last", () => {
   const unread = topRow(true, {});
   assert.ok(!unread.includes("In inbox"));
   assert.match(unread, /title="New in your inbox"[^>]*color-rich-text-link/);
@@ -69,12 +62,6 @@ test("flag on: one inbox icon, blue when unread and grey when read, and a stack 
   assert.match(unread, /data-step="working"[^>]*color-pull-request-green/);
   const review = topRow(true, { project: { sections: [{ id: 2, section_title: "AI Review" }] } });
   assert.match(review, /data-step="in review"[^>]*color-card-age-warn/);
-});
-
-test("flag off: the top row keeps the In inbox pill, the blue dot and the old stack", () => {
-  const html = topRow(false, {});
-  for (const kept of ["In inbox", "w-new-notification", "ml-[-14px]"]) assert.ok(html.includes(kept), kept);
-  assert.ok(!html.includes("card-inbox-flag"));
 });
 
 function card(enabled, task) {
@@ -96,7 +83,7 @@ function card(enabled, task) {
   }));
 }
 
-test("flag on: stale cards show a clock and the worst day count, fresh cards show nothing", () => {
+test("stale cards show a clock and the worst day count, fresh cards show nothing", () => {
   const warn = card(true, { sectionChangedAt: daysAgo(9), lastCommentAt: daysAgo(3) });
   assert.match(warn, /data-level="warn"[^>]*title="On board 30d\nIn this column 9d\nLast comment 3d ago"[^>]*color-card-age-warn/);
   assert.match(warn, /<\/svg>9d<\/span>/);
@@ -104,6 +91,4 @@ test("flag on: stale cards show a clock and the worst day count, fresh cards sho
   const hot = card(true, { sectionChangedAt: daysAgo(2), lastCommentAt: daysAgo(25) });
   assert.match(hot, /data-level="hot"[^>]*color-card-age-hot[\s\S]*25d<\/span>/);
   assert.ok(!card(true, { sectionChangedAt: daysAgo(1), lastCommentAt: daysAgo(1) }).includes("card-stale-clock"));
-  const off = card(false, { sectionChangedAt: daysAgo(9), lastCommentAt: daysAgo(3) });
-  assert.ok(off.includes("9d in column") && !off.includes("card-stale-clock"), "flag off keeps the age line");
 });
