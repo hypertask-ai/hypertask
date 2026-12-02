@@ -9,7 +9,7 @@ description: Optional. Use only when a ticket or Valentin asks for a Hypertask w
 
 ## When
 
-**Only when asked.** Visible UI no longer waits for a wireframe before code: it ships behind a private Owner + QA flag with live proof and review notes ([flag rules](../../reference/flags.md#feature-flags-for-new-user-facing-behavior), Valentin, 2026-12-02). Use this skill only when a ticket or Valentin asks for a wireframe to compare options. Never park a ticket in **UX Sign-off** waiting for one.
+**Only when asked.** Visible UI no longer waits for a wireframe before code: it ships behind a private Owner + QA flag with live proof and review notes ([flag rules](../../reference/flags.md#feature-flags-for-new-user-facing-behavior), Valentin, 2026-12-02). Use this skill only when a ticket or Valentin asks for a wireframe to compare options. `wireframe publish` still moves that ticket to **UX Sign-off** for his answer, but it never gates code.
 
 ## Rules that never bend
 
