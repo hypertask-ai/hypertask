@@ -82,7 +82,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
   }
   const runStartedAt = performance.now();
   const buffered = [];
-  let typeScriptOutput = "";
+  const typeScriptCases = createExecutionCounter();
   const write = lane > 0 ? (chunk) => buffered.push(chunk) : (chunk) => process.stdout.write(chunk);
   console.log(lane > 0 ? `\n> ${label} (started)` : `\n> ${label}`);
   const parser = createTapParser();
@@ -96,7 +96,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       write(chunk);
-      if (!nodeTests && namePatterns.length > 0) typeScriptOutput += chunk;
+      if (!nodeTests) typeScriptCases.push(chunk);
       parser.push(chunk);
       execution.stdout.push(chunk);
     });
@@ -128,7 +128,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
         }
       } else {
         fileDurations.push({ file: args.at(-1), durationMs, concurrency, serial });
-        matchedCases += countMatchedCases(typeScriptOutput, []);
+        matchedCases += typeScriptCases.finish().executed;
       }
       const outcome = checkOutcome(status ?? 1, parser.finish(), quarantine);
       if (signal && deferred && files.length > 0) {

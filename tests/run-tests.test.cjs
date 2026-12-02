@@ -366,9 +366,14 @@ test("a named case runs only that case, whether its file runs alone or in a shar
 
 test("a named case reaches TypeScript tests too", (t) => {
   const directory = fixture(t, focusedSources);
-  const { status, stdout, stderr } = run(directory, ["tests/delta.test.ts", "tests/alpha.test.cjs", "--test-name-pattern=two"]);
-  assert.equal(status, 0, stderr);
-  assert.deepEqual(ranCases(stdout), ["alpha two", "delta two"]);
+  const mixed = run(directory, ["tests/delta.test.ts", "tests/alpha.test.cjs", "--test-name-pattern=two"]);
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.deepEqual(ranCases(mixed.stdout), ["alpha two", "delta two"]);
+  for (const reporter of ["", "--test-reporter=spec"]) {
+    const alone = run(directory, ["tests/delta.test.ts", "--test-name-pattern=delta one"], { NODE_OPTIONS: reporter });
+    assert.equal(alone.status, 0, alone.stderr);
+    assert.deepEqual(ranCases(alone.stdout), ["delta one"]);
+  }
 });
 
 test("a pattern npm took as its own option still selects only that case", (t) => {
