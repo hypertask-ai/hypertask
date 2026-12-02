@@ -1,4 +1,4 @@
-import { reportError } from "@/lib/errors/reportError";
+import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -135,12 +135,10 @@ export async function POST(request: NextRequest) {
         { status: 404 },
       );
     }
-    await reportError({
-      message: error instanceof Error ? error.message : "AI request failed",
-      stack: error instanceof Error ? error.stack : undefined,
+    await reportAiRequestError({
       url: "/api/ai/project/memory",
-      source: "handled",
-      extra: { stage: "request" },
+      stage: "request",
+      error,
     });
     console.error("Board memory request failed", error);
     return NextResponse.json({ error: "Request failed" }, { status: 500 });
@@ -196,12 +194,10 @@ async function withUser(handler: (userId: number) => Promise<NextResponse>) {
         { status: 404 },
       );
     }
-    await reportError({
-      message: error instanceof Error ? error.message : "AI request failed",
-      stack: error instanceof Error ? error.stack : undefined,
+    await reportAiRequestError({
       url: "/api/ai/project/memory",
-      source: "handled",
-      extra: { stage: "request" },
+      stage: "request",
+      error,
     });
     console.error("Board memory request failed", error);
     return NextResponse.json({ error: "Request failed" }, { status: 500 });

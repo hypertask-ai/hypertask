@@ -9,6 +9,7 @@ let currentUser = null;
 let authError = null;
 let learnError = null;
 const calls = [];
+const reports = [];
 class StubBoardMemoryProjectAccessError extends Error {}
 
 function stubModule(relativePath, exports) {
@@ -25,6 +26,11 @@ stubModule("src/app/api/ai/_lib/editorAi.ts", {
   getCurrentUserFromCookies: async () => {
     if (authError) throw authError;
     return currentUser;
+  },
+});
+stubModule("src/lib/errors/reportError.ts", {
+  reportError: async (report) => {
+    reports.push(report);
   },
 });
 stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => true });
@@ -60,6 +66,7 @@ const { BoardMemoryBusyError, BoardMemoryRateLimitError } = jiti(
 
 test.beforeEach(() => {
   calls.length = 0;
+  reports.length = 0;
   currentUser = null;
   authError = null;
   learnError = null;
@@ -313,6 +320,42 @@ test("board memory route hides unexpected internal error details", async () => {
   } finally {
     console.error = originalConsoleError;
   }
+});
+
+test("board memory route reports a Token Pass refusal as a classified AI failure", async () => {
+  currentUser = { id: 6 };
+  const providerText =
+    "Your Token Pass only covers requests served by the token-pass provider. A positive credit balance is required for other models and providers. Add credits at https://vercel.com/d to continue.";
+  learnError = new Error(providerText);
+  const originalConsoleError = console.error;
+  console.error = () => undefined;
+  try {
+    const response = await route.POST(
+      new NextRequest("https://app.hypertask.ai/api/ai/project/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          projectId: 15,
+          type: "edited_ai_title",
+          originalText: "Customer import",
+          correctedText: "Member import",
+        }),
+      }),
+    );
+
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: "Request failed" });
+  } finally {
+    console.error = originalConsoleError;
+  }
+
+  assert.equal(reports.length, 1);
+  const [report] = reports;
+  assert.equal(report.message, "AI request failed (credit_exhausted)");
+  assert.equal(report.url, "/api/ai/project/memory");
+  assert.equal(report.stack, undefined);
+  assert.deepEqual(report.extra, { stage: "request", errorClass: "credit_exhausted" });
+  assert.doesNotMatch(JSON.stringify(report), /Token Pass|vercel\.com/);
 });
 
 test("board memory route maps typed project access failures to 404", async () => {
