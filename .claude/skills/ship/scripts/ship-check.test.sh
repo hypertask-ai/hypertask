@@ -1467,6 +1467,91 @@ MOCK
 }
 leftovers_proof_tests
 
+ops_proof_tests() {
+  local bin=$E/ops-bin run=$E/HTPR-9789/2026-12-02-qa-run-1
+  local ops feature doctor runline left cases out got
+  mkdir -p "$bin" "$run"
+  printf 'png' > "$run/plan.png"
+  printf 'exit 0\n' > "$run/plan.txt"
+  : > "$run/empty.txt"
+  echo 4243 > "$E/HTPR-9789/pr"
+  cat > "$bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+[[ $1 == pr && $2 == view && $3 == 4243 ]] || exit 1
+printf '%s\n' '{"number":4243,"title":"HTPR-9789 [INFRA] Operational proof","state":"MERGED","mergeCommit":{"oid":"0123456789abcdef0123456789abcdef01234567"},"baseRefName":"production"}'
+MOCK
+  chmod +x "$bin/gh"
+  ops='Ops map: .claude/skills/verify-qa/reference/ops-map/runner-dispatch.md'
+  feature='Feature map: .claude/skills/verify-qa/reference/feature-map/inbox.md'
+  doctor='Doctor: sha 012345678 deployment success; read-only plan'
+  runline='Run: 2026-12-02-qa-run-1'
+  left='Leftovers: none'
+  cases=$'## Cases\n- PASS: read-only plan -> plan.txt\n- PASS: plan rendered -> plan.png'
+  O() {
+    local want=$1 label=$2 msg=${3:-}
+    shift 3
+    printf '%s\n' "$@" > "$E/HTPR-9789/proof.md"
+    out=$(PATH="$bin:$PATH" ./ship-check proof HTPR-9789 2>&1); got=$?
+    if [ "$want" = 0 ]; then
+      [ "$got" = 0 ] && [ "$out" = "proof ok" ] && ok "$label" || bad "$label: got $got $out"
+    else
+      [ "$got" = 1 ] && [[ $out == *"$msg"* ]] && ok "$label" || bad "$label: got $got $out"
+    fi
+  }
+  O 0 "ops map proof with a real recipe passes" '' "$ops" "$doctor" "$runline" "$left" "$cases"
+  O 0 "ops map proof with trailing spaces passes" '' "$ops   " "$doctor" "$runline" "$left" "$cases"
+  O 0 "feature map proof still passes" '' "$feature" "$doctor" "$runline" "$left" "$cases"
+  O 0 "feature map proof keeps trailing notes" '' "$feature (unread list)" "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map naming a missing recipe fails" "Ops map:" \
+    'Ops map: .claude/skills/verify-qa/reference/ops-map/made-up.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map naming the index fails" "Ops map:" \
+    'Ops map: .claude/skills/verify-qa/reference/ops-map/INDEX.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map climbing out of the ops map fails" "Ops map:" \
+    'Ops map: .claude/skills/verify-qa/reference/ops-map/../feature-map/inbox.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map with an absolute path fails" "Ops map:" \
+    "Ops map: $PWD/../../verify-qa/reference/ops-map/runner-dispatch.md" "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map outside verify-qa fails" "Ops map:" \
+    'Ops map: docs/ops-map/runner-dispatch.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map with trailing text fails" "Ops map:" \
+    "$ops plus notes" "$doctor" "$runline" "$left" "$cases"
+  O 1 "an empty ops map line fails" "Ops map:" \
+    'Ops map:' "$doctor" "$runline" "$left" "$cases"
+  O 1 "a lowercase ops map label fails" "Ops map:" \
+    'ops map: .claude/skills/verify-qa/reference/ops-map/runner-dispatch.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "proof with no map line fails" "Feature map:" \
+    "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops proof without a doctor line fails" "Doctor:" \
+    "$ops" "$runline" "$left" "$cases"
+  O 1 "ops proof with a stale doctor sha fails" "Doctor:" \
+    "$ops" 'Doctor: sha abcdef012 deployment success' "$runline" "$left" "$cases"
+  O 1 "ops proof without a run line fails" "Run:" \
+    "$ops" "$doctor" "$left" "$cases"
+  O 1 "ops proof naming a missing run folder fails" "Run:" \
+    "$ops" "$doctor" 'Run: 2026-12-02-qa-run-9' "$left" "$cases"
+  O 1 "ops proof without a leftovers line fails" "Leftovers:" \
+    "$ops" "$doctor" "$runline" "$cases"
+  O 1 "ops proof with an empty leftovers line fails" "Leftovers:" \
+    "$ops" "$doctor" "$runline" 'Leftovers:' "$cases"
+  O 1 "ops proof without a cases section fails" "## Cases" \
+    "$ops" "$doctor" "$runline" "$left" '- PASS: read-only plan -> plan.txt'
+  O 1 "ops proof without a pass line fails" "PASS: <case>" \
+    "$ops" "$doctor" "$runline" "$left" '## Cases'
+  O 1 "ops proof with a missing evidence file fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> gone.txt'
+  O 1 "ops proof with an empty evidence file fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> empty.txt'
+  O 1 "ops proof with evidence outside the run folder fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> ../proof.md'
+  O 1 "ops proof with a pass line lacking evidence fails" "without a single evidence file" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan'
+  O 1 "ops proof with a fail case fails" "FAIL case" \
+    "$ops" "$doctor" "$runline" "$left" "$cases" '- FAIL: plan -> plan.txt'
+  rm "$run/plan.png"
+  O 1 "ops proof without a screenshot fails" "*.png" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> plan.txt'
+}
+ops_proof_tests
+
 if [ "${1:-}" = --premerge-only ]; then
   echo "$passes passed, $fails failed"
   [ "$fails" = 0 ] && echo 'premerge ship-check tests passed'

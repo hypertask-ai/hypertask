@@ -350,6 +350,9 @@ Leftovers: none
 - UNREACHABLE: <case> -> <reason; closest real check>
 ```
 
+An infra, build, runner or CI ticket names its recipe instead of a customer page:
+`Ops map: .claude/skills/verify-qa/reference/ops-map/<recipe>.md`. The recipe must exist, and every other line and check is the same.
+
 `Leftovers` is `none`, or a list of what the run left on production: a test login, a label, a switched setting, a reminder. `ship-check proof <TICKET>` must print `proof ok`, and it belongs to the production target
 only: it reads the merge sha and requires the `Doctor:` line to name that sha and its
 `success`, so it cannot pass before a merge exists. A proof with no `Leftovers` line fails that check. A local or PR-visual run proves itself
