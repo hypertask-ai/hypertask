@@ -166,10 +166,11 @@ export function ticketAccountSwitchAttemptFresh(raw: string | null): boolean {
   return Number.isFinite(at) && at > 0 && Date.now() - at < TICKET_ACCOUNT_SWITCH_ATTEMPT_TTL_MS;
 }
 
-export function submitTicketAccountSwitch(pathname: string, openSwitcher: () => void) {
+export function submitTicketAccountSwitch(pathname: string, openSwitcher: () => void, browserMustShowTicket = false) {
   if (typeof document === "undefined" || !document.getElementById("unauthorized-title")) return;
   const locator = ticketDetailLocator(pathname);
   if (!locator) return;
+  if (browserMustShowTicket && ticketAccountSwitchPath(window.location.pathname) !== ticketAccountSwitchPath(pathname)) return;
   const choose = document.cookie.split("; ").includes(`${TICKET_ACCOUNT_SWITCH_CHOOSE}=choose`);
   if (choose) {
     document.cookie = `${TICKET_ACCOUNT_SWITCH_CHOOSE}=; Max-Age=0; Path=/`;
