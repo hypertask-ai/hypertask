@@ -11,7 +11,6 @@ import {
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { HTPR_8737_BULK_MOVE_BOARD_FLAG } from "@/lib/flags/definitions/htpr-8737-bulk-move-board";
 import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
@@ -51,7 +50,6 @@ interface KanbanBulkSelectionContextValue {
   archiveSelected: () => Promise<void>;
   moveSelected: (section: ISection) => Promise<void>;
   moveSelectedToBoard: (projectId: number, sectionId: number) => Promise<void>;
-  bulkMoveBoardEnabled: boolean;
   assignSelected: (assignee: Assignee, intent?: AssigneeIntent) => Promise<void>;
   labelSelected: (label: ILabel) => Promise<void>;
   handleBulkKeyDown: (
@@ -106,7 +104,6 @@ export const KanbanBulkSelectionProvider = ({
   onLabelTask,
 }: KanbanBulkSelectionProviderProps) => {
   const selectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
-  const bulkMoveBoardEnabled = useFlag(HTPR_8737_BULK_MOVE_BOARD_FLAG);
   const queryClient = useQueryClient();
   const focusedTaskId = useRecoilValue(activeItemAtom);
   const latestTaskIdRef = useRef<number | null>(null);
@@ -356,7 +353,7 @@ export const KanbanBulkSelectionProvider = ({
   );
 
   const moveSelectedToBoard = useCallback(async (projectId: number, sectionId: number) => {
-    if (!bulkMoveBoardEnabled || isProcessing || selectedTasks.length === 0) return;
+    if (isProcessing || selectedTasks.length === 0) return;
     const snapshot = selectedTasks;
     if (snapshot.length > BULK_MOVE_BOARD_LIMIT) {
       toast.error(`Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`);
@@ -393,7 +390,7 @@ export const KanbanBulkSelectionProvider = ({
         setIsProcessing(false);
       }
     }
-  }, [bulkMoveBoardEnabled, isProcessing, queryClient, selectedTasks]);
+  }, [isProcessing, queryClient, selectedTasks]);
 
   const assignSelected = useCallback(
     (assignee: Assignee, intent: AssigneeIntent = "assign") =>
@@ -578,7 +575,6 @@ export const KanbanBulkSelectionProvider = ({
       archiveSelected,
       moveSelected,
       moveSelectedToBoard,
-      bulkMoveBoardEnabled,
       assignSelected,
       labelSelected,
       handleBulkKeyDown,
@@ -586,7 +582,6 @@ export const KanbanBulkSelectionProvider = ({
     [
       archiveSelected,
       assignSelected,
-      bulkMoveBoardEnabled,
       moveSelectedToBoard,
       clearSelection,
       failedIds,
