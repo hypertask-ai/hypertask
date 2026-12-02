@@ -1554,7 +1554,7 @@ ops_proof_tests
 
 missing_argument_tests() {
   local cmd out got
-  for cmd in deployed merged proof elsewhere title bind duplicate; do
+  for cmd in deployed merged proof elsewhere title branch bind duplicate; do
     out=$(./ship-check "$cmd" 2>&1); got=$?
     [[ $got == 2 && $out == "usage: ship-check $cmd "* && $out != *unbound* ]] \
       && ok "$cmd without arguments prints its usage" \

@@ -1250,7 +1250,7 @@ usage() {
 }
 
 case "${1:-}" in
-  pr|merged|deployed|docs|proof|done|cleaned|elsewhere|ticket|title|ci-tests|fresh|premerge|premerge-status) (( $# >= 2 )) || usage "$1" ;;
+  pr|merged|deployed|docs|proof|done|cleaned|elsewhere|ticket|title|ci-tests|fresh|premerge|premerge-status|branch) (( $# >= 2 )) || usage "$1" ;;
   bind|dropped) (( $# >= 3 )) || usage "$1" ;;
   duplicate) (( $# >= 4 )) || usage "$1" ;;
 esac
