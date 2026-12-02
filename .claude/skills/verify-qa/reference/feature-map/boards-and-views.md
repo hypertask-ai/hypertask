@@ -105,10 +105,9 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 ### Bulk archive selected cards
 
-With `htpr-9066-bulk-archive` on, select 50 owned fixtures in one test-board column and press Ctrl+E.
+Select 50 owned fixtures in one test-board column and press Ctrl+E.
 Record the screen: one `/api/tasks/bulk-archive` request, all 50 hidden within five seconds, none back
 after a stale refresh or reload, with Running-only off and on. Failed cards stay selected and named.
-Flag-off users keep the existing per-card path.
 
 ### Bulk move between boards
 

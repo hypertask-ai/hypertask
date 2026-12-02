@@ -29,13 +29,12 @@ function display(overrides = {}) {
     useMemo: fn => fn(), _currentProject: { id: 15, timeTrackingEnabled: false },
     searchProjectId: null, searchKeyword: '', runningOnly: false, timerDataReady: false, runningTimers: new Set(),
     sectionsToDisplay: [{ sectionId: 10, items: [...tasks, { id: 100 }] }],
-    bulkArchiveBatch: true, pendingBulkArchiveIds: new Set(tasks.map(t => t.id)), ...overrides,
+    pendingBulkArchiveIds: new Set(tasks.map(t => t.id)), ...overrides,
   });
 }
 test('stale board data cannot resurrect 50 pending cards on ordinary or running-only boards', () => {
   assert.deepEqual(display()[0].items.map(t => t.id), [100]);
   assert.deepEqual(display({ runningOnly: true, timerDataReady: true, _currentProject: { id: 15, timeTrackingEnabled: true }, runningTimers: new Set([1, 100]) })[0].items.map(t => t.id), [100]);
-  assert.equal(display({ bulkArchiveBatch: false })[0].items.length, 51);
   assert.equal(display({ pendingBulkArchiveIds: new Set() })[0].items.length, 51);
 });
 
@@ -45,7 +44,7 @@ test('one batch request, exact failed cards, one successful Undo and pending hid
   const started = new Promise(resolve => { reconciling = resolve; });
   const reconcile = new Promise(resolve => { release = resolve; });
   const callback = expression('archiveSelectedBatchForBulk', {
-    useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, bulkArchiveBatch: true, queryClient: {},
+    useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, queryClient: {},
     setPendingBulkArchiveIds: update => { pending = typeof update === 'function' ? update(pending) : update; },
     getBulkSourceSectionId: task => task.sectionId, removeFromListWithStatus: async () => {},
     axios: { post: async (url, body) => { calls.push([url, body]); return { data: { archivedIds: tasks.slice(0, 49).map(t => t.id) } }; } },
@@ -67,7 +66,7 @@ test('failed batch restores failure selection without an Undo or stuck pending I
   let pending = new Set();
   let reconciled = false;
   const callback = expression('archiveSelectedBatchForBulk', {
-    useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, bulkArchiveBatch: true, queryClient: {},
+    useCallback: fn => fn, _currentProject: { id: 15 }, currentUser: { id: 985 }, queryClient: {},
     setPendingBulkArchiveIds: update => { pending = update(pending); },
     getBulkSourceSectionId: task => task.sectionId, removeFromListWithStatus: async () => {},
     axios: { post: async () => { throw Error('connection lost'); } },
