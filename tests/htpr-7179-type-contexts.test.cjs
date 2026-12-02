@@ -45,7 +45,7 @@ test('AI tool context refuses missing agent scope and preserves explicit bound, 
   const args = [user, {}, () => {}, () => {}];
   assert.throws(() => createToolContext(...args, 'agent'), /Agent team scope is unavailable/);
   for (const scope of [teamScope, null]) {
-    const context = createToolContext(...args, 'agent', undefined, undefined, false, undefined, false, scope);
+    const context = createToolContext(...args, 'agent', undefined, undefined, undefined, false, scope);
     assert.equal(context.teamScope, scope);
     assert.equal(context.actingAgentId, 'agent');
   }

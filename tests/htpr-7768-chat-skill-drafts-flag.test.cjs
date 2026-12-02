@@ -65,7 +65,7 @@ for (const enabled of [true, false]) {
     await runModelTurn({ body: { user_context: { id: 999 } }, dbUser: { id: 985 }, selected: { model: "test-model" }, providerAbort, send() {} }, {}, {});
     assert.deepEqual(checks.filter(([flag]) => flag === key), [[key, 985]]);
     assert.equal(calls.length, 1);
-    assert.equal(calls[0][11], enabled);
+    assert.equal(calls[0][10], enabled);
     assert.equal(prompts.length, 1);
     assert.equal(prompts[0].includes("SAVE A WORKFLOW AS A SKILL"), enabled);
   });
