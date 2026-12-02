@@ -7,7 +7,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7755_BULK_PREVIEW_CONFIRMATION_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG , HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7363_CHAT_TASK_WRITER_FLAG, HTPR_7760_CHAT_SURFACE_FLAG , HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG , HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7363_CHAT_TASK_WRITER_FLAG, HTPR_7760_CHAT_SURFACE_FLAG , HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -55,7 +55,6 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
   const chatOpensTaskEnabled = await isFeatureEnabled(HTPR_7756_CHAT_OPENS_TASK_FLAG, dbUser.id);
-  const bulkScopeConfirmationEnabled = await isFeatureEnabled(HTPR_7755_BULK_PREVIEW_CONFIRMATION_FLAG, dbUser.id);
   const skillDraftsEnabled = await isFeatureEnabled(HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, dbUser.id);
   const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id) && await isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, dbUser.id);
   let ticketGroups: ChatTicketGroupReferences | undefined;
@@ -71,9 +70,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     resolvedBody.surface && await isFeatureEnabled(HTPR_7760_CHAT_SURFACE_FLAG, dbUser.id)
       ? chatSurfacePrompt(resolvedBody.surface)
       : null,
-    bulkScopeConfirmationEnabled
-      ? "For bulk task updates, assignments, unassignments and comments: preview EVERY batch with confirmed: false before asking the user once for the full list. A confirmation_required response ends execution, but not collection of the remaining previews in that turn. After the user approves in a later message, call each previewed batch directly with confirmed: true; do not issue a fresh preview or ask again for unchanged tasks and changes. Repartitioning the same previewed list into internal batches does not require another yes. If tasks or changes differ, preview the changed scope and ask again."
-      : null,
+    "For bulk task updates, assignments, unassignments and comments: preview EVERY batch with confirmed: false before asking the user once for the full list. A confirmation_required response ends execution, but not collection of the remaining previews in that turn. After the user approves in a later message, call each previewed batch directly with confirmed: true; do not issue a fresh preview or ask again for unchanged tasks and changes. Repartitioning the same previewed list into internal batches does not require another yes. If tasks or changes differ, preview the changed scope and ask again.",
     inlineAgentImagesEnabled ? renderPrompt("inline-agent-images") : null,
     skillResolution.systemPromptAddition,
     agentPromptAddition,
@@ -143,7 +140,6 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     state.providerAbort.signal,
     inlineAgentImagesEnabled,
     actingAgent ? actingAgent.teamScope : null,
-    bulkScopeConfirmationEnabled,
     skillDraftsEnabled,
     ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
     docsRoutingEnabled,

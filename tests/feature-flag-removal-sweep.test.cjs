@@ -150,7 +150,7 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
     { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7350-card-title-wrap", mode: "EVERYONE", keep: true, removalTaskId: null, releasedAt: daysAgo(30) },
     { key: "htpr-7702-phone-chat-list", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
-    { key: "htpr-7755-bulk-preview-confirmation", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "yper4-651-self-follow-quiet", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
   ];
   const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
@@ -177,7 +177,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
     { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
     { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
     { key: "htpr-7702-phone-chat-list", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
-    { key: "htpr-7755-bulk-preview-confirmation", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
+    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
   ];
   const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
     headers: { authorization: "Bearer test-cron-secret" },
@@ -186,7 +186,7 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   assert.deepEqual((await response.json()).keys, [
     "htpr-6921-slack-marketplace",
     "htpr-7324-plan-ai-caps",
-    "htpr-7755-bulk-preview-confirmation",
+    "htpr-7766-chat-shortcuts",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));
   assert.equal(filed.some((ticket) => ticket.title.includes("htpr-7702-phone-chat-list")), false);

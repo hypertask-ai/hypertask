@@ -56,7 +56,7 @@ class MemoryRedis {
   }
 }
 
-function toolTurn(mode, redis, writes, enabled = true, sessionId = "chat-7755") {
+function toolTurn(mode, redis, writes, sessionId = "chat-7755") {
   const stubs = {
     ai: { tool: (definition) => definition },
     "./updateOneTask": {
@@ -111,8 +111,8 @@ function toolTurn(mode, redis, writes, enabled = true, sessionId = "chat-7755") 
   const context = {
     user: { id: 985 }, requestingUserId: 985, actingAgentId: null,
     confirmationSessionId: sessionId, bulkPreviewsIssued: new Set(),
-    bulkScopeConfirmationEnabled: enabled, inlineAgentImagesEnabled: false,
-    bulkScopePreviews: enabled ? new Map() : undefined,
+    inlineAgentImagesEnabled: false,
+    bulkScopePreviews: new Map(),
     sendStatus() {}, body: {},
   };
   if (mode === "assign" || mode === "unassign") {
@@ -210,23 +210,11 @@ for (const mode of ["archive", "status", "assign", "unassign", "comment"]) {
   });
 }
 
-test("flag off retains the existing same-turn re-preview refusal", async () => {
-  const redis = new MemoryRedis();
-  const writes = [];
-  await toolTurn("archive", redis, writes, false)(inputFor("archive", scope, false));
-  const turn = toolTurn("archive", redis, writes, false);
-  assert.equal((await turn(inputFor("archive", scope, false))).confirmation_required, true);
-  assert.equal((await turn(inputFor("archive", scope, true))).confirmation_required, true);
-  assert.deepEqual(writes, []);
-  assert.equal((await toolTurn("archive", redis, writes, false)(inputFor("archive", scope, true))).success, true);
-  assert.deepEqual(writes.map(({ id }) => id).sort((a, b) => a - b), scope);
-});
-
 test("a preview stays bound to its chat session", async () => {
   const redis = new MemoryRedis();
   const writes = [];
   await toolTurn("archive", redis, writes)(inputFor("archive", scope, false));
-  assert.equal((await toolTurn("archive", redis, writes, true, "other-chat")(inputFor("archive", scope, true))).confirmation_required, true);
+  assert.equal((await toolTurn("archive", redis, writes, "other-chat")(inputFor("archive", scope, true))).confirmation_required, true);
   assert.deepEqual(writes, []);
   assert.equal((await toolTurn("archive", redis, writes)(inputFor("archive", scope, true))).success, true);
   assert.deepEqual(writes.map(({ id }) => id).sort((a, b) => a - b), scope);

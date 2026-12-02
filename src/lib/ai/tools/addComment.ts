@@ -117,7 +117,7 @@ export function createAddCommentTool(context: ToolContext) {
               operationKey,
               subjectKeys: bulkOperationSubjectKeys(operationSubjects),
               confirmed: input.confirmed,
-              ...(context.bulkScopeConfirmationEnabled ? { scopePreviewsThisRequest: context.bulkScopePreviews } : {}),
+              scopePreviewsThisRequest: context.bulkScopePreviews,
               previewsIssuedThisRequest: bulkPreviewsIssued,
             }) === "preview"
           ) {
