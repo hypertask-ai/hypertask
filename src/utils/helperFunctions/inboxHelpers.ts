@@ -173,6 +173,7 @@ export const getInboxTabs = (
     : {};
   const blockedByYouIndices: number[] = [];
   const projectOrder: number[] = [];
+  const agentsOnlyIndices = new Set<number>();
 
   for (let i = 0; i < notifications.length; i++) {
     const notification = notifications[i];
@@ -210,6 +211,14 @@ export const getInboxTabs = (
       if (effectiveType) {
         const directReply = directReplyTypes.includes(effectiveType);
         const isAgentChore = !directReply && isChore(effectiveType);
+        if (
+          notification.quietAgentChores === true &&
+          isAgentChore &&
+          notification.isDecision !== true &&
+          !inboxConfig.mentionedSplit.includes(effectiveType as any)
+        ) {
+          agentsOnlyIndices.add(i);
+        }
         const task = notification.task as
           | {
               status?: string;
@@ -338,7 +347,7 @@ export const getInboxTabs = (
         }
         notificationsByStatus[decisionsSplitName].push(i);
       }
-      tasksByProject[projectId].push(i);
+      if (!agentsOnlyIndices.has(i)) tasksByProject[projectId].push(i);
     }
   }
 
@@ -393,6 +402,7 @@ export const getInboxTabs = (
     });
 
   const tasksByProjectValues: NotificationSplit[] = projectOrder
+    .filter((projectId) => tasksByProject[projectId].length > 0)
     .map((projectId) => {
       const project = notifications[tasksByProject[projectId][0]].project!;
       return {
@@ -404,7 +414,7 @@ export const getInboxTabs = (
     .sort((a, b) => a.splitName.localeCompare(b.splitName, locale));
 
   const allIndices = notifications.flatMap((notification, i) =>
-    !notification || notification.waitingOnSynthetic ? [] : [i]
+    !notification || notification.waitingOnSynthetic || agentsOnlyIndices.has(i) ? [] : [i]
   );
   const AllSplit: NotificationSplit = {
     splitName: "All",
