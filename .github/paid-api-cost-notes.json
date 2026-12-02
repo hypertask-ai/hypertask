@@ -1,4 +1,9 @@
 {
+  "src/components/AI_CHAT/AI_Chat_Sidebar.tsx:13d2fe8cc2f225da9c5fa0a911e078be8fed9a7f8c784240ed304a0e4211ce63": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9676 removes the agent sessions switch, so the existing same-origin /api/agent-sidebar-chats open request always sends the session fields. Same request count; no paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9676"
+  },
   "src/lib/auth/boardAccountSwitch.ts:f9135a8c12d3fbd1ae60442668e01bb1f775423f6cd9b3a00956b5c366205ed8": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9819 posts a board ID to Hypertask's own same-origin /api/auth/ticket-account-switch route. No paid provider, model or third-party API is called.",

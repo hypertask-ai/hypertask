@@ -466,7 +466,7 @@ for (const theme of ['porcelain', 'graphite', 'amoled', 'dia']) {
 
 test('open error retries the same selected agent; outside click and native transport preserve the board', async ({ page }, info) => {
   const [a, , native] = fixture.lanes[info.project.name]
-  const flags = await open(page, info.project.name)
+  await open(page, info.project.name)
   await choose(page, 'AI chat', undefined, fixture.personalChats.find(chat => chat.lane === info.project.name)!.title)
   const aiDraft = `General draft ${randomUUID()}`
   await page.locator('#ai-chat-tiptap-editor .ProseMirror:visible').fill(aiDraft)
@@ -504,7 +504,7 @@ test('open error retries the same selected agent; outside click and native trans
   await expect(page.getByTestId('ai-sidebar')).toBeHidden()
   if (info.project.name === 'Desktop') await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
   else await page.getByRole('button', { name: 'AI', exact: true }).click()
-  if (flags['htpr-8048-agent-sessions'] && info.project.name === 'Mobile') {
+  if (info.project.name === 'Mobile') {
     await expect(page.getByRole('textbox', { name: `Message ${a.name}`, exact: true })).toBeVisible()
     await choose(page, 'AI chat', undefined, fixture.personalChats.find(chat => chat.lane === info.project.name)!.title)
   }
@@ -580,11 +580,6 @@ test('new flag On keeps activity hidden with parked fullscreen flag Off', async 
 })
 
 test('agent sessions reuse the title anchor inside the sidebar and stop above the composer', async ({ page }, info) => {
-  await page.route('**/api/flags', async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8048-agent-sessions': true } } })
-  })
   await open(page, info.project.name)
   const sidebar = page.getByTestId('ai-sidebar')
   const title = sidebar.getByRole('button', { name: 'Switch conversation', exact: true })

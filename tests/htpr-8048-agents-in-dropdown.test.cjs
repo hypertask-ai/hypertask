@@ -4,7 +4,6 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const AGENT_FLAG = "htpr-8048-agent-sessions";
 const MENUS_FLAG = "htpr-8956-ai-chat-header-menus";
 const day = 24 * 60 * 60 * 1000;
 const stamp = (offset) => new Date(Date.now() - offset).toISOString();
@@ -25,7 +24,7 @@ function makeAgents() {
   }));
 }
 
-async function mount({ agentFlag = true, menusFlag = true, mobile = false, target = { kind: "ai" } } = {}) {
+async function mount({ menusFlag = true, mobile = false, target = { kind: "ai" } } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = globals.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -37,7 +36,7 @@ async function mount({ agentFlag = true, menusFlag = true, mobile = false, targe
   const agentSession = target.kind === "native-agent" ? { id: "session-0", title: "Alpha planning", createdAt: stamp(0), updatedAt: stamp(0) } : undefined;
   const state = { sessions: chats, currentSession: agentSession ?? chats[0], currentAiOption: {}, isSidebarMode: true, selectSession: noop, togglePopover: noop, minimizeChat: noop, runningSessionIds: [] };
   const calls = { started: [], selected: [], more: [] };
-  const flags = { [AGENT_FLAG]: agentFlag, [MENUS_FLAG]: menusFlag };
+  const flags = { [MENUS_FLAG]: menusFlag };
   const { ChatHeader } = loadModule("src/components/AI_CHAT/ChatHeader.tsx", {
     react: React,
     "next/navigation": { usePathname: () => "/chat", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
@@ -117,7 +116,7 @@ test("the separate Bot button is gone on desktop with both flags", async () => {
   }
 });
 
-test("desktop with only the agent flag keeps the Bot button, and mobile keeps it too", async () => {
+test("desktop without header menus keeps the Bot button, and mobile keeps it too", async () => {
   const agentOnly = await mount({ menusFlag: false });
   try {
     assert.ok(agentOnly.container.querySelector('[aria-label="Agent sessions"]'));
@@ -129,16 +128,6 @@ test("desktop with only the agent flag keeps the Bot button, and mobile keeps it
     assert.ok(phone.container.querySelector('[aria-label="Agent sessions"]'));
   } finally {
     await phone.cleanup();
-  }
-});
-
-test("flag off: no Agents section in the dropdown", async () => {
-  const { container, openHistory, cleanup } = await mount({ agentFlag: false });
-  try {
-    await openHistory();
-    assert.equal(container.querySelector('[data-testid="ai-chat-agents-section"]'), null);
-  } finally {
-    await cleanup();
   }
 });
 
@@ -236,7 +225,7 @@ test("talking to an agent: the title pill shows the Bot icon, the agent name and
   }
 });
 
-test("MentionList: Agents group moves first behind the flag, order untouched otherwise", () => {
+test("MentionList: Agents group moves first, order untouched otherwise", () => {
   const { moveAgentMentionsFirst } = loadModule("src/components/RTE/mentionNavigation.ts");
   const items = [
     { type: "projectHeading" }, { type: "project", id: 1 },
@@ -251,7 +240,7 @@ test("MentionList: Agents group moves first behind the flag, order untouched oth
   assert.deepEqual(moveAgentMentionsFirst(alreadyFirst), alreadyFirst);
 });
 
-async function mentionList({ agentFlag }) {
+async function mentionList() {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
   const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = globals.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -263,7 +252,6 @@ async function mentionList({ agentFlag }) {
   const rendered = [];
   const { default: MentionList } = loadModule("src/components/RTE/Components/AI_Chat/MentionList.tsx", {
     react: React,
-    "@/hooks/useFlag": { useFlag: (key) => key === AGENT_FLAG && agentFlag },
     "@/components/AI_CHAT/MentionListComp": { MentionListRows: (props) => { rendered.push(props.items.map((item) => item.type)); return null; } },
     "@/lib/state": { useRecoilState: () => [false, noop] },
     "@/store": { showMentionListAtom: Symbol("mention") },
@@ -292,7 +280,7 @@ function fakeKeyEvent(key) {
 }
 
 test("MentionList: Enter on an agent selects it and stops the key reaching the send handler", async () => {
-  const { ref, commands, callbacks, rendered, cleanup } = await mentionList({ agentFlag: true });
+  const { ref, commands, callbacks, rendered, cleanup } = await mentionList();
   try {
     assert.deepEqual(rendered.at(-1), ["agentHeading", "agent", "taskHeading", "task"]);
     const event = fakeKeyEvent("Enter");
@@ -308,26 +296,13 @@ test("MentionList: Enter on an agent selects it and stops the key reaching the s
   }
 });
 
-test("MentionList: flag off keeps the server order and does not touch the key event", async () => {
-  const { ref, commands, rendered, cleanup } = await mentionList({ agentFlag: false });
-  try {
-    assert.deepEqual(rendered.at(-1), ["taskHeading", "task", "agentHeading", "agent"]);
-    const event = fakeKeyEvent("Enter");
-    await React.act(async () => { ref.current.onKeyDown({ event }); });
-    assert.equal(event.stopped, false);
-    assert.equal(commands[0].label, "task");
-  } finally {
-    await cleanup();
-  }
-});
-
-function placeholderFor(attribute, agentFlag = true) {
+function placeholderFor(attribute) {
   const chain = () => ({ configure: () => ({}), extend: () => ({}), create: () => ({}) });
   const captured = {};
   const stubs = {
     react: { useRef: (initial) => ({ current: initial }), useContext: () => false, useEffect: noop },
     "next/navigation": { usePathname: () => "/project" },
-    "@/hooks/useFlag": { useFlag: (key) => key === AGENT_FLAG && agentFlag },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": { HTPR_6906_AUTOCAP_UNDO_FLAG: "a" },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "c" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "e" },
@@ -374,5 +349,4 @@ test("arrow keys move the active agent row and Enter opens it", async () => {
 test("native agent chat reads Message <agent>; without an agent the default placeholder stays", () => {
   assert.equal(placeholderFor("Alpha"), "Message Alpha");
   assert.equal(placeholderFor(null), "Focus with CTRL + Q, @ for context");
-  assert.equal(placeholderFor("Alpha", false), "Focus with CTRL + Q, @ for context");
 });

@@ -571,8 +571,7 @@ only this shortcut, preserving existing sidebar and profile navigation.
 
 ### Agent sessions in the sidebar
 
-On a board with an agent, open AI chat. With `htpr-8048-agent-sessions`
-enabled, the Bot button beside History lists the board's available agents.
+On a board with an agent, open AI chat. The Bot button beside History lists the board's available agents.
 Expand an agent, start a new session, then reopen the list and resume its
 saved session. History mixes those sessions with personal chats and labels
 agent rows with the agent's name. Selecting an agent row must keep its agent
@@ -670,7 +669,7 @@ UNREACHABLE, with the actual scoped usage response as closest evidence.
 
 ### Agent session picker containment
 
-For the approved agent-session layout (`htpr-8048-agent-sessions`), open the
+For the approved agent-session layout, open the
 existing Bot icon beside History. The picker starts beneath the title,
 inside the sidebar, matching the conversation list's position and width.
 Names use normal weight; each agent has one complete 16px Bot icon.

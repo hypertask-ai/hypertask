@@ -174,7 +174,7 @@ test("chat header corners follow cleanup only outside full-screen chat", () => {
   const mobileContext = React.createContext(false);
   const source = loader({
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: noop }) },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-8048-agent-sessions" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ sessions: [], currentSession: { id: "saved", title: "Chat" }, runningSessionIds: [] }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },

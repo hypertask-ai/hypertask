@@ -1,7 +1,6 @@
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/definitions/htpr-7316-chat-scope-ticket";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
 import type { SidebarChatAgent, SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
@@ -225,8 +224,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const [showAllAgents, setShowAllAgents] = useState(false);
   const [agentOptionIndex, setAgentOptionIndex] = useState(-1);
   const agentViewRef = useRef<HTMLDivElement>(null);
-  const hasAgentSessions = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
-  const agentsInDropdown = hasAgentSessions && headerMenus && !isMbl && !!sidebarChats;
+  const agentsInDropdown = headerMenus && !isMbl && !!sidebarChats;
   const [historyMaxHeight, setHistoryMaxHeight] = useState<number | undefined>(undefined);
   const headerRef = useRef<HTMLDivElement>(null);
   const [, setAiChatExplicitOpenAt] = useRecoilState(aiChatExplicitOpenAtAtom);
@@ -265,10 +263,10 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     const query = headerMenus ? historyQuery.trim().toLowerCase() : "";
     const matchesQuery = (session: HistorySession) => !query || `${session.title ?? ""} ${session.agentName ?? ""}`.toLowerCase().includes(query);
     const personal = ((sessionPagingEnabled ? historySessions : sessions) ?? []).filter((session) => !filterAgentSessions || !session.agentId).filter(matchesQuery);
-    const agentChats: HistorySession[] = hasAgentSessions ? (sidebarChats?.agents ?? []).flatMap((agent) =>
-      (agent.sessions ?? []).map((session) => ({ ...session, agentId: agent.id, agentName: agent.displayName }))).filter(matchesQuery) : [];
-    return partitionSessionsByRecency(hasAgentSessions ? [...personal, ...agentChats].sort((a, b) => getSessionUpdatedTime(b) - getSessionUpdatedTime(a)) : personal, headerMenus);
-  }, [sessions, historySessions, sessionPagingEnabled, filterAgentSessions, hasAgentSessions, sidebarChats?.agents, headerMenus, historyQuery]);
+    const agentChats: HistorySession[] = (sidebarChats?.agents ?? []).flatMap((agent) =>
+      (agent.sessions ?? []).map((session) => ({ ...session, agentId: agent.id, agentName: agent.displayName }))).filter(matchesQuery);
+    return partitionSessionsByRecency([...personal, ...agentChats].sort((a, b) => getSessionUpdatedTime(b) - getSessionUpdatedTime(a)), headerMenus);
+  }, [sessions, historySessions, sessionPagingEnabled, filterAgentSessions, sidebarChats?.agents, headerMenus, historyQuery]);
 
   const talkingAgent = agentsInDropdown && sidebarChats?.target.kind !== "ai" ? sidebarChats?.target.agent : undefined;
   const talkingAgentSessionId = sidebarChats?.target.kind === "native-agent" ? currentSession?.id : talkingAgent?.sessionId;
@@ -276,7 +274,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     ? sidebarChats?.agents.find((agent) => agent.id === talkingAgent.id)?.sessions?.find((session) => session.id === talkingAgentSessionId)?.title
     : undefined;
 
-  const resolvedSessionId = hasAgentSessions && sidebarChats?.target.kind === "external-agent" ? sidebarChats.target.agent.sessionId : currentSession?.id;
+  const resolvedSessionId = sidebarChats?.target.kind === "external-agent" ? sidebarChats.target.agent.sessionId : currentSession?.id;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -357,7 +355,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             compact={headerMenus}
             onSelect={() => {
               setIsDropdownOpen(false);
-              const agent = hasAgentSessions && chat.agentId ? sidebarChats?.agents.find((item) => item.id === chat.agentId) : undefined;
+              const agent = chat.agentId ? sidebarChats?.agents.find((item) => item.id === chat.agentId) : undefined;
               if (agent && sidebarChats?.onSelectAgentSession) sidebarChats.onSelectAgentSession(agent, chat.id);
               else {
                 sidebarChats?.onSelect({ kind: "ai" });
@@ -373,7 +371,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
               }
             }}
           >
-            {phoneChatDelete && isMbl && !(hasAgentSessions && sidebarChats && chat.agentId) && (
+            {phoneChatDelete && isMbl && !(sidebarChats && chat.agentId) && (
               <button
                 type="button"
                 aria-label="Delete chat"
@@ -528,7 +526,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
             </ul>
           </div>
         )}
-        {!agentView && hasAgentSessions && sidebarChats?.agents.some((agent) => agent.hasMoreSessions) && (
+        {!agentView && sidebarChats?.agents.some((agent) => agent.hasMoreSessions) && (
           <button type="button" className="w-full px-3 py-2 text-left text-content text-icon-dark-gray hover:bg-active-modal-element"
             onClick={() => sidebarChats.agents.filter((agent) => agent.hasMoreSessions).forEach((agent) => sidebarChats.onLoadMoreAgentSessions?.(agent))}>
             Show older agent sessions
@@ -553,14 +551,14 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     </button>
   );
 
-  const agentsButton = !agentsInDropdown && (hasAgentSessions || (headerMenus && !isMbl && !!sidebarChats?.agents.length)) && sidebarChats ? (
+  const agentsButton = !agentsInDropdown && sidebarChats ? (
     <div className="relative shrink-0">
-      <button ref={agentButtonRef} type="button" aria-label="Agent sessions" aria-expanded={hasAgentSessions ? agentsOpen : conversationsOpen}
-        aria-controls={hasAgentSessions ? "agent-sidebar-agents" : "agent-sidebar-conversations"}
+      <button ref={agentButtonRef} type="button" aria-label="Agent sessions" aria-expanded={agentsOpen}
+        aria-controls="agent-sidebar-agents"
         onClick={() => {
           setIsDropdownOpen(false);
-          if (hasAgentSessions) { closeConversations(); setAgentsOpen((open) => !open); return; }
-          setConversationsOpen((open) => !open);
+          closeConversations();
+          setAgentsOpen((open) => !open);
         }}
         className={isMbl ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black` : "block text-icon-dark-gray hover:text-white-black"}>
         <Bot size={isMbl ? 20 : 16} strokeWidth={1.75} />
@@ -593,7 +591,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 <span className="truncate">{sidebarTitle}</span>{runningIndicator}<ChevronDown size={18} aria-hidden />
               </button>
               {conversationsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={titleRef} onClose={closeConversations} />}
-              {hasAgentSessions && agentsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={agentButtonRef} onClose={closeAgents} agentsOnly />}
+              {agentsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={agentButtonRef} onClose={closeAgents} agentsOnly />}
             </div>
           ) : (
           <div
@@ -699,7 +697,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         </button>
 
         {sidebarChats && conversationsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={headerMenus ? agentButtonRef : titleRef} onClose={closeConversations} />}
-        {hasAgentSessions && sidebarChats && agentsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={agentButtonRef} onClose={closeAgents} agentsOnly />}
+        {sidebarChats && agentsOpen && <AgentSidebarChatCommands context={sidebarChats} anchorRef={agentButtonRef} onClose={closeAgents} agentsOnly />}
         {renderSessionMenu("left-0")}
       </div>
 

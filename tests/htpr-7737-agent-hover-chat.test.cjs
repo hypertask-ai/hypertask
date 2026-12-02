@@ -66,7 +66,7 @@ test("hover chat is reversible and preserves profile links, human contacts and l
   } finally { global.CustomEvent = oldCustomEvent; view.close(); }
 });
 
-for (const deepLink of [null, "agent-other"]) for (const sessions of [false, true]) test(`existing sidebar dispatch selects repeated agent requests, sessions ${sessions}, deep link ${deepLink}`, async () => {
+for (const deepLink of [null, "agent-other"]) test(`existing sidebar dispatch selects repeated agent requests, deep link ${deepLink}`, async () => {
   const view = mount();
   const originalFetch = global.fetch;
   const project = { id: 7049 }, user = { id: 985 };
@@ -75,7 +75,7 @@ for (const deepLink of [null, "agent-other"]) for (const sessions of [false, tru
   const chat = { currentSession: { id: "general", agentId: null }, fileItems: [], resetFiles: noop, selectSession: noop, startNewSession: assert.fail };
   const source = loader({
     "react-hot-toast": { default: { error: assert.fail } },
-    "@/hooks/useFlag": { useFlag: key => [FLAG, SIDEBAR, ...(sessions ? ["htpr-8048-agent-sessions"] : [])].includes(key) },
+    "@/hooks/useFlag": { useFlag: key => [FLAG, SIDEBAR].includes(key) },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: SIDEBAR },
     "@/app/agents/chat/AgentChatClient": { default: () => null },
@@ -116,8 +116,8 @@ for (const deepLink of [null, "agent-other"]) for (const sessions of [false, tru
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     await React.act(async () => document.dispatchEvent(new window.Event("visibilitychange")));
     assert.equal(header.target.agent.id, agent.id, "roster refresh must not replay the old URL agent");
-    assert.equal(opened.length, sessions ? (deepLink ? 3 : 2) : 0);
-    if (sessions) assert.deepEqual(opened.at(-1), { projectId: 7049, agentId: agent.id, sessionId: "agent-session" });
+    assert.equal(opened.length, deepLink ? 3 : 2);
+    assert.deepEqual(opened.at(-1), { projectId: 7049, agentId: agent.id, sessionId: "agent-session" });
   } finally { view.close(); global.fetch = originalFetch; }
 });
 

@@ -54,7 +54,6 @@ import { AiChatOneComposerBelowRow, AiChatOneComposerRow } from "./AiChatOneComp
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { AttachmentButton } from "./AttachmentButton";
 import { AiComposerTextarea } from "./AiComposerTextarea";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/keys";
@@ -198,11 +197,10 @@ export function AI_Tiptap_Container({
     else editor?.commands.focus("end");
   };
   const audioButtonId = `ai-chat-audio-button-${useId()}`;
-  const agentSessionsEnabled = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
   useEffect(() => {
-    if (!agentSessionsEnabled || !editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed || !editor.view || !editor.state) return;
     editor.view.dispatch(editor.state.tr);
-  }, [agentSessionsEnabled, editor, sidebarAgent]);
+  }, [editor, sidebarAgent]);
   useEffect(() => {
     if (
       explicitOpenAt === null ||
@@ -301,7 +299,7 @@ export function AI_Tiptap_Container({
   );
 
   return (
-    <div className={`p-2 relative${phoneChatFullscreen && isMbl ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={agentSessionsEnabled ? sidebarAgent : undefined} inert={disabled || !active || undefined}
+    <div className={`p-2 relative${phoneChatFullscreen && isMbl ? " shrink-0" : ""}`} ref={focusRootRef} data-ai-chat-composer-root data-sidebar-agent={sidebarAgent} inert={disabled || !active || undefined}
       onKeyDownCapture={controlledComposer ? (event) => {
         if (isMbl || !active || disabled || !(event.metaKey || event.ctrlKey) || !event.shiftKey || event.keyCode !== 68) return;
         const recorder = focusRootRef.current?.querySelector<HTMLElement>(`[id="${audioButtonId}"]`);
@@ -394,7 +392,7 @@ export function AI_Tiptap_Container({
           {controlledComposer ? (
             controlledComposer.useTiptapEditor ? (
               <ControlledComposerEditor
-                agentMentionProjectId={agentSessionsEnabled && sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
+                agentMentionProjectId={sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
                 value={controlledComposer.value}
                 onChange={controlledComposer.onChange}
                 onKeyDown={controlledComposer.onKeyDown}

@@ -111,7 +111,7 @@ async function withReminder(options, check) {
   });
   if (chat) chat = runtime();
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-8048-agent-sessions" || key === "htpr-9021-no-empty-chats" ? false : key === skillFlag ? skillEnabled : key === flag ? enabled : true },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? false : key === skillFlag ? skillEnabled : key === flag ? enabled : true },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
@@ -136,8 +136,6 @@ async function withReminder(options, check) {
   if (options.sidebar) {
     Sidebar = load("src/components/AI_CHAT/AI_Chat_Sidebar.tsx", {
       ...mocks,
-      "@/lib/flags/definitions/htpr-8048-agent-sessions": { HTPR_8048_AGENT_SESSIONS_FLAG: "htpr-8048-agent-sessions" },
-      "@/lib/flags/definitions/htpr-7737-agent-hover-chat": { HTPR_7737_AGENT_HOVER_CHAT_FLAG: "htpr-7737-agent-hover-chat" },
       "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: skillFlag },
       "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
       "@/app/agents/chat/AgentChatClient": { default: () => React.createElement("div", { "data-external-chat": true }) },
@@ -160,7 +158,7 @@ async function withReminder(options, check) {
   let reactRoot;
   try {
     global.fetch = async (url, init) => {
-      if (url.startsWith("/api/agent-sidebar-chats")) return { ok: true, json: async () => ({ success: true, agents: [{ id: "agent", displayName: "Runner", runtimeType: "EXTERNAL" }] }) };
+      if (url.startsWith("/api/agent-sidebar-chats")) return { ok: true, json: async () => ({ success: true, session: { id: "agent-session" }, agents: [{ id: "agent", displayName: "Runner", runtimeType: "EXTERNAL" }] }) };
       requests.push({ url, credentials: init.credentials });
       return route({ viewer: values.currentUserAtom.id, sessions: options.sessions ?? fixture }).get(new URL(url, "https://app.hypertask.ai").searchParams.toString());
     };
