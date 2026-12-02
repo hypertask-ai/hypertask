@@ -3,6 +3,7 @@ const { closeSync, existsSync, mkdirSync, openSync, rmSync } = require("node:fs"
 const net = require("node:net");
 const path = require("node:path");
 const { baseUrl, fail, parseArgs, repoRoot, run, runDir, writeJson } = require("../context.cjs");
+const { resolvePlaywright } = require("../playwright-runtime.cjs");
 const { alive, readSession, requireSession, sessionFile, sessionState } = require("../session.cjs");
 
 const usage = `ht-verify session - one persistent headless browser for open, click, fill and shot
@@ -102,11 +103,17 @@ module.exports = {
     const viewport = viewportArgument(values.viewport);
     const port = await freePort();
     const log = path.join(runDir(), "session", "console.log");
+    let playwright = null;
+    try {
+      playwright = resolvePlaywright();
+    } catch (error) {
+      if (!values["dry-run"]) throw error;
+    }
     const plan = [`node session-daemon.mjs '{"port":${port},"base":"${base}","state":"${state}"}'`, `log: ${log}`];
-    if (values["dry-run"]) return { target: base.includes("127.0.0.1") ? "local" : "production", data: { dryRun: true, steps: plan, port, base, state, viewport } };
+    if (values["dry-run"]) return { target: base.includes("127.0.0.1") ? "local" : "production", data: { dryRun: true, steps: plan, port, base, state, viewport, playwright: playwright && { source: playwright.source, path: playwright.path } } };
     mkdirSync(path.dirname(log), { recursive: true });
     const fd = openSync(log, "a");
-    const child = spawn(process.execPath, [path.join(__dirname, "../session-daemon.mjs"), JSON.stringify({ port, base, state, viewport, log, repo: repoRoot })], {
+    const child = spawn(process.execPath, [path.join(__dirname, "../session-daemon.mjs"), JSON.stringify({ port, base, state, viewport, log, playwright: playwright.path })], {
       detached: true,
       stdio: ["ignore", fd, fd],
     });
@@ -120,7 +127,7 @@ module.exports = {
       }
       fail("the browser did not open its debugging port within 30s", `Read ${log} for the browser error, then run ht-verify session start again.`, "not-ready");
     }
-    writeJson(sessionFile(), { pid: child.pid, port, base, state, viewport, log, startedAt: new Date().toISOString() }, 0o644);
+    writeJson(sessionFile(), { pid: child.pid, port, base, state, viewport, log, playwright: playwright.path, startedAt: new Date().toISOString() }, 0o644);
     return { target: base.includes("127.0.0.1") ? "local" : "production", data: { running: true, existing: false, pid: child.pid, port, base, viewport, log } };
   },
 };
