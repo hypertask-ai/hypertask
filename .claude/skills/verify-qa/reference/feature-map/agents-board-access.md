@@ -114,11 +114,9 @@ Use QA 985 for browser evidence. A specifically requested real-board check may u
 For HTPR-8861, use one recorded throwaway EXTERNAL agent owned by QA 985 on
 sandbox board 7049. Never rotate a fleet lead or an existing QA watcher.
 
-- Capture the existing Access key panel in Light, AMOLED and Graphite 2 before
-  changing it. Revoke only this run's fixture. The old panel disables Generate a key.
-- With `htpr-8861-agent-login-recovery` at Owner + QA, the same panel permits
-  Generate a key for that revoked fixture. Record the unchanged agent ID and
-  board grants; do not capture the displayed credential.
+- Revoke only this run's fixture. The Access key panel says "No key. Generate
+  one to reconnect this agent." and permits Generate a key for everyone. Record
+  the unchanged agent ID and board grants; do not capture the displayed credential.
 - Keep the new token in memory only. Verify `/api/mcp/hello` accepts it, and a
   previously issued token remains refused. Reload the owner detail: no plaintext
   token may return from the read API or remain visible after reload.
