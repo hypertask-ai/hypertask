@@ -1,4 +1,4 @@
-import { SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceError";
+import { SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceExceededError";
 import { boardHasRecentHumanActivity } from "@/lib/ai/humanBoardActivity";
 import {
   aiAllowancePeriod,

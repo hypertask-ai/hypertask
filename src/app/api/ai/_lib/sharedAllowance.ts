@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { findSharedAiAllowanceError, SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceError";
+import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
+import { SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceExceededError";
 import { assertFreeAutomaticBoardActive, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
 
