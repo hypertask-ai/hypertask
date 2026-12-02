@@ -60,6 +60,10 @@ function codeOf(shape: ErrorShape): string | undefined {
   return dataCode ?? stringOf(shape.refusal?.reason) ?? stringOf(shape.code);
 }
 
+function serverMessageOf(data: unknown): string {
+  return data && typeof data === "object" ? toErrorMessage(data, "") : "";
+}
+
 function isOffline(): boolean {
   return typeof navigator !== "undefined" && navigator.onLine === false;
 }
@@ -84,7 +88,7 @@ export function classifyUserError(error: unknown, options: UserErrorOptions): Cl
   const shape = shapeOf(error);
   const status = options.status ?? numberOf(shape.response?.status) ?? numberOf(shape.refusal?.status) ?? numberOf(shape.status);
   const code = codeOf(shape);
-  const serverMessage = toErrorMessage(shape.response?.data, "");
+  const serverMessage = serverMessageOf(shape.response?.data);
   const ownMessage = toErrorMessage(error, "");
   const bucket = options.bucket ?? bucketOf(shape, status, code, ownMessage);
   const stack = stringOf(shape.stack);

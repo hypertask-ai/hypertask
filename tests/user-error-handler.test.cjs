@@ -41,6 +41,15 @@ test("a user status without a server message falls back to the action's copy", (
   assert.equal(result.rawMessage, "Request failed with status code 404");
 });
 
+test("HTML or plain-text error pages never reach the popup", () => {
+  const { classifyUserError } = load();
+  for (const [status, body] of [[502, "<html>Bad gateway</html>"], [404, "<!DOCTYPE html><html><body>Not Found</body></html>"], [413, "Request Entity Too Large"]]) {
+    const result = classifyUserError(axiosError(status, body), options);
+    assert.notEqual(result.bucket, "bug", String(status));
+    assert.equal(result.userMessage, options.fallback, String(status));
+  }
+});
+
 test("rate limits, gateway failures, timeouts and network drops land in the transient bucket", () => {
   const { classifyUserError } = load();
   for (const status of [408, 429, 502, 503, 504]) {
