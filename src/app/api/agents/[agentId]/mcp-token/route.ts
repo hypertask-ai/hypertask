@@ -3,8 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { agentTokenCredentialFields, createMcpToken } from "@/lib/mcp/auth";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8861_AGENT_LOGIN_RECOVERY_FLAG } from "@/lib/flags/definitions/htpr-8861-agent-login-recovery";
 
 export async function POST(request: NextRequest, props: { params: Promise<{ agentId: string }> }) {
   const params = await props.params;
@@ -17,12 +15,10 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     );
   }
 
-  const loginRecovery = await isFeatureEnabled(HTPR_8861_AGENT_LOGIN_RECOVERY_FLAG, userId);
   const agent = await prisma.agent.findFirst({
     where: {
       id: params.agentId,
       userId: userId,
-      ...(loginRecovery ? {} : { revokedAt: null }),
       runtimeType: "EXTERNAL",
     },
     select: { id: true, runtimeGeneration: true, credentialTeamId: true, credentialTeamAccessBinding: true },
@@ -60,7 +56,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ agen
     data: {
       ...agentTokenCredentialFields(token),
       mcpTokenExpiresAt: null,
-      ...(loginRecovery ? { revokedAt: null } : {}),
+      revokedAt: null,
       runtimeGeneration: { increment: 1 },
     },
   });
