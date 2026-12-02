@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: read
 
 env:
@@ -19,7 +20,7 @@ jobs:
       group: vercel-prebuilt-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
@@ -80,6 +81,16 @@ jobs:
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-
 
+      - name: Require migration database URL
+        if: steps.scope.outputs.build == 'true'
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::DIRECT_URL GitHub secret is required for production migrations during vercel build"
+            exit 1
+          fi
+
       - name: Pull production settings
         if: steps.scope.outputs.build == 'true'
         run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
@@ -88,7 +99,9 @@ jobs:
         if: steps.scope.outputs.build == 'true'
         env:
           VERCEL_GIT_COMMIT_SHA: ${{ steps.scope.outputs.sha }}
+          VERCEL_GIT_COMMIT_REF: production
           BUILD_ID: ${{ steps.scope.outputs.sha }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
 
       - name: Save Next.js build cache
@@ -109,3 +122,9 @@ jobs:
             --meta githubCommitOrg=hypertask-ai --meta githubCommitRepo=hypertask \
             --meta githubDeployment=1)
           echo "Deployed $SHA to $url" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Run production health check on the prebuilt deploy
+        if: steps.scope.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run prod-health.yml --repo "$GITHUB_REPOSITORY" --ref production
