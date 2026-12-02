@@ -35,6 +35,7 @@
 | Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
 | AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
+| Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
