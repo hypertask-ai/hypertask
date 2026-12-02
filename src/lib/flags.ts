@@ -40,6 +40,7 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7758-progressive-chat-create",
+  "htpr-8262-agent-lane-collapse",
   "htpr-8101-vercel-budget-alerts",
   "htpr-7699-desktop-cli-token",
   "htpr-8846-agent-lane-on-readable-board",
@@ -113,6 +114,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7758-progressive-chat-create": true,
+  "htpr-8262-agent-lane-collapse": true,
   "htpr-8101-vercel-budget-alerts": true,
   "htpr-7699-desktop-cli-token": true,
   "htpr-8846-agent-lane-on-readable-board": true,
