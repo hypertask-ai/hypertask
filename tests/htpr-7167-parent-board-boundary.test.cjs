@@ -440,6 +440,7 @@ for (const foreignParent of [false, true]) {
           "@/lib/auth/getSessionUser": {}, "@/lib/auth/session": {}, "@/lib/auth/resolveActingAgent": {},
           "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: noop, cancelAgentMutationLeaseForHumanOverride: noop },
           "@/lib/mcp/tasks/agentDoneLifecycle": { assertAgentMayLeaveDoneForTasks: noop },
+          "@/utils/controllers/turbopuffer/syncTaskTreeSearchIndex": { syncTaskTreeSearchIndex: noop },
         });
         const output = await updateTaskAndSubtasks({ id: 101 }, status);
         assert.equal(output.id, 101);
