@@ -16,7 +16,6 @@ const loadTiptapHook = ({ pathname, oneComposer, chatCleanup = true, mobile = fa
     '@/hooks/useFlag': { useFlag: (key) => (key === ONE_COMPOSER ? oneComposer : chatCleanup) },
     '@/lib/flags/keys': { HTPR_6906_AUTOCAP_UNDO_FLAG: 'a' },
     '@/lib/flags/definitions/htpr-5908-retype-lowercase': { HTPR_5908_RETYPE_LOWERCASE_FLAG: 'c' },
-    '@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup': { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: 'd' },
     '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: ONE_COMPOSER },
     '@/lib/contexts/mobileContext': { MobileViewContext: {} },
     '@/components/RTE/Components/AI_Chat/MentionData': { createMentionData: () => ({}) },

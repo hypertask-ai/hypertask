@@ -53,7 +53,7 @@
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
-- `full-screen-chat-cleanup` With `htpr-8263-full-screen-chat-cleanup` on, `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
+- `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
@@ -260,7 +260,7 @@ Open the docked sidebar and the floating chat. The microphone sits to the left o
 
 ### Full-screen chat cleanup
 
-With `htpr-8263-full-screen-chat-cleanup` on, open `/chat`. The header is the title only. The microphone sits left of a Send button that uses the word Send. The placeholder is plain. Corners are 4px. Rows in the chat list are shorter. The same composer cleanup is shared with the other chat surfaces that use it. Off restores the sparkle header, the icon Send button, the old placeholder and the old spacing. Sending, dictation and session handling stay the same.
+Open `/chat`. The header is the title only. The microphone sits left of a Send button that uses the word Send. The placeholder is plain. Corners are 4px. Rows in the chat list are shorter. The same composer cleanup is shared with the other chat surfaces that use it. Sending, dictation and session handling stay the same.
 
 ### One composer
 
