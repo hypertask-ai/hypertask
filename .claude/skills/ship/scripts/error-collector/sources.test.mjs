@@ -601,3 +601,16 @@ test('YPER4-360: failed server-to-Pusher authentication and aborted publishes ar
   }
   assert.equal(isNoise({ service: 'realtime', message: '[realtime] broadcast failed [ht-forced-test]', route: '' }), true);
 });
+
+test('HTPR-9867: scanner archive probes are noise on Vercel sources only, never real app or API routes', () => {
+  for (const service of ['vercel', 'vercel-5xx']) {
+    for (const route of ['/localstart.zip', '/backup-2024.zip', '/package-lock.json.zip', '/site/backup.tar.gz', '/db.7z?x=1']) {
+      assert.equal(isNoise({ service, message: 'HTTP 500 GET response', route }), true, `${service} ${route}`);
+    }
+    for (const route of ['/detail/project-15/1', '/api/tasks/export.zip', '/_next/static/chunks/app.gz', '/zip', '/project/zip-codes']) {
+      assert.equal(isNoise({ service, message: 'HTTP 500 GET response', route }), false, `${service} ${route}`);
+    }
+    assert.equal(isNoise({ service, message: 'upload of /tmp/archive.zip failed', route: '/api/attachments' }), false);
+  }
+  assert.equal(isNoise({ service: 'realtime', message: '[realtime] broadcast failed', route: '/localstart.zip' }), false);
+});
