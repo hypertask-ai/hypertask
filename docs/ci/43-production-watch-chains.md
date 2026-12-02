@@ -1,30 +1,29 @@
-## The scheduled watch that starts its own next run (YPER4-984)
+## The scheduled production watch (YPER4-984, HTPR-9847)
 
 The production watch asked GitHub for 336 runs a day and GitHub delivered almost
 none of them. In the seven days to 2026-11-02T04:17Z `prod-health.yml`'s two crons
 (a 30-minute drift and Pusher check, a 5-minute reachability and core-actions pass)
 produced 67 of the 2352 runs they ask for: 2.8%, median gap 130 minutes, worst gap
-6.5 hours. `required-check-settings.yml` produced 30 of 168 (17.9%), so the
-settings gate was checked a few times a day instead of hourly. A `workflow_dispatch`
-is not throttled, so a monitor run now starts the next one itself.
+6.5 hours. `required-check-settings.yml` produced 30 of 168 (17.9%).
 
-`.github/workflows/production-watch.yml` owns the scheduled monitoring: one link
-runs six five-minute passes (reachability, then the core-actions write probe) and
-the thirty-minute half (deploy drift, Pusher status) on its first tick, then starts
-the next link. `.github/scripts/production-watch.cjs` runs the ticks;
-`.github/scripts/schedule-chain.cjs` dispatches the next link, and both monitors
-use it. Ticks are due at five-minute deadlines from the link start, never from the
-end of the previous check, so a slow check shortens the next wait instead of
-stretching the cadence. The pass loop is bounded by `--deadline-minutes`: a check
-that no longer fits moves to the next link rather than being handed a shorter
-timeout than it needs. The hand-off is its own job that always runs, because a step
-cannot outlive the job that hit its timeout and a lost hand-off is the failure this
-ticket fixes. The next link is
-dispatched on the thirty-minute boundary measured from this run's start, so a fast
-link waits and a slow one hands off immediately instead of drifting. The cron in each file is a backstop that only restarts a chain that died:
-it stands down while another link is queued or running, so a backstop landing on a
-live chain never starts a second one, and a chain that cannot read its own run list
-or whose dispatch is refused says so and stops.
+`.github/workflows/production-watch.yml` owns the scheduled monitoring: one run
+does six five-minute passes (reachability, then the core-actions write probe) and
+the thirty-minute half (deploy drift, Pusher status) on its first tick.
+`.github/scripts/production-watch.cjs` runs the ticks. Ticks are due at five-minute
+deadlines from the run start, never from the end of the previous check, so a slow
+check shortens the next wait instead of stretching the cadence. The pass loop is
+bounded by `--deadline-minutes`: a check that no longer fits moves to the next run
+rather than being handed a shorter timeout than it needs.
+
+Until HTPR-9847 each monitor ended with a `chain` job that slept out the rest of
+its period and then dispatched the next run (`.github/scripts/schedule-chain.cjs
+hand-off`). Five such chains (production watch, the settings check, the UX
+sign-off chain, the Vercel error feed and the verifier recheck) each held one of
+the twenty parallel runners asleep for 15 to 60 minutes at a time, so pull request
+CI queued behind idle machines. The chain jobs are gone: each monitor runs on its
+own cron, and a late cron costs a late check, never a held runner.
+`schedule-chain.cjs` stays for `runInFlight`, which the watch uses to skip the
+drift check while a `prod-health` run is in flight.
 
 Nothing here is a mutation. The deploy verification and the guarded rollback stay
 in `prod-health.yml` on push, and a manual dispatch of it still runs the same
@@ -48,34 +47,6 @@ Drift and Pusher bodies moved out of the workflow into
 `.github/scripts/production-drift.sh` and `.github/scripts/pusher-status.sh` so the
 scheduled watch and the push path run the same code.
 
-`required-check-settings.yml` does the same with one link per hour: a `chain` job
-starts the next run sixty minutes after this one began. The `required-check-settings`
-lock sits on the `verify` job, not on the workflow, so the chain can hold the rest
-of the hour without ever blocking a manual dispatch (and a queued manual run can
-never be read as a live link and break the chain).
-
-`ux-signoff-chain.yml` does the same for the hourly UX signoff reconciliation
-(YPER4-985): the gate's cron delivered 12 of the 168 runs it asked for in the same
-seven days (7%, median gap 266 minutes), so a wireframe question could wait most of
-a day for its verdict. The chain cannot be a job inside `ux-signoff-gate.yml`,
-because that workflow serialises its whole run in the `ux-signoff-gate` group and a
-job waiting out the hour there would put every pull-request reconciliation behind
-an idle timer. So the chain is its own workflow with its own group: a link
-dispatches the hour's reconciliation when it starts, then starts the next link
-sixty minutes after it began. The gate keeps its group, its `queue: max` and its
-pull-request triggers, and the hour still goes through that group.
-
-The chain counts only `schedule` and `workflow_dispatch` runs of the gate as
-another link (`--chain-events`), because a pull-request run of the gate neither
-waits out the hour nor dispatches a successor: reading it as a link would skip the
-hour rather than start it. `prod-health.yml` keeps the unfiltered read, where a
-deploy push is exactly the run its drift check must not overlap.
-
-Cost is one of the twenty parallel jobs for each monitor and free hosted minutes
-only, because the repository is public. The number this ticket tracks is the share
-of asked-for passes that actually run, which the run list of each workflow reports
-by event from then on.
-
 ## Counting the delivery (HYCI-79, HYCI-81)
 
 `scripts/watch-delivery.mjs` reads the run history and answers the one question the
@@ -87,9 +58,8 @@ node scripts/watch-delivery.mjs --days 7 --baseline # plus the window before it
 node scripts/watch-delivery.mjs --only pushes       # the push trigger alone
 ```
 
-It reads four sources: `production-watch.yml` (asked: 48 links a day, six five-minute
-passes inside each link), `required-check-settings.yml` (24 runs a day),
-`ux-signoff-chain.yml` (24 links a day, the hourly design check) and the legacy
+It reads three sources: `production-watch.yml` (asked: 48 runs a day, six five-minute
+passes inside each run), `required-check-settings.yml` (24 runs a day) and the legacy
 `prod-health.yml` cron schedules (336 runs a day) so the before and the after of the
 fix sit in one table. The push half counts `prod-health.yml` push runs against the
 pushes that landed on `origin/production`. A push is one tip on the first-parent
@@ -98,16 +68,8 @@ commit, so the extra commits a push carries are never counted as pushes of their
 counting every commit read a healthy week as 81% of pushes, when each of its 448
 pushes had started its run.
 
-The design check is counted on `ux-signoff-chain.yml`, never on `ux-signoff-gate.yml`:
-the gate also runs on every pull request, and such a run neither waits out the hour nor
-starts a successor, so reading it as a link would skip the hour instead of counting it.
-The chain's run list is the only record of the hourly ticks, which is why that is the
-one that is read.
-
 A rate alone hides what a person waits through, so each watch also reports the median
-and the worst gap between its links. The pre-fix design check delivered 12 links in a
-week with a 266-minute median and a 424-minute worst gap: seven runs in a hundred, and
-a wireframe question that could sit most of a day for its verdict.
+and the worst gap between its runs.
 
 Each day of the window is read to its last page, because the run list returns a
 hundred records at a time and a busy day holds more: reading page one only dropped 14

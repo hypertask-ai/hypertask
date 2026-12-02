@@ -1992,7 +1992,7 @@ test('CI policy records ux-signoff without making it required', () => {
   const section = policy.match(/^ux_signoff:\n(?:[ \t].*\n|\n)+/m)?.[0];
   assert.ok(section);
   assert.match(section, /context: ux-signoff/);
-  assert.match(section, /workflow: \.github\/workflows\/ux-signoff-gate\.yml/);
+  assert.doesNotMatch(section, /workflow:/);
   assert.match(section, /script: \.github\/scripts\/ux-signoff-gate\.mjs/);
   assert.match(section, /required: false/);
   assert.match(section, /HT Product Lead.*statuses.*seeded.*all open PRs/);

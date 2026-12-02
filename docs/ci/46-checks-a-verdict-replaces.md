@@ -8,13 +8,11 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
+`ux-signoff-gate.yml` no longer runs on a pull request event. HTPR-9847 then
+retired the workflow and the hourly `ux-signoff-chain.yml` that dispatched it,
+because the chain held a runner asleep for most of every hour and the status was
+never required. A person's sign-off is not something a check can produce, and the
+verifier drives the journeys the sign-off is about. The rules in
 [`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
 
 ### Feature-map coverage

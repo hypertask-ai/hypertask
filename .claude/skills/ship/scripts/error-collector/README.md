@@ -157,11 +157,8 @@ check before `ship-claim` writes. The sanitized historical replay lives in
 ## GitHub-hosted Vercel feed (HYCI-260)
 
 `error-collector-vercel.yml` runs on GitHub-hosted Ubuntu using the existing
-Vercel secret. An independent chain job dispatches the next production run on a
-fifteen-minute boundary, even after collection fails or times out. Collection and
-hand-off have separate locks, so a waiting link cannot block collection. The cron
-is an hourly backstop, not the cadence source; the shared schedule-chain helper
-stands down while another link is active. Each source reads the preceding 24 hours
+Vercel secret. Its hourly cron is the cadence; no job waits on a runner for the
+next run (HTPR-9847). Each source reads the preceding 24 hours
 through the existing bounded adapter, so the VPS recovers missed timer runs
 without another state writer or ticket writer.
 

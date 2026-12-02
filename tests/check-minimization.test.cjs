@@ -24,11 +24,11 @@ test("a bug fix's proof runs inside the tests it proves, not in its own workflow
   );
 });
 
-test("the UX sign-off gate is a sweep, so a pull request event pays no job for it", () => {
-  const gate = read("ux-signoff-gate");
-  assert.deepEqual(Object.keys(gate.on), ["workflow_dispatch"]);
-  const chain = read("ux-signoff-chain");
-  assert.match(JSON.stringify(chain), /ux-signoff-gate\.yml/);
+test("no workflow holds a runner asleep to start its own next run", () => {
+  for (const name of ["ux-signoff-chain", "ux-signoff-gate", "pr-size-observation", "pr-size-day-one"]) assert.equal(exists(name), false, name);
+  for (const name of fs.readdirSync(workflows).filter((file) => file.endsWith(".yml"))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(workflows, name), "utf8"), /schedule-chain\.cjs hand-off/, name);
+  }
 });
 
 test("the feature map gate covers new features only, never coverage growth", () => {

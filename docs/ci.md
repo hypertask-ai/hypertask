@@ -75,10 +75,10 @@ Small guards share scanner work and trusted metadata:
 - Node guard stays separate: the Vercel secret must never share a runner with candidate scripts. Parity stays read-only and separate because it checks out candidate data; it cannot share the trusted job's write token.
 - `feature-flag-gate.yml` evaluates only the changed PR on pull-request events. All-open reconciliation runs every 15 minutes, not on PR events or production pushes. A newer pull request event cancels the older run of that same pull request. The group is `feature-flag-gate-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: true`. A scheduled sweep uses the ref, so it does not cancel a pull request run. HYCI-298 replaces the legacy `feature-flag-gate-production` queue, whose orphaned run no longer responds to cancellation. The replacement no longer uses `queue: max`, because GitHub rejects that next to cancellation (HYCI-182). Gate jobs retain five-minute and ten-minute timeouts. The existing stuck-job sweep cancels flag gate runs that are queued, pending, requested, waiting or in progress for thirty minutes or more, and tries the force-cancel endpoint when GitHub refuses the plain cancel, names each run GitHub still refuses once per chained link and counts those refused runs on every tick line; cancellation publishes no verdict, so scheduled reconciliation must repair the missing status. A future scheduler-level orphan may still require GitHub intervention; job timeouts do not bound time awaiting a runner.
   The gate's `ghApi` retries HTTP 500, 502, 503, and 504 up to twice, after one and two seconds, including status posts. `GH_API_NO_WAIT` still skips rate-limit waits but does not disable these server-error retries. Read-token fallback remains separate and happens first.
-- `ux-signoff-gate.yml` runs only as the hourly chain's `workflow_dispatch` sweep of all open PRs (HTPR-9450); a pull request event pays nothing for it. Per pull request the group is the ref, so one dispatch never cancels another.
+- `ux-signoff-gate.yml` and its hourly chain are retired (HTPR-9847); a pull request event pays nothing for UX sign-off.
 - Feature-flag reconciliation batches status reads by GraphQL page. Failed batches fall back to per-commit reads. Rate limits skip the pass.
 - Push secret scans and manual outside-PR dry runs keep their workflows. Per-PR smoke guards and most workflows cancel superseded runs. CI Tests and the trusted guard publish a required status and cancel a superseded run of the same pull request. `queue: max` is not set, because GitHub rejects it next to cancellation (HYCI-29, HYCI-182). The Dependabot lane cancels a superseded run of the same pull request. A sweep uses its own group key, so it does not cancel a pull request that is filing a ticket, and the shared auto-merge sweeper stays non-cancelling. App Smoke cancels superseded production-cache work; workflow_run validation and reporting use a per-run group, and only validated current-head builds enter the cancellable head-repository/branch group, so old request reruns cannot cancel the current smoke.
-- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `ux-signoff-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
+- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
 
 Static gates inside `ci-checks` share one job and run as concurrent lanes (HYCI-8):
 agent board scope, TypeScript, Oxlint, ESLint, the lint overlap guard, board
@@ -229,28 +229,9 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - The trusted guard checks outside, size and title before it installs the workflow parser, so a badly titled or oversized PR fails the required context in seconds instead of after a full round of checks.
 - Artifacts preserve each head, count and verdict.
 - Artifact name: `pr-size-<PR>-<run>-<attempt>`; retention: 14 days.
-- `pr-size-observation.yml` runs twice a day and posts one comment to HYCI-29.
-- The comment holds the week-one counts: agent PRs measured, how many are over the cap, the biggest, and human PRs.
-- The window is `observation` in `.github/scripts/pr-size-policy.json`.
-- Blocking starts at `blockFrom` in the same file, after the window closes.
-- A run after a successful post does nothing, so the counts are posted once.
-- Only a run created after the window closes counts as that post; earlier runs post nothing.
-- The job reads no pull request on days before the window closes.
+- Blocking starts at `blockFrom` in `.github/scripts/pr-size-policy.json`.
+- The one-time week-one count (`pr-size-observation.yml`, HYCI-29) and day-one sweep (`pr-size-day-one.yml`, HYCI-51) finished and were removed (HTPR-9847).
 - Existing required check contexts stay unchanged.
-
-## Day-one sweep (HYCI-51)
-
-- The block decides on a pull request event, so a big change opened before blocking kept its pass.
-- `pr-size-day-one.yml` runs daily and by `workflow_dispatch` on `production` and measures every open agent change through the same `pr-size.cjs` rule.
-- It publishes no verdict: the workflow has no `statuses` scope, so `pr-guards-trusted.yml` stays the only writer of the required `pr-title` context.
-- For a change over the cap it re-runs the `pr-guards-trusted.yml` run whose payload already carries that head. The guard re-reads the change, rechecks `size-ok` and the human reason, keeps its own per-change ordering, and publishes the result itself.
-- Re-running needs `actions: write` on the run token and nothing else. The label path needed App Issues write, which the CI App is not granted, so it could never trigger the guard; a `github.token` label write starts no workflow run either.
-- A head with no completed guard run cannot be re-decided, so the sweep names it and fails the run instead of leaving the change passing.
-- A change allowed by `size-ok` and a human reason is never re-triggered; a change under the cap keeps its existing verdict.
-- A scheduled run before `blockFrom` reads no pull request; the first run after it sweeps, and a later scheduled run finds its own success and does nothing.
-- A dispatch run always sweeps, so a rehearsal reports what would fail and asks no guard.
-- A change that cannot be measured or re-asked is named on the ticket and never counted as passing. The counts post anyway and the run still fails, so a broken ask leaves a red run and the numbers instead of nothing (HYCI-58).
-- The counts go to HYCI-51 once, keyed on `blockFrom`, with its own key for a rehearsal.
 
 ## Review gate
 
@@ -1816,33 +1797,32 @@ seconds in its slowest shard, which now overlap instead of adding up.
 `node scripts/ci-check-time.mjs` reports the share of green pushes that finish
 inside ten minutes, which is the number this ticket tracks.
 
-## The scheduled watch that starts its own next run (YPER4-984)
+## The scheduled production watch (YPER4-984, HTPR-9847)
 
 The production watch asked GitHub for 336 runs a day and GitHub delivered almost
 none of them. In the seven days to 2026-11-02T04:17Z `prod-health.yml`'s two crons
 (a 30-minute drift and Pusher check, a 5-minute reachability and core-actions pass)
 produced 67 of the 2352 runs they ask for: 2.8%, median gap 130 minutes, worst gap
-6.5 hours. `required-check-settings.yml` produced 30 of 168 (17.9%), so the
-settings gate was checked a few times a day instead of hourly. A `workflow_dispatch`
-is not throttled, so a monitor run now starts the next one itself.
+6.5 hours. `required-check-settings.yml` produced 30 of 168 (17.9%).
 
-`.github/workflows/production-watch.yml` owns the scheduled monitoring: one link
-runs six five-minute passes (reachability, then the core-actions write probe) and
-the thirty-minute half (deploy drift, Pusher status) on its first tick, then starts
-the next link. `.github/scripts/production-watch.cjs` runs the ticks;
-`.github/scripts/schedule-chain.cjs` dispatches the next link, and both monitors
-use it. Ticks are due at five-minute deadlines from the link start, never from the
-end of the previous check, so a slow check shortens the next wait instead of
-stretching the cadence. The pass loop is bounded by `--deadline-minutes`: a check
-that no longer fits moves to the next link rather than being handed a shorter
-timeout than it needs. The hand-off is its own job that always runs, because a step
-cannot outlive the job that hit its timeout and a lost hand-off is the failure this
-ticket fixes. The next link is
-dispatched on the thirty-minute boundary measured from this run's start, so a fast
-link waits and a slow one hands off immediately instead of drifting. The cron in each file is a backstop that only restarts a chain that died:
-it stands down while another link is queued or running, so a backstop landing on a
-live chain never starts a second one, and a chain that cannot read its own run list
-or whose dispatch is refused says so and stops.
+`.github/workflows/production-watch.yml` owns the scheduled monitoring: one run
+does six five-minute passes (reachability, then the core-actions write probe) and
+the thirty-minute half (deploy drift, Pusher status) on its first tick.
+`.github/scripts/production-watch.cjs` runs the ticks. Ticks are due at five-minute
+deadlines from the run start, never from the end of the previous check, so a slow
+check shortens the next wait instead of stretching the cadence. The pass loop is
+bounded by `--deadline-minutes`: a check that no longer fits moves to the next run
+rather than being handed a shorter timeout than it needs.
+
+Until HTPR-9847 each monitor ended with a `chain` job that slept out the rest of
+its period and then dispatched the next run (`.github/scripts/schedule-chain.cjs
+hand-off`). Five such chains (production watch, the settings check, the UX
+sign-off chain, the Vercel error feed and the verifier recheck) each held one of
+the twenty parallel runners asleep for 15 to 60 minutes at a time, so pull request
+CI queued behind idle machines. The chain jobs are gone: each monitor runs on its
+own cron, and a late cron costs a late check, never a held runner.
+`schedule-chain.cjs` stays for `runInFlight`, which the watch uses to skip the
+drift check while a `prod-health` run is in flight.
 
 Nothing here is a mutation. The deploy verification and the guarded rollback stay
 in `prod-health.yml` on push, and a manual dispatch of it still runs the same
@@ -1866,34 +1846,6 @@ Drift and Pusher bodies moved out of the workflow into
 `.github/scripts/production-drift.sh` and `.github/scripts/pusher-status.sh` so the
 scheduled watch and the push path run the same code.
 
-`required-check-settings.yml` does the same with one link per hour: a `chain` job
-starts the next run sixty minutes after this one began. The `required-check-settings`
-lock sits on the `verify` job, not on the workflow, so the chain can hold the rest
-of the hour without ever blocking a manual dispatch (and a queued manual run can
-never be read as a live link and break the chain).
-
-`ux-signoff-chain.yml` does the same for the hourly UX signoff reconciliation
-(YPER4-985): the gate's cron delivered 12 of the 168 runs it asked for in the same
-seven days (7%, median gap 266 minutes), so a wireframe question could wait most of
-a day for its verdict. The chain cannot be a job inside `ux-signoff-gate.yml`,
-because that workflow serialises its whole run in the `ux-signoff-gate` group and a
-job waiting out the hour there would put every pull-request reconciliation behind
-an idle timer. So the chain is its own workflow with its own group: a link
-dispatches the hour's reconciliation when it starts, then starts the next link
-sixty minutes after it began. The gate keeps its group, its `queue: max` and its
-pull-request triggers, and the hour still goes through that group.
-
-The chain counts only `schedule` and `workflow_dispatch` runs of the gate as
-another link (`--chain-events`), because a pull-request run of the gate neither
-waits out the hour nor dispatches a successor: reading it as a link would skip the
-hour rather than start it. `prod-health.yml` keeps the unfiltered read, where a
-deploy push is exactly the run its drift check must not overlap.
-
-Cost is one of the twenty parallel jobs for each monitor and free hosted minutes
-only, because the repository is public. The number this ticket tracks is the share
-of asked-for passes that actually run, which the run list of each workflow reports
-by event from then on.
-
 ## Counting the delivery (HYCI-79, HYCI-81)
 
 `scripts/watch-delivery.mjs` reads the run history and answers the one question the
@@ -1905,9 +1857,8 @@ node scripts/watch-delivery.mjs --days 7 --baseline # plus the window before it
 node scripts/watch-delivery.mjs --only pushes       # the push trigger alone
 ```
 
-It reads four sources: `production-watch.yml` (asked: 48 links a day, six five-minute
-passes inside each link), `required-check-settings.yml` (24 runs a day),
-`ux-signoff-chain.yml` (24 links a day, the hourly design check) and the legacy
+It reads three sources: `production-watch.yml` (asked: 48 runs a day, six five-minute
+passes inside each run), `required-check-settings.yml` (24 runs a day) and the legacy
 `prod-health.yml` cron schedules (336 runs a day) so the before and the after of the
 fix sit in one table. The push half counts `prod-health.yml` push runs against the
 pushes that landed on `origin/production`. A push is one tip on the first-parent
@@ -1916,16 +1867,8 @@ commit, so the extra commits a push carries are never counted as pushes of their
 counting every commit read a healthy week as 81% of pushes, when each of its 448
 pushes had started its run.
 
-The design check is counted on `ux-signoff-chain.yml`, never on `ux-signoff-gate.yml`:
-the gate also runs on every pull request, and such a run neither waits out the hour nor
-starts a successor, so reading it as a link would skip the hour instead of counting it.
-The chain's run list is the only record of the hourly ticks, which is why that is the
-one that is read.
-
 A rate alone hides what a person waits through, so each watch also reports the median
-and the worst gap between its links. The pre-fix design check delivered 12 links in a
-week with a 266-minute median and a 424-minute worst gap: seven runs in a hundred, and
-a wireframe question that could sit most of a day for its verdict.
+and the worst gap between its runs.
 
 Each day of the window is read to its last page, because the run list returns a
 hundred records at a time and a busy day holds more: reading page one only dropped 14
@@ -2026,13 +1969,11 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
+`ux-signoff-gate.yml` no longer runs on a pull request event. HTPR-9847 then
+retired the workflow and the hourly `ux-signoff-chain.yml` that dispatched it,
+because the chain held a runner asleep for most of every hour and the status was
+never required. A person's sign-off is not something a check can produce, and the
+verifier drives the journeys the sign-off is about. The rules in
 [`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
 
 ### Feature-map coverage

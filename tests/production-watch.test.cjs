@@ -183,7 +183,7 @@ test("two fixture probes cannot interleave: the route takes the fixture lock on 
   assert.equal(names(PROBE_CHECKS).includes("core-actions"), true);
 });
 
-test("the watch workflow runs the tick script and starts the next link even after a red tick", async () => {
+test("the watch workflow runs the tick script on its own cron and holds no idle hand-off job", async () => {
   const yaml = require("js-yaml");
   const workflow = yaml.load(await readFile(".github/workflows/production-watch.yml", "utf8"));
 
@@ -196,23 +196,11 @@ test("the watch workflow runs the tick script and starts the next link even afte
   assert.equal(pass.run, "node .github/scripts/production-watch.cjs --deadline-minutes 34");
   assert.equal(pass.env.GH_TOKEN, "${{ github.token }}");
   assert.equal(pass.env.HYPERTASK_HEALTH_USER_TOKEN, "${{ secrets.HYPERTASK_HEALTH_USER_TOKEN }}");
+  assert.ok(workflow.jobs.watch["timeout-minutes"] > 34);
+  assert.deepEqual(Object.keys(workflow.jobs), ["watch"]);
 });
 
-test("the hand-off is its own job, so a watch job killed by its timeout still starts the next link", async () => {
-  const yaml = require("js-yaml");
-  const workflow = yaml.load(await readFile(".github/workflows/production-watch.yml", "utf8"));
-
-  const watch = workflow.jobs.watch;
-  const chain = workflow.jobs.chain;
-  assert.deepEqual(chain.needs, ["watch"]);
-  assert.equal(chain.if, "${{ always() }}");
-  assert.equal(chain.permissions.actions, "write");
-  assert.ok(watch["timeout-minutes"] > 34);
-  assert.ok(chain["timeout-minutes"] >= 30);
-  assert.equal(chain.steps.at(-1).run, "node .github/scripts/schedule-chain.cjs hand-off --workflow production-watch.yml --gap-minutes 30");
-});
-
-test("the settings monitor starts its next link an hour after this run began", async () => {
+test("the settings monitor runs on its hourly cron and holds no idle hand-off job", async () => {
   const yaml = require("js-yaml");
   const workflow = yaml.load(await readFile(".github/workflows/required-check-settings.yml", "utf8"));
 
@@ -220,13 +208,7 @@ test("the settings monitor starts its next link an hour after this run began", a
   assert.equal(workflow.concurrency, undefined);
   assert.equal(workflow.jobs.verify.concurrency.group, "required-check-settings");
   assert.equal(workflow.jobs.verify.concurrency["cancel-in-progress"], false);
-  const chain = workflow.jobs.chain;
-  assert.deepEqual(chain.needs, ["verify"]);
-  assert.equal(chain.if, "${{ !cancelled() }}");
-  assert.equal(chain.permissions.actions, "write");
-  assert.equal(chain.concurrency.group, "required-check-settings-chain");
-  assert.equal(chain["timeout-minutes"], 75);
-  assert.equal(chain.steps.at(-1).run, "node .github/scripts/schedule-chain.cjs hand-off --workflow required-check-settings.yml --gap-minutes 60");
+  assert.deepEqual(Object.keys(workflow.jobs), ["verify"]);
 });
 
 test("prod-health keeps every push job and has no cron left to shadow the chain", async () => {

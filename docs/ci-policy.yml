@@ -95,13 +95,6 @@ pr_job_budget:
       concurrency_group: "feature-flag-gate-${{ github.event.pull_request.number || github.ref }}"
       queue: none
       cancel_in_progress: true
-    - workflow: .github/workflows/ux-signoff-gate.yml
-      jobs: 1
-      published_statuses: [ux-signoff-gate, ux-signoff]
-      triggers: [workflow_dispatch]
-      concurrency_group: "ux-signoff-gate-${{ github.ref }}"
-      queue: none
-      cancel_in_progress: true
   context_publication: native_scanner_checks_and_combined_trusted_commit_status
   isolated_guards:
     node_version: vercel_secret_runner_separate_from_candidate_scripts
@@ -131,47 +124,6 @@ required_checks:
   # app-smoke and browser-smoke are not in this file.
   # claude-review is the legacy reviewer context the review gate still publishes.
   # automerge_also_requires mirrors the REQUIRED list in automerge.yml.
-
-pr_size_observation:
-  ticket: https://app.hypertask.ai/detail/project-11514/29
-  workflow: .github/workflows/pr-size-observation.yml
-  script: .github/scripts/pr-size-observation.cjs
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "5,35 23 * * *"
-  trusted_code_ref: production
-  runs_on: ubuntu-latest
-  post_target: hypertask_ticket_comment
-  post_count: 1
-  idempotency_key: window_end
-  per_pr_settings_api_reads: 0
-  window_reads: window_pr_list_and_files
-  no_reads_before_window_close: true
-  fail_closed_on: [missing_board_token, unreadable_pull_requests, post_error]
-
-pr_size_day_one:
-  ticket: https://app.hypertask.ai/detail/project-11514/51
-  workflow: .github/workflows/pr-size-day-one.yml
-  script: .github/scripts/pr-size-day-one.cjs
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "20 0 * * *"
-  trusted_code_ref: production
-  runs_on: ubuntu-latest
-  post_target: hypertask_ticket_comment
-  post_count: 1
-  idempotency_key: block_from
-  sweeps: open_agent_pull_requests
-  publishes: none
-  publisher: .github/workflows/pr-guards-trusted.yml
-  statuses_scope: false
-  trigger: guard_workflow_rerun
-  trigger_workflow: .github/workflows/pr-guards-trusted.yml
-  trigger_permission: actions_write
-  retriggers_allowed_changes: false
-  no_reads_before_block_from: true
-  rehearsal_triggers_no_guard: true
-  fail_closed_on: [missing_board_token, missing_day_one_ticket, no_guard_run_at_head, trigger_error, post_error]
 
 stuck_job_recovery:
   ticket: https://app.hypertask.ai/detail/project-11514/73
@@ -239,11 +191,10 @@ production_watch:
   workflow: .github/workflows/production-watch.yml
   scripts:
     ticks: .github/scripts/production-watch.cjs
-    chain: .github/scripts/schedule-chain.cjs
   required: false
   triggers: [schedule, workflow_dispatch]
   cron_utc: "7-59/30 * * * *"
-  cron_role: restart a chain that died, never the tick itself
+  cron_role: the cadence; no job waits on a runner to start the next run (HTPR-9847)
   tick_deadline: each tick is due at a fixed offset from the link start; a check that no longer fits moves to the next link instead of receiving a shorter timeout
   fixture_guard_asked: every tick, because a prod-health run can start between two passes
   fixture_lock: the API route runs every probe inside withCoreSmokeLock (src/lib/productionSmoke/lock.ts), a Redis SET NX lock keyed by the fixture's projectId:taskId, so two probes never mutate the fixture at once
@@ -254,15 +205,6 @@ production_watch:
   tick_gap_seconds: 300
   pass_timeout_minutes: 40
   pass_deadline_minutes: 34
-  chain:
-    job: chain
-    hand_off: the next link is dispatched on the thirty-minute boundary measured from the run that just passed
-    survives_pass_timeout: the hand-off is its own always() job, so a pass job killed by its timeout still starts the next link
-    dispatch: workflow_dispatch on production
-    guard: the dispatch is skipped while another link of this workflow is queued or running
-    backstop: a scheduled or pushed run stands down when a link is already in flight
-    dead_chain: a run list that cannot be read, or a refused dispatch, stops the chain loudly
-    cost: one of the twenty parallel jobs, free hosted minutes only, because the repository is public
   measured_schedule_delivery:
     before: 67 of 2352 asked runs (2.8%), median gap 130 minutes, worst gap 6.5 hours
     window: the seven days to 2026-11-02T04:17Z
@@ -280,16 +222,7 @@ required_check_settings_monitor:
   required: false
   triggers: [schedule, workflow_dispatch]
   cron_utc: "17 * * * *"
-  cron_role: restart a chain that died
-  chain:
-    job: chain
-    script: .github/scripts/schedule-chain.cjs
-    hand_off: sixty minutes after the run that just verified began
-    dispatch: workflow_dispatch on production
-    guard: the dispatch is skipped while another link is queued or running
-    concurrency_group: required-check-settings-chain
-    verify_lock: the required-check-settings lock sits on the verify job, so the waiting chain never blocks a manual dispatch
-    reason: the cron delivered 30 of 168 runs in the seven days to 2026-11-02T04:17Z
+  cron_role: the cadence; no job waits on a runner to start the next run (HTPR-9847)
   trusted_code_ref: production
   runs_on: ubuntu-latest
   per_pr_settings_api_reads: 0
@@ -300,27 +233,6 @@ required_check_settings_monitor:
     token_helper: gh-app-token
     user_login_fallback: false
     interval_seconds: 120
-
-ux_signoff_chain:
-  ticket: https://app.hypertask.ai/detail/project-4060/985
-  workflow: .github/workflows/ux-signoff-chain.yml
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "29 * * * *"
-  cron_role: restart a chain that died
-  chain:
-    script: .github/scripts/schedule-chain.cjs
-    work: dispatches ux-signoff-gate.yml when the link starts, so a takeover mid-wait costs a duplicate, never a skipped hour
-    hand_off: sixty minutes after the run that just dispatched the hour began
-    dispatch: workflow_dispatch on production
-    guard: a run counts as a live link only when its event is schedule or workflow_dispatch, so a pull-request run of the gate never skips the hour
-    concurrency_group: ux-signoff-chain
-    gate_lock: ux-signoff-gate stays on the gate workflow, so the waiting link never queues a pull-request reconciliation behind it
-    reason: the gate's own cron delivered 12 of 168 runs in the seven days to 2026-11-02T04:17Z (7%, median gap 266 minutes)
-  moved_out_of: .github/workflows/ux-signoff-gate.yml
-  gate_keeps: [pull_request_target, workflow_dispatch, concurrency_group ux-signoff-gate, queue max]
-  mutates_production: false
-  never: [self_hosted_runners, paid_services]
 
 premerge_evidence:
   context: premerge-evidence
@@ -512,14 +424,10 @@ ai_model_watch:
 
 ux_signoff:
   context: ux-signoff
-  workflow: .github/workflows/ux-signoff-gate.yml
   script: .github/scripts/ux-signoff-gate.mjs
-  # HTPR-9450: a person's sign-off is not a check a machine produces. The gate
-  # runs on the hourly chain's dispatch and sweeps every open production PR
-  # instead of paying a job on every pull request event.
-  triggers: [workflow_dispatch]
-  dispatched_by: .github/workflows/ux-signoff-chain.yml
-  latency: hourly
+  # HTPR-9847: the gate workflow and its hourly chain are retired; nothing runs
+  # the sweep, so no ux-signoff status is posted.
+  triggers: []
   # HT Product Lead flips this after statuses are seeded on all open PRs.
   required: false
 
@@ -592,7 +500,7 @@ policies:
     non_cancelling_reconciliation: []
     required_status_gates_never_cancel: []
     ticket_filing_gates_never_cancel: []
-    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, ux-signoff-gate, codex-review-gate, dependabot-lane]
+    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, codex-review-gate, dependabot-lane]
     exception_contract: none
     exception_guard: .github/scripts/pr-run-concurrency-guard.cjs
     exception_guard_test: tests/pr-run-concurrency.test.cjs
@@ -623,7 +531,7 @@ policies:
       health_comparison: same_script_between_live_and_tip
       health_empty_tree_comparison: skip
     production_health_check_after_deploy: true
-    scheduled_health_checks: chained_from_production_watch_yml
+    scheduled_health_checks: cron_in_production_watch_yml
     failed_build_keeps_previous_deployment_live: true
     automatic_rollback:
       workflow: .github/workflows/prod-health.yml

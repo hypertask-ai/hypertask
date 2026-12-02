@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-The feature-flag-gate and ux-signoff checks use trusted production code and post commit statuses. Feature-flag pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. The ux-signoff gate runs only on that hourly dispatch and on manual dispatch, not on pull request events (HTPR-9450). This is infrastructure, with no app UI or account writes.
+The feature-flag-gate and ux-signoff checks use trusted production code and post commit statuses. Feature-flag pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. The ux-signoff gate workflow and its hourly chain are retired (HTPR-9847): nothing runs `.github/scripts/ux-signoff-gate.mjs`, so no `ux-signoff` status is posted. This is infrastructure, with no app UI or account writes.
 
 ## Driving it with agent-browser
 
@@ -25,11 +25,7 @@ No browser. Drive it with `gh`. Verified 2026-11-20:
    'evaluated [0-9]+, skipped [0-9]+|skip #[0-9]+'` prints lines such as
    `skip #3718: unchanged since its last status under 30 minutes ago` and
    `evaluated 108, skipped 3`.
-4. UX sign-off only runs on dispatch:
-   `gh run list --workflow=ux-signoff-gate.yml --limit 3` shows
-   `workflow_dispatch` events; the log reconciles PRs with verdicts such as
-   `No visible UI change` and `No new component file; reused UI ships behind
-   its flag without a wireframe`.
+4. UX sign-off has no workflow: a PR head carries no new `ux-signoff` status.
 5. Read the live per-PR status, not a stamp:
    `gh api repos/hypertask-ai/hypertask/commits/<head>/statuses --jq
    '.[]|select(.context=="feature-flag-gate")|{state,description}'`.
