@@ -8,7 +8,6 @@ export default {
   description: "Keeps intentional lowercase when you delete and retype an automatically capitalized word, and underlines the whole corrected word.",
   kind: "bugfix",
   defaultMode: "EVERYONE",
-  related: ["htpr-5908-local-writing-assistance", "htpr-6906-autocap-undo"],
   releaseRisk: {
     risk: "small",
     reason: "Only changes retyping and correction hints in editors with local capitalization already enabled.",

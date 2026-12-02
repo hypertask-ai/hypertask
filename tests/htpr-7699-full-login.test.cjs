@@ -10,12 +10,11 @@ process.env.SESSION_SECRET = key;
 process.env.JWT_ISSUER = "hypertask";
 process.env.AUTH_LEGACY_FAST_PATH = "1";
 process.env.BETTER_AUTH_ENABLED = "0";
-const FLAG = "htpr-7699-desktop-cli-token";
 const human = { id: 985, email: "member@example.test", displayName: "Member", mcpTokensRevokedAt: null };
 const other = { id: 77, email: "other@example.test", displayName: "Other", mcpTokensRevokedAt: null };
 
 function fixture() {
-  const state = { enabled: true, flagError: false, revokedCookie: false, revoked: false, headers: new Headers(), cookies: {}, writes: [], sessions: [], flags: [], origins: [] };
+  const state = { revokedCookie: false, revoked: false, headers: new Headers(), cookies: {}, writes: [], sessions: [], origins: [] };
   const users = [{ ...human }, { ...other }];
   const boards = [15, 99].map(id => ({ id, status: "Normal", ownerId: id === 15 ? human.id : other.id, members: [] }));
   const prisma = {
@@ -29,15 +28,7 @@ function fixture() {
     "@/lib/auth/agentScope": { prepareAgentScope: async (...args) => state.sessions.push(args), withAgentScopeRequest: (_request, action) => action(), recordAgentBoardScopeMiss() {} },
     "@/lib/auth/agentTeamScope": {},
     "@/lib/auth/sessionRevocation": { isSessionTokenRevoked: async () => state.revokedCookie },
-    "@/lib/flags": {
-      HTPR_7699_DESKTOP_CLI_TOKEN_FLAG: FLAG,
-      isFeatureEnabled: async (flag, id) => {
-        if (flag !== FLAG) return true;
-        state.flags.push(id);
-        if (state.flagError) throw new Error("flag store unavailable");
-        return state.enabled && id === human.id;
-      },
-    },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/utils/controllers/logs/createLog": { default: async () => null },
     "@/lib/mcp/managementKeyTeamScope": {},
     "@/utils/controllers/projects/getAllIncludes": access,
@@ -79,7 +70,7 @@ test.before(() => { console.info = (...args) => logs.push(args); console.log = (
 test.after(() => { console.info = originalInfo; console.log = originalLog; });
 test.beforeEach(() => { logs.length = 0; });
 
-test("shared login accepts the flagged human and prepares its principal", async () => {
+test("shared login accepts the desktop human and prepares its principal", async () => {
   const h = fixture();
   const user = await h.session.getSessionUser(h.headers());
   assert.equal(user.userId, human.id);
@@ -90,34 +81,29 @@ test("shared login accepts the flagged human and prepares its principal", async 
   assert.ok(logs.some(([label, event]) => label === "[desktop/cli-bearer]" && event.endpoint === "shared-session" && event.userId === human.id));
 });
 
-for (const refusal of ["flag off", "flag failure", "agent", "foreign audience", "revoked token", "revoked user", "other human", "invalid signature"]) {
+for (const refusal of ["agent", "foreign audience", "revoked token", "revoked user", "invalid signature"]) {
   test(`shared login refuses ${refusal} before preparing scope`, async () => {
     const h = fixture();
     let headers = h.headers();
-    if (refusal === "flag off") h.state.enabled = false;
-    if (refusal === "flag failure") h.state.flagError = true;
     if (refusal === "agent") headers = h.headers({ agentId: "44444444-4444-4444-8444-444444444444" });
     if (refusal === "foreign audience") headers = h.headers({ aud: ["mcp-api", "elsewhere"] });
     if (refusal === "revoked token") h.state.revoked = true;
     if (refusal === "revoked user") h.users[0].mcpTokensRevokedAt = new Date(Date.now() + 1000);
-    if (refusal === "other human") headers = h.headers({ userId: other.id });
     if (refusal === "invalid signature") headers.set("authorization", headers.get("authorization").slice(0, -20) + "invalid-signature");
     assert.equal(await h.session.getSessionUser(headers), null);
     assert.deepEqual(h.state.sessions, []);
   });
 }
 
-test("a real cookie wins against valid and invalid conflicting bearer, even with the flag off", async () => {
+test("a real cookie wins against valid and invalid conflicting bearer", async () => {
   for (const invalid of [false, true]) {
     const h = fixture();
-    h.state.enabled = false;
     const headers = h.headers();
     headers.set("cookie", `ht_session=${h.signed.signSession({ id: other.id })}`);
     if (invalid) headers.set("authorization", "Bearer invalid");
     const user = await h.session.getSessionUser(headers);
     assert.equal(user.userId, other.id);
     assert.equal(user.source, "legacy");
-    assert.deepEqual(h.state.flags, []);
   }
 });
 
@@ -127,7 +113,6 @@ test("a revoked signed cookie cannot borrow a valid desktop token", async () => 
   headers.set("cookie", `ht_session=${h.signed.signSession({ id: other.id })}`);
   h.state.revokedCookie = true;
   assert.equal(await h.session.getSessionUser(headers), null);
-  assert.deepEqual(h.state.flags, []);
 });
 
 for (const file of ["src/pages/api/tasks/createGlobally.ts", "src/pages/api/drafts/archiveDraft.ts", "src/pages/api/members/getAllTeamMembers.ts"]) {
@@ -214,7 +199,6 @@ test("better-auth remains first, including legacy-cookie disagreement and bearer
     const headers = h.headers();
     assert.equal((await h.session.getSessionUser(headers)).source, "better-auth");
     assert.equal((await h.session.getSessionUser(headers)).userId, other.id);
-    assert.deepEqual(h.state.flags, []);
     headers.set("cookie", `ht_session=${h.signed.signSession({ id: human.id })}`);
     const mismatch = await h.session.getSessionUser(headers);
     assert.equal(mismatch.userId, human.id);

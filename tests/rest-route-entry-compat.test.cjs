@@ -86,7 +86,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
       return mode === 'NO_SESSION' ? null : { userId };
     } },
     '@/lib/flags': { isFeatureEnabled: async (...args) => {
-      if (args[0] === 'htpr-7052-chat-names' || args[0] === 'htpr-9021-no-empty-chats') return false;
+      if (args[0] === 'htpr-9021-no-empty-chats') return false;
       return mode === 'ON';
     } },
     '@/lib/api/rateLimit': { checkRestRateLimit: async (...args) => { limits.push(args); return options.limited ? new Response(JSON.stringify({ error: 'Rate limit exceeded. Please try again shortly.' }), { status: 429, headers: { 'content-type': 'application/json', 'Retry-After': '17' } }) : null; } },
@@ -107,7 +107,7 @@ async function run(operation, requestedMode = 'OFF', options = {}) {
     '@/utils/controllers/users/fetch_preferences': { fetchUserPreferenceController: fn('preferencesGet', { res: { playGifs: true }, status: 200 }), invalidateUserPreferenceCache: fn('preferencesInvalidate', undefined) },
     '@/lib/aiModelPreferences': {}, '@/lib/aiModelOptions': {},
     '@/utils/helperFunctions/sanitizeRichHtml': {}, '@/lib/dictationProvider': {}, '@/lib/configs/allTasks.config': {}, '@/lib/configs/boardSortMode.config': {},
-    '@/lib/flags/definitions/htpr-7649-sidebar-view-saved': {}, '@/lib/flags/definitions/htpr-8971-card-settings': { HTPR_8971_CARD_SETTINGS_FLAG: 'htpr-8971-card-settings' }, '@/lib/flags/definitions/htpr-7650-ai-chat-open-switches': {}, '@/lib/aiChat/autoOpenPreferences': { AI_CHAT_AUTO_OPEN_KEYS: ['aiChatOpenNewTickets', 'aiChatOpenTickets', 'aiChatOpenBoards'] }, '@/models/Calendar/model': {},
+    '@/lib/flags/definitions/htpr-7649-sidebar-view-saved': {}, '@/lib/flags/definitions/htpr-7650-ai-chat-open-switches': {}, '@/lib/aiChat/autoOpenPreferences': { AI_CHAT_AUTO_OPEN_KEYS: ['aiChatOpenNewTickets', 'aiChatOpenTickets', 'aiChatOpenBoards'] }, '@/models/Calendar/model': {},
     '@/lib/storage/uploadTaskAttachmentToS3': {
       resolveOwnAiChatAttachmentKey: () => null, getHypertasksObjectSize: fn('objectSize', 5),
       uploadAiChatAttachmentToS3: fn('upload', 'own-file'), deleteTaskAttachmentFromS3: fn('storageDelete', true),
@@ -1809,7 +1809,8 @@ const baseline = {
               "aiChatOpenNewTickets": true,
               "aiChatOpenTickets": true,
               "aiChatOpenBoards": true,
-              "cardParts": true
+              "cardParts": true,
+              "leftSidebarHidden": true
             }
           }
         ]
@@ -1875,7 +1876,8 @@ const baseline = {
               "aiChatOpenNewTickets": true,
               "aiChatOpenTickets": true,
               "aiChatOpenBoards": true,
-              "cardParts": true
+              "cardParts": true,
+              "leftSidebarHidden": true
             }
           }
         ]
@@ -1992,6 +1994,18 @@ const baseline = {
       ]
     ],
     "calls": [
+      [
+        "scope",
+        [
+          985
+        ]
+      ],
+      [
+        "scope",
+        [
+          985
+        ]
+      ],
       [
         "sessionCreate",
         [

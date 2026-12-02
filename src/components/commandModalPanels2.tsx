@@ -95,10 +95,10 @@ function renderPaletteModalGroup1(context: Context) {
           {commandMode === CommandMode.TrialModal && _currentProject && (
             <TrialModal closeCallback={boardCloseHandler} />
           )}
-          {commandMode === CommandMode.MoveTaskToBoard && (!hasBulkSelection || kanbanBulkSelection?.bulkMoveBoardEnabled) && (
+          {commandMode === CommandMode.MoveTaskToBoard && (!hasBulkSelection || kanbanBulkSelection) && (
             <MoveTaskGlobal
               bulkSourceProjectId={hasBulkSelection ? bulkActionProjectId ?? undefined : undefined}
-              onBulkMove={hasBulkSelection && kanbanBulkSelection?.bulkMoveBoardEnabled ? kanbanBulkSelection.moveSelectedToBoard : undefined}
+              onBulkMove={hasBulkSelection ? kanbanBulkSelection?.moveSelectedToBoard : undefined}
               closeHTC={() => {
                 boardCloseHandler();
                 refreshRowTaskList();

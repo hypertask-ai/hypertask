@@ -59,7 +59,7 @@ test("a verdict the parser cannot name is an error, not a silent pass", async ()
   let thrown;
   try { await askModel("same prompt", options, parseAnswer); } catch (error) { thrown = error; }
   assert.equal(seen.length, 2);
-  const result = decide({ model: { unevaluated: thrown.message }, plan: { ...binding, actions: [{ op: "goto", path: "/" }], expect: [] }, evidence: { ...binding, steps: [{ ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3100/", status: 200 }], offOrigin: [] }, binding });
+  const result = decide({ model: { unevaluated: thrown.message }, plan: { ...binding, authorFamilies: ["codex"], actions: [{ op: "goto", path: "/" }], expect: [] }, evidence: { ...binding, steps: [{ ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3100/", status: 200 }], offOrigin: [] }, binding });
   assert.equal(result.verdict, "UNEVALUATED");
   assert.match(result.notes, /model answer had no verdict: LGTM/);
 });

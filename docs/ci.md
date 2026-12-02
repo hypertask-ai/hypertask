@@ -273,7 +273,7 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - Every CI Tests job that installs root dependencies restores the shared production-seeded `node_modules` cache and installs only on a miss. browser-smoke was the last job outside it, rebuilding dependencies on every pull request; a restored `node_modules` skips the npm postinstall, so both browser halves regenerate the feature-flag index before they seed the smoke database.
 - CI Tests uses the committed `package-lock.json` with `npm ci --prefer-offline` and GitHub-hosted caches. PR and production ESLint both cover the full repository through `npm run lint`, including unchanged files (HYCI-261). Before restoring dependencies or lint caches, PR static checks fetch and merge the current `production` tip into the checked-out PR merge result; conflicts fail the job. Unchanged file results are restored through the content-validated cache; a cache miss performs a complete lint. The workflow relocates ESLint's absolute cache paths when GitHub schedules a run on a different hosted runner. PRs consume the trusted base-branch cache read-only. Every new `production` commit runs the full suite, and a failure warns without changing the live site. Only the current Production Health probe can trigger a rollback.
 - CI Tests uses the committed `package-lock.json` with `npm ci --prefer-offline` and GitHub-hosted caches. The lint stage is split (HTPR-8233): Oxlint lints the whole repository in under a second for the rule ids listed in `.oxlintrc.json`, and ESLint runs only the rules Oxlint lacks. `eslint.config.mjs` reads that same rule list and switches each id off, so no rule runs twice, and `tests/oxlint-overlap.test.cjs` fails when the two files drift or when Oxlint stops reporting a handed-over rule. Both pull requests and `production` pushes lint the full repository with the content-validated cache; `lint:changed` remains a developer command, not a merge gate. The workflow relocates ESLint's absolute cache paths when GitHub schedules a run on a different hosted runner. PRs consume the trusted base-branch cache read-only. Every new `production` commit runs the full suite, and a failure warns without changing the live site. Only the current Production Health probe can trigger a rollback.
-- TypeScript and the selected PR tests (full suite on production pushes) remain correctness checks on every non-docs CI Tests run. The Test step is `CI_TEST_SHARDS` pool lanes plus `CI_SERIAL_SHARDS` serial lanes, and they split that same file list by measured run time (see the shard balance note below). Shard count, not only balance, sets the wall: CI waits on the slowest lane, and a hosted runner's throughput moves up to a third between VMs. One aggregate job is still named `ci-tests`, and it is green only after every lane succeeds and the uploaded file lists union to the full set with no duplicate. Dependency installation and test selection stay in `ci-prepare`. `ci-checks` restores dependencies and runs the board-scope guard, typecheck and lint beside the test lanes, not before them. The required `ci-tests` aggregate waits for successful preparation, static checks, every lane and the exact-file execution proof. Docs-only runs require both heavy jobs to be skipped explicitly. Only production pushes save caches; each job uses its own workspace. The pool-lane count is the workflow env `CI_TEST_SHARDS`; the plan adds the serial lane on top of it.
+- TypeScript and the selected PR tests (full suite on production pushes) remain correctness checks on every non-docs CI Tests run. The Test step is `CI_TEST_SHARDS` pool lanes plus `CI_SERIAL_SHARDS` serial lanes, and they split that same file list by measured run time (see the shard balance note below). Shard count, not only balance, sets the wall: CI waits on the slowest lane, and a hosted runner's throughput moves up to a third between VMs. One aggregate job is still named `ci-tests`, and it is green only after every lane succeeds and the uploaded file lists union to the full set with no duplicate. Dependency installation and test selection stay in `ci-prepare`. `ci-checks` restores dependencies and runs the board-scope guard, typecheck and lint beside the test lanes, not before them. The required `ci-tests` aggregate waits for successful preparation, static checks, every lane and the exact-file execution proof. Docs-only runs require both heavy jobs to be skipped explicitly. Only production pushes save caches; each job uses its own workspace. The pool-lane count is the workflow env `CI_TEST_SHARDS`; the plan adds two serial lanes on top of it for both pull requests and production pushes, giving five PR test lanes and eight production test lanes.
 - Typecheck cache ([HTPR-8234](https://app.hypertask.ai/detail/project-15/8234)): the `ci-checks` Typecheck step keeps one cache holding the incremental `tsbuildinfo` and the generated route types (`.next/types`, `next-env.d.ts`). Pull requests restore their `tsc-pr-<number>` namespace. Only production pushes publish TypeScript caches; `production` restores only `tsc-prod-` keys and can never read a pull-request cache, the same trust rule the ESLint cache follows. The cache fingerprint also includes `src/prisma/schema.prisma` and `prisma.config.ts`, and `ci-checks` runs `npx prisma generate` before restoring that cache, so a Prisma schema change never pairs fresh source with stale generated client types (HYCI-179). The shared `node_modules` cache key includes the same Prisma inputs, and `ci-prepare` regenerates the client before it saves a production cache. `next typegen` reruns unless the restored types came from an identical digest of the route inputs (tracked App and Pages router files, `next.config.js`, middleware, `package-lock.json`), computed by `.github/scripts/ts-route-surface.mjs`; a missing digest, a missing types directory or any git error regenerates. Because `next typegen` also writes the feature-flag index through `next.config.js`, the step builds that index with `scripts/generate-flag-index.mjs` first, so no check depends on the Next generator running. The `tsc --noEmit --incremental` command is unchanged, so the same diagnostics still fail the step.
 - Shard list download (HYCI-129): each test shard retries a failed artifact download once for reliability. A failed retry fails the job; test execution is not retried.
 - Test lanes (HYCI-7): `scripts/run-tests.mjs` sizes the pooled lane count from the machine (`os.availableParallelism()`), so a shard runs one lane per core - four on `ubuntu-latest` - and never oversubscribes a smaller runner. The shared VPS keeps a two-lane cap, `TEST_CONCURRENCY` overrides both, and a non-positive or non-integer override fails the run instead of guessing. Each shard prints `Test lanes: N of M cores.` and records `cores` in `test-durations.json`.
@@ -377,6 +377,16 @@ aliasing). HTPR-9450 makes `pstack-verifier` that whole set, and the monitor
 requires exactly it. Drift and unreadable settings still fail the monitor; this
 is not a required PR context. Detection lags until the next hourly run, plus
 scheduling and any rate-limit wait.
+
+No login merges over the verifier (HTPR-9658). PR 3751 merged over a FAIL
+`pstack-verifier` verdict through `gh pr merge --admin` by a login on the
+ruleset's bypass list. The ruleset's bypass list must stay empty; the repository
+token cannot read that list, so the monitor cannot check it and an administrator
+owns it. The VPS merge guard
+([gh-merge-guard](../.claude/skills/ship/scripts/gh-merge-guard) with
+`ship-check guard`) refuses `--admin`, refuses merges through `gh api`, and
+merges only when the newest `pstack-verifier` status from
+`hypertask-runners[bot]` on the pinned head is `success`.
 
 CI Tests no longer reads repository settings on PRs or production pushes, and it no longer reads review commit statuses: every non-draft pull request builds and tests, whatever `ai-review` or `claude-review` says (HTPR-9450). Independent
 required review contexts continue to block merging without approval.
@@ -953,6 +963,8 @@ Relevant PRs also replay the recorded incident without publishing. Manual dispat
 
 `pstack-verifier.yml` drives the pull request head, then re-drives only the side journeys that failed on the head against the production base, so a journey already broken in production can no longer block a pull request. Production redness also comes from the daily feature-map live pass (`.github/workflows/feature-map-live-daily.yml`).
 
+Check steps before you push (HTPR-9719): `node scripts/check-verify-steps.mjs <pr-body.md|plan.json>` applies the verifier's own rules to a PR body, a markdown snippet or a plan JSON and lists every step the checker would reject, drop or half-ignore. Add `--run http://localhost:3000` (and `--env <smoke env file>` for a login) to drive the kept steps on a running local app and print each step's answer.
+
 Jobs: `resolve`, `plan`, `drive`, `judge`, `mark`, `post`, `cancel`. The head drive belongs to `drive`; the base re-drive and its `base-evidence.json` belong to `judge`. There is no separate base job and no base cache. A plan that holds no journey skips `drive` and the judge's `judge-ask` step, so the judge decides on the required checks alone. A run that leaves no verdict artifact posts the error status `verifier could not evaluate: the judge lane did not produce a verdict`, never a failure that names nobody.
 
 Journeys come from the feature map. The plan lane reads `.claude/skills/verify-qa/reference/feature-map` from the production checkout, never from the candidate, and picks the pages whose code the pull request touches: a changed flag definition, a flag key in a changed line, a named source or API path, a named component directory, or a distinctive file name. A test file never selects a page, and a flag-looking file name is not a flag key, because nearly every page names its own tests. At most six pages are planned, highest score first, so one plan stays inside the lane timeouts. A page whose plan cannot be read is logged and skipped; it does not throw away the pages that were read. Each matched page gives one `area:<page>` journey planned from that page's own text, so the same page always gives the same script. One `change:primary` journey is planned from the pull request, and a `[BUGFIX]` title plans `change:repro` instead: the repro must pass on head. A change that matches no page keeps the change journey alone.
@@ -973,6 +985,8 @@ Verdicts:
 - a bug fix with no planned user path, in a diff that ships app code: PASS+NOTES when every required check is green and the `repro-first` job shows a changed test failing on base and passing on head, because that test is the proof where a journey is not practical, whether the plan holds area journeys or none. Without that test the run is FAIL and names the missing test. A `[BUGFIX]` whose file list holds nothing under `src/`, no API route, no page and no shipped asset plans no repro journey, asks no model, and settles like any non-app change.
 - a change that reaches a screen but whose plan found no user path: the run could not evaluate the change, so the status is error, never FAIL on the change itself.
 - non-app files only, and a `[BUGFIX]` with no app code: PASS+NOTES, no app path.
+
+The drive waits for a known loading state to clear before each screenshot and each text check, bounded at eight seconds. A step captured while the page was still loading carries `page still loading` in its note, and a run whose only failure is that note is unevaluated rather than a failed change.
 
 An identical diff is not an identity: a rebase onto a new base can bring production files the diff never shows, and `git patch-id --stable` ignores whitespace inside a value. Reuse is therefore anchored on the head tree, and the recheck re-runs a green head whose base has moved.
 
@@ -1324,35 +1338,51 @@ The check is scoped to the change: files are the merge base of `HEAD` and
 with `--fix` on those files, and when it rewrites one the push stops so the fix
 is committed. A checked file that differs from `HEAD` stops the push as well:
 the tools read the working copy, so only a committed change is what the push
-carries. A lint configuration change runs the full lint; a `tsconfig` or
-dependency change runs the full type check. The type step otherwise writes
-`.cache/tsc/quick-check.json`, a tsconfig that includes only the changed
-TypeScript files and inherits the repository compiler options, and type-checks
-that program. ESLint and tsc start together.
+carries. A lint configuration change adds a read-only lint of a fixed sample of
+eight untouched files spread across the tree, so a broken config still fails the
+push in seconds; the full-repository lint is not part of the hook and stays in
+CI. A `tsconfig` or dependency change runs the full type check. The type step
+otherwise writes `.cache/tsc/quick-check.json`, a tsconfig that includes only the
+changed TypeScript files and inherits the repository compiler options, and
+type-checks that program. ESLint and tsc start together.
 
 CI keeps the whole-program gates: the `ci-checks` job still runs the full ESLint
 pass and `next typegen && tsc`. The hook only moves the same errors earlier, so
 it never replaces a required check and adds no required context.
 
-Both gates stay inside the time budget. ESLint and tsc are killed, with their
-process group, at 10 seconds for a normal change and 60 seconds for a full lint or
-full type check. A gate that overruns its budget reruns once with the longer
-limit; if it still cannot finish, the push stops and the message names the files
-and the command that reruns the check. Only a kill from outside the hook (a
-SIGKILL or exit 137 from the machine) still passes the push, and it prints
-`NOT TYPE CHECKED: <files>` so the gap is loud. Timeouts and a missing tool never
-pass: without `node_modules` the hook stops the push and asks for `npm install`.
-No environment variable switches the check off.
+Every run is killed, with its process group, at 10 seconds per lint pass and per
+type check, or at the longer limit when the full type check is asked for. A run
+that overruns reruns once with a longer limit. A 60 second deadline for the whole
+check caps every run and every retry, and never leaves a late run less than a
+second, so the hook returns on any diff however busy the machine is;
+`QUICK_CHECK_DEADLINE_MS`
+changes that deadline, and the lint and type budgets take
+`QUICK_CHECK_LINT_BUDGET_MS`, `QUICK_CHECK_TYPE_BUDGET_MS` and
+`QUICK_CHECK_FULL_TYPE_BUDGET_MS` for tests. No environment variable switches the
+check off.
+
+When the deadline or a budget runs out, the check says so and the push is decided
+by what finished. A run that was still going when its budget ran out and had
+printed no error passes the push with `NOT FULLY LINTED` or `NOT FULLY TYPE
+CHECKED`, the files, the budget that ran out and the command that reruns the
+check, because the machine was too slow rather than the diff being wrong. Errors
+the run printed before the kill still stop the push. A kill from outside the hook
+(a SIGKILL or exit 137 from the machine) passes the same way and prints `NOT
+TYPE CHECKED: <files>`. A missing tool stops the push: without `node_modules` the
+hook asks for `npm install`.
 
 The hook reads Git's ref updates and passes the push without checking when the
 pushed commit is not the checked-out one, because the tools read the working
 copy.
 
 The hook's own tests, `tests/quick-check.test.cjs` and
-`tests/install-git-hooks.test.cjs`, run in the `ci-tests` shards. The separate
-`quick-check-proof.yml` lane measured the same hook on hosted Ubuntu and proved a
-type error stops the push; it re-ran a subset of those shards and is gone
-(HTPR-9450).
+`tests/install-git-hooks.test.cjs`, run in the `ci-tests` shards.
+`tests/fixtures/quick-check-full-lint.mjs` is the previous copy of the script,
+kept to replay the change that motivated this budget work: the whole-repository
+lint in that copy times out on the #3811 lint config change under one CPU, and
+the current script finishes the same change. The separate `quick-check-proof.yml`
+lane measured the same hook on hosted Ubuntu and proved a type error stops the
+push; it re-ran a subset of those shards and is gone (HTPR-9450).
 
 ## Session ledger guard (HYCI-16)
 

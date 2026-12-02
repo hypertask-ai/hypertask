@@ -14,12 +14,9 @@ import { LinkableMention } from "@/components/RTE/Extensions/LinkableMention";
 import SlashCommands from "@/components/RTE/Extensions/SlashCommands/SlashCommands";
 import { useContext, useEffect, useRef } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { writingAssistanceEditorProps } from "@/components/RTE/writingAssistance";
-import { LocalWritingAssistance } from "@/components/RTE/writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "@/components/RTE/writingAssistance";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG, LOCAL_WRITING_ASSISTANCE_FLAG } from "@/lib/flags/keys";
 import { SafeSplitBlock } from "@/components/RTE/Extensions/SafeSplitBlock";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { usePathname } from "next/navigation";
 
@@ -43,29 +40,17 @@ const useTiptapForAI = ({
 }) => {
   const projectIdRef = useRef(projectId);
   projectIdRef.current = projectId;
-  const localWritingAssistance = useFlag(LOCAL_WRITING_ASSISTANCE_FLAG);
-  const localWritingAssistanceRef = useRef(localWritingAssistance);
-  localWritingAssistanceRef.current = localWritingAssistance;
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
-  const autocapUndo = useFlag(HTPR_6906_AUTOCAP_UNDO_FLAG);
-  const autocapUndoRef = useRef(autocapUndo);
-  if (autocapUndo) autocapUndoRef.current = true;
-  else autocapUndoRef.current = false;
   const oneComposer = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const oneComposerRef = useRef(false);
   if (oneComposer) oneComposerRef.current = true;
   else oneComposerRef.current = false;
-  const agentSessions = useFlag("htpr-8048-agent-sessions");
-  const agentSessionsRef = useRef(false);
-  if (agentSessions) agentSessionsRef.current = true;
-  else agentSessionsRef.current = false;
   const isMobileRef = useRef(false);
   isMobileRef.current = useContext(MobileViewContext);
   const pathname = usePathname();
-  const chatCleanup = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
-  const fullScreenChat = chatCleanup && (pathname ?? "").startsWith("/chat");
+  const fullScreenChat = (pathname ?? "").startsWith("/chat");
   const fullScreenChatRef = useRef(false);
   fullScreenChatRef.current = fullScreenChat;
   const listeningRef = useRef(false);
@@ -95,7 +80,7 @@ const useTiptapForAI = ({
       Highlight.configure({ multicolor: true }),
       Placeholder.configure({
         placeholder: (props) => {
-          const sidebarAgent = agentSessionsRef.current ? props?.editor?.view.dom.closest("[data-sidebar-agent]")?.getAttribute("data-sidebar-agent") : null;
+          const sidebarAgent = props?.editor?.view.dom.closest("[data-sidebar-agent]")?.getAttribute("data-sidebar-agent");
           if (sidebarAgent) return `Message ${sidebarAgent}`;
           if (isMobileRef.current) return `@ for context`;
           if (fullScreenChatRef.current && listeningRef.current) return `Listening...`;
@@ -119,8 +104,6 @@ const useTiptapForAI = ({
       DisableEnter,
       SafeSplitBlock,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => localWritingAssistanceRef.current,
-        undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),
     ],

@@ -2,6 +2,7 @@
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import React, { Suspense, useEffect, useMemo } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -82,6 +83,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     showLiveRows,
   } = useTaskContext();
   const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
+  const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   let ticketChatSessionsReminder: React.ReactNode = null;
   if (ticketChatReminder) {
     ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
@@ -155,6 +157,7 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
           width: "100%",
           zIndex: 1,
         }}
+        data-steady-reactions={steadyReactions ? "true" : undefined}
       >
         {virtualItems.map((vItem: { index: any; key: React.Key | null | undefined; start: any; }) => {
           let contentToRender = null;
@@ -195,6 +198,15 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
                 isUploadingDescription={uploadingDescription}
                 hasDraft={hasDraft}
                 draftsFromTQ={draftsFromTQ}
+                reactions={steadyReactions ? (
+                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                  </div>
+                ) : cachedLayout && stableLayout ? (
+                  <div data-task-reactions-slot className="flow-root min-h-[38px]">
+                    <Suspense fallback={null}><DescriptionReactions /></Suspense>
+                  </div>
+                ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>}
               />
             );
           } else if (currentItemIndex === descriptionBottomVirtualIndex) {
@@ -316,6 +328,7 @@ const Description = ({
   hasDraft,
   projectId,
   subject,
+  reactions,
 }: {
   name: string;
   pfp: string;
@@ -324,8 +337,8 @@ const Description = ({
   hasDraft: boolean;
   projectId?: number;
   subject: import("@/models/personHovercard").PersonHovercardSubject | null;
+  reactions: React.ReactNode;
 }) => {
-  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const { cachedLayout } = useTaskContext();
   return (
     <>
@@ -339,11 +352,7 @@ const Description = ({
         />
         <DescriptonBody draftTQ={draftsFromTQ} />
         {isUploadingDescription && <UploadingDescriptionContainer />}
-        {cachedLayout && stableLayout ? (
-          <div data-task-reactions-slot className="flow-root min-h-[38px]">
-            <Suspense fallback={null}><DescriptionReactions /></Suspense>
-          </div>
-        ) : <Suspense fallback={null}><DescriptionReactions /></Suspense>}
+        {reactions}
         {isUploadingDescription || hasDraft ? null : cachedLayout ? (
           <DescriptionSubTask />
         ) : (

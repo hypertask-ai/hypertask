@@ -7,8 +7,6 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { useRecoilState } from "@/lib/state";
 import { MentionItem } from "@/models/model";
 import { DIV_ID_CONSTANTS, generalConfig } from "@/lib/configs/general.config";
@@ -41,16 +39,11 @@ interface MentionListRef {
 export const MentionList = forwardRef<MentionListRef, MentionListProps>(
   (props, ref) => {
     const ignoreItems: string[] = [...NON_SELECTABLE_MENTION_TYPES];
-    const agentsFirst = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
     const sourceItems = props.items;
-    const agentFirstItems = useMemo(
+    const items = useMemo(
       () => (sourceItems ? moveAgentMentionsFirst(sourceItems) : sourceItems),
       [sourceItems],
     );
-    let items = sourceItems;
-    if (agentsFirst) {
-      items = agentFirstItems;
-    }
     const [selectedIndex, setSelectedIndex] = useState<number>(() =>
       firstSelectableMentionIndex(items ?? []),
     );
@@ -178,7 +171,7 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
           return true;
         }
         if (event.key === "Enter") {
-          if (agentsFirst && items[selectedIndex]?.type === "agent") {
+          if (items[selectedIndex]?.type === "agent") {
             event.preventDefault();
             event.stopPropagation();
           }

@@ -1,11 +1,10 @@
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8261_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8261-chat-cleanup";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG } from "@/lib/flags/definitions/htpr-7772-fullscreen-chat-handoff";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_7751_OWN_KEY_REJECTED_FLAG } from "@/lib/flags/definitions/htpr-7751-own-key-rejected";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import AttachmentView from "@/components/Common/AttachmentsView";
 import { IMessageItemProps } from "@/models/AICHATMODELS";
 import { IChatMessage, TCarousalItems } from "@/models/model";
@@ -136,8 +135,8 @@ export const MessageItem: FC<IMessageItemProps> = ({
   editMessage,
 }) => {
   const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
-  const cleanupEnabled = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
+  const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const isMbl = useContext(MobileViewContext);
   const [carouselItems, setCarouselItems] = useState<TCarousalItems>(undefined);
   const attachments = message.attachments;
@@ -170,8 +169,8 @@ export const MessageItem: FC<IMessageItemProps> = ({
         )}
         <div
           className={phoneChatFullscreen && isMbl && message.role === "human"
-            ? `flex flex-col min-w-0 w-fit max-w-xs py-2 px-3 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} gap-2 bg-ai-tiptap text-white-black`
-            : `flex flex-col min-w-0 max-w-full py-1 px-2 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} gap-2 w-full ${
+            ? `flex flex-col min-w-0 w-fit max-w-xs py-2 px-3 rounded-[4px] gap-2 bg-ai-tiptap text-white-black`
+            : `flex flex-col min-w-0 max-w-full py-1 px-2 rounded-[4px] gap-2 w-full ${
             message.role === "human"
               ? "bg-ai-tiptap text-white-black"
               : " text-white-black w-full "
@@ -185,7 +184,7 @@ export const MessageItem: FC<IMessageItemProps> = ({
           md:group-hover/msg:opacity-100
           ${message.role === "human" ? "justify-end" : "justify-start px-2 "}
           `}>
-            <div className={`text-micro leading-3 opacity-70`}>
+            <div className={`text-micro leading-3 opacity-70${tabularTime ? " tabular-nums" : ""}`}>
               {formatDateDifference(new Date(message.createdAt))}
             </div>
             <DeliveredMessageActions
@@ -347,9 +346,9 @@ const AssistantStreamingStatus: FC<AssistantStreamingStatusProps> = ({
   showCursor,
   isContentEmpty,
 }) => {
-  const chatCleanupEnabled = useFlag(HTPR_8261_CHAT_CLEANUP_FLAG);
   const pathname = usePathname();
-  if (agentStatus && chatCleanupEnabled && !pathname?.startsWith("/chat")) {
+  const chatCleanupEnabled = !pathname?.startsWith("/chat");
+  if (agentStatus && chatCleanupEnabled) {
     return <div data-chat-status-indicator className="font-bold text-white-black">{agentStatus}</div>;
   }
   if (agentStatus) {
@@ -372,7 +371,7 @@ const AssistantStreamingStatus: FC<AssistantStreamingStatusProps> = ({
   return (
     <span
       data-chat-typing-cursor
-      data-chat-cleanup={chatCleanupEnabled && !pathname?.startsWith("/chat") ? "" : undefined}
+      data-chat-cleanup={chatCleanupEnabled ? "" : undefined}
       className={showCursor ? "inline-block" : "hidden"}
     />
   );

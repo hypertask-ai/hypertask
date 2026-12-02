@@ -45,6 +45,7 @@ test("the real task page sends task and comments snapshots once, preserving thei
     "@/lib/agentRuns/service": { listTaskAgentRunActivities: async () => [] },
     "@vercel/functions": { waitUntil: () => {} },
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
   };
   const loaded = { exports: {} };

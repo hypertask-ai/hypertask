@@ -10,7 +10,7 @@ import {
 } from "@/models/Views/model";
 import getProjectView from "@/utils/controllers/projects/views/viewsHelperAPIfunctions";
 import { sanitizeBoardFilters } from "@/utils/helperFunctions/Views/BoardFilterSanitizer";
-import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
+import { sanitizeTableGrouping } from "@/lib/table-view/tableGroupByTag";
 import { tableViewChangedJson, tableViewSettingsForWrite } from "./gate-table-view-settings";
 import { viewColumnsToWrite } from "@/utils/controllers/section/viewColumnVisibility";
 import { ISection } from "@/models/model";
@@ -135,14 +135,13 @@ const route = taskWriteRoute({
       });
 
       const currentDate = new Date();
-      const tableSettings = await tableViewSettingsForWrite(
-        userId,
+      const tableSettings = tableViewSettingsForWrite(
         view_settings as Record<string, unknown>,
         null,
       );
       let sanitizedTableGroupBy =
         Object.prototype.hasOwnProperty.call(view_settings ?? {}, "table_group_by")
-          ? await gatedTableGroupByForViewWrite(view_settings.table_group_by, userId)
+          ? sanitizeTableGrouping(view_settings.table_group_by)
           : undefined;
       const sanitizedBoardFilters = sanitizeBoardFilters(view_settings.board_filters);
       const columnsToWrite = viewColumnsToWrite<ISection>(

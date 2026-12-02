@@ -7,16 +7,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("AI chat cleanup flag is a Everyone improvement", () => {
-  const { default: flag, HTPR_8261_CHAT_CLEANUP_FLAG: key } = loadModule("src/lib/flags/definitions/htpr-8261-chat-cleanup.ts");
-  assert.equal(key, "htpr-8261-chat-cleanup");
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.equal(flag.releaseRisk.highRisk, undefined);
-});
-
 test("listening replaces the microphone with a Dictation pill", () => {
   const audio = read("src/components/RTE/Components/AudioButton.tsx");
   assert.match(audio, /compactListeningPill\?: boolean/);
@@ -33,22 +23,21 @@ test("the floating and sidebar chat Send is the word, not the paper plane", () =
   const button = read("src/components/AI_CHAT/SendMessageButton.tsx");
   assert.match(button, /\} else if \(label\) \{/);
   assert.match(button, /label && \(!mobile \|\| textOnMobile\)/);
-  assert.doesNotMatch(button, /HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG/);
   const composer = read("src/components/AI_CHAT/AI_Tiptap_Container.tsx");
-  assert.match(composer, /label=\{fullScreenCleanup \|\| chatCleanupEnabled \? "Send" : undefined\}/);
+  assert.match(composer, /label="Send"/);
 });
 
 test("the chat composer turns the pill on for desktop and mobile", () => {
   const composer = read("src/components/AI_CHAT/AI_Tiptap_Container.tsx");
-  assert.match(composer, /const chatCleanupFlag = useFlag\(HTPR_8261_CHAT_CLEANUP_FLAG\)/);
+  assert.match(composer, /const chatCleanupEnabled = !pathname\?\.startsWith\("\/chat"\)/);
   assert.match(composer, /compactListeningPill=\{chatCleanupEnabled\}/);
-  assert.match(composer, /hideDevicePicker=\{hideMicrophonePicker\}/);
+  assert.match(composer, /\n\s+hideDevicePicker\n/);
 });
 
 test("no sparkle is left in the chat surfaces", () => {
   const welcome = read("src/components/AI_CHAT/WelcomeScreen.tsx");
-  assert.match(welcome, /\{!chatCleanupEnabled && \(\s*<Sparkles/);
-  assert.match(welcome, /chatCleanupEnabled\s*\? "flex w-full items-center gap-2 rounded-\[4px\] border-thin border-border-light-gray-thin/);
+  assert.doesNotMatch(welcome, /Sparkles/);
+  assert.match(welcome, /className="flex w-full items-center gap-2 rounded-\[4px\] border-thin border-border-light-gray-thin/);
 });
 
 test("Send remains an arrow when cleanup is off on mobile", () => {
@@ -97,13 +86,12 @@ test("cleanup puts the microphone immediately before Send", () => {
   }
 });
 
-test("collapsed chats keep four-pixel corners without sparkles in both cleanup states", () => {
+test("collapsed chats keep four-pixel corners without sparkles", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const mobileContext = React.createContext(false);
-  let cleanup = false;
   const { ChatWindow } = loadModule("src/components/AI_CHAT/ChatWindow.tsx", {
-    "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-8261-chat-cleanup" && cleanup },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({}) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ minimized: true }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
@@ -112,37 +100,27 @@ test("collapsed chats keep four-pixel corners without sparkles in both cleanup s
     "./ChatHeader": { ChatHeader: () => null },
     "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null },
   });
-  const render = () => renderToStaticMarkup(React.createElement(ChatWindow));
-  assert.match(render(), /rounded-t-\[4px\]/);
-  assert.doesNotMatch(render(), /lucide-sparkles|text-hypertasks-ai-purple/);
-  cleanup = true;
-  const html = render();
+  const html = renderToStaticMarkup(React.createElement(ChatWindow));
   assert.match(html, /rounded-t-\[4px\]/);
   assert.doesNotMatch(html, /rounded-t-lg|lucide-sparkles|text-hypertasks-ai-purple/);
 });
 
-test("floating chat frame corners remain four pixels in both cleanup states", () => {
+test("floating chat frame corners remain four pixels", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  let cleanup = false;
   let multi = true;
   const { ChatWindowFrame } = loadModule("src/components/AI_CHAT/ChatWindowFrame.tsx", {
-    "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-8261-chat-cleanup" ? cleanup : flag === "htpr-8334-multi-chat-windows" && multi },
+    "@/hooks/useFlag": { useFlag: (flag) => flag === "htpr-8334-multi-chat-windows" && multi },
   });
   const render = () => renderToStaticMarkup(React.createElement(ChatWindowFrame, {
     state: { x: 0, y: 0, width: 400, height: 500, minimized: false },
     viewport: { width: 1000, height: 800 },
     onFocus: () => {}, onMove: () => {}, onResize: () => {},
   }, "chat"));
-  for (const enabled of [false, true]) {
-    cleanup = enabled;
-    const html = render();
-    assert.match(html, /role="dialog"[^>]*class="[^"]*rounded-\[4px\]/);
-    assert.doesNotMatch(html, /rounded-\[5px\]/);
-  }
+  const html = render();
+  assert.match(html, /role="dialog"[^>]*class="[^"]*rounded-\[4px\]/);
+  assert.doesNotMatch(html, /rounded-\[5px\]/);
   multi = false;
-  assert.equal(render(), "");
-  cleanup = false;
   assert.equal(render(), "");
 });
 
@@ -192,13 +170,11 @@ test("chat header corners follow cleanup only outside full-screen chat", () => {
   const view = mount();
   const noop = () => {};
   let pathname = "/project";
-  let cleanup = false;
   let mobile = false;
   const mobileContext = React.createContext(false);
   const source = loader({
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: noop }) },
-    "@/lib/flags/definitions/htpr-8261-chat-cleanup": { HTPR_8261_CHAT_CLEANUP_FLAG: "htpr-8261-chat-cleanup" },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-8261-chat-cleanup" ? cleanup : key === "htpr-8048-agent-sessions" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ sessions: [], currentSession: { id: "saved", title: "Chat" }, runningSessionIds: [] }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
@@ -214,10 +190,10 @@ test("chat header corners follow cleanup only outside full-screen chat", () => {
   });
   const Header = source("src/components/AI_CHAT/ChatHeader.tsx").ChatHeader;
   try {
-    for (mobile of [false, true]) for (pathname of ["/project", "/chat"]) for (cleanup of [false, true]) {
+    for (mobile of [false, true]) for (pathname of ["/project", "/chat"]) {
       view.render(React.createElement(mobileContext.Provider, { value: mobile },
         React.createElement(Header, { sidebarChats: { projectId: 15, target: { kind: "ai" }, agents: [], onSelect: noop } })));
-      const active = cleanup && pathname === "/project";
+      const active = pathname === "/project";
       const title = view.container.querySelector('[aria-label="Switch conversation"]');
       assert.equal(title.classList.contains("rounded-[4px]"), active);
       if (!mobile) assert.equal(title.classList.contains("rounded"), !active);
@@ -235,6 +211,6 @@ test("chat header corners follow cleanup only outside full-screen chat", () => {
 
 test("a minimized floating chat docks flush on the bottom edge", () => {
   const layout = read("src/components/AI_CHAT/AI_Chat_Layout.tsx");
-  assert.match(layout, /const dockMinimizedTab = chatCleanup && minimized && !showQuickTips;/);
+  assert.match(layout, /const dockMinimizedTab = minimized && !showQuickTips;/);
   assert.match(layout, /dockMinimizedTab \? "bottom-0" : showQuickTips \? "bottom-10" : "bottom-5"/);
 });

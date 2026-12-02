@@ -1,7 +1,7 @@
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
 import { CreateLogInput, IUser } from "@/models/model";
 import { getSequentialLetters } from "@/utils/helperFunctions/helperFunctions";
-import { LogType, Status } from "@prisma/client";
+import { LogType, Status, type User } from "@prisma/client";
 import createLog from "@/utils/controllers/logs/createLog";
 import prisma from "@/lib/prisma";
 import { stripe } from "@/lib/subscription";
@@ -12,17 +12,18 @@ import { createProvisionedTaskCore } from "../tasks/createTaskCore";
 import assigneesAssign from "../assignees/assign";
 import { stripeCustomerName } from "@/lib/stripeCustomerName";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
-import { HTPR_7033_CLI_INSTALL_COMMAND_FLAG, HTPR_7549_FIRST_TASK_POINTER_FLAG, isFeatureEnabled } from "@/lib/flags";
-import { CLI_INSTALL_COMMAND, CLI_LOGIN_COMMAND, CLI_WINDOWS_NOTE } from "@/lib/onboarding/installCommands";
 import { isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { createBoardFromManifest } from "@/lib/mcp/boards/createBoardFromManifest";
+
+export type OnboardingUser = Pick<User, "id"> &
+  Partial<Pick<User, "email" | "displayName" | "stripe_customer_id">>;
 
 type CompleteOnboardingFirstStepOptions = {
   createInitialBoard?: boolean;
 };
 
 const completeOnboardingFirstStep = async (
-  exist_user: IUser,
+  exist_user: OnboardingUser,
   teamTitle: string,
   boardTitle: string,
   companySize: string,
@@ -111,7 +112,7 @@ const completeOnboardingFirstStep = async (
 };
 
 export const CompleteOnboardingFirstStep = (
-  exist_user: IUser,
+  exist_user: OnboardingUser,
   teamTitle: string,
   boardTitle: string,
   companySize: string,
@@ -120,7 +121,7 @@ export const CompleteOnboardingFirstStep = (
 ) => completeOnboardingFirstStep(exist_user, teamTitle, boardTitle, companySize, companyRole, options, createOnboardingSampleBoardProject);
 
 export const CompleteOnboardingFirstStepProvisioning = (
-  exist_user: IUser,
+  exist_user: OnboardingUser,
   teamTitle: string,
   boardTitle: string,
   companySize: string,
@@ -129,22 +130,6 @@ export const CompleteOnboardingFirstStepProvisioning = (
 ) => completeOnboardingFirstStep(exist_user, teamTitle, boardTitle, companySize, companyRole, options, createProvisionedOnboardingSampleBoardProject);
 
 const SEED_STARTER_TASKS: boolean = false;
-
-const CONNECT_AI_TASK = (cliInstallCommandEnabled: boolean) => ({
-  title: "Connect Hypertask to Claude or ChatGPT",
-  description: [
-    "<p><strong>Give Claude or ChatGPT access to this board so it can read, create and update your tasks.</strong></p>",
-    "<p>Open <strong>Settings &gt; Connect &gt; MCP</strong>, generate a token, then copy the ready-made config into your AI client. The server is <strong>https://mcp.hypertask.ai/mcp</strong>.</p>",
-    "<p>Working in a terminal instead? <strong>Settings &gt; Connect &gt; CLI</strong> covers Claude Code:</p>",
-    "<ul>",
-    cliInstallCommandEnabled
-      ? `<li><code>${CLI_INSTALL_COMMAND}</code></li>`
-      : "<li><strong>npm install -g @hypertask/hypertask_cli</strong></li>",
-    `<li><strong>${CLI_LOGIN_COMMAND}</strong></li>`,
-    "</ul>",
-    ...(cliInstallCommandEnabled ? [`<p>${CLI_WINDOWS_NOTE}</p>`] : []),
-  ].join(""),
-});
 
 const CONNECT_YOUR_AI_TASK = {
   title: "Connect your AI to Hypertask",
@@ -219,10 +204,6 @@ export const createOnboardingSampleBoardProject = async (
   if (!(await isPlanLimitsEnabled(exist_user.id))) {
     return createProvisionedOnboardingSampleBoardProject(params);
   }
-  const firstTaskPointerEnabled = await isFeatureEnabled(HTPR_7549_FIRST_TASK_POINTER_FLAG, exist_user.id);
-  const connectAiTask = firstTaskPointerEnabled ? CONNECT_YOUR_AI_TASK : CONNECT_AI_TASK(
-    await isFeatureEnabled(HTPR_7033_CLI_INSTALL_COMMAND_FLAG, exist_user.id),
-  );
   const starterTasks = SEED_STARTER_TASKS
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
@@ -235,7 +216,7 @@ export const createOnboardingSampleBoardProject = async (
       labels: [],
       tasks: [
         ...starterTasks,
-        { ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
+        { ...CONNECT_YOUR_AI_TASK, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
       ],
     },
     userId: exist_user.id,
@@ -244,7 +225,7 @@ export const createOnboardingSampleBoardProject = async (
     creation: {
       method: "seeded",
       channel: "api",
-      firstTaskPointerIndex: firstTaskPointerEnabled ? starterTasks.length : undefined,
+      firstTaskPointerIndex: starterTasks.length,
     },
   });
   const pointer = result.tasks[result.tasks.length - 1];
@@ -264,7 +245,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
   Team,
   googleAccount,
 }: {
-  exist_user: IUser;
+  exist_user: OnboardingUser;
   boardTitle: string;
   Team: { id: string; title: string | null };
   googleAccount: { id: string };
@@ -336,14 +317,10 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
 
   if (firstSection) {
     try {
-      const firstTaskPointerEnabled = await isFeatureEnabled(HTPR_7549_FIRST_TASK_POINTER_FLAG, exist_user.id);
-      const connectAiTask = firstTaskPointerEnabled ? CONNECT_YOUR_AI_TASK : CONNECT_AI_TASK(
-        await isFeatureEnabled(HTPR_7033_CLI_INSTALL_COMMAND_FLAG, exist_user.id),
-      );
       const { task } = await createProvisionedTaskCore({
         creationChannel: "api",
-        title: connectAiTask.title,
-        description: connectAiTask.description,
+        title: CONNECT_YOUR_AI_TASK.title,
+        description: CONNECT_YOUR_AI_TASK.description,
         userId: generalConfig.hyperAiId,
         projectId: Project.id,
         sectionId: firstSection.id,
@@ -352,12 +329,10 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
         createDrafts: false,
         updateTeamActivity: false,
       });
-      if (firstTaskPointerEnabled) {
-        await prisma.project.update({
-          where: { id: Project.id },
-          data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
-        });
-      }
+      await prisma.project.update({
+        where: { id: Project.id },
+        data: { firstTaskPointerTaskId: task.id, firstTaskPointerSectionId: firstSection.id },
+      });
       const hyperAi = await prisma.user.findUnique({
         where: { id: generalConfig.hyperAiId },
       });
@@ -373,7 +348,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
       }
     } catch (error) {
       console.error(
-        `Error creating onboarding task "${CONNECT_AI_TASK(false).title}" (skipping):`,
+        `Error creating onboarding task "${CONNECT_YOUR_AI_TASK.title}" (skipping):`,
         error
       );
     }

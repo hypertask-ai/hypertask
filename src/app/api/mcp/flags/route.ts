@@ -2,11 +2,10 @@ import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
-import { parse } from "node-html-parser";
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { classifyAnswer, FLAG_CHAT_RECORD_AGENT_ID, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion, strictSwitchRequest } from "@/lib/flags/approvalWords";
+import { classifyAnswer, FLAG_CHAT_RECORD_AGENT_ID, isBareOffOrder, isOffOrder, normalizeVisibleText, parseFlagChatRecord, parseSwitchQuestion } from "@/lib/flags/approvalWords";
 import { noStore } from "@/lib/flags/http";
 import {
   FEATURE_FLAG_KEYS,
@@ -20,10 +19,10 @@ import {
   setFeatureFlagMode,
   type FeatureFlagMode,
 } from "@/lib/flags";
-import { HTPR_7727_PLAIN_YES_FLAG_APPROVAL_FLAG } from "@/lib/flags/definitions/htpr-7727-plain-yes-flag-approval";
 import { HTPR_8339_TEMPLATE_SWITCH_QUESTION_FLAG } from "@/lib/flags/definitions/htpr-8339-template-switch-question";
 import { YPER4_801_MANAGER_LEASE_FLAG_SWITCH_FLAG } from "@/lib/flags/definitions/yper4-801-manager-lease-flag-switch";
 import { isManagerClassAgentName, MANAGER_GRANT_HEADER, requireCurrentManagerGrant } from "@/lib/flags/managerLease";
+import { undoesAgentOff } from "@/lib/flags/agentOffUndo";
 import { authorize } from "@/lib/flags/agentAuthorization";
 import { lockCommentReactions } from "@/lib/mcp/comments/reactionLock";
 import prisma from "@/lib/prisma";
@@ -142,8 +141,17 @@ export async function PATCH(request: NextRequest) {
       }
       if (!link) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
       const commentId = Number(link[3]);
+      const projectAccessWhere = projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope);
+      if (await undoesAgentOff(tx, {
+        key: body.key as string,
+        mode: body.mode as FeatureFlagMode,
+        commentId,
+        projectId: Number(link[1]),
+        uniqueIndex: Number(link[2]),
+        projectAccessWhere,
+      })) return;
       const approval = await tx.comment.findFirst({
-        where: { id: commentId, task: { projectId: Number(link[1]), uniqueIndex: Number(link[2]), status: { not: "Deleted" }, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) } },
+        where: { id: commentId, task: { projectId: Number(link[1]), uniqueIndex: Number(link[2]), status: { not: "Deleted" }, project: projectAccessWhere } },
         select: { taskId: true },
       });
       if (!approval) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
@@ -217,14 +225,12 @@ export async function PATCH(request: NextRequest) {
             quoteSha256: createHash("sha256").update(attestation.quote).digest("hex") }) } });
         return;
       }
-      const plainYesAllowed = await isFeatureEnabled(HTPR_7727_PLAIN_YES_FLAG_APPROVAL_FLAG, ctx.user.id);
       const templateQuestionAllowed = await isFeatureEnabled(HTPR_8339_TEMPLATE_SWITCH_QUESTION_FLAG, ctx.user.id);
       const answer = classifyAnswer(words);
       if (human && answer === "no") {
         throw new FeatureFlagApprovalError(`Valentin said no on comment ${comment.id}; no switch`);
       }
-      let switches = plainYesAllowed ? parseSwitchQuestion(words, templateQuestionAllowed)
-        : strictSwitchRequest(parse(comment.text || comment.commentText || "").text, true, templateQuestionAllowed);
+      let switches = parseSwitchQuestion(words, templateQuestionAllowed);
       let kind: "thumbs-up" | "ticket-yes" | "chat-record";
       let questionCommentIds = [comment.id];
       let approvedAt = comment.createdAt;
@@ -232,7 +238,6 @@ export async function PATCH(request: NextRequest) {
         kind = "thumbs-up";
         approvedAt = comment.reactions[0].createdAt;
       } else {
-        if (!plainYesAllowed) throw new FeatureFlagApprovalError(APPROVAL_REQUIRED_MESSAGE);
         const fresh = comment.createdAt.getTime() >= now - week;
         let chatSwitchText = "";
         let chatQuote = "";

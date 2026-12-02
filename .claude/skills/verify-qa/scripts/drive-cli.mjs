@@ -24,7 +24,7 @@ export async function driveMain(area, argv, breaks, run) {
     steps.push({ name, pass, detail });
     console.log(`${pass ? "PASS" : "FAIL"}: ${name} ${JSON.stringify(detail)}`);
   };
-  const { chromium } = createRequire(path.join(root, "package.json"))("playwright");
+  const { chromium } = createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs").loadPlaywright();
   const browser = await chromium.launch();
   let task;
   try {

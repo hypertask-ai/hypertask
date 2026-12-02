@@ -2,15 +2,13 @@
 
 The app reuses the production Slack installation, encrypted bot token, user links, shared task controllers and ambient summaries. Archived PR #2155 already exists in production; this port completes its missing conversational creation, assistant context and identity edge cases instead of duplicating it. Worker source was compared read-only for parity.
 
-## Rollout
+## Behavior
 
-`htpr-6817-slack-app` is server-side and defaults to Owner + QA. For linked Slack users it is evaluated against their Hypertask user, not the installer. Before linking, the installer's flag setting lets users reach the connection flow. Authorization always requires the actual person's accepted membership of the installing Hypertask team and current project access.
-
-When off, production's existing slash commands, private mention replies, DMs, default-project thread creation, account linking and ambient summaries are unchanged. When on:
+The former `htpr-6817-slack-app` rollout is retired and this behavior is permanent for every installed workspace. Authorization always requires the actual person's accepted membership of the installing Hypertask team and current project access.
 
 - Natural-language creation with a named project uses the same tools as DMs, instead of being intercepted by default-project thread creation. Explicit requests to create from this thread still draft the thread into the default project.
 - Assistant started/context-changed events retain workspace-bound channel metadata. Subsequent chat turns retain recent messages and results, bounded to 8,000 characters, isolated by install, Slack user, channel, thread and real Hypertask user, with a 24-hour Redis TTL. Context is untrusted reference data, not authority; it never grants access to the originating channel or a Hypertask project.
-- `/ht disconnect` suppresses automatic email relinking until `/ht connect`. This marker has no expiry and relies on persistent Redis, like the existing action limiter. Redis loss removes the opt-out, so retain Redis persistence. Flag off ignores the marker to preserve legacy behavior.
+- `/ht disconnect` suppresses automatic email relinking until `/ht connect`. This marker has no expiry and relies on persistent Redis, like the existing action limiter. Redis loss removes the opt-out, so retain Redis persistence.
 - Bot/deleted Slack accounts cannot auto-link, and membership is rechecked after concurrent link creation.
 
 All user actions run as the linked person. Ambient summaries continue to post as the HyperAI integration identity. There is no workspace-wide Hypertask token fallback. Channel task results remain ephemeral to avoid exposing private boards to other channel members.
@@ -63,6 +61,6 @@ Auto-match requires Slack's confirmed email and a verified Hypertask email, with
 
 ## Local proof and deferred operations
 
-Run `node --test tests/slack-app-*.test.cjs tests/slack-integration.test.cjs` for signature, command, identity, conversation, flag-off, controller and manifest coverage. Run `node tests/slack-app-checks.cjs` for project typecheck and changed-file lint.
+Run `node --test tests/slack-app-*.test.cjs tests/slack-integration.test.cjs` for signature, command, identity, conversation, controller and manifest coverage. Run `node tests/slack-app-checks.cjs` for project typecheck and changed-file lint.
 
 Live Slack verification and updating the official app's configuration require a later deployment. Marketplace legal/public pages, org-wide installation and distribution approval are separate follow-up work for Valentin. Do not uninstall or decommission the Worker or `slack.hypertask.ai` until parity has passed live verification. This branch does not perform those operations.

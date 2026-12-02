@@ -1,6 +1,6 @@
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
-import { assertTaskCountTransition, isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
+import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
@@ -574,11 +574,6 @@ export async function updateTaskSingle(
         if (sectionChanged) updateData.sectionChangedAt = new Date();
         updateData.updatedAt = new Date();
 
-        await assertTaskCountTransition(tx, currentState, updateData, {
-          actorUserId: currentUser.id,
-          agentId,
-          entryPoint: "task.update",
-        });
         if (enforceMoveLimits) {
           const projectIds = [...new Set([currentState.projectId, requestedMutation.projectId as number])].sort((a, b) => a - b);
           for (const projectId of projectIds) {

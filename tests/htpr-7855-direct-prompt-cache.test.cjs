@@ -3,10 +3,9 @@ const assert = require("node:assert/strict");
 const { createAnthropic } = require("@ai-sdk/anthropic");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-7855-direct-prompt-cache";
 const fixed = "Stable chat instructions. ".repeat(700);
 
-function harness({ enabled = true, flagError = false } = {}) {
+function harness() {
   const requests = [], checks = [];
   const api = load("src/app/api/ai/_lib/modelProvider.ts", {
     "@/lib/net/fetchWithoutBrotli": {},
@@ -37,12 +36,10 @@ function harness({ enabled = true, flagError = false } = {}) {
     "@/lib/aiAllowancePolicy": {},
     "@/lib/aiUsageClassification": { isSystemAiFeature: () => false },
     "@/lib/ai/customEndpoint": { isCustomEndpointConfig: () => false },
-    "@/lib/flags/definitions/htpr-7855-direct-prompt-cache": { HTPR_7855_DIRECT_PROMPT_CACHE_FLAG: FLAG },
     "@/lib/flags/definitions/htpr-7689-prompt-caching": { HTPR_7689_PROMPT_CACHING_FLAG: "htpr-7689-prompt-caching" },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      if (flagError) throw new Error("Flag service unavailable");
-      return enabled;
+      return true;
     } },
   });
   const model = api.resolveAiModel("claude", "claude-sonnet-5-5", "fixture-key-not-real");
@@ -80,15 +77,12 @@ test("direct chat sends a real SDK system cache breakpoint, with live context af
   assert.deepEqual(h.requests[0].system, h.requests[1].system);
   assert.deepEqual(h.requests[0].tools, h.requests[1].tools);
   assert.notDeepEqual(h.requests[0].messages, h.requests[1].messages);
-  assert.deepEqual(h.checks, [[FLAG, 985]]);
+  assert.deepEqual(h.checks, []);
 });
 
-test("off, flag errors, untrusted callers and non-chat calls keep direct requests unchanged", async () => {
-  for (const [settings, context] of [
-    [{ enabled: false }, {}], [{ flagError: true }, {}],
-    [{}, { initiatingUserId: null }], [{}, { feature: "task-writer" }],
-  ]) {
-    const h = harness(settings);
+test("untrusted callers and non-chat calls keep direct requests unchanged", async () => {
+  for (const context of [{ initiatingUserId: null }, { feature: "task-writer" }]) {
+    const h = harness();
     if (context.initiatingUserId === null) {
       const model = h.api.resolveAiModel("claude", "claude-sonnet-5-5", "fixture-key-not-real");
       h.api.configureAiModelUsage(model, { feature: "chat" });
@@ -110,7 +104,7 @@ test("direct cache decision does not leak through fallback into gateway caching"
   const gateway = h.api.resolveGatewayModel("anthropic/claude-sonnet-5-5", "vck_fixture");
   h.api.inheritAiModelUsage(gateway, h.model);
   await h.api.aiPromptCachingEnabled(gateway);
-  assert.deepEqual(h.checks.map(([key]) => key), [FLAG, "htpr-7689-prompt-caching"]);
+  assert.deepEqual(h.checks.map(([key]) => key), ["htpr-7689-prompt-caching"]);
 });
 
 test("chat assembly keeps real clock, user and ticket changes beyond the cached prefix", async (t) => {
@@ -161,12 +155,4 @@ test("chat assembly keeps real clock, user and ticket changes beyond the cached 
   assert.match(h.requests[1].messages[0].content[0].text, /2026-10-28T12:00:00/);
   assert.match(h.requests[0].messages[0].content[0].text, /qa-985@example.invalid/);
   assert.match(h.requests[1].messages[0].content[0].text, /qa-986@example.invalid/);
-});
-
-test("direct cache flag stays limited for provider billing risk", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7855-direct-prompt-cache.ts").default;
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.highRisk, "money");
 });

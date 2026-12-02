@@ -151,7 +151,7 @@ const shapedText = (question) => parseHtml(shapedQuestion(question)).text;
 for (const [question, expected] of [
   ["Switch x to Everyone?", [["x", "Everyone"]]],
   ["Switch x to Only me?", [["x", "Only me"]]],
-  ["Switch htpr-7764-chat-running to Owner + QA?", [["htpr-7764-chat-running", "Owner + QA"]]],
+  ["Switch htpr-7766-chat-shortcuts to Owner + QA?", [["htpr-7766-chat-shortcuts", "Owner + QA"]]],
 ]) {
   test(`a Question in the required shape approves ${JSON.stringify(question)}`, () => {
     assert.deepEqual([...parseSwitchQuestion(shapedWords(question), true)], expected);

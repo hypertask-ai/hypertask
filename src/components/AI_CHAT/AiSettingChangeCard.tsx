@@ -7,6 +7,7 @@ import { useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
+import { HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7769-ai-team-settings";
 import { settingsScopeFromPath, type SettingProposalCard } from "@/lib/ai/settings/catalog";
 import { actOnSettingProposalCard, fetchSettingProposal, settingValueLabel } from "@/lib/ai/settings/client";
 import SettingsCard from "@/components/Modals/Settings/SettingsCard";
@@ -17,6 +18,7 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 
 export function AiSettingChangeCard({ id }: { id: string }) {
   const enabled = useFlag(HTPR_7622_AI_SETTINGS_FLAG);
+  const teamSettings = useFlag(HTPR_7769_AI_TEAM_SETTINGS_FLAG);
   const project = useRecoilValue(currentProjectAtom);
   const user = useRecoilValue(currentUserAtom);
   const pathname = usePathname();
@@ -76,7 +78,7 @@ export function AiSettingChangeCard({ id }: { id: string }) {
           </div>}
           {proposal.status === "applied" && <div className="flex items-center justify-between gap-2">
             <span role="status">Done</span>
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void act("undo")}>Undo</button>
+            {!(teamSettings && proposal.canUndo === false) && <button type="button" className={buttonClass} disabled={busy} onClick={() => void act("undo")}>Undo</button>}
           </div>}
           {proposal.status === "cancelled" && <p role="status">Cancelled — nothing changed</p>}
           {proposal.status === "undone" && <p role="status">Undone</p>}

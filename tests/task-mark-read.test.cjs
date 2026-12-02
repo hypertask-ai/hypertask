@@ -70,6 +70,7 @@ function loadController({ upsertError, updateError, taskExists = true, lookupErr
     "@vercel/functions": { waitUntil: (work) => { calls.summaryRefreshes.push(work); } },
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "scheduled" },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/lib/ai/humanBoardActivity": { recordHumanBoardActivity: async () => undefined },
   });
   return { ...controller, calls };
 }

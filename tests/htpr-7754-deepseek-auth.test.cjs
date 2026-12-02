@@ -38,6 +38,7 @@ function harness({ enabled = true, flagError = false, failure = authError(), ret
   const reports = [], checks = [], events = [], outcomes = [];
   const flag = load("src/lib/flags/definitions/htpr-7754-deepseek-auth-refusal.ts", {});
   const errors = load("src/lib/ai/chatStream/errors.ts", {
+    "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
     "@/lib/api/errorMessage": { toErrorMessage: (error) => error.message },
     zod: { z: {} },
     "@/lib/errors/reportError": { reportError: async (report) => reports.push(report) },
@@ -187,6 +188,7 @@ function tracingHarness(options = {}) {
   const pending = [], rows = [], reports = [];
   const stubs = {
     "node:crypto": require("node:crypto"),
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/net/fetchWithoutBrotli": {},
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     "./aiUsage": { logAiUsage: async (row) => rows.push(row) },
@@ -199,6 +201,7 @@ function tracingHarness(options = {}) {
     "@/lib/aiModelOptions": {}, "@/lib/aiProviders": {},
     "@/lib/aiAllowancePolicy": {}, "@/lib/aiUsageClassification": {}, "@/lib/ai/customEndpoint": {},
   };
+  stubs["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
   const api = load("src/app/api/ai/_lib/modelProvider.ts", stubs, {
     performance, setTimeout, clearTimeout, ReadableStream, process,
   });

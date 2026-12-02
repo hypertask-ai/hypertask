@@ -1,8 +1,6 @@
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from "next/server";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG } from "@/lib/flags/keys";
 import { changeTeamAgentRole } from "@/utils/controllers/agents/changeTeamAgentRole";
 import prisma from "@/lib/prisma";
 import {
@@ -482,12 +480,6 @@ async function patchAgent(
     if (user.agentId) {
       return NextResponse.json(
         { success: false, error: "Agent tokens cannot change agent roles" },
-        { status: 403 },
-      );
-    }
-    if (!(await isFeatureEnabled(HTPR_7509_AGENT_ROLE_SCREEN_FLAG, user.id))) {
-      return NextResponse.json(
-        { success: false, error: "Agent role changes are not available" },
         { status: 403 },
       );
     }

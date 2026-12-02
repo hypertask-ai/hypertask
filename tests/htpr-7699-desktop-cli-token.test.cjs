@@ -4,7 +4,6 @@ const jwt = require("jsonwebtoken");
 const { load } = require("./task-route-loader.cjs");
 const { access, matches, hydrate, enforcedScope } = require("./helpers/agent-board-scope.cjs");
 
-const FLAG = "htpr-7699-desktop-cli-token";
 const TEST_SIGNING_KEY = ["desktop", "7699", "test", "signing", "key", "0000000000"].join("-");
 process.env["JWT_" + "SECRET"] = TEST_SIGNING_KEY;
 process.env.JWT_ISSUER = "hypertask";
@@ -16,7 +15,7 @@ const agentId = "44444444-4444-4444-8444-444444444444";
 const output = "<h1>Draft</h1><p>Expected task description</p>";
 
 function harness() {
-  const state = { cookieId: null, cookieAgentId: undefined, cookieTeamScope: null, mode: "EVERYONE", flagError: false, revocationError: false, revoked: new Set(), feature: true, providerError: null };
+  const state = { cookieId: null, cookieAgentId: undefined, cookieTeamScope: null, revocationError: false, revoked: new Set(), feature: true, providerError: null };
   const users = [owner, member, outsider].map(user => ({ ...user, mcpTokensRevokedAt: null }));
   const projects = [15, 16, 99].map(id => ({
     id, ownerId: id === 99 ? outsider.id : owner.id, status: "Normal", title: `Board ${id}`, uniqueIdentifier: `B${id}`,
@@ -27,7 +26,7 @@ function harness() {
   const tasks = projects.map(project => ({ id: project.id * 10, projectId: project.id, project, title: `Task ${project.id}`, ranking: "A0200", status: "Normal", deletedAt: null, updatedAt: new Date(), uniqueIndex: 1, sectionId: project.id, description_: { content: "" } }));
   const comments = tasks.map(task => ({ id: task.id * 10, taskId: task.id, task }));
   const pages = projects.map(project => ({ projectId: project.id, project, publicId: `page-${project.id}`, title: "Board notes", archived: false, taskId: project.id * 10, task: tasks.find(task => task.projectId === project.id) }));
-  const calls = { protected: [], access: [], flags: [], usage: [], provider: [], retrieval: [], locks: [], writes: [], savedWhere: [], searches: [], agents: [], auth: [] };
+  const calls = { protected: [], access: [], usage: [], provider: [], retrieval: [], locks: [], writes: [], savedWhere: [], searches: [], agents: [], auth: [] };
   const saved = [];
   const repository = (name, rows) => ({
     findFirst: async (args) => { calls.protected.push({ name, ...args }); return hydrate(rows.find(row => matches(row, args.where)), args); },
@@ -69,16 +68,8 @@ function harness() {
     selectTaskWriterModel: async args => { calls.provider.push(args); if (state.providerError) throw state.providerError; return { model: {}, modelId: "fixture", usageProvider: "fixture", teamId: "team" }; },
   };
   const flags = {
-    HTPR_7699_DESKTOP_CLI_TOKEN_FLAG: FLAG,
     HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
-    isFeatureEnabled: async (key, id) => {
-      calls.flags.push({ key, id });
-      if (key === FLAG) {
-        if (state.flagError) throw new Error("flag store unavailable");
-        return state.mode === "EVERYONE" || (state.mode === "OWNER_AND_QA" && [owner.id, member.id].includes(id));
-      }
-      return key === "compose";
-    },
+    isFeatureEnabled: async key => key === "compose",
   };
   const mocks = {
     "@/lib/prisma": { default: prisma },
@@ -194,7 +185,6 @@ for (const area of ["writer", "defaults", "private", "public", "mentions"]) {
     assert.ok(h.calls.access.every(({ args }) => args[0] === owner.id));
     assert.deepEqual(decisions(), [{ endpoint: h.cases[area].endpoint, decision: "allow", reason: "human_cli_token", userId: owner.id }]);
     assert.deepEqual(outcomes(), [{ endpoint: h.cases[area].endpoint, userId: owner.id, decision: "allow", reason: "authorized", status: 200 }]);
-    assert.deepEqual(h.calls.flags.filter(({ key }) => key === FLAG), [{ key: FLAG, id: owner.id }]);
     if (area === "writer") {
       assert.equal(response.body, output);
       assert.equal(h.calls.usage[0].userId, owner.id);
@@ -204,31 +194,27 @@ for (const area of ["writer", "defaults", "private", "public", "mentions"]) {
     else assert.equal(response.body.saved.userId, owner.id);
   });
 
-  test(`${area}: cookie still allowed On and Off, takes precedence over conflicting and invalid bearer`, async () => {
-    for (const mode of ["EVERYONE", "OFF"]) for (const invalid of [false, true]) {
-      const h = harness(); h.state.cookieId = member.id; h.state.mode = mode;
+  test(`${area}: cookie still allowed, takes precedence over conflicting and invalid bearer`, async () => {
+    for (const invalid of [false, true]) {
+      const h = harness(); h.state.cookieId = member.id;
       assert.equal((await h.call(area, invalid ? "invalid.signature.value" : h.token())).statusCode, 200);
       assert.ok(h.calls.access.length > 0);
       assert.ok(h.calls.access.every(({ args }) => args[0] === member.id));
-      assert.deepEqual(h.calls.flags.filter(({ key }) => key === FLAG), []);
       assert.deepEqual(h.calls.auth, []);
       assert.deepEqual(decisions(), []);
       assert.deepEqual(outcomes(), []);
     }
   });
 
-  test(`${area}: Owner+QA still allows verified owner and QA CLI users`, async () => {
+  test(`${area}: every verified human CLI user with access is allowed`, async () => {
     for (const user of [owner, member]) {
-      const h = harness(); h.state.mode = "OWNER_AND_QA";
+      const h = harness();
       assert.equal((await h.call(area, h.token(user))).statusCode, 200);
       assert.ok(h.calls.access.some(({ args }) => args[0] === user.id));
     }
   });
 
   const refusals = {
-    "flag Off": h => { h.state.mode = "OFF"; return h.token(); },
-    "flag lookup failure": h => { h.state.flagError = true; return h.token(); },
-    "Owner+QA excludes another human": h => { h.state.mode = "OWNER_AND_QA"; return h.token(outsider); },
     "agent token": h => h.sign({ agentId }),
     "team-bound agent token": h => h.sign({ agentId, agentTeamId: "team", agentTeamAccessBinding: "binding" }),
     "MCP OAuth on CLI path": h => h.oauth(),
@@ -326,8 +312,8 @@ for (const area of ["defaults", "private", "public"]) {
   });
 }
 
-test("Task Writer keeps OAuth and cookie access with CLI flag Off; shared resolver alone still refuses CLI", async () => {
-  const h = harness(); h.state.mode = "OFF";
+test("Task Writer keeps OAuth and cookie access; shared resolver alone still refuses CLI", async () => {
+  const h = harness();
   assert.equal((await h.call("writer", h.oauth())).statusCode, 200);
   assert.equal(await h.requestUser.getAiRequestUser(new Request("https://example.test", { headers: { Authorization: `Bearer ${h.token()}` } })), null);
   h.state.cookieId = member.id;
@@ -463,11 +449,4 @@ test("missing bearer is silent and resolver logs contain no token, email, cookie
   assert.equal(session.teamScope, null); assert.ok(!("agentId" in session));
   const serialized = JSON.stringify(logs);
   for (const secret of [token, token.split(".")[2], owner.email, "private-cookie"]) assert.ok(!serialized.includes(secret));
-});
-
-test("flag is feature/access, Owner+QA, with ticket-specific server gate", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7699-desktop-cli-token.ts", {}).default;
-  assert.equal(definition.key, FLAG); assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA"); assert.equal(definition.releaseRisk.highRisk, "access");
-  assert.equal(definition.releaseRisk.risk, "new"); assert.ok(definition.releaseRisk.reason);
 });

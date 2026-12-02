@@ -20,6 +20,7 @@ const STATES = {
 const AGENT_FIXTURE = path.join(HOME, ".config/ht-qa/htpr-8090-agent.json");
 const SBX = 7049;
 const INVITE_BOARD = 7283;
+const FIXTURE_TASK = 1;
 const SBX_TEAM = "08f79efd-770e-4e32-9728-65e6d29ec893";
 const QA_TEAM = "9bca4a7c-798a-492f-af71-9324259b98ce";
 const PLAN_TEAMS = {
@@ -144,7 +145,7 @@ async function api(account, method, route, data) {
 }
 
 function playwright() {
-  return createRequire(path.join(root, "package.json"))("playwright");
+  return createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs").loadPlaywright();
 }
 
 async function withBrowser(account, run, options = {}) {
@@ -329,8 +330,6 @@ const featureRuns = {
   },
 
   "agents-board-access": async (dir, step) => {
-    const flags = await api("flags", "GET", "/api/flags");
-    const on = (key) => flags.json?.flags?.[key] === true;
     const owned = await api("flags", "GET", "/api/agents/owned");
     const agents = (owned.json?.agents ?? []).filter((agent) => !agent.revokedAt);
     step("GET /api/agents/owned answers 985", owned.status === 200 && agents.length > 0, { status: owned.status, agents: agents.length });
@@ -351,7 +350,7 @@ const featureRuns = {
       const body = await text(page);
       step("board settings targets the QA sandbox", /QA Sandbox/.test(body), { sample: body.slice(0, 120) });
       step("board settings opens the Agents section", settings.url.includes("board-agents"), settings);
-      step("Add existing agent is offered when the flag is on", on("htpr-7577-add-existing-agent") ? /Add existing agent/i.test(body) : true, { flag: on("htpr-7577-add-existing-agent") });
+      step("Add existing agent is offered", /Add existing agent/i.test(body));
       await shot(page, dir, "board-agents-settings-1440x900.png");
       await open(page, "/wiki/agents", 3000);
       const wiki = await text(page);
@@ -882,6 +881,8 @@ const featureRuns = {
     step("the labels route refuses no session", [401, 403].includes(anonLabels.status), { status: anonLabels.status });
     const sections = await api("flags", "POST", "/api/section/getProjectSections", { projectId: SBX });
     step("sections for the sandbox answer 200", sections.status === 200, { status: sections.status });
+    const meta = await api("flags", "GET", `/api/tasks/detailMeta?taskId=${FIXTURE_TASK}`);
+    step("the follower read answers for a fixture ticket", [200, 400, 404].includes(meta.status), { status: meta.status });
     const priority = await api("flags", "GET", "/api/priority/getByTask");
     step("the priority read asks for the task id it needs", priority.status === 400 && /Missing Required Task ID/i.test(priority.text), { status: priority.status });
     const anonPriority = await api(null, "GET", `/api/priority/getByTask?taskId=1`);

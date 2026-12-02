@@ -11,14 +11,13 @@ import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal"
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-7762-chat-new-session-focus";
-import { HTPR_7763_CTRL_TAB_SESSION_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-7763-ctrl-tab-session-switch";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { useAiChatContext, type ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   buildFullScreenChatPath,
   FULL_SCREEN_CHAT_RETURN_PARAM,
   resolveFullScreenChatReturnPath,
 } from "@/lib/aiChatDisplayMode";
+import { nextCollapsedRailSections, railCollapsedSections } from "@/lib/aiChat/railSectionFold";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { IProject, ITeam } from "@/models/model";
 import {
@@ -39,14 +38,13 @@ import {
   Minimize2,
   Pin,
   Search,
-  Sparkles,
   SquarePen,
   Trash2,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
-import { HTPR_8963_SIDEBAR_SECTIONS_FLAG } from "@/lib/flags/definitions/htpr-8963-sidebar-sections";
+import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const FULL_SCREEN_CHAT_RAIL_MIN_PX = 200;
@@ -192,7 +190,6 @@ function FullScreenChatBoardSelector({
   onScopeChange: (scope: FullScreenChatScope) => void;
 }) {
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
-  const cleanupEnabled = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const { editor } = useAiChatContext();
   const currentUser = useRecoilValue(currentUserAtom);
   const [recentChatBoardIds, setRecentChatBoardIds] = useRecoilState<number[]>(
@@ -265,7 +262,7 @@ function FullScreenChatBoardSelector({
         title={sharedShortcuts ? chatShortcutHint("scope") : undefined}
         aria-haspopup={sharedShortcuts ? "dialog" : "menu"}
         aria-expanded={isOpen}
-        className={`flex w-full items-center justify-between gap-2 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} bg-kanban-active-cardbg px-3 py-2 text-left text-content transition-colors hover:bg-hover-active`}
+        className={`flex w-full items-center justify-between gap-2 rounded-[4px] bg-kanban-active-cardbg px-3 py-2 text-left text-content transition-colors hover:bg-hover-active`}
         onClick={() => setIsOpen((open) => !open)}
       >
         <span className="min-w-0 flex-1 truncate">{selectedLabel}</span>
@@ -424,10 +421,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const newSessionFocusEnabled = useFlag(HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG);
-  const ctrlTabSessionSwitchEnabled = useFlag(HTPR_7763_CTRL_TAB_SESSION_SWITCH_FLAG);
-  const cleanupEnabled = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
-  const sectionsEnabled = useFlag(HTPR_8963_SIDEBAR_SECTIONS_FLAG);
+  const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -443,9 +438,8 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const [aiChatPinnedSessionIds, setAiChatPinnedSessionIds] = useRecoilState(
     aiChatPinnedSessionIdsAtom
   );
-  const [collapsedRailSections, setCollapsedRailSections] = useRecoilState(
-    aiChatCollapsedRailSectionsAtom
-  );
+  const [storedRailFolds, setCollapsedRailSections] = useRecoilState(aiChatCollapsedRailSectionsAtom);
+  const collapsedRailSections = olderStartsShut ? railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: true }) : storedRailFolds;
   const fullScreenChatScope =
     typeof fullScreenChatScopeState === "number"
       ? fullScreenChatScopeState
@@ -570,8 +564,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   ], [pinnedSessions, sessionGroups]);
 
   const displayedSessions = displayedSessionGroups.flatMap((group) => group.sessions);
-  const holdRailPaging = sectionsEnabled
-    && searchQuery.trim().length === 0
+  const holdRailPaging = searchQuery.trim().length === 0
     && displayedSessionGroups.some((group) => collapsedRailSections.includes(group.title));
 
   useEffect(() => {
@@ -636,15 +629,10 @@ export default function Chat({ initialSessionId }: ChatProps) {
     onExpand: switchToDocked,
   });
 
-  const toggleRailSection = (title: string) => {
-    setCollapsedRailSections((current) =>
-      current.includes(title) ? current.filter((item) => item !== title) : [...current, title]
-    );
-  };
-  const sectionLabelClass = `flex w-full items-center gap-1 rounded-[4px] pb-1 pt-2 text-left text-micro font-medium text-icon-dark-gray ${cleanupEnabled ? "px-1" : "px-3"}`;
+  const sectionLabelClass = `flex w-full items-center gap-1 rounded-[4px] pb-1 pt-2 text-left text-micro font-medium text-icon-dark-gray px-1`;
   const sessionSections: React.ReactElement[] = [];
   for (const group of displayedSessionGroups) {
-    const shut = sectionsEnabled && searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
+    const shut = searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
     const rows: React.ReactElement[] = [];
     for (const session of group.sessions) {
       const isActive = session.id === currentSession?.id;
@@ -663,10 +651,10 @@ export default function Chat({ initialSessionId }: ChatProps) {
                 selectSession(session.id);
                 router.replace(buildFullScreenChatPath(returnPath, session.id));
               }}
-              className={`flex min-w-0 flex-1 items-center gap-3 text-left text-content ${cleanupEnabled ? "h-[29px] px-1" : "px-3 py-2"}`}
+              className={`flex min-w-0 flex-1 items-center gap-3 text-left text-content h-[29px] px-1`}
             >
               <span className="min-w-0 flex-1 truncate">{session.title}</span>
-              {sectionsEnabled && isPinned && (
+              {isPinned && (
                 <Pin
                   size={14}
                   aria-hidden
@@ -707,33 +695,27 @@ export default function Chat({ initialSessionId }: ChatProps) {
       );
     }
     sessionSections.push(
-      <section key={group.title} className={cleanupEnabled ? "mb-[16px]" : "mb-3"}>
-        {sectionsEnabled ? (
-          <button
-            type="button"
-            data-chat-rail-section=""
-            aria-expanded={!shut}
-            onClick={() => {
-              if (searchQuery.trim().length > 0) return;
-              toggleRailSection(group.title);
-            }}
-            className={sectionLabelClass}
-          >
-            <ChevronDown
-              size={14}
-              strokeWidth={1.75}
-              aria-hidden
-              className={cn("shrink-0 transition-transform", shut && "-rotate-90")}
-            />
-            {group.title}
-          </button>
-        ) : (
-          <h2 className={`pb-1 pt-2 text-micro font-medium text-icon-dark-gray ${cleanupEnabled ? "px-1" : "px-3"}`}>
-            {group.title}
-          </h2>
-        )}
+      <section key={group.title} className="mb-[16px]">
+        <button
+          type="button"
+          data-chat-rail-section=""
+          aria-expanded={!shut}
+          onClick={() => {
+            if (searchQuery.trim().length > 0) return;
+            setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
+          }}
+          className={sectionLabelClass}
+        >
+          <ChevronDown
+            size={14}
+            strokeWidth={1.75}
+            aria-hidden
+            className={cn("shrink-0 transition-transform", shut && "-rotate-90")}
+          />
+          {group.title}
+        </button>
         {!shut && (
-          <ul className={cleanupEnabled ? "space-y-2" : "space-y-0.5"}>{rows}</ul>
+          <ul className="space-y-2">{rows}</ul>
         )}
       </section>
     );
@@ -742,7 +724,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   return (
     <main ref={shortcuts.surfaceRef} data-ai-chat-surface={shortcuts.enabled ? "fullscreen" : undefined} onKeyDownCapture={sharedShortcutsEnabled ? shortcuts.onKeyDownCapture : undefined} tabIndex={shortcuts.enabled ? -1 : undefined} className="flex h-SVH-full min-h-0 w-full overflow-hidden bg-ai-chat text-white-black">
       {shortcuts.modal}
-      {ctrlTabSessionSwitchEnabled && !shortcuts.enabled && (
+      {!shortcuts.enabled && (
         <CtrlTabSessionSwitch
           groups={displayedSessionGroups}
           currentSessionId={currentSession?.id}
@@ -760,7 +742,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
             type="button"
             onClick={handleStartNewSession}
             title={shortcuts.enabled ? chatShortcutHint("new") : undefined}
-            className={`flex w-full items-center gap-2 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} bg-kanban-active-cardbg px-3 py-2 text-left text-content transition-colors hover:bg-hover-active`}
+            className={`flex w-full items-center gap-2 rounded-[4px] bg-kanban-active-cardbg px-3 py-2 text-left text-content transition-colors hover:bg-hover-active`}
           >
             <SquarePen
               size={16}
@@ -828,7 +810,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
             }
           }}
         >
-          <div className={cleanupEnabled ? "px-2" : undefined}>
+          <div className="px-2">
             {pagingRequested && sessionPagingEnabled && pagingError && (
               <p role="alert" className="px-3 py-2 text-meta text-icon-dark-gray">
                 Couldn’t load older chats. Scroll to try again.
@@ -850,13 +832,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center justify-between px-3 md:px-4">
           <div className="flex min-w-0 items-center gap-2">
-            {!cleanupEnabled && (
-              <Sparkles
-                size={14}
-                className="shrink-0 text-hypertasks-ai-purple"
-                strokeWidth={1.75}
-              />
-            )}
             <h1 className="truncate text-content font-medium">
               {currentSession?.title ?? "AI Chat"}
             </h1>
@@ -866,7 +841,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
             onClick={switchToDocked}
             aria-label="Exit full-screen AI chat"
             title="Exit full screen"
-            className={`${cleanupEnabled ? "rounded-[4px]" : "rounded"} p-1 text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black`}
+            className="rounded-[4px] p-1 text-icon-dark-gray transition-colors hover:bg-hover-active hover:text-white-black"
           >
             <Minimize2 size={16} strokeWidth={1.75} />
           </button>

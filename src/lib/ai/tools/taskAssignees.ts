@@ -58,104 +58,101 @@ export function createTaskAssigneeMutation(context: TaskAssigneeContext) {
       return pending;
     };
 
-    if (targets.length >= 4 || context.bulkScopeConfirmationEnabled) {
-      const assigneeChanges = new Set<string>();
-      const assigneeReferences = [
-        ...(input.user_ids ?? []),
-        ...(input.users ?? []),
-      ];
-      const projectIds = new Set(
-        operationTargets.flatMap(({ resolution }) =>
-          resolution.task ? [resolution.task.projectId] : []
-        )
-      );
-      for (const projectId of projectIds) {
-        const memberResult = await getMembers(projectId);
-        if (memberResult.error) {
-          for (const reference of assigneeReferences) {
-            assigneeChanges.add(
-              `unresolved-assignee:${projectId}:${JSON.stringify(reference)}`
-            );
-          }
-          continue;
-        }
-        const userResolution = resolveUserIds(input, user.id, memberResult.members);
-        for (const userId of userResolution.userIds) {
-          assigneeChanges.add(`user:${userId}`);
-        }
-        for (const agentId of userResolution.agentIds) {
-          assigneeChanges.add(`agent:${agentId}`);
-        }
-        for (const failure of userResolution.failures) {
-          const reference =
-            typeof failure.user === "string"
-              ? failure.user.trim().toLowerCase()
-              : failure.user;
+    const assigneeChanges = new Set<string>();
+    const assigneeReferences = [
+      ...(input.user_ids ?? []),
+      ...(input.users ?? []),
+    ];
+    const projectIds = new Set(
+      operationTargets.flatMap(({ resolution }) =>
+        resolution.task ? [resolution.task.projectId] : []
+      )
+    );
+    for (const projectId of projectIds) {
+      const memberResult = await getMembers(projectId);
+      if (memberResult.error) {
+        for (const reference of assigneeReferences) {
           assigneeChanges.add(
             `unresolved-assignee:${projectId}:${JSON.stringify(reference)}`
           );
         }
+        continue;
       }
-      if (projectIds.size === 0) {
-        for (const reference of assigneeReferences) {
-          const normalized =
-            typeof reference === "string"
-              ? reference.trim().toLowerCase()
-              : reference;
-          assigneeChanges.add(
-            `unresolved-assignee:${JSON.stringify(normalized)}`
-          );
-        }
+      const userResolution = resolveUserIds(input, user.id, memberResult.members);
+      for (const userId of userResolution.userIds) {
+        assigneeChanges.add(`user:${userId}`);
       }
-      const operationSubjects = operationTargets.map(({ identifier, resolution }) => ({
-        identifier,
-        resolvedTaskId: resolution.task?.id ?? null,
-      }));
-      const operationKey = buildBulkOperationKey(
-        `task-assignees:${intent}`,
-        context.bulkScopeConfirmationEnabled ? [] : operationSubjects,
-        [...assigneeChanges]
-      );
-      const needsConfirmation = targets.length >= 4 || input.confirmed !== undefined || bulkPreviewsIssued.has(operationKey);
-      if (
-        needsConfirmation && await requireCrossMessageConfirmation({
-          userId: user.id,
-          sessionId: confirmationSessionId,
-          operationKey,
-          confirmed: input.confirmed,
-          ...(context.bulkScopeConfirmationEnabled ? { subjectKeys: bulkOperationSubjectKeys(operationSubjects), scopePreviewsThisRequest: context.bulkScopePreviews } : {}),
-          previewsIssuedThisRequest: bulkPreviewsIssued,
-        }) === "preview"
-      ) {
-        const affected = await Promise.all(
-          resolvedTargets.map(async ({ identifier, resolution }) => {
-            if (!resolution.task) {
-              return { ...identifier, error: resolution.error ?? "Not found" };
-            }
-            const details = await prisma.task.findUnique({
-              where: { id: resolution.task.id },
-              select: { id: true, title: true, projectId: true, uniqueIndex: true },
-            });
-            return details
-              ? {
-                task_id: details.id,
-                title: details.title,
-                url: buildMcpTaskUrl(details.projectId, details.uniqueIndex),
-              }
-              : { ...identifier, error: "Not found" };
-          })
+      for (const agentId of userResolution.agentIds) {
+        assigneeChanges.add(`agent:${agentId}`);
+      }
+      for (const failure of userResolution.failures) {
+        const reference =
+          typeof failure.user === "string"
+            ? failure.user.trim().toLowerCase()
+            : failure.user;
+        assigneeChanges.add(
+          `unresolved-assignee:${projectId}:${JSON.stringify(reference)}`
         );
-        return sanitizeForJson({
-          success: false,
-          confirmation_required: true,
-          affected,
-          message:
-            `This would ${intent} assignees ${intent === "assign" ? "to" : "from"} ${targets.length} tasks. Nothing has been changed yet. ` +
-            (context.bulkScopeConfirmationEnabled
-              ? "Preview any remaining batches now with confirmed: false, then list the full scope and ask once. After the user says yes in a new message, execute every previewed batch with confirmed: true."
-              : "End your turn now: list the affected tasks for the user and ask them to confirm. Only after they say yes, in a new message, call this tool again with confirmed: true."),
-        });
       }
+    }
+    if (projectIds.size === 0) {
+      for (const reference of assigneeReferences) {
+        const normalized =
+          typeof reference === "string"
+            ? reference.trim().toLowerCase()
+            : reference;
+        assigneeChanges.add(
+          `unresolved-assignee:${JSON.stringify(normalized)}`
+        );
+      }
+    }
+    const operationSubjects = operationTargets.map(({ identifier, resolution }) => ({
+      identifier,
+      resolvedTaskId: resolution.task?.id ?? null,
+    }));
+    const operationKey = buildBulkOperationKey(
+      `task-assignees:${intent}`,
+      [],
+      [...assigneeChanges]
+    );
+    const needsConfirmation = targets.length >= 4 || input.confirmed !== undefined || bulkPreviewsIssued.has(operationKey);
+    if (
+      needsConfirmation && await requireCrossMessageConfirmation({
+        userId: user.id,
+        sessionId: confirmationSessionId,
+        operationKey,
+        confirmed: input.confirmed,
+        subjectKeys: bulkOperationSubjectKeys(operationSubjects),
+        scopePreviewsThisRequest: context.bulkScopePreviews,
+        previewsIssuedThisRequest: bulkPreviewsIssued,
+      }) === "preview"
+    ) {
+      const affected = await Promise.all(
+        resolvedTargets.map(async ({ identifier, resolution }) => {
+          if (!resolution.task) {
+            return { ...identifier, error: resolution.error ?? "Not found" };
+          }
+          const details = await prisma.task.findUnique({
+            where: { id: resolution.task.id },
+            select: { id: true, title: true, projectId: true, uniqueIndex: true },
+          });
+          return details
+            ? {
+              task_id: details.id,
+              title: details.title,
+              url: buildMcpTaskUrl(details.projectId, details.uniqueIndex),
+            }
+            : { ...identifier, error: "Not found" };
+        })
+      );
+      return sanitizeForJson({
+        success: false,
+        confirmation_required: true,
+        affected,
+        message:
+          `This would ${intent} assignees ${intent === "assign" ? "to" : "from"} ${targets.length} tasks. Nothing has been changed yet. ` +
+          "Preview any remaining batches now with confirmed: false, then list the full scope and ask once. After the user says yes in a new message, execute every previewed batch with confirmed: true.",
+      });
     }
 
     const userObj = await prisma.user.findUnique({
@@ -223,8 +220,7 @@ export type TaskAssigneeContext = {
   requestingUserId: number;
   confirmationSessionId: string;
   bulkPreviewsIssued: Set<string>;
-  bulkScopeConfirmationEnabled?: boolean;
-  bulkScopePreviews?: Map<string, { pending: number; changed: boolean }>;
+  bulkScopePreviews: Map<string, { pending: number; changed: boolean }>;
 };
 export type TaskAssigneeTarget = {
   identifier: ToolTaskIdentifierInput;

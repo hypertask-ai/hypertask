@@ -393,10 +393,11 @@ test("the allowance notice is keyed to the month that actually rejected", () => 
 
 test("the allowance error carries the period it was rejected against", () => {
   const allowance = read("src/app/api/ai/_lib/sharedAllowance.ts");
+  const allowanceError = read("src/app/api/ai/_lib/allowanceExceededError.ts");
   const stream = read("src/app/api/ai/chat/stream/route.ts");
 
   assert.match(allowance, /new SharedAiAllowanceExceededError\(month\.key\)/);
-  assert.match(allowance, /readonly periodKey: string;/);
+  assert.match(allowanceError, /readonly periodKey: string;/);
   assert.match(stream, /allowancePeriod: periodKey,/);
   assert.match(stream, /allowanceTeamId: teamId/);
   assert.equal(

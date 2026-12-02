@@ -41,11 +41,8 @@ async function withButton(fn, backend) {
   const router = { push: (url) => pushes.push(url), refresh: () => { refreshes++; } };
   const flagMock = { useFlag: (name) => {
     if (
-      name === "htpr-7686-free-plan-copy"
-      || name === "htpr-7919-allowance-percent"
-      || name === "htpr-7686-free-plan-limits"
+      name === "htpr-7686-free-plan-limits"
       || name === "htpr-7922-unlimited-free-boards"
-      || name === "htpr-7923-unlimited-free-tickets"
       || name === "htpr-7924-free-file-25mb"
     ) return false;
     assert.fail(`unexpected flag ${name}`);
@@ -72,12 +69,10 @@ async function withButton(fn, backend) {
     "@/components/Common/IconsGlobal": { IconsGlobal: { Check: () => null } },
     "@/lib/serverActions": { getTeamById: async () => ({ ...state.board.team, totalSeats: 3, googleAccountId: "account" }) },
     "@/lib/subscriptionPlans": {
-      storeSubscriptionPlans: [{ perks: [] }, { perks: [] }],
-      trialPlanBlurb: (corrected) => corrected ? "Risk free, cancel anytime." : "Use Hypertask as much as you want with no board or task amount limitations with unlimited AI. Risk free, cancel anytime.",
-      trialComparisonColumns: () => ({ sharedTitles: [], starter: [], proWithAi: [] }),
+      subscriptionPlansFor: () => [{ perks: [] }, { perks: [] }],
+      trialPlanBlurb: "Risk free, cancel anytime.",
+      trialComparisonColumns: () => ({ starter: [], proWithAi: [] }),
     },
-    "@/lib/flags/definitions/htpr-7686-free-plan-copy": { HTPR_7686_FREE_PLAN_COPY_FLAG: "htpr-7686-free-plan-copy" },
-    "@/lib/flags/definitions/htpr-7919-allowance-percent": { HTPR_7919_ALLOWANCE_PERCENT_FLAG: "htpr-7919-allowance-percent" },
     "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton": buttonModule,
     "@/hooks/useFlag": flagMock,
     "@/lib/flags/keys": {},
@@ -341,7 +336,7 @@ for (const selection of ["none", "different team"]) {
         assert.equal(state.boardsQuery.user.id, 6);
         assert.equal(container.querySelector("button"), null);
         state.data = await getQuery().queryFn();
-        assert.deepEqual(state.data, { canStartPlan: true, trialDays: pastTrial ? 0 : 7 });
+        assert.deepEqual(state.data, { canStartPlan: true, trialDays: pastTrial ? 0 : 14 });
         await renderCard(); await click();
         const expected = { intent: "signup-straight-to-board", teamId: "team-owned", boardUrl: "https://app.hypertask.ai/project?id=7" };
         assert.deepEqual(requests, [
@@ -353,7 +348,7 @@ for (const selection of ["none", "different team"]) {
         const payload = backend.calls[0].payload;
         assert.equal(payload.customer, "cus_owned");
         assert.deepEqual(payload.line_items, [{ price: "price_pro_month", quantity: 3 }]);
-        assert.equal(payload.subscription_data?.trial_period_days, pastTrial ? undefined : 7);
+        assert.equal(payload.subscription_data?.trial_period_days, pastTrial ? undefined : 14);
         assert.equal(payload.metadata.checkoutMode, pastTrial ? "Normal" : "Trial");
         assert.equal(payload.success_url, expected.boardUrl);
         assert.equal(payload.cancel_url, expected.boardUrl);
@@ -422,22 +417,20 @@ for (const selection of ["none", "different team"]) {
       assert.equal(backend.calls.length, 1);
       assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
       await renderModal();
-      assert.match(container.textContent, /\$20 per user\/month after 7 days/);
+      assert.match(container.textContent, /\$20 per user\/month after 14 days/);
       assert.doesNotMatch(container.textContent, /14 day FREE trial|Get Started/);
     }, backend);
   });
 }
 
-for (const trialDays of [7, 14]) {
-  test(`Start plan shows the real ${trialDays}-day preview and sends matching terms to Stripe`, async () => {
-    const backend = harness(); backend.fourteenDayTrial = trialDays === 14;
-    await withButton(async ({ state, render, container, getQuery, click, pushes }) => {
-      await render(); state.data = await getQuery().queryFn(); await render();
-      assert.equal(state.data.trialDays, trialDays);
-      assert.ok(container.textContent.includes(`$20 per user/month after ${trialDays} days`));
-      await click();
-      assert.equal(backend.calls[0].payload.subscription_data.trial_period_days, trialDays);
-      assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
-    }, backend);
-  });
-}
+test("Start plan shows the real 14-day preview and sends matching terms to Stripe", async () => {
+  const backend = harness();
+  await withButton(async ({ state, render, container, getQuery, click, pushes }) => {
+    await render(); state.data = await getQuery().queryFn(); await render();
+    assert.equal(state.data.trialDays, 14);
+    assert.ok(container.textContent.includes("$20 per user/month after 14 days"));
+    await click();
+    assert.equal(backend.calls[0].payload.subscription_data.trial_period_days, 14);
+    assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
+  }, backend);
+});

@@ -39,7 +39,6 @@ export interface IFilterRuntimeContext {
   agentCreatorFilterEnabled?: boolean;
   legacyAgentAssigneeMatch?: boolean;
   legacyMissingPersonalViewFilters?: boolean;
-  tagHideFilterEnabled?: boolean;
 }
 export type TCondition = (item: ITask, value: any, project?: IProject, match?: TFilterMatch, runtimeContext?: IFilterRuntimeContext) => boolean;
 export interface IFilter {

@@ -137,45 +137,6 @@ ${identityDarkModeStyles}      }
 </html>`;
 }
 
-export function renderAgentFirstTaskEmail(input: {
-  agentName: string;
-  taskTitle: string;
-  boardName: string;
-  projectId: number;
-  uniqueIndex: number;
-}): { subject: string; html: string } {
-  const subject = "Your agent just finished its first task";
-  return {
-    subject,
-    html: renderLayout(
-      {
-        heading: subject,
-        listHtml: `<div class="content-list" style="margin:0 0 24px;color:#18181b;font-size:14px;line-height:1.6;"><p>${escapeHtml(input.agentName)} completed '${escapeHtml(input.taskTitle)}' on ${escapeHtml(input.boardName)}.</p><p>Hypertask works best when your team and your agents share the board.</p></div>`,
-        ctaLabel: "Review the work",
-        secondaryCta: {
-          label: "Invite a teammate",
-          link: `https://app.hypertask.ai/project?id=${input.projectId}&invite=1`,
-        },
-      },
-      `https://app.hypertask.ai/detail/project-${input.projectId}/${input.uniqueIndex}`,
-    ),
-  };
-}
-
-export function renderAgentConnectedEmail(client: string, boardId?: number): { subject: string; html: string } {
-  return {
-    subject: "Your agent is connected",
-    html: renderLayout(
-      {
-        heading: "Your agent is connected",
-        preview: `${client} just talked to Hypertask. Ask your agent to pick up the top task on your board.`,
-        ctaLabel: "Open your board",
-      },
-      boardId ? `https://app.hypertask.ai/project?id=${boardId}` : "https://app.hypertask.ai",
-    ),
-  };
-}
-
 export interface IDigestEvent {
   line: string;
   commentText?: string;

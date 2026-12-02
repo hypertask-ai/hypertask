@@ -84,7 +84,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Snippets | [snippets.md](snippets.md) | `feature-map-drive.mjs snippets` read-only write+delete one fixture |
 | Starred tasks and comments | [starred.md](starred.md) | `feature-map-drive.mjs starred`; `/starred` and `/pinned` tabs |
 | Task detail and description | [task-detail-and-description.md](task-detail-and-description.md) | `node .claude/skills/verify-qa/scripts/task-drive-live.mjs`; `ht-verify` description PUT + reload, right column, /time empty |
-| Task labels and followers | [task-labels-and-followers.md](task-labels-and-followers.md) | `feature-map-drive.mjs task-labels-and-followers` read-only API |
+| Task labels and followers | [task-labels-and-followers.md](task-labels-and-followers.md) | `feature-map-drive.mjs task-labels-and-followers` read-only API, plus the `detailMeta` follower read |
 | Task share links | [task-share-links.md](task-share-links.md) | `ht-verify` createShareLink, 401 members/share, public /share HTML; agent door 401 without a token |
 | Board task templates | [task-templates.md](task-templates.md) | `feature-map-drive.mjs task-templates` read-only API |
 | Task writer quality eval | [task-writer-quality-eval.md](task-writer-quality-eval.md) | newest scheduled task-writer-eval run plus its score artifact; Ctrl+J window |
@@ -119,12 +119,15 @@ key tests) and destructive bulk actions stay with the loopback drives named per 
 
 Prefer `agent-browser`, headless, straight against production:
 `https://app.hypertask.ai/...?realtime=on`, the same param
-`e2e/smoke/lib/realtime.ts` appends. **It does not turn on live push under
-automation**: `src/lib/realtime/client.ts` checks `navigator.webdriver`
-before it even reads the param, and `agent-browser` reports
-`navigator.webdriver === true` like any automated Chromium. So proof is
-always reload-and-re-read-from-the-server, never "watch it update live" (see
-each area file's "what proof to collect"). Pass `--state` explicitly:
+`e2e/smoke/lib/realtime.ts` appends. Against production it does **not** turn on
+live push under automation: `src/lib/realtime/client.ts` checks
+`navigator.webdriver` before it reads a param that is not on a loopback origin,
+and `agent-browser` reports `navigator.webdriver === true` like any automated
+Chromium. So production proof is always reload-and-re-read-from-the-server,
+never "watch it update live" (see each area file's "what proof to collect").
+On a loopback stack the same `?realtime=on` does open live push for an
+automated browser, and the tab keeps it through in-app navigation until
+`?realtime=off`. That is where live-update proof belongs. Pass `--state` explicitly:
 `~/.config/hypertask-videos/storageState-qa.json` (user 985) for a flagged
 path, `storageState-qa-normal.json` (user 2343) for the flag-off path.
 **Runner browser policy.** A runner (any session not named HT Product Lead) never opens pages in Valentin's browser: no `zsb` navigate/open/activate. Links to tickets, pages, reports and wireframes go in ticket comments only. Browser QA and checks use headless Playwright with QA account 985, following `verify-qa`, never his browser. Only the session he talks to (HT Product Lead) opens a page for him, and only when it mentions that page to him in chat. (Valentin, 2026-10-12): "i never look a the runner sessoins they don't need to do that i reply to ticket in the inbox and via you thats it" and "but should the even try to open pages?"

@@ -1,7 +1,7 @@
-const { createRequire } = require("node:module");
 const { existsSync } = require("node:fs");
 const path = require("node:path");
-const { fail, readJson, repoRoot, runDir } = require("./context.cjs");
+const { fail, readJson, runDir } = require("./context.cjs");
+const { loadPlaywright } = require("./playwright-runtime.cjs");
 
 function sessionFile() {
   return path.join(runDir(), "session", "session.json");
@@ -29,13 +29,14 @@ function requireSession() {
   return session;
 }
 
-function playwright() {
-  return createRequire(path.join(repoRoot, "package.json"))("playwright");
+function sessionPlaywright(session) {
+  const saved = session.playwright && existsSync(path.join(session.playwright, "package.json"));
+  return loadPlaywright(saved ? { path: session.playwright } : {});
 }
 
 async function connect() {
   const session = requireSession();
-  const browser = await playwright().chromium.connectOverCDP(`http://127.0.0.1:${session.port}`);
+  const browser = await sessionPlaywright(session).chromium.connectOverCDP(`http://127.0.0.1:${session.port}`);
   const context = browser.contexts()[0];
   const page = context.pages()[0] || (await context.newPage());
   return { browser, session, page };
@@ -56,4 +57,4 @@ function sessionState() {
   return existsSync(seeded) ? seeded : null;
 }
 
-module.exports = { alive, connect, playwright, readSession, requireSession, sessionFile, sessionState, withPage };
+module.exports = { alive, connect, readSession, requireSession, sessionFile, sessionState, withPage };

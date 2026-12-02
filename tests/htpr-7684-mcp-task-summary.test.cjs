@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7684-desktop-ai-chat-bearer";
 const downloadRead = { key: "htpr-8742-attachment-download-hint", userId: 985 };
 const oldKeyRead = { key: "htpr-9542-moved-ticket-old-key", userId: 985 };
 const summary = {
@@ -21,7 +20,7 @@ const identifiers = [
   { unique_index: "7684", project_id: "15" },
 ];
 
-function fixture({ flagEnabled = true, flagError = false, agentId = null, management = null, projectId = 15, summaries = [summary], alias = false } = {}) {
+function fixture({ agentId = null, management = null, projectId = 15, summaries = [summary], alias = false } = {}) {
   const user = { id: 985, email: "summary@example.test" };
   const task = { id: 7684, ticketNumber: "HTPR-7684", uniqueIndex: 7684, projectId };
   const allowedProjectWhere = { id: { in: [15] } };
@@ -37,12 +36,11 @@ function fixture({ flagEnabled = true, flagError = false, agentId = null, manage
     "@/lib/auth/agentScope": {},
     "@/lib/tasks/sameBoardRelations": {},
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: error => { throw error; } },
-    "@/lib/flags/keys": { HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG: flag },
+    "@/lib/flags/keys": {},
     "@/lib/flags": {
       isFeatureEnabled: async (key, userId) => {
         flagReads.push({ key, userId });
-        if (flagError) throw new Error("Flag lookup failed");
-        return flagEnabled;
+        return true;
       },
     },
     "@/utils/controllers/projects/getAllIncludes": {
@@ -94,7 +92,7 @@ function fixture({ flagEnabled = true, flagError = false, agentId = null, manage
   };
 }
 
-test("person with flag on can read the newest AI summary through every task identifier", async () => {
+test("person can read the newest AI summary through every task identifier", async () => {
   for (const query of identifiers) {
     const older = { ...summary, content: "Older summary", createdAt: new Date("2026-10-19T00:00:00.000Z") };
     const f = fixture({ summaries: [older, summary] });
@@ -106,11 +104,11 @@ test("person with flag on can read the newest AI summary through every task iden
     });
     assert.equal(f.queries.length, 1);
     assert.deepEqual(f.queries[0].include.Task_Summary, summaryInclude);
-    assert.deepEqual(f.flagReads, [{ key: flag, userId: 985 }, downloadRead, oldKeyRead]);
+    assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
   }
 });
 
-test("person with flag on cannot read a summary from a board they cannot open", async () => {
+test("person cannot read a summary from a board they cannot open", async () => {
   for (const query of identifiers) {
     const f = fixture({ projectId: 99 });
     const response = await f.get(query);
@@ -121,15 +119,7 @@ test("person with flag on cannot read a summary from a board they cannot open", 
   }
 });
 
-test("flag off omits ai_summary and the Task_Summary include", async () => {
-  const f = fixture({ flagEnabled: false });
-  const response = await f.get();
-  assert.equal(response.status, 200);
-  assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
-  assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-});
-
-test("agent caller omits ai_summary without looking up the person flag", async () => {
+test("agent caller omits ai_summary", async () => {
   const f = fixture({ agentId: "agent-7684" });
   const response = await f.get();
   assert.equal(response.status, 200);
@@ -138,7 +128,7 @@ test("agent caller omits ai_summary without looking up the person flag", async (
     assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
 });
 
-test("person with flag on receives null when the task has no AI summary", async () => {
+test("person receives null when the task has no AI summary", async () => {
   const f = fixture({ summaries: [] });
   const response = await f.get();
   assert.equal(response.status, 200);
@@ -146,22 +136,13 @@ test("person with flag on receives null when the task has no AI summary", async 
   assert.deepEqual(f.queries[0].include.Task_Summary, summaryInclude);
 });
 
-test("management caller omits ai_summary without looking up the person flag", async () => {
+test("management caller omits ai_summary", async () => {
   const f = fixture({ management: { id: "management-7684" } });
   const response = await f.get();
   assert.equal(response.status, 200);
   assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
   assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
     assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
-});
-
-test("failed flag lookup leaves task reads working without AI summary data", async () => {
-  const f = fixture({ flagError: true });
-  const response = await f.get();
-  assert.equal(response.status, 200);
-  assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
-  assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-  assert.deepEqual(f.flagReads, [{ key: flag, userId: 985 }, downloadRead, oldKeyRead]);
 });
 
 test("AI summary updated_at falls back to createdAt when updatedAt is null", async () => {

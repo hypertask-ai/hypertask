@@ -61,6 +61,13 @@ refuses a `node_modules` symlink that resolves outside this checkout and stops i
 on a fatal line in `dev.log`, so a stack that cannot serve never waits out the 240s timeout
 or leaves `env.json` behind for the next command.
 
+The browser commands (`session`, `open`, `shot` against production) need no app install.
+They load Playwright from `HT_VERIFY_PLAYWRIGHT_PATH`, then `NODE_PATH`, this checkout,
+the main checkout, `~/.local/share/ht-verify/runtime`, and the global npm folders. When none
+has it, the error names every folder tried and the one-line install of Playwright and
+Chromium into the runtime folder. A session records the copy it started with, and later
+commands reuse it. Never `npm install` in the app repo just to drive the browser.
+
 ## Launch
 
 Pick one target per run: local before the PR, a PR's Visual Regression comparison, or
@@ -342,6 +349,9 @@ Leftovers: none
 - FAIL: <case> -> <file, steps, actual behavior>
 - UNREACHABLE: <case> -> <reason; closest real check>
 ```
+
+An infra, build, runner or CI ticket names its recipe instead of a customer page:
+`Ops map: .claude/skills/verify-qa/reference/ops-map/<recipe>.md`. The recipe must exist, and every other line and check is the same.
 
 `Leftovers` is `none`, or a list of what the run left on production: a test login, a label, a switched setting, a reminder. `ship-check proof <TICKET>` must print `proof ok`, and it belongs to the production target
 only: it reads the merge sha and requires the `Doctor:` line to name that sha and its

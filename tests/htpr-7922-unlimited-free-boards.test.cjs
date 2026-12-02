@@ -109,8 +109,8 @@ test("unlimited switch alone leaves the legacy three-board boundary active", asy
 test("Free plan copy matches admission without changing other limits or paid plans", () => {
   const copy = load("src/lib/freePlanLimits.ts", {});
   const plans = load("src/lib/subscriptionPlans.ts", {});
-  const flags = { planLimits: true, unlimitedTickets: false, unlimitedBoards: true };
-  assert.deepEqual(copy.freePlanLimitCopy(flags).slice(0, 3), ["Unlimited boards", "Up to 250 open tickets", "Up to 10 MB each on tickets and comments"]);
+  const flags = { planLimits: true, unlimitedBoards: true };
+  assert.deepEqual(copy.freePlanLimitCopy(flags).slice(0, 3), ["Unlimited boards", "Unlimited tickets", "Up to 10 MB each on tickets and comments"]);
   assert.equal(copy.freePlanLimitCopy({ ...flags, unlimitedBoards: false })[0], "Up to 2 boards (archived don't count)");
   assert.equal(copy.freePlanLimitCopy({ ...flags, planLimits: false })[0], "Up to 3 boards (archived don't count)");
   const on = plans.subscriptionPlansFor(flags);

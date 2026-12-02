@@ -1,7 +1,5 @@
 "use client";
 
-import { HTPR_7737_AGENT_HOVER_CHAT_FLAG } from "@/lib/flags/definitions/htpr-7737-agent-hover-chat";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { HTPR_7766_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-7766-chat-shortcuts";
 
 import { useChatShortcuts } from "@/hooks/MultiPages/AIChat/useChatShortcuts";
@@ -42,8 +40,6 @@ export const AI_Chat_Sidebar = ({
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const chat = useAiChatContext();
   const { showWelcomeScreen, minimized } = chat;
-  const agentSessionsEnabled = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
-  const agentHoverChat = useFlag(HTPR_7737_AGENT_HOVER_CHAT_FLAG);
   const enabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   const pastChatsFirst = useFlag(HTPR_7688_PAST_CHATS_FIRST_FLAG);
   const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
@@ -86,7 +82,7 @@ export const AI_Chat_Sidebar = ({
       if (!response.ok || !data.success || !Array.isArray(data.agents)) throw new Error(data.error ?? "Could not load agents");
       if (generation !== rosterGeneration.current) return;
       const refreshed: SidebarChatAgent[] = data.agents;
-      if (agentSessionsEnabled) for (const agent of refreshed) {
+      for (const agent of refreshed) {
         const loadedCount = agentsRef.current.find((previous) => previous.id === agent.id)?.sessions?.length ?? 0;
         while (agent.hasMoreSessions && (agent.sessions?.length ?? 0) < loadedCount) {
           const before = agent.sessions?.at(-1)?.id;
@@ -111,12 +107,12 @@ export const AI_Chat_Sidebar = ({
       setAgents([]);
       setRosterError(error instanceof Error ? error.message : "Could not load agents");
     }
-  }, [enabled, projectId, agentSessionsEnabled]);
+  }, [enabled, projectId]);
 
   const loadingAgentPages = useRef(new Set<string>());
   const loadMoreAgentSessions = async (agent: SidebarChatAgent) => {
     const before = agent.sessions?.at(-1)?.id;
-    if (!agentSessionsEnabled || !projectId || !before || !agent.hasMoreSessions || loadingAgentPages.current.has(agent.id)) return;
+    if (!projectId || !before || !agent.hasMoreSessions || loadingAgentPages.current.has(agent.id)) return;
     const generation = rosterGeneration.current;
     loadingAgentPages.current.add(agent.id);
     try {
@@ -140,11 +136,11 @@ export const AI_Chat_Sidebar = ({
     const intent = ++intentRef.current;
     if (next.kind !== "ai" && !sidebarEnabled) return;
     let nativeSessionId: string | null = null;
-    if (next.kind === "native-agent" || (agentSessionsEnabled && next.kind === "external-agent")) {
+    if (next.kind !== "ai") {
       const agentId = next.agent.id;
       try {
         const response = await fetch("/api/agent-sidebar-chats", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId, agentId: next.agent.id, ...(agentSessionsEnabled ? { sessionId: options?.sessionId, newSession: options?.newSession } : {}) }) });
+          body: JSON.stringify({ projectId, agentId: next.agent.id, sessionId: options?.sessionId, newSession: options?.newSession }) });
         const data = await response.json();
         if (!response.ok || !data.success || !data.session?.id) throw new Error(data.error ?? "Could not open chat");
         if (intent !== intentRef.current) return;
@@ -153,14 +149,14 @@ export const AI_Chat_Sidebar = ({
         await queryClient.invalidateQueries({ queryKey: ["chat-sessions"] });
         if (intent !== intentRef.current) return;
         if (next.kind === "native-agent") nativeSessionId = data.session.id;
-        if (agentSessionsEnabled) next = { ...next, agent: { ...next.agent, sessionId: data.session.id,
+        next = { ...next, agent: { ...next.agent, sessionId: data.session.id,
           draftKey: options?.newSession || (options?.sessionId && options.sessionId !== agents.find((agent) => agent.id === agentId)?.sessionId) ? `${agentId}:${data.session.id}` : undefined } };
         if (options?.newSession) void loadRoster();
       } catch (error) {
         if (intent !== intentRef.current) return;
         const message = error instanceof Error ? error.message : "Could not open chat";
         setRosterError(message);
-        if (agentSessionsEnabled) toast.error(message);
+        toast.error(message);
         return;
       }
     } else if (options?.createFallbackSession !== false && target.kind === "native-agent" && !aiSessionRef.current && !aiSessionId) {
@@ -169,7 +165,7 @@ export const AI_Chat_Sidebar = ({
       else await chat.startNewSession();
     }
     if (intent !== intentRef.current) return;
-    if (agentSessionsEnabled) setRosterError(null);
+    setRosterError(null);
     const mentionDraft = options?.getMentionDraft?.();
     const latest = chatRef.current;
     const leaving = targetRef.current;
@@ -193,14 +189,12 @@ export const AI_Chat_Sidebar = ({
       }
       setTarget(next);
     }
-    if (agentSessionsEnabled) {
-      if (next.kind !== "ai" && next.agent.sessionId) lastAgentSessions.current.set(next.agent.id, next.agent.sessionId);
-      try {
-        const storageKey = `agentChat.sidebar.${currentUser.id}.${projectId}`;
-        if (next.kind === "ai") sessionStorage.removeItem(storageKey);
-        else sessionStorage.setItem(storageKey, JSON.stringify({ agentId: next.agent.id, sessionId: next.agent.sessionId }));
-      } catch {}
-    }
+    if (next.kind !== "ai" && next.agent.sessionId) lastAgentSessions.current.set(next.agent.id, next.agent.sessionId);
+    try {
+      const storageKey = `agentChat.sidebar.${currentUser.id}.${projectId}`;
+      if (next.kind === "ai") sessionStorage.removeItem(storageKey);
+      else sessionStorage.setItem(storageKey, JSON.stringify({ agentId: next.agent.id, sessionId: next.agent.sessionId }));
+    } catch {}
     setRoutedDraft(next.kind === "external-agent" && next.agent.sessionId && mentionDraft ? { sessionId: next.agent.sessionId, text: mentionDraft.text, requestId: intent } : null);
     if (next.kind === "external-agent") {
       if (leaving.kind === "native-agent") {
@@ -221,7 +215,7 @@ export const AI_Chat_Sidebar = ({
   const restoredSelection = useRef(false);
   useEffect(() => { restoredSelection.current = false; }, [projectId, currentUser?.id]);
   useEffect(() => {
-    if (!agentSessionsEnabled || !sidebarEnabled || rosterProject.current !== projectId || !agents.length || restoredSelection.current) return;
+    if (!sidebarEnabled || rosterProject.current !== projectId || !agents.length || restoredSelection.current) return;
     restoredSelection.current = true;
     try {
       const saved = JSON.parse(sessionStorage.getItem(`agentChat.sidebar.${currentUser.id}.${projectId}`) ?? "null");
@@ -230,8 +224,8 @@ export const AI_Chat_Sidebar = ({
         void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { sessionId: saved.sessionId });
       }
     } catch {}
-  }, [agentSessionsEnabled, sidebarEnabled, agents, currentUser?.id, projectId]);
-  useEffect(agentSessionsEnabled || agentHoverChat ? () => {
+  }, [sidebarEnabled, agents, currentUser?.id, projectId]);
+  useEffect(() => {
     if (!sidebarEnabled) return;
     const choose = (event: Event) => {
       const detail = (event as CustomEvent<{ agentId: string | null; getDraft?: () => { html: string; text: string } }>).detail;
@@ -243,7 +237,7 @@ export const AI_Chat_Sidebar = ({
     };
     window.addEventListener("ht-sidebar-agent-selected", choose);
     return () => window.removeEventListener("ht-sidebar-agent-selected", choose);
-  } : () => {}, [agentSessionsEnabled, agentHoverChat, sidebarEnabled, agents]);
+  }, [sidebarEnabled, agents]);
   const shortcuts = useChatShortcuts({
     enabled: sharedShortcutsEnabled,
     active: target.kind !== "external-agent",
@@ -390,11 +384,10 @@ export const AI_Chat_Sidebar = ({
       >
         <ChatHeader sidebarChats={enabled && sidebarEnabled ? { projectId: projectId!, target, agents, error: rosterError,
           onSelect: (next) => void selectTarget(next), onSelectSession: pastChatsFirst ? (id) => void selectTarget({ kind: "ai" }, id) : chat.selectSession, onRetry: () => void loadRoster(),
-          ...(agentSessionsEnabled ? {
             onSelectAgentSession: (agent: SidebarChatAgent, sessionId: string) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { sessionId }),
             onLoadMoreAgentSessions: (agent: SidebarChatAgent) => void loadMoreAgentSessions(agent),
             onStartAgentSession: (agent: SidebarChatAgent) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { newSession: true }),
-          } : {}) } : undefined} />
+          } : undefined} />
 
         {!minimized && (
           <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && target.kind === "external-agent" && "hidden")}>
@@ -408,13 +401,13 @@ export const AI_Chat_Sidebar = ({
               ) : showWelcomeScreen ? <WelcomeScreen /> : <MessageList />}
             </div>
 
-            <AI_Tiptap_Container sidebarAgent={agentSessionsEnabled && target.kind === "native-agent" ? target.agent.displayName : undefined} disabled={generalChatPending} active={!sidebarEnabled || target.kind !== "external-agent"} />
+            <AI_Tiptap_Container sidebarAgent={target.kind === "native-agent" ? target.agent.displayName : undefined} disabled={generalChatPending} active={!sidebarEnabled || target.kind !== "external-agent"} />
           </div>
         )}
         {sidebarEnabled && !minimized && currentUser && embeddedAgents.map((agent, index) => (
           <div key={`${projectId}:${agent.id}:${visited[index].sessionId}`} className={cn("min-h-0 min-w-0 flex-1 flex-col", target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId ? "flex" : "hidden")}>
             <AgentChatClient currentUser={currentUser} roomsEnabled={false}
-              embedded={{ projectId: projectId!, agent, requestId: intentRef.current, sessionId: agentSessionsEnabled ? visited[index].sessionId ?? undefined : undefined, draftKey: visited[index].draftKey, routedDraft: routedDraft?.sessionId === visited[index].sessionId ? routedDraft : undefined, onRoutedDraftConsumed: (requestId) => setRoutedDraft((previous) => previous?.requestId === requestId ? null : previous), active: target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId }} />
+              embedded={{ projectId: projectId!, agent, requestId: intentRef.current, sessionId: visited[index].sessionId ?? undefined, draftKey: visited[index].draftKey, routedDraft: routedDraft?.sessionId === visited[index].sessionId ? routedDraft : undefined, onRoutedDraftConsumed: (requestId) => setRoutedDraft((previous) => previous?.requestId === requestId ? null : previous), active: target.kind === "external-agent" && target.agent.id === agent.id && target.agent.sessionId === visited[index].sessionId }} />
           </div>
         ))}
       </div>

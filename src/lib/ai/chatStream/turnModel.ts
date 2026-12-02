@@ -1,12 +1,14 @@
-import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG } from "@/lib/flags/definitions/htpr-7681-agent-team-openai-default";
+import { HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
 
 import { type LanguageModel } from "ai";
-import { type AiProviderOptions, type AiModelCredential, type AiGatewayTags, isCustomEndpointConfig, isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
+import { type AiProviderOptions, type AiModelCredential, type AiGatewayTags, configureAiModelUsage, isCustomEndpointConfig, isVercelAiGatewayKey } from "@/app/api/ai/_lib/modelProvider";
+import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
+import { HTPR_9732_TOKEN_PASS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-9732-token-pass-order";
+import { isCustomerPaidCredential } from "@/app/api/ai/_lib/aiFunding";
 import { type TAiModelOption, type AiDefaultModelContext, preferredAiModelOption, getDefaultAiModelOptionForPlan, isLunaBlockedForPlan, getAiModelOptionById, getAiModelDefinition, isOpenAiOnlyPaidTeam, isGrokGemini4ModelKey } from "@/lib/aiModelOptions";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import { resolveChatTeamContext, buildChatProviderContext } from "@/app/api/ai/_lib/chatTeamContext";
@@ -14,7 +16,7 @@ import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
 import { getAiProviderInfo, resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { getAiModelPreferenceIds, type TAiModelPreferences, type TAiModelPreferenceSurface } from "@/lib/aiModelPreferences";
 import { storePlanIdForProject, haiku55ModelEnabled, assertModelAllowedForPlan } from "@/app/api/ai/_lib/planGate";
-import { resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
+import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getByokOrTeamGatewayApiKeyForProvider } from "@/app/api/ai/_lib/byokKeys";
 import { resolveAgentModelPin } from "@/lib/nativeAgent/modelPin";
 import { filterModelOptionForTeam } from "@/app/api/ai/_lib/providerGate";
 import { autoForcedProvider, autoModelEnabled, chatStepUp, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
@@ -142,15 +144,8 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         keyLookupContext,
       );
       const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
-      hasEligibleByokCredential =
-        (typeof credential === "string" &&
-          credential.trim().length > 0 &&
-          credential.trim() !== sharedKey) ||
-        (credential !== null && typeof credential === "object");
+      hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
     }
-    const deepseekFlashFastEnabled = await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, dbUser.id))
-      .catch(() => false);
     const grokGemini4Enabled = await import("@/lib/flags")
       .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, dbUser.id))
       .catch(() => false);
@@ -165,27 +160,28 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       defaultContext.haikuDefaultEnabled,
       defaultContext,
     );
-    const agentTeamOpenaiDefaultEnabled = await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG, dbUser.id))
-      .catch(() => false);
     const teamKeyLookupContext = { ...keyLookupContext, agentId: null };
     const serverDefaultContext: AiDefaultModelContext = defaultContext;
-    const teamOpenAiOnlyContext = agentTeamOpenaiDefaultEnabled &&
-      actingAgent !== null &&
+    const teamOpenAiOnlyContext = actingAgent !== null &&
       body.modelFromDefault === true &&
       serverDefaultContext.hasClaudeRoute === false
       ? await getAiDefaultModelContext(teamKeyLookupContext, true, storePlanId, body.byokProviderFlags)
       : null;
     const usesTeamOpenAiDefault = Boolean(teamOpenAiOnlyContext && isOpenAiOnlyPaidTeam(teamOpenAiOnlyContext));
     const selectionLookupContext = usesTeamOpenAiDefault ? teamKeyLookupContext : keyLookupContext;
-    const autoRequested = isAutoRequest(body.modelOptionId);
+    const isAuto = (id: string | null | undefined) =>
+      typeof isAutoRequest === "function" && isAutoRequest(id);
+    const personalAuto = isAuto(personalModelOptionId);
+    const effectivePersonalModelOptionId = personalAuto ? null : personalModelOptionId;
+    const autoRequested = isAuto(body.modelOptionId) ||
+      (!body.modelOptionId && !body.model && personalAuto);
     const requestedModel = autoRequested || isBrowserLunaDefaultUnqualifiedHere(body, defaultContext, storePlanId)
       ? { modelOptionId: null, model: null, provider: null }
       : body;
     const modelOptionIdForTurn = resolveAgentModelPin({
       requestedModelOptionId: requestedModel.modelOptionId,
       requestedModel: requestedModel.model,
-      agentModelOptionId: isServerChosenDefaultTurn(body, requestedModel) ? null : actingAgent?.modelOptionId,
+      agentModelOptionId: !autoRequested && isServerChosenDefaultTurn(body, requestedModel) ? null : actingAgent?.modelOptionId,
     });
     let selection = resolveModelSelection(
       requestedModel.provider,
@@ -193,27 +189,28 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       modelOptionIdForTurn,
       teamProviderSettings,
       body.aiFeature,
-      personalModelOptionId,
+      effectivePersonalModelOptionId,
       requestDefaultModelOption,
       haiku55Enabled,
-      deepseekFlashFastEnabled,
     );
     if (usesTeamOpenAiDefault) {
       selection = selectionFromModelOption(getAiModelOptionById("gpt-6-luna", true)!);
     }
-    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && await autoModelEnabled(dbUser.id)) {
+    let autoSelected = false;
+    if (autoRequested && !usesTeamOpenAiDefault && !actingAgent?.modelOptionId && (personalAuto || await autoModelEnabled(dbUser.id))) {
       const stepUp = chatStepUp({ message: body.message, history: body.chat_history });
       const autoPick = pickAutoModelOption({
         feature: body.aiFeature,
         settings: teamProviderSettings,
         plan: storePlanId,
-        byokProviderFlags: body.byokProviderFlags,
+        ...await resolveAutoFundingContext(selectionLookupContext, storePlanId, body.byokProviderFlags),
         grokGemini4Enabled,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(selectionLookupContext),
         stepUp,
       });
       if (autoPick) {
+        autoSelected = true;
         selection = selectionFromModelOption(autoPick);
         if (await autoModelShadowAllowed(dbUser.id)) startAutoModelShadow({
           userId: dbUser.id,
@@ -299,7 +296,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         false,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
       byokApiKey = await resolveAiFallbackCredential(
         () => getSelectionApiKey(selection), new Error("This team's custom AI key is unavailable."),
@@ -315,7 +311,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
           true,
           requestDefaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
       } else if (!byokApiKey) {
         selection = defaultModelSelection(
@@ -325,7 +320,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
           true,
           requestDefaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
         byokApiKey = await resolveAiFallbackCredential(
           () => getSelectionApiKey(selection), new Error("This team's OpenRouter key is unavailable."),
@@ -351,7 +345,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       byokApiKey,
     );
 
-    titleByokApiKey =
+    const titleKeyCandidate =
       selection.provider === "openai" && typeof byokApiKey === "string"
         ? byokApiKey
         : await getByokOrTeamGatewayApiKeyForProvider(
@@ -360,6 +354,7 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
           keyLookupContext,
           { resolveOpenRouterWithoutFlag: false }
         );
+    titleByokApiKey = typeof titleKeyCandidate === "string" ? titleKeyCandidate : undefined;
     streamCredential = byokApiKey;
     streamModelOption = selection.modelOption;
     const resolvedModel = selectModel(
@@ -369,6 +364,13 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       selection.modelOption,
       gatewayTags
     );
+    if (autoSelected && await import("@/lib/flags")
+      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_9732_TOKEN_PASS_ORDER_FLAG, dbUser.id))
+      .catch(() => false)) {
+      configureAiModelUsage(resolvedModel.model, {
+        autoTokenPassModels: tokenPassModelsForSettings(teamProviderSettings),
+      });
+    }
     selected = {
       ...resolvedModel,
       provider: selection.provider,
