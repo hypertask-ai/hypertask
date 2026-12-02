@@ -195,7 +195,7 @@ function loadCard(enabled) {
   const mocks = {
     ...shared,
     "@/hooks/useFlag": { useFlag: flags },
-    "@/hooks/General/useCardParts": { useCardParts: () => ({}) },
+    "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/flags/keys": {},
     "@/lib/flags/definitions/htpr-8629-kanban-hover-layout": hoverFlag,
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },

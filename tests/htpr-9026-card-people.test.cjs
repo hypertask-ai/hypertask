@@ -9,7 +9,7 @@ const parts = loader()("src/lib/kanban/cardParts.ts");
 
 function settings(enabled, onChange = () => {}) {
   const Component = loader({
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8971-card-settings" || (key === flagKey && enabled) },
+    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
     "@/hooks/General/useCardParts": {
       useCardParts: () => parts.parseCardParts({ tags: true }),
       useSetCardPart: () => onChange,
