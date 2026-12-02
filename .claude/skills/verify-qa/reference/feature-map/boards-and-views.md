@@ -405,16 +405,14 @@ https://app.hypertask.ai/detail/project-15/8629 uses `htpr-8629-kanban-hover-lay
 
 ### Card People visibility (HTPR-9026)
 
-With `htpr-9026-card-people` enabled, open
-Board menu > Card settings. People is enabled by default, including for
+Open Board menu > Card settings. People is enabled by default, including for
 preferences saved before the People switch existed. Name has no switch.
 Switch People off, return to a board containing human and agent assignees,
 and confirm both disappear while task names and other selected parts stay.
 Reload the board and settings; People remains off. Switch it on and confirm
 both kinds of assignee return without changing assignments. Check Light,
 AMOLED and Graphite 2 on desktop and phone. Switches use 4px corners.
-Without the flag, cards keep showing their assignees even if a saved
-People choice is false. Restore the QA account's preferences afterward.
+Restore the QA account's preferences afterward.
 
 ### Card settings on reload (HTPR-9097)
 
