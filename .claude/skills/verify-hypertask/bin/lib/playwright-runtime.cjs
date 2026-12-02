@@ -43,7 +43,7 @@ function playwrightCandidates({ env = process.env, repoRoot = defaultRepoRoot, h
   const prefix = npmPrefix(env, home);
   const main = mainCheckout(repoRoot);
   return [
-    ...(env.NODE_PATH || "").split(path.delimiter).filter(Boolean).map((dir) => ({ source: "NODE_PATH", dir: modulesDir(dir) })),
+    ...(env.NODE_PATH || "").split(path.delimiter).filter(Boolean).map((dir) => ({ source: "NODE_PATH", dir: path.resolve(dir) })),
     { source: "checkout", dir: modulesDir(repoRoot) },
     ...(main && main !== repoRoot ? [{ source: "main checkout", dir: modulesDir(main) }] : []),
     { source: "managed runtime", dir: modulesDir(managedRuntime(env, home)) },
@@ -69,11 +69,16 @@ function explicitPackage(value) {
   return path.join(modulesDir(dir), "playwright");
 }
 
+function installCommand(env, home, repoRoot) {
+  const runtime = managedRuntime(env, home);
+  return `npm install --prefix ${runtime} ${wantedRange(repoRoot)} && ${path.join(runtime, "node_modules/.bin/playwright")} install chromium`;
+}
+
 function resolvePlaywright(options = {}) {
   const env = options.env || process.env;
   const repoRoot = options.repoRoot || defaultRepoRoot;
   const home = options.home || homedir();
-  const install = `npm install --prefix ${managedRuntime(env, home)} ${wantedRange(repoRoot)}`;
+  const install = installCommand(env, home, repoRoot);
   if (env.HT_VERIFY_PLAYWRIGHT_PATH) {
     const dir = explicitPackage(env.HT_VERIFY_PLAYWRIGHT_PATH);
     if (existsSync(path.join(dir, "package.json"))) return { source: "HT_VERIFY_PLAYWRIGHT_PATH", path: dir, tried: [dir] };
@@ -103,4 +108,4 @@ function loadPlaywright(options = {}) {
   return createRequire(path.join(resolved.path, "package.json"))(resolved.path);
 }
 
-module.exports = { loadPlaywright, managedRuntime, playwrightCandidates, resolvePlaywright };
+module.exports = { installCommand, loadPlaywright, managedRuntime, playwrightCandidates, resolvePlaywright };

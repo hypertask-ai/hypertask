@@ -127,7 +127,7 @@ module.exports = {
       }
       fail("the browser did not open its debugging port within 30s", `Read ${log} for the browser error, then run ht-verify session start again.`, "not-ready");
     }
-    writeJson(sessionFile(), { pid: child.pid, port, base, state, viewport, log, startedAt: new Date().toISOString() }, 0o644);
+    writeJson(sessionFile(), { pid: child.pid, port, base, state, viewport, log, playwright: playwright.path, startedAt: new Date().toISOString() }, 0o644);
     return { target: base.includes("127.0.0.1") ? "local" : "production", data: { running: true, existing: false, pid: child.pid, port, base, viewport, log } };
   },
 };

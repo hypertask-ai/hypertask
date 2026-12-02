@@ -9,6 +9,7 @@ const {
   playwrightCandidates,
   resolvePlaywright,
 } = require("../.claude/skills/verify-hypertask/bin/lib/playwright-runtime.cjs");
+const { connect } = require("../.claude/skills/verify-hypertask/bin/lib/session.cjs");
 
 function sandbox() {
   const root = mkdtempSync(path.join(tmpdir(), "qa-playwright-runtime-"));
@@ -26,6 +27,29 @@ function install(modules, marker) {
   writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "playwright", main: "index.js" }));
   writeFileSync(path.join(dir, "index.js"), `module.exports = { marker: ${JSON.stringify(marker)} };`);
   return dir;
+}
+
+function installBrowser(modules, marker) {
+  const dir = install(modules, marker);
+  writeFileSync(
+    path.join(dir, "index.js"),
+    `module.exports = { chromium: { connectOverCDP: async (url) => ({ marker: ${JSON.stringify(marker)}, url, contexts: () => [{ pages: () => [{}] }] }) } };`,
+  );
+  return dir;
+}
+
+async function connectWith(env, session) {
+  const run = mkdtempSync(path.join(tmpdir(), "qa-playwright-session-"));
+  mkdirSync(path.join(run, "session"), { recursive: true });
+  writeFileSync(path.join(run, "session", "session.json"), JSON.stringify({ pid: process.pid, port: 9555, ...session }));
+  const saved = { ...process.env };
+  Object.assign(process.env, { HT_VERIFY_RUN: run }, env);
+  try {
+    return await connect();
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
 }
 
 function worktreeOf(root, repo) {
@@ -70,6 +94,18 @@ test("NODE_PATH beats the checkout install", () => {
   const resolved = resolvePlaywright({ env: { NODE_PATH: path.join(root, "shared", "node_modules") }, repoRoot: repo, home });
   assert.equal(resolved.source, "NODE_PATH");
   assert.equal(resolved.path, shared);
+});
+
+test("a NODE_PATH entry not named node_modules is a module root, as in Node", () => {
+  const { root, repo, home } = sandbox();
+  install(path.join(repo, "node_modules"), "checkout");
+  install(path.join(root, "qa-modules", "node_modules"), "nested");
+  const direct = install(path.join(root, "qa-modules"), "direct");
+  const env = { NODE_PATH: path.join(root, "qa-modules") };
+  const resolved = resolvePlaywright({ env, repoRoot: repo, home });
+  assert.equal(resolved.source, "NODE_PATH");
+  assert.equal(resolved.path, direct);
+  assert.equal(loadPlaywright({ env, repoRoot: repo, home }).marker, "direct");
 });
 
 test("the checkout install beats the main checkout, managed runtime and global installs", () => {
@@ -130,11 +166,36 @@ test("no install anywhere gives an actionable error that never asks for an app i
     (error) => {
       assert.equal(error.code, "not-ready");
       assert.equal(error.exit, 2);
-      assert.match(error.next, /npm install --prefix .+ht-verify\/runtime playwright@\^1\.64\.1/);
+      assert.match(error.next, /npm install --prefix .+ht-verify\/runtime playwright@\^1\.64\.1 && .+ht-verify\/runtime\/node_modules\/\.bin\/playwright install chromium/);
       assert.match(error.next, /HT_VERIFY_PLAYWRIGHT_PATH/);
       assert.doesNotMatch(error.next, /npm ci/);
       assert.ok(error.data.tried.includes(path.join(repo, "node_modules", "playwright")));
       return true;
     },
   );
+});
+
+test("a broken HT_VERIFY_PLAYWRIGHT_PATH also names the Chromium install", () => {
+  const { root, repo, home } = sandbox();
+  assert.throws(
+    () => resolvePlaywright({ env: { HT_VERIFY_PLAYWRIGHT_PATH: path.join(root, "missing") }, repoRoot: repo, home }),
+    (error) => /playwright install chromium/.test(error.next),
+  );
+});
+
+test("a session reconnects with the Playwright copy saved when it started", async () => {
+  const { root } = sandbox();
+  const saved = installBrowser(path.join(root, "saved", "node_modules"), "saved");
+  installBrowser(path.join(root, "resolved", "node_modules"), "resolved");
+  const { browser, session } = await connectWith({ HT_VERIFY_PLAYWRIGHT_PATH: path.join(root, "resolved") }, { playwright: saved });
+  assert.equal(browser.marker, "saved");
+  assert.equal(browser.url, "http://127.0.0.1:9555");
+  assert.equal(session.playwright, saved);
+});
+
+test("a session whose saved Playwright copy is gone falls back to the resolver", async () => {
+  const { root } = sandbox();
+  installBrowser(path.join(root, "resolved", "node_modules"), "resolved");
+  const { browser } = await connectWith({ HT_VERIFY_PLAYWRIGHT_PATH: path.join(root, "resolved") }, { playwright: path.join(root, "removed", "playwright") });
+  assert.equal(browser.marker, "resolved");
 });

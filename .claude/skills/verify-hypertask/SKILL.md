@@ -64,8 +64,9 @@ or leaves `env.json` behind for the next command.
 The browser commands (`session`, `open`, `shot` against production) need no app install.
 They load Playwright from `HT_VERIFY_PLAYWRIGHT_PATH`, then `NODE_PATH`, this checkout,
 the main checkout, `~/.local/share/ht-verify/runtime`, and the global npm folders. When none
-has it, the error names every folder tried and the one-line install into the runtime folder.
-Never `npm install` in the app repo just to drive the browser.
+has it, the error names every folder tried and the one-line install of Playwright and
+Chromium into the runtime folder. A session records the copy it started with, and later
+commands reuse it. Never `npm install` in the app repo just to drive the browser.
 
 ## Launch
 

@@ -29,9 +29,14 @@ function requireSession() {
   return session;
 }
 
+function sessionPlaywright(session) {
+  const saved = session.playwright && existsSync(path.join(session.playwright, "package.json"));
+  return loadPlaywright(saved ? { path: session.playwright } : {});
+}
+
 async function connect() {
   const session = requireSession();
-  const browser = await loadPlaywright().chromium.connectOverCDP(`http://127.0.0.1:${session.port}`);
+  const browser = await sessionPlaywright(session).chromium.connectOverCDP(`http://127.0.0.1:${session.port}`);
   const context = browser.contexts()[0];
   const page = context.pages()[0] || (await context.newPage());
   return { browser, session, page };
