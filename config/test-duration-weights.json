@@ -1320,7 +1320,6 @@
   "tests/htpr-9046-jev-duplicate-hint.test.cjs": 1479,
   "tests/htpr-9048-jev-auto-model-shadow.test.cjs": 207,
   "tests/htpr-9050-section-lane-columns.test.cjs": 692,
-  "tests/htpr-9054-no-agent-chip-under-title.test.cjs": 198,
   "tests/htpr-9055-needs-you.test.cjs": 2390,
   "tests/htpr-9059-view-filter-refusal.test.cjs": 314,
   "tests/htpr-9063-comment-audience.test.cjs": 455,
