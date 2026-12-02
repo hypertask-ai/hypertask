@@ -120,6 +120,8 @@ for (const flag of [true, false]) {
     assert.deepEqual(flagReads, [[key, 78]]);
     if (flag) {
       assertCurrent(cliText);
+      assert.match(cliText, /hypertask login/);
+      assert.doesNotMatch(cliText, /login --token|--token|does not sign in today/);
       assert.ok(mcpText.split(/<[^>]*>/).some((value) => value === commands.MCP_ADD_COMMAND));
     } else {
       assert.equal(cliText, legacy.guestCli);
