@@ -167,9 +167,10 @@ test("focused and selected containers do not introduce vertical borders or paddi
       })));
       try {
         const card = dom.window.document.body.firstElementChild;
-        assert.ok(card.classList.contains(blocked ? "border-l-[3px]" : "border-l-4"));
+        const stroked = blocked || (state.active && !state.selected);
+        assert.ok(card.classList.contains(stroked ? "border-l-4" : "border-l-0"));
         assert.doesNotMatch(card.className, /(?:^|\s)(?:border(?:-[tyb])?(?:-\d+|-\[\d[^\]]*\])?|p[tyb]?-\S+)(?:\s|$)/);
-        assert.equal(card.querySelector("a").className, "flex items-center p-2 gap-1.5 flex-wrap");
+        assert.equal(card.querySelector("a").className, `flex items-center gap-1.5 flex-wrap ${stroked ? "p-2" : "py-2 pr-2 pl-3"}`);
       } finally {
         dom.window.close();
       }
