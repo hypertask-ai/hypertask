@@ -561,6 +561,10 @@ function asksYesToShipElements(comment, wireframeLink, designIds, newElements) {
     designIds.some((id) => new RegExp(`#comment-${id}(?!\\d)`).test(comment.text));
 }
 
+function asksForSignoff(comment) {
+  return /\bNew elements:|(?:^|\n)[ \t]*Question:/i.test(plainText(comment.text));
+}
+
 function valentinReaction(comment, before = Infinity) {
   const edited = comment.editedAt ?? comment.updatedAt;
   return (comment.reactions ?? []).find((reaction) =>
@@ -601,16 +605,20 @@ export function evaluate({ title, author, files, comments = [], parentComments =
   const revision = edited != null ? Date.parse(edited) : created;
   const legacy = Boolean(wireframe) && !WIREFRAME.test(wireframe.text);
   const approvalBefore = legacy ? LEGACY_EVIDENCE_UNTIL : Infinity;
-  const verdict = newest(comments.filter((comment) =>
-    Date.parse(comment.createdAt) > created && commentVerdict(comment) &&
+  const verdictAfter = (time) => newest(comments.filter((comment) =>
+    Date.parse(comment.createdAt) > time && commentVerdict(comment) &&
     (commentVerdict(comment) === 'reject' || Date.parse(comment.editedAt ?? comment.updatedAt ?? comment.createdAt) < approvalBefore)));
+  const verdict = verdictAfter(created);
   const approval = verdict && commentVerdict(verdict) === 'approve' && Date.parse(verdict.createdAt) > revision ? verdict : null;
-  const reaction = wireframe && valentinReaction(wireframe, approvalBefore);
-  const reacted = Boolean(reaction);
   const wireframeLink = wireframe && evidenceLink(wireframe);
   const earlierSameWireframe = !wireframe ? [] : comments.filter((comment) => comment !== wireframe &&
     !humanValentin(comment, 'creatorId') && evidenceLink(comment) === wireframeLink &&
     Date.parse(comment.editedAt ?? comment.updatedAt ?? comment.createdAt) < created);
+  const sameWireframe = wireframe ? [wireframe, ...earlierSameWireframe] : [];
+  const currentAsk = newest(sameWireframe.filter(asksForSignoff));
+  const currentDesign = currentAsk ? sameWireframe.filter((comment) => Date.parse(comment.createdAt) >= Date.parse(currentAsk.createdAt)) : sameWireframe;
+  const reacted = currentDesign.some((comment) => valentinReaction(comment, approvalBefore) &&
+    commentVerdict(verdictAfter(Date.parse(comment.createdAt)) ?? {}) !== 'reject');
   const designIds = [wireframe, ...earlierSameWireframe].map((comment) => comment?.id).filter((id) => id != null);
   const newElements = [...new Set(ui.filter(({ filename, status }) =>
     (status === 'added' || status === 'copied') && filename.startsWith('src/components/') &&

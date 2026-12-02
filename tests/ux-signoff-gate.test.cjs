@@ -1180,6 +1180,95 @@ test('element names do not carry over from another wireframe, a later edit, an a
   assert.equal((await decision(htpr7577({ extra: [pushback] }))).state, 'failure');
 });
 
+const htpr8998Link = 'https://hypertask.app/wireframes/htpr-8998';
+const htpr8998Thumb = { id: 'e69f66cc-a651-4f8a-95c0-6c37cba1134a', createdAt: '2026-11-10T17:08:32.625Z', emoji: '👍', userId: 6, user: { id: 6, displayName: 'Valentin Yeo' } };
+const htpr8998Design = (overrides = {}) => ({
+  id: 382338, createdAt: '2026-11-10T13:56:36.209Z', editedAt: null, editedBy: null, creatorId: 6, agent_display_name: 'HT Design Builder',
+  text: `<p><strong>Jump to top: clickable wireframe.</strong></p><p><a href="${htpr8998Link}">${htpr8998Link}</a></p><ul><li><p>Square 32px button, 4px corners.</p></li><li><p>Shows after you scroll down.</p></li><li><p>Hover: Jump to top, with G G keys.</p></li></ul><p>New elements: JumpToTopButton</p><p>👍 this comment and it ships behind its flag.</p>`,
+  reactions: [htpr8998Thumb], ...overrides,
+});
+const htpr8998Note = (overrides = {}) => ({
+  id: 405439, createdAt: '2026-11-15T01:14:34.114Z', editedAt: null, editedBy: null, creatorId: 6,
+  agent: { id: '27e94f72-2923-4651-8e2e-fed2a964bea8', displayName: 'HT Product Lead' }, agent_display_name: 'HT Product Lead',
+  text: `<p>Long tickets had no mouse way back to the top.</p><p>A square button now shows after you scroll down.</p><p>The flag starts for the owner and QA only.</p><ul><li><p>Pull request: <a href="https://github.com/hypertask-ai/hypertask/pull/3533">https://github.com/hypertask-ai/hypertask/pull/3533</a></p></li><li><p>Wireframe: <a href="${htpr8998Link}">${htpr8998Link}</a></p></li></ul><p>The ticket stays where it is.</p>`,
+  reactions: [], ...overrides,
+});
+const htpr8998Resume = {
+  id: 450833, createdAt: '2026-11-29T00:37:46.807Z', editedAt: null, editedBy: null, creatorId: 6,
+  agent: { id: 'f3874241-d3a4-43b6-809e-a14850f0af45', displayName: 'HT Features' }, agent_display_name: 'HT Features',
+  text: '<p><strong>I am resuming the existing change.</strong></p><p><a href="https://github.com/hypertask-ai/hypertask/pull/3871">https://github.com/hypertask-ai/hypertask/pull/3871</a></p>', reactions: [],
+};
+const htpr8998Recorded = {
+  id: 451187, createdAt: '2026-11-29T03:22:10.144Z', editedAt: null, editedBy: null, creatorId: 6,
+  agent: { id: 'f3874241-d3a4-43b6-809e-a14850f0af45', displayName: 'HT Features' }, agent_display_name: 'HT Features',
+  text: '<p><strong>Your wireframe approval is already recorded.</strong></p><p><a href="https://app.hypertask.ai/detail/project-15/8998#comment-382338">https://app.hypertask.ai/detail/project-15/8998#comment-382338</a></p>', reactions: [],
+};
+const htpr8998Valentin = (text, createdAt) => ({ id: Date.parse(createdAt), text, createdAt, editedAt: null, editedBy: null, creatorId: 6, reactions: [] });
+const htpr8998Files = [
+  { filename: 'src/app/detail/[...slug]/TaskDetailPanels.tsx', status: 'modified' },
+  { filename: 'src/app/detail/[...slug]/useTaskDetailNavigationActions.tsx', status: 'modified' },
+  { filename: 'src/components/Modals/Settings/ShortcutsSection.tsx', status: 'modified' },
+  { filename: 'src/components/PageComponents/TaskDetail/JumpToTopButton.tsx', status: 'added' },
+  { filename: 'src/components/sidebars/keyboardShortcuts.tsx', status: 'modified' },
+  { filename: 'src/lib/flags/definitions/htpr-8998-ticket-jump-to-top.ts', status: 'added' },
+];
+const htpr8998 = ({ design = {}, note = {}, extra = [], files = htpr8998Files } = {}) => ({
+  title: 'HTPR-8998 [FEATURE] Jump to top button on long tickets', author: 'builder', files,
+  comments: [htpr8998Design(design), htpr8998Note(note), htpr8998Resume, htpr8998Recorded, ...extra],
+});
+
+test('HTPR-8998: his thumbs up on the design comment survives a later agent note that only repeats the wireframe link', async () => {
+  const result = await decision(htpr8998());
+  assert.equal(result.state, 'success', JSON.stringify(result));
+  assert.equal(result.description, 'Wireframe and new elements have UX signoff');
+});
+
+test('HTPR-8998: a missing, removed or late-edited thumbs up still fails', async () => {
+  assert.equal((await decision(htpr8998({ design: { reactions: [] } }))).state, 'failure');
+  assert.equal((await decision({ ...htpr8998(), comments: [htpr8998Note(), htpr8998Resume, htpr8998Recorded] })).state, 'failure');
+  assert.equal((await decision(htpr8998({ design: { reactions: [{ ...htpr8998Thumb, emoji: '👀' }] } }))).state, 'failure');
+  assert.equal((await decision(htpr8998({ design: { editedAt: '2026-11-12T09:00:00.000Z', editedBy: { userId: 6 } } }))).state, 'failure');
+});
+
+test('HTPR-8998: his later no revokes the carried thumbs up, before or after the agent note', async () => {
+  for (const createdAt of ['2026-11-12T09:00:00.000Z', '2026-11-20T09:00:00.000Z', '2026-11-30T09:00:00.000Z']) {
+    const result = await decision(htpr8998({ extra: [htpr8998Valentin('<p>No, make it round instead.</p>', createdAt)] }));
+    assert.equal(result.state, 'failure', createdAt);
+    assert.match(result.description, /needs Valentin's yes on a wireframe on HTPR-8998/);
+  }
+  const noThenThumb = htpr8998({ design: { reactions: [{ ...htpr8998Thumb, createdAt: '2026-11-11T09:00:00.000Z' }] },
+    extra: [htpr8998Valentin('<p>No, change the corners.</p>', '2026-11-10T15:00:00.000Z')] });
+  assert.equal((await decision(noThenThumb)).state, 'failure');
+});
+
+test('HTPR-8998: reactions or comments by agents acting as him never approve', async () => {
+  for (const actor of [{ isAgent: true }, { agentId: 'f3874241-d3a4-43b6-809e-a14850f0af45' }, { agent: { id: 'x' } }, { agent_display_name: 'HT Features' }]) {
+    assert.equal((await decision(htpr8998({ design: { reactions: [{ ...htpr8998Thumb, ...actor }] } }))).state, 'failure', JSON.stringify(actor));
+    assert.equal((await decision(htpr8998({ design: { reactions: [] }, note: { reactions: [{ ...htpr8998Thumb, createdAt: '2026-11-16T00:00:00.000Z', ...actor }] } }))).state, 'failure', JSON.stringify(actor));
+  }
+  assert.equal((await decision(htpr8998({ design: { reactions: [{ ...htpr8998Thumb, userId: 7, user: { id: 7 } }] } }))).state, 'failure');
+  const agentYes = { ...htpr8998Valentin('<p>yes, approved</p>', '2026-11-20T09:00:00.000Z'), agent_display_name: 'HT Features' };
+  assert.equal((await decision(htpr8998({ design: { reactions: [] }, extra: [agentYes] }))).state, 'failure');
+});
+
+test('HTPR-8998: components not named in the approved comment stay rejected', async () => {
+  const files = [...htpr8998Files, { filename: 'src/components/PageComponents/TaskDetail/ScrollProgressBar.tsx', status: 'added' }];
+  const result = await decision(htpr8998({ files }));
+  assert.equal(result.state, 'failure');
+  assert.deepEqual(result.details, ["New element ScrollProgressBar needs Valentin's yes by name on HTPR-8998"]);
+});
+
+test('HTPR-8998: a newer ask or a different wireframe needs a fresh yes', async () => {
+  for (const ask of ['<p>New elements: JumpToTopButton</p>', '<p>Question: is the round version right?</p><p>Yes: build it.</p>']) {
+    assert.equal((await decision(htpr8998({ note: { text: htpr8998Note().text + ask } }))).state, 'failure', ask);
+    const repost = htpr8998Note({ id: 460000, createdAt: '2026-11-30T00:00:00.000Z', text: `<p>Updated wireframe: ${htpr8998Link}</p>${ask}` });
+    assert.equal((await decision(htpr8998({ extra: [repost] }))).state, 'failure', ask);
+  }
+  const other = htpr8998Note({ id: 460001, createdAt: '2026-11-30T00:00:00.000Z', text: '<p>Wireframe: https://hypertask.app/wireframes/htpr-9000</p>' });
+  assert.equal((await decision(htpr8998({ extra: [other] }))).state, 'failure');
+  assert.equal((await decision(htpr8998({ note: { text: '<p>Wireframe: https://hypertask.app/wireframes/htpr-9000</p>' } }))).state, 'failure');
+});
+
 test('edited wireframe rejects thumbs up before or at the edit and accepts it after', async () => {
   const editedAt = '2026-10-10T12:02:00Z';
   for (const [createdAt, expected] of [
