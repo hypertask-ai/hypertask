@@ -12,11 +12,6 @@ topology:
   # schedule them.
   additional_runner_hosts: false
   vpn_for_runner_compute: false
-  review_lane:
-    reviewer: chatgpt-codex-connector
-    workflow: .github/workflows/codex-review-gate.yml
-    runs_on: ubuntu-latest
-    dedicated_runners: []
   production_branch: production
   # An administrator applied this setting through GitHub's repository API on
   # 2026-09-08. workflow_run loads its workflow file from the default branch,
@@ -129,7 +124,6 @@ required_checks:
   # ci-tests, feature-flag-gate, pr-title, next-public-secrets and secret-scan.
   # It reads no review status and no smoke stub, so ai-review, claude-review,
   # app-smoke and browser-smoke are not in this file.
-  # claude-review is the legacy reviewer context the review gate still publishes.
   # automerge_also_requires mirrors the REQUIRED list in automerge.yml.
 
 pr_size_observation:
@@ -592,22 +586,12 @@ policies:
     non_cancelling_reconciliation: []
     required_status_gates_never_cancel: []
     ticket_filing_gates_never_cancel: []
-    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, ux-signoff-gate, codex-review-gate, dependabot-lane]
+    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, ux-signoff-gate, dependabot-lane]
     exception_contract: none
     exception_guard: .github/scripts/pr-run-concurrency-guard.cjs
     exception_guard_test: tests/pr-run-concurrency.test.cjs
     fleet_checker_cancel_rule: cancel_in_progress_true_on_every_pull_request_workflow
     prefer_queue_over_oom: true
-  review:
-    required_check_name: ai-review
-    legacy_check_name: claude-review
-    status_writer: .github/workflows/codex-review-gate.yml
-    execute_pull_request_code: false
-    exact_head_commit_required: true
-    approve_passes: true
-    concerns_fail_closed: true
-    owner_and_qa_visual_release: feature_flag_gate_success_waives_default_mode_p1
-    producer_hold_requires_independent_release_session: true
   deploys:
     merge_to_production_deploys_via_vercel: true
     ignored_build_step:
@@ -964,34 +948,11 @@ bugfix_regression:
   required: false
 
 break_it_review:
-  ticket: https://app.hypertask.ai/detail/project-15/9408
-  workflow: .github/workflows/break-it-review.yml
-  job: break-it
+  ticket: https://app.hypertask.ai/detail/project-15/9846
+  workflow: null
+  mode: deleted
   script: .github/scripts/break-it-review.mjs
-  script_source: pull_request_base_sha
-  mode: report_only
   required: false
-  # HTPR-9450: break-it stays on [BUGFIX] pull requests (3707).
-  triggers: [pull_request_target]
-  pull_request_types: [opened, synchronize, reopened, edited, ready_for_review]
-  pull_request_base: production
-  signal: bugfix_title_tag
-  # HTPR-9613: the family comes from the rule in .claude/reference/rule-checks.md.
-  author_family: body_line_or_own_commit_trailer
-  other_family_model: PSTACK_VERIFIER_ALT_MODEL
-  secret: OPENROUTER_EVAL_KEY
-  max_generated_tests: 3
-  generated_tests_run: bubblewrap_no_network_no_secrets
-  install_failure: unproven
-  candidate_install: npm_ci_ignore_scripts
-  reports: [pr_comment, break-it_commit_status]
-  node_major: 24
-  timeout_minutes: 25
-  jobs_per_push: 1
-  new_dependency: false
-  paid_service: true
-  paid_requests_per_bugfix_pr: "at most 2"
-  forks_trusted: false
 
 session_ledgers:
   ticket: https://app.hypertask.ai/detail/project-11514/16

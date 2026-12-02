@@ -15,7 +15,7 @@ test('every pull request push cancels its superseded run', () => {
 });
 
 test('the gates that used to queue now cancel the same pull request', () => {
-  for (const name of ['ci-tests', 'pr-guards-trusted', 'feature-flag-gate', 'codex-review-gate', 'dependabot-lane']) {
+  for (const name of ['ci-tests', 'pr-guards-trusted', 'feature-flag-gate', 'dependabot-lane']) {
     const text = readFileSync(path.join(WORKFLOWS, `${name}.yml`), 'utf8');
     assert.deepEqual(problemsFor(name, text), [], name);
     const concurrency = workflow(name).concurrency;
@@ -239,9 +239,9 @@ test('a job-level group does not stand in for the workflow group', () => {
     '  gate:',
     '    runs-on: ubuntu-latest',
     '    concurrency:',
-    '      group: codex-review-gate-${{ github.event.pull_request.number }}',
+    '      group: feature-flag-gate-${{ github.event.pull_request.number }}',
     '      cancel-in-progress: true',
     '',
   ].join('\n');
-  assert.deepEqual(problemsFor('codex-review-gate', jobLevel), ['codex-review-gate: no concurrency block']);
+  assert.deepEqual(problemsFor('feature-flag-gate', jobLevel), ['feature-flag-gate: no concurrency block']);
 });
