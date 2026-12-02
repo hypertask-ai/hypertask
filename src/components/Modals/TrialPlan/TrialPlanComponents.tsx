@@ -1,6 +1,5 @@
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
-import { HTPR_7924_FREE_FILE_25MB_FLAG } from "@/lib/flags/definitions/htpr-7924-free-file-25mb";
 import { IconsGlobal } from "@/components/Common/IconsGlobal";
 import { subscriptionPlansFor, trialComparisonColumns, trialPlanBlurb } from "@/lib/subscriptionPlans";
 import { StartPlanButton } from "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton";
@@ -48,10 +47,8 @@ export const TrialsButton = ({teamId}:{teamId:string}) => {
 export const PlansTable = ()=>{
     const planLimits = useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG);
     const unlimitedBoards = useFlag(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG);
-    const raisedFileLimit = useFlag(HTPR_7924_FREE_FILE_25MB_FLAG);
     const entitlementFlags = {
         planLimits,
-        raisedFileLimit,
         unlimitedBoards: unlimitedBoards ? true : undefined,
     };
     const columns = trialComparisonColumns(subscriptionPlansFor(entitlementFlags, true, true));

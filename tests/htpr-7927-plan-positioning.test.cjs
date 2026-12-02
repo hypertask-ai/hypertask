@@ -10,7 +10,6 @@ const plans = load("src/lib/subscriptionPlans.ts", {
 const generousOn = {
   planLimits: true,
   unlimitedBoards: true,
-  raisedFileLimit: true,
 };
 
 test("generous Free copy stays truthful from entitlement flags", () => {
