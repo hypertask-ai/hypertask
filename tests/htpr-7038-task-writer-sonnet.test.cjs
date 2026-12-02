@@ -23,7 +23,7 @@ const agentKey = "fixture-agent-anthropic";
 const output = "<p>Draft</p>";
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/lib/taskWriterPickerAuto": load(path.join(root, "src/lib/taskWriterPickerAuto.ts")), "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -226,7 +226,8 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
   };
   const post = async (kind, mode = "task_writer") => {
     const body = kind === "mcp" ? { project_id: projectId, prompt: "Fixture", mode }
-      : { projectId, PROMPT: "Fixture", aiMode: mode === "task_writer" ? "AiTaskWriter" : "WriteWithAI", modelOptionId: "claude-opus-5-5-thinking", modelSelected: "claude-opus-5.5" };
+      : mode === "task_writer" ? { projectId, PROMPT: "Fixture", aiMode: "AiTaskWriter" }
+      : { projectId, PROMPT: "Fixture", aiMode: "WriteWithAI", modelOptionId: "claude-opus-5-5-thinking", modelSelected: "claude-opus-5.5" };
     const response = await routes[kind].POST({ json: async () => body });
     const content = await response.text();
     await Promise.all(observations);
@@ -243,7 +244,7 @@ async function main() {
       ["auto", "claude-opus-5-5-thinking", false, /claude-opus-5[.-]5$/],
       ["claude-opus-5-5-thinking", undefined, false, /claude-opus-5[.-]5$/],
       ["auto", "auto", true, /gpt-6-luna$/],
-      ["auto", "claude-opus-5-5-thinking", true, /gpt-6-luna$/],
+      ["auto", "claude-opus-5-5-thinking", true, feature === "taskWriter" ? /claude-opus-5[.-]5$/ : /gpt-6-luna$/],
     ]) {
       const settings = teamModel ? { featureModels: { [feature]: "claude-haiku-5-5" } } : {};
       const h = harness({ plan: "Pro", savedAuto: true, saved, settings });
