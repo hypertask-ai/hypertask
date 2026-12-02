@@ -388,7 +388,7 @@ const NewTrialBody = ({
               key={tier}
               type="button"
               onClick={() => setSelectedTier(tier)}
-              className={`rounded-full px-5 py-2 text-content font-semibold transition-colors ${
+              className={`rounded-full [.ht-square-corners_&]:rounded-[4px] px-5 py-2 text-content font-semibold transition-colors ${
                 selectedTier === tier
                   ? "bg-purple-600 text-white"
                   : "bg-transparent text-gray-400 border-thin border-gray-600"
@@ -423,7 +423,7 @@ const NewTrialBody = ({
 
         <div className="text-center mt-12">
           <button
-            className="bg-white hover:bg-gray-100 text-black px-8 py-3 text-subheading font-bold rounded-xl flex items-center gap-3 mx-auto transition-colors duration-200"
+            className="bg-white hover:bg-gray-100 text-black px-8 py-3 text-subheading font-bold rounded-xl [.ht-square-corners_&]:rounded-[4px] flex items-center gap-3 mx-auto transition-colors duration-200"
             disabled={openingCheckout}
             onClick={createCheckout}
           >
@@ -455,7 +455,7 @@ const NewTrialCard = ({
 
   return (
     <div
-      className={`relative p-8 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
+      className={`relative p-8 rounded-lg [.ht-square-corners_&]:rounded-[4px] border-2 cursor-pointer transition-all duration-200 ${
         isSelected 
           ? "bg-white/5 scale-[1.02] border-purple-800" 
           : "bg-transparent  border-gray-600 hover:border-gray-500"
@@ -464,7 +464,7 @@ const NewTrialCard = ({
     >
       {save && (
         <div className="absolute -top-3 right-6">
-          <span className="bg-purple-700 text-white px-3 py-1 rounded-full text-content font-medium">YEARLY</span>
+          <span className="bg-purple-700 text-white px-3 py-1 rounded-full [.ht-square-corners_&]:rounded-[4px] text-content font-medium">YEARLY</span>
         </div>
       )}
       

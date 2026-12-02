@@ -1031,7 +1031,7 @@ const AITaskWriterContainer: React.FC<
             >
               <div
                 data-mobile-task-writer-field
-                className="min-h-[76px] rounded-lg bg-newcomment-well px-3"
+                className="min-h-[76px] rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-3"
               >
                 {inputAreaEl}
               </div>
@@ -1047,7 +1047,7 @@ const AITaskWriterContainer: React.FC<
           ) : (
             <div
               data-mobile-task-writer-composer
-              className="mt-1 flex flex-shrink-0 flex-col gap-0 rounded-lg bg-newcomment-well px-2 pb-1 pt-2"
+              className="mt-1 flex flex-shrink-0 flex-col gap-0 rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-2 pb-1 pt-2"
             >
               {inputAndToolbarEl}
               {aiOptionsEl}

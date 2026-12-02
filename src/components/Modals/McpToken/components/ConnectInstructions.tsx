@@ -47,7 +47,7 @@ export function CopyableCodeBlock({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 bg-taskDetal-container rounded-lg p-2 border-thin border-border-light-gray-thin">
+    <div className="flex items-center justify-between gap-2 bg-taskDetal-container rounded-lg [.ht-square-corners_&]:rounded-[4px] p-2 border-thin border-border-light-gray-thin">
       <code className="flex-1 min-w-0 text-meta font-mono text-text-light-gray break-all whitespace-pre-wrap">
         {value}
       </code>

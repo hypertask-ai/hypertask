@@ -70,7 +70,7 @@ const APP_CHIP_LINK_CLASS =
 const APP_CHIP_RETRY_CLASS =
   "text-meta whitespace-nowrap rounded-sm px-1.5 py-0.5 font-semibold text-white-black hover:bg-hover-active focus-visible:outline-none disabled:opacity-50";
 const CHIP_SHEET_ROW_CLASS =
-  "flex min-h-11 items-center rounded-full bg-hover-active px-3 text-left text-dense text-white-black active:opacity-80 disabled:opacity-50";
+  "flex min-h-11 items-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-3 text-left text-dense text-white-black active:opacity-80 disabled:opacity-50";
 const MOBILE_CHIP_CLASS =
   "shrink-0 whitespace-nowrap rounded-[4px] bg-hover-active px-3 py-1.5 text-meta text-white-black active:opacity-80 disabled:opacity-50";
 
@@ -1020,7 +1020,7 @@ const InlineDraftAiFloat = ({
           aria-label="Send AI instruction"
           disabled={!prompt.trim() || isLoading || audioProcessing}
           onClick={submitPrompt}
-          className={`${dictationActive ? "hidden" : "flex"} h-7 w-7 shrink-0 items-center justify-center rounded-full bg-hypertasks-ai-purple text-white disabled:bg-icon-dark-gray disabled:text-comment-description`}
+          className={`${dictationActive ? "hidden" : "flex"} h-7 w-7 shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hypertasks-ai-purple text-white disabled:bg-icon-dark-gray disabled:text-comment-description`}
         >
           {isLoading ? (
             <LoaderCircle size={15} className="animate-spin" aria-hidden />
@@ -1152,7 +1152,7 @@ const InlineDraftAiFloat = ({
   const mobilePromptComposer = (
     <div
       data-mobile-write-ai-prompt
-      className="mt-3 shrink-0 rounded-lg bg-newcomment-well px-3 pb-2 pt-3"
+      className="mt-3 shrink-0 rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-3 pb-2 pt-3"
       onKeyDown={handlePanelKeyDown}
     >
       {!dictationActive && (
