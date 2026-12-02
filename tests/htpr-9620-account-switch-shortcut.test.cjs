@@ -148,3 +148,58 @@ test("switches to the Nth account through switchAccount with its session token",
     global.window = previousWindow;
   }
 });
+
+function renderShortcutHook(enabled) {
+  const listed = [];
+  const listeners = [];
+  const cleanups = [];
+  const previousWindow = global.window;
+  global.window = {
+    addEventListener: (type, handler, capture) => listeners.push({ type, handler, capture }),
+    removeEventListener: () => {},
+  };
+  try {
+    const { useAccountSwitchShortcut } = load("src/hooks/General/useAccountSwitchShortcut.ts", {
+      react: {
+        useState: (initial) => [initial, () => {}],
+        useEffect: (effect) => {
+          const cleanup = effect();
+          if (cleanup) cleanups.push(cleanup);
+        },
+      },
+      "@/lib/auth/accounts": {
+        getActiveAccountId: () => 1,
+        listAccounts: async () => {
+          listed.push(true);
+          return [];
+        },
+        mergeCurrentAccount: (list) => list,
+        switchAccount: async () => true,
+      },
+      "@/lib/keyboard/accountSwitchShortcut": shortcut,
+    });
+    useAccountSwitchShortcut(enabled);
+    cleanups.forEach((cleanup) => cleanup());
+  } finally {
+    global.window = previousWindow;
+  }
+  return { listed, listeners };
+}
+
+test("the global hook lists accounts and listens for keydown only while enabled", () => {
+  const off = renderShortcutHook(false);
+  assert.deepEqual(off.listed, []);
+  assert.deepEqual(off.listeners, []);
+
+  const on = renderShortcutHook(true);
+  assert.equal(on.listed.length, 1);
+  assert.deepEqual(on.listeners.map(({ type, capture }) => ({ type, capture })), [{ type: "keydown", capture: true }]);
+});
+
+test("the global providers mount the hook behind the flag for signed-in users", () => {
+  const source = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "../src/components/ProviderGlobal/GloablProviders.tsx"),
+    "utf8",
+  );
+  assert.match(source, /useAccountSwitchShortcut\(accountSwitchShortcut && authenticatedUserId !== null\)/);
+});

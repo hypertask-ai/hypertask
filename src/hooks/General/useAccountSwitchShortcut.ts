@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { getActiveAccountId, listAccounts, mergeCurrentAccount, switchAccount, type SwitchAccount } from "@/lib/auth/accounts";
 import { runAccountSwitchShortcut } from "@/lib/keyboard/accountSwitchShortcut";
 
-const AccountSwitchShortcut = () => {
+export function useAccountSwitchShortcut(enabled: boolean) {
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
   const [listVersion, setListVersion] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     void listAccounts().then((list) => {
       if (alive) setAccounts(mergeCurrentAccount(list));
@@ -14,13 +15,14 @@ const AccountSwitchShortcut = () => {
     return () => {
       alive = false;
     };
-  }, [listVersion]);
+  }, [enabled, listVersion]);
 
   useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const switching = runAccountSwitchShortcut({
         event,
-        enabled: true,
+        enabled,
         accounts,
         activeId: getActiveAccountId(),
         switchAccount,
@@ -31,9 +33,5 @@ const AccountSwitchShortcut = () => {
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [accounts]);
-
-  return null;
-};
-
-export default AccountSwitchShortcut;
+  }, [enabled, accounts]);
+}
