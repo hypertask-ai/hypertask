@@ -1,5 +1,5 @@
 version: 15
-last_updated: 2026-11-18
+last_updated: 2026-12-02
 purpose: "Fixed-cost CI with fast releases and a provider-neutral AI review gate. App CI runs on GitHub-hosted runners; the repo is public, so hosted minutes are free. The canonical reader-facing contract is docs/ci.md; this file is the machine-readable companion."
 
 topology:
@@ -48,19 +48,20 @@ pr_job_budget:
   # mcp-cli-api-contract tail job and asserts the contract inside that summary:
   # 22 -> 21 jobs, and one queue turn after the real work instead of two. The
   # count is measured per push with scripts/ci-jobs-per-push.sh.
-  # HTPR-9450 moves the UI-driving jobs to nightly production runs. CI Tests
-  # still lists 21 jobs on a pull request, but the six browser jobs skip there
-  # and start on the nightly production run instead, so a pull request starts
-  # 15 of them. App Smoke and the two pilot workflows stop running on a pull
-  # request altogether, and the screen comparison lives in its own workflow.
-  # The second pass removes the report-only bugfix replay and the pre-push hook
-  # lane, not a UI or scanner job: a pull request starts 15 of the 21 listed, as
-  # after the first pass. A [BUGFIX] pull request starts one fewer, because its
-  # replay is repro_first inside ci-tests.yml.
+  # HTPR-9450 moves the UI-driving jobs to nightly production runs, so the six
+  # browser jobs skip on a pull request. HTPR-9848 then gives a pull request the
+  # same eight test lanes a production push runs (six pool plus two serial), and
+  # HTPR-9845 adds the pull-request production build, so CI Tests lists 23 jobs
+  # on a pull request and starts 13 of them (measured on PR 4055 with
+  # scripts/ci-jobs-per-push.sh): the eight test lanes, prepare, checks,
+  # production-build, the ci-tests summary and the browser-smoke summary.
+  # Production previously received the first production build, and a [BUGFIX]
+  # pull request starts one fewer, because its replay is repro_first inside
+  # ci-tests.yml.
   normal_synchronize_before: 21
-  normal_synchronize_after: 15
+  normal_synchronize_after: 13
   opened_before: 21
-  opened_after: 15
+  opened_after: 13
   excludes: [path_specific_jobs, previews, external_review]
   measurement: scripts/ci-jobs-per-push.sh
   pull_request_guards:
@@ -658,8 +659,25 @@ ci_tests:
     shard_target_seconds: 360
     job_budget_cost: 5
     coverage_guard: tests/browser-smoke-workflow.test.cjs
+  production_build:
+    ticket: https://app.hypertask.ai/detail/project-15/9845
+    job: production-build
+    triggers: [pull_request]
+    draft: excluded
+    scope: heavy_needed
+    scope_detector: .github/scripts/ci-change-scope.cjs
+    command: npm run build
+    command_source: package.json build script
+    heap_cap_mb: 3840
+    container_memory: 8g
+    container_memory_swap: 8g
+    container_cpus: 4
+    required_by: ci-tests
+    failed_cancelled_or_missing_fails_ci_tests: true
+    job_budget_cost: 1
+    coverage_guard: tests/build-memory-config.test.cjs
   docs_only:
-    jobs: [ci-tests, browser-smoke]
+    jobs: [ci-tests, production-build, browser-smoke]
     heavy_jobs: [app-smoke, browser-smoke]
     heavy_output: heavy_needed
     heavy_paths: ["docs/**", ".claude/**", "skills/**", ".agents/skills/**", "tests/**", "**/*.md"]

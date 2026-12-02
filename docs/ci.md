@@ -87,10 +87,13 @@ None reads another's output, so the job costs its slowest lane instead of their 
 A lane that fails is named in its own log group and the step fails once every lane
 has finished. Keeping them in one job holds the budget below unchanged.
 
-Static normal non-draft app PR budget after HTPR-9450: **12 jobs** per synchronize
-and opening event: `ci-tests` 7 (prepare, checks, 4 test lanes, summary), the
-verifier and its request shim, `secret-scan`, `pr-guards-trusted` and
-`feature-flag-gate`. The historical count was **24 jobs** per synchronize and opening event
+Static normal non-draft app PR budget after HTPR-9845: **18 jobs** per synchronize
+and opening event: `ci-tests` 13 (prepare, checks, 8 test lanes, production-build,
+the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
+request shim, `secret-scan`, `pr-guards-trusted`
+and `feature-flag-gate`. The production build is the one job this budget added
+before merge, and it is path-filtered: a docs-only, skill-only or test-only PR
+runs the job but skips the build (`docs/ci/47-production-build-on-pull-requests.md`). The historical count was **24 jobs** per synchronize and opening event
 (YPER4-721 adds one tiny native scanner summary job; HYCI-42 adds two test lanes;
 HYCI-45 adds a second serial lane; HYCI-32 adds the second browser half and its
 required summary job; HYCI-57 takes the page tests to four shards). The browser
@@ -113,12 +116,13 @@ which this change does not introduce.
 ### PR checks follow pstack (HTPR-9450)
 
 Counted workflow jobs for a ready internal app PR.
-Assumptions include four test lanes on a pull request (six pool plus two serial
-on a production push) and no reruns.
+Assumptions include eight test lanes on both a pull request and a production
+push (six pool plus two serial) and no reruns.
 Fixtures stay off, and one verifier journey runs.
 Repository jobs fall from 39 to 31.
 Including CodeQL's three analysis jobs, 42 becomes 34.
-CI Tests falls from 18 to 12 jobs.
+CI Tests lists 23 jobs and starts 13 of them: the eight test lanes (HTPR-9848),
+prepare, checks, the two summaries, and the production build (HTPR-9845).
 App Smoke falls from four to two jobs.
 Skipped jobs and synthetic check contexts are excluded.
 Path-specific gates can add jobs on both sides.
@@ -2054,3 +2058,49 @@ lanes plus two serial lanes, so a full-suite pull request waits about half as
 long on its slowest lane as it did on three. The lane plan is the same
 `shard-tests.mjs` partition, and `--check`, `--prove` and the shard matrix all
 read the same two numbers.
+
+## The production build runs on every app pull request (HTPR-9845)
+
+Before this check, no pull request built what production ships. HTPR-9450 moved
+`browser-build` and the four page shards off the pull request; the smoke build
+then ran only on a production push and nightly, and it ran `npx next build` with
+no heap cap. The only build with the production command was Vercel's, after merge.
+Every release that outgrew the build machine was therefore first seen on
+`production`: HYCI-230, HYCI-244, HYCI-252 and HTPR-8459 each arrived as a red
+deployment after the merge, not a red check before it.
+
+`production-build` in `.github/workflows/ci-tests.yml` closes that hole. On a
+non-draft pull request whose diff touches app code it runs the exact production
+command, `npm run build`, which carries `NODE_OPTIONS=--max-old-space-size=3840`,
+`NEXT_WEBPACK_PARALLELISM=1` and `next build --webpack` from `package.json`. The
+command is the same one a developer runs locally, so a failing check is
+reproducible on a laptop with `npm run build`.
+
+The V8 cap alone does not describe the production failure: the HYCI-230,
+HYCI-244, HYCI-252 and HTPR-8459 builds were OOM-killed by the 8 GB container
+while V8 stayed inside its cap. The job therefore runs the command in a container
+bounded like the build machine, `--memory 8g --memory-swap 8g --cpus 4`, so the
+process tree meets the same ceiling Vercel applies. A container kill and a V8
+`Reached heap limit` both fail the job, which is what production saw.
+
+The job is path-filtered by the existing `.github/scripts/ci-change-scope.cjs`
+answer: a docs-only, skill-only or test-only PR runs the job's scope step and
+skips the build, like `browser-build` does. `ci-tests` needs it, so a red or
+missing build on a pull request is a red required check. On a production push the
+job is skipped, because Vercel builds that commit itself.
+
+The cost is one job on an app-code PR and up to forty minutes of its wall clock,
+the production build timeout Vercel enforces. It does not run beside another app
+compile on the pull request lane: `browser-build` no longer runs there.
+
+The check catches each past production-only build failure by construction,
+because it builds the same tree with the same command under the same limits:
+
+- HYCI-230 (`bbfd33eeea`, HTPR-7788 plus the 3584 MB cap)
+- HYCI-244 (`32e64396f1`, the New Task Auto picker)
+- HYCI-252 (`385a43bd02`, the section-columns work)
+- HTPR-8459 (`e5265efa65`, the webpack cache flush that peaked at 7 GB)
+
+`tests/build-memory-config.test.cjs` fails if the job stops running on pull
+requests, stops using `npm run build`, raises the heap cap, loses the 8 GB
+container bound, or leaves `ci-tests` without it.
