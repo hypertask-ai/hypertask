@@ -40,6 +40,7 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8951-board-github-repos",
+  "htpr-7854-ai-thinking-opt-in",
   "htpr-7758-progressive-chat-create",
   "htpr-8262-agent-lane-collapse",
   "htpr-8101-vercel-budget-alerts",
@@ -116,6 +117,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-8951-board-github-repos": true,
+  "htpr-7854-ai-thinking-opt-in": true,
   "htpr-7758-progressive-chat-create": true,
   "htpr-8262-agent-lane-collapse": true,
   "htpr-8101-vercel-budget-alerts": true,

@@ -47,7 +47,7 @@
 - `deepseek-flash-fast` With `htpr-7730-deepseek-flash-fast` on, the picker lists DeepSeek V4.1 Flash Fast. Off hides it and saved or requested choices use the plan default.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` With `htpr-7780-docs-routing` on, product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state.
-- `ai-thinking-opt-in` With `htpr-7854-ai-thinking-opt-in` on, each AI feature sends the reasoning effort from one map. Off keeps the adaptive medium default.
+- `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
 - `chat-prompt-lean` With `htpr-7861-chat-prompt-lean` on, the chat system prompt drops repeated instructions and names the tools this turn can call.
 - `auto-model` With `htpr-7915-auto-model` on, Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
@@ -230,7 +230,7 @@ With `htpr-7780-docs-routing` on, ask a product, plan, price, limit, shortcut or
 
 ### Reasoning effort map
 
-With `htpr-7854-ai-thinking-opt-in` on, there is no new switch. Each AI feature sends the reasoning effort stored in one map. Titles, summaries, labels, heartbeats and questions use the lower effort in that map. Chat, task writer and mentions stay on low effort. Off keeps today's adaptive medium default. Reasoning tokens are billed as model output. This is separate from the Thinking switch.
+There is no switch. Each signed-in AI feature sends the reasoning effort stored in one map. Titles, summaries, labels, heartbeats and questions use the lower effort in that map. Chat, task writer and mentions stay on low effort. Calls with no user keep the adaptive medium default. Reasoning tokens are billed as model output. This is separate from the Thinking switch.
 
 ### Shorter chat instructions
 
