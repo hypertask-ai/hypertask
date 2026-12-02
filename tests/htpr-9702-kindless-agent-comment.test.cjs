@@ -47,6 +47,40 @@ test('a dry run points an agent comment with no kind at the agent log', async ()
   assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
 })
 
+for (const [label, options, body] of [
+  ['a mention by name', {}, { text: '<p>@Ann Lee status for the team</p>', mentions: ['Ann Lee'] }],
+  ['a mention by id', {}, { text: '<p>@Ann Lee status for the team</p>', mentions: [{ user_id: 5, display_name: 'Ann Lee' }] }],
+  ['a mention in the text', { textMentions: ['5'] }, { text: '<p><span data-type="mention" data-id="5">Ann Lee</span> status for the team</p>' }],
+]) {
+  test(`an agent comment with no kind and ${label} is saved to the agent log`, async () => {
+    const { post, calls } = setup(options)
+    const response = await post(body)
+    assert.equal(response.status, 201)
+    assert.equal(response.body.routedTo, 'log')
+    assert.equal(response.body.visibleToPeople, false)
+    assert.equal(response.body.notice, AGENT_LOG_NOTE)
+    assert.match(response.body.activity.text, /Ann Lee status for the team/)
+    assert.equal(calls.activities.length, 1)
+    assert.equal(calls.comments.length + calls.broadcasts.length, 0)
+  })
+
+  test(`a dry run points an agent comment with no kind and ${label} at the agent log`, async () => {
+    const { post, calls } = setup(options)
+    const response = await post({ ...body, dry_run: true })
+    assert.equal(response.status, 200)
+    assert.equal(response.body.would.routedTo, 'log')
+    assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
+  })
+}
+
+test('an agent comment with no kind and an unknown mention is refused before any write', async () => {
+  const { post, calls } = setup()
+  const response = await post({ text: '<p>@Nobody status</p>', mentions: ['Nobody'] })
+  assert.equal(response.status, 400)
+  assert.equal(response.body.field, 'mentions')
+  assert.equal(calls.comments.length + calls.activities.length + calls.runs.length, 0)
+})
+
 for (const kind of ['question', 'qa', 'done']) {
   test(`an agent comment with kind ${kind} stays a people comment`, async () => {
     const { post, calls } = setup()
@@ -99,6 +133,17 @@ test('the pages comment route sends an agent note with no kind to the agent log'
   assert.equal(response.body.visibleToPeople, false)
   assert.equal(response.body.notice, AGENT_LOG_NOTE)
   assert.equal(response.body.activity.text, 'Status for the team')
+  assert.equal(logCalls.activities.length, 1)
+  assert.equal(writes.length, 0)
+})
+
+test('the pages comment route sends a kind-less agent note that mentions a person to the agent log', async () => {
+  const logCalls = { runs: [], activities: [] }
+  const { writes, post } = pagesRoute(logCalls)
+  const response = await post({ text: '<p><span data-type="mention" data-id="5">Ann Lee</span> status for the team</p>' })
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.body.routedTo, 'log')
+  assert.equal(response.body.activity.text, 'Ann Lee status for the team')
   assert.equal(logCalls.activities.length, 1)
   assert.equal(writes.length, 0)
 })
@@ -268,6 +313,17 @@ test('the AI comment tool saves an agent note with no kind to the agent log', as
   assert.equal(result.visibleToPeople, false)
   assert.equal(result.notice, AGENT_LOG_NOTE)
   assert.equal(result.activity.text, 'Status for the team')
+  assert.equal(tool.logCalls.activities.length, 1)
+  assert.equal(tool.writes.length, 0)
+})
+
+test('the AI comment tool saves a kind-less agent note that mentions a person to the agent log', async () => {
+  const tool = aiTool({ actingAgentId: 'agent-1' })
+  const result = await tool.run({ task_id: 99, text: '@Ann Lee status for the team', mentions: [{ user_id: 5, display_name: 'Ann Lee' }] })
+  assert.equal(result.success, true)
+  assert.equal(result.routedTo, 'log')
+  assert.equal(result.visibleToPeople, false)
+  assert.equal(result.activity.text, '@Ann Lee status for the team')
   assert.equal(tool.logCalls.activities.length, 1)
   assert.equal(tool.writes.length, 0)
 })
