@@ -127,7 +127,6 @@ async function withReminder(options, check) {
     "@/utils/generateTime": { default: value => value },
     "./taskSummaryAction": { taskSummaryActionFor: () => null },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup": { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: "htpr-8263-full-screen-chat-cleanup" },
     "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
   };

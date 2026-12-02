@@ -19,7 +19,6 @@ const loadTiptapHook = ({ pathname, flagOn, oneComposer = false }) => {
     '@/hooks/useFlag': { useFlag: (key) => (key === 'e' ? oneComposer : flagOn) },
     '@/lib/flags/keys': { HTPR_6906_AUTOCAP_UNDO_FLAG: 'a' },
     '@/lib/flags/definitions/htpr-5908-retype-lowercase': { HTPR_5908_RETYPE_LOWERCASE_FLAG: 'c' },
-    '@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup': { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: 'd' },
     '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: 'e' },
     '@/lib/contexts/mobileContext': { MobileViewContext: {} },
     '@/components/RTE/Components/AI_Chat/MentionData': { createMentionData: () => ({}) },
@@ -57,16 +56,12 @@ test('full-screen placeholder reads Listening... while dictating and redraws on 
   assert.equal(live.captured.dispatches, 1);
 });
 
-test('docked chat and flag-off keep their placeholder while dictating', () => {
+test('docked chat keeps its placeholder while dictating', () => {
   const docked = loadTiptapHook({ pathname: '/tasks', flagOn: true });
   docked.useTiptapForAI({ contextCallback: () => {}, listening: true });
   assert.equal(docked.captured.placeholder(), 'Focus with CTRL + Q, @ for context');
   docked.captured.effects.forEach((effect) => effect());
   assert.equal(docked.captured.dispatches, 0);
-
-  const off = loadTiptapHook({ pathname: '/chat/1', flagOn: false });
-  off.useTiptapForAI({ contextCallback: () => {}, listening: true });
-  assert.equal(off.captured.placeholder(), 'Focus with CTRL + Q, @ for context');
 });
 
 test('the labelled Send button renders with a 4px corner and no 6px class', () => {

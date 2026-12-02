@@ -1,5 +1,4 @@
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
 import { HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG } from "@/lib/flags/definitions/htpr-7772-fullscreen-chat-handoff";
@@ -136,7 +135,6 @@ export const MessageItem: FC<IMessageItemProps> = ({
   editMessage,
 }) => {
   const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
-  const cleanupEnabled = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const tabularTime = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const isMbl = useContext(MobileViewContext);
@@ -171,8 +169,8 @@ export const MessageItem: FC<IMessageItemProps> = ({
         )}
         <div
           className={phoneChatFullscreen && isMbl && message.role === "human"
-            ? `flex flex-col min-w-0 w-fit max-w-xs py-2 px-3 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} gap-2 bg-ai-tiptap text-white-black`
-            : `flex flex-col min-w-0 max-w-full py-1 px-2 ${cleanupEnabled ? "rounded-[4px]" : "rounded"} gap-2 w-full ${
+            ? `flex flex-col min-w-0 w-fit max-w-xs py-2 px-3 rounded-[4px] gap-2 bg-ai-tiptap text-white-black`
+            : `flex flex-col min-w-0 max-w-full py-1 px-2 rounded-[4px] gap-2 w-full ${
             message.role === "human"
               ? "bg-ai-tiptap text-white-black"
               : " text-white-black w-full "

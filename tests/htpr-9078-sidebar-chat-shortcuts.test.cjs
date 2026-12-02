@@ -118,7 +118,6 @@ function editorPropsForChat() {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": { HTPR_6906_AUTOCAP_UNDO_FLAG: "htpr-6906-autocap-undo" },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "htpr-5908-retype-lowercase" },
-    "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup": { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: "htpr-8263-full-screen-chat-cleanup" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/RTE/Components/AI_Chat/MentionData": { createMentionData: () => ({}) },

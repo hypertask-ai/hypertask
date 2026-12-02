@@ -23,7 +23,6 @@ function welcomeDocument({ flagOn, ticket = false }) {
     "./GuestBoardSpotlight": { GuestBoardSpotlight: () => null },
     "@/utils/generateTime": { default: () => "now" },
     "./taskSummaryAction": { taskSummaryActionFor: () => null },
-    "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup": { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: "htpr-8263-full-screen-chat-cleanup" },
     "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: chipKey },
   });
   return new JSDOM(renderToStaticMarkup(React.createElement(WelcomeScreen))).window.document;
@@ -64,7 +63,7 @@ test("still allowed: flag off keeps the centered full-width 12px questions", () 
   const panel = document.body.firstElementChild;
   for (const name of ["items-center", "justify-center"]) assert.ok(classes(panel).includes(name), name);
   for (const chip of document.querySelectorAll("button")) {
-    assert.equal(chip.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded text-white-black p-2 text-meta text-left w-full");
+    assert.equal(chip.className, "bg-kanban-active-cardbg hover:bg-hover-active rounded-[4px] text-white-black p-2 text-meta text-left w-full");
   }
 });
 

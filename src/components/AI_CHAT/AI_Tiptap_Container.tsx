@@ -58,7 +58,6 @@ import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/keys";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
@@ -112,7 +111,6 @@ export function AI_Tiptap_Container({
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const ticketScopeFlag = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const agentContextFlag = useFlag(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG);
-  const cleanupFlag = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const thinkingControlsFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
@@ -122,10 +120,8 @@ export function AI_Tiptap_Container({
   let thinkingControlsEnabled = false;
   if (thinkingControlsFlag) thinkingControlsEnabled = true;
   const pathname = usePathname();
-  const fullScreenCleanup = cleanupFlag && (pathname?.startsWith("/chat") ?? false);
+  const fullScreenCleanup = pathname?.startsWith("/chat") ?? false;
   const chatCleanupEnabled = !pathname?.startsWith("/chat");
-  let hideMicrophonePicker = fullScreenCleanup;
-  if (chatCleanupEnabled) hideMicrophonePicker = true;
   const isMbl = useContext(MobileViewContext);
   const oneComposer = oneComposerFlag && !isMbl && !controlledComposer;
   const [controlledEditor, setControlledEditor] = useState<Editor | null>(null);
@@ -279,9 +275,8 @@ export function AI_Tiptap_Container({
       : "order-4 ml-auto";
   }
 
-  let composerClassName = "!rounded-lg p-2";
+  let composerClassName = "!rounded-[4px] p-2";
   if (isMbl) composerClassName = `${chatCleanupEnabled ? "!rounded-[4px]" : "!rounded-[5px]"} px-3 pb-2 pt-3`;
-  else if (oneComposer || fullScreenCleanup || chatCleanupEnabled) composerClassName = "!rounded-[4px] p-2";
 
   const modelPicker = controlledComposer ? null : (
     <AIModelDropDownButton
@@ -390,7 +385,7 @@ export function AI_Tiptap_Container({
               : "ai-chat-tiptap-editor"
           }
           title={
-            (fullScreenCleanup || chatCleanupEnabled) && sharedShortcuts
+            sharedShortcuts
               ? `Focus · ${chatShortcutHint("focus")}`
               : undefined
           }
@@ -533,7 +528,7 @@ export function AI_Tiptap_Container({
                 editor={editor}
                 id={audioButtonId}
                 active={active}
-                hideDevicePicker={hideMicrophonePicker}
+                hideDevicePicker
                 compactRecordingPill={fullScreenCleanup}
                 toggleRecording={toggleRecording!}
                 globalRecording={isRecording}
@@ -560,7 +555,7 @@ export function AI_Tiptap_Container({
                 queueMode={controlledComposer.queueMode}
                 mobile={Boolean(isMbl)}
                 textOnMobile={chatCleanupEnabled}
-                label={fullScreenCleanup || chatCleanupEnabled ? "Send" : undefined}
+                label="Send"
                 textButton={chatCleanupEnabled && !isMbl}
                 onClick={controlledComposer.onSend}
               />
@@ -571,7 +566,7 @@ export function AI_Tiptap_Container({
                 queueMode={isTyping}
                 mobile={Boolean(isMbl)}
                 textOnMobile={chatCleanupEnabled}
-                label={fullScreenCleanup || chatCleanupEnabled ? "Send" : undefined}
+                label="Send"
                 textButton={chatCleanupEnabled && !isMbl}
                 onClick={() => handleSendMessage()}
               />
@@ -725,9 +720,7 @@ function ContextList({
   mobile?: boolean;
 }) {
   const pathname = usePathname();
-  const cleanup =
-    useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG) &&
-    (pathname?.startsWith("/chat") ?? false);
+  const cleanup = pathname?.startsWith("/chat") ?? false;
 
   if (mobile) {
     return (

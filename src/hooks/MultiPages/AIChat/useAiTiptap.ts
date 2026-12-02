@@ -18,7 +18,6 @@ import { writingAssistanceEditorProps, LocalWritingAssistance } from "@/componen
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import { SafeSplitBlock } from "@/components/RTE/Extensions/SafeSplitBlock";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { usePathname } from "next/navigation";
 
@@ -60,8 +59,7 @@ const useTiptapForAI = ({
   const isMobileRef = useRef(false);
   isMobileRef.current = useContext(MobileViewContext);
   const pathname = usePathname();
-  const chatCleanup = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
-  const fullScreenChat = chatCleanup && (pathname ?? "").startsWith("/chat");
+  const fullScreenChat = (pathname ?? "").startsWith("/chat");
   const fullScreenChatRef = useRef(false);
   fullScreenChatRef.current = fullScreenChat;
   const listeningRef = useRef(false);

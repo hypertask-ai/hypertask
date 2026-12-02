@@ -4,7 +4,6 @@ import { Check, ChevronDown, Loader2, Mic, X } from "lucide-react";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { HTPR_8138_COMMENT_DICTATION_FLAG } from "@/lib/flags/definitions/htpr-8138-comment-dictation";
 import { useFlag } from "@/hooks/useFlag";
 import type { Editor } from "@tiptap/react";
@@ -133,7 +132,6 @@ export const AudioButton = ({
   const isMobileNewTask =
     isMobileView && id === "create-task-modal-audio-button";
   const isAiChat = id === "ai-chat-audio-button" || id.startsWith("ai-chat-audio-button-");
-  const chatCleanup = useFlag(HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG);
   const routedCapture = useFlag(HTPR_8138_COMMENT_DICTATION_FLAG);
   const routedCaptureRef = useRef(routedCapture);
   routedCaptureRef.current = routedCapture;
@@ -794,7 +792,7 @@ export const AudioButton = ({
                 {!isProcessing && idleLabel && (
                   <span className="text-dense">{idleLabel}</span>
                 )}
-                {hover && !isProcessing && isAiChat && (chatCleanup || compactListeningPill) && (
+                {hover && !isProcessing && isAiChat && (
                   <Tooltip
                     left={0}
                     bottom={tooltipsOpenUpward ? 45 : -45}
@@ -953,7 +951,7 @@ export const AudioButton = ({
               aria-hidden="true"
             />
           </div>
-          {isAiChat && chatCleanup && (
+          {isAiChat && (
             <span
               data-ai-chat-recording-elapsed
               className="shrink-0 text-dense tabular-nums text-icon-dark-gray"
