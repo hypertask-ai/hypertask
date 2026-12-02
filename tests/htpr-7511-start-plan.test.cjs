@@ -339,7 +339,7 @@ for (const selection of ["none", "different team"]) {
         assert.equal(state.boardsQuery.user.id, 6);
         assert.equal(container.querySelector("button"), null);
         state.data = await getQuery().queryFn();
-        assert.deepEqual(state.data, { canStartPlan: true, trialDays: pastTrial ? 0 : 7 });
+        assert.deepEqual(state.data, { canStartPlan: true, trialDays: pastTrial ? 0 : 14 });
         await renderCard(); await click();
         const expected = { intent: "signup-straight-to-board", teamId: "team-owned", boardUrl: "https://app.hypertask.ai/project?id=7" };
         assert.deepEqual(requests, [
@@ -351,7 +351,7 @@ for (const selection of ["none", "different team"]) {
         const payload = backend.calls[0].payload;
         assert.equal(payload.customer, "cus_owned");
         assert.deepEqual(payload.line_items, [{ price: "price_pro_month", quantity: 3 }]);
-        assert.equal(payload.subscription_data?.trial_period_days, pastTrial ? undefined : 7);
+        assert.equal(payload.subscription_data?.trial_period_days, pastTrial ? undefined : 14);
         assert.equal(payload.metadata.checkoutMode, pastTrial ? "Normal" : "Trial");
         assert.equal(payload.success_url, expected.boardUrl);
         assert.equal(payload.cancel_url, expected.boardUrl);
@@ -420,22 +420,20 @@ for (const selection of ["none", "different team"]) {
       assert.equal(backend.calls.length, 1);
       assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
       await renderModal();
-      assert.match(container.textContent, /\$20 per user\/month after 7 days/);
+      assert.match(container.textContent, /\$20 per user\/month after 14 days/);
       assert.doesNotMatch(container.textContent, /14 day FREE trial|Get Started/);
     }, backend);
   });
 }
 
-for (const trialDays of [7, 14]) {
-  test(`Start plan shows the real ${trialDays}-day preview and sends matching terms to Stripe`, async () => {
-    const backend = harness(); backend.fourteenDayTrial = trialDays === 14;
-    await withButton(async ({ state, render, container, getQuery, click, pushes }) => {
-      await render(); state.data = await getQuery().queryFn(); await render();
-      assert.equal(state.data.trialDays, trialDays);
-      assert.ok(container.textContent.includes(`$20 per user/month after ${trialDays} days`));
-      await click();
-      assert.equal(backend.calls[0].payload.subscription_data.trial_period_days, trialDays);
-      assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
-    }, backend);
-  });
-}
+test("Start plan shows the real 14-day preview and sends matching terms to Stripe", async () => {
+  const backend = harness();
+  await withButton(async ({ state, render, container, getQuery, click, pushes }) => {
+    await render(); state.data = await getQuery().queryFn(); await render();
+    assert.equal(state.data.trialDays, 14);
+    assert.ok(container.textContent.includes("$20 per user/month after 14 days"));
+    await click();
+    assert.equal(backend.calls[0].payload.subscription_data.trial_period_days, 14);
+    assert.deepEqual(pushes, ["https://checkout.stripe.test/cs_1"]);
+  }, backend);
+});

@@ -1036,7 +1036,6 @@
   "tests/htpr-7923-unlimited-free-tickets.test.cjs": 98,
   "tests/htpr-7927-plan-positioning.test.cjs": 125,
   "tests/htpr-7934-nearest-field-hint.test.cjs": 149,
-  "tests/htpr-7938-fourteen-day-trial.test.cjs": 688,
   "tests/htpr-7939-grok-gemini4-flag.test.cjs": 4,
   "tests/htpr-7941-quiet-fixable-reports.test.cjs": 1,
   "tests/htpr-7941-retry-quiet.test.cjs": 312,

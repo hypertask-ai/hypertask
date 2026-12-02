@@ -135,6 +135,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8964-remove-person-hover",
   "htpr-7852-internal-team-saved-plan",
   "htpr-7924-free-storage-2gb",
+  "htpr-7938-fourteen-day-trial",
   "htpr-8100-no-paid-fallback",
   "htpr-7289-resume-signup-provisioning",
 ]);
@@ -219,6 +220,7 @@ const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-8964-remove-person-hover": true,
   "htpr-7852-internal-team-saved-plan": true,
   "htpr-7924-free-storage-2gb": true,
+  "htpr-7938-fourteen-day-trial": true,
   "htpr-8100-no-paid-fallback": true,
   "htpr-7289-resume-signup-provisioning": true,
 } as const;

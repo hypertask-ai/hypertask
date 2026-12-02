@@ -107,15 +107,9 @@ function harness() {
     "@/lib/internalCompTeams": jiti(path.join(root, "src/lib/internalCompTeams.ts")),
     "@/lib/flags/definitions/htpr-7980-stripe-portal-billing": load("src/lib/flags/definitions/htpr-7980-stripe-portal-billing.ts"),
     "@/lib/flags": { isFeatureEnabled: async (key, id) => {
-      if (key === "htpr-7938-fourteen-day-trial") {
-        h.trialFlagReads ??= []; h.trialFlagReads.push(id);
-        if (h.trialFlagFailure) throw new Error("trial flag lookup unavailable");
-        return Boolean(h.fourteenDayTrial);
-      }
       if (key === "htpr-7980-stripe-portal-billing") return h.portalBilling !== false;
       throw new Error(`unexpected flag ${key}`);
     } },
-    "@/lib/flags/definitions/htpr-7938-fourteen-day-trial": { HTPR_7938_FOURTEEN_DAY_TRIAL_FLAG: "htpr-7938-fourteen-day-trial" },
     "@/lib/resolveSeatQuantity": { resolveSeatQuantity: async () => h.seats },
     "@/lib/stripe": stripeModule,
     "@/lib/subscriptionPlans": plans,

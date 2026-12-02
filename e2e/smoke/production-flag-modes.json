@@ -284,7 +284,6 @@
     "htpr-7924-free-file-25mb": "EVERYONE",
     "htpr-7933-plain-language-ticket-template": "EVERYONE",
     "htpr-7934-nearest-field-hint": "EVERYONE",
-    "htpr-7938-fourteen-day-trial": "EVERYONE",
     "htpr-7939-grok-gemini4-models": "OWNER_AND_QA",
     "htpr-7941-quiet-fixable-reports": "EVERYONE",
     "htpr-7962-calendar-control-state": "OWNER_AND_QA",
