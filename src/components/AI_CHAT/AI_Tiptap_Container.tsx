@@ -454,7 +454,7 @@ export function AI_Tiptap_Container({
               <div className="h-[21px]" />
             )}
           </div>
-          {phoneComposerMic && chatRecorder}
+          {phoneFieldMic && isMbl && !controlledComposer && chatRecorder}
         </div>
         {oneComposer ? (
           <AiChatOneComposerRow
