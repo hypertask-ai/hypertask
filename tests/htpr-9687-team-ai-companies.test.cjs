@@ -126,7 +126,7 @@ test("a company the team switched off is refused on direct, gateway and title-st
   for (const resolve of routes) {
     const model = resolve();
     h.modelProvider.configureAiModelUsage(model, { teamId: NO_OPENAI_TEAM });
-    await assert.rejects(model.doGenerate(params), { name: "AiProviderNotAllowedError", message: /OpenAI/ });
+    await assert.rejects(model.doGenerate(params), { name: "AiProviderNotAllowedError", message: /openai/ });
   }
   assert.deepEqual(h.calls, []);
 
@@ -156,9 +156,11 @@ test("calls without a team, such as the public demo, are not gated by team setti
   assert.deepEqual(h.lookups, []);
 });
 
-test("model ids map to the company that serves them", () => {
-  const { aiProviderForModelId } = loadModule("src/lib/aiProviders.ts");
+test("model ids map to the company that serves them and China-hosted matches the catalog", () => {
+  const { aiProviderForModelId, CHINA_HOSTED_AI_PROVIDERS } = loadModule("src/app/api/ai/_lib/teamProviderGuard.ts");
   const cases = [["deepseek-ai/DeepSeek-V4.1-Flash-1017", "deepseek"], ["moonshotai/kimi-k2.5", "moonshot"], ["zai-org/GLM-5.3-Flash", "zhipu"],
     ["alibaba/qwen3.8-max", "alibaba"], ["claude-haiku-5-5", "anthropic"], ["gpt-6-luna", "openai"], ["typesafe/jev-1.14", undefined]];
   for (const [modelId, provider] of cases) assert.equal(aiProviderForModelId(modelId), provider, modelId);
+  const { AI_PROVIDERS } = loadModule("src/lib/aiProviders.ts");
+  assert.deepEqual([...CHINA_HOSTED_AI_PROVIDERS].sort(), AI_PROVIDERS.filter((provider) => provider.chinaHosted).map((provider) => provider.key).sort());
 });
