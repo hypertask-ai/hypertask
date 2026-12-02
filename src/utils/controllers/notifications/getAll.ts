@@ -1,6 +1,5 @@
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
-import { HTPR_9865_QUIET_AGENT_MOVES_FLAG } from "@/lib/flags/definitions/htpr-9865-quiet-agent-moves";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import { HTPR_8090_ASSIGNEE_INBOX_FLAG } from "@/lib/flags/definitions/htpr-8090-assignee-inbox";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
@@ -748,10 +747,7 @@ const notificationGetAll = async (
       };
     });
     const quietRows = await markQuietAgentMentions(prisma, parsedUserId, displayedNotifications);
-    let inboxRows = [...quietRows, ...blockedByYouRows].map((notice) => needsYouEnabled ? { ...notice, needsYouEnabled: true } : notice);
-    if (!agentId && await isFeatureEnabled(HTPR_9865_QUIET_AGENT_MOVES_FLAG, parsedUserId)) {
-      inboxRows = inboxRows.map((notice) => ({ ...notice, quietAgentChores: true }));
-    }
+    const inboxRows = [...quietRows, ...blockedByYouRows].map((notice) => needsYouEnabled ? { ...notice, needsYouEnabled: true } : notice);
 
     const structuredData = getInboxTabs(
       inboxRows as any,

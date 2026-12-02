@@ -5,6 +5,6 @@ export default {
   kind: "improvement",
   defaultMode: "EVERYONE",
   shippedOn: "2026-12-02",
-  description: "Automated agent chores, such as agent column moves, show only in the Inbox Agents tab, not in board tabs or All.",
-  releaseRisk: { risk: "small", reason: "Changes only which Inbox tabs list agent chores. Every chore stays in the Agents tab; no notice is archived, read or deleted." },
+  description: "Column moves no longer create a TaskMoved inbox notice, push or email for anyone, whether a person, an agent or Hyper AI moved the task. Move to Inbox, mentions, replies and blockers still notify.",
+  releaseRisk: { risk: "small", reason: "Only stops new TaskMoved notices, pushes and emails. Existing notices, Move to Inbox, mentions, replies and blockers are unchanged; Off restores TaskMoved notices." },
 } as const satisfies FeatureFlagDefinition;
