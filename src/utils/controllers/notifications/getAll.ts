@@ -242,7 +242,6 @@ const notificationGetAll = async (
       waitingTasks,
       userSetting,
       needsYouEnabled,
-      quietAgentChores,
     ] = await Promise.all([
       getInboxNotifications(parsedUserId, prisma, options, agentId, teamScope),
       getRecentInboxActorActivity(parsedUserId, agentId, teamScope),
@@ -305,7 +304,6 @@ const notificationGetAll = async (
         select: { notificationMatrix: true },
       }),
       !agentId && isFeatureEnabled(HTPR_9055_NEEDS_YOU_FLAG, parsedUserId),
-      !agentId && isFeatureEnabled(HTPR_9865_QUIET_AGENT_MOVES_FLAG, parsedUserId),
     ]);
     const waitingTaskCommentCounts = await userCommentCountsByTaskId(waitingTasks.map((task) => task.id));
     const blockedTasks = waitingTasks.map((task) => ({
@@ -750,13 +748,10 @@ const notificationGetAll = async (
       };
     });
     const quietRows = await markQuietAgentMentions(prisma, parsedUserId, displayedNotifications);
-    const inboxRows = [...quietRows, ...blockedByYouRows].map((notice) => needsYouEnabled || quietAgentChores
-      ? {
-          ...notice,
-          ...(needsYouEnabled ? { needsYouEnabled: true } : {}),
-          ...(quietAgentChores ? { quietAgentChores: true } : {}),
-        }
-      : notice);
+    let inboxRows = [...quietRows, ...blockedByYouRows].map((notice) => needsYouEnabled ? { ...notice, needsYouEnabled: true } : notice);
+    if (!agentId && await isFeatureEnabled(HTPR_9865_QUIET_AGENT_MOVES_FLAG, parsedUserId)) {
+      inboxRows = inboxRows.map((notice) => ({ ...notice, quietAgentChores: true }));
+    }
 
     const structuredData = getInboxTabs(
       inboxRows as any,
