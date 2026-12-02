@@ -477,7 +477,8 @@ function analyze(file) {
   } catch {
     return result;
   }
-  if (!/\.(?:[cm]?[jt]sx?)$/.test(file)) return result;
+  const fixture = /^tests\/.*\.json$/.test(file);
+  if (!fixture && !/\.(?:[cm]?[jt]sx?)$/.test(file)) return result;
   result.text = text;
   const dir = path.posix.dirname(file);
   // path.join(root, "src") is mostly the "@/" alias shim. A bare top-level
@@ -518,6 +519,7 @@ function analyze(file) {
     } else if (lit.startsWith("@/")) add(`src/${lit.slice(2)}`, prefix, specifier);
     else if (!lit.startsWith("@") && !lit.startsWith("/")) add(clean(lit), prefix, specifier);
   }
+  if (fixture) return result;
   for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
   const masked = maskNonCode(text);
   if (DYNAMIC_RE.test(text) || /\b(?:createJiti|createRequire)\s*\(/.test(masked)) {
