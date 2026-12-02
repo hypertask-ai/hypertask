@@ -20,8 +20,7 @@
 - `inbox-selected-count` With `htpr-7111-inbox-selected-count` on, the inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected. Flag off hides the label.
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
 - `agent-clear-blocker` With `htpr-8205-agent-clear-blocker` on, an agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list. Flag off does not require the reason, and that clear does not drop the Decisions row.
-- `inbox-name-column` With `htpr-8264-inbox-name-column` and `htpr-8264-inbox-row-fill` both on, a desktop inbox row gives the sender a fixed 180px column. The ticket number gets a fixed 72px slot. The name-column flag alone does not apply those widths.
-- `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row packs the sender, ticket number and title on the left. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
+- `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
 - `agent-waiting-person` With `htpr-8917-agent-waiting-person` on, a ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name. Flag off returns 404 for the agent write and hides the agent in that field.
 - `sticky-inbox-splits` With `htpr-9029-sticky-splits` on, desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs. Flag off lets the tabs scroll away with the rows.
 - `inbox-zero-image` With `htpr-9071-inbox-zero-image` on, open `/inbox` on an account with no notifications. The inbox-zero image covers the screen with the words `INBOX ZERO`, and no `All` tab, split-tab row, footer tab row or phone dock sits on top of it. Tabs and the sticky bar stay when any split has a row, or when an unsaved comment draft remains. Flag off puts the bar back on the empty inbox. The gate is in `src/app/inbox/Inbox.tsx`.
@@ -112,11 +111,10 @@ Omit the reason and confirm the write is refused. Flag off does not add that not
 
 ### Row layout
 
-On a desktop inbox, turn `htpr-8264-inbox-row-fill` on and `htpr-8264-inbox-name-column` off.
-Confirm the sender shrinks to at most 180px and the preview fills the space before the chips.
+On a desktop inbox, turn `htpr-8264-inbox-row-fill` on.
+Confirm the sender column is 180px, the ticket number slot is 72px and the preview fills the space before the chips.
 The preview parts are separated by a middle dot.
-Turn the name-column flag on as well. Confirm the sender column is 180px and the ticket number slot is 72px.
-Turn both off and confirm the older packed row returns.
+Turn it off and confirm the older row returns.
 
 ### Sticky splits and overflow
 
