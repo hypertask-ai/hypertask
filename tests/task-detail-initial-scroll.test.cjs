@@ -134,7 +134,7 @@ test("task detail wires the guard to task lifecycle and every delayed mobile scr
   );
   const mountPositioning = sourceBetween(
     source,
-    "useEffect(() => {\n    const",
+    "useEffect(() => {\n    const generation = initialScrollGenerationRef.current;\n    const runInitialPositioning",
     "useEffect(stableLayout"
   );
   const unreadPositioning = sourceBetween(
