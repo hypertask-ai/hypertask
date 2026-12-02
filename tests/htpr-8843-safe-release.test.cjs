@@ -20,7 +20,6 @@ const RELEASED = [
 const HELD = {
   "yper4-651-self-follow-quiet": "customer-email",
   "htpr-8143-quiet-agent-updates": "customer-email",
-  "htpr-7730-deepseek-flash-fast": "money",
   "htpr-7509-write-agents-create-boards": "access",
   "htpr-7582-agent-access-request": "access",
   "htpr-7622-ai-settings": "access",
@@ -54,7 +53,6 @@ test("reversible flags ship to everyone and the release migration names each one
   }
   assert.equal(migration.includes("flag.mode = 'OWNER_AND_QA'"), true);
   assert.equal(migration.includes("live-qa-failed:%"), true);
-  assert.equal(migration.includes("'htpr-7730-deepseek-flash-fast'"), false);
   assert.equal(migration.includes("'htpr-7146-agent-scope-enforce'"), false);
 
   for (const [key, risk] of Object.entries(HELD)) {
@@ -67,8 +65,6 @@ test("reversible flags ship to everyone and the release migration names each one
 
   const theme = byKey.get("htpr-7328-rounded-theme");
   assert.equal(theme.releaseRisk.reason.toLowerCase().includes("theme"), true);
-  const price = byKey.get("htpr-7730-deepseek-flash-fast");
-  assert.equal(price.releaseRisk.reason.includes("8 times"), true);
   const enforce = byKey.get("htpr-7146-agent-scope-enforce");
   assert.equal(enforce.defaultMode, "OFF");
 

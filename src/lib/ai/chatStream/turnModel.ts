@@ -1,4 +1,4 @@
-import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
@@ -146,9 +146,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
       hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
     }
-    const deepseekFlashFastEnabled = await import("@/lib/flags")
-      .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, dbUser.id))
-      .catch(() => false);
     const grokGemini4Enabled = await import("@/lib/flags")
       .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, dbUser.id))
       .catch(() => false);
@@ -195,7 +192,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
       effectivePersonalModelOptionId,
       requestDefaultModelOption,
       haiku55Enabled,
-      deepseekFlashFastEnabled,
     );
     if (usesTeamOpenAiDefault) {
       selection = selectionFromModelOption(getAiModelOptionById("gpt-6-luna", true)!);
@@ -300,7 +296,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         false,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
       byokApiKey = await resolveAiFallbackCredential(
         () => getSelectionApiKey(selection), new Error("This team's custom AI key is unavailable."),
@@ -316,7 +311,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
           true,
           requestDefaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
       } else if (!byokApiKey) {
         selection = defaultModelSelection(
@@ -326,7 +320,6 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
           true,
           requestDefaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
         byokApiKey = await resolveAiFallbackCredential(
           () => getSelectionApiKey(selection), new Error("This team's OpenRouter key is unavailable."),

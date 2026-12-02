@@ -190,7 +190,6 @@
     "htpr-7724-blocker-comment": "EVERYONE",
     "htpr-7725-saved-view-assignee": "EVERYONE",
     "htpr-7728-comment-summary-refusal": "EVERYONE",
-    "htpr-7730-deepseek-flash-fast": "EVERYONE",
     "htpr-7732-baseten-byok": "OWNER_AND_QA",
     "htpr-7733-person-assignment-filter": "EVERYONE",
     "htpr-7736-chat-follows-task": "OFF",
