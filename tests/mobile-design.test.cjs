@@ -69,3 +69,27 @@ test('mobile-verify workflow follows CI contract and gates on prod-health-gate',
   const shipped = await waitForProdHealthGate({ eventName: 'push', repo: 'o/r', sha: 's1', token: 't', maxPolls: 6, pollMs: 0, sleep: async () => {}, now: tick, fetchImpl: mkFetch(built, [], [{ environment: 'Production' }]) })
   assert.equal(shipped.notDeployed, undefined, 'a built release that published no verdict is a failure, not a skip'); assert.equal(gateOutcome(shipped).code, 1)
 })
+function searchTipsPage(rowHeight) {
+  const { JSDOM } = require('jsdom'), tips = ['label:Bug', 'is:done', 'has:attachment']
+  const rows = tips.map((example, i) => { const top = 100 + i * (rowHeight + 8); return `<button id="mention-button-${i}" type="button" role="option" style="cursor:pointer" data-rect="16,${top},358,${rowHeight}"><span style="cursor:pointer" data-rect="16,${top + 4},342,${rowHeight - 8}"><strong style="cursor:pointer" data-rect="16,${top + 4},342,19.5">${example}</strong><span style="cursor:pointer" data-rect="16,${top + 24},342,16">Tip</span></span></button>` }).join('')
+  const listBottom = 100 + 2 * (rowHeight + 8) + rowHeight / 2 - 2
+  const dom = new JSDOM(`<body><div class="results" data-rect="0,0,390,844"></div><input id="search-input" type="search" data-rect="16,40,358,44"><div id="search-chip-options" role="listbox" style="overflow-y:auto" data-rect="16,100,358,${listBottom - 100}">${rows}</div><div class="stray" style="cursor:pointer" data-rect="16,700,12,12">x</div></body>`, { pretendToBeVisual: true, runScripts: 'outside-only' }), { window } = dom, { document } = window
+  const rectOf = (el) => { const [x, y, w, h] = (el.getAttribute('data-rect') || '0,0,0,0').split(',').map(Number); return { x, y, width: w, height: h, left: x, top: y, right: x + w, bottom: y + h } }
+  window.Element.prototype.getBoundingClientRect = function () { return rectOf(this) }
+  Object.defineProperty(window, 'innerWidth', { value: 390 }); Object.defineProperty(window, 'innerHeight', { value: 844 }); window.matchMedia = () => ({ matches: true })
+  const inside = (r, x, y) => x >= r.left && x < r.right && y >= r.top && y < r.bottom
+  document.elementFromPoint = (x, y) => [...document.querySelectorAll('[data-rect]')].filter((el) => inside(rectOf(el), x, y) && ![...document.querySelectorAll('[style*="overflow-y"]')].some((clip) => clip.contains(el) && clip !== el && !inside(rectOf(clip), x, y))).at(-1) || document.body
+  return { window, page: { evaluate: (fn, arg) => window.eval(`(${fn.toString()})`)(arg), waitForTimeout: async () => {} } }
+}
+test('search tips rows clipped by the list edge do not flake the tap-target check, and a shrunk row still fails', async () => {
+  const flaky = searchTipsPage(52)
+  assert.equal(flaky.window.getComputedStyle(flaky.window.document.querySelector('strong')).cursor, 'pointer')
+  const steady = await mod.collectMobileMetrics(flaky.page)
+  assert.ok(!steady.elements.some((e) => e.tag === 'strong'), `text inside a clipped tips row is part of that row: ${steady.elements.map((e) => e.stableId).join(', ')}`)
+  assert.ok(steady.elements.some((e) => e.stableId === 'button#mention-button-*' && e.h === 52), 'visible tips rows are still measured')
+  assert.deepEqual(mod.evaluateMobileDesign('search', 'amoled', { ...steady, elements: steady.elements.filter((e) => e.cls !== 'stray') }, baseline).failures, [])
+  assert.ok(steady.elements.some((e) => e.cls === 'stray' && e.w === 12), 'a pointer-cursor element outside any control is still measured')
+  const shrunk = await mod.collectMobileMetrics(searchTipsPage(30).page)
+  const res = mod.evaluateMobileDesign('search', 'amoled', { ...shrunk, elements: shrunk.elements.filter((e) => e.cls !== 'stray') }, baseline)
+  assert.equal(res.failures.length, 1, res.failures.join('\n')); assert.match(res.failures[0], /\[search\/amoled\] rule=tap-target.*button#mention-button-\*/); assert.match(res.failures[0], /358x30/)
+})
