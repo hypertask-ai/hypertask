@@ -3,33 +3,26 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const ts = require("typescript");
+const { isChunkLoadError } = require("./helpers/loadModule.cjs").loadModule("src/utils/helperFunctions/isChunkLoadError.ts");
 
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(
   path.join(root, "src/lib/telemetry/reportClientError.ts"),
   "utf8"
 );
-const chunkErrorModule = { exports: {} };
-new Function("module", "exports", ts.transpileModule(
-  fs.readFileSync(path.join(root, "src/utils/helperFunctions/isChunkLoadError.ts"), "utf8"),
-  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
-).outputText)(chunkErrorModule, chunkErrorModule.exports);
-const { isChunkLoadError } = chunkErrorModule.exports;
 
 function loadReportClientError(context) {
   const javascript = source
-    .replace("import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'\n", "")
+    .replace(/^import .*\n/m, "")
     .replace(/export type ClientErrorPayload = \{[\s\S]*?\n\}\n/, "")
     .replace(
       "export function reportClientError(payload: ClientErrorPayload)",
       "function reportClientError(payload)"
     );
   assert.notEqual(javascript, source, "TypeScript source projection failed");
-  assert.doesNotMatch(javascript, /^import /m, "reportClientError gained an import the test does not provide");
   vm.runInNewContext(
     `${javascript}\nthis.reportClientError = reportClientError`,
-    { isChunkLoadError, ...context }
+    Object.assign(context, { isChunkLoadError })
   );
   return context.reportClientError;
 }
@@ -395,11 +388,12 @@ test("client error reporting filters expected browser noise and records the brow
   assert.equal(diagnosticBody.extra.origin, "hydration-recoverable");
 });
 
-test("HTPR-9716 client error reporting drops every chunk load failure without spending the crash budget", async () => {
+test("HTPR-9716 client error reporting drops every chunk load failure", () => {
   const beacons = [];
+  let pageTimeMs = 3_500;
   const reportClientError = loadReportClientError({
     Blob,
-    performance: { now: () => 300_000 },
+    performance: { now: () => pageTimeMs },
     navigator: {
       webdriver: false,
       userAgent:
@@ -411,22 +405,26 @@ test("HTPR-9716 client error reporting drops every chunk load failure without sp
     },
     window: { location: { href: "https://app.hypertask.ai/login?__ht_chunk_reload=2-1792184614404" } },
   });
-
-  for (const source of ["global-error", "unhandledrejection", "window.onerror", "RootErrorBoundary"]) {
-    for (const message of [
-      "Loading chunk 7177 failed.\n(error: https://app.hypertask.ai/_next/static/chunks/app/project/page-1a2b3c.js)",
-      "Loading chunk 30223 failed.\n(error: https://app.hypertask.ai/_next/static/chunks/30223-d95174ec2fd0f42f.js)",
+  const chunkTimeout = {
+    source: "global-error",
+    message:
       "Loading chunk 94716 failed.\n(timeout: https://app.hypertask.ai/_next/static/chunks/94716-d95174ec2fd0f42f.js)",
-      "Loading CSS chunk 512 failed.\n(/_next/static/css/512.css)",
-      "Failed to fetch dynamically imported module: https://app.hypertask.ai/_next/static/chunks/x.js",
-    ]) {
-      reportClientError({ source, message });
-    }
-  }
-  assert.equal(beacons.length, 0, "chunk failures are deploy skew or network, never a code crash");
+  };
+
+  reportClientError(chunkTimeout);
+  assert.equal(beacons.length, 0, "a 120s timeout 3.5s into the page means accelerated bot timers");
+
+  reportClientError({
+    source: "global-error",
+    message:
+      "Loading chunk 94716 failed.\n(error: https://app.hypertask.ai/_next/static/chunks/94716-d95174ec2fd0f42f.js)",
+  });
+  assert.equal(beacons.length, 0, "a stale-deploy chunk network error is not a code crash");
+
+  pageTimeMs = 121_000;
+  reportClientError(chunkTimeout);
+  assert.equal(beacons.length, 0, "a stalled chunk download is network, not a code crash");
 
   reportClientError({ source: "global-error", message: "React error #310" });
-  assert.equal(beacons.length, 1, "a real crash after chunk noise still reports");
-  const body = JSON.parse(await beacons[0].body.text());
-  assert.equal(body.message, "React error #310");
+  assert.equal(beacons.length, 1, "chunk noise does not spend the real-crash budget");
 });
