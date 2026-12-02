@@ -50,7 +50,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Desktop human CLI login | [desktop-login.md](desktop-login.md) | `feature-map-drive.mjs desktop-login`; consent screen and the signed-out redirects |
 | Drafts | [drafts.md](drafts.md) | `feature-map-drive.mjs drafts` read-only |
 | Drag and drop | [drag-and-drop.md](drag-and-drop.md) | `data-rfd-*` mouse steps, reload proof, restore column, delete fixture |
-| Feature-flag and UX sign-off gates | [feature-flag-and-ux-gates.md](feature-flag-and-ux-gates.md) | PR vs schedule job selection, `evaluated N, skipped M`, UX dispatch log, cancelled-run census |
+| Feature-flag gate | [feature-flag-and-ux-gates.md](feature-flag-and-ux-gates.md) | PR vs schedule job selection, `evaluated N, skipped M`, cancelled-run census |
 | Feature flag switch API | [feature-flags-api.md](feature-flags-api.md) | `feature-map-drive.mjs feature-flags-api`; `/api/flags` read and `/admin/flags` 404 for QA |
 | Figma connect | [figma-connect.md](figma-connect.md) | `feature-map-drive.mjs figma-connect`; connection read and the Accounts row |
 | In-app feedback | [in-app-feedback.md](in-app-feedback.md) | POST /api/feedback on board 15; brain-medium only when the flag is on |

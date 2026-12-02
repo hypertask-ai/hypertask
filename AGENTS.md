@@ -27,9 +27,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - No explanatory code comments. Express intent in code.
 - Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
-- Wireframes use only live app tokens.
-- Wireframes need eight fresh theme captures.
-- Sign-off needs a `/wireframes/` link.
+- Visible UI ships behind a private Owner + QA flag with live proof and review notes; no pre-build wireframe sign-off.
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 

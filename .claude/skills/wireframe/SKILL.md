@@ -1,6 +1,6 @@
 ---
 name: wireframe
-description: Required before every new or changed visible Hypertask UI, except a [BUGFIX] restoring intended behaviour (Valentin, 2026-10-10). Wireframes start from the full-app base kit on hypertask.app, reuse only the live app, and publish a clickable link, key-screen PNGs and one yes/no Question for UX Sign-off.
+description: Optional. Use only when a ticket or Valentin asks for a Hypertask wireframe; visible UI no longer needs a pre-build wireframe sign-off (Valentin, 2026-12-02). Wireframes start from the full-app base kit on hypertask.app, reuse only the live app, and publish a clickable link, key-screen PNGs and one yes/no Question.
 ---
 
 # wireframe
@@ -9,7 +9,7 @@ description: Required before every new or changed visible Hypertask UI, except a
 
 ## When
 
-**Before visible UI code.** Required for every new or changed visible UI: publish a clickable wireframe on its ticket, move to **UX Sign-off** (board 15 column 22502), and wait for Valentin's yes before code. A `[BUGFIX]` restoring intended behaviour is exempt from wireframe sign-off, but every new component file still needs his yes naming it. The `ux-signoff` check enforces both rules (Valentin, 2026-10-10).
+**Only when asked.** Visible UI no longer waits for a wireframe before code: it ships behind a private Owner + QA flag with live proof and review notes ([flag rules](../../reference/flags.md#feature-flags-for-new-user-facing-behavior), Valentin, 2026-12-02). Use this skill only when a ticket or Valentin asks for a wireframe to compare options. Never park a ticket in **UX Sign-off** waiting for one.
 
 ## Rules that never bend
 
