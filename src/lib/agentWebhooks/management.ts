@@ -186,7 +186,7 @@ export async function upsertAgentWebhook(input: {
     throw new AgentWebhookInputError("active must be a boolean", "active");
   }
 
-  const authHeaderChange = await parseAuthHeaderChange(input.body, input.userId).catch((error) => {
+  const authHeaderChange = await parseAuthHeaderChange(input.body).catch((error) => {
     if (error instanceof AuthHeaderInputError) {
       throw new AgentWebhookInputError(error.message, error.field);
     }
