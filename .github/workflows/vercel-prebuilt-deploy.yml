@@ -1,0 +1,111 @@
+name: Vercel Prebuilt Production Deploy
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-prebuilt-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VERCEL_PROJECT_ID: prj_oEok2iMNFPzj6AWe1KQBaIAcPaAf
+  VERCEL_ORG_ID: team_yureFlJZ6ibwebaOOkKc5whs
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || vars.VERCEL_PREBUILT_DEPLOY == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 200
+
+      - name: Decide whether app inputs changed since the live deploy
+        id: scope
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          live=""
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            live=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+              | jq -r '.targets.production.meta.githubCommitSha // empty') || live=""
+          fi
+          echo "live production: ${live:-unknown}, candidate: $sha"
+          if node scripts/vercel-ignore-build.cjs --between "$live" "$sha"; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.scope.outputs.build == 'true'
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+
+      - name: Resolve dependency cache version
+        id: dependency-cache-version
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          echo "node-abi=$(node -p 'process.versions.modules')" >> "$GITHUB_OUTPUT"
+          echo "npm-major=$(npm --version | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore node_modules cache
+        id: restore-node-modules
+        if: steps.scope.outputs.build == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}
+
+      - name: Install dependencies
+        if: steps.scope.outputs.build == 'true' && steps.restore-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Restore Next.js build cache
+        id: restore-nextjs-cache
+        if: steps.scope.outputs.build == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json', 'next.config.*') }}-
+
+      - name: Pull production settings
+        if: steps.scope.outputs.build == 'true'
+        run: npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build production
+        if: steps.scope.outputs.build == 'true'
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ steps.scope.outputs.sha }}
+        run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+
+      - name: Save Next.js build cache
+        if: steps.scope.outputs.build == 'true' && steps.restore-nextjs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .next/cache
+          key: ${{ steps.restore-nextjs-cache.outputs.cache-primary-key }}
+
+      - name: Deploy prebuilt output to production
+        if: steps.scope.outputs.build == 'true'
+        env:
+          SHA: ${{ steps.scope.outputs.sha }}
+        run: |
+          url=$(npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN" \
+            --env VERCEL_GIT_COMMIT_SHA="$SHA" \
+            --meta githubCommitSha="$SHA" --meta githubCommitRef=production \
+            --meta githubCommitOrg=hypertask-ai --meta githubCommitRepo=hypertask \
+            --meta githubDeployment=1)
+          echo "Deployed $SHA to $url" | tee -a "$GITHUB_STEP_SUMMARY"

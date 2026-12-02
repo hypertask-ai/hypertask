@@ -39,7 +39,7 @@ function fixture(t) {
 
 for (const file of ['.claude/skills/ship/SKILL.md', '.github/workflows/ci-tests.yml',
   'docs/ci.md', 'tests/route.test.cjs', 'e2e/smoke/a.spec.ts', 'skills/a/SKILL.md',
-  '.agents/skills/a/SKILL.md', 'README.md']) {
+  '.agents/skills/a/SKILL.md', 'README.md', 'scripts/ensure-task-write-probe-fixture.mjs']) {
   test(`configured ignored-build step skips ${file}`, t => {
     const f = fixture(t);
     f.change(file);
@@ -52,7 +52,9 @@ for (const file of ['.claude/skills/ship/SKILL.md', '.github/workflows/ci-tests.
 for (const file of ['src/app/page.tsx', 'src/app/wiki/help.md', 'public/icon.svg',
   'prisma/schema.prisma', 'package.json', 'package-lock.json', 'next.config.js',
   'middleware.ts', 'vercel.json', 'scripts/run-production-migrations.mjs',
-  'scripts/vercel-ignore-build.cjs', 'packages/ui/index.ts', 'tsconfig.json',
+  'scripts/vercel-ignore-build.cjs', 'scripts/generate-flag-index.mjs', 'scripts/install-git-hooks.mjs',
+  'scripts/next-font-smoke-mock.cjs', 'scripts/build-memory-plugin.cjs',
+  '.github/scripts/feature-flag-registry.mjs', 'packages/ui/index.ts', 'tsconfig.json',
   'postcss.config.js', 'tailwind.config.ts', 'types/window.d.ts', '.npmrc',
   'new-runtime-input', 'src/a\nREADME.md']) {
   test(`configured ignored-build step builds ${JSON.stringify(file)}`, t => {
