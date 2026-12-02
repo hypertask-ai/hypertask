@@ -515,11 +515,13 @@ export function decide({ model = {}, plan, evidence, binding, checksPassed = fal
     const reason = String(parsed.reason ?? "").replace(/\s+/g, " ").trim();
     const files = Array.isArray(parsed.files) ? parsed.files : [];
     const noAppPath = files.length > 0 && (!hasAppPath(files) || harnessOnlyBugfix(parsed.claim?.title, files));
-    if (noAppPath && confirmsNoUserPath(reason) && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500) };
-    if (files.length && docsShortcut(files, parsed.filesTruncated) && confirmsNoUserPath(reason) && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500) };
-    if (botPlanPass(parsed, checksPassed)) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500), authorFamilies: [], botLogin: parsed.botLogin };
-    if (reason && parsed.bugfix === true && hasAppCode(files) && checksPassed && reproFirstPassed) return { verdict: "PASS+NOTES", notes: `no user path: ${REPRO_FIRST_JOB} shows a changed test failing on the old code and passing here: ${reason}`.slice(0, 500) };
-    if (checksPending) return { verdict: "PENDING", notes: "waiting for required checks" };
+    const noAppPass = confirmsNoUserPath(reason) && (noAppPath || (files.length > 0 && docsShortcut(files, parsed.filesTruncated)));
+    const reproPass = Boolean(reason) && parsed.bugfix === true && hasAppCode(files) && reproFirstPassed;
+    const botPass = botPlanPass(parsed);
+    if (noAppPass && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500) };
+    if (botPass && checksPassed) return { verdict: "PASS+NOTES", notes: `no app path: ${reason}`.slice(0, 500), authorFamilies: [], botLogin: parsed.botLogin };
+    if (reproPass && checksPassed) return { verdict: "PASS+NOTES", notes: `no user path: ${REPRO_FIRST_JOB} shows a changed test failing on the old code and passing here: ${reason}`.slice(0, 500) };
+    if (checksPending && (noAppPass || botPass || reproPass)) return { verdict: "PENDING", notes: "waiting for required checks" };
     const reachable = Array.isArray(parsed.reachable) ? parsed.reachable.filter((item) => typeof item === "string") : [];
     if (reason && parsed.bugfix === true && hasAppCode(files)) return { verdict: "FAIL", notes: `the bug fix has no changed test that fails on the old code: ${reason}`.slice(0, 500) };
     if (reason && reachable.length) return { verdict: "UNEVALUATED", notes: `no user path was planned for a change that reaches ${reachable.slice(0, 3).join(", ")}: ${reason}`.slice(0, 500) };
@@ -682,9 +684,18 @@ export function earlierPageExpectations(plan) {
 export function surfaceFeedback(missed) {
   return `The last plan opened no screen this diff changes. Open one of ${routesOf(missed).slice(0, 4).join(", ")} before anything else.`;
 }
+export const BUILD_INPUTS = new Set([
+  ".github/scripts/feature-flag-registry.mjs",
+  "scripts/build-memory-plugin.cjs",
+  "scripts/generate-flag-index.mjs",
+  "scripts/next-font-smoke-mock.cjs",
+  "scripts/run-production-migrations.mjs",
+  "scripts/vercel-ignore-build.cjs",
+]);
 export function hasAppPath(files) {
   return (Array.isArray(files) ? files : []).some((file) => {
     const name = String(file);
+    if (BUILD_INPUTS.has(name)) return true;
     if (NON_APP_PREFIXES.some((prefix) => name.startsWith(prefix))) return false;
     if (!name.includes("/") && name.endsWith(".md")) return false;
     return true;
@@ -697,7 +708,7 @@ export function selectPlan(files, filesTruncated = false) {
 }
 const APP_CODE_PREFIXES = ["src/", "app/", "pages/", "public/"];
 const APP_CODE_FILES = new Set(["next.config.js", "postcss.config.js", "tailwind.config.ts", "tokens.css"]);
-const isAppCodeFile = (name) => APP_CODE_PREFIXES.some((prefix) => name.startsWith(prefix)) || APP_CODE_FILES.has(name);
+const isAppCodeFile = (name) => APP_CODE_PREFIXES.some((prefix) => name.startsWith(prefix)) || APP_CODE_FILES.has(name) || BUILD_INPUTS.has(name);
 export function appFiles(files) {
   return (Array.isArray(files) ? files : []).map(String).filter(isAppCodeFile);
 }
@@ -810,9 +821,9 @@ export function commitsTrusted(commits, mergedInBase = () => false) {
     return /^[0-9a-f]{40}$/.test(incoming) && mergedInBase(incoming);
   });
 }
-function botPlanPass(parsed, checksPassed) {
+function botPlanPass(parsed) {
   const files = Array.isArray(parsed?.files) ? parsed.files : [];
-  return BOT_LOGINS.has(parsed?.botLogin) && checksPassed === true && !listWasTruncated(parsed, files) && botFilesAllowed(files) && confirmsNoUserPath(parsed?.reason);
+  return BOT_LOGINS.has(parsed?.botLogin) && !listWasTruncated(parsed, files) && botFilesAllowed(files) && confirmsNoUserPath(parsed?.reason);
 }
 function relevantChecks(runs) {
   return (Array.isArray(runs) ? runs : []).filter((run) => run?.name !== CONTEXT);

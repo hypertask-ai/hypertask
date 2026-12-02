@@ -172,6 +172,8 @@ gh() {
     echo 0
   elif [[ ${1:-} == api && ${2:-} == */check-runs\?* ]]; then
     echo '{"check_runs":[{"id":1,"name":"ci-tests","status":"completed","conclusion":"success"}]}'
+  elif [[ ${1:-} == api && ${2:-} == */statuses\?* ]]; then
+    echo "[{\"context\":\"pstack-verifier\",\"state\":\"${VERIFIER_FIXTURE:-success}\",\"creator\":{\"login\":\"hypertask-runners[bot]\"}}]"
   else command gh "$@"; fi
 }
 export -f gh
@@ -187,6 +189,8 @@ for prefix in 'FOO=pre"fix"' "FOO='a'b\"c\""; do
 done
 SHIP_CHECK_PLAIN_QA_STATE=/nonexistent AGENT_TOKEN= HYPERTASKS_JWT_TOKEN= G 0 $M 838 -R hypertask-ai/hypertask # No live modes or click evidence needed.
 G 0 $M 838 -R hypertask-ai/hypertask # Skills-only PR, no product flag reads.
+VERIFIER_FIXTURE=failure G 2 $M 838 -R hypertask-ai/hypertask
+G 2 $M 838 -R hypertask-ai/hypertask --merge --admin
 G 2 $M 838 -R hypertask-ai/hypertask '&&' $M 822 -R hypertask-ai/hypertask
 G 0 grep "$M" notes.txt
 unset -f gh
@@ -1004,6 +1008,8 @@ elif args[:1] == ['api'] and '/statuses/' in args[1]:
     sys.exit(1 if os.environ.get('FLAG_POST_ERROR') else 0)
 elif args[:1] == ['api'] and '/compare/' in args[1]:
     print('0')
+elif args[:1] == ['api'] and args[1].endswith('/statuses?per_page=100'):
+    print(json.dumps([{'context': 'pstack-verifier', 'state': 'success', 'creator': {'login': 'hypertask-runners[bot]'}}]))
 elif args[:1] == ['api'] and '/check-runs?' in args[1]:
     print(json.dumps({'check_runs': [{'id': 1, 'name': 'ci-tests', 'status': 'completed', 'conclusion': 'success'}]}))
 elif args[:1] == ['api'] and args[1].endswith('/pulls/999') and '--jq' in args:
@@ -1304,6 +1310,7 @@ gh() {
       else echo '{"files":[{"filename":"src/app/page.tsx"}]}'; fi ;;
     api:*/pulls/1392\?*)
       jq -n --arg sha "$CI_HEAD" '{head:{sha:$sha},base:{sha:$sha},title:"HTPR-6971 [FEATURE] Fixture",changed_files:0}' ;;
+    api:*/statuses\?*) echo '[{"context":"pstack-verifier","state":"success","creator":{"login":"hypertask-runners[bot]"}}]' ;;
     api:*/statuses/*) return 0 ;;
     *) return 1 ;;
   esac

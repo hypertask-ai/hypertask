@@ -649,6 +649,15 @@ policies:
         note: "The next automatic merge sweep re-evaluates health. Green monitoring alone never clears the freeze; if the restored workflow is disabled or red, repair it before resuming merges."
   production_ruleset:
     required_status_checks: [pstack-verifier]
+    # HTPR-9658: PR 3751 merged over a FAIL verdict through `gh pr merge --admin`
+    # by a login on the ruleset's bypass list. Only an empty bypass list makes a
+    # FAIL block every login; the repository token cannot read the list, so an
+    # administrator owns this setting.
+    bypass_actors: []
+    merge_guard:
+      script: .claude/skills/ship/scripts/gh-merge-guard
+      refuses: [gh pr merge --admin, gh api pulls/<n>/merge, gh api graphql mergePullRequest]
+      requires: newest pstack-verifier status from hypertask-runners[bot] is success on the head the merge is pinned to
 
 ci_app_api_pool:
   ticket: https://app.hypertask.ai/detail/project-4060/881
