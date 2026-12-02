@@ -77,8 +77,8 @@ async function seatAllowanceBasis(
 export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<boolean> {
   try {
     const owner = await teamOwner(teamId);
-    if (!(await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, owner.userId))) return false;
-    return await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
+    return await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, owner.userId) &&
+      await seatAllowanceBasis(teamId, owner, "shared", await ownerIsGuest(owner)) === null;
   } catch {
     return false;
   }
