@@ -58,19 +58,22 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     }
     if (!selectDueFlags([{ key: d.key, mode: modes.modes[d.key], keep: persisted.keep, kind: d.kind, highRisk: d.releaseRisk?.highRisk, releasedAt }], now).length) continue;
     const edits = new Map();
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const identRe = new RegExp(`(?<![A-Za-z0-9_$])${esc(identifier)}(?![A-Za-z0-9_$])`);
+    const keyRe = new RegExp(`(?<![A-Za-z0-9_-])${esc(d.key)}(?![A-Za-z0-9_-])`);
     let clean = true;
     for (const [file, source] of sources) {
-      if (file === flag.path || file === modeFile || (!source.includes(d.key) && !source.includes(identifier))) continue;
+      if (file === flag.path || file === modeFile || (!keyRe.test(source) && !identRe.test(source))) continue;
       if (!file.startsWith("src/")) {
         if (!requested?.includes(d.key) || !values["allow-manual-consumers"]) clean = false;
         continue;
       }
       if (/^src\/prisma\/migrations\/[^/]+\/migration\.sql$/.test(file)) {
-        if (source.includes(identifier)) clean = false;
+        if (identRe.test(source)) clean = false;
         continue;
       }
       const folded = forceFlagOn(file, source, identifier);
-      if (folded == null || folded.includes(identifier) || folded.includes(d.key)) clean = false;
+      if (folded == null || identRe.test(folded) || keyRe.test(folded)) clean = false;
       else if (folded !== source) edits.set(file, folded);
     }
     if (clean) eligible.push({ ...flag, edits, modeFile });
