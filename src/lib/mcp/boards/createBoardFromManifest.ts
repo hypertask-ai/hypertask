@@ -8,7 +8,7 @@ import {
 } from '@/utils/controllers/projects/create'
 import { enqueueBoardCreated, processAnalyticsIntentSoon, type CreationChannel } from '@/lib/telemetry/savedWork'
 import { createProjectWithStableName } from '@/utils/controllers/projects/createProjectWithStableName'
-import { assertBoardRoom, assertTicketRoom, isPlanLimitsEnabled } from '@/lib/planLimits'
+import { assertBoardRoom, isPlanLimitsEnabled } from '@/lib/planLimits'
 import { PriorityConstants, EstimateConstants } from '@/lib/constants/constants'
 import { persistTaskCreatedWebhook } from '@/lib/mcp/webhooks/taskEvents'
 import { publishBoardWebhookDeliveries } from '@/lib/mcp/webhooks/outbox'
@@ -308,7 +308,6 @@ async function createManifestBoardAtomically(
   const taskAuthorId = creation.method === 'seeded' ? generalConfig.hyperAiId : userId
   const committed = await prisma.$transaction(async (tx) => {
     await assertBoardRoom(tx, scope, 1, context)
-    await assertTicketRoom(tx, scope, manifest.tasks.length, context)
     let previousRank: string | undefined
     const project = await createProjectWithStableName({
       ownerId: userId,
@@ -345,7 +344,6 @@ async function createManifestBoardAtomically(
       const estimate = EstimateConstants.find((value) => value.estimate_index === task.estimate)
       const ranking = generateRank(sectionRanks.get(section.id), undefined)
       sectionRanks.set(section.id, ranking)
-      await assertTicketRoom(tx, scope, 1, context)
       const created = await tx.task.create({
         data: {
           projectId,

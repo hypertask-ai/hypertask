@@ -6,7 +6,6 @@ export const FREE_BOARD_LIMIT = 3;
 
 export type FreePlanLimitFlags = {
   planLimits: boolean;
-  unlimitedTickets: boolean;
   unlimitedBoards?: boolean;
   raisedFileLimit?: boolean;
 };
@@ -24,10 +23,6 @@ export function freePlanFileMegabytes(raised = false): number {
   return freeFileByteLimit(raised) / (1024 * 1024);
 }
 
-export function ticketCapEnforced(flags: FreePlanLimitFlags): boolean {
-  return flags.planLimits && !flags.unlimitedTickets;
-}
-
 export function freePlanLimitLines(flags: FreePlanLimitFlags): FreePlanLimitLine[] {
   const boardAmount = flags.planLimits && flags.unlimitedBoards
     ? "Unlimited boards"
@@ -39,9 +34,7 @@ export function freePlanLimitLines(flags: FreePlanLimitFlags): FreePlanLimitLine
     },
     {
       title: "Open tickets",
-      amount: ticketCapEnforced(flags)
-        ? `Up to ${FREE_PLAN_MAX_TICKETS} open tickets`
-        : "Unlimited tickets",
+      amount: "Unlimited tickets",
     },
   ];
   if (!flags.planLimits) return lines;

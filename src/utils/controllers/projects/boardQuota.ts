@@ -3,7 +3,7 @@ import { Prisma, Status } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { FREE_BOARD_LIMIT } from "@/lib/freePlanLimits";
 import { subscriptionStatusGrantsAccess } from "@/lib/subscriptionAccess";
-import { assertBoardRoom, assertTicketRoom, isFreeScope, isPlanLimitsEnabled, lockPlanLimitScope, scopeForProject, type PlanLimitContext } from "@/lib/planLimits";
+import { assertBoardRoom, isFreeScope, isPlanLimitsEnabled, lockPlanLimitScope, scopeForProject, type PlanLimitContext } from "@/lib/planLimits";
 import { isTeamComped } from "@/lib/teamComp";
 
 export { FREE_BOARD_LIMIT };
@@ -85,8 +85,6 @@ export async function updateProjectStatus(
     if (project.status !== Status.Normal) {
       const scope = scopeForProject(project);
       await assertBoardRoom(tx, scope, 1, context);
-      const normalTickets = await tx.task.count({ where: { projectId, status: Status.Normal } });
-      await assertTicketRoom(tx, scope, normalTickets, context);
     }
     return tx.project.update({
       where: { id: projectId },

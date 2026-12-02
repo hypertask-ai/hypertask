@@ -9,7 +9,6 @@ const plans = load("src/lib/subscriptionPlans.ts", {
 
 const generousOn = {
   planLimits: true,
-  unlimitedTickets: true,
   unlimitedBoards: true,
   raisedFileLimit: true,
 };
@@ -23,7 +22,7 @@ test("generous Free copy stays truthful from entitlement flags", () => {
     "Up to 2 GB attachment storage per team",
   ]);
   assert.equal(limits.freePlanLimitCopy(generousOn).includes("Up to 2 GB attachment storage per team"), true);
-  assert.equal(limits.freePlanLimitCopy({ planLimits: false, unlimitedTickets: true }).some((line) => line.includes("2 GB")), false);
+  assert.equal(limits.freePlanLimitCopy({ planLimits: false }).some((line) => line.includes("2 GB")), false);
 });
 
 test("corrected positioning sells Pro on more AI and keeps dollars off", () => {
@@ -39,7 +38,7 @@ test("corrected positioning sells Pro on more AI and keeps dollars off", () => {
 });
 
 test("flag-off corrected path keeps legacy entitlement wording", () => {
-  const legacy = { planLimits: false, unlimitedTickets: false };
+  const legacy = { planLimits: false };
   const off = plans.subscriptionPlansFor(legacy, false, false);
   const corrected = plans.subscriptionPlansFor(legacy, false, true);
   assert.deepEqual(off, plans.storeSubscriptionPlans);

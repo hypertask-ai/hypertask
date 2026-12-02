@@ -1029,7 +1029,6 @@
   "tests/htpr-7917-mcp-input-wrappers.test.cjs": 1078,
   "tests/htpr-7919-allowance-presentation.test.cjs": 299,
   "tests/htpr-7922-unlimited-free-boards.test.cjs": 200,
-  "tests/htpr-7923-unlimited-free-tickets.test.cjs": 98,
   "tests/htpr-7927-plan-positioning.test.cjs": 125,
   "tests/htpr-7934-nearest-field-hint.test.cjs": 149,
   "tests/htpr-7939-grok-gemini4-flag.test.cjs": 4,
