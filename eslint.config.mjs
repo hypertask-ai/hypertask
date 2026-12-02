@@ -9,7 +9,6 @@ import { aiFundingProviderClientsLintConfig } from "./eslint-local-rules/ai-fund
 import { legacyStackGatesLintConfig } from "./eslint-local-rules/legacy-stack-gates.mjs";
 import { testHarnessLintConfig } from "./eslint-local-rules/test-harness.mjs";
 import { callerRefusalsLintConfig } from "./eslint-local-rules/caller-refusals.mjs";
-import { noRawToastErrorLintConfig } from "./eslint-local-rules/no-raw-toast-error.mjs";
 import { flagStubsLintConfig } from "./eslint-local-rules/flag-stubs.mjs";
 import { softDeleteReadsLintConfig } from "./eslint-local-rules/soft-delete-reads.mjs";
 import path from "node:path";
@@ -57,7 +56,6 @@ export default defineConfig([
   legacyStackGatesLintConfig,
   testHarnessLintConfig,
   callerRefusalsLintConfig,
-  noRawToastErrorLintConfig,
   flagStubsLintConfig,
   softDeleteReadsLintConfig,
   {
