@@ -2,7 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { readSettingsPage } from "@/lib/ai/settings/actions";
 import { assertSettingsEnabled, createSettingProposal } from "@/lib/ai/settings/proposals";
-import { isTeamSettingChange, settingChangeSchema, settingsPages, settingsPageSchema } from "@/lib/ai/settings/catalog";
+import { boardSettingChangeSchema, isTeamSettingChange, settingChangeSchema, settingsPages, settingsPageSchema } from "@/lib/ai/settings/catalog";
 import { withToolErrors } from "./execution";
 import type { ToolContext } from "./context";
 
@@ -13,7 +13,7 @@ export function createSettingsTool(context: ToolContext) {
       description: "Help with the currently open Settings page, using only the signed-in person's rights. Read first for current values and exact member IDs. Propose ONE theme, notification category/channel, or board member role change; this never applies it. The app shows From/To, Apply and Cancel, then Undo. Only the board owner can change roles. Never claim success before Apply. For any other setting, read the page catalog, explain where it lives, and use open to take the person there for the manual action. Settings outside the open page require opening that page first. Billing, keys, deletion, invitations and other settings are manual-only, never simulate them or use other tools to bypass confirmation.",
       inputSchema: z.object({
         action: z.enum(["read", "propose", "open"]),
-        change: settingChangeSchema.optional(),
+        change: (["members", "board-members"].includes(context.body?.settings_context?.section ?? "") ? settingChangeSchema : boardSettingChangeSchema).optional(),
         section: settingsPageSchema.optional(),
       }).strict(),
       execute: withToolErrors(async (input) => {

@@ -67,6 +67,7 @@ export const settingChangeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("team-role"), targetUserId: z.number().int().positive(), value: z.enum(["Admin", "Member"]), teamId: z.string().min(1).max(64).optional() }).strict(),
   z.object({ kind: z.literal("team-member"), targetUserId: z.number().int().positive(), value: z.literal("Removed"), teamId: z.string().min(1).max(64).optional() }).strict(),
 ]);
+export const boardSettingChangeSchema = z.discriminatedUnion("kind", [settingChangeSchema.options[0], settingChangeSchema.options[1], settingChangeSchema.options[2]]);
 export type SettingChange = z.infer<typeof settingChangeSchema>;
 export type TeamSettingChange = Extract<SettingChange, { kind: "team-label" | "team-role" | "team-member" }>;
 export type TeamSettingGrant = { teamId: string; accessBinding: string; expiresAt: number };
