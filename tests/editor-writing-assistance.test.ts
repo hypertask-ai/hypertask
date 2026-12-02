@@ -4,8 +4,7 @@ import test from "node:test";
 import { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import StarterKit from "@tiptap/starter-kit";
-import { writingAssistanceEditorProps } from "../src/components/RTE/writingAssistance";
-import { LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "../src/components/RTE/writingAssistance";
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require("jsdom");
