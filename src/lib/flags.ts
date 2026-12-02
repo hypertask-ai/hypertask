@@ -40,6 +40,7 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7919-allowance-percent",
+  "htpr-6817-slack-app",
   "htpr-7982-cancelled-free",
   "htpr-9025-ai-box-outline",
   "htpr-8716-quick-entry-focus",
@@ -102,6 +103,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-7919-allowance-percent": true,
+  "htpr-6817-slack-app": true,
   "htpr-7982-cancelled-free": true,
   "htpr-9025-ai-box-outline": true,
   "htpr-8716-quick-entry-focus": true,

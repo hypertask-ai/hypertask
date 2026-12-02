@@ -16,7 +16,6 @@ import {
   hasSlackTaskReferences,
 } from "@/lib/slack/references";
 import { latestSlackTs } from "@/lib/slack/idle";
-import { isSlackAppEnabled } from "@/lib/slack/feature";
 import { claimSlackActionCapacity } from "@/lib/slack/rateLimit";
 import { saveSlackAssistantContext } from "@/lib/slack/assistant";
 import { verifySlackSignature } from "@/lib/slack/signature";
@@ -103,11 +102,7 @@ export async function POST(request: NextRequest) {
         const capacityAllowed = isGeneralChatEvent(event)
           ? await claimSlackActionCapacity(slackTeamId, event.user)
           : undefined;
-        const slackAppEnabled = capacityAllowed !== false && await isSlackAppEnabled(
-          slackTeamId,
-          event.user ?? event.assistant_thread?.user_id,
-        );
-        const route = routeSlackEvent(event, slackAppEnabled);
+        const route = routeSlackEvent(event, capacityAllowed !== false);
         if (route === "create_task" && isCreateTaskMention(event)) {
           const { createSlackTaskFromThread } = await import("@/lib/slack/taskCreate");
           await createSlackTaskFromThread({
@@ -133,7 +128,7 @@ export async function POST(request: NextRequest) {
             channelId: thread.channel_id!,
             slackTeamId,
             threadTs: thread.thread_ts!,
-            ...(slackAppEnabled ? { assistantThread: thread } : {}),
+            assistantThread: thread,
           });
         } else if (route === "assistant_context") {
           const install = await prisma.slackInstall.findUnique({

@@ -15,7 +15,6 @@ import prisma from "@/lib/prisma";
 import { executeSlackAction, type SlackAction } from "@/lib/slack/actions";
 import { runAsLinkedSlackUser } from "@/lib/slack/authorization";
 import { loadSlackChatContext, saveSlackChatTurn, saveSlackAssistantContext } from "@/lib/slack/assistant";
-import { isSlackAppEnabled } from "@/lib/slack/feature";
 import type { SlackEvent } from "@/lib/slack/eventRouting";
 import { errorBlock, textBlock } from "@/lib/slack/blocks";
 import { extractSlackMentionText } from "@/lib/slack/eventRouting";
@@ -104,16 +103,13 @@ export async function handleSlackChat(input: {
     }
     const actor = await resolveSlackActor(input.slackTeamId, input.slackUserId);
     const authorized = await runAsLinkedSlackUser(actor, async (linkedActor) => {
-      const slackAppEnabled = await isSlackAppEnabled(input.slackTeamId, input.slackUserId);
-      const message = extractSlackMentionText(input.text, slackAppEnabled ? install.botUserId : undefined);
+      const message = extractSlackMentionText(input.text, install.botUserId);
       if (!message) return textBlock(SLACK_CHAT_HELP);
-      const context = slackAppEnabled ? await loadSlackChatContext(linkedActor, input) : "";
+      const context = await loadSlackChatContext(linkedActor, input);
       const action = await parseSlackIntent(message, linkedActor, context);
       const blocks = action ? await executeSlackAction(linkedActor, action) : textBlock(SLACK_CHAT_HELP);
-      if (slackAppEnabled) {
-        await saveSlackChatTurn(linkedActor, input, message, blocks)
-          .catch(() => console.error("Slack chat history save failed"));
-      }
+      await saveSlackChatTurn(linkedActor, input, message, blocks)
+        .catch(() => console.error("Slack chat history save failed"));
       return blocks;
     });
     if (input.channelType === "im") {
@@ -160,7 +156,7 @@ export async function postSlackAssistantWelcome(input: {
 }): Promise<void> {
   const install = await loadSlackInstall(input.slackTeamId);
   if (!install) return;
-  if (input.assistantThread && await isSlackAppEnabled(input.slackTeamId, input.assistantThread.user_id)) {
+  if (input.assistantThread) {
     await saveSlackAssistantContext(install.id, input.slackTeamId, input.assistantThread);
   }
   await postSlackMessage(
