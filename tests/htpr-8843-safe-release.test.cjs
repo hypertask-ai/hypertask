@@ -22,7 +22,6 @@ const RELEASED = [
 const HELD = {
   "yper4-651-self-follow-quiet": "customer-email",
   "htpr-8143-quiet-agent-updates": "customer-email",
-  "htpr-7686-free-plan-copy": "money",
   "htpr-7730-deepseek-flash-fast": "money",
   "htpr-7509-agent-role-screen": "access",
   "htpr-7509-write-agents-create-boards": "access",

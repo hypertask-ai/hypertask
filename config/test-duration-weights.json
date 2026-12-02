@@ -891,7 +891,6 @@
   "tests/htpr-7684-desktop-ai-chat-bearer.test.cjs": 1787,
   "tests/htpr-7684-mcp-task-summary.test.cjs": 388,
   "tests/htpr-7685-chat-follows-board.test.cjs": 12,
-  "tests/htpr-7686-free-plan-copy-flag.test.cjs": 10,
   "tests/htpr-7686-free-plan-limits.test.cjs": 18939,
   "tests/htpr-7686-plan-limit-toast.test.cjs": 2008,
   "tests/htpr-7687-allowance-resync.test.cjs": 1169,
