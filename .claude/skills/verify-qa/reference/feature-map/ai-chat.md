@@ -52,7 +52,7 @@
 - `auto-model` With `htpr-7915-auto-model` on, Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
-- `chat-cleanup` With `htpr-8261-chat-cleanup` on, the floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
+- `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` With `htpr-8263-full-screen-chat-cleanup` on, `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
@@ -256,7 +256,7 @@ With `htpr-7978-ai-chip-events` on, open a new chat so suggestion chips show, cl
 
 ### Sidebar and floating composer
 
-With `htpr-8261-chat-cleanup` on, open the docked sidebar and the floating chat. The microphone sits to the left of a Send button that uses the word Send. While dictation is active, a Dictation pill is shown. Sparkle and purple are gone from those two surfaces. Sending, dictation and attachments behave as before. Off restores the previous look.
+Open the docked sidebar and the floating chat. The microphone sits to the left of a Send button that uses the word Send. While dictation is active, a Dictation pill is shown. Sparkle and purple are gone from those two surfaces. Sending, dictation and attachments behave as before.
 
 ### Full-screen chat cleanup
 
