@@ -333,40 +333,20 @@ export function enabledProvidersForTeam(settings: unknown): TAiProviderKey[] {
 }
 
 const MODEL_SLUG_VENDOR_PROVIDERS: Record<string, TAiProviderKey> = {
-  openai: "openai",
-  anthropic: "anthropic",
-  google: "google",
-  xai: "xai",
-  deepseek: "deepseek",
-  "deepseek-ai": "deepseek",
-  moonshot: "moonshot",
-  moonshotai: "moonshot",
-  alibaba: "alibaba",
-  qwen: "alibaba",
-  zai: "zhipu",
-  "z-ai": "zhipu",
-  "zai-org": "zhipu",
-  zhipu: "zhipu",
+  openai: "openai", anthropic: "anthropic", google: "google", xai: "xai",
+  deepseek: "deepseek", "deepseek-ai": "deepseek", moonshot: "moonshot", moonshotai: "moonshot",
+  alibaba: "alibaba", qwen: "alibaba", zai: "zhipu", "z-ai": "zhipu", "zai-org": "zhipu", zhipu: "zhipu",
 };
 
 const MODEL_NAME_PROVIDERS: ReadonlyArray<readonly [RegExp, TAiProviderKey]> = [
-  [/^claude-/, "anthropic"],
-  [/^(gpt-|o\d|text-embedding-)/, "openai"],
-  [/^gemini-/, "google"],
-  [/^grok-/, "xai"],
-  [/^deepseek/, "deepseek"],
-  [/^kimi-/, "moonshot"],
-  [/^qwen/, "alibaba"],
-  [/^glm-/, "zhipu"],
+  [/^claude-/, "anthropic"], [/^(gpt-|o\d|text-embedding-)/, "openai"], [/^gemini-/, "google"], [/^grok-/, "xai"],
+  [/^deepseek/, "deepseek"], [/^kimi-/, "moonshot"], [/^qwen/, "alibaba"], [/^glm-/, "zhipu"],
 ];
 
 export function aiProviderForModelId(modelId: string): TAiProviderKey | undefined {
   const normalized = modelId.trim().toLowerCase();
   const separator = normalized.indexOf("/");
-  if (separator >= 0) {
-    const vendor = MODEL_SLUG_VENDOR_PROVIDERS[normalized.slice(0, separator)];
-    if (vendor) return vendor;
-  }
-  const name = separator >= 0 ? normalized.slice(separator + 1) : normalized;
-  return MODEL_NAME_PROVIDERS.find(([pattern]) => pattern.test(name))?.[1];
+  const vendor = separator >= 0 ? MODEL_SLUG_VENDOR_PROVIDERS[normalized.slice(0, separator)] : undefined;
+  const name = normalized.slice(separator + 1);
+  return vendor ?? MODEL_NAME_PROVIDERS.find(([pattern]) => pattern.test(name))?.[1];
 }

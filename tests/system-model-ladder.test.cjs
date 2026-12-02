@@ -99,8 +99,22 @@ test("empty and undefined settings resolve to Gemini", () => {
   assert.deepEqual(resolveSystemModel("summaries", undefined), expected);
 });
 
-test("nothing enabled resolves to no model instead of a turned-off company", () => {
-  assert.equal(
+test("nothing enabled resolves to no model instead of a switched-off company", () => {
+  assert.doesNotThrow(() =>
+    resolveSystemModel("summaries", {
+      providers: {
+        google: false,
+        xai: false,
+        openai: false,
+        anthropic: false,
+        deepseek: false,
+        moonshot: false,
+        alibaba: false,
+        zhipu: false,
+      },
+    }),
+  );
+  assert.deepEqual(
     resolveSystemModel("summaries", {
       providers: {
         google: false,

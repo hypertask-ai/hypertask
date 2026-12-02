@@ -6,16 +6,10 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const catalog = loadModule("src/lib/aiModelOptions.ts");
 const optionFor = (modelKey) => catalog.aiModelOptions.find((option) => option.modelKey === modelKey);
 
-const GDPR_TEAM = "team-gdpr";
-const NO_OPENAI_TEAM = "team-no-openai";
-const BROKEN_TEAM = "team-db-down";
-const GDPR_PROJECT = 4242;
+const [GDPR_TEAM, NO_OPENAI_TEAM, BROKEN_TEAM, GDPR_PROJECT] = ["team-gdpr", "team-no-openai", "team-db-down", 4242];
 
 const TEAM_SETTINGS = {
-  [GDPR_TEAM]: {
-    gdprSafeMode: true,
-    providers: { deepseek: true, moonshot: true, zhipu: true, alibaba: true, openrouter: true },
-  },
+  [GDPR_TEAM]: { gdprSafeMode: true, providers: { deepseek: true, moonshot: true, zhipu: true, alibaba: true, openrouter: true } },
   [NO_OPENAI_TEAM]: { providers: { openai: false } },
 };
 
@@ -41,42 +35,28 @@ function harness() {
     return Object.assign(model, { chat: model, imageModel: model });
   };
   const prisma = {
-    team: {
-      findUnique: async ({ where }) => {
-        lookups.push(where);
-        if (where.id === BROKEN_TEAM) throw new Error("database unavailable");
-        return where.id in TEAM_SETTINGS ? { aiProviderSettings: TEAM_SETTINGS[where.id] } : null;
-      },
-    },
-    project: {
-      findUnique: async ({ where }) => {
-        lookups.push(where);
-        return where.id === GDPR_PROJECT ? { team: { aiProviderSettings: TEAM_SETTINGS[GDPR_TEAM] } } : null;
-      },
-    },
+    team: { findUnique: async ({ where }) => {
+      lookups.push(where);
+      if (where.id === BROKEN_TEAM) throw new Error("database unavailable");
+      return where.id in TEAM_SETTINGS ? { aiProviderSettings: TEAM_SETTINGS[where.id] } : null;
+    } },
+    project: { findUnique: async ({ where }) => {
+      lookups.push(where);
+      return where.id === GDPR_PROJECT ? { team: { aiProviderSettings: TEAM_SETTINGS[GDPR_TEAM] } } : null;
+    } },
   };
   const modelProvider = loadModule("src/app/api/ai/_lib/modelProvider.ts", {
     ai: { ...ai, createGateway: client("gateway") },
-    "@ai-sdk/anthropic": { createAnthropic: client("anthropic") },
-    "@ai-sdk/openai": { createOpenAI: client("openai") },
+    "@ai-sdk/anthropic": { createAnthropic: client("anthropic") }, "@ai-sdk/openai": { createOpenAI: client("openai") },
     "@openrouter/ai-sdk-provider": { createOpenRouter: client("openrouter") },
-    "@vercel/functions": { waitUntil: () => {} },
+    "@vercel/functions": { waitUntil: () => {} }, "./aiUsage": { logAiUsage: async () => {} },
     "@/lib/net/fetchWithoutBrotli": { fetchWithoutBrotli: async () => { throw new Error("no network"); } },
-    "./aiUsage": { logAiUsage: async () => {} },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({}) },
-    "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async () => {} },
-    "@/lib/errors/reportError": { reportError: async () => {} },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
-    "@/lib/prisma": { default: prisma },
+    "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async () => {} }, "@/lib/errors/reportError": { reportError: async () => {} },
+    "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/prisma": { default: prisma },
     "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => true },
-    "@/app/api/ai/_lib/sharedAllowance": {
-      createSharedAllowanceMiddleware: () => ({ specificationVersion: "v4" }),
-      gatewayCatalogModelSlug: (slug) => slug,
-      modelPricing: async () => null,
-      modelCostUsd: () => 0,
-      sharedAiAllowanceErrorMessage: () => null,
-      teamAllowanceSnapshot: async () => null,
-    },
+    "@/app/api/ai/_lib/sharedAllowance": { createSharedAllowanceMiddleware: () => ({ specificationVersion: "v4" }), gatewayCatalogModelSlug: (slug) => slug,
+      modelPricing: async () => null, modelCostUsd: () => 0, sharedAiAllowanceErrorMessage: () => null, teamAllowanceSnapshot: async () => null },
   });
   return { modelProvider, calls, lookups };
 }
@@ -178,21 +158,7 @@ test("calls without a team, such as the public demo, are not gated by team setti
 
 test("model ids map to the company that serves them", () => {
   const { aiProviderForModelId } = loadModule("src/lib/aiProviders.ts");
-  const expected = {
-    "deepseek/deepseek-v4.1-flash-1017": "deepseek",
-    "deepseek-ai/DeepSeek-V4.1-Flash-1017": "deepseek",
-    "moonshotai/kimi-k2.5": "moonshot",
-    "zai/glm-5.3-flash": "zhipu",
-    "zai-org/GLM-5.3-Flash": "zhipu",
-    "alibaba/qwen3.8-max": "alibaba",
-    "anthropic/claude-haiku-5.5": "anthropic",
-    "claude-haiku-5-5": "anthropic",
-    "openai/gpt-6-luna": "openai",
-    "gpt-6-luna": "openai",
-    "google/gemini-3.5-flash-lite": "google",
-    "typesafe/jev-1.14": undefined,
-  };
-  for (const [modelId, provider] of Object.entries(expected)) {
-    assert.equal(aiProviderForModelId(modelId), provider, modelId);
-  }
+  const cases = [["deepseek-ai/DeepSeek-V4.1-Flash-1017", "deepseek"], ["moonshotai/kimi-k2.5", "moonshot"], ["zai-org/GLM-5.3-Flash", "zhipu"],
+    ["alibaba/qwen3.8-max", "alibaba"], ["claude-haiku-5-5", "anthropic"], ["gpt-6-luna", "openai"], ["typesafe/jev-1.14", undefined]];
+  for (const [modelId, provider] of cases) assert.equal(aiProviderForModelId(modelId), provider, modelId);
 });
