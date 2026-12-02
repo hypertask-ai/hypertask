@@ -325,6 +325,15 @@ test('no comment audience flag is left to refuse an agent note with no kind', ()
   assert.equal(definitions.filter(({ key }) => key === 'htpr-9063-comment-audience').length, 0)
 })
 
+test('a stale htpr-9063 row can never turn the kind refusal back on', async () => {
+  const path = require('node:path')
+  const root = path.resolve(__dirname, '..')
+  const flags = require('jiti').createJiti(__filename, { interopDefault: true, alias: { '@': path.join(root, 'src') } })(path.join(root, 'src/lib/flags.ts'))
+  const staleRow = { featureFlag: { findUnique: async () => ({ mode: 'EVERYONE' }) } }
+  assert.equal(flags.RETIRED_FEATURE_FLAG_KEYS.has('htpr-9063-comment-audience'), true)
+  assert.equal(await flags.isFeatureEnabled('htpr-9063-comment-audience', 6, staleRow), false)
+})
+
 test('agent-facing tool text says an untyped agent comment goes to the agent log', () => {
   const hello = load('src/lib/mcp/hello/getHelloPayload.ts', {
     '@/lib/flags': { isFeatureEnabled: async () => false },
