@@ -19,7 +19,7 @@ function ignoreBuild(env, args = []) {
 }
 
 test('only the latest production push builds, and only after the cutover switch', () => {
-  assert.deepEqual(workflow.concurrency, { group: 'vercel-prebuilt-deploy', 'cancel-in-progress': true });
+  assert.deepEqual(job.concurrency, { group: 'vercel-prebuilt-deploy', 'cancel-in-progress': true });
   assert.deepEqual(workflow.on.push.branches, ['production']);
   assert.ok('workflow_dispatch' in workflow.on);
   assert.match(job.if, /github\.ref == 'refs\/heads\/production'/);
@@ -35,6 +35,7 @@ test('every action is pinned to a full commit SHA', () => {
 test('deploy carries the built commit as githubCommitSha so health and drift checks match it', () => {
   assert.match(step('Decide whether app inputs changed since the live deploy').run, /vercel-ignore-build\.cjs --between "\$live" "\$sha"/);
   assert.match(step('Build production').run, /vercel@latest build --prod/);
+  assert.equal(step('Build production').env.BUILD_ID, '${{ steps.scope.outputs.sha }}');
   const deploy = step('Deploy prebuilt output to production');
   assert.equal(deploy.env.SHA, '${{ steps.scope.outputs.sha }}');
   assert.match(deploy.run, /deploy --prebuilt --prod/);
