@@ -39,7 +39,6 @@ export function defaultModelSelection(
   customEndpointConfigured = true,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ) {
   const option = resolveUserFacingModelOption(
     feature,
@@ -48,7 +47,7 @@ export function defaultModelSelection(
     { customEndpointConfigured, defaultModelOption, haiku55Enabled },
   );
   if (!option) throw new Error("This AI feature is turned off for your team");
-  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled), settings, haiku55Enabled));
+  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
 }
 
 export function normalizeProviderId(provider: string | null | undefined): ProviderId {
@@ -74,7 +73,6 @@ export function resolveModelSelection(
   personalModelOptionId: string | null,
   defaultModelOption: TAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ): ModelSelection {
   const provider = normalizeProviderId(providerInput);
   const requestedModel = modelInput?.trim();
@@ -87,7 +85,7 @@ export function resolveModelSelection(
     haiku55Enabled
       ? getAiModelOptionById(modelOptionId, true) ?? getAiModelOptionById(requestedModel, true)
       : getAiModelOptionById(modelOptionId) ?? getAiModelOptionById(requestedModel);
-  if (modelOption) return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled));
+  if (modelOption) return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
 
   return defaultModelSelection(
     settings,
@@ -96,7 +94,6 @@ export function resolveModelSelection(
     true,
     defaultModelOption,
     haiku55Enabled,
-    deepseekFlashFastEnabled,
   );
 }
 

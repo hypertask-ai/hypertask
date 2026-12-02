@@ -1,4 +1,4 @@
-import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG , HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG } from "@/lib/flags/keys";
+import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 export { escapeHtml } from "./editorAiPrompts";
 export { NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts } from "./editorAiPrompts";
@@ -341,7 +341,6 @@ export function defaultModelSelection(
   customEndpointConfigured = true,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ) {
   const option = resolveUserFacingModelOption(
     feature,
@@ -350,7 +349,7 @@ export function defaultModelSelection(
     { customEndpointConfigured, defaultModelOption, haiku55Enabled }
   );
   if (!option) throw new Error("This AI feature is turned off for your team");
-  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled), settings, haiku55Enabled));
+  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
 }
 
 function resolveTaskWriterSelection(
@@ -359,7 +358,6 @@ function resolveTaskWriterSelection(
   modelOptionId?: string | null,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ): { provider: ProviderId; model: string; modelOption?: TAiModelOption } {
   const provider = normalizeProvider(sourceSelected);
   const requestedModel = modelSelected?.trim();
@@ -374,14 +372,13 @@ function resolveTaskWriterSelection(
           true,
           defaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
   }
 
   const modelOption =
     getAiModelOptionById(modelOptionId, haiku55Enabled) ?? getAiModelOptionById(requestedModel, haiku55Enabled);
   if (modelOption) {
-    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled));
+    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
   }
 
   return defaultModelSelection(
@@ -391,7 +388,6 @@ function resolveTaskWriterSelection(
     true,
     defaultModelOption,
     haiku55Enabled,
-    deepseekFlashFastEnabled,
   );
 }
 
@@ -683,9 +679,6 @@ export async function selectTaskWriterModel(args: {
     const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
     hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
   }
-  const deepseekFlashFastEnabled = await import("@/lib/flags")
-    .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, args.userId ?? 0))
-    .catch(() => false);
   const grokGemini4Enabled = await import("@/lib/flags")
     .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, args.userId ?? 0))
     .catch(() => false);
@@ -745,7 +738,6 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       )
     : resolveTaskWriterSelection(
         args.sourceSelected,
@@ -753,7 +745,6 @@ export async function selectTaskWriterModel(args: {
         args.modelOptionId,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
   if (selection.modelOption) {
     selection = selectionFromModelOption(
@@ -806,7 +797,6 @@ export async function selectTaskWriterModel(args: {
       false,
       requestDefaultModelOption,
       haiku55Enabled,
-      deepseekFlashFastEnabled,
     );
     byokApiKey = await resolveAiFallbackCredential(
       () => getSelectionApiKey(selection), new Error("This team's custom AI key is unavailable."),
@@ -821,7 +811,6 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
     } else if (!byokApiKey) {
       selection = defaultModelSelection(
@@ -831,7 +820,6 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
       byokApiKey = await resolveAiFallbackCredential(
         () => getSelectionApiKey(selection), new Error("This team's OpenRouter key is unavailable."),

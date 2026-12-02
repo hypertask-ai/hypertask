@@ -349,7 +349,7 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
       "@/app/api/ai/_lib/tokenPassOrder": {},
       "@/lib/flags/definitions/htpr-9732-token-pass-order": { HTPR_9732_TOKEN_PASS_ORDER_FLAG: "htpr-9732-token-pass-order" },
       "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => {} },
-      "@/lib/flags/keys": { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG: "htpr-7730-deepseek-flash-fast" },
+      "@/lib/flags/keys": {},
       "@/app/api/ai/_lib/autoModel": { isAutoRequest: () => false },
       "next/server": {},
       "@/lib/prisma": { __esModule: true, default: {

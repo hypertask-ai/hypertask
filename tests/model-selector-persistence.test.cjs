@@ -200,30 +200,21 @@ test("explicit user selection still saves while model flags are unresolved", asy
 });
 
 for (const mobile of [false, true]) {
-  test(`saved Fast is retained until its flag loads (${mobile ? "mobile" : "desktop"})`, async () => {
+  test(`saved Fast is retained (${mobile ? "mobile" : "desktop"})`, async () => {
     await withPicker(async ({ chosen, update }) => {
       await update(flagValues(false));
       assert.deepEqual(chosen, []);
-      await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": true });
-      assert.deepEqual(chosen, []);
-      await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
-      assert.deepEqual(chosen, ["claude-haiku-5-5"]);
     }, { mobile, selectedId: "deepseek-v4.1-flash-fast" });
   });
 }
 
-test("the model picker lists Fast only while its ticket flag is On", async () => {
+test("the model picker lists Fast", async () => {
   await withPicker(async ({ container, update }) => {
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
+    await update(flagValues(false));
     await act(async () => container.querySelector("button").click());
     const modelMenu = [...container.querySelectorAll("button")].find((button) => button.textContent.startsWith("Model"));
     await act(async () => modelMenu.click());
-    const hasFast = () => [...container.querySelectorAll("button")].some((button) => button.textContent.includes("DeepSeek V4.1 Flash Fast"));
-    assert.equal(hasFast(), false);
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": true });
-    assert.equal(hasFast(), true);
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
-    assert.equal(hasFast(), false);
+    assert.equal([...container.querySelectorAll("button")].some((button) => button.textContent.includes("DeepSeek V4.1 Flash Fast")), true);
   });
 });
 

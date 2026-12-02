@@ -1,7 +1,6 @@
 "use client";
 
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG } from "@/lib/flags/definitions/htpr-7730-deepseek-flash-fast";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-qwen-max-byok";
 import { aiModelOptions, getAiModelOptionById, isAiModelOptionVisible, isGrokGemini4ModelKey, isHtpr8207ModelKey } from "@/lib/aiModelOptions";
@@ -55,17 +54,13 @@ export function AgentConfigForm({
   handleVisibilityChange, providerKeyLoaded, visibilityNotice, savingImportant,
   handleImportantToggle, currentUser,
 }: Props) {
-  const deepseekFlashFastEnabled = useFlag(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const htpr8207ModelsEnabled = useFlag(HTPR_8207_QWEN_MAX_BYOK_FLAG);
-  const flagModelOptions = deepseekFlashFastEnabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => option.modelKey !== "deepseek-v4.1-flash-fast");
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
-    ? flagModelOptions
-    : flagModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
+    ? aiModelOptions
+    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
   const ticketModelOptions = htpr8207ModelsEnabled
     ? gatedModelOptions
     : gatedModelOptions.filter((option) => !isHtpr8207ModelKey(option.modelKey));

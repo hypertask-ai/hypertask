@@ -44,7 +44,7 @@
 - `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-chat-open-switches` With `htpr-7650-ai-chat-open-switches` on, Settings has three per-person switches: new tickets, opened tickets, and boards.
 - `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
-- `deepseek-flash-fast` With `htpr-7730-deepseek-flash-fast` on, the picker lists DeepSeek V4.1 Flash Fast. Off hides it and saved or requested choices use the plan default.
+- `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` With `htpr-7780-docs-routing` on, product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state.
 - `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
@@ -218,7 +218,7 @@ With `htpr-7689-prompt-caching` on, send a normal gateway chat turn. Claude mode
 
 ### DeepSeek Flash Fast
 
-With `htpr-7730-deepseek-flash-fast` on, open the model picker in chat or in Settings. DeepSeek V4.1 Flash Fast is listed, from `src/lib/aiModelOptions.ts`. Choose it and send. The stream body carries that option. Off hides the row. A saved or requested choice of that model falls back to the plan default. The option costs more than DeepSeek V4.1 Flash and draws on the team AI allowance.
+Open the model picker in chat or in Settings. DeepSeek V4.1 Flash Fast is listed, from `src/lib/aiModelOptions.ts`. Choose it and send. The stream body carries that option. The option costs more than DeepSeek V4.1 Flash and draws on the team AI allowance.
 
 ### Ctrl+Tab between chats
 

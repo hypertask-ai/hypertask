@@ -5,7 +5,6 @@ const test = require("node:test");
 const root = path.resolve(__dirname, "..");
 const optionId = "deepseek-v4.1-flash-fast";
 const gatewaySlug = "deepseek/deepseek-v4.1-flash-1017-fast";
-const flagKey = "htpr-7730-deepseek-flash-fast";
 const originalCache = new Map(Object.entries(require.cache));
 let jitiEntryId = 0;
 
@@ -66,21 +65,7 @@ test("Flash Fast is a distinct gateway option immediately after snapshot-pinned 
   }
 });
 
-test("the ticket feature flag is client-safe and live for Everyone by default", () => {
-  const flag = loadTs("src/lib/flags/definitions/htpr-7730-deepseek-flash-fast.ts");
-  const definition = flag.default ?? flag;
-  assert.equal(flag.HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, flagKey);
-  assert.equal(definition.key, flagKey);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.risk, "new");
-  assert.equal(definition.releaseRisk.highRisk, "money");
-  assert.ok(definition.releaseRisk.reason);
-  assert.ok(definition.description);
-  assert.match(definition.shippedOn, /^\d{4}-\d{2}-\d{2}$/);
-});
-
-test("shared picker filtering hides only Fast when Off and restores it when On", () => {
+test("the shared visibility filter hides only Fast unless the caller allows it", () => {
   const catalog = loadTs("src/lib/aiModelOptions.ts");
   const option = catalog.getAiModelOptionById(optionId);
   for (const haiku55Enabled of [false, true]) {
@@ -94,7 +79,7 @@ test("shared picker filtering hides only Fast when Off and restores it when On",
   }
 });
 
-test("saved and requested Fast choices use each plan default while Off", () => {
+test("saved and requested Fast choices are kept on every plan", () => {
   const catalog = loadTs("src/lib/aiModelOptions.ts");
   stubModule("src/app/api/ai/_lib/providerGate.ts", { filterModelOptionForTeam: (option) => option });
   stubModule("src/app/api/ai/_lib/modelProvider.ts", {});
@@ -103,13 +88,10 @@ test("saved and requested Fast choices use each plan default while Off", () => {
   for (const plan of ["Free", "Pro", "AI", "BYOK"]) {
     for (const haiku55Enabled of [false, true]) {
       const planDefault = catalog.getDefaultAiModelOptionForPlan(plan, true, haiku55Enabled);
-      for (const enabled of [false, true]) {
-        const expectedId = enabled ? optionId : planDefault.id;
-        assert.equal(catalog.resolveAiModelOption([optionId], planDefault, haiku55Enabled, enabled).id, expectedId);
-        assert.equal(models.resolveModelSelection("gateway", gatewaySlug, optionId, settings, "aiChat", null, planDefault, haiku55Enabled, enabled).modelOption.id, expectedId);
-        assert.equal(models.defaultModelSelection(settings, "aiChat", optionId, true, planDefault, haiku55Enabled, enabled).modelOption.id, expectedId);
-        assert.equal(models.defaultModelSelection({ ...settings, featureModels: { aiChat: optionId } }, "aiChat", null, true, planDefault, haiku55Enabled, enabled).modelOption.id, expectedId);
-      }
+      assert.equal(catalog.resolveAiModelOption([optionId], planDefault, haiku55Enabled).id, optionId);
+      assert.equal(models.resolveModelSelection("gateway", gatewaySlug, optionId, settings, "aiChat", null, planDefault, haiku55Enabled).modelOption.id, optionId);
+      assert.equal(models.defaultModelSelection(settings, "aiChat", optionId, true, planDefault, haiku55Enabled).modelOption.id, optionId);
+      assert.equal(models.defaultModelSelection({ ...settings, featureModels: { aiChat: optionId } }, "aiChat", null, true, planDefault, haiku55Enabled).modelOption.id, optionId);
     }
   }
 });
@@ -204,14 +186,9 @@ test("the exact Fast slug uses live gateway catalog pricing without a model over
   }
 });
 
-test("Settings model responses and writes honor the authenticated user's flag", async () => {
-  let enabled = false;
+test("Settings model responses and writes keep a saved Fast choice", async () => {
   let settings = { providers: { deepseek: true }, featureModels: { aiChat: optionId } };
-  const checks = [];
-  stubModule("src/lib/flags.ts", { isFeatureEnabled: async (key, userId) => {
-    checks.push([key, userId]);
-    return enabled;
-  } });
+  stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
   stubModule("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 985 }) });
   stubModule("src/lib/prisma.ts", { default: { user: { findUnique: async () => ({ id: 985, accountId: 42 }) } } });
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", {});
@@ -235,23 +212,10 @@ test("Settings model responses and writes honor the authenticated user's flag", 
     assert.equal(status, 200);
     return body;
   };
-  const hidden = await request("GET");
-  assert.equal(hidden.aiChat.model, null);
-  assert.equal(hidden.aiChat.effectiveModel, "claude-haiku-5-5");
-  settings.providers.anthropic = false;
-  const filtered = await request("GET");
-  const catalog = loadTs("src/lib/aiModelOptions.ts");
-  assert.notEqual(catalog.getAiModelDefinition(catalog.getAiModelOptionById(filtered.aiChat.effectiveModel).modelKey).provider, "anthropic");
-  delete settings.providers.anthropic;
-  enabled = true;
   const shown = await request("GET");
   assert.equal(shown.aiChat.model, optionId);
   assert.equal(shown.aiChat.effectiveModel, optionId);
-  enabled = false;
-  const fallback = await request("POST");
-  assert.equal(fallback.aiChat.model, null);
-  assert.equal(fallback.aiChat.effectiveModel, "claude-haiku-5-5");
-  enabled = true;
-  assert.equal((await request("POST")).aiChat.model, optionId);
-  assert.deepEqual(checks.filter(([key]) => key === flagKey), Array.from({ length: 5 }, () => [flagKey, 985]));
+  const saved = await request("POST");
+  assert.equal(saved.aiChat.model, optionId);
+  assert.equal(saved.aiChat.effectiveModel, optionId);
 });
