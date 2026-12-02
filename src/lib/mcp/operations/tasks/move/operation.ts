@@ -224,6 +224,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const taskState = await prisma.task.findUnique({
+      where: { id: taskRef.id },
+      select: { status: true },
+    });
+    if (taskState?.status === "Archive") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Archived tasks cannot move to another board. Unarchive them first.",
+          code: "task_archived",
+        },
+        { status: 409 }
+      );
+    }
+
     if (ctx.agentId) {
       const acceptedMembership = await prisma.member.findFirst({
         where: {
