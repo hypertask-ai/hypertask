@@ -1132,7 +1132,6 @@
   "tests/htpr-8204-conflict-refusal.test.cjs": 59,
   "tests/htpr-8205-agent-clear-blocker.test.cjs": 118,
   "tests/htpr-8207-model-pickers.test.cjs": 121,
-  "tests/htpr-8215-agent-archive-delete-flag.test.cjs": 2,
   "tests/htpr-8216-task-share-route.test.cjs": 34,
   "tests/htpr-8216-task-share-tools.test.cjs": 2572,
   "tests/htpr-8216-task-share.test.cjs": 35,
