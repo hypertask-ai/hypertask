@@ -35,7 +35,7 @@
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
 - `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
 - `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
-- `bulk-move-board` With `htpr-8737-bulk-move-board` on for Owner + QA, selected tickets can move to another board. The drive is under Bulk move between boards. Off hides the command and the bulk endpoint refuses.
+- `bulk-move-board` Selected tickets can move to another board. The drive is under Bulk move between boards.
 - `bulk-archive-instant-hide` With `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` both on, archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path. Off waits on that path.
 - `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
 - `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
@@ -111,8 +111,7 @@ after a stale refresh or reload, with Running-only off and on. Failed cards stay
 
 ### Bulk move between boards
 
-With `htpr-8737-bulk-move-board` on for Owner + QA, use two writable boards. On the
-source board, select three tickets, including a parent and its child. Open
+Use two writable boards. On the source board, select three tickets, including a parent and its child. Open
 Ctrl+K, choose **Move selected tasks to board**, then pick the target board
 and an active column. Check all three leave the source. Reload the source
 and check they remain absent. Open the target and reload it; check all three
@@ -120,8 +119,8 @@ are in the chosen column and the child still belongs to its parent.
 
 Repeat with a ticket the actor cannot move and one they can. Check the failed
 ticket stays selected and is named in the error. Reload both boards and check
-only the permitted move persisted. As a user without the flag or write access,
-check the bulk endpoint refuses the request and neither board changes.
+only the permitted move persisted. As a user without write access, check the
+bulk endpoint refuses the request and neither board changes.
 
 ### Coverage drives for the remaining board flags
 
