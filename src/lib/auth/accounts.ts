@@ -96,11 +96,16 @@ export const mergeCurrentAccount = (
 
 export const switchAccount = async (
   sessionToken: string,
+  returnTo?: string,
 ): Promise<boolean> => {
   const activated = await activateAccount(sessionToken);
   if (!activated) return false;
 
-  window.location.assign("/inbox");
+  if (returnTo === window.location.pathname + window.location.search + window.location.hash) {
+    window.location.reload();
+  } else {
+    window.location.assign(returnTo ?? "/inbox");
+  }
   return true;
 };
 

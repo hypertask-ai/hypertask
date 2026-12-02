@@ -83,7 +83,7 @@ for (const mobile of [false, true]) test(`flag on pins counted selection group a
     assert.equal(fx.groups[0].group, "3 selected tasks");
     assert.deepEqual(fx.groups[0].commandLists.map(row => row.name), newNames);
     assert.deepEqual(fx.groups[0].commandLists.map(row => row.keyboard),
-      [["M"], ["A"], ["T"], ["CTRL", "E"], ["CTRL", "A"], undefined, ["ESC"]]);
+      [["M"], ["A"], ["T"], ["CTRL", "E"], ["CTRL", "A"], ["SHIFT", "A"], ["ESC"]]);
     assert.ok(fx.groups[0].commandLists.every(row => row.keywords.includes("selected tasks")));
     assert.equal(fx.groups.some(group => ["Frequently used", "Get started"].includes(group.group)), false);
     fx.render(5);

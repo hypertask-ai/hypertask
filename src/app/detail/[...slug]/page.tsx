@@ -10,7 +10,7 @@ import {
 import { Metadata } from "next";
 import { getServerCookieUser, requireServerCookieUser } from "@/lib/auth/serverUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { HTPR_6868_TICKET_PREFIX_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG, HTPR_7848_SUMMARY_ON_VIEW_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_6868_TICKET_PREFIX_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG, HTPR_7848_SUMMARY_ON_VIEW_FLAG, HTPR_7925_FREE_AUTO_AI_CAP_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 
 import { redirect } from "next/navigation";
@@ -27,6 +27,7 @@ import { filterCommentReadReceipts } from "@/utils/controllers/comments/readRece
 import { listTaskAgentRunActivities } from "@/lib/agentRuns/service";
 import { requestTaskSummaryRefreshOnView } from "@/app/api/ai/_lib/taskSummaryFreshness";
 import { waitUntil } from "@vercel/functions";
+import { recordDetailPageBoardActivity } from "@/lib/ai/detailPageBoardActivity";
 import Unauthorized from "../../unauthorized/page";
 
 
@@ -109,6 +110,14 @@ export default async function Page(
     return <Unauthorized />;
   }
 
+  try {
+    const teamOwnerId = task.project?.team?.googleAccount?.userId;
+    if (teamOwnerId && await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, teamOwnerId)) {
+      await recordDetailPageBoardActivity(task.projectId, userObj);
+    }
+  } catch (error) {
+    console.warn("[humanBoardActivity] Switch lookup failed", task.id, error);
+  }
   try {
     if (await isFeatureEnabled(HTPR_7848_SUMMARY_ON_VIEW_FLAG, task.userId)) {
       waitUntil(requestTaskSummaryRefreshOnView({ taskId: task.id, ownerUserId: task.userId }).catch(() => undefined));

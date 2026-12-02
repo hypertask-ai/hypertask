@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-process.env.FEATURE_FLAG_TYPESCRIPT_PATH = createRequire(import.meta.url).resolve("typescript");
+const require = createRequire(import.meta.url);
+process.env.FEATURE_FLAG_TYPESCRIPT_PATH = require.resolve("typescript");
 const { FLAG_DEFINITIONS_DIRECTORY, parseFlagFiles } = await import("../.github/scripts/feature-flag-registry.mjs");
 
 export function generateFlagIndex(root = process.cwd()) {
@@ -38,7 +40,15 @@ export function generateFlagIndex(root = process.cwd()) {
   ].join("\n");
   let existing;
   try { existing = readFileSync(output, "utf8"); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  if (text !== existing) writeFileSync(output, text);
+  if (text !== existing) {
+    const temporary = path.join(path.dirname(directory), `.index.generated.${process.pid}.${randomUUID()}.tmp`);
+    try {
+      writeFileSync(temporary, text, { flag: "wx" });
+      renameSync(temporary, output);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+  }
   console.log(`Generated flag index (${rows.length} flags)`);
   return text;
 }

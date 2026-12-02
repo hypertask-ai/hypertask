@@ -238,7 +238,7 @@ test('phone Commands entry has the same switch, composer and existing keyboard-a
 });
 
 test('paperclip/Ctrl+U/paste attach images with thumbnails, keep files on create failure and remove them', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ dom, input, type, press, requests, fail, finish }) => {
+  await withPalette(t, { tab: 'compose', mobile: true }, async ({ dom, input, type, press, requests, fail, finish }) => {
     const fileInput = document.querySelector('input[type="file"]');
     assert.equal(fileInput.hasAttribute('accept'), false, 'the New Task window accepts documents as well as images');
     let picks = 0;
@@ -348,7 +348,7 @@ test('phone Compose focuses after rejected entry-animation focus attempts', asyn
 
 test('pending image preprocessing prevents Enter or send from dropping an attachment', async (t) => {
   let complete;
-  await withPalette(t, { tab: 'compose', processImages: (files) => new Promise((resolve) => { complete = () => resolve(files.map((file, id) => ({ file, id }))); }) }, async ({ dom, type, press, requests, fail }) => {
+  await withPalette(t, { tab: 'compose', mobile: true, processImages: (files) => new Promise((resolve) => { complete = () => resolve(files.map((file, id) => ({ file, id }))); }) }, async ({ dom, type, press, requests, fail }) => {
     const file = new dom.window.File(['png'], 'processing.png', { type: 'image/png' });
     const fileInput = document.querySelector('input[type="file"]');
     Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
@@ -389,8 +389,8 @@ test('New Task label, purple sparkle, dictation, tooltips and Tab hold on deskto
       const tab = [...document.querySelectorAll('[role="tab"]')].find((node) => node.textContent.startsWith(both ? 'New Task' : 'Compose'));
       assert.ok(tab);
       if (both) {
-        assert.ok(tab.querySelector('.lucide-sparkles'));
-        assert.match(tab.className, /text-hypertasks-ai-purple/);
+        assert.equal(tab.querySelector('.lucide-sparkles'), null);
+        assert.doesNotMatch(tab.className, /text-hypertasks-ai-purple/);
         assert.equal(document.querySelector('[data-tooltip="Search"]').textContent, 'CMD+K');
         assert.equal(document.querySelector('[data-tooltip="New Task"]').textContent, 'CMD+J');
         const search = document.querySelector('input[type="search"]');
@@ -404,7 +404,7 @@ test('New Task label, purple sparkle, dictation, tooltips and Tab hold on deskto
       if (both) {
         await React.act(async () => document.querySelector('[aria-label="Start dictation"]').click());
         assert.equal(input().value, 'Typed spoken note');
-        const otherControl = document.querySelector('[aria-label="Attach files"]');
+        const otherControl = document.querySelector(mobile ? '[aria-label="Attach files"]' : 'summary[aria-label="Add"]');
         assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, false);
         assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
         assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, true);

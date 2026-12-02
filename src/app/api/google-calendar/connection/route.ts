@@ -7,7 +7,6 @@ import {
 } from "@/app/api/google-calendar/_lib";
 import {
   getGoogleCalendarConnection,
-  googleCalendarEnabledFor,
   requestGoogleCalendarDisconnect,
   setGoogleCalendarSyncEnabled,
 } from "@/lib/googleCalendar/connection";
@@ -30,9 +29,6 @@ export async function GET(request: NextRequest) {
   const auth = await principal(request);
   if ("response" in auth) return auth.response;
   try {
-    if (!(await googleCalendarEnabledFor(auth.userId))) {
-      return noStore({ error: "Not found" }, 404);
-    }
     return noStore({
       connection: await getGoogleCalendarConnection(auth.userId),
     });
@@ -60,9 +56,6 @@ export async function PATCH(request: NextRequest) {
   if (typeof syncEnabled !== "boolean")
     return noStore({ error: "Invalid request" }, 400);
   try {
-    if (syncEnabled && !(await googleCalendarEnabledFor(auth.userId))) {
-      return noStore({ error: "Not found" }, 404);
-    }
     const found = await setGoogleCalendarSyncEnabled(auth.userId, syncEnabled);
     return found
       ? noStore({ success: true })

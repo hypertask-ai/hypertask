@@ -18,7 +18,7 @@ export async function fetchUserPreferenceController(userId: number) {
     const cacheKey = preferencesCacheKey(userId);
     const cached = await redis.get(cacheKey);
     if (reset !== "reset" && cached && cached !== INVALIDATED) {
-      return { status: 200, res: { inboxSplitsOverflowHidden: false, aiChatOpenNewTickets: null, aiChatOpenTickets: null, aiChatOpenBoards: null, ...JSON.parse(cached) } };
+      return { status: 200, res: { inboxSplitsOverflowHidden: false, leftSidebarHidden: false, aiChatOpenNewTickets: null, aiChatOpenTickets: null, aiChatOpenBoards: null, ...JSON.parse(cached) } };
     }
 
     const res = await prisma.userSetting.findUnique({
@@ -48,6 +48,7 @@ export async function fetchUserPreferenceController(userId: number) {
         aiChatOpenTickets: true,
         aiChatOpenBoards: true,
         cardParts: true,
+        leftSidebarHidden: true,
       },
     });
 
@@ -81,6 +82,7 @@ export async function fetchUserPreferenceController(userId: number) {
           aiChatOpenNewTickets: null,
           aiChatOpenTickets: null,
           aiChatOpenBoards: null,
+          leftSidebarHidden: false,
         },
       };
     }
@@ -112,6 +114,7 @@ export async function fetchUserPreferenceController(userId: number) {
         aiChatOpenNewTickets: null,
         aiChatOpenTickets: null,
         aiChatOpenBoards: null,
+        leftSidebarHidden: false,
       },
     };
   }

@@ -26,19 +26,17 @@ test("Auto is the New Task default until a real model is saved", () => {
 });
 
 test("Auto waits for the team model query and never sends a loading fallback as a pick", () => {
-  assert.equal(picker.taskWriterDefersModel(true, true, null, false), true);
-  assert.equal(picker.taskWriterDefersModel(true, true, null, true), false);
-  assert.equal(picker.taskWriterDefersModel(true, true, true, false), false);
-  assert.equal(picker.taskWriterDefersModel(true, false, null, false), false);
-  assert.equal(picker.taskWriterDefersModel(false, true, null, false), false);
+  assert.equal(picker.taskWriterDefersModel(true, null, false), true);
+  assert.equal(picker.taskWriterDefersModel(true, null, true), false);
+  assert.equal(picker.taskWriterDefersModel(true, true, false), false);
+  assert.equal(picker.taskWriterDefersModel(false, null, false), false);
 });
 
 test("a New Task Auto choice is stored only for that surface, and the request names Auto or a real model", () => {
-  assert.equal(picker.autoModelPreferenceAllowed("aiChat", "auto", false), true);
-  assert.equal(picker.autoModelPreferenceAllowed("taskWriter", "auto", true), true);
-  assert.equal(picker.autoModelPreferenceAllowed("taskWriter", "auto", false), false);
-  assert.equal(picker.autoModelPreferenceAllowed("writeWithAi", "auto", true), false);
-  assert.equal(picker.autoModelPreferenceAllowed("taskWriter", haiku.id, true), false);
+  assert.equal(picker.autoModelPreferenceAllowed("aiChat", "auto"), true);
+  assert.equal(picker.autoModelPreferenceAllowed("taskWriter", "auto"), true);
+  assert.equal(picker.autoModelPreferenceAllowed("writeWithAi", "auto"), false);
+  assert.equal(picker.autoModelPreferenceAllowed("taskWriter", haiku.id), false);
   assert.equal(picker.taskWriterPickerOption(null, null), null);
   assert.equal(picker.taskWriterPickerOption("auto", haiku.id), "auto");
   assert.equal(picker.taskWriterPickerOption(null, haiku.id, true).id, haiku.id);

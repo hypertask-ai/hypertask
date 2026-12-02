@@ -26,7 +26,7 @@ export const POST = taskWriteRoute({
         return NextResponse.json({ message: "Task id is required" }, { status: 400 });
       }
 
-      const response = await markTaskRead(parsedTaskId, session.userId);
+      const response = await markTaskRead(parsedTaskId, session.userId, session);
       return NextResponse.json(response.json, { status: response.status });
     } catch (error) {
       console.log(error);

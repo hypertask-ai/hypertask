@@ -4,7 +4,6 @@ import { isTeamComped } from "@/lib/teamComp";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7980_STRIPE_PORTAL_BILLING_FLAG } from "@/lib/flags/definitions/htpr-7980-stripe-portal-billing";
-import { HTPR_7938_FOURTEEN_DAY_TRIAL_FLAG } from "@/lib/flags/definitions/htpr-7938-fourteen-day-trial";
 import { resolveSeatQuantity } from "@/lib/resolveSeatQuantity";
 import {
   createStripeCheckout,
@@ -363,12 +362,6 @@ export async function createAuthorizedCheckoutSession(
   if (billingUpgradeIntent && !(await isFeatureEnabled(HTPR_7980_STRIPE_PORTAL_BILLING_FLAG, userId))) {
     return { status: 403, body: { message: "Billing upgrade is not available" } };
   }
-  let fourteenDayTrial = false;
-  try {
-    fourteenDayTrial = await isFeatureEnabled(HTPR_7938_FOURTEEN_DAY_TRIAL_FLAG, userId);
-  } catch {
-    console.warn("Trial duration flag lookup failed; retaining existing checkout terms");
-  }
   const stripe = getStripeInstance();
 
   return withTeamCheckoutReservation(teamId, async (reservation) => {
@@ -593,14 +586,11 @@ export async function createAuthorizedCheckoutSession(
       attempt.desired.returnUrl === returnUrl && attempt.desired.cancelUrl === cancelUrl &&
       reservedSession?.status !== "expired" ? attempt.desired : null;
     let trialDays = 0;
-    if (mode === "Trial") {
-      trialDays = fourteenDayTrial ? 14 : 7;
-      if (savedDesired) trialDays = effectiveTrialDays(savedDesired);
-    }
+    if (mode === "Trial") trialDays = savedDesired ? effectiveTrialDays(savedDesired) : 14;
     let checkoutIntent: CheckoutAttemptDesired["checkoutIntent"];
     if (savedDesired) checkoutIntent = savedDesired.checkoutIntent;
     else if (signupIntent) checkoutIntent = "signup-straight-to-board";
-    else if (fourteenDayTrial) checkoutIntent = "start-plan";
+    else checkoutIntent = "start-plan";
     const desired: CheckoutAttemptDesired = {
       cancelUrl: cancelUrl!,
       checkoutMode: mode!,

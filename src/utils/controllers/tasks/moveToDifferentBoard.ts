@@ -1,4 +1,4 @@
-import { assertTicketRoom, isPlanLimitsEnabled, isPlanLimitReachedError, scopeForProject, scopeKey } from "@/lib/planLimits";
+import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
 import { Prisma, type Task } from "@prisma/client";
@@ -500,27 +500,6 @@ export async function moveTaskToDifferentBoard(
       error: "Target project has no ticket identifier",
       statusCode: 409,
     };
-  }
-
-  if (await isPlanLimitsEnabled(currentUser.id)) {
-    await prisma.$transaction(async (tx) => {
-      const destination = await tx.project.findUniqueOrThrow({
-        where: { id: targetProjectId },
-        select: { teamId: true, ownerId: true, status: true },
-      });
-      if (destination.status !== "Normal") return;
-      const scope = scopeForProject(destination);
-      const incoming = await tx.task.findMany({
-        where: { id: { in: getAllTaskIdsRecursively(taskToMove) }, status: "Normal" },
-        select: { project: { select: { teamId: true, ownerId: true, status: true } } },
-      });
-      const delta = incoming.filter(({ project }) => project.status !== "Normal" || scopeKey(scopeForProject(project)) !== scopeKey(scope)).length;
-      await assertTicketRoom(tx, scope, delta, {
-        actorUserId: currentUser.id,
-        agentId,
-        entryPoint: "task.move.tree",
-      });
-    });
   }
 
   const parentAlreadyInTarget = taskToMove.parentTaskId

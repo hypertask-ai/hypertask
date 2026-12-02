@@ -35,7 +35,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
       "htpr-7324-plan-ai-caps": "EVERYONE",
       "htpr-7350-card-title-wrap": "OWNER_AND_QA",
       "htpr-7702-phone-chat-list": "EVERYONE",
-      "htpr-7755-bulk-preview-confirmation": "EVERYONE",
+      "htpr-7766-chat-shortcuts": "EVERYONE",
       "yper4-651-self-follow-quiet": "EVERYONE",
     },
   }));
@@ -44,7 +44,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
     "htpr-7324-plan-ai-caps": "2026-10-09T00:00:00.000Z",
     "htpr-7350-card-title-wrap": "2026-09-01T00:00:00.000Z",
     "htpr-7702-phone-chat-list": "2026-10-16T00:00:00.000Z",
-    "htpr-7755-bulk-preview-confirmation": "2026-10-16T00:00:00.000Z",
+    "htpr-7766-chat-shortcuts": "2026-10-16T00:00:00.000Z",
     "yper4-651-self-follow-quiet": "2026-10-16T00:00:00.000Z",
   }));
   const run = (extra) => spawnSync(process.execPath, [

@@ -159,7 +159,7 @@ test("removing a match or adding a second board restores the contextual board be
 test("a cold board list cannot race Enter or Send and save on the old board", async (t) => {
   notifyManager.setScheduler(queueMicrotask);
   t.after(() => notifyManager.setScheduler(defaultScheduler));
-  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards }, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
+  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards, mobile: true }, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
     flags[flag] = true;
     await rerender();
     await type("Improve search in Hypertask Product");

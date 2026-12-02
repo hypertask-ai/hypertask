@@ -21,7 +21,7 @@ const loadRow = (collapseEnabled) =>
     "@/components/Common/UserAvatar": empty,
     "../../TaskDetail/TaskOptions/HTCButton": () => React.createElement("img", { width: 16, height: 16 }),
     "@/hooks/useFlag": {
-      useFlag: (key) => key === "htpr-8970-calm-cards" || (key === flagKey && collapseEnabled),
+      useFlag: (key) => key === flagKey && collapseEnabled,
     },
     "@/lib/agentStatus/cardStatus": { useCardAgentStatus: () => null, stackFaces: (users, agents) => ({ users, agents }) },
     "@/lib/agentStatus/AgentStatusDot": empty,

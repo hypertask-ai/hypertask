@@ -36,7 +36,6 @@ function identityFixture(options = {}) {
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/crypto/byokCipher": { decryptSecret: () => actor.botToken },
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "htpr-6817-slack-app", isFeatureEnabled: async (_key, userId) => options.enabledIds ? options.enabledIds.includes(userId) : options.enabled !== false },
     "@/lib/slack/api": { callSlackApi: async (method, _token, params) => {
       assert.equal(method, "users.info"); assert.equal(params.user, "U1");
       return { ok: true, user: { is_email_confirmed: true, profile: { email: " PERSON@EXAMPLE.COM " }, ...options.slackUser } };
@@ -72,24 +71,6 @@ for (const [name, options] of [
   });
 }
 
-for (const installerId of [42, 6]) {
-  for (const userId of [6, 985, 42]) {
-    for (const slackUser of [{ is_bot: true }, { deleted: true }]) {
-      test(`first-contact hardening for user ${userId} ignores installer ${installerId}'s flag (${slackUser.is_bot ? "bot" : "deleted"})`, async () => {
-        const fixture = identityFixture({ installerId, enabledIds: [6, 985], allowedIds: [userId], teamUser: { id: userId }, slackUser });
-        const result = await fixture.resolveSlackActor("T1", "U1");
-        if (userId === 42) {
-          assert.equal(result.user.id, userId);
-          assert.equal(fixture.writes.length, 1);
-        } else {
-          assert.equal(result, null);
-          assert.equal(fixture.writes.length, 0);
-        }
-      });
-    }
-  }
-}
-
 test("ambiguous verified matches are never linked", () => {
   const { selectConfirmedUniqueTeamMember } = identityFixture();
   assert.equal(selectConfirmedUniqueTeamMember({ is_email_confirmed: true, profile: { email: actor.user.email } }, [
@@ -106,49 +87,39 @@ test("stale links are removed and a concurrent link cannot escape the installing
   assert.equal(await concurrent.resolveSlackActor("T1", "U1"), null);
 });
 
-for (const userId of [6, 985, 42]) {
-  for (const isMember of [false, true]) {
-    test(`concurrent user ${userId}'s rollout controls membership validation (${isMember ? "member" : "nonmember"})`, async () => {
-      const candidateId = userId === 42 ? 6 : 42;
-      const fixture = identityFixture({
-        installerId: 42, enabledIds: [6, 985], teamUser: { id: candidateId },
-        collision: true, collisionUser: { ...actor.user, id: userId },
-        allowedIds: isMember ? [candidateId, userId] : [candidateId],
-      });
-      const result = await fixture.resolveSlackActor("T1", "U1");
-      if (userId !== 42 && !isMember) assert.equal(result, null);
-      else assert.equal(result.user.id, userId);
-      assert.deepEqual(fixture.membershipChecks, userId === 42 ? [] : [userId]);
-      assert.deepEqual(fixture.writes, [{ installId: actor.installId, slackUserId: actor.slackUserId, userId: candidateId }]);
+for (const isMember of [false, true]) {
+  test(`a concurrent link is checked against the installing team (${isMember ? "member" : "nonmember"})`, async () => {
+    const userId = 985;
+    const candidateId = 42;
+    const fixture = identityFixture({
+      installerId: 42, teamUser: { id: candidateId },
+      collision: true, collisionUser: { ...actor.user, id: userId },
+      allowedIds: isMember ? [candidateId, userId] : [candidateId],
     });
-  }
+    const result = await fixture.resolveSlackActor("T1", "U1");
+    if (isMember) assert.equal(result.user.id, userId);
+    else assert.equal(result, null);
+    assert.deepEqual(fixture.membershipChecks, [userId]);
+    assert.deepEqual(fixture.writes, [{ installId: actor.installId, slackUserId: actor.slackUserId, userId: candidateId }]);
+  });
 }
 
-test("disconnect suppression lasts until explicit connect, and flag off leaves legacy mapping unchanged", async () => {
+test("disconnect suppression lasts until explicit connect", async () => {
   const fixture = identityFixture();
   await fixture.setSlackAutoLinkDisabled(actor.installId, "U1", actor.user.id);
   assert.equal(await fixture.resolveSlackActor("T1", "U1"), null);
   assert.equal(fixture.writes.length, 0);
   await fixture.setSlackAutoLinkDisabled(actor.installId, "U1", null);
   assert.equal((await fixture.resolveSlackActor("T1", "U1")).user.id, 42);
-  const legacy = identityFixture({ enabled: false });
-  await legacy.setSlackAutoLinkDisabled(actor.installId, "U1", actor.user.id);
-  assert.equal((await legacy.resolveSlackActor("T1", "U1")).user.id, 42);
 });
 
 for (const userId of [6, 985]) {
-  test(`disconnect retains rollout identity ${userId} after link deletion in an ordinary user's installation`, async () => {
-    const options = { installerId: 42, linked: { ...actor.user, id: userId }, teamUser: { id: userId }, allowedIds: [userId], enabledIds: [userId] };
+  test(`disconnect retains identity ${userId} after link deletion in an ordinary user's installation`, async () => {
+    const options = { installerId: 42, linked: { ...actor.user, id: userId }, teamUser: { id: userId }, allowedIds: [userId] };
     const fixture = identityFixture(options);
-    const feature = loadTs("src/lib/slack/feature.ts", {
-      "@/lib/prisma": { __esModule: true, default: fixture.prisma },
-      "@/lib/slack/userLink": fixture,
-      "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "htpr-6817-slack-app", isFeatureEnabled: async (_key, id) => options.enabledIds.includes(id) },
-    });
     const { handleSlackCommand } = loadTs("src/lib/slack/commandHandler.ts", {
       "@/lib/prisma": { __esModule: true, default: fixture.prisma },
       "@/lib/slack/userLink": fixture,
-      "@/lib/slack/feature": feature,
       "@/lib/slack/actions": {},
       "@/lib/slack/rateLimit": { claimSlackActionCapacity: async () => true },
       "@/lib/slack/api": { postSlackResponseUrl: async () => {} },
@@ -158,30 +129,20 @@ for (const userId of [6, 985]) {
     assert.equal(options.linked, null);
     assert.equal(fixture.redis.strings.get(`slack:disconnected:${actor.installId}:U1`), String(userId));
     assert.equal(await fixture.resolveSlackActor("T1", "U1"), null);
-    assert.equal(await feature.isSlackAppEnabled("T1", "U1"), true);
     assert.equal(fixture.writes.filter((write) => write.userId).length, 0);
     await handleSlackCommand({ ...payload, text: "connect" }, "https://app.hypertask.ai");
     assert.equal((await fixture.resolveSlackActor("T1", "U1")).user.id, userId);
     assert.equal(fixture.redis.strings.size, 0);
-
-    await handleSlackCommand(payload, "https://app.hypertask.ai");
-    options.enabledIds = [];
-    assert.equal((await fixture.resolveSlackActor("T1", "U1")).user.id, userId);
-    assert.equal(await feature.isSlackAppEnabled("T1", "U1"), false);
-    await handleSlackCommand({ ...payload, text: "connect" }, "https://app.hypertask.ai");
-    assert.equal(fixture.redis.strings.size, 0);
-    options.enabledIds = [userId];
-    assert.equal((await fixture.resolveSlackActor("T1", "U1")).user.id, userId);
   });
 }
 
 for (const disconnectedUserId of [6, 985]) {
   for (const alreadyLinked of [false, true]) {
-    test(`authenticated confirmation clears disconnect ${disconnectedUserId} for a flag-off account (${alreadyLinked ? "existing" : "new"} link)`, async () => {
+    test(`authenticated confirmation clears disconnect ${disconnectedUserId} (${alreadyLinked ? "existing" : "new"} link)`, async () => {
       const previous = process.env.SLACK_CLIENT_SECRET;
       process.env.SLACK_CLIENT_SECRET = "test-client-secret";
       try {
-        const fixture = identityFixture({ installerId: 42, enabledIds: [disconnectedUserId], linked: alreadyLinked ? actor.user : null });
+        const fixture = identityFixture({ installerId: 42, linked: alreadyLinked ? actor.user : null });
         const findFirst = fixture.prisma.slackInstall.findFirst;
         fixture.prisma.slackInstall.findFirst = async (input) => input.where.team ? findFirst(input) : { id: actor.installId };
         fixture.prisma.slackUserLink.findUnique = async ({ where }) => !alreadyLinked ? null : where.installId_slackUserId ? { userId: actor.user.id } : { slackUserId: "U1" };
@@ -190,7 +151,6 @@ for (const disconnectedUserId of [6, 985]) {
         const { handleSlackCommand } = loadTs("src/lib/slack/commandHandler.ts", {
           "@/lib/prisma": { __esModule: true, default: fixture.prisma },
           "@/lib/slack/userLink": fixture,
-          "@/lib/slack/feature": { isSlackAppEnabled: async () => false },
           "@/lib/slack/actions": {},
           "@/lib/slack/rateLimit": { claimSlackActionCapacity: async () => true },
           "@/lib/slack/taskCreateIntent": { claimSlackEventOnce: async () => true },
@@ -222,7 +182,7 @@ test("connect fallback issues a signed user-bound link and confirmation refuses 
     const { handleSlackCommand } = loadTs("src/lib/slack/commandHandler.ts", {
       "@/lib/prisma": { __esModule: true, default: { slackInstall: { findUnique: async () => ({ id: actor.installId }), findFirst: async () => ({ id: actor.installId }) } } },
       "@/lib/slack/actions": { executeSlackAction: () => assert.fail("connect executed task action") },
-      "@/lib/slack/userLink": { resolveSlackActor: async () => null, isSlackInstallTeamMember: async () => true },
+      "@/lib/slack/userLink": { resolveSlackActor: async () => null, isSlackInstallTeamMember: async () => true, setSlackAutoLinkDisabled: async () => {} },
       "@/lib/slack/rateLimit": { claimSlackActionCapacity: async () => true },
       "@/lib/slack/api": { postSlackResponseUrl: async (...args) => responses.push(args) },
     });

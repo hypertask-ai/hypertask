@@ -1,9 +1,13 @@
+"use client";
+
 import React, { useState, useEffect } from "react";
 import "@/styles/AttachmentView.scss";
 import { IAttachment, TCarousalItems } from "@/models/model";
 import { Paperclip } from "lucide-react";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
 import { attachmentDisplaySrc, heicPreviewUrl } from "@/lib/media/heicPreview";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 
 interface IProps {
   attachments: IAttachment[];
@@ -15,6 +19,7 @@ interface IProps {
 
 const AttachmentView = (props: IProps) => {
   const compact = Boolean(props.compact);
+  const steadyThumb = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   const [unrenderable, setUnrenderable] = useState<Set<string>>(new Set());
   const markUnrenderable = (source: string) =>
     setUnrenderable((previous) =>
@@ -81,6 +86,8 @@ const AttachmentView = (props: IProps) => {
                         <img
                           className="h-full w-full rounded-md object-contain"
                           src={displaySrc}
+                          width={steadyThumb ? 52 : undefined}
+                          height={steadyThumb ? 52 : undefined}
                           alt={attachment.fileName}
                           onError={() => markUnrenderable(attachment.fileSource)}
                         />

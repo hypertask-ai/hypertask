@@ -184,7 +184,7 @@ test('compose retains the unfurled image URL and uploaded images use distinct to
   });
 });
 
-test('compose keeps non-image URLs as plain links and does not unfurl image URLs embedded in prose', async () => {
+test('compose keeps non-image URLs as plain links and keeps a pasted image URL from prose inline', async () => {
   for (const url of ['https://example.com/docs', 'https://example.com/file.heic', 'https://example.com/page?image=photo.png']) {
     const html = `<p><a href="${url}">${url}</a></p>`;
     await withWriter({ html: `<h1 id="ai-generated-task-title">Reference</h1>${html}` }, async ({ createComposedTask, project, creates, writes }) => {
@@ -195,7 +195,7 @@ test('compose keeps non-image URLs as plain links and does not unfurl image URLs
   }
   await withWriter({ html: '<h1 id="ai-generated-task-title">Reference</h1><p>Use https://example.com/photo.png as context</p>' }, async ({ createComposedTask, project, creates }) => {
     await createComposedTask({ text: 'Use https://example.com/photo.png as context', files: [], project, userId: 985 });
-    assert.equal(creates[0].description, '<p>Use https://example.com/photo.png as context</p>');
+    assert.equal(creates[0].description, '<p>Use https://example.com/photo.png as context</p><p><img src="https://example.com/photo.png" alt=""></p>');
   });
 });
 
@@ -226,7 +226,7 @@ for (const [label, config] of [
         };
         await assert.rejects(createComposedTask({ text: '  Fix <login> & spacing\nKeep every line  ', files: [], project, userId: 985, existingTaskId, trace, onProgress: (stage) => stages.push(stage) }),
           /The task writer failed\. Your note is still here\. Try again\./);
-        assert.deepEqual(traceEvents.map(([kind, value]) => [kind, typeof value === 'string' ? value : 'ms']), [['begin', 'ms'], ['complete', 'error', 'ms']],
+        assert.deepEqual(traceEvents.map(([kind, ...values]) => [kind, ...values.map((value) => typeof value === 'string' ? value : 'ms')]), [['begin', 'ms'], ['complete', 'error', 'ms']],
           'a failed writer still records its attempt and measured writer time');
         assert.equal(typeof traceEvents[1][2], 'number');
         assert.deepEqual(creates, []);

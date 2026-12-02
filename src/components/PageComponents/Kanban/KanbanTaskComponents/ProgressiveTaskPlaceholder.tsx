@@ -10,7 +10,6 @@ type ProgressiveTaskPlaceholderProps = {
   onReveal: (taskId: number, restoreFocus?: boolean) => void;
   onOpen: (task: ITask) => void;
   keyboardAccessible?: boolean;
-  cleanup?: boolean;
 };
 
 const estimatedTaskHeight = (task: ITask) => {
@@ -31,7 +30,6 @@ const ProgressiveTaskPlaceholder = ({
   onReveal,
   onOpen,
   keyboardAccessible = false,
-  cleanup = false,
 }: ProgressiveTaskPlaceholderProps) => {
   return (
   <div
@@ -39,9 +37,7 @@ const ProgressiveTaskPlaceholder = ({
     id={`task-${task.id}`}
     data-progressive-task-id={task.id}
     aria-label={task.title}
-    className={`block rounded-[5px] border-thin border-transparent bg-cardBackground py-2 text-dense text-white-black ${
-      cleanup ? "pl-3 pr-2" : "px-2"
-    }`}
+    className="block rounded-[5px] border-thin border-transparent bg-cardBackground py-2 pl-3 pr-2 text-dense text-white-black"
     {...provided.draggableProps}
     {...provided.dragHandleProps}
     style={{

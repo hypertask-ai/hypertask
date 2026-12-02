@@ -175,19 +175,18 @@ test('updateView still replaces the stored filters when only native board filter
   assert.deepEqual(updateCalls[0].data.board_filters, { matchFilters: 'ANY', addedFilters: [] });
 });
 
-test('updateView refuses hide-tags when the flat label_match asks for it and the flag is off', async () => {
+test('updateView saves hide-tags when the flat label_match asks for it', async () => {
   const { updateView, updateCalls } = fixture({ matchFilters: 'ANY', addedFilters: [] });
 
-  await assert.rejects(
-    updateView({
-      viewId: 'view-1',
-      userId: 6,
-      board_filters: { matchFilters: 'ANY', addedFilters: [] },
-      filters: { label_names: ['Bug'], label_match: 'HIDE' },
-    }),
-    /Hiding tickets by tag is not available\./,
-  );
-  assert.deepEqual(updateCalls, []);
+  await updateView({
+    viewId: 'view-1',
+    userId: 6,
+    board_filters: { matchFilters: 'ANY', addedFilters: [] },
+    filters: { label_names: ['Bug'], label_match: 'HIDE' },
+  });
+
+  const labelsEntry = updateCalls[0].data.board_filters.addedFilters.find(entry => entry.type === 'Labels');
+  assert.equal(labelsEntry.match, 'HIDE');
 });
 
 test('updateView merges flat filters without native filters into the stored filters', async () => {

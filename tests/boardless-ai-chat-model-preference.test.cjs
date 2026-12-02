@@ -161,7 +161,7 @@ test("boardless Free chat defaults to Haiku", async () => {
     assert.equal(read().currentAiOption.modelKey, "claude-haiku-5-5");
     assert.equal(read().modelTeamId, "team-free");
     assert.equal(read().modelBilling.storePlanId, "Free");
-    assert.match(document.querySelector("button").textContent, /Haiku 5\.5/);
+    assert.match(document.querySelector("button").textContent, /Auto/);
     assert.equal(writes.length, 0);
   });
 });

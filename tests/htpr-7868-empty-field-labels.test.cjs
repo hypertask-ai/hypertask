@@ -15,6 +15,7 @@ const useFlag = { useFlag: (key) => key === FLAG && flagOn };
 const sharedRows = {
   ClickableSpan: ({ title }) => React.createElement("span", { "data-empty": title }, title),
   LocalRightSideInfo: ({ title }) => React.createElement("label", null, title),
+  QuietAddLink: ({ label }) => React.createElement("button", null, label),
   TaskInfoRow: ({ children }) => React.createElement("section", null, children),
   TaskInfoValue: ({ children }) => React.createElement("div", null, children),
   TaskInfoColumnContainer: ({ children }) => React.createElement("aside", null, children),
@@ -113,30 +114,20 @@ test("flag is an improvement that defaults to Everyone", () => {
   assert.equal(flagModule.default.defaultMode, "EVERYONE");
 });
 
-test("ticket panel says No due date and No size when both are empty", () => {
-  flagOn = true;
-  const html = render(panel, panelProps(emptyTask));
-  assert.match(html, /<span data-empty="No due date">No due date<\/span>/);
-  assert.match(html, /<span data-empty="No size">No size<\/span>/);
-  assert.doesNotMatch(html, /data-empty="-"/);
-});
-
-test("ticket panel keeps the dash with the flag off", () => {
-  flagOn = false;
-  const html = render(panel, panelProps(emptyTask));
-  assert.doesNotMatch(html, /No due date|No size/);
-  assert.match(html, /<div>-<\/div>/);
-  assert.match(html, /<span data-empty="-">-<\/span>/);
+test("ticket panel hides empty due date and size rows", () => {
+  for (const on of [true, false]) {
+    flagOn = on;
+    const html = render(panel, panelProps(emptyTask));
+    assert.doesNotMatch(html, /Due date|Task size|No due date|No size|data-empty="-"/);
+  }
 });
 
 test("the saved no-size placeholder reads No size with the flag on and a dash with it off", () => {
   flagOn = true;
-  const withPlaceholder = panelProps(emptyTask, { estimate_index: 0 });
-  assert.match(render(panel, withPlaceholder), /<span data-empty="No size">No size<\/span>/);
+  assert.doesNotMatch(render(panel, panelProps(emptyTask, { estimate_index: 0 })), /Task size/);
   modalForm = { estimate: { estimate_index: 0 } };
   assert.match(render(modal), /<span data-empty="No size">No size<\/span>/);
   flagOn = false;
-  assert.match(render(panel, withPlaceholder), /<span data-empty="-">-<\/span>/);
   assert.match(render(modal), /<span data-empty="-">-<\/span>/);
 });
 

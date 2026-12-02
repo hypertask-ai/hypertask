@@ -109,7 +109,7 @@ for (const scenario of [
   const env = { GH_TOKEN: "actions-token", GITHUB_REPOSITORY: "acme/app", HEAD_SHA: "a".repeat(40), GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "4", PR: "5", WORK: work, JUDGE_RESULT: scenario.judgeResult ?? "success", RUN_STARTED_AT: scenario.startedAt ?? "2026-01-01T00:01:00Z" };
   const previous = Object.keys(env).map((key) => [key, process.env[key]]); Object.assign(process.env, env);
   t.after(() => { for (const [key, value] of previous) value === undefined ? delete process.env[key] : (process.env[key] = value); rmSync(work, { recursive: true, force: true }); });
-  const verdict = (attempt, overrides) => ({ verdict: "PASS", notes: "", sha: env.HEAD_SHA, run: "42", attempt: String(attempt), baseSha: "b".repeat(40), tree: "c".repeat(40), ...overrides });
+  const verdict = (attempt, overrides) => ({ verdict: "PASS", notes: "", sha: env.HEAD_SHA, run: "42", attempt: String(attempt), baseSha: "b".repeat(40), tree: "c".repeat(40), authorFamilies: ["claude"], verifierModel: "deepseek/deepseek-v4.1-flash", ...overrides });
   if (scenario.current) { mkdirSync(join(work, "verdict")); writeFileSync(join(work, "verdict", "verdict.json"), JSON.stringify(verdict(4, scenario.current))); }
   const postSteps = trusted.jobs.post.steps, post = postSteps.find((step) => String(step.run ?? "").includes("pstack-verifier.mjs post"));
   assert.equal(postSteps.find((step) => step.with?.name?.startsWith("pstack-verdict-"))["continue-on-error"], true);
@@ -416,6 +416,7 @@ test("a listening preview stays ready when node -e imports the verifier", async 
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-compare.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-ground.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(dir, "trusted", "scripts", "lib", "pstack-video.cjs"));
   writeFileSync(join(bin, "docker"), dockerStub(join(dir, "docker.log")), { mode: 0o755 });
   const ready = join(dir, "ready.env");
   const stop = join(dir, "stop");
@@ -472,6 +473,7 @@ test("a smoke boot that never writes ready records a down preview", (t) => {
   copyFileSync(join(root, "scripts/lib/pstack-compare.cjs"), join(scripts, "lib", "pstack-compare.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-ground.cjs"), join(scripts, "lib", "pstack-ground.cjs"));
   copyFileSync(join(root, "scripts/lib/pstack-loading.cjs"), join(scripts, "lib", "pstack-loading.cjs"));
+  copyFileSync(join(root, "scripts/lib/pstack-video.cjs"), join(scripts, "lib", "pstack-video.cjs"));
   symlinkSync(playwrightModules(), join(trusted, "node_modules"));
   writeFileSync(join(scripts, "run-app-smoke-isolated.sh"), "#!/bin/bash\nexit 1\n", { mode: 0o755 });
   const result = spawnSync("bash", [join(root, "scripts/pstack-verifier-job.sh"), trusted, join(dir, "candidate"), work], {

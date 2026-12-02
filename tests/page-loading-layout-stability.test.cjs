@@ -92,11 +92,12 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
     ChevronLeft: noop,
     ChevronRight: noop,
     useGetUserPreferences: () => ({ data: { inboxSplitsOverflowHidden: false } }),
-    HTPR_9029_STICKY_SPLITS_FLAG: "htpr-9029-sticky-splits",
   }, "SplitTitlesContainer");
   const SplitTitle = load("src/components/notifications/inboxSplit/SplitTitle.tsx", {
     "@/hooks/Inbox/useInboxZeroStyling": { useInboxZeroStyling: () => ({ classes: {} }) },
     "lucide-react": { Circle: noop },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   });
   for (const contentGap of [false, true]) {
     const empty = new JSDOM(renderToString(React.createElement(SplitTitles, { contentGap }))).window.document;
@@ -127,7 +128,6 @@ test("Overflow hidden keeps the split titles on one line only when the person tu
       ChevronLeft: noop,
       ChevronRight: noop,
       useGetUserPreferences: () => ({ data: { inboxSplitsOverflowHidden: saved } }),
-      HTPR_9029_STICKY_SPLITS_FLAG: "htpr-9029-sticky-splits",
     }, "SplitTitlesContainer");
     return new JSDOM(renderToString(React.createElement(SplitTitles, {
       contentGap: false,
@@ -150,7 +150,6 @@ function reservations(state) {
   };
   const { usePageLoadReservations } = load("src/hooks/General/usePageLoadReservations.ts", {
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches": { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: "htpr-7650-ai-chat-open-switches" },
     "@/hooks/General/useKeepAiChatClosed": { useKeepAiChatClosed: () => ({ keepAiChatClosed: state.keepAiChatClosed ?? false, ready: true }) },
@@ -169,7 +168,6 @@ function renderWorkspace({ pathname, mobile = false, topBar = false, dock = fals
     "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
     "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true, useFlagLoaded: () => true },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": load("src/lib/flags/keys.ts", {}),
     "next/navigation": { usePathname: () => pathname },
@@ -335,7 +333,6 @@ test("autosizing still accepts a nullable DOM element and preserves Task Writer 
 function renderTaskTitle(task, { descriptionStart, onSizing = noop } = {}) {
   const Title = load("src/components/PageComponents/TaskDetail/TopRow/TaskTitle.tsx", {
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": {},
     "@/models/enums": { CommandMode: {} },
@@ -383,7 +380,6 @@ test("an unset priority stays null while its background query loads, keeping the
     "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: null }) },
     "@/hooks/General/useHydrated": { useHydrated: () => true },
     "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true, useFlagLoaded: () => true },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": {},
     "@/lib/taskDetailReads": {},
@@ -445,7 +441,6 @@ function editorPanels(cachedStaticFirst = false) {
     HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
     HTPR_7393_COMMENT_INLINE_AI_FLAG: "comment-inline-ai",
     HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts",
-    HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG: "htpr-9028-inline-creation-screenshots",
     useSetRecoilState: () => noop,
     useRecoilValue: () => false,
     showAIChatInterfaceAtom: "chat-open",
@@ -493,6 +488,7 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
     HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
+    HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     useThreadSettled: () => ({ settled: true, slotRef: () => {} }),
     SettledComposerSlot: ({ children }) => children,
     useTaskContext: () => ({
@@ -508,6 +504,7 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     BaseCommentAndDescriptionContainer: ({ children }) => React.createElement("main", null, children),
     RichTextPersonHovercards: noop,
     TicketChatSessionsReminder: noop,
+    DescriptionReactions: noop,
     Description: () => React.createElement("article", { style: { height: 711 }, "data-description": true }, "Cached description"),
     NewCommentComponent: () => React.createElement("div", { id: "comment", style: { height: 168 } }, "Composer"),
     taskDetailSpacing: { mobile: {} },

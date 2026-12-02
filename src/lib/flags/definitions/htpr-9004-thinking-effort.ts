@@ -8,7 +8,6 @@ export default {
   defaultMode: "OWNER_AND_QA",
   shippedOn: "2026-11-10",
   description: "Adds a Thinking switch and an Effort level to the AI chat model selector. Thinking starts off. Off keeps today's behavior.",
-  related: ["htpr-7854-ai-thinking-opt-in"],
   releaseRisk: {
     risk: "small",
     highRisk: "money",

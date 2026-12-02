@@ -1,4 +1,3 @@
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { readAgentRuntimeSnapshot, filterRuntimeSnapshotToBoards, classifyRuntimeHealth } from "@/lib/agents/runtimeState";
 import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
 import { AGENT_STATUS_MAX_AGE_MS } from "@/lib/agentStatus/chip";
@@ -27,10 +26,9 @@ export async function GET(request: NextRequest) {
   if (!(await loadSidebarChatBoard(viewer.userId, projectId, viewer.agentId))) {
     return respond({ error: "Board not found" }, 404);
   }
-  const agentSessions = await isFeatureEnabled(HTPR_8048_AGENT_SESSIONS_FLAG, viewer.userId);
   const agentId = request.nextUrl.searchParams.get("agentId");
   const before = request.nextUrl.searchParams.get("before");
-  if ((agentId || before) && (!agentSessions || !agentId)) return respond({ error: "Agent sessions unavailable" }, 404);
+  if (before && !agentId) return respond({ error: "Agent sessions unavailable" }, 404);
   const agents = await prisma.agent.findMany({
     where: {
       revokedAt: null, archivedAt: null,
@@ -70,14 +68,14 @@ export async function GET(request: NextRequest) {
         sidebarProjectId: projectId, actingAgentId: viewer.agentId, select: {} });
       if (!access.ok || access.agentId !== agent.id) return null;
     }
-    const sessions = agentSessions ? await prisma.chatSession.findMany({
+    const sessions = await prisma.chatSession.findMany({
       where: { userId: agent.userId, agentId: agent.id,
         OR: [{ userId: viewer.userId }, { teamId: { in: teamIds } }] },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: 51,
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       select: { id: true, title: true, updatedAt: true, createdAt: true },
-    }) : [];
+    });
     let status: string | null = null;
     if (!pastChatsFirst) {
       const snapshot = filterRuntimeSnapshotToBoards(await readAgentRuntimeSnapshot(agent.id, agent.runtimeGeneration), new Set([projectId]));
@@ -87,7 +85,7 @@ export async function GET(request: NextRequest) {
     return {
       id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL,
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
-      ...(agentSessions ? { sessions: sessions.slice(0, 50), hasMoreSessions: sessions.length > 50 } : {}),
+      sessions: sessions.slice(0, 50), hasMoreSessions: sessions.length > 50,
       status,
       deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }, new Date(), chatAllEnabled),
     };

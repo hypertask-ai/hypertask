@@ -127,9 +127,9 @@ test("explicit MCP and CLI callers retain their own identity at the native chat 
 
 test("flag Off and older requests preserve the original system instructions without guessing a client", async () => {
   const body = await send();
-  assert.equal((await modelInput(body, false)).instructions, "Base system prompt");
+  assert.match((await modelInput(body, false)).instructions, /^Base system prompt\n\nFor bulk task updates[^\n]*$/);
   const legacy = chatRequestSchema.parse({ message: "Which chat are you?", default_context: screen });
-  assert.equal((await modelInput(legacy)).instructions, "Base system prompt");
+  assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nFor bulk task updates[^\n]*$/);
   assert.throws(() => chatRequestSchema.parse({ message: "Which chat?", surface: "invented-client" }));
 });
 

@@ -326,27 +326,14 @@ export const labelFilterCondition = (
   value: ILabel[],
   _project?: IProject,
   match?: TFilterMatch,
-  runtimeContext?: IFilterRuntimeContext,
 ) => {
   if (value.length === 0) return true;
-  if (match === "HIDE") {
-    if (runtimeContext?.tagHideFilterEnabled !== true) return true;
-    return !taskHasAnyLabel(item, value);
-  }
+  if (match === "HIDE") return !taskHasAnyLabel(item, value);
   if (match === "ALL") {
     return value.every((label) => item.taskLabels?.some((taskLabel) => taskLabel.label?.id === label.id));
   }
   return taskHasAnyLabel(item, value);
 };
-
-export function filtersRespectingTagHide<T extends { type?: string; match?: string }>(
-  filters: T[],
-  runtimeContext?: IFilterRuntimeContext,
-): T[] {
-  if (runtimeContext?.tagHideFilterEnabled === true) return filters;
-  const next = filters.filter((filter) => !(filter.type === "Labels" && filter.match === "HIDE"));
-  return next.length === filters.length ? filters : next;
-}
 
 export const inInboxFilterCondition = (item: ITask, value: any[]) =>
   (item.notifications && item.notifications.length > 0) ? true : false
@@ -435,12 +422,11 @@ export function applyFilters(
 ): ISection[] {
 
  
-  const activeFilters = filtersRespectingTagHide(filters, runtimeContext);
-  if (activeFilters.length === 0) {
+  if (filters.length === 0) {
     return sections;
   }
-  const hideFilters = activeFilters.filter((filter) => filter.type === "Labels" && filter.match === "HIDE");
-  const matchFilters = hideFilters.length === 0 ? activeFilters : activeFilters.filter((filter) => !hideFilters.includes(filter));
+  const hideFilters = filters.filter((filter) => filter.type === "Labels" && filter.match === "HIDE");
+  const matchFilters = hideFilters.length === 0 ? filters : filters.filter((filter) => !hideFilters.includes(filter));
 
   return sections.map((section, sectionIdx) => {
     const filteredItems = (section.items ?? []).filter((item, itemIdx) => {

@@ -6,7 +6,7 @@ const test = require("node:test");
 
 const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
-const request = (files, extra = {}) => ({ ...binding, baseSha: "b".repeat(40), title: "HYP-1 [BUGFIX] Fix the inbox", body: "Author-Model: deepseek", diff: "", files, filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1", ...extra });
+const request = (files, extra = {}) => ({ ...binding, authors: ["grok"], baseSha: "b".repeat(40), title: "HYP-1 [BUGFIX] Fix the inbox", body: "Author-Model: grok", diff: "", files, filesTruncated: false, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1", ...extra });
 const page = (name, text) => ({ name, text });
 const INBOX_PAGE = "# Inbox\nInbox rows from `src/pages/api/queues/inboxReminder.ts`.";
 const pagePlan = (reason = "page") => ({ actions: [{ op: "goto", path: "/inbox" }], expect: [{ text: "Inbox" }], reason });
@@ -93,7 +93,7 @@ test("an api-only journey is marked so a missing document response is not a fail
 
 const headRun = (journey, ok = true) => ({ journey, steps: [{ action: { op: "goto", path: "/inbox" }, ok }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }] });
 const journeyItem = (journey) => ({ journey, actions: [{ op: "goto", path: "/inbox" }], expect: [] });
-const planFor = (journeys, extra = {}) => ({ ...binding, actions: [], expect: [], authorFamily: "deepseek", verifierModel: "deepseek/deepseek-v4.1-flash", journeys, ...extra });
+const planFor = (journeys, extra = {}) => ({ ...binding, actions: [], expect: [], authorFamilies: ["deepseek"], verifierModel: "deepseek/deepseek-v4.1-flash", journeys, ...extra });
 const judgeDeps = (overrides = {}) => ({ plan: planFor([journeyItem("change:repro")], { bugfix: true }), evidence: { ...binding, journeys: [headRun("change:repro")] }, picked: { model: "deepseek/deepseek-v4.1-flash" }, ask: () => ({ verdict: "PASS", notes: "saw it" }), work: "", ...overrides });
 
 test("a repro that passes on head is a pass", async () => {

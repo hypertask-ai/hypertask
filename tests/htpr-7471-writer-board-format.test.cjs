@@ -43,7 +43,7 @@ function moduleWithStubs(file, stubs) {
       if (id === "@/app/api/ai/_lib/skillAccess") return { AccountSkillAccessError: class extends Error {} };
       if (id === "@/lib/auth/agentScope") return require("./helpers/agent-board-scope.cjs").enforcedScope;
       if (["@/lib/ai/taskWriterSkills", "./taskWriterSkills"].includes(id)) return load(path.join(root, "src/lib/ai/taskWriterSkills.ts"));
-      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html };
+      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots };
       if (id === "@/lib/media/inlineAgentImages") return load(path.join(root, "src/lib/media/inlineAgentImages.ts"));
       if (id === "@/lib/ai/prompts/registry") return load(path.join(root, "src/lib/ai/prompts/registry.ts"));
       if (["@/lib/ai/taskWriterCustomFields", "./taskWriterCustomFields"].includes(id)) return fieldTools();
@@ -159,10 +159,14 @@ function harness(options = {}) {
     "@/lib/ai/chatStream/errors": errors,
   });
   const create = moduleWithStubs("src/lib/ai/tools/createTask.ts", {
-    "@/lib/flags/definitions/htpr-7758-progressive-chat-create": { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG: "htpr-7758-progressive-chat-create" },
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/utils/helperFunctions/escapeHtml": load(path.join(root, "src/utils/helperFunctions/escapeHtml.ts")),
-    "./updateOneTask": { createTaskUpdater: () => { throw new Error("Legacy creation must not complete another ticket"); } },
+    "./updateOneTask": { createTaskUpdater: (_context, input) => async ({ task_id }) => {
+      const row = Object.assign(saved[task_id - 1], { title: input.title, description: input.description,
+        priorityIndex: constants.PriorityConstants.find((p) => p.Priority_Value === input.priority).priority_index, estimateIndex: input.estimate,
+        labels: [...(saved[task_id - 1].labels ?? []), ...(input.add_labels ?? [])] });
+      return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
+    } },
     ai,
     "@/app/api/ai/chat/stream/bulkTools": { buildBulkOperationKey: (kind, tasks) => JSON.stringify([kind, tasks]) },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async (args) => { confirmations.push(args); return options.confirmed ? "execute" : "preview"; } },
@@ -199,9 +203,8 @@ function harness(options = {}) {
   });
   const context = {
     user: { id: 985 }, actingAgentId: options.agentId ?? null,
-    sendStatus() {}, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
+    sendStatus() {}, send: () => true, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
     abortSignal: signal,
-    ...(options.enabled === undefined ? {} : { chatTaskWriterEnabled: options.enabled }),
   };
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
@@ -294,7 +297,7 @@ const digest = (value) => require("node:crypto").createHash("sha256").update(val
 const skeletonRule = /brevity shortens sections[^.]*never drops a recurring one/i;
 
 test("persisted instructions reach the actual SDK prompt for chat and empty-client compose; explicit text wins", async () => {
-  const chat = harness({ enabled: true });
+  const chat = harness();
   assert.equal((await chat.execute({ project_id: 15, brief: "Make this change" })).success, true);
   assert.match(promptText(chat), /OWN_INSTRUCTIONS_SENTINEL/);
   const compose = harness();
@@ -311,21 +314,21 @@ test("persisted instructions reach the actual SDK prompt for chat and empty-clie
 });
 
 test("recurring skeleton and title pattern outrank brevity only with the flag", async () => {
-  const on = harness({ enabled: true });
+  const on = harness();
   await on.execute({ project_id: 15, brief: "Make this change" });
   assert.match(promptText(on), skeletonRule);
   assert.match(promptText(on), /title pattern/i);
   assert.match(promptText(on), /same order/i);
   assert.match(promptText(on), /custom fields.*(?:examples|instructions)/i);
   assert.ok(on.checks.some(([key, userId]) => key === flag && userId === 985));
-  const off = harness({ enabled: true, format: false });
+  const off = harness({ format: false });
   await off.execute({ project_id: 15, brief: "Make this change" });
   assert.doesNotMatch(promptText(off), skeletonRule);
 });
 
 for (const surface of ["chat"]) {
   test(`${surface}: vocabulary includes the board Number definition and saves model customFields=19`, async () => {
-    const h = harness({ enabled: true, output: output + marker([{ fieldId: "score-field", value: 19 }]) });
+    const h = harness({ output: output + marker([{ fieldId: "score-field", value: 19 }]) });
     assert.equal((await h.execute({ project_id: 15, brief: "Make this change" })).success, true);
     assert.match(promptText(h), /score-field/);
     assert.match(promptText(h), /ICE/);
@@ -334,7 +337,7 @@ for (const surface of ["chat"]) {
     assert.doesNotMatch(h.saved[0].description, /ai-generated-task-custom-fields|score-field/);
   });
   test(`${surface}: invalid Number and foreign or unknown fields are ignored without failing creation`, async () => {
-    const h = harness({ enabled: true, output: output + marker([{ fieldId: "score-field", value: "high" }, { fieldId: "foreign-field", value: 20 }, { fieldId: "unknown", value: 19 }]) });
+    const h = harness({ output: output + marker([{ fieldId: "score-field", value: "high" }, { fieldId: "foreign-field", value: 20 }, { fieldId: "unknown", value: 19 }]) });
     assert.equal((await h.execute({ project_id: 15, brief: "Make this change" })).success, true);
     assert.equal(h.saved.length, 1);
     assert.deepEqual(h.fieldSaves, []);
@@ -342,7 +345,7 @@ for (const surface of ["chat"]) {
     assert.doesNotMatch(promptText(h), /FOREIGN_FIELD/);
   });
   test(`${surface}: a board without custom fields gets no field block or save`, async () => {
-    const h = harness({ enabled: true, noFields: true });
+    const h = harness({ noFields: true });
     await h.execute({ project_id: 15, brief: "Make this change" });
     assert.equal(h.saved.length, 1);
     assert.doesNotMatch(promptText(h), /customFields:|CUSTOM_FIELDS|"fieldId"/);
@@ -363,7 +366,7 @@ test("CLI/MCP returns validated customFields without leaking its metadata into H
 });
 
 test("flag off: exact production SDK prompts, no instruction/field load or save", async () => {
-  const h = harness({ enabled: true, format: false });
+  const h = harness({ format: false });
   await h.execute({ project_id: 15, brief: "Make this change" });
   assert.equal(digest(promptText(h)), "d8492475696ad235a452af16a21a09469f4a04d9354134d753a66ad552746303");
   assert.deepEqual(h.instructionLoads, []);
@@ -378,7 +381,7 @@ test("flag off: exact production SDK prompts, no instruction/field load or save"
 });
 
 test("authorization precedes instruction and field loading, with an own-board positive control", async () => {
-  const own = harness({ enabled: true });
+  const own = harness();
   await own.execute({ project_id: 15, brief: "Make this change" });
   assert.match(promptText(own), /OWN_INSTRUCTIONS_SENTINEL/);
   assert.match(promptText(own), /score-field/);

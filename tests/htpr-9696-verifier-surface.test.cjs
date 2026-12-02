@@ -12,7 +12,7 @@ const readSource = (file) => ({
   "src/app/chat/page.tsx": 'import Welcome from "@/components/AI_CHAT/WelcomeScreen";',
   "src/app/detail/[...slug]/Panel.tsx": 'import Welcome from "@/components/AI_CHAT/WelcomeScreen";',
 }[file] ?? "");
-const request = { ...binding, baseSha: "b".repeat(40), title: "HTPR-9031 [IMPROVE] Ticket chat starters", body: "Author-Model: codex", diff: "", files: [WELCOME], filesTruncated: false, boardPath: BOARD, taskPath: TASK };
+const request = { ...binding, authors: ["codex"], baseSha: "b".repeat(40), title: "HTPR-9031 [IMPROVE] Ticket chat starters", body: "Author-Model: codex", diff: "", files: [WELCOME], filesTruncated: false, boardPath: BOARD, taskPath: TASK };
 const open = (path) => ({ actions: [{ op: "goto", path }], expect: [{ path }], reason: "check chat" });
 const deps = { binding, pages: [], sources, readSource };
 

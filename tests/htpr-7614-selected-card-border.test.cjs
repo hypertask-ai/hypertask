@@ -25,7 +25,6 @@ function render(enabled, mobile, props = {}) {
     "@/hooks/useFlag": {
       useFlag: (key) => key === flagKey && enabled,
     },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
     "@/lib/flags/keys": flag,
     "@/lib/contexts/mobileContext": { MobileViewContext },
@@ -63,7 +62,7 @@ for (const mobile of [false, true]) {
         const selectionPaint = name => /^(?:!?outline(?:-|$)|!?-outline-offset-|ring-)/.test(name);
         assert.deepEqual(on.filter(name => !selectionPaint(name)), off.filter(name => !selectionPaint(name)),
           "border widths, radius, backgrounds, spacing and shadows must stay unchanged");
-        assert.ok(on.includes(blocked ? "border-l-[3px]" : "border-l-4"));
+        assert.ok(on.includes(blocked ? "border-l-4" : "border-l-0"));
         assert.ok(on.includes("rounded-[5px]"));
         assert.equal(render(true, mobile, props).replace(/class="[^"]*"/, ""),
           render(false, mobile, props).replace(/class="[^"]*"/, ""));
@@ -81,8 +80,8 @@ for (const mobile of [false, true]) {
 
   test(`${mobile ? "phone" : "desktop"} flag off preserves the original selected card classes`, () => {
     for (const [blocked, expected] of [
-      [false, "border-l-4 ring-1 ring-inset ring-hypertasks-purple border-transparent"],
-      [true, "border-l-[3px] ring-1 ring-inset ring-hypertasks-purple border-[hsl(0_62.8%_30.6%)]"],
+      [false, "border-l-0 ring-1 ring-inset ring-hypertasks-purple"],
+      [true, "border-l-4 border-[hsl(0_62.8%_30.6%)] ring-1 ring-inset ring-hypertasks-purple"],
     ]) {
       assert.equal(classes(false, mobile, { selected: true, blocked }).join(" "),
         `${mobile ? "shadow-sm" : "shadow-md"} ${expected} bg-kanban-active-cardbg hover:bg-hover-active kanban-task-card group/kanban-selection relative rounded-[5px] outline-none cursor-pointer`);

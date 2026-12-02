@@ -4,6 +4,7 @@
 
 - `reports-home` Saved reports and velocity surface.
 - `velocity-page` Saved reports and velocity surface.
+- `layout-stability` With `htpr-9827-page-layout-stability` on, relative times from `src/components/Common/RelativeTime.tsx` render in the server HTML and swap to the browser's text after load, so `/report` card metadata no longer wraps from one line to two.
 
 ## How to get to it (user POV)
 

@@ -451,7 +451,6 @@ for (const sendFailure of [false, true]) {
     Object.assign(h.mocks, {
       "@/lib/email/sendEmail": { sendEmail: async () => { sendStarted(); await barrier; if (sendFailure) throw Error("mock email failure"); } },
       "@/lib/email/unsubscribe": { unsubscribeHeaders: () => ({}) },
-      "@/utils/controllers/notifications/emailTemplates": { renderAgentFirstTaskEmail: () => ({ subject: "mock", html: "mock" }) },
       "@/lib/onboarding/emails/agentFirstTask": { renderAgentFirstTaskEmail: () => ({ subject: "mock", html: "mock" }) },
     });
     const email = h.load("src/utils/controllers/notifications/agentFirstTaskEmail.ts");

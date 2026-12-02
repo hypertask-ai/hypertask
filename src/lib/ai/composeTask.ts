@@ -73,13 +73,12 @@ export type ComposeTaskTrace = {
 
 export async function createComposedTask({
   text, files, project, userId, existingTaskId, onProgress, viewProject, fields, explainWriterFailure, inlineAgentImages = false,
-  applyWriterProperties = false, invokeSkills = false, writerModel, guaranteeScreenshots = false, trace,
+  applyWriterProperties = false, invokeSkills = false, writerModel, trace,
 }: {
   text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
   invokeSkills?: boolean;
   inlineAgentImages?: boolean;
-  guaranteeScreenshots?: boolean;
   applyWriterProperties?: boolean;
   trace?: ComposeTaskTrace;
   onProgress?: (stage: ComposeTaskStage) => void;
@@ -239,14 +238,16 @@ export async function createComposedTask({
   } catch (error) {
     if ((error as { code?: string })?.code === "PLAN_LIMIT_REACHED") throw error;
     writerThrew = true;
-    throw new Error(`The task writer failed. Your note is still here. Try again.${writerFailureReason ? ` ${writerFailureReason}` : ""}`);
   } finally {
     if (measureAiSteps && typeof performance !== "undefined") {
       writerMs = performance.now() - writerStartedAt;
-      if (writerThrew && trace) trace.complete("error", trace.begin(writerMs));
     }
   }
-  if (guaranteeScreenshots && drafts.length === 1) {
+  if (writerThrew) {
+    if (trace) trace.complete("error", trace.begin(writerMs));
+    throw new Error(`The task writer failed. Your note is still here. Try again.${writerFailureReason ? ` ${writerFailureReason}` : ""}`);
+  }
+  if (drafts.length === 1) {
     drafts = [{
       ...drafts[0],
       description: guaranteeCreationScreenshots(drafts[0].description, {

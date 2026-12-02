@@ -145,7 +145,7 @@ async function api(account, method, route, data) {
 }
 
 function playwright() {
-  return createRequire(path.join(root, "package.json"))("playwright");
+  return createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs").loadPlaywright();
 }
 
 async function withBrowser(account, run, options = {}) {
@@ -330,8 +330,6 @@ const featureRuns = {
   },
 
   "agents-board-access": async (dir, step) => {
-    const flags = await api("flags", "GET", "/api/flags");
-    const on = (key) => flags.json?.flags?.[key] === true;
     const owned = await api("flags", "GET", "/api/agents/owned");
     const agents = (owned.json?.agents ?? []).filter((agent) => !agent.revokedAt);
     step("GET /api/agents/owned answers 985", owned.status === 200 && agents.length > 0, { status: owned.status, agents: agents.length });
@@ -352,7 +350,7 @@ const featureRuns = {
       const body = await text(page);
       step("board settings targets the QA sandbox", /QA Sandbox/.test(body), { sample: body.slice(0, 120) });
       step("board settings opens the Agents section", settings.url.includes("board-agents"), settings);
-      step("Add existing agent is offered when the flag is on", on("htpr-7577-add-existing-agent") ? /Add existing agent/i.test(body) : true, { flag: on("htpr-7577-add-existing-agent") });
+      step("Add existing agent is offered", /Add existing agent/i.test(body));
       await shot(page, dir, "board-agents-settings-1440x900.png");
       await open(page, "/wiki/agents", 3000);
       const wiki = await text(page);

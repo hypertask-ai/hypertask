@@ -15,11 +15,7 @@ export async function GET(request: NextRequest) {
     }
     const mode = request.nextUrl.searchParams.get("mode");
     if (mode === "first" || mode === "overlay") {
-      const state = await getAgentConnectCardState(user.id, mode === "overlay");
-      if (!state.eligible) {
-        return NextResponse.json({ error: "Not found" }, { status: 404 });
-      }
-      return NextResponse.json(state);
+      return NextResponse.json(await getAgentConnectCardState(user.id));
     }
 
     const since = request.nextUrl.searchParams.get("since");
@@ -36,16 +32,11 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(request?: NextRequest) {
+export async function POST() {
   try {
     const user = await getCurrentUserFromCookies();
     if (typeof user?.id !== "number") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const overlay = request?.nextUrl.searchParams.get("mode") === "overlay";
-    const eligible = overlay ? (await getAgentConnectCardState(user.id, true)).eligible : true;
-    if (!eligible) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     await dismissAgentConnectCard(user.id);
     return NextResponse.json({ success: true });

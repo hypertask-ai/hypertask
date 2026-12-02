@@ -3,15 +3,9 @@ const assert = require("node:assert/strict");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const OVERLAY_FLAG = "htpr-7550-connect-overlay";
 
 function loadScreen() {
   return load("src/components/PageComponents/Onboarding/Screens/ConnectAIOnboardingScreen.tsx", {
-    "@/hooks/useFlag": {
-      useFlag: (key) => (assert.equal(key, OVERLAY_FLAG), false),
-      useFlagReady: () => true,
-    },
-    "@/lib/flags/keys": { HTPR_7550_CONNECT_OVERLAY_FLAG: OVERLAY_FLAG },
     "@/components/Modals/CliInstall/constants": { INSTALL_COMMAND: "install fixture", LOGIN_COMMAND: "hypertask login" },
     "@/components/Modals/McpToken/components": {
       getIntegrationChipClassName: () => "text-meta",

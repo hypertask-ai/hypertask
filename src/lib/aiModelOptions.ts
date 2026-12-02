@@ -690,11 +690,9 @@ export function resolveAiModelOption(
   savedOptionIds: readonly (string | null | undefined)[],
   planDefault: TAiModelOption,
   haiku55Enabled = false,
-  deepseekFlashFastEnabled = true,
 ): TAiModelOption {
   for (const id of savedOptionIds) {
     const option = getAiModelOptionById(id, haiku55Enabled);
-    if (option?.modelKey === "deepseek-v4.1-flash-fast" && !deepseekFlashFastEnabled) return planDefault;
     if (option) return option;
   }
   return planDefault;

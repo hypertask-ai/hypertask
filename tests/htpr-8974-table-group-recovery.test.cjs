@@ -16,15 +16,13 @@ for (const action of ["hide", "filter"]) {
     global.document = dom.window.document;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(dom.window, "innerWidth", { value: 390 });
-    let enabled = true;
     let saved = grouping.serializeEffectiveTableGrouping(grouping.applyTableGroupAction(grouping.parseTableGrouping("column"), action, "10"));
     const writes = [];
     const TableView = loadModule("src/components/PageComponents/Kanban/TableView/TableView.tsx", {
       "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: noop },
       "./tableViewShared": { TABLE_GRID_CLASS: "grid", SECTION_CAP: 100, isTaskRow: (row) => row.type === "task" },
-      "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8974-table-group-modes" && enabled },
       "./useTableState": { useTableState: ({ _currentProject }) => ({
-        sections: grouping.buildTableSectionsForGrouping(sections, grouping.effectiveTableGrouping(_currentProject, enabled, false)),
+        sections: grouping.buildTableSectionsForGrouping(sections, grouping.getActiveTableGroupingFromProject(_currentProject)),
         sortState: [], expanded: new Set(), collapsedSections: new Set(), showCommands: { show: false },
         setTableGroupVisibilityViewAndReturn: (project, nextAction, id) => {
           writes.push([project.id, nextAction, id]);
@@ -72,11 +70,6 @@ for (const action of ["hide", "filter"]) {
       React.act(() => hide.click());
       assert.equal(dom.window.document.querySelectorAll("li").length, 0);
       assert.ok(recovery());
-      enabled = false;
-      React.act(render);
-      assert.equal(recovery(), null);
-      assert.equal(dom.window.document.querySelector('[aria-label="Group actions: Backlog"]'), null);
-      assert.equal(dom.window.document.querySelector("li").textContent, "One");
     } finally {
       React.act(() => root.unmount());
       global.window = previous.window;

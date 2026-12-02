@@ -2,6 +2,7 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
 import { IAssignees, IFCMReqBody, ITask, IUser } from "@/models/model";
 import prisma from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import createAssignedActivity, {
   assignmentActivityUserSelect,
 } from "../activities/createAssignedActivity";
@@ -30,6 +31,13 @@ import {
 } from "@/lib/mcp/tasks/agentMutationFence";
 
 export type AssigneeIntent = "assign" | "unassign" | "toggle";
+
+const assigneeAgentSelect = {
+  id: true,
+  userId: true,
+  photoURL: true,
+  displayName: true,
+} satisfies Prisma.AgentSelect;
 
 const ASSIGNEE_UNIQUE_INDEXES = [
   "Assignees_taskId_userId_person_key",
@@ -462,20 +470,10 @@ const createAssignee = async ({
           select: assignmentActivityUserSelect,
         },
         agent: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
         agentAssigner: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
       },
     });
@@ -667,9 +665,10 @@ interface IRemoveAssigneeProps extends ICreateAssigneeProps {
 interface IRemoveMatchingAssigneesProps extends ICreateAssigneeProps {
   skipNotificationCleanup?: boolean;
   assigns: IRemoveAssigneeProps["assign"][];
+  agentIds?: string[];
 }
 
-const removeMatchingAssignees = async ({
+export const removeMatchingAssignees = async ({
   afterAppDomain,
   devices,
   taskId,
@@ -678,6 +677,7 @@ const removeMatchingAssignees = async ({
   currentUser,
   agentAssignerId,
   assigns: _assigns,
+  agentIds,
   assigneeIntent,
   skipNotificationCleanup,
   expectedProjectId,
@@ -716,7 +716,11 @@ const removeMatchingAssignees = async ({
     }
 
     const liveAssigns = await tx.assignees.findMany({
-      where: {
+      where: agentIds ? {
+        taskId,
+        agentId: { in: agentIds },
+        agent: boardAgentVisibilityWhere(currentUser.id),
+      } : {
         taskId,
         userId,
         OR: [{ agentId: null }, { agent: { userId: currentUser.id } }],
@@ -726,20 +730,10 @@ const removeMatchingAssignees = async ({
           select: assignmentActivityUserSelect,
         },
         agent: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
         agentAssigner: {
-          select: {
-            id: true,
-            userId: true,
-            photoURL: true,
-            displayName: true,
-          },
+          select: assigneeAgentSelect,
         },
       },
     });
@@ -791,7 +785,7 @@ const removeMatchingAssignees = async ({
             title: task.title,
           },
           action: "unassigned",
-          assignee: { userId, agentId: assign.agentId ?? null },
+          assignee: { userId: assign.userId, agentId: assign.agentId ?? null },
           actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
         },
       };
@@ -818,23 +812,28 @@ const removeMatchingAssignees = async ({
 
   const activityCommentIds: number[] = [];
   for (const assign of removal.removed) {
-    const activityCommentId = await finishRemovingAssignee({
-      afterAppDomain,
-      devices,
-      taskId,
-      userId,
-      task,
-      currentUser,
-      agentAssignerId,
-      assign,
-      assigneeIntent,
-      skipNotificationCleanup,
-      expectedProjectId,
-      expectedSectionId,
-      allowHumanOverride,
-      teamScope,
-    });
-    if (activityCommentId != null) activityCommentIds.push(activityCommentId);
+    try {
+      const activityCommentId = await finishRemovingAssignee({
+        afterAppDomain,
+        devices: agentIds ? await prisma.subscribedDevices.findMany({ where: { userId: assign.userId }, include: { user: true } }) : devices,
+        taskId,
+        userId: assign.userId,
+        task,
+        currentUser,
+        agentAssignerId,
+        assign,
+        assigneeIntent,
+        skipNotificationCleanup,
+        expectedProjectId,
+        expectedSectionId,
+        allowHumanOverride,
+        teamScope,
+      });
+      if (activityCommentId != null) activityCommentIds.push(activityCommentId);
+    } catch (error) {
+      if (!agentIds) throw error;
+      console.warn(`Failed to finish removal side effects for task ${taskId}`, error);
+    }
   }
   return { outcome: "removed" as const, activityCommentIds };
 };

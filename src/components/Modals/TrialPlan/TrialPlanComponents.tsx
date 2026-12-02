@@ -1,10 +1,7 @@
-import { HTPR_7919_ALLOWANCE_PERCENT_FLAG } from "@/lib/flags/definitions/htpr-7919-allowance-percent";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
-import { HTPR_7923_UNLIMITED_FREE_TICKETS_FLAG } from "@/lib/flags/definitions/htpr-7923-unlimited-free-tickets";
 import { HTPR_7924_FREE_FILE_25MB_FLAG } from "@/lib/flags/definitions/htpr-7924-free-file-25mb";
 import { IconsGlobal } from "@/components/Common/IconsGlobal";
-import { HTPR_7686_FREE_PLAN_COPY_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-copy";
 import { subscriptionPlansFor, trialComparisonColumns, trialPlanBlurb } from "@/lib/subscriptionPlans";
 import { StartPlanButton } from "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton";
 import { useFlag } from "@/hooks/useFlag";
@@ -49,29 +46,21 @@ export const TrialsButton = ({teamId}:{teamId:string}) => {
 }
 
 export const PlansTable = ()=>{
-    const showCorrectedCopy = useFlag(HTPR_7686_FREE_PLAN_COPY_FLAG);
-    const percentageAllowance = useFlag(HTPR_7919_ALLOWANCE_PERCENT_FLAG);
     const planLimits = useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG);
     const unlimitedBoards = useFlag(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG);
-    const unlimitedTickets = useFlag(HTPR_7923_UNLIMITED_FREE_TICKETS_FLAG);
     const raisedFileLimit = useFlag(HTPR_7924_FREE_FILE_25MB_FLAG);
     const entitlementFlags = {
         planLimits,
-        unlimitedTickets,
         raisedFileLimit,
         unlimitedBoards: unlimitedBoards ? true : undefined,
     };
-    const columns = trialComparisonColumns(showCorrectedCopy, showCorrectedCopy || percentageAllowance
-        ? subscriptionPlansFor(entitlementFlags, percentageAllowance, showCorrectedCopy)
-        : undefined);
+    const columns = trialComparisonColumns(subscriptionPlansFor(entitlementFlags, true, true));
     return(
         <>
         <h2 className="text-4xl text-center sm:text-4xl font-semibold mb-2 sm:mb-0 lg:w-3/5 ">Start a Hypertask plan</h2>
-        <p className="font-medium  text-center text-content sm:text-emphasis text-text-light-gray lg:w-3/5">{trialPlanBlurb(useFlag(HTPR_7686_FREE_PLAN_COPY_FLAG))}</p>
+        <p className="font-medium  text-center text-content sm:text-emphasis text-text-light-gray lg:w-3/5">{trialPlanBlurb}</p>
         <div className="py-2 sm:py-6 max-h-[58svh] max-w-[80vw] overflow-auto lg:scrollbar-none scrollbar-thin scrollbar-thumb-inherit scrollbar-track-inherit text-left font-semibold ">
                 <div className="flex xs:gap-3 lg:gap-8">
-                    {useFlag(HTPR_7686_FREE_PLAN_COPY_FLAG) ? (
-                    <>
                     {([
                         ["starter", columns.starter, false],
                         ["pro", columns.proWithAi, true],
@@ -91,53 +80,6 @@ export const PlansTable = ()=>{
                             </div>
                         </div>
                     ))}
-                    </>
-                    ) : (
-                    <>
-                    <div className="lg:px-4 xs:px-2 py-2">
-                        <ColumnTitle content={""} />
-                        <div className="flex flex-col font-bold">
-                            {
-                                (columns.sharedTitles ?? []).map((perk, index) =>
-                                    <RowContent type="title" key={`perk-${index}`} AIPrefix={!!perk.titlePrefix} content={perk.title} />
-
-                                )
-                            }
-                        </div>
-                    </div>
-
-                    <div className=" lg:px-4 xs:px-2 py-2">
-                        <ColumnTitle content={"Starter"} />
-
-                        <div className="flex flex-col">
-                            {
-                                columns.starter.map((perk, index) =>
-                                    <RowContent type="amount" key={`perk-amount-${index}`} checkVariant="gray" showCheck={perk.excludeCheck ? false : true} content={perk.amount} />
-
-
-
-                                )
-                            }
-                        </div>
-                    </div>
-                    <div className="xs:px-3 lg:px-6 bg-[var(--bg-plan-feature)] py-2">
-                        <div className="flex gap-2 items-center font-bold">
-                            <ColumnTitle content={"Pro with "} />
-                            <span className="text-hypertasks-ai-purple text-heading min-h-[40px] mb-2">AI</span>
-                        </div>
-
-                        <div className="flex flex-col items-center">
-                            {
-                                columns.proWithAi.map((perk, index) =>
-                                    <RowContent type="amount" key={`perk-amount-${index}`} showCheck={true} checkVariant={perk.titlePrefix ? "AI" : "black"} content={perk.amount} />
-
-
-                                )
-                            }
-                        </div>
-                    </div>
-                    </>
-                    )}
                 </div>
 
             </div>

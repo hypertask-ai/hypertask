@@ -5,7 +5,7 @@
 - `test-teams-for-every-plan` Test teams for every plan.
 - `start-plan-trial-duration` Start plan trial duration.
 - `free-ticket-admission` Free ticket admission.
-- `free-plan-limits-copy` Production has `htpr-7686-free-plan-limits` and `htpr-7686-free-plan-copy` on for Everyone. The Plans Free card and the trial comparison list `Up to 2 GB attachment storage per team`. The retired `htpr-7924-free-storage-2gb` key reads true for every account, so the 2 GB cap applies whenever plan limits are on.
+- `free-plan-limits-copy` Production has `htpr-7686-free-plan-limits` on for Everyone. The Plans Free card and the trial comparison list `Up to 2 GB attachment storage per team`. The retired `htpr-7924-free-storage-2gb` key reads true for every account, so the 2 GB cap applies whenever plan limits are on.
 - `cancellation-and-failed-payment-admission` Cancellation and failed-payment admission.
 - `free-board-admission` Free board admission.
 - `dedicated-billing-portal` Dedicated billing portal.
@@ -15,14 +15,15 @@
 - `trial-paywall` An onboarded person whose trial is still unused can open `/trial` and sees a full-screen Choose Your Plan paywall. Anyone else is sent home.
 - `trial-checkout-return` `/trial-plan-confirmation` shows Choose Trial Plan, or "Your Pro Plan trial is now active!" after a matching checkout. Anything else shows "Something Went Wrong".
 - `plan-ai-caps` With `htpr-7324-plan-ai-caps` on for the team owner, included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. Off keeps the older $40 paid and $1 free monthly caps.
+- `free-auto-ai-cap` With `htpr-7925-free-auto-ai-cap` on for the team owner, a Free team's automatic AI stops at $2 a month and runs only on boards a person opened or edited in the last 14 days. BYOK, comped Pro and paid teams are unchanged.
 - `remaining-ai-spend` With `htpr-7394-remaining-ai-spend` on for the team owner, Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys.
 - `internal-team-saved-plan` The internal team uses its saved subscription or comp for AI access, board admission, and the open board billing chip.
-- `vercel-budget-alerts` With `htpr-8101-vercel-budget-alerts` on, a signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
+- `vercel-budget-alerts` A signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
 
 ## How to get to it (user POV)
 
 - Sign in, open an owned board, then Settings > Team > Billing (`/settings/billing`). A read-only check of this page is: open it, read the `Billing` heading and the `Plan` row, and take a shot. The heading and the `Plan` row show at 1440x900 and at 390x844 alike.
-- Production has `htpr-7686-free-plan-limits` and `htpr-7686-free-plan-copy` on for Everyone, so the Plans Free card there lists `Up to 2 GB attachment storage per team`. Both flags default to Owner + QA in code. This preview loads no saved flag rows, so the smoke account keeps that default and `/settings/plans` does not show the storage sentence. The preview proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
+- Production has `htpr-7686-free-plan-limits` on for Everyone, so the Plans Free card there lists `Up to 2 GB attachment storage per team`. That flag defaults to Owner + QA in code. This preview loads no saved flag rows, so the smoke account keeps that default and `/settings/plans` does not show the storage sentence. The preview proof is `GET /api/flags` answering 200 with `"htpr-7924-free-storage-2gb":true`. That call does not change the page URL, so the expect list stays empty.
 - Plans is its own sidebar entry at `/settings/plans`, not the Manage subscription row. On phone the settings sidebar is hidden, so open `/settings/plans` by URL. `/pricing` is a legacy entry that defaults to Plans. Its `preSelect` query also routes `API Keys` to Bring your own key, `Billing` to Billing, `Members` to Team > Members, and `Settings` to Profile > General.
 - `Manage` on the Manage subscription row and Update under Billing > Payment both open the Stripe customer portal and leave the app, so a read-only check presses neither. The portal card is titled **Payment**
   and its row shows the saved card (`src/components/Modals/Settings/BillingSection.tsx:401-413`).
@@ -71,6 +72,14 @@ Open `/trial-plan-confirmation` while signed in. The page tries to create a Stri
 
 `htpr-7324-plan-ai-caps` has no page of its own. It follows the team owner. On, included AI for a paid or comped Pro seat is $5 times the highest seat count seen that month. BYOK is $2.50 times the highest member count seen that month, with no daily cap. Free is $1 for the month and $0.25 for the day. A guest demo account keeps the free daily cap. Off, paid included AI stays $40 for the month and free stays $1 for the month, with no daily cap. A team that spends the month sees "This team has used its included AI allowance for this month. Upgrade or add your own AI key to continue." A team that spends the day sees "This team has used today's included AI allowance. Try again tomorrow, upgrade or add your own AI key."
 
+### Free automatic AI cap
+
+`htpr-7925-free-auto-ai-cap` has no page of its own. It follows the team owner and defaults to Owner + QA. It applies only to a team on the shared Hypertask key that `resolveTeamAllowancePolicy` in `src/app/api/ai/_lib/planAllowancePolicy.ts` treats as Free. A shared-key team with a saved BYOK plan or a comped Pro plan gets the seat allowance there, so it is not Free and keeps the old limits even with the flag on. A guest demo owner counts as Free. Managed paid keys never reach the check.
+
+On, automatic AI (summaries, task questions) on a Free team stops at $2 for the month, set in `src/app/api/ai/_lib/freeAutomaticAi.ts`. The refusal reads "Automatic summaries are paused for this month on the Free plan." It resumes on the 1st. With `htpr-7324-plan-ai-caps` also on, the plan cap of $1 a month and $0.25 a day already covers automatic AI, so only the board check below is added. A call tagged with one board also needs a person to have opened that board, opened a task on it or created or edited a task there in the last 14 days. Agents and CLI tokens do not count. An idle board's call reads "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on." A call with no board tag, such as a Slack summary, is capped but not board-checked. Manual AI keeps the $1 Free allowance. Off, automatic AI keeps 10 times the manual allowance and every board stays eligible. If the owner, flag or saved plan cannot be read, the check counts as Off.
+
+Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-cap.test.cjs` covers the $2 cap, the 14-day board window, and BYOK and comped Pro staying unchanged.
+
 ### Remaining AI spend
 
 `htpr-7394-remaining-ai-spend` has no page of its own. It follows the team owner and defaults to Owner + QA. On, a Slack thread summary or a smart label on a Hypertask key can use the half-price batch, and that batch reserves its estimate against the team cap until the month ends, then settles at half the normal price. A customer's own key does not take that batch path. An embedding on a BYOK team with its own key uses that key. A BYOK team without its own key, a team over its cap, or a team with nothing to charge uses keyword search instead of a Hypertask-paid vector call. A funded vector call reserves the embedding cost before the call. Native web search for Claude and OpenAI stays off when Hypertask is paying. Off, embeddings keep the previous path, shared-key batches stay off, and native web search can stay on.
@@ -81,7 +90,7 @@ The internal team named in `src/lib/internalCompTeams.ts` uses its saved subscri
 
 ### Vercel budget alerts
 
-`htpr-8101-vercel-budget-alerts` has no page of its own. It defaults to Owner + QA. Vercel posts a signed body to `POST /api/integrations/vercel/budget-alert`. On, the first alert for a budget, threshold, and scope files one Urgent ticket in Bugs on board 15 with the Infra label. The title is the scope, the percent, and the dollars spent of the budget. A later alert for that same marker comments on the ticket with the new percent and spend. At 100% or more, the owner is emailed once. Off, the webhook answers that it is off.
+Vercel budget alerts have no page of their own. Vercel posts a signed body to `POST /api/integrations/vercel/budget-alert`. The first alert for a budget, threshold, and scope files one Urgent ticket in Bugs on board 15 with the Infra label. The title is the scope, the percent, and the dollars spent of the budget. A later alert for that same marker comments on the ticket with the new percent and spend. At 100% or more, the owner is emailed once.
 
 ## Driving it with agent-browser
 
@@ -163,15 +172,15 @@ Never enter card details, submit a payment, cancel a subscription, change a plan
 
 ### Start plan trial duration
 
-Open a Free owned board and check Start a Hypertask plan. The preview response's positive `trialDays` must match both the displayed “after N days” offer and Stripe's trial period. `htpr-7938-fourteen-day-trial` selects fourteen days for new offers, default Owner + QA; prior saved offers keep their original duration. A used trial must show no free-trial promise. Compare desktop and phone in all themes without submitting payment.
+Open a Free owned board and check Start a Hypertask plan. The preview response's positive `trialDays` must match both the displayed “after N days” offer and Stripe's trial period. New offers last fourteen days; prior saved offers keep their original duration. A used trial must show no free-trial promise. Compare desktop and phone in all themes without submitting payment.
 
 Switching the duration flag off must keep historical checkout reconciliation intact. Never fully revert the historical `start-plan` marker readers: completed checkouts still awaiting subscription visibility must block another checkout, including when their Redis reservation is gone. Use a duration-only rollback.
 
 ### Free ticket admission
 
-For ticket-admission changes, do not enter checkout or change a plan. The existing `htpr-7686-free-plan-limits` rollout remains unchanged. `htpr-7923-unlimited-free-tickets` bypasses only ticket admission when enabled; Off restores the older admission path while the original rollout is enabled. Both default to Owner + QA.
+Free scopes have no ticket cap. For ticket-admission changes, do not enter checkout or change a plan.
 
-Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission remains limited unless `htpr-7922-unlimited-free-boards` is also enabled. Do not populate a customer board or change either switch for a live test. If the designated Free fixture cannot see both switches, record that exact flag limitation and cover the shared guard in CI instead of widening access. Existing rollback tests execute both branches at 350 tickets and preserve board/file refusals: `tests/htpr-7923-unlimited-free-tickets.test.cjs` and `tests/htpr-7686-free-plan-limits.test.cjs`.
+Use an owned Free QA team or personal scope with at least 300 Normal tickets. Create a ticket from the app, Slack, AI chat and MCP/API; read it back after creation. Restore an archived ticket and move a ticket into the scope. Verify attachment limits still reject an over-limit write. Board admission remains limited unless `htpr-7922-unlimited-free-boards` is also enabled. Do not populate a customer board or change a switch for a live test. Board and file refusals are covered by `tests/htpr-7686-free-plan-limits.test.cjs`.
 
 Record the account, scope, existing ticket count, returned ticket identifiers and read-back results. Archive only test tickets created during this run. Slack or AI paths without configured credentials must be recorded as UNREACHABLE, not counted as exercised by a shared-guard unit test.
 
@@ -179,7 +188,7 @@ Record the account, scope, existing ticket count, returned ticket identifiers an
 
 `node --test tests/stripe-subscription-entitlement.test.cjs tests/failed-payment-plan-gate.test.cjs tests/htpr-7686-free-plan-limits.test.cjs tests/seat-billing-concurrency.test.cjs` covers scheduled cancellation retaining Pro, terminal and unpaid events becoming Free, replay, legitimate payment recovery, monthly/yearly updates, retained data and skipped seat billing. These tests exercise the real status policies with persistence/provider boundaries replaced; they do not prove Stripe delivery.
 
-`htpr-7982-cancelled-free` aligns legacy board admission with the shared paid-access policy. Off retains legacy admission. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The existing newer Free-plan rollout still bypasses that legacy precheck; do not alter either rollout to manufacture a live test.
+Legacy board admission follows the shared paid-access policy. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The existing newer Free-plan rollout still bypasses that legacy precheck; do not alter that rollout to manufacture a live test.
 
 Live QA remains read-only: record actual plan snapshots and reload persistence. A full cancellation or failed-payment event needs an authorized Stripe test-mode fixture, never a customer subscription. If unavailable, mark those paths UNREACHABLE and cite the behavioral suite as local evidence, not live proof. QA 985 may also bypass legacy admission through the newer Free-plan rollout; record that limitation explicitly.
 
@@ -215,4 +224,4 @@ The internal team uses its saved plan for AI access, board admission, and the op
 
 ### Vercel budget alerts
 
-`htpr-8101-vercel-budget-alerts` does nothing until the webhook secret is set. A missing secret answers that the webhook is not configured, before the flag is read. A bad signature is refused. Off answers that the webhook is off. A second delivery for the same spend must not file a second ticket. Do not point Vercel at a preview, and do not post a signed or unsigned payload from QA.
+Vercel budget alerts do nothing until the webhook secret is set. A missing secret answers that the webhook is not configured. A bad signature is refused. A second delivery for the same spend must not file a second ticket. Do not point Vercel at a preview, and do not post a signed or unsigned payload from QA.

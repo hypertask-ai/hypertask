@@ -132,7 +132,7 @@ async function demo() {
     prismaMock.$transaction = async (callback: (tx: any) => unknown) => callback(prismaMock)
     prismaMock.project.findFirst = async ({
       where,
-    }: Record<string, any>) => ({
+    }: Record<string, any>) => where.team && where.id === 2 ? null : ({
       id: where.id,
       name: `project-${where.id}`,
       ownerId: user.id,
@@ -146,19 +146,17 @@ async function demo() {
       })
     )
     const crossTeamBody = await json(crossTeamResponse)
-    assert.equal(crossTeamResponse.status, 400)
-    assert.equal(crossTeamBody.code, 'invalid_field')
-    assert.equal(crossTeamBody.field, 'project_ids')
+    assert.equal(crossTeamResponse.status, 403)
     assert.equal(
       crossTeamBody.error,
-      'Agents can only belong to boards in one team'
+      'You do not have access to project 2'
     )
 
     let createManyData: Array<Record<string, unknown>> | undefined
     let projectAccessQuery: Record<string, any> | undefined
     const agentCreateData: Array<Record<string, unknown>> = []
     prismaMock.project.findFirst = async (args: Record<string, any>) => {
-      projectAccessQuery = args
+      projectAccessQuery ??= args
       return {
         id: args.where.id,
         name: `project-${args.where.id}`,

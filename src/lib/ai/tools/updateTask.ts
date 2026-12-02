@@ -112,7 +112,7 @@ export function createUpdateTaskTool(context: ToolContext) {
         const needsConfirmation =
           bulkPreviewsIssued.has(operationKey) ||
           input.confirmed === false ||
-          (context.bulkScopeConfirmationEnabled && input.confirmed === true) ||
+          input.confirmed === true ||
           updateTasksNeedConfirmation({
             targetCount: targets.length,
             update: input,

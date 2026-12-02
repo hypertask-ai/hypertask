@@ -5,7 +5,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const ROUTE = "src/app/api/integrations/vercel/budget-alert/route.ts";
 const TICKET_LIB = "@/lib/ops/fileVercelBudgetTicket";
-const FLAGS_LIB = "@/lib/flags";
 
 function sign(secret, body) {
   return createHmac("sha1", secret).update(body, "utf8").digest("hex");
@@ -88,12 +87,8 @@ function loadFiler({ redis = fakeRedis(), board = fakeBoard(), send = null } = {
   }).fileVercelBudgetTicket;
 }
 
-function loadRoute({ onFile = () => {}, flagOn = true, email = "not-needed" } = {}) {
+function loadRoute({ onFile = () => {}, email = "not-needed" } = {}) {
   return loadModule(ROUTE, {
-    [FLAGS_LIB]: {
-      HTPR_8101_VERCEL_BUDGET_ALERTS_FLAG: "htpr-8101-vercel-budget-alerts",
-      isFeatureEnabled: async () => flagOn,
-    },
     [TICKET_LIB]: {
       fileVercelBudgetTicket: async (alert) => {
         onFile(alert);
@@ -335,18 +330,6 @@ test("a failed owner email answers retryable, a sent one does not", async () => 
   assert.equal((await failed.POST(postRequest(body, { "x-vercel-signature": sign(secret, body) }))).status, 503);
   const sent = loadRoute({ email: "already-sent" });
   assert.equal((await sent.POST(postRequest(body, { "x-vercel-signature": sign(secret, body) }))).status, 200);
-  delete process.env.VERCEL_BUDGET_WEBHOOK_SECRET;
-});
-
-test("the flag switches the intake off", async () => {
-  const secret = "whsec_example";
-  process.env.VERCEL_BUDGET_WEBHOOK_SECRET = secret;
-  const filed = [];
-  const route = loadRoute({ onFile: (payload) => filed.push(payload), flagOn: false });
-  const body = JSON.stringify(documentedPayload());
-  const response = await route.POST(postRequest(body, { "x-vercel-signature": sign(secret, body) }));
-  assert.equal(response.status, 503);
-  assert.equal(filed.length, 0);
   delete process.env.VERCEL_BUDGET_WEBHOOK_SECRET;
 });
 

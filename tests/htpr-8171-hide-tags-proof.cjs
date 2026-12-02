@@ -17,7 +17,7 @@ const sections = [{
 const hide = [{ type: "Labels", searchPayload: selected, match: "HIDE" }];
 
 assert.deepEqual(
-  applyFilters(sections, hide, "ANY", undefined, { tagHideFilterEnabled: true })[0].items.map(({ id }) => id),
+  applyFilters(sections, hide, "ANY")[0].items.map(({ id }) => id),
   ["feature", "plain"],
 );
 assert.equal(labelFilterCondition(taskWithLabels("bug"), selected, undefined, "ANY"), true);
@@ -36,14 +36,7 @@ const mixedFilters = [
 ];
 assert.deepEqual(
   applyFilters(mixed, mixedFilters, "ANY")[0].items.map(({ id }) => id),
-  ["bug-mine", "mine"],
-);
-assert.deepEqual(
-  applyFilters(mixed, mixedFilters, "ANY", undefined, { tagHideFilterEnabled: true })[0].items.map(({ id }) => id),
   ["mine"],
 );
-
-const share = require("node:path").join(__dirname, "..", "src/utils/controllers/share/getProject.ts");
-assert.match(require("node:fs").readFileSync(share, "utf8"), /featureFlagsForUser\(inviteObj\.userId\)[\s\S]*tagHideFilterEnabled: flags\[HTPR_8171_HIDE_TAGS_FLAG\] === true/);
 
 console.log("HIDE-TAG-OK");

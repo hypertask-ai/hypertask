@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUser, type SessionUser } from "@/lib/auth/getSessionUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
-import { googleCalendarEnabledFor } from "@/lib/googleCalendar/connection";
 import {
   GOOGLE_CALENDAR_OAUTH_ATTEMPT_COOKIE,
   GOOGLE_CALENDAR_OAUTH_ATTEMPT_MAX_AGE_SECONDS,
@@ -25,19 +24,6 @@ export async function getGoogleCalendarPrincipal(
   } catch (error) {
     console.error("Google Calendar session lookup failed", error);
     return { status: "error" };
-  }
-}
-
-export async function getGoogleCalendarConnectPrincipal(request: NextRequest) {
-  const principal = await getGoogleCalendarPrincipal(request);
-  if (principal.status !== "allowed") return principal;
-  try {
-    return (await googleCalendarEnabledFor(principal.userId))
-      ? principal
-      : ({ status: "disabled" } as const);
-  } catch (error) {
-    console.error("Google Calendar feature lookup failed", error);
-    return { status: "error" } as const;
   }
 }
 

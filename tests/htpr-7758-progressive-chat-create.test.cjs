@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7758-progressive-chat-create";
 const draft = { success: true, title: "Writer title", html: "<p>Writer body.</p>", priority: 2, estimate: 3 };
 
 function harness(options = {}) {
@@ -11,8 +10,8 @@ function harness(options = {}) {
   const writing = new Promise((resolve) => { release = resolve; });
   const { createCreateTaskTool } = load("src/lib/ai/tools/createTask.ts", {
     ai: { tool: (definition) => definition },
-    "@/lib/flags": { isFeatureEnabled: async (key) => (key === flag && options.enabled !== false) || (key === "htpr-7513-writer-project-labels" && options.writerLabels) },
-    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-7513-writer-project-labels" && options.writerLabels },
+    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
     "@/lib/prisma": { default: {
       agent: { findFirst: async () => ({ id: "agent" }) },
     } },
@@ -51,7 +50,7 @@ function harness(options = {}) {
   });
   const tool = createCreateTaskTool({
     user: { id: 985 }, actingAgentId: options.agent ? "agent" : null,
-    body: {}, chatTaskWriterEnabled: true, inlineAgentImagesEnabled: options.inlineImages, sendStatus() {},
+    body: {}, inlineAgentImagesEnabled: options.inlineImages, sendStatus() {},
     confirmationSessionId: "session", bulkPreviewsIssued: new Set(),
     provisionalTickets: options.provisionalTickets,
     send: (event, data) => { events.push({ event, data }); return true; },
@@ -133,22 +132,6 @@ for (const options of [
   });
 }
 
-test("flag off waits for the original draft and saves its complete output unchanged", async () => {
-  const h = harness({ enabled: false });
-  const pending = h.execute();
-  await started(h);
-  assert.equal(h.saved.length, 0);
-  assert.deepEqual(h.events, []);
-  h.release();
-  const result = await pending;
-  assert.equal(result.success, true);
-  assert.equal(h.saved[0].title, draft.title);
-  assert.equal(h.saved[0].description, draft.html);
-  assert.equal(h.saved[0].priorityIndex, draft.priority);
-  assert.equal(h.saved[0].estimateIndex, draft.estimate);
-  assert.equal(h.updates.length, 0);
-});
-
 for (const options of [{ denied: true }, { saveDenied: true }, { agent: true, badAgent: true }]) {
   test(`rejected creation does not emit a ticket link or spend on writing: ${JSON.stringify(options)}`, async () => {
     const h = harness(options);
@@ -177,7 +160,7 @@ function updaterHarness({ conflict = false, editedProperties = false, inferredLa
       user: { findUnique: async () => ({ id: 985, email: "qa@example.test" }) },
       task: { findUnique: async () => task },
     } },
-    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
     "@/utils/controllers/tasks/single": { updateTaskSingle: async (patch, actor, agent, expected) => {
       changes.push({ patch, actor, agent, expected });
       return conflict ? { status: 409, json: { message: "Description was edited" } } : { status: 200 };

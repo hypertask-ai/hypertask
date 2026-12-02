@@ -17,9 +17,7 @@ import {
   shouldUseTransientTabSettings,
 } from "@/utils/helperFunctions/Views/TransientTabView";
 import { boardDefaultSubtaskSetting } from "@/models/Views/model";
-import { sanitizeTableCollapsedSectionsForWrite } from "@/lib/table-view/tableGroupByTag";
-import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
-import { gatedTableCollapsedSectionsForViewWrite } from "./gate-table-collapsed-sections";
+import { sanitizeTableCollapsedSectionsForWrite, sanitizeTableGrouping } from "@/lib/table-view/tableGroupByTag";
 import { sanitizeTableColumns, storedTableSortStack } from "@/lib/table-view/tableViewSettings";
 import { tableViewCompareData, tableViewSettingsForWrite, tableViewWriteData } from "./gate-table-view-settings";
 import {
@@ -72,13 +70,13 @@ const route = taskWriteRoute({
       req.body,
       "table_group_by",
     )
-      ? await gatedTableGroupByForViewWrite(table_group_by, userId)
+      ? sanitizeTableGrouping(table_group_by)
       : undefined;
     const sanitizedTableCollapsedSections = Object.prototype.hasOwnProperty.call(
       req.body,
       "table_collapsed_sections",
     )
-      ? await gatedTableCollapsedSectionsForViewWrite(table_collapsed_sections, userId)
+      ? sanitizeTableCollapsedSectionsForWrite(table_collapsed_sections)
       : undefined;
     const project = await prisma.project.findFirst({
       where: {
@@ -198,8 +196,7 @@ const route = taskWriteRoute({
       const comparisonViewForTable = hasBaseViewId
         ? baseView
         : user_project_view?.appliedView ?? projectView.default_view;
-      const tableSettings = await tableViewSettingsForWrite(
-        userId,
+      const tableSettings = tableViewSettingsForWrite(
         req.body,
         comparisonViewForTable,
       );
