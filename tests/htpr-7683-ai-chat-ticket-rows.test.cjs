@@ -285,7 +285,7 @@ test("actual tool registration always lists display for the parity catalog and a
   const { buildTools } = load("src/lib/ai/tools/index.ts", mocks);
   const off = buildTools({ id: 985 }, {}, () => {}, () => {});
   assert.equal(typeof off.hypertask_show_ticket_rows.execute, "function");
-  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, false, undefined, false, null, false, false, { executions: [], setGroups() {} });
+  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, false, undefined, false, null, false, { executions: [], setGroups() {} });
   assert.equal(typeof on.hypertask_show_ticket_rows.execute, "function");
   assert.deepEqual(Object.keys(on), Object.keys(off));
   const { isNativeReadOnlyCall } = load("src/lib/ai/tools/readAgentGate.ts", { "@/lib/mcp/agents/readRoleGuard": {} });
