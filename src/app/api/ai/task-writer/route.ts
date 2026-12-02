@@ -68,6 +68,16 @@ export async function POST(request: NextRequest) {
     }
     await reportErrorToBoard(payload);
   };
+  let ownKeyProvider: string | undefined;
+  const ownKeyRefusal = async (error: unknown, stage: string) => {
+    if (!ownKeyProvider) return null;
+    const { HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+    if (!(await isFeatureEnabled(HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, userId))) return null;
+    const { ownKeyRefusal: refusalFor } = await import("@/lib/ai/chatStream/errors");
+    const refusal = refusalFor(ownKeyProvider, error);
+    if (refusal) console.warn(`[ai/task-writer] refused: own ${ownKeyProvider} key (${stage}, ${refusal.status})`);
+    return refusal;
+  };
 
   let body: TaskWriterRequest;
   try {
@@ -89,6 +99,7 @@ export async function POST(request: NextRequest) {
 
     const { selected, instructions, messages, allowedImgSrcs, usageTaskId, splitTasks, validateDraft, dueDateContext, ticketTypeEnabled, customFieldDefinitions, tasksSchema, boardLabelIds, brainLabels, urgentNote, skills, composeSkillsEnabled } =
       await prepareTaskWriterRun(body, userId);
+    if (selected.usageProvider?.startsWith("byok:")) ownKeyProvider = selected.usageProvider;
     let titleOnly = false;
     if (body.requestKind === "auto-title") {
       const { HTPR_8031_AUTO_TITLE_FLAG, isFeatureEnabled } = await import("@/lib/flags");
@@ -214,6 +225,11 @@ export async function POST(request: NextRequest) {
           if (titleOnly && streamError !== undefined) throw streamError;
           if (!producedText && streamError !== undefined && await isRealErrorEnabled(userId)) {
             const error = streamError;
+            const refusal = await ownKeyRefusal(error, "stream-empty");
+            if (refusal) {
+              enqueueError("error", refusal.message, "task-writer-stream-error");
+              return;
+            }
             await reportError({
               message: "AI request failed",
               url: "/api/ai/task-writer",
@@ -247,6 +263,11 @@ export async function POST(request: NextRequest) {
           }
           streamCompleted = true;
         } catch (error) {
+          const refusal = await ownKeyRefusal(error, "stream");
+          if (refusal) {
+            enqueueError("error", refusal.message, "task-writer-stream-error");
+            return;
+          }
           await reportError({
             message: "AI request failed",
             url: "/api/ai/task-writer",
@@ -281,6 +302,8 @@ export async function POST(request: NextRequest) {
     ) {
       return respond(createSseErrorResponse(error.message, 403));
     }
+    const refusal = await ownKeyRefusal(error, "request");
+    if (refusal) return respond(NextResponse.json({ error: refusal.message }, { status: refusal.status }));
     await reportError({
       message: "AI request failed",
       url: "/api/ai/task-writer",

@@ -135,6 +135,17 @@ export function isOwnKeyAuthFailure(provider: string | null | undefined, error: 
   return providerAuthStatus(error) !== null && ownKeyRejectedMessage(provider) !== null;
 }
 
+export function ownKeyRefusal(provider: string | null | undefined, error: unknown) {
+  const name = provider ? OWN_KEY_PROVIDER_NAMES[provider] : undefined;
+  const rejected = ownKeyRejectedMessage(provider);
+  if (!name || !rejected) return null;
+  if (providerAuthStatus(error) !== null) return { status: 403, message: rejected } as const;
+  if (classifySafeProviderError(error) === "credit_exhausted") {
+    return { status: 402, message: `Your ${name} key has run out of credit. Top it up, or change it in Settings, AI, Bring your own key.` } as const;
+  }
+  return null;
+}
+
 export function userFacingErrorMessage(
   error: unknown,
   stage: string,
