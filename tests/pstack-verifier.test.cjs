@@ -2383,6 +2383,20 @@ test("coverage reads newly added roots and changed imports from the pinned candi
   assert.throws(() => candidateSources(binding.sha, () => ({ status: 1 })), /candidate source unread/);
 });
 
+test("candidate sources keep Next.js catch-all routes and still drop parent-directory paths", async () => {
+  const { candidateSources } = await load();
+  const routes = ["src/app/detail/[...slug]/page.tsx", "src/app/[...boardURL]/page.tsx", "src/app/api/auth/[...nextauth]/route.ts"];
+  const sources = candidateSources(binding.sha, (command, args, options) => {
+    if (args[1] === "-e") return { status: 0 };
+    if (args[0] === "ls-tree") return { status: 0, stdout: [...routes, "src/../secret.ts", "src/app/../../etc.ts"].join("\0") + "\0" };
+    const files = options.input.split("\n").filter(Boolean).map((line) => line.slice(binding.sha.length + 1));
+    return { status: 0, stdout: Buffer.from(files.map((file) => `${binding.sha} blob ${Buffer.byteLength(file)}\n${file}\n`).join("")) };
+  });
+  assert.deepEqual(sources.sources, routes);
+  assert.deepEqual(routes.map(sources.readSource), routes);
+  assert.deepEqual(["src/../secret.ts", "src/app/../../etc.ts"].map(sources.readSource), ["", ""]);
+});
+
 test("a driven pass cannot hide changed files beyond the file list cap", async () => {
   const { decide, takeFileList } = await load();
   const listed = takeFileList(Array.from({ length: 101 }, (_, index) => `src/lib/helper-${index}.ts`));
