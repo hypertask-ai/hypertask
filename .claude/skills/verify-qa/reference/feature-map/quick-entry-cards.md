@@ -5,7 +5,7 @@
 - `quick-entry-cards` Quick entry cards.
 - `drafts` `/drafts` lists your unsent comment drafts. Signed out, the page redirects to `/login`.
 - `action-chips` With `htpr-7979-action-chips` on, after Ctrl+J creates a ticket the chat can show up to three next-action buttons. Nothing that fits means no buttons. Off restores the writing chips.
-- `picker-auto` With `htpr-8995-picker-auto` on, the New Task model menu lists Auto first and uses that choice. Off hides Auto.
+- `picker-auto` The New Task model menu lists Auto first and uses that choice. Always on since HTPR-9722.
 - `ctrl-j-new-task` Ctrl+J on the desktop new-task screen opens Write with AI inside the description. It does not save the ticket. Always on since HTPR-9677.
 
 ## How to get to it (user POV)
@@ -43,13 +43,11 @@ is `POST /api/ai/task-questions` with the original note.
 
 ### Auto in the New Task model menu
 
-Turn on `htpr-8265-task-shortcuts-writer-model` and
-`htpr-8995-picker-auto`. Open Ctrl+J. The compose footer has the model
+Turn on `htpr-8265-task-shortcuts-writer-model`. Open Ctrl+J. The compose footer has the model
 menu. Auto is the first item. Its title is Auto and its description is
 "Picks the right model for each job". Pick Auto, then create a ticket.
 The task writer uses the automatic model for that job. A stored named
-model stays selected until you pick Auto. Flag off, Auto is not in
-that menu, and saving a task-writer preference of auto is rejected.
+model stays selected until you pick Auto.
 
 ### Ctrl+J inside the new task screen
 

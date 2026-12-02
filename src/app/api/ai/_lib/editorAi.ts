@@ -24,7 +24,6 @@ import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionB
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
 import { getAiFeatureModelOverride, resolveUserFacingModelOption, type UserFacingModelFeature } from "@/lib/systemModelLadder";
@@ -711,12 +710,9 @@ export async function selectTaskWriterModel(args: {
   const explicitAutoRequest =
     typeof isAutoRequest === "function" &&
     (isAutoRequest(args.modelOptionId) || isAutoRequest(args.modelSelected));
-  let pickerSelection = null;
-  if (args.aiFeature === "taskWriter" && typeof args.userId === "number") {
-    if (await isFeatureEnabled(HTPR_8995_PICKER_AUTO_FLAG, args.userId)) {
-      pickerSelection = taskWriterPickerOption(args.modelOptionId, args.modelSelected, haiku55Enabled);
-    }
-  }
+  const pickerSelection = args.aiFeature === "taskWriter" && typeof args.userId === "number"
+    ? taskWriterPickerOption(args.modelOptionId, args.modelSelected, haiku55Enabled)
+    : null;
   const namedPickerOption = pickerSelection && pickerSelection !== "auto" ? pickerSelection : null;
   const explicitOption = savedModelAutoEnabled && args.aiFeature && !namedPickerOption && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled)
     ? getAiModelOptionById(args.modelOptionId, haiku55Enabled)

@@ -6,7 +6,6 @@ import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
-import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import {
   AI_THINKING_EFFORTS,
@@ -999,7 +998,6 @@ function useTaskWriterBoardContext(destinationProject: IProject | null | undefin
 }
 
 function useTaskWriterPicker(destinationProject: IProject | null | undefined) {
-  const pickerAuto = useFlag(HTPR_8995_PICKER_AUTO_FLAG);
   const { teamId, billing, boardDefaultId } = useTaskWriterBoardContext(destinationProject);
   const preference = useAiModelPreference("taskWriter", { teamId, billing, boardDefaultId });
   const { data: userPreferences } = useGetUserPreferences();
@@ -1008,17 +1006,15 @@ function useTaskWriterPicker(destinationProject: IProject | null | undefined) {
   const storedPick = stored.teamScoped ?? stored.global;
   const autoOverride = override?.teamId === teamId ? override.auto : null;
   const autoSettled = preference.teamModelPending ? false : taskWriterShowsAuto(storedPick, preference.usesPlanDefault);
-  const showAuto = pickerAuto && (autoOverride ?? autoSettled);
+  const showAuto = autoOverride ?? autoSettled;
   const currentAiOption = showAuto ? toAutoModelOption(preference.currentAiOption) : preference.currentAiOption;
-  const currentOptions = pickerAuto
-    ? withTaskWriterAutoOption(aiOptions, preference.currentAiOption)
-    : aiOptions;
+  const currentOptions = withTaskWriterAutoOption(aiOptions, preference.currentAiOption);
   const setAiOption = (option: TAiModal) => {
-    if (pickerAuto) setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });
+    setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });
     preference.setAiOption(option);
   };
   const namedPick = Boolean(storedPick && getAiModelOptionById(storedPick));
-  const deferModel = taskWriterDefersModel(pickerAuto, preference.teamModelPending, autoOverride, namedPick);
+  const deferModel = taskWriterDefersModel(preference.teamModelPending, autoOverride, namedPick);
   return { teamId, billing, currentAiOption, setAiOption, currentOptions, deferModel };
 }
 
