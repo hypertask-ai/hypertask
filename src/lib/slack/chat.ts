@@ -1,12 +1,14 @@
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
-import { resolveAiModel as resolveLegacyAiModel , configureAiModelUsage ,
-  providerOptionsForAiModel,
-  aiUsageProviderForCredential,
-} from "@/app/api/ai/_lib/modelProvider";
-import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKey } from "@/app/api/ai/_lib/byokKeys";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 
+import { getAiDefaultModelContext, getTeamGatewayApiKey, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
+import {
+  resolveAiModel as resolveLegacyAiModel,
+  configureAiModelUsage,
+  providerOptionsForAiModel,
+  aiUsageProviderForCredential,
+} from "@/app/api/ai/_lib/modelProvider";
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
 import { executeSlackAction, type SlackAction } from "@/lib/slack/actions";
