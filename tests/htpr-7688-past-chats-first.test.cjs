@@ -172,6 +172,7 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: (options) => { shortcutOptions = options; return { enabled: true }; } },
     "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
+    "@/lib/flags/definitions/htpr-9523-keep-linked-agent": { HTPR_9523_KEEP_LINKED_AGENT_FLAG: "htpr-9523-keep-linked-agent" },
     "@/lib/flags/definitions/htpr-7688-past-chats-first": flag,
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },
@@ -185,7 +186,7 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
     "./MessageList": { MessageList: "MessageList" }, "./WelcomeScreen": { WelcomeScreen: "WelcomeScreen" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} }, "./ChatHeader": { ChatHeader: "ChatHeader" },
-    "./AI_Tiptap_Container": { AI_Tiptap_Container: "Composer" }, "./AiChatSidebarResizeHandle": { AiChatSidebarResizeHandle: "Resize" },
+    "./AI_Tiptap_Container": { AI_Tiptap_Container: "Composer" }, "./FullScreenChatLoading": { default: "FullScreenChatLoading" }, "./AiChatSidebarResizeHandle": { AiChatSidebarResizeHandle: "Resize" },
     "@/lib/configs/style.config": { AI_CHAT_SIDEBAR_MIN_PX: 280 }, "@/utils/undoActions/helperFuncs": { cn: () => "" },
   });
   return { events, get shortcuts() { return shortcutOptions; }, get nativeContext() { return nativeContext; }, get currentSession() { return chat.currentSession; }, showSession(session) { chat = { ...chat, currentSession: session }; }, render() {

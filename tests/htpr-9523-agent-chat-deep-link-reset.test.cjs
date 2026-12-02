@@ -3,6 +3,7 @@ const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const SIDEBAR_FLAG = "htpr-7518-agent-sidebar-chats";
+const KEEP_FLAG = "htpr-9523-keep-linked-agent";
 const LINKED_AGENT = "agent-two";
 const FIRST_BOARD = 7049;
 const RESOLVED_BOARD = 7050;
@@ -17,7 +18,7 @@ function sidebarUnderTest(state) {
   const seen = { header: null, posts: [], nativeChat: null };
   const source = loader({
     "react-hot-toast": { default: { error: noop } },
-    "@/hooks/useFlag": { useFlag: () => state.enabled },
+    "@/hooks/useFlag": { useFlag: (key) => key === KEEP_FLAG ? state.keepLinkedAgent ?? state.enabled : state.enabled },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: SIDEBAR_FLAG },
     "@/app/agents/chat/AgentChatClient": { default: () => null },
@@ -167,4 +168,35 @@ test("a link to an agent missing from the roster falls back to the plain AI chat
     assert.equal(session.opening(), null, "an unknown agent must not leave the sidebar opening forever");
     assert.deepEqual(session.seen.posts, []);
   } finally { session.close(); }
+});
+
+test("flag off keeps the previous reset: no opening state and the sidebar load returns to the plain AI chat", async () => {
+  const state = {
+    enabled: true, keepLinkedAgent: false, project: { id: FIRST_BOARD }, user: { id: 985 },
+    searchParams: { sidebarAgent: LINKED_AGENT }, holdRoster: true,
+  };
+  const session = await sidebarSession(state);
+  try {
+    await session.render();
+    assert.equal(session.opening(), null, "flag off never shows the agent chat opening");
+
+    state.holdRoster = false;
+    state.project = { id: RESOLVED_BOARD };
+    await session.render();
+    assert.equal(session.loadedBoard().kind, "external-agent");
+
+    state.project = { id: FIRST_BOARD };
+    state.holdRoster = true;
+    await session.render();
+    assert.equal(session.loadedBoard().kind, "ai", "flag off resets the linked agent on the sidebar load as before");
+  } finally { session.close(); }
+});
+
+test("the fix ships as a small Everyone bugfix flag", () => {
+  const flag = loader({})("src/lib/flags/definitions/htpr-9523-keep-linked-agent.ts");
+  assert.equal(flag.HTPR_9523_KEEP_LINKED_AGENT_FLAG, KEEP_FLAG);
+  assert.equal(flag.default.key, KEEP_FLAG);
+  assert.equal(flag.default.kind, "bugfix");
+  assert.equal(flag.default.defaultMode, "EVERYONE");
+  assert.equal(flag.default.releaseRisk.risk, "small");
 });
