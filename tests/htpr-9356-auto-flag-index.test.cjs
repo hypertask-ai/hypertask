@@ -67,7 +67,7 @@ test("a focused test in a checkout without the flag index builds it and passes",
   );
   assert.equal(fs.existsSync(index(root)), false);
 
-  const result = spawnSync(process.execPath, ["--test", "tests/focused.test.cjs"], { cwd: root, encoding: "utf8", env: childEnv() });
+  const result = spawnSync(process.execPath, ["--test", "--test-reporter=tap", "tests/focused.test.cjs"], { cwd: root, encoding: "utf8", env: childEnv() });
 
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /# pass 1/);
@@ -92,6 +92,22 @@ test("an up-to-date flag index is left alone and a changed flag list rebuilds it
   fs.rmSync(path.join(root, folder, "htpr-3-third.ts"));
   assert.equal(ensure(root), true);
   assert.doesNotMatch(fs.readFileSync(index(root), "utf8"), /THIRD_FLAG/);
+});
+
+test("an up-to-date flag index in a read-only checkout is read without writing anything", (t) => {
+  const readOnly = [];
+  t.after(() => { for (const directory of readOnly) fs.chmodSync(directory, 0o755); });
+  const root = checkout(t);
+  assert.equal(ensure(root), true);
+  const before = fs.readFileSync(index(root), "utf8");
+  readOnly.push(path.join(root, "src/lib/flags"), path.join(root, folder));
+  for (const directory of readOnly) fs.chmodSync(directory, 0o555);
+
+  const generated = spawnSync(process.execPath, ["scripts/generate-flag-index.mjs"], { cwd: root, encoding: "utf8", env: childEnv() });
+
+  assert.equal(generated.status, 0, generated.stderr);
+  assert.equal(fs.readFileSync(index(root), "utf8"), before);
+  assert.deepEqual(leftovers(root), []);
 });
 
 async function parallelEnsure(root) {

@@ -26,11 +26,6 @@ function installGenerator(trusted) {
     path.join(repo, "scripts/generate-flag-index.mjs"),
     path.join(trusted, "scripts/generate-flag-index.mjs"),
   );
-  fs.mkdirSync(path.join(trusted, "scripts/lib"), { recursive: true });
-  fs.copyFileSync(
-    path.join(repo, "scripts/lib/flag-index.cjs"),
-    path.join(trusted, "scripts/lib/flag-index.cjs"),
-  );
   fs.copyFileSync(
     path.join(repo, ".github/scripts/feature-flag-registry.mjs"),
     path.join(trusted, ".github/scripts/feature-flag-registry.mjs"),
