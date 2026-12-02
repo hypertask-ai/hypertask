@@ -8,7 +8,7 @@
 - `time-reports` Signed-in `/time` (`src/app/time/page.tsx`) is the Time reports screen. Scope by team, board, date range, and user when the report allows other people. Group by day, task, or user. Export CSV, add a time entry, and pause, resume, or stop a running timer.
 - `local-writing-assistance` A lowercase letter typed at a paragraph start or after sentence punctuation is capitalized in an editable editor when the browser does not do it.
 - `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
-- `autocap-undo` With `htpr-6906-autocap-undo` on (Everyone) and local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
+- `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` With `htpr-7315-unread-ticket-opens-top` on (Owner + QA), a ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` With `htpr-7395-cached-static-first` on (Everyone), a cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path. Off mounts the editor immediately.
@@ -78,10 +78,8 @@ Group by, `Total 0:00:00`, the + Add time entry button and `No time entries.`
 
 In a disposable ticket description, type a lowercase letter at the start
 of an empty paragraph and after a period and a space. The editor capitalizes
-it. With `htpr-6906-autocap-undo` on, press Backspace once, or Ctrl+Z
-or Cmd+Z, before typing more. The lowercase letter returns, and the capital
-was underlined. Do not switch that flag Off. Off proof:
-`tests/editor-writing-assistance.test.ts`.
+it. Press Backspace once, or Ctrl+Z or Cmd+Z, before typing more. The
+lowercase letter returns, and the capital was underlined.
 
 ### Suggest descriptions from task titles
 

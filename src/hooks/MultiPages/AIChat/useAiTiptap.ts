@@ -16,7 +16,6 @@ import { useContext, useEffect, useRef } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { writingAssistanceEditorProps, LocalWritingAssistance } from "@/components/RTE/writingAssistance";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import { SafeSplitBlock } from "@/components/RTE/Extensions/SafeSplitBlock";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { usePathname } from "next/navigation";
@@ -44,10 +43,6 @@ const useTiptapForAI = ({
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
-  const autocapUndo = useFlag(HTPR_6906_AUTOCAP_UNDO_FLAG);
-  const autocapUndoRef = useRef(autocapUndo);
-  if (autocapUndo) autocapUndoRef.current = true;
-  else autocapUndoRef.current = false;
   const oneComposer = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const oneComposerRef = useRef(false);
   if (oneComposer) oneComposerRef.current = true;
@@ -109,7 +104,6 @@ const useTiptapForAI = ({
       DisableEnter,
       SafeSplitBlock,
       LocalWritingAssistance.configure({
-        undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),
     ],

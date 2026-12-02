@@ -303,7 +303,6 @@ function placeholderFor(attribute) {
     react: { useRef: (initial) => ({ current: initial }), useContext: () => false, useEffect: noop },
     "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/keys": { HTPR_6906_AUTOCAP_UNDO_FLAG: "a" },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "c" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "e" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },

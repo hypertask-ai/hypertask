@@ -27,7 +27,6 @@ import SlashCommands from "./Extensions/SlashCommands/SlashCommands";
 import Snippets from "./Extensions/Snippets/Snippets";
 import Link from "@tiptap/extension-link";
 import LazyEmoji from "./Extensions/LazyEmoji";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import suggestion from "./suggestion";
 import { createMentionData } from "./MentionData";
 import { Figma } from "./Extensions/FigmaTiptap";
@@ -100,10 +99,6 @@ const useTiptap = ({
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
-  const autocapUndo = useFlag(HTPR_6906_AUTOCAP_UNDO_FLAG);
-  const autocapUndoRef = useRef(autocapUndo);
-  if (autocapUndo) autocapUndoRef.current = true;
-  else autocapUndoRef.current = false;
   const isMobileView = useContext(MobileViewContext);
   const editorRef = useRef<Editor | null>(null);
   const [initialContent] = useState(defaultContent);
@@ -222,7 +217,6 @@ const useTiptap = ({
       SafeSplitBlock,
       HypertaskPasteRule,
       LocalWritingAssistance.configure({
-        undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),
     ],
