@@ -4,9 +4,7 @@ import prisma from "@/lib/prisma";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { SLACK_SETTINGS_PATH } from "@/lib/auth/safeReturnTo";
-import { isFeatureEnabled } from "@/lib/flags";
 import { encryptSecret } from "@/lib/crypto/byokCipher";
-import { HTPR_4857_ADD_TO_SLACK_FLAG } from "@/lib/flags/keys";
 import {
   SLACK_OAUTH_ATTEMPT_COOKIE,
   slackOAuthNonceMatches,
@@ -42,16 +40,12 @@ export async function GET(request: NextRequest) {
   const rawState = request.nextUrl.searchParams.get("state");
   if (!rawState) {
     const user = await getServerCookieUser();
-    if (await isFeatureEnabled(HTPR_4857_ADD_TO_SLACK_FLAG, user?.id ?? -1)) {
-      const settingsUrl = new URL(SLACK_SETTINGS_PATH, request.url);
-      if (user) {
-        return NextResponse.redirect(settingsUrl);
-      }
-      const login = new URL("/login", request.url);
-      login.searchParams.set("returnTo", SLACK_SETTINGS_PATH);
-      return NextResponse.redirect(login);
+    if (user) {
+      return NextResponse.redirect(new URL(SLACK_SETTINGS_PATH, request.url));
     }
-    return redirectWithError(request, "invalid_state");
+    const login = new URL("/login", request.url);
+    login.searchParams.set("returnTo", SLACK_SETTINGS_PATH);
+    return NextResponse.redirect(login);
   }
 
   const state = verifySlackOAuthState(rawState, clientSecret);
