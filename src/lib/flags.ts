@@ -39,6 +39,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-9063-comment-audience",
   "htpr-8971-card-settings",
   "htpr-8970-calm-cards",
   "htpr-3533-google-calendar",

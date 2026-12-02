@@ -1,0 +1,37 @@
+{
+  ".github/no-comments-baseline.json": {
+    "rule": "scripts/check-no-comments.mjs"
+  },
+  ".github/scripts/pr-size-policy.json": {
+    "rule": "ci/pr-size-exclusions",
+    "keys": ["excludedFiles", "excludedDirectories", "excludedSuffixes"]
+  },
+  "eslint-local-rules/caller-refusals-baseline.json": {
+    "rule": "caller-refusals/boundary"
+  },
+  "eslint-local-rules/flag-stubs-baseline.json": {
+    "rule": "hypertask-flags/no-hand-made-flag-list, hypertask-flags/no-flag-module-mock"
+  },
+  "eslint-local-rules/legacy-stack-baseline.json": {
+    "rule": "legacy-stack/no-new-pages-api, legacy-stack/no-new-axios-imports, legacy-stack/no-new-nookies-imports, legacy-stack/no-tainted-console-format"
+  },
+  "eslint-local-rules/radius-baseline.json": {
+    "rule": "hypertask-style/no-forbidden-utilities"
+  },
+  "eslint-local-rules/soft-delete-reads-baseline.json": {
+    "rule": "hypertask-soft-delete/no-inline-deleted-read, hypertask-soft-delete/search-status-scope, hypertask-soft-delete/no-delivery-update-assumed-row"
+  },
+  "eslint-local-rules/style-guide-suppressions.json": {
+    "rule": "hypertask-style/no-raw-tailwind-colors, hypertask-style/no-forbidden-utilities, import/no-duplicates, tailwindcss/no-custom-classname"
+  },
+  "eslint-local-rules/test-harness-baseline.json": {
+    "rule": "hypertask-tests/no-new-harness"
+  },
+  "eslint-local-rules/ui-patterns-baseline.json": {
+    "rule": "hypertask-ui/no-new-choice-menus, hypertask-ui/no-new-view-save-actions, hypertask-ui/no-new-selection-styles"
+  },
+  "eslint.config.mjs": {
+    "rule": "exemption paths for a rule scope",
+    "format": "config"
+  }
+}
