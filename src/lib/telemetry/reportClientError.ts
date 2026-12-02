@@ -4,6 +4,7 @@ const CHUNK_LOAD_TIMEOUT_MS = 120_000
 
 export type ClientErrorPayload = {
   source: string
+  reportSource?: 'client' | 'handled'
   message?: string
   stack?: string
   componentStack?: string
@@ -85,7 +86,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         ])
     )
     const body = JSON.stringify({
-      source: 'client',
+      source: payload.reportSource ?? 'client',
       message: payload.message || 'Unknown client error',
       stack: stack || undefined,
       url: window.location.href,

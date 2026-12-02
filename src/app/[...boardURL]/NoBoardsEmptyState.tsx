@@ -3,9 +3,9 @@
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout";
 import { IUser } from "@/models/model";
 import { createTeam } from "@/utils/api/Homepage";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { useState } from "react";
-import toast from "react-hot-toast";
 
 const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
   const { handleHardReset } = useSignout();
@@ -32,8 +32,11 @@ const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
       });
 
       window.location.assign("/project?id=" + board.id);
-    } catch {
-      toast.error("Couldn't create board. Please try again.");
+    } catch (error) {
+      notifyError(error, {
+        action: "create-board",
+        fallback: "Couldn't create board. Please try again.",
+      });
       setCreating(false);
     }
   };
