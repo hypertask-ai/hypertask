@@ -4,14 +4,12 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const flag = "htpr-7919-allowance-percent";
-const flagModule = { HTPR_7919_ALLOWANCE_PERCENT_FLAG: flag };
 const plans = load("src/lib/subscriptionPlans.ts", {
   "@/lib/freePlanLimits": load("src/lib/freePlanLimits.ts"),
 });
 const limits = { planLimits: false, unlimitedTickets: false };
 
-function renderUsage(enabled, pct = 70, capped = false) {
+function renderUsage(pct = 70, capped = false) {
   const data = {
     configured: true,
     fundingSource: "shared",
@@ -29,8 +27,7 @@ function renderUsage(enabled, pct = 70, capped = false) {
   const Screen = load("src/components/Modals/Settings/AiUsageSection.tsx", {
     react: { useState: () => [values[index++], () => {}], useEffect: () => {} },
     axios: {},
-    "@/hooks/useFlag": { useFlag: name => name === flag && enabled },
-    "@/lib/flags/definitions/htpr-7919-allowance-percent": flagModule,
+    "@/hooks/useFlag": { useFlag: () => false },
     "./SettingsCard": { __esModule: true, default: container },
     "./SettingsSectionShell": { __esModule: true, default: container },
     "./settingsNavigation": { useSettingsNavigation: () => ({ setSettingsSection() {} }) },
@@ -41,7 +38,7 @@ function renderUsage(enabled, pct = 70, capped = false) {
 
 for (const pct of [0, 70, 95, 130]) {
   test(`usage screen shows ${pct}% without dollars, retaining reset and recovery`, () => {
-    const html = renderUsage(true, pct, pct >= 100);
+    const html = renderUsage(pct, pct >= 100);
     assert.doesNotMatch(html, /\$/);
     assert.match(html, new RegExp(`${pct}%`));
     assert.match(html, new RegExp(`aria-valuenow="${Math.min(pct, 100)}"`));
@@ -52,12 +49,6 @@ for (const pct of [0, 70, 95, 130]) {
     if (pct >= 100) assert.match(html, /Upgrade or add your own AI key to continue now/);
   });
 }
-
-test("usage rollback preserves both dollar lines", () => {
-  const html = renderUsage(false);
-  assert.match(html, /\$3.50 used · \$1.50 remaining of \$5.00/);
-  assert.match(html, /\$2.25 Included with Hypertask/);
-});
 
 test("plan copy changes only the Pro allowance perk, never prices or limits", () => {
   const before = plans.subscriptionPlansFor(limits);
@@ -79,9 +70,8 @@ for (const corrected of [false, true]) {
       "@/lib/serverActions": {},
       "@/lib/subscriptionPlans": plans,
       "@/lib/flags/definitions/htpr-7686-free-plan-copy": { HTPR_7686_FREE_PLAN_COPY_FLAG: "copy" },
-      "@/lib/flags/definitions/htpr-7919-allowance-percent": flagModule,
       "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton": {},
-      "@/hooks/useFlag": { useFlag: name => name === flag || (name === "copy" && corrected), useFlagReady: () => true },
+      "@/hooks/useFlag": { useFlag: name => name === "copy" && corrected, useFlagReady: () => true },
       "next/navigation": {},
     }).PlansTable;
     const html = renderToStaticMarkup(React.createElement(Screen));
