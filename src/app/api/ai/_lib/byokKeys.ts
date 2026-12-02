@@ -2,8 +2,6 @@ import { wrapLanguageModel, type LanguageModel } from "ai";
 import prisma from "@/lib/prisma";
 import { HTPR_7732_BASETEN_BYOK_FLAG } from "@/lib/flags/definitions/htpr-7732-baseten-byok";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
-import { HTPR_9861_INTERNAL_COMP_ANTHROPIC_FIRST_FLAG } from "@/lib/flags/definitions/htpr-9861-internal-comp-anthropic-first";
-import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import {
   forcedTeamKeyPauseMessage,
   isOwnKeyOnlySettings,
@@ -614,30 +612,22 @@ export async function getTeamGatewayApiKey(lookup?: ByokLookupContext) {
   return (await getTeamGatewayFunding(lookup))?.apiKey;
 }
 
-async function internalCompAnthropicFirstEnabled(lookup?: ByokLookupContext) {
-  if (!isInternalCompTeam(await resolveLookupTeamId(lookup))) return false;
-  if (await resolveForcedTeamKey(lookup)) return false;
-  try {
-    const { isFeatureEnabled } = await import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_9861_INTERNAL_COMP_ANTHROPIC_FIRST_FLAG, lookup?.userId ?? 0);
-  } catch {
-    return false;
-  }
-}
-
 async function internalCompAnthropicCredit(lookup?: ByokLookupContext, modelId?: string) {
-  if (!(await internalCompAnthropicFirstEnabled(lookup))) return null;
+  const teamId = await resolveLookupTeamId(lookup);
+  const enabled = await import("@/app/api/ai/_lib/internalCompAnthropicFirst")
+    .then(({ internalCompAnthropicFirstEnabled }) => internalCompAnthropicFirstEnabled(teamId, lookup?.userId ?? undefined))
+    .catch(() => false);
+  if (!enabled || (await resolveForcedTeamKey(lookup))) return null;
   const funding = await getTeamGatewayFunding(lookup);
   const hypertaskSource = funding && funding.source !== "customer" ? funding.source : undefined;
-  const resolved = await resolveHypertaskAnthropicCredential({
+  const { route, credential, anthropicCredit } = await resolveHypertaskAnthropicCredential({
     fallbackGatewayApiKey: hypertaskSource ? funding?.apiKey : undefined,
     gatewayFundingSource: hypertaskSource,
-    modelId,
-    teamId: await resolveLookupTeamId(lookup),
-    userId: lookup?.userId,
+    modelId, teamId, userId: lookup?.userId,
   });
-  const { credential, anthropicCredit } = resolved;
-  return resolved.route === "hypertask-anthropic" && isPlatformAnthropicCredential(credential) ? { credential, anthropicCredit } : null;
+  if (route !== "hypertask-anthropic" || !isPlatformAnthropicCredential(credential)) return null;
+  const { fallbackGatewayApiKey: fallbackGatewayCredential, gatewayFundingSource } = credential;
+  return { payer: "hypertask", route: "hypertask-anthropic", credential, fallbackGatewayCredential, gatewayFundingSource, anthropicCredit } as const;
 }
 
 export async function resolveAutoFundingContext(
@@ -700,17 +690,7 @@ export async function resolveAiFundingForRequest(args: {
   if (!plan) return undefined;
 
   const internalComp = isAnthropic ? await internalCompAnthropicCredit(args.lookup, args.modelOption?.model) : null;
-  if (internalComp) {
-    return {
-      plan,
-      payer: "hypertask",
-      route: "hypertask-anthropic",
-      credential: internalComp.credential,
-      fallbackGatewayCredential: internalComp.credential.fallbackGatewayApiKey,
-      gatewayFundingSource: internalComp.credential.gatewayFundingSource,
-      anthropicCredit: internalComp.anthropicCredit,
-    };
-  }
+  if (internalComp) return { plan, ...internalComp };
 
   const byokApiKey =
     plan === "Free"
