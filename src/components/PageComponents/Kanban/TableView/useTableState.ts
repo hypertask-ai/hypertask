@@ -20,7 +20,6 @@ import { useRouter } from "next/navigation";
 import { type TableRowDragData } from "./tableRowDrag";
 import { tableSectionKey, tableSectionNumber } from "./tableCreateTask";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8972_TABLE_GROUP_FOLD_FLAG } from "@/lib/flags/definitions/htpr-8972-table-group-fold";
 import { getActiveTableColumnsFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import {
@@ -43,7 +42,6 @@ export function useTableState(context: Context) {
   } = context;
 
   const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
-  const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
   const tableSortColumnsEnabled =
     useFlag("htpr-8973-table-sort-columns");
   const tableViewId =
@@ -297,13 +295,13 @@ export function useTableState(context: Context) {
         const next = new Set(previous);
         if (next.has(key)) next.delete(key);
         else next.add(key);
-        if (_currentProject && tableGroupFoldEnabled) {
+        if (_currentProject) {
           void setTableCollapsedSectionsViewAndReturn(_currentProject, next);
         }
         return next;
       });
     },
-    [_currentProject, setTableCollapsedSectionsViewAndReturn, tableGroupFoldEnabled],
+    [_currentProject, setTableCollapsedSectionsViewAndReturn],
   );
   const sortedSections = useMemo(() => {
     const base = filteredSections ?? _sections ?? [];
