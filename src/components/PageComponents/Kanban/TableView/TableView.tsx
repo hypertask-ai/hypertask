@@ -14,9 +14,7 @@ import { lazy, Suspense, useCallback, useRef, useState, type PointerEvent as Rea
 import { ChevronDown, MoreHorizontal, RotateCcw } from "lucide-react";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { ViewControlButton } from "../HeaderComponents/ShellViewControls";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8974_TABLE_GROUP_MODES_FLAG } from "@/lib/flags/definitions/htpr-8974-table-group-modes";
-import { effectiveTableGrouping, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
+import { getActiveTableGroupingFromProject, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
 
 
 
@@ -187,9 +185,8 @@ const TableView = ({
     myTasksSnoozeActive, _currentProject, myTasksVisibleColumns, onMyTasksVisibleColumnsChange, currentUser,
     myTasksSort, myTasksSortKey, filteredSections, _sections,
   });
-  const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG);
   const [groupMenu, setGroupMenu] = useState<{ id: string; title: string } | null>(null);
-  const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled);
+  const tableGrouping = getActiveTableGroupingFromProject(_currentProject);
   const hasHiddenGroups = Boolean(tableGrouping.hiddenGroupIds?.length || tableGrouping.onlyGroupId);
   let tagGroupingActive = false;
   if (_currentProject && tableGrouping.mode !== "column") tagGroupingActive = true;
@@ -273,7 +270,7 @@ const TableView = ({
       style={{ maxHeight: "calc(100vh - 64px)" }}
     >
       <div className="w-full px-4 pb-6 pt-3">
-        {tableGroupModesEnabled && _currentProject && hasHiddenGroups && (
+        {_currentProject && hasHiddenGroups && (
           <ViewControlButton
             label="Show all groups"
             tooltipLeft={0}
@@ -427,7 +424,7 @@ const TableView = ({
                     }}
                     className={`${destinationSectionId !== null && dragOverSectionId === destinationSectionId ? "bg-hover-active" : "bg-containerBackground"} shadow-md rounded-md py-2`}
                   >
-                    <div className={tableGroupModesEnabled && _currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
+                    <div className={_currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
                     <div
                       role="button"
                       tabIndex={0}
@@ -448,7 +445,7 @@ const TableView = ({
                       />
                       <SplitTitle isSelected onClick={() => {}} tab={{ idx: sectionIndex, project: section.section_title, length: rawItems.length, hasUnseen: false, overdueCount: myTasksSectionOverdueCounts?.[sectionIndex] ?? 0 }} />
                     </div>
-                    {tableGroupModesEnabled && _currentProject && (
+                    {_currentProject && (
                       <ViewControlButton
                         label={`Group actions: ${section.section_title}`}
                         tooltipLeft={-80}
@@ -494,7 +491,7 @@ const TableView = ({
           )}
         </div>
       </div>
-      {tableGroupModesEnabled && _currentProject && groupMenu && (
+      {_currentProject && groupMenu && (
         <OptionPickerModal
           header={groupMenu.title}
           options={[

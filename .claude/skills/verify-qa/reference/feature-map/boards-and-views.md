@@ -77,7 +77,7 @@ tab before reading the board.
 
 ### Table grouping and group actions
 
-With `htpr-8974-table-group-modes` enabled (Owner + QA), open a board's table view.
+Open a board's table view.
 Choose **Group table → Tags**; select Mobile, Desktop and Agent Features in that order.
 Check the search and counts; empty tags stay absent. Each ticket belongs to its first
 selected tag, exactly once, with unmatched tickets in **Other** at the end.
@@ -93,7 +93,6 @@ active. Changing grouping clears the previous group's visibility restriction.
 Save a private QA view and reload; check that another view and the board layout
 remain unchanged. Restore the QA account's original view and remove only that fixture.
 Capture desktop and phone in Light, AMOLED and Graphite 2, plus the action menu.
-Flag-off users retain the existing grouping with no actions or visibility restriction.
 CI behavior coverage: `tests/htpr-8974-table-groups.test.ts`.
 
 **Hands-free drive:**
