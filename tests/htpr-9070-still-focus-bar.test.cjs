@@ -1,4 +1,6 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const test = require("node:test");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
@@ -9,7 +11,7 @@ const { loader, React, root } = require("./helpers/htpr-7260-ui.cjs");
 const flagKey = "htpr-9070-still-focus-bar";
 const componentPath = "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx";
 const kanbanCardLinkClassName = "px-3 py-2 gap-2";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
+const flagPath = `src/lib/flags/definitions/${flagKey}.ts`;
 const MobileViewContext = React.createContext(false);
 const noop = () => {};
 const cn = loader({
@@ -122,6 +124,8 @@ test("the focus bar compiles to a click-through overlay on the card's ::before",
 });
 
 test("the discovered flag is a small default-Everyone bugfix", () => {
+  assert.ok(fs.existsSync(path.join(root, flagPath)), "the ticket flag must be defined");
+  const flag = loader()(flagPath);
   assert.equal(flag.HTPR_9070_STILL_FOCUS_BAR_FLAG, flagKey);
   assert.equal(flag.default.key, flagKey);
   assert.equal(flag.default.kind, "bugfix");
