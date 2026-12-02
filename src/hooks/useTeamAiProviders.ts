@@ -15,7 +15,9 @@ export type TeamAiProviderRow = {
   enabled: boolean;
 };
 
-type TeamAiProvidersResponse = {
+export type TeamAiProvidersResponse = {
+  canManage?: boolean;
+  ownerName?: string | null;
   defaultModelContext?: Pick<AiDefaultModelContext, "openaiOnlyDefaultEnabled" | "hasDirectOpenAiKey" | "hasClaudeRoute">;
   gdprSafeMode: boolean;
   ownKeyOnly?: boolean;
@@ -29,6 +31,11 @@ const defaultProviders: TeamAiProviderRow[] = AI_PROVIDERS.map((provider) => ({
   gdprNote: provider.gdprNote,
   enabled: provider.defaultEnabled,
 }));
+
+export const teamOwnerOnlyNotice = (ownerName: string | null) =>
+  ownerName
+    ? `Only the team owner, ${ownerName}, can change this.`
+    : "Only the team owner can change this.";
 
 export const teamAiProvidersQueryKey = (teamId: string | null | undefined) => [
   "teamAiProviders",
@@ -51,6 +58,7 @@ export function useTeamAiProviders(teamId: string | null | undefined) {
   const providers = query.data?.providers ?? defaultProviders;
 
   return {
+    canManage: query.data ? query.data.canManage === true : null,
     defaultModelContext: query.data?.defaultModelContext,
     enabledProviders: query.data
       ? providers
@@ -59,6 +67,7 @@ export function useTeamAiProviders(teamId: string | null | undefined) {
       : enabledProvidersForTeam(undefined),
     isLoading: Boolean(teamId) && query.isLoading,
     gdprSafeMode: query.data?.gdprSafeMode ?? false,
+    ownerName: query.data?.ownerName ?? null,
     ownKeyOnly: query.data?.ownKeyOnly === true,
     providers,
     refetch: query.refetch,

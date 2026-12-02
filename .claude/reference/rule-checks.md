@@ -23,6 +23,7 @@
 | Sign-off needs a `/wireframes/` link. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `tests/ux-signoff-gate.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
+| Coding and agent work runs on subscriptions; pay-per-use AI APIs are forbidden unless Valentin approves; monthly Anthropic and Google free API gifts are client-only. | nothing yet |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |
@@ -34,6 +35,7 @@
 | Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
 | AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
+| Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
