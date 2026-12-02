@@ -32,7 +32,6 @@ const loadWithRemoveChipFlag = (removeChip) => {
       "@/hooks/useFlag": { useFlag: (key) => (key === REMOVE_CHIP_FLAG ? removeChip : true) },
       "@/lib/flags/definitions/htpr-8991-right-column": { HTPR_8991_RIGHT_COLUMN_FLAG: "htpr-8991-right-column" },
       "@/lib/flags/definitions/htpr-8997-id-row": { HTPR_8997_ID_ROW_FLAG: "htpr-8997-id-row" },
-      "@/lib/flags/definitions/htpr-8992-sticky-title": { HTPR_8992_STICKY_TITLE_FLAG: "htpr-8992-sticky-title" },
       "@/lib/flags/definitions/htpr-9054-remove-agent-chip-under-title": {
         HTPR_9054_REMOVE_AGENT_CHIP_FLAG: REMOVE_CHIP_FLAG,
       },

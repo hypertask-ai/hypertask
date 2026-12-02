@@ -12,7 +12,6 @@ function loadTitleContainer({ mobile = false } = {}) {
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8955-chat-over-title": { HTPR_8955_CHAT_OVER_TITLE_FLAG: "htpr-8955-chat-over-title" },
-    "@/lib/flags/definitions/htpr-8992-sticky-title": { HTPR_8992_STICKY_TITLE_FLAG: "htpr-8992-sticky-title" },
   }).default;
 }
 
