@@ -3,7 +3,7 @@ const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { fixture, matches, hydrate } = require("./helpers/agent-board-scope.cjs");
 
-function harness({ actor = "owner", enabled = true, visibility = "TEAM", agentOwner = 99, runtimeType = "EXTERNAL" } = {}) {
+function harness({ actor = "owner", visibility = "TEAM", agentOwner = 99, runtimeType = "EXTERNAL" } = {}) {
   const f = fixture();
   const team = { id: "team", googleAccount: { userId: 6 } };
   f.state.ctx.agentId = actor === "agent" ? f.agent.id : null;
@@ -48,7 +48,7 @@ function harness({ actor = "owner", enabled = true, visibility = "TEAM", agentOw
     "@/lib/auth/getSessionUser": { getSessionUser: async () => actor === "anonymous" ? null : {
       userId: f.state.ctx.user.id, agentId: f.state.ctx.agentId,
     } },
-    "@/lib/flags": { isFeatureEnabled: async () => enabled, isOwnerOrQaUserId: async () => false },
+    "@/lib/flags": { isOwnerOrQaUserId: async () => false },
     "@/lib/mcp/auth": {},
     "@/lib/aiModelOptions": {},
     "@/lib/nativeAgent/modelPin": { UNPINNABLE_MODEL_OPTION_IDS: new Set() },
@@ -107,15 +107,8 @@ test("another team's owner is still refused even when submitting their own team"
   assert.equal(h.writes.length, 0);
 });
 
-test("flag Off still refuses the owner's role mutation", async () => {
-  const h = harness({ enabled: false });
-  assert.equal((await h.request()).status, 403);
-  assert.equal(h.writes.length, 0);
-  assert.equal(h.transactions.length, 0);
-});
-
-test("flag Off preserves existing owned-agent name editing", async () => {
-  const h = harness({ enabled: false, agentOwner: 6 });
+test("owned-agent name editing leaves the role unchanged", async () => {
+  const h = harness({ agentOwner: 6 });
   assert.equal((await h.request({ displayName: "Renamed" })).status, 200);
   assert.equal(h.target.displayName, "Renamed");
   assert.equal(h.target.permissions.role, "write");
@@ -146,27 +139,24 @@ test("owner's own private agent remains manageable and missing permissions defau
   assert.deepEqual(h.target.permissions, { role: "read" });
 });
 
-for (const enabled of [false, true]) {
-  test(`team list exposes effective roles only with the role screen flag ${enabled ? "On" : "Off"}`, async () => {
-    const h = harness({ enabled });
-    h.target.permissions = null;
-    h.prisma.agent.findMany = async () => [h.target];
-    h.prisma.comment = { ...h.prisma.comment, groupBy: async () => [] };
-    h.prisma.oAuthAuthorizationCode = { findMany: async () => [] };
-    const route = h.load("src/app/api/agents/route.ts", {
-      ...h.mocks,
-      "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
-      "@/utils/controllers/agents/ensureDefaultTeamAgent": {},
-      "@/utils/controllers/agents/boardMembers": {},
-    });
-    const response = await route.GET(new NextRequest("https://app.hypertask.ai/api/agents?teamId=team"));
-    assert.equal(response.status, 200);
-    const { agents } = await response.json();
-    assert.equal(Object.hasOwn(agents[0], "role"), enabled);
-    if (enabled) assert.equal(agents[0].role, "write");
-    assert.equal(Object.hasOwn(agents[0], "permissions"), false);
+test("team list exposes effective roles", async () => {
+  const h = harness();
+  h.target.permissions = null;
+  h.prisma.agent.findMany = async () => [h.target];
+  h.prisma.comment = { ...h.prisma.comment, groupBy: async () => [] };
+  h.prisma.oAuthAuthorizationCode = { findMany: async () => [] };
+  const route = h.load("src/app/api/agents/route.ts", {
+    ...h.mocks,
+    "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
+    "@/utils/controllers/agents/ensureDefaultTeamAgent": {},
+    "@/utils/controllers/agents/boardMembers": {},
   });
-}
+  const response = await route.GET(new NextRequest("https://app.hypertask.ai/api/agents?teamId=team"));
+  assert.equal(response.status, 200);
+  const { agents } = await response.json();
+  assert.equal(agents[0].role, "write");
+  assert.equal(Object.hasOwn(agents[0], "permissions"), false);
+});
 
 for (const role of ["read", "write", "admin"]) {
   test(`native agent role change to ${role} is refused without changing permissions`, async () => {

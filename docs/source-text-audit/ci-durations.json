@@ -1675,10 +1675,6 @@
 21932.8
 ],
 [
-"tests/htpr-7509-agent-role-cache.test.cjs",
-1565.8
-],
-[
 "tests/htpr-7509-agent-role-screen.test.cjs",
 2969.0
 ],
