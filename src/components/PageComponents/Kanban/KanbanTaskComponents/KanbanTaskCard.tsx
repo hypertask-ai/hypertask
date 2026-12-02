@@ -1,8 +1,6 @@
 import { HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8629-kanban-hover-layout";
-import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8960_BORDER_ONLY_SELECT_FLAG } from "@/lib/flags/definitions/htpr-8960-border-only-select";
-import { HTPR_8970_CALM_CARDS_FLAG } from "@/lib/flags/definitions/htpr-8970-calm-cards";
 import { HTPR_9026_CARD_PEOPLE_FLAG } from "@/lib/flags/definitions/htpr-9026-card-people";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
@@ -17,9 +15,6 @@ import { HTPR_7350_CARD_TITLE_WRAP_FLAG } from "@/lib/flags/keys";
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { TBoardSubtaskSetting } from "@/models/Views/model";
 import {
-  daysSince,
-  formatKanbanStalenessLine,
-  stalenessLevel,
   taskStaleness,
 } from "@/lib/staleness";
 import { Clock } from "lucide-react";
@@ -118,21 +113,20 @@ const KanbanTaskCard = ({
   const stableHoverLayout = useFlag(HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG);
   const borderOnlySelect = useFlag(HTPR_8960_BORDER_ONLY_SELECT_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const calm = useFlag(HTPR_8970_CALM_CARDS_FLAG);
   const cardPeople = useFlag(HTPR_9026_CARD_PEOPLE_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const savedParts = useCardParts();
   const parts = savedParts ?? EMPTY_CARD_PARTS;
   const card = cardPartsView(task, blockingUser, parts);
   const staleSnapshot = useFirstScreenSurface();
-  const staleLevel = calm && card.staleness && getActiveStalenessFromProject(project)
+  const staleLevel = card.staleness && getActiveStalenessFromProject(project)
     ? taskStaleness(
         task,
         { warnDays: project?.staleWarnDays, hotDays: project?.staleHotDays },
         staleSnapshot ? Date.parse(staleSnapshot.now) : undefined,
       ).level
     : "none";
-  const showsStaleClock = collapseEmptyRow ? staleLevel !== "none" : Boolean(calm && card.staleness);
+  const showsStaleClock = collapseEmptyRow ? staleLevel !== "none" : Boolean(card.staleness);
   const subTasks = <CardSubTasks subTasks={card.subTasks} currentSetting={currentSetting} onClick={onSubtaskClick} />;
   return (
   <div
@@ -142,7 +136,7 @@ const KanbanTaskCard = ({
     className={cn(
       "outline-none rounded-[5px] xs:border-[1px] md:border-none xs:border-light-black-border-1",
       cardOverflowClamp && "min-w-0 max-w-full w-full",
-      calm && "rounded-[4px]",
+      "rounded-[4px]",
     )}
     onFocusCapture={onFocusCapture}
     onBlurCapture={onBlurCapture}
@@ -187,11 +181,11 @@ const KanbanTaskCard = ({
       active={active}
       blocked={card.blocked}
       linkClassName={cn(
-        calm && "px-3 py-2 gap-2",
+        "px-3 py-2 gap-2",
         !stableHoverLayout && !borderOnlySelect && "group-hover/kanban-selection:pl-7",
         !borderOnlySelect && (selectionMode || selected) && "pl-7",
       )}
-      parentClassName={cn(isArchivedOnBoard && "opacity-50", calm && "rounded-[4px]") || undefined}
+      parentClassName={cn(isArchivedOnBoard && "opacity-50", "rounded-[4px]")}
     >
       <FlattenedParentTask
         parentTask={task.parentTask}
@@ -217,7 +211,6 @@ const KanbanTaskCard = ({
         archiveNotificationCallback={archiveNotificationCallback}
         hover={hover}
         handleStarTask={handleStarTask}
-        avatarSize={isMobile ? 18 : 20}
         staleClock={showsStaleClock ? (
           <TaskStaleClock
             enabled={getActiveStalenessFromProject(project)}
@@ -242,80 +235,12 @@ const KanbanTaskCard = ({
         taskLabels={card.taskLabels}
         hasDraft={hasDraft}
         blockingUser={card.blockingUser}
-        agents={cardPeople && !parts.people ? [] : agentAssignees}
         cardOverflowClamp={cardOverflowClamp}
       />
-      {calm ? <div className="contents [&>div]:gap-1 [&>div>div]:gap-1 [&_span]:!text-micro [&_span]:leading-4">{subTasks}</div> : subTasks}
-      {!calm && card.staleness && (
-        <TaskStalenessLine
-          enabled={getActiveStalenessFromProject(project)}
-          project={project}
-          task={task}
-          cardOverflowClamp={cardOverflowClamp}
-        />
-      )}
+      <div className="contents [&>div]:gap-1 [&>div>div]:gap-1 [&_span]:!text-micro [&_span]:leading-4">{subTasks}</div>
     </TaskDraggableContainer>
   </div>
   );
-};
-
-const TaskStalenessLine = ({
-  enabled,
-  project,
-  task,
-  cardOverflowClamp,
-}: {
-  enabled: boolean;
-  project?: IProject;
-  task: ITask;
-  cardOverflowClamp: boolean;
-}) => {
-  const snapshot = useFirstScreenSurface();
-  const showFresh = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  if (!enabled) return null;
-
-  const now = snapshot ? Date.parse(snapshot.now) : undefined;
-  const columnDays = daysSince(task.sectionChangedAt ?? task.createdAt, now);
-  const commentDays = daysSince(task.lastCommentAt ?? task.createdAt, now);
-  const boardDays = daysSince(task.createdAt, now);
-  const thresholds = {
-    warnDays: project?.staleWarnDays,
-    hotDays: project?.staleHotDays,
-  };
-  const columnLevel = stalenessLevel(columnDays, thresholds);
-  const commentLevel = stalenessLevel(commentDays, thresholds);
-  const level =
-    columnLevel === "hot" || commentLevel === "hot"
-      ? "hot"
-      : columnLevel === "warn" || commentLevel === "warn"
-        ? "warn"
-        : "none";
-
-  const ageLine = formatKanbanStalenessLine({
-    daysOnBoard: boardDays,
-    daysInColumn: columnDays,
-    daysSinceLastComment: commentDays,
-    level,
-    commentLevel,
-  }, showFresh);
-
-  if (!ageLine) return null;
-
-  return showFresh || level !== "none" ? (
-    <p
-      className={cn(
-        "basis-full text-micro leading-none",
-        cardOverflowClamp && "min-w-0 max-w-full truncate",
-        level === "hot"
-          ? "text-[var(--color-card-age-hot)]"
-          : level === "warn"
-            ? "text-[var(--color-card-age-warn)]"
-            : "text-text-light-gray",
-      )}
-    >
-      {ageLine}
-    </p>
-  ) : null;
 };
 
 const TaskStaleClock = ({
@@ -362,7 +287,6 @@ export const TaskTitle = ({
   cardOverflowClamp?: boolean;
 }) => {
   const wrapBetweenWords = useFlag(HTPR_7350_CARD_TITLE_WRAP_FLAG);
-  const calm = useFlag(HTPR_8970_CALM_CARDS_FLAG);
   return (
     <div
       className={cn(
@@ -375,7 +299,7 @@ export const TaskTitle = ({
           wrapBetweenWords ? "wrap-anywhere" : "break-all",
           "whitespace-pre-line text-left text-dense",
           cardOverflowClamp && "min-w-0 max-w-full",
-          calm && "font-medium leading-snug",
+          "font-medium leading-snug",
         )}
       >
         {title}

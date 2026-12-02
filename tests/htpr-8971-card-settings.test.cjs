@@ -254,7 +254,6 @@ test("People off hides both assignee kinds in both rows, without hiding the name
   assert.ok(html.includes("Name stays"));
   assert.deepEqual(seen.top.assignees, []);
   assert.deepEqual(seen.top.agentAssignees, []);
-  assert.deepEqual(seen.tags.agents, []);
   assert.equal(seen.tags.taskLabels, task.taskLabels);
 });
 
@@ -267,7 +266,6 @@ test("People stays visible for legacy preferences, enabled choices and the Peopl
     const { seen } = renderCard(options);
     assert.deepEqual(seen.top.assignees, [{ id: 7 }]);
     assert.deepEqual(seen.top.agentAssignees, [{ id: "agent-1" }]);
-    assert.deepEqual(seen.tags.agents, [{ id: "agent-1" }]);
   }
 });
 
