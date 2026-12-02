@@ -21,7 +21,6 @@ function matches(row, where) {
 
 function harness(options = {}) {
   const state = {
-    enabled: true,
     userId: 42,
     actingAgentId: undefined,
     teamScope: undefined,
@@ -130,15 +129,7 @@ function harness(options = {}) {
       } finally { inTransaction = false }
     },
   }
-  const flags = load('src/lib/agents/crossTeam.ts', {
-    '@/lib/prisma': { default: prisma },
-    '@/lib/flags': { isFeatureEnabled: async (key, userId) => {
-      assert.equal(key, 'htpr-8084-cross-team-agents')
-      assert.equal(userId, 42)
-      inside()
-      return state.enabled
-    } },
-  })
+  const flags = load('src/lib/agents/crossTeam.ts', { '@/lib/prisma': { default: prisma } })
   const auth = {
     checkMcpRateLimit: async () => null,
     validateMcpAuth: async () => ({ user: { id: state.userId, email: 'test@example.com' }, agentId: state.actingAgentId, teamScope: state.teamScope }),
@@ -197,7 +188,6 @@ for (const entry of ['cookie', 'update']) {
     ['archived agent', { archivedAt: new Date() }, 2],
     ['bound credential outside team', { credentialTeamId: 'a', credentialTeamAccessBinding: 'owner:binding' }, 2],
     ['malformed bound credential', { credentialTeamAccessBinding: 'owner:binding' }, 2],
-    ['flag disabled', { enabled: false }, 2],
     ['teamless board', {}, 6],
   ]) {
     test(`${entry}: refuses ${name} without changing grants or provenance`, async () => {
@@ -254,31 +244,9 @@ for (const entry of ['cookie', 'update']) {
     assert.deepEqual(h.state.members.map((row) => row.projectId), [1])
   })
 
-  test(`${entry}: flag rollback retains provenance after all memberships disappear`, async () => {
-    const h = harness()
-    const expanded = await h[entry]()
-    assert.equal(expanded.statusCode ?? expanded.status, 200)
-    assert.equal((await h.remove(1)).ok, true)
-    assert.equal((await h.remove(2)).ok, true)
-    assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-    h.state.enabled = false
-    const denied = await h[entry](entry === 'cookie' ? 5 : [5])
-    assert.ok((denied.statusCode ?? denied.status) >= 400)
-    const allowed = await h[entry](entry === 'cookie' ? 4 : [4])
-    assert.equal(allowed.statusCode ?? allowed.status, 200)
-    assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-    assert.deepEqual(h.state.members.map((row) => row.projectId), [4])
-  })
 }
 
-test('MCP: rollout-off legacy replacement stays usable; enabled replacement becomes private', async () => {
-  const off = harness({ enabled: false })
-  assert.equal((await off.update([2], [1])).status, 200)
-  assert.deepEqual(off.state.members.map((row) => row.projectId), [2])
-  assert.equal(off.state.agents[0].crossTeamHomeTeamId, 'a')
-  assert.equal(off.state.agents[0].crossTeamAccessGranted, false)
-  assert.equal((await off.update([4], [2])).status, 200)
-  assert.deepEqual(off.state.members.map((row) => row.projectId), [4])
+test('MCP: replacement becomes private', async () => {
   const on = harness()
   assert.equal((await on.update([2], [1])).status, 200)
   assert.deepEqual(on.state.members.map((row) => row.projectId), [2])
@@ -318,9 +286,8 @@ test('MCP create entry: mixed-team creation records first requested team and exp
 
 for (const [name, options, projectIds, scope, expected] of [
   ['foreign team', {}, [1, 3], undefined, 403],
-  ['flag off mixed teams', { enabled: false }, [1, 2], undefined, 400],
   ['bound credential', {}, [1, 2], { teamId: 'a', accessBinding: 'owner:binding' }, 403],
-  ['flag off same team', { enabled: false }, [1, 4], undefined, 201],
+  ['same team', {}, [1, 4], undefined, 201],
   ['bound credential same team', {}, [1, 4], { teamId: 'a', accessBinding: 'owner:binding' }, 201],
 ]) {
   test(`MCP create: ${name}`, async () => {
@@ -391,18 +358,6 @@ test('MCP create: exhausted conflicts leave neither identity nor explicit grants
 })
 
 
-test('MCP removals: removing all grants retains home across flag rollback', async () => {
-  const h = harness()
-  assert.equal((await h.update()).status, 200)
-  assert.equal((await h.update([], [1, 2])).status, 200)
-  assert.deepEqual(h.state.members, [])
-  assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-  h.state.enabled = false
-  assert.equal((await h.update([2])).status, 400)
-  assert.equal((await h.update([4])).status, 200)
-  assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-})
-
 for (const entry of ['cookie', 'update']) {
   test(`${entry}: retries recheck ownership before new grants`, async () => {
     const h = harness({ conflicts: 1, beforeTransaction: (state) => {
@@ -415,8 +370,8 @@ for (const entry of ['cookie', 'update']) {
     assert.equal(h.state.agents[0].crossTeamHomeTeamId, null)
   })
 
-  test(`${entry}: flag-off same-team grant remains allowed without marking identity`, async () => {
-    const h = harness({ enabled: false })
+  test(`${entry}: same-team grant remains allowed without marking identity`, async () => {
+    const h = harness()
     const response = await h[entry](entry === 'cookie' ? 4 : [4])
     assert.equal(response.statusCode ?? response.status, 200)
     assert.deepEqual(h.state.members.map((row) => row.projectId), [1, 4])
@@ -433,28 +388,9 @@ test('MCP create: membership failure rolls back newly marked identity and token 
 
 
 for (const entry of ['cookie', 'update']) {
-  test(`${entry}: removing last legacy grant preserves lifetime home before later expansion`, async () => {
-    const h = harness({ enabled: false })
-    if (entry === 'cookie') assert.equal((await h.remove(1)).ok, true)
-    else assert.equal((await h.update([], [1])).status, 200)
-    assert.deepEqual(h.state.members, [])
-    assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
-    assert.equal(h.state.agents[0].crossTeamHomeTeamId, null)
-    h.state.enabled = true
-    const expanded = await h[entry]()
-    assert.equal(expanded.statusCode ?? expanded.status, 200)
-    assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
-    assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-    h.state.enabled = false
-    const denied = await h[entry](entry === 'cookie' ? 5 : [5])
-    assert.ok((denied.statusCode ?? denied.status) >= 400)
-    const allowed = await h[entry](entry === 'cookie' ? 4 : [4])
-    assert.equal(allowed.statusCode ?? allowed.status, 200)
-    assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
-  })
 
   test(`${entry}: first admission sets lifetime home without marking same-team identity`, async () => {
-    const h = harness({ members: [], enabled: false })
+    const h = harness({ members: [] })
     const response = await h[entry](entry === 'cookie' ? 1 : [1])
     assert.equal(response.statusCode ?? response.status, 200)
     assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
@@ -463,24 +399,10 @@ for (const entry of ['cookie', 'update']) {
 }
 
 test('MCP create stores first explicit team as lifetime home without changing same-team privacy', async () => {
-  const h = harness({ enabled: false })
+  const h = harness()
   assert.equal((await h.create([1, 4])).status, 201)
   assert.equal(h.state.agents[1].boardHomeTeamId, 'a')
   assert.equal(h.state.agents[1].crossTeamHomeTeamId, null)
-})
-
-test('legacy replacement never reassigns lifetime home across later admissions', async () => {
-  const h = harness({ enabled: false, boardHome: 'a' })
-  assert.equal((await h.update([2], [1])).status, 200)
-  assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
-  assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-  assert.equal(h.state.agents[0].crossTeamAccessGranted, false)
-  assert.deepEqual(h.state.members.map((row) => row.projectId), [2])
-  h.state.enabled = true
-  assert.equal((await h.update([5])).status, 200)
-  assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-  assert.equal(h.state.agents[0].crossTeamAccessGranted, true)
-  assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
 })
 
 for (const fallback of [false, true]) {
@@ -542,68 +464,3 @@ test('guest associated agent creation captures known lifetime team without expan
   assert.equal(created[0].boardHomeTeamId, 'guest-team')
   assert.equal(created[0].crossTeamHomeTeamId, undefined)
 })
-
-
-for (const entry of ['cookie', 'update']) {
-  for (const expanded of [false, true]) {
-    test(`${entry}: rollout-off rehoming preserves legacy moves and restricts expanded identities (expanded=${expanded})`, async () => {
-      const h = harness({ enabled: false, boardHome: 'a', home: expanded ? 'a' : null })
-      const removed = entry === 'cookie' ? await h.remove(1) : await h.update([], [1])
-      assert.equal(entry === 'cookie' ? removed.ok : removed.status, entry === 'cookie' ? true : 200)
-      const added = await h[entry](entry === 'cookie' ? 2 : [2])
-      assert.equal(added.statusCode ?? added.status, expanded ? (entry === 'cookie' ? 403 : 400) : 200)
-      assert.deepEqual(h.state.members.map((row) => row.projectId), expanded ? [] : [2])
-      assert.equal(h.state.agents[0].boardHomeTeamId, 'a')
-      assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-      assert.equal(h.state.agents[0].crossTeamAccessGranted, expanded)
-      const { crossTeamProjectFence } = load('src/lib/agents/crossTeam.ts', {
-        '@/lib/prisma': { default: { agent: { findFirst: async () => h.state.agents[0] } } },
-        '@/lib/flags': { isFeatureEnabled: async () => false },
-      })
-      const fence = await crossTeamProjectFence('agent', 42)
-      assert.ok(fence)
-      assert.equal(fence.teamId ?? null, expanded ? 'a' : null)
-      if (!expanded) {
-        const anotherTeam = await h[entry](entry === 'cookie' ? 4 : [4])
-        assert.equal(anotherTeam.statusCode ?? anotherTeam.status, entry === 'cookie' ? 403 : 400)
-        assert.deepEqual(h.state.members.map((row) => row.projectId), [2])
-        h.state.enabled = true
-        const expandedGrant = await h[entry](entry === 'cookie' ? 5 : [5])
-        assert.equal(expandedGrant.statusCode ?? expandedGrant.status, 200)
-        assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-        assert.equal(h.state.agents[0].crossTeamAccessGranted, true)
-        h.state.enabled = false
-        assert.equal((await h.remove(5)).ok, true)
-        const laterTeam = await h[entry](entry === 'cookie' ? 5 : [5])
-        assert.equal(laterTeam.statusCode ?? laterTeam.status, entry === 'cookie' ? 403 : 400)
-      }
-    })
-  }
-}
-
-
-for (const entry of ['cookie', 'update']) {
-  test(`${entry}: legacy Off board-only transfer stays usable and private without team membership`, async () => {
-    const h = harness({ enabled: false, boardHome: 'a' })
-    h.state.projects.find(row => row.id === 3).ownerId = 99
-    h.state.members.push({ id: 100, projectId: 3, userId: 42, agentId: null, status: 'Accepted' })
-    if (entry === 'cookie') assert.equal((await h.remove(1)).ok, true)
-    const response = entry === 'cookie' ? await h.cookie(3) : await h.update([3], [1])
-    assert.equal(response.statusCode ?? response.status, 200)
-    assert.equal(h.state.agents[0].crossTeamHomeTeamId, 'a')
-    assert.equal(h.state.agents[0].crossTeamAccessGranted, false)
-    const { crossTeamProjectFence } = load('src/lib/agents/crossTeam.ts', {
-      '@/lib/prisma': { default: { agent: { findFirst: async () => h.state.agents[0] } } },
-      '@/lib/flags': { isFeatureEnabled: async () => false },
-    })
-    const fence = await crossTeamProjectFence('agent', 42)
-    const target = {
-      ...h.state.projects.find(row => row.id === 3),
-      team: h.state.teams.find(row => row.id === 'c'),
-      members: h.state.members.filter(row => row.projectId === 3).map(row => ({ ...row, agent: row.agentId ? h.state.agents[0] : null })),
-    }
-    assert.equal(matches(target, fence), true)
-    target.members = target.members.filter(row => row.agentId !== null)
-    assert.equal(matches(target, fence), false)
-  })
-}

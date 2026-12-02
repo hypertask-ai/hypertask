@@ -17,8 +17,8 @@ function agent(id = "mini-boss", changes = {}) {
   };
 }
 
-function harness({ enabled = true, rows = [agent()], ownerAccess = true, access = true, userId = 6 } = {}) {
-  const calls = { agents: [], comments: [], flags: [] };
+function harness({ rows = [agent()], ownerAccess = true, access = true, userId = 6 } = {}) {
+  const calls = { agents: [], comments: [] };
   const comments = [
     { agentId: "mini-boss", task: { project: target }, createdAt },
     { agentId: "mini-boss", task: { project: original }, createdAt: new Date("2026-10-28T10:00:00Z") },
@@ -54,13 +54,7 @@ function harness({ enabled = true, rows = [agent()], ownerAccess = true, access 
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => userId ? { userId } : null },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, actor) => {
-        calls.flags.push({ key, actor });
-        return key === "htpr-8084-cross-team-agents" && enabled;
-      },
-      isOwnerOrQaUserId: async () => false,
-    },
+    "@/lib/flags": { isFeatureEnabled: async () => false, isOwnerOrQaUserId: async () => false },
     "@/lib/mcp/auth": {},
     "@/lib/mcp/agents/delegatedAccess": {},
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), projectContentAccessWhere: () => ({}) },
@@ -78,22 +72,6 @@ function harness({ enabled = true, rows = [agent()], ownerAccess = true, access 
     team: () => teamRoute.GET({ headers: new Headers(), url: `http://localhost/api/agents?teamId=${target.teamId}` }),
     board: () => allRoute.GET({ headers: new Headers(), url: `http://localhost/api/agents/all?projectId=${target.id}` }),
   };
-}
-
-for (const enabled of [false, true]) {
-  test(`team list original-team filter, cross-team flag ${enabled}`, async () => {
-    const shared = agent("shared", { userId: 7, visibility: "TEAM", members: [membership(original), membership(target, 2)] });
-    const h = harness({ enabled, rows: [shared] });
-    const response = await h.team();
-    assert.equal(response.status, 200);
-    const { agents } = await response.json();
-    assert.deepEqual(agents.map(row => row.id), enabled ? ["shared"] : []);
-    if (enabled) {
-      assert.deepEqual(agents[0].boards, [{ id: 4060, name: "Agents & Infra" }]);
-      assert.deepEqual(h.calls.agents[0].select.members.where, { status: "Accepted", project: { teamId: "hypertask" } });
-    }
-    assert.ok(h.calls.flags.some(row => row.key === "htpr-8084-cross-team-agents" && row.actor === 6));
-  });
 }
 
 test("owned cross-team candidates become available without implying board grants", async () => {
@@ -137,15 +115,6 @@ test("candidate expansion excludes guests, foreign owners, private identities, r
   assert.equal((await harness({ access: false }).team()).status, 403);
   assert.equal((await harness({ userId: null }).team()).status, 401);
 });
-
-for (const enabled of [false, true]) {
-  test(`board 4060 includes explicitly granted Mini Boss only with cross-team flag ${enabled}`, async () => {
-    const h = harness({ enabled, rows: [agent("mini-boss", { members: [membership(original), membership(target, 2)] })] });
-    const response = await h.board();
-    assert.equal(response.status, 200);
-    assert.deepEqual((await response.json()).agents.map(row => row.id), enabled ? ["mini-boss"] : []);
-  });
-}
 
 test("existing mention and assignment entry points expose Mini Boss after explicit grant, not before", async () => {
   const h = harness();
@@ -202,7 +171,7 @@ test("board list excludes a pending cross-team invitation", async () => {
   assert.deepEqual((await (await h.board()).json()).agents.map(row => row.id), ["mini-boss"]);
 });
 
-function pickerHarness(enabled) {
+function pickerHarness() {
   const fs = require("node:fs");
   const path = require("node:path");
   const ts = require("typescript");
@@ -231,8 +200,6 @@ function pickerHarness(enabled) {
     "@/lib/constants/keyboard-handler": { KeyCodes: {} },
     "@/lib/state": { useRecoilValue: () => ({ id: 6 }) },
     "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: key => { assert.equal(key, "htpr-8084-cross-team-agents"); return enabled; } },
-    "@/lib/flags/definitions/htpr-8084-cross-team-agents": { HTPR_8084_CROSS_TEAM_AGENTS_FLAG: "htpr-8084-cross-team-agents" },
   };
   const filename = path.resolve(__dirname, "../src/components/Modals/Settings/AddExistingAgentPicker.tsx");
   const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -249,29 +216,8 @@ function pickerHarness(enabled) {
   return { query, groupArgs, rows };
 }
 
-for (const enabled of [false, true]) {
-  test(`existing caller passes flag ${enabled} and intersects server eligibility before grouping`, async () => {
-    const h = pickerHarness(enabled);
-    assert.equal(h.groupArgs[4], enabled);
-    assert.deepEqual(h.query.queryKey, ["htpr-7577-owned-agents", 6, "hypertask", enabled]);
-    const urls = [];
-    const previous = global.fetch;
-    global.fetch = async url => {
-      urls.push(url);
-      return Response.json({ success: true, agents: url === "/api/agents/owned" ? h.rows : [{ id: "mini-boss" }] });
-    };
-    try {
-      const rows = await h.query.queryFn();
-      assert.deepEqual(rows.map(row => row.id), enabled ? ["mini-boss"] : ["mini-boss", "foreign-bound"]);
-      assert.deepEqual(urls, enabled ? ["/api/agents/owned", "/api/agents?teamId=hypertask"] : ["/api/agents/owned"]);
-    } finally {
-      global.fetch = previous;
-    }
-  });
-}
-
 test("picker refuses to offer candidates when server eligibility fails", async () => {
-  const h = pickerHarness(true);
+  const h = pickerHarness();
   const previous = global.fetch;
   global.fetch = async url => url === "/api/agents/owned"
     ? Response.json({ success: true, agents: h.rows })
@@ -283,16 +229,8 @@ test("picker refuses to offer candidates when server eligibility fails", async (
   }
 });
 
-test("flag Off uses durable home after original board removal, never the new first membership", async () => {
-  const h = harness({ enabled: false, rows: [agent("mini-boss", {
-    crossTeamHomeTeamId: "factory", crossTeamAccessGranted: true, members: [membership(target, 2)],
-  })] });
-  assert.deepEqual((await (await h.team()).json()).agents, []);
-  assert.deepEqual((await (await h.board()).json()).agents, []);
-});
-
-test("flag Off keeps original-home grants even when another membership comes first", async () => {
-  const h = harness({ enabled: false, rows: [agent("mini-boss", {
+test("original-home grants stay listed even when another membership comes first", async () => {
+  const h = harness({ rows: [agent("mini-boss", {
     crossTeamHomeTeamId: "hypertask", crossTeamAccessGranted: true, members: [membership(original), membership(target, 2)],
   })] });
   const { agents } = await (await h.team()).json();
@@ -301,7 +239,7 @@ test("flag Off keeps original-home grants even when another membership comes fir
   assert.deepEqual((await (await h.board()).json()).agents.map(row => row.id), ["mini-boss"]);
 });
 
-function detailHarness({ enabled = true, changes = {}, targetMembership = null, actingAgentId = null } = {}) {
+function detailHarness({ changes = {}, targetMembership = null, actingAgentId = null } = {}) {
   const projects = [
     { ...original, team: { id: "factory", title: "Factory", googleAccount: { userId: 6 }, members: [] } },
     { ...target, team: { id: "hypertask", title: "Hypertask", googleAccount: { userId: targetMembership ? 99 : 6 }, members: targetMembership ? [{ userId: 6, status: targetMembership }] : [] } },
@@ -328,7 +266,7 @@ function detailHarness({ enabled = true, changes = {}, targetMembership = null, 
     "@/lib/auth/agentTeamScope": {},
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       flags.push({ key, userId });
-      return key === "htpr-8084-cross-team-agents" && enabled;
+      return false;
     } },
     "@/lib/mcp/auth": {},
     "@/lib/aiModelOptions": {},
@@ -356,25 +294,6 @@ function detailHarness({ enabled = true, changes = {}, targetMembership = null, 
   };
 }
 
-for (const enabled of [false, true]) {
-  test(`direct Board access exposes eligible cross-team board with ticket flag ${enabled}`, async () => {
-    const h = detailHarness({ enabled });
-    const response = await h.get();
-    assert.equal(response.status, 200);
-    const { agent: result } = await response.json();
-    const targetBoard = result.boardAccess.find(board => board.id === 4060);
-    assert.equal(targetBoard.member, false);
-    assert.equal(targetBoard.canChange, enabled);
-    assert.equal(targetBoard.unavailableReason, enabled ? null : "Agent belongs to another team");
-    assert.deepEqual(result.boards.map(board => board.id), [2128]);
-    assert.equal(result.boardAccess.find(board => board.id === 2128).canChange, true);
-    for (const key of ["credentialTeamId", "credentialTeamAccessBinding", "crossTeamHomeTeamId", "crossTeamAccessGranted"]) {
-      assert.equal(Object.hasOwn(result, key), false);
-    }
-    assert.ok(h.flags.some(flag => flag.key === "htpr-8084-cross-team-agents" && flag.userId === 6));
-  });
-}
-
 for (const status of ["Accepted", "Pending"]) {
   test(`direct Board access respects owner team membership ${status}`, async () => {
     const { agent: result } = await (await detailHarness({ targetMembership: status }).get()).json();
@@ -398,8 +317,8 @@ for (const [name, changes, allowed] of [
   });
 }
 
-test("direct Board access uses durable original team with flag Off after its last board was removed", async () => {
-  const h = detailHarness({ enabled: false, changes: {
+test("direct Board access uses durable original team after its last board was removed", async () => {
+  const h = detailHarness({ changes: {
     crossTeamHomeTeamId: "factory", crossTeamAccessGranted: true,
     members: [membership({ ...target, team: { id: "hypertask", title: "Hypertask" } })],
   } });
@@ -411,23 +330,12 @@ test("direct Board access uses durable original team with flag Off after its las
 });
 
 
-test("flag Off still lists a legacy transferred identity with private history on its current team", async () => {
-  const h = harness({ enabled: false, rows: [agent("mini-boss", {
+test("a legacy transferred identity with private history stays listed on its current team", async () => {
+  const h = harness({ rows: [agent("mini-boss", {
     crossTeamHomeTeamId: "factory", crossTeamAccessGranted: false, members: [membership(target, 2)],
   })] });
   const team = await (await h.team()).json();
   assert.deepEqual(team.agents.map(row => row.id), ["mini-boss"]);
   assert.equal(Object.hasOwn(team.agents[0], "crossTeamAccessGranted"), false);
   assert.deepEqual((await (await h.board()).json()).agents.map(row => row.id), ["mini-boss"]);
-});
-
-test("direct Board access uses current team for legacy Off transfers, not private chat origin", async () => {
-  const h = detailHarness({ enabled: false, changes: {
-    crossTeamHomeTeamId: "factory", crossTeamAccessGranted: false,
-    members: [membership({ ...target, team: { id: "hypertask", title: "Hypertask" } })],
-  } });
-  const { agent: result } = await (await h.get()).json();
-  assert.equal(result.boardAccess.find(board => board.id === 2128).canChange, false);
-  assert.equal(result.boardAccess.find(board => board.id === 4060).member, true);
-  assert.equal(Object.hasOwn(result, "crossTeamAccessGranted"), false);
 });
