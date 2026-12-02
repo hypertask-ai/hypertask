@@ -40,7 +40,7 @@ class MergeGuardTest(unittest.TestCase):
         return subprocess.run(['python3', str(HERE / 'gh-merge-guard'), '--install'], env=self.env, capture_output=True)
 
     def call(self, *args):
-        return subprocess.run([str(self.wrapper), *args], env=self.env, cwd=self.home, capture_output=True)
+        return subprocess.run([str(self.wrapper), *args], env=self.env, cwd=self.home, capture_output=True, stdin=subprocess.DEVNULL)
 
     def fake_checker(self, code):
         checker = self.installed / 'ship-check'
@@ -356,6 +356,41 @@ else:
             self.assertIn('merging through gh api is refused', result.stderr.decode())
         self.assertFalse(self.log.exists())
         self.assertEqual(self.call('api', 'repos/hypertask-ai/hypertask/pulls/3751').returncode, 0)
+
+    def test_file_backed_api_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        mutation = 'mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }'
+        (self.home / 'mutation.graphql').write_text(mutation)
+        (self.home / 'auto.graphql').write_text('mutation { enablePullRequestAutoMerge(input: {pullRequestId: "x"}) { clientMutationId } }')
+        (self.home / 'payload.json').write_text(json.dumps({'query': mutation}))
+        (self.home / 'escaped.json').write_text('{"query": "mutation { merge\\u0050ullRequest(input: {pullRequestId: \\"x\\"}) { clientMutationId } }"}')
+        for args in (('api', 'graphql', '--input', 'payload.json'),
+                     ('api', 'graphql', '--input=payload.json'),
+                     ('api', 'graphql', '--input', 'escaped.json'),
+                     ('api', 'graphql', '-F', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '-Fquery=@mutation.graphql'),
+                     ('api', 'graphql', '--field', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '--field=query=@mutation.graphql'),
+                     ('api', 'graphql', '-F', 'query=@auto.graphql')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('merging through gh api is refused', result.stderr.decode(), args)
+        for args in (('api', 'graphql', '--input', '-'),
+                     ('api', 'graphql', '--input'),
+                     ('api', 'graphql', '-F', 'query=@-'),
+                     ('api', 'graphql', '-F', 'query=@missing.graphql'),
+                     ('api', 'graphql', '--input', 'missing.json'),
+                     ('api', 'graphql', '-F', 'query=@/dev/stdin')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('cannot inspect', result.stderr.decode(), args)
+        self.assertFalse(self.log.exists())
+        (self.home / 'readonly.graphql').write_text('query { viewer { login } }')
+        (self.home / 'readonly.json').write_text(json.dumps({'query': 'query { viewer { login } }'}))
+        for args in (('api', 'graphql', '-F', 'query=@readonly.graphql'),
+                     ('api', 'graphql', '--input', 'readonly.json'),
+                     ('api', 'graphql', '-F', 'owner=hypertask-ai', '-f', 'query=query { viewer { login } }')):
+            self.assertEqual(self.call(*args).returncode, 0, args)
 
     def test_concurrent_merges_serialize_on_the_merge_lock(self):
         self.assertEqual(self.install().returncode, 0)
