@@ -321,7 +321,6 @@
     "htpr-8045-inbox-batches": "EVERYONE",
     "htpr-8046-archive-safe": "OFF",
     "htpr-8047-inbox-zero-agent-actions": "EVERYONE",
-    "htpr-8048-agent-sessions": "EVERYONE",
     "htpr-8049-always-use-this-key": "OWNER_AND_QA",
     "htpr-8052-fullscreen-chat-return": "EVERYONE",
     "htpr-8054-graphite-2": "OWNER_AND_QA",

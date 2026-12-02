@@ -57,7 +57,7 @@ test("Off keeps the legacy header and composer and mounts no agent projection", 
   const source = read("src/components/AI_CHAT/AI_Chat_Sidebar.tsx");
   assert.match(source, /sidebarChats=\{enabled && sidebarEnabled \?[^]*: undefined\}/);
   assert.match(source, /sidebarEnabled && !minimized && currentUser && embeddedAgents\.map/);
-  assert.match(source, /<AI_Tiptap_Container sidebarAgent=\{agentSessionsEnabled && target\.kind === "native-agent" \? target\.agent\.displayName : undefined\} disabled=\{generalChatPending\} active=\{!sidebarEnabled \|\| target\.kind !== "external-agent"\} \/>/);
+  assert.match(source, /<AI_Tiptap_Container sidebarAgent=\{target\.kind === "native-agent" \? target\.agent\.displayName : undefined\} disabled=\{generalChatPending\} active=\{!sidebarEnabled \|\| target\.kind !== "external-agent"\} \/>/);
   assert.match(source, /if \(!enabled \|\| !projectId\) return/);
 });
 

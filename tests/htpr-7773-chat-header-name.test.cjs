@@ -31,8 +31,9 @@ for (const mobile of [false, true]) {
     global.document = dom.window.document;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(global, "navigator", { configurable: true, value: dom.window.navigator });
+    const stamp = new Date().toISOString();
     const chats = ["triage done column", "Release checklist"].map((title, index) => ({
-      id: `chat-${index}`, title, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      id: `chat-${index}`, title, createdAt: stamp, updatedAt: stamp,
     }));
     let enabled = true;
     const noop = () => {};
@@ -51,7 +52,6 @@ for (const mobile of [false, true]) {
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
       "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging" },
       "@/lib/flags/definitions/htpr-7773-chat-header-name": flag,
-      "@/lib/flags/definitions/htpr-8048-agent-sessions": { HTPR_8048_AGENT_SESSIONS_FLAG: "htpr-8048-agent-sessions" },
       "@/lib/flags/definitions/htpr-7575-phone-chat-delete": { HTPR_7575_PHONE_CHAT_DELETE_FLAG: "htpr-7575-phone-chat-delete" },
       "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
       "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
