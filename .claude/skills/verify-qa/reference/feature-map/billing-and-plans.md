@@ -17,7 +17,7 @@
 - `plan-ai-caps` With `htpr-7324-plan-ai-caps` on for the team owner, included AI is $5 per paid seat each month, $2.50 per member on BYOK, and $1 a month plus $0.25 a day on Free. Off keeps the older $40 paid and $1 free monthly caps.
 - `remaining-ai-spend` With `htpr-7394-remaining-ai-spend` on for the team owner, Slack and label batches and embeddings reserve spend against that cap, and native web search stays off on Hypertask keys.
 - `internal-team-saved-plan` The internal team uses its saved subscription or comp for AI access, board admission, and the open board billing chip.
-- `vercel-budget-alerts` With `htpr-8101-vercel-budget-alerts` on, a signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
+- `vercel-budget-alerts` A signed Vercel budget alert files one Urgent ticket and later alerts update that same ticket. At 100% the owner is emailed once.
 
 ## How to get to it (user POV)
 
@@ -81,7 +81,7 @@ The internal team named in `src/lib/internalCompTeams.ts` uses its saved subscri
 
 ### Vercel budget alerts
 
-`htpr-8101-vercel-budget-alerts` has no page of its own. It defaults to Owner + QA. Vercel posts a signed body to `POST /api/integrations/vercel/budget-alert`. On, the first alert for a budget, threshold, and scope files one Urgent ticket in Bugs on board 15 with the Infra label. The title is the scope, the percent, and the dollars spent of the budget. A later alert for that same marker comments on the ticket with the new percent and spend. At 100% or more, the owner is emailed once. Off, the webhook answers that it is off.
+Vercel budget alerts have no page of their own. Vercel posts a signed body to `POST /api/integrations/vercel/budget-alert`. The first alert for a budget, threshold, and scope files one Urgent ticket in Bugs on board 15 with the Infra label. The title is the scope, the percent, and the dollars spent of the budget. A later alert for that same marker comments on the ticket with the new percent and spend. At 100% or more, the owner is emailed once.
 
 ## Driving it with agent-browser
 
@@ -215,4 +215,4 @@ The internal team uses its saved plan for AI access, board admission, and the op
 
 ### Vercel budget alerts
 
-`htpr-8101-vercel-budget-alerts` does nothing until the webhook secret is set. A missing secret answers that the webhook is not configured, before the flag is read. A bad signature is refused. Off answers that the webhook is off. A second delivery for the same spend must not file a second ticket. Do not point Vercel at a preview, and do not post a signed or unsigned payload from QA.
+Vercel budget alerts do nothing until the webhook secret is set. A missing secret answers that the webhook is not configured. A bad signature is refused. A second delivery for the same spend must not file a second ticket. Do not point Vercel at a preview, and do not post a signed or unsigned payload from QA.
