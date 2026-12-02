@@ -23,7 +23,7 @@ const agentKey = "fixture-agent-anthropic";
 const output = "<p>Draft</p>";
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-7915-auto-model": { HTPR_7915_AUTO_MODEL_FLAG: "htpr-7915-auto-model" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -46,7 +46,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
     assert.notEqual(key, "htpr-7038-task-writer-sonnet");
-    if (["htpr-9019-saved-model-auto", "htpr-7915-auto-model"].includes(key)) return savedAuto;
+    if (key === "htpr-9019-saved-model-auto") return savedAuto;
     if (key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG) return background;
     return false;
   } };
@@ -150,7 +150,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
   });
   const editor = moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {
     ...providerStubs,
-    "@/app/api/ai/_lib/autoModel": { autoForcedProvider: async () => null, isAutoRequest: (id) => id?.trim() === catalog.AUTO_MODEL_OPTION_ID, pickAutoModelOption: () => savedAuto ? catalog.getAiModelOptionById("gpt-6-luna") : null },
+    "@/app/api/ai/_lib/autoModel": { autoForcedProvider: async () => null, autoModelEnabled: async () => savedAuto, isAutoRequest: (id) => id?.trim() === catalog.AUTO_MODEL_OPTION_ID, pickAutoModelOption: () => savedAuto ? catalog.getAiModelOptionById("gpt-6-luna") : null },
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/prisma": prisma, "@/lib/flags": flags, "@/lib/flags/keys": keys,
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers, "@/lib/systemModelLadder": ladder,

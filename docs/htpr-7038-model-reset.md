@@ -6,7 +6,7 @@ Decision: https://app.hypertask.ai/detail/project-15/7038. Reset saved personal 
 
 HTPR-9019 switches the five global and team-scoped text choices to `auto` once. Each completion marker stores the exact original preferences as a JSON backup. Images, thinking, team defaults and own keys stay unchanged. Reads and writes finish the reset before accepting later manual choices.
 
-The authenticated `/api/cron/saved-model-auto` runs every 15 minutes only when both `htpr-9019-saved-model-auto` and `htpr-7915-auto-model` reach Everyone, after independent QA. Each invocation processes at most 100 unmarked settings rows, including inactive accounts. Failed transactions retain no marker and retry. Results include scanned, switched, failed user IDs and an independently queried remaining count. A restricted release does not complete this all-account task.
+The authenticated `/api/cron/saved-model-auto` runs every 15 minutes only when `htpr-9019-saved-model-auto` reaches Everyone, after independent QA. Each invocation processes at most 100 unmarked settings rows, including inactive accounts. Failed transactions retain no marker and retry. Results include scanned, switched, failed user IDs and an independently queried remaining count. A restricted release does not complete this all-account task.
 
 `scripts/htpr-9019-undo-model-choice-auto.sql` restores the original JSON only when the settings row still has the reset transaction's row version, preserving later edits, including explicit Auto. Retain the backup-bearing completion markers.
 

@@ -23,7 +23,6 @@ import { HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG } from "@/lib/flags/definitions/
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import { aiOptionsWithoutOpenRouter } from "./aiChatShared";
 import { defaultAiModelOption, toAutoModelOption } from "@/lib/aiModelOptions";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 import { createSessionMessageQueue, type QueuedAiChatMessage } from "@/lib/aiChat/sessionMessageQueue";
 import { HTPR_7767_SESSION_MESSAGE_QUEUE_FLAG } from "@/lib/flags/definitions/htpr-7767-session-message-queue";
 import type { AiChatWindowScope } from "@/lib/aiChat/chatWindows";
@@ -158,8 +157,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   const streamingAssistantMessageRef = useRef<string | null>(null);
   const streamingRequestRef = useRef<string | null>(null);
   const settleSendRef = useRef<(() => void) | null>(null);
-  const autoModelEnabled = useFlag(HTPR_7915_AUTO_MODEL_FLAG);
-  const displayAiOptions = autoModelEnabled ? withAutoOption(aiOptionsWithoutOpenRouter) : aiOptionsWithoutOpenRouter;
+  const displayAiOptions = withAutoOption(aiOptionsWithoutOpenRouter);
   const [contextList, setContextList] = useState<MentionItem[]>([]);
   const [agentStatus, setAgentStatus] = useState<string | undefined>(undefined);
   const [showRenameChatModal, setShowRenameChatModal] =

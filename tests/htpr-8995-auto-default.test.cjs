@@ -10,12 +10,11 @@ const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
 const haiku = catalog.getAiModelOptionById("claude-haiku-5-5", true);
 
 test("Auto is the default for the surfaces that offer it", () => {
-  assert.equal(picker.autoDefaultForSurface("taskWriter", true, false), true);
-  assert.equal(picker.autoDefaultForSurface("taskWriter", false, false), false);
-  assert.equal(picker.autoDefaultForSurface("aiChat", false, true), true);
-  assert.equal(picker.autoDefaultForSurface("aiChat", false, false), false);
-  assert.equal(picker.autoDefaultForSurface("writeWithAi", true, true), false);
-  assert.equal(picker.autoDefaultForSurface("imageGeneration", true, true), false);
+  assert.equal(picker.autoDefaultForSurface("taskWriter", true), true);
+  assert.equal(picker.autoDefaultForSurface("taskWriter", false), false);
+  assert.equal(picker.autoDefaultForSurface("aiChat", false), true);
+  assert.equal(picker.autoDefaultForSurface("writeWithAi", true), false);
+  assert.equal(picker.autoDefaultForSurface("imageGeneration", true), false);
 });
 
 test("an unsaved model resolves to Auto without losing the model behind it", () => {
@@ -33,7 +32,7 @@ test("a saved model is not replaced by Auto and stays a real catalog option", ()
   const storedPick = saved.id;
   const usesPlanDefault = !catalog.getAiModelOptionById(storedPick, true);
   assert.equal(usesPlanDefault, false);
-  const autoDefault = usesPlanDefault && picker.autoDefaultForSurface("taskWriter", true, true);
+  const autoDefault = usesPlanDefault && picker.autoDefaultForSurface("taskWriter", true);
   const option = picker.preferredPickerOption(saved, autoDefault);
   assert.equal(option.id, storedPick);
   assert.notEqual(option.id, "auto");

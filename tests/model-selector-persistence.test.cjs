@@ -232,7 +232,7 @@ for (const surface of ["aiChat", "taskWriter", "writeWithAi", "improveWriting", 
     await withPicker(async ({ writes, update, client, getPreference, container }) => {
       assert.equal(getPreference().currentAiOption.id, "claude-haiku-5-5");
       await act(async () => client.setQueryData(["preferences"], { aiModelPreferences: { [surface]: "auto" } }));
-      await update({ "htpr-7915-auto-model": true, "htpr-8995-picker-auto": true, "htpr-9019-saved-model-auto": true });
+      await update({ "htpr-8995-picker-auto": true, "htpr-9019-saved-model-auto": true });
       assert.equal(getPreference().currentAiOption.id, "auto");
       assert.match(container.textContent, /Auto/);
       assert.deepEqual(writes, [], "rendering saved Auto must not persist a concrete fallback");
@@ -241,6 +241,6 @@ for (const surface of ["aiChat", "taskWriter", "writeWithAi", "improveWriting", 
       assert.equal(getPreference().currentAiOption.id, "claude-haiku-5-5");
       assert.equal(client.getQueryData(["preferences"]).aiModelPreferences.teams["fixture-team"][surface], "claude-haiku-5-5");
       assert.deepEqual(writes, [{ aiModelPreferences: { [surface]: "claude-haiku-5-5" }, aiModelPreferencesTeamId: "fixture-team" }]);
-    }, { preferenceHook: true, surface, initialFlags: { "htpr-7915-auto-model": true, "htpr-8995-picker-auto": true, "htpr-9019-saved-model-auto": true } });
+    }, { preferenceHook: true, surface, initialFlags: { "htpr-8995-picker-auto": true, "htpr-9019-saved-model-auto": true } });
   });
 }

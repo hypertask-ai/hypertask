@@ -49,7 +49,7 @@
 - `docs-routing` With `htpr-7780-docs-routing` on, product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state.
 - `ai-thinking-opt-in` With `htpr-7854-ai-thinking-opt-in` on, each AI feature sends the reasoning effort from one map. Off keeps the adaptive medium default.
 - `chat-prompt-lean` With `htpr-7861-chat-prompt-lean` on, the chat system prompt drops repeated instructions and names the tools this turn can call.
-- `auto-model` With `htpr-7915-auto-model` on, Auto is the default model and each AI job picks inside the models that team has enabled.
+- `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
@@ -244,7 +244,7 @@ With `htpr-9732-token-pass-order` on, Hypertask-funded Auto in chat and Task Wri
 
 ### Auto model
 
-With `htpr-7915-auto-model` on, open the model picker. Auto is the default, described as picking the right model for each job. A chat turn, and the other AI features that share this preference, route inside the models that team has already enabled. Off keeps the previous default pick.
+Open the model picker. Auto is the default, described as picking the right model for each job. A chat turn, and the other AI features that share this preference, route inside the models that team has already enabled.
 
 ### Grok 4.7 and Gemini 4 Argon
 

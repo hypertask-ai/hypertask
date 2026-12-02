@@ -2,7 +2,6 @@ import { AUTO_MODEL_OPTION_ID, aiModelOptions, getAiModelDefinition, isAiModelOp
 import { isByokProviderKey, resolveTeamProviderEnabled, type TByokProviderKey } from "@/lib/aiProviders";
 import { modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 import { tierForFeature, type AutoTier } from "@/app/api/ai/_lib/reasoningEffort";
 import { isHypertaskPaidAutoContext, type AiPayer } from "@/app/api/ai/_lib/aiFunding";
 
@@ -29,13 +28,7 @@ function byokAllows(flags: AutoModelContext["byokProviderFlags"], option: TAiMod
 const EFFORT_RANK = { standard: 0, light: 1, high: 2 } as const;
 
 export async function autoModelEnabled(userId: number | null | undefined): Promise<boolean> {
-  if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0) return false;
-  try {
-    const { isFeatureEnabled } = await import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_7915_AUTO_MODEL_FLAG, userId);
-  } catch {
-    return false;
-  }
+  return typeof userId === "number" && Number.isInteger(userId) && userId > 0;
 }
 
 export async function autoForcedProvider(lookup: unknown): Promise<TByokProviderKey | null> {
