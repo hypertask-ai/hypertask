@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
 const { setup } = require('./helpers/comment-routing.cjs')
-const { AGENT_LOG_NOTE } = load('src/lib/mcp/operations/comments/agentLog.ts', {})
+const { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES } = load('src/lib/mcp/operations/comments/agentLog.ts', {})
 
 function agentRunsStubs(calls, { reachable = true } = {}) {
   return {
@@ -270,6 +270,35 @@ test('the AI comment tool saves an agent note with no kind to the agent log', as
   assert.equal(result.activity.text, 'Status for the team')
   assert.equal(tool.logCalls.activities.length, 1)
   assert.equal(tool.writes.length, 0)
+})
+
+test('the AI comment tool refuses a kind-less agent note with files before any write', async () => {
+  const tool = aiTool({ actingAgentId: 'agent-1' })
+  const result = await tool.run({ task_id: 99, text: 'Screenshot attached', images: ['https://cdn.hypertask.ai/shot.png'] })
+  assert.equal(result.success, false)
+  assert.equal(result.error, AGENT_LOG_NO_FILES)
+  assert.equal(result.field, 'kind')
+  assert.deepEqual(tool.logCalls.runs, [])
+  assert.deepEqual(tool.logCalls.activities, [])
+  assert.deepEqual(tool.writes, [])
+})
+
+test('a kind-less bulk agent note with files is refused before the preview', async () => {
+  const tool = aiTool({ actingAgentId: 'agent-1', redis: new BulkRedis() })
+  const result = await tool.run({ task_ids: [91, 92, 93, 94], text: 'Screenshot attached', images: ['https://cdn.hypertask.ai/shot.png'], confirmed: false })
+  assert.equal(result.confirmation_required, undefined)
+  assert.equal(result.error, AGENT_LOG_NO_FILES)
+  assert.deepEqual(tool.logCalls.activities, [])
+  assert.deepEqual(tool.writes, [])
+})
+
+test('the AI comment tool publishes an agent comment with files when it names a kind', async () => {
+  const tool = aiTool({ actingAgentId: 'agent-1' })
+  const result = await tool.run({ task_id: 99, text: 'QA passed.', kind: 'qa', images: ['https://cdn.hypertask.ai/shot.png'] })
+  assert.equal(result.success, true)
+  assert.equal(tool.writes.length, 1)
+  assert.equal(tool.writes[0].kind, 'qa')
+  assert.deepEqual(tool.logCalls.activities, [])
 })
 
 test('the AI comment tool still publishes an agent comment with a kind', async () => {

@@ -59,7 +59,7 @@ import { loadVisibleReactionAgents } from '@/lib/mcp/comments/visibleReactionAge
 import { overlayDurableAgentDisplayName } from '@/lib/agents/publicAgent'
 import { isFeatureEnabled } from '@/lib/flags'
 import { COMMENT_KINDS, parseCommentKind, routeComment, type CommentKind } from './agentChatterRouting'
-import { AGENT_LOG_NOTE, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
+import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, prepareAgentLogEntry, writeAgentLogEntry, type AgentLogPrincipal } from './agentLog'
 import {
   assertKnownProjectionFields,
   ListQueryParseError,
@@ -1000,7 +1000,7 @@ export async function POST(request: NextRequest) {
       ? !(await isFeatureEnabled(HTPR_8811_AGENT_NOTE_IMAGE_LINKS_FLAG, user.id))
       : false
     if (writingPolicy && ctx.agentId && kind === undefined && (suppliedAttachment || imageMarkupRequiresKind)) {
-      return NextResponse.json(buildFieldError('missing_field', 'kind', 'Choose kind (question|qa|done) before attaching files to a people comment.'), { status: 400 })
+      return NextResponse.json(buildFieldError('missing_field', 'kind', AGENT_LOG_NO_FILES), { status: 400 })
     }
     const legacyRouting = writingPolicy ? undefined : {
       flagEnabled: await isFeatureEnabled(HTPR_7341_AGENT_CHATTER_TO_LOG_FLAG, user.id),

@@ -10,7 +10,7 @@ import { convertPlainTextMentionsToHtml, resolveTextMentions } from "@/utils/con
 import { toStoredHtml } from "@/utils/helperFunctions/toStoredHtml";
 import { linkifyTicketRefs } from "@/utils/controllers/comments/linkifyTicketRefs";
 import { createCommentService } from "@/utils/controllers/comments/createCommentService";
-import { AGENT_LOG_NOTE, AGENT_LOG_NO_TEXT, AGENT_LOG_UNAVAILABLE, agentLogText, writeAgentLogEntry } from "@/lib/mcp/operations/comments/agentLog";
+import { AGENT_LOG_NOTE, AGENT_LOG_NO_FILES, AGENT_LOG_NO_TEXT, AGENT_LOG_UNAVAILABLE, agentLogText, writeAgentLogEntry } from "@/lib/mcp/operations/comments/agentLog";
 import { buildMcpImageUrls, persistUrlsForComment } from "@/utils/controllers/urls/extractUrlsFromContent";
 import { broadcastTaskComment } from "@/lib/realtime/server";
 import { COMMENT_TASK_LINK_RULE } from "@/lib/ai/chatStream/prompt";
@@ -74,6 +74,9 @@ export function createAddCommentTool(context: ToolContext) {
         ),
       execute: withToolErrors(async (input) => {
         sendStatus("hypertask_add_comment");
+        if (actingAgentId && input.kind === undefined && (input.images?.length || input.image_urls?.length)) {
+          return { success: false, error: AGENT_LOG_NO_FILES, field: "kind" };
+        }
         const targets = resolveBulkTaskTargets(input);
         const resolvedTargets = await Promise.all(
           targets.map(async (identifier) => ({

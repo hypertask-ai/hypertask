@@ -9,6 +9,9 @@ export const AGENT_LOG_UNAVAILABLE =
 export const AGENT_LOG_NO_TEXT =
   'Nothing was saved: this post has no text the agent log can hold. Add text, or choose kind question, qa or done to post for people.'
 
+export const AGENT_LOG_NO_FILES =
+  'Choose kind (question|qa|done) before attaching files to a people comment.'
+
 export type AgentLogPrincipal = {
   userId: number
   agentId: string
