@@ -18,7 +18,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { safeAgentRunActivityLink } from "@/lib/agentRuns/taskActivityFeed";
-import { HTPR_8846_AGENT_LANE_ON_READABLE_BOARD_FLAG } from "@/lib/flags/definitions/htpr-8846-agent-lane-on-readable-board";
 import { refreshTaskComments } from "@/lib/realtime/taskCommentsRefresh";
 import { cn } from "@/utils/undoActions/helperFuncs";
 
@@ -40,7 +39,6 @@ const AgentRunActivityRow = ({
   const [pendingValue, setPendingValue] = useState<string | null>(null);
   const selectionLocked = activity.selectedOption !== null || pendingValue !== null;
   const collapseLane = useFlag("htpr-8262-agent-lane-collapse");
-  const showLaneAuthor = useFlag(HTPR_8846_AGENT_LANE_ON_READABLE_BOARD_FLAG);
   const { agentLaneFold } = useTaskContext();
   const laneCollapsed = agentLaneFold.taskId === taskId && agentLaneFold.collapsed;
   const rowRef = useRef<HTMLDivElement>(null);
@@ -95,7 +93,7 @@ const AgentRunActivityRow = ({
 
   const type = activity.type;
   if (type === "response") return null;
-  const laneAuthor = showLaneAuthor && activity.agentName ? (
+  const laneAuthor = activity.agentName ? (
     <span className="shrink-0">{activity.agentName}</span>
   ) : null;
   const Icon = collapseLane ? Lightbulb : ACTIVITY_ICONS[type];

@@ -39,6 +39,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-8846-agent-lane-on-readable-board",
   "htpr-8264-inbox-name-column",
   "htpr-5908-local-writing-assistance",
   "htpr-7919-allowance-percent",
@@ -105,6 +106,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7289-resume-signup-provisioning",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-8846-agent-lane-on-readable-board": true,
   "htpr-8264-inbox-name-column": true,
   "htpr-5908-local-writing-assistance": true,
   "htpr-7919-allowance-percent": true,

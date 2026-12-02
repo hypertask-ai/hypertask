@@ -38,7 +38,6 @@ const HELD = {
   "htpr-7799-project-entry": "access",
   "htpr-8084-cross-team-agents": "access",
   "htpr-8231-agent-archive-done": "access",
-  "htpr-8846-agent-lane-on-readable-board": "access",
   "htpr-8216-agent-task-share": "access",
   "htpr-7328-rounded-theme": undefined,
   "htpr-7549-first-task-pointer": undefined,

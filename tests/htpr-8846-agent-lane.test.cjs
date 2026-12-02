@@ -15,7 +15,7 @@ const chief = {
   source: "agent",
 };
 
-function openLane({ laneEnabled = false, activities = [] } = {}) {
+function openLane({ activities = [] } = {}) {
   const queries = [];
   const runs = [];
   const comments = [];
@@ -26,8 +26,6 @@ function openLane({ laneEnabled = false, activities = [] } = {}) {
         queries.push(where);
         const task = tasks[where.id];
         if (!task?.readable) return null;
-        const needsMember = where.project?.members?.some?.agentId === "chief-of-staff";
-        if (needsMember && !task.member) return null;
         return { id: task.id, projectId: task.projectId };
       },
     },
@@ -52,7 +50,6 @@ function openLane({ laneEnabled = false, activities = [] } = {}) {
   };
   const service = loadModule("src/lib/agentRuns/service.ts", {
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { isFeatureEnabled: async () => laneEnabled },
     "@/lib/auth/agentScope": {
       agentScopeEnforced: () => false,
       recordAgentBoardScopeMiss: () => {},
@@ -91,7 +88,7 @@ function openLane({ laneEnabled = false, activities = [] } = {}) {
 }
 
 test("a human login cannot open an agent log note", async () => {
-  const { service, queries, comments } = openLane({ laneEnabled: true });
+  const { service, queries, comments } = openLane();
   const run = await service.createRuntimeAgentRun(
     { userId: 6, agentId: null, displayName: "Valentin", source: "browser" },
     { taskId: 1854, title: null, source: "runtime" },
@@ -102,18 +99,7 @@ test("a human login cannot open an agent log note", async () => {
 });
 
 test("an agent log note on a readable board uses the agent, not the human", async () => {
-  const off = openLane({ laneEnabled: false });
-  const denied = await off.service.createRuntimeAgentRun(chief, {
-    taskId: 1854,
-    title: null,
-    source: "runtime",
-  });
-  assert.equal(denied, null);
-  assert.equal(off.queries.at(-1).project.access, "readable-board");
-  assert.equal(off.queries.at(-1).project.members.some.agentId, "chief-of-staff");
-  assert.equal(off.comments.length, 0);
-
-  const on = openLane({ laneEnabled: true });
+  const on = openLane();
   const run = await on.service.createRuntimeAgentRun(chief, {
     taskId: 1854,
     title: null,
@@ -129,7 +115,7 @@ test("an agent log note on a readable board uses the agent, not the human", asyn
 });
 
 test("a board the agent cannot read stays closed", async () => {
-  const { service, queries, comments } = openLane({ laneEnabled: true });
+  const { service, queries, comments } = openLane();
   const run = await service.createRuntimeAgentRun(chief, {
     taskId: 77,
     title: null,
@@ -141,8 +127,8 @@ test("a board the agent cannot read stays closed", async () => {
   assert.equal(comments.length, 0);
 });
 
-test("a board member can still open a note when the fix is off", async () => {
-  const { service, comments } = openLane({ laneEnabled: false });
+test("a board member can still open a note", async () => {
+  const { service, comments } = openLane();
   const run = await service.createRuntimeAgentRun(chief, {
     taskId: 42,
     title: null,
@@ -155,7 +141,6 @@ test("a board member can still open a note when the fix is off", async () => {
 
 test("the saved note names Chief Of Staff", async () => {
   const { service } = openLane({
-    laneEnabled: true,
     activities: [{
       id: "activity-1",
       runId: "run-1",
