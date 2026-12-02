@@ -1,6 +1,6 @@
 import { PlanLimitRefusal } from "@/lib/planLimitsClient";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
-import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
+import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { HTPR_8028_MOBILE_WRITER_SAVE_FLAG } from "@/lib/flags/definitions/htpr-8028-mobile-writer-save";
@@ -199,7 +199,6 @@ const TiptapCreateTaskModal = () => {
   const mobileWriterSave = Boolean(isMbl && mobileWriterSaveFlag);
   const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
   const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
-  const guaranteeScreenshots = useFlag(HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const startAiStepTimer = useCallback(
     () => (aiStepTimingEnabled && typeof performance !== "undefined" ? performance.now() : null),
@@ -374,7 +373,6 @@ const TiptapCreateTaskModal = () => {
           instruction,
           chip,
           currentTitle: getCurrentTitle(),
-          guaranteeScreenshots,
         });
         if (latestProjectIdRef.current !== projectForContext.id) {
           throw new Error("The board changed while writing. Please write again.");
@@ -412,7 +410,6 @@ const TiptapCreateTaskModal = () => {
     [
       applyTaskWriterTitle,
       getCurrentTitle,
-      guaranteeScreenshots,
       handleChange,
       projectAssignees,
       projectForContext,
@@ -673,17 +670,15 @@ const TiptapCreateTaskModal = () => {
       releaseSubmission();
       return;
     }
-    if (guaranteeScreenshots) {
-      const hostedFiles = await hostedScreenshotFiles(attachmentsAtSave.map((attachment) => attachment.file));
-      if (saveEpochRef.current !== epochAtSave) {
-        releaseSubmission();
-        return;
-      }
-      descriptionAtSave = guaranteeCreationScreenshots(descriptionAtSave, {
-        instructions: `${titleAtSave} ${descriptionAtSave}`,
-        attachments: creationScreenshotAttachments(hostedFiles),
-      });
+    const hostedFiles = await hostedScreenshotFiles(attachmentsAtSave.map((attachment) => attachment.file));
+    if (saveEpochRef.current !== epochAtSave) {
+      releaseSubmission();
+      return;
     }
+    descriptionAtSave = guaranteeCreationScreenshots(descriptionAtSave, {
+      instructions: `${titleAtSave} ${descriptionAtSave}`,
+      attachments: creationScreenshotAttachments(hostedFiles),
+    });
     if (param === "Save") {
       setUploadInProgress(true);
       let traceScope: TaskCreateTraceScope | null = null;
@@ -1134,7 +1129,7 @@ const TiptapCreateTaskModal = () => {
                 id={divIds.popoverId}
                 backgroundContent={taskWriterDescription}
                 defaultMode="AiTaskWriter"
-                guaranteeScreenshots={guaranteeScreenshots}
+                guaranteeScreenshots
                 autoTrigger={taskWriterOpening.autoTrigger}
                 initialPrompt={taskWriterOpening.initialPrompt}
                 projectLabels={projectLabels}

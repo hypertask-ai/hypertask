@@ -11,7 +11,7 @@ function harness(options = {}) {
   const { createCreateTaskTool } = load("src/lib/ai/tools/createTask.ts", {
     ai: { tool: (definition) => definition },
     "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-7513-writer-project-labels" && options.writerLabels },
-    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
     "@/lib/prisma": { default: {
       agent: { findFirst: async () => ({ id: "agent" }) },
     } },
@@ -160,7 +160,7 @@ function updaterHarness({ conflict = false, editedProperties = false, inferredLa
       user: { findUnique: async () => ({ id: 985, email: "qa@example.test" }) },
       task: { findUnique: async () => task },
     } },
-    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html },
+    "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
     "@/utils/controllers/tasks/single": { updateTaskSingle: async (patch, actor, agent, expected) => {
       changes.push({ patch, actor, agent, expected });
       return conflict ? { status: 409, json: { message: "Description was edited" } } : { status: 200 };

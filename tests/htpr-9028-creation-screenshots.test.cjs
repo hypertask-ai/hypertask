@@ -38,7 +38,6 @@ test("a prose screenshot URL and a different upload stay inline when the writer 
       files: [{ name: "other.jpg", type: "image/jpeg" }],
       project: { id: 15, uniqueIdentifier: "HTPR" },
       userId: 985,
-      guaranteeScreenshots: true,
     });
     assert.equal(saved.length, 1);
     assert.equal(count(saved[0].description), 2);
@@ -82,46 +81,6 @@ test("link only still does not add a screenshot the writer left out", async () =
       project: { id: 15, uniqueIdentifier: "HTPR" },
       userId: 985,
       inlineAgentImages: true,
-      guaranteeScreenshots: true,
-    });
-    assert.equal(count(saved[0].description), 0);
-  } finally {
-    global.fetch = previous.fetch;
-    global.DOMParser = previous.DOMParser;
-    dom.window.close();
-  }
-});
-
-test("without the guarantee, a writer that omits a prose URL leaves no img", async () => {
-  const dom = new JSDOM("");
-  const previous = { fetch: global.fetch, DOMParser: global.DOMParser };
-  const saved = [];
-  global.DOMParser = dom.window.DOMParser;
-  global.fetch = async () => ({
-    ok: true,
-    headers: new Headers(),
-    text: async () => `<h1 id="ai-generated-task-title">Compare</h1><p>Compare the layout.</p>`,
-  });
-  try {
-    const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
-      axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
-      "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
-      "@/lib/createTaskAttachmentUploads": {
-        startCreateTaskUpload: () => ({ id: "upload", promise: Promise.resolve({ url: shot }) }),
-        createTaskUploadById() {}, retryCreateTaskUpload() {}, bindCreateTaskUploads() {},
-      },
-      "@/utils/api/global/apiHelpers/createTaskGloballycontroller": { default: async (body) => {
-        saved.push(body);
-        return { resposne: { newTask: { id: 91, projectId: 15, uniqueIndex: 91 } } };
-      } },
-      "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
-      "@/utils/helperFunctions/Views/NewTaskViewDefaults": {},
-    });
-    await createComposedTask({
-      text: `Compare this screenshot ${shot}`,
-      files: [],
-      project: { id: 15, uniqueIdentifier: "HTPR" },
-      userId: 985,
     });
     assert.equal(count(saved[0].description), 0);
   } finally {
@@ -139,10 +98,10 @@ test("the new task inline writer restores pasted screenshots without relying on 
   });
   try {
     const omitted = "<h1 id=\"ai-generated-task-title\">Fix</h1><p>Fix the layout.</p>";
-    const write = async (html, instruction, guaranteeScreenshots) => {
+    const write = async (html, instruction) => {
       global.fetch = async () => new Response(html);
       return requestNewTaskWrite({
-        project: { id: 15 }, instruction, chip: null, currentTitle: "Fix", guaranteeScreenshots,
+        project: { id: 15 }, instruction, chip: null, currentTitle: "Fix",
       });
     };
     const instruction = `Fix this screenshot ${shot}`;
@@ -150,13 +109,12 @@ test("the new task inline writer restores pasted screenshots without relying on 
     assert.equal(count(restored), 1);
     assert.ok(restored.includes(shot));
     assert.equal(count(await write(restored, instruction, true)), 1);
-    assert.equal(await write(omitted, instruction, false), omitted);
     assert.equal(await write(omitted, `${instruction}. Link only.`, true), omitted);
     assert.equal(await write("", instruction, true), "");
     assert.equal(await write(omitted, "Fix https://example.com/spec.pdf", true), omitted);
     global.fetch = async () => new Response("Unavailable", { status: 503 });
     await assert.rejects(requestNewTaskWrite({
-      project: { id: 15 }, instruction, chip: null, currentTitle: "Fix", guaranteeScreenshots: true,
+      project: { id: 15 }, instruction, chip: null, currentTitle: "Fix",
     }));
   } finally {
     global.fetch = previousFetch;
@@ -165,7 +123,7 @@ test("the new task inline writer restores pasted screenshots without relying on 
 
 const base64Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==";
 
-function createTool(writes, guarantee, message = "Create a task from this screenshot.", images = [png]) {
+function createTool(writes, message = "Create a task from this screenshot.", images = [png]) {
   const task = { id: 91, projectId: 15, userId: 985, uniqueIndex: 91, title: "Evidence", sectionId: 7 };
   const context = {
     inlineAgentImagesEnabled: true,
@@ -200,7 +158,7 @@ function createTool(writes, guarantee, message = "Create a task from this screen
     },
     "@/lib/mcp/tasks/mappers": { taskDetailInclude: () => ({}) },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async () => "go" },
-    "@/lib/flags": { isFeatureEnabled: async (key) => guarantee && key === "htpr-9028-inline-creation-screenshots" },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/ai/tools/execution": { withToolErrors: (fn) => fn, dropEmptyPadding: (value) => value, resolveTaskForTool: async () => ({ task }) },
     "@/lib/ai/tools/helpers": {
       sanitizeForJson: (value) => value, mapTaskToDetail: (value) => value, buildActivityUser: (value) => value,
@@ -221,7 +179,7 @@ function createTool(writes, guarantee, message = "Create a task from this screen
 
 test("sidebar create embeds an uncited screenshot on one task and not across a bulk create", async () => {
   const writes = [];
-  const tool = createTool(writes, true);
+  const tool = createTool(writes);
   assert.equal((await tool.execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
   assert.equal(count(writes[0]), 1);
   assert.ok(writes[0].includes("screenshot.png"));
@@ -235,15 +193,12 @@ test("sidebar create embeds an uncited screenshot on one task and not across a b
   assert.equal(count(writes[3]), 0);
 });
 
-test("sidebar create leaves the screenshot out when the flag is off, the tool opts out, or the user says link only", async () => {
-  const off = [];
-  assert.equal((await createTool(off, false).execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
-  assert.equal(count(off[0]), 0);
+test("sidebar create leaves the screenshot out when the tool opts out or the user says link only", async () => {
   const toolOff = [];
-  assert.equal((await createTool(toolOff, true).execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>", inline_images: false })).success, true);
+  assert.equal((await createTool(toolOff).execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>", inline_images: false })).success, true);
   assert.equal(count(toolOff[0]), 0);
   const opted = [];
-  assert.equal((await createTool(opted, true, "attachment only").execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
+  assert.equal((await createTool(opted, "attachment only").execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
   assert.equal(count(opted[0]), 0);
 });
 
@@ -269,7 +224,7 @@ test("a split note does not stamp one screenshot onto every task", async () => {
   global.fetch = async () => ({ ok: true, headers: new Headers({ "content-type": "application/json" }),
     text: async () => JSON.stringify({ tasks: [{ title: "First", description: "<p>First</p>" }, { title: "Second", description: "<p>Second</p>" }] }) });
   try {
-    const result = await loadComposer(saved).createComposedTask({ text: `Split this. Screenshot ${shot}`, files: [{ name: "Screenshot.png", type: "image/png" }], project: { id: 15, uniqueIdentifier: "HTPR" }, userId: 985, guaranteeScreenshots: true });
+    const result = await loadComposer(saved).createComposedTask({ text: `Split this. Screenshot ${shot}`, files: [{ name: "Screenshot.png", type: "image/png" }], project: { id: 15, uniqueIdentifier: "HTPR" }, userId: 985 });
     assert.equal(result.tasks.length, 2);
     assert.deepEqual(saved.map((payload) => count(payload.description)), [0, 0]);
   } finally {
@@ -289,14 +244,10 @@ test("the uploaded image URL is the candidate, not its base64 copy", () => {
 test("a screenshot the sidebar chat sends as base64 still lands inline", async () => {
   const writes = [];
   const base64Images = [{ url: base64Png, fileName: "screenshot.png", mimeType: "image/png" }];
-  const tool = createTool(writes, true, "Create a task from the screenshot.", base64Images);
+  const tool = createTool(writes, "Create a task from the screenshot.", base64Images);
   assert.equal((await tool.execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
   assert.equal(count(writes[0]), 1);
   assert.ok(writes[0].includes("screenshot.png"));
-  const off = [];
-  const flagOff = createTool(off, false, "Create a task from the screenshot.", base64Images);
-  assert.equal((await flagOff.execute({ project_id: 15, title: "Off", description: "<p>Off</p>" })).success, true);
-  assert.equal(count(off[0]), 0);
 });
 
 test("task attachments keep their uploaded URL and non-images are ignored on save", () => {
