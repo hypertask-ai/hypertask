@@ -37,7 +37,7 @@
 - `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
 - `bulk-move-board` With `htpr-8737-bulk-move-board` on for Owner + QA, selected tickets can move to another board. The drive is under Bulk move between boards. Off hides the command and the bulk endpoint refuses.
 - `bulk-archive-instant-hide` With `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` both on, archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path. Off waits on that path.
-- `column-select-all` With `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` both on for Owner + QA, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once. Off leaves only Ctrl/Cmd+A for the whole board.
+- `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
 - `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
 - `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card keeps the blue border. Off restores the checkbox.
 - `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
@@ -156,7 +156,7 @@ Group by tag: open the table and Group table. Column and Tags are listed. Choose
 
 Instant bulk archive: with `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` on, select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
 
-Shift+A: with `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears. Off, Shift+A does nothing.
+Shift+A: with `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears.
 
 Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has the blue border. Off, the checkbox returns.
 

@@ -25,7 +25,6 @@ import { BULK_MOVE_BOARD_LIMIT, getInclusiveRange, toggleId } from "@/lib/kanban
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG } from "@/lib/flags/keys";
 import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
-import { HTPR_8929_COLUMN_SELECT_ALL_FLAG } from "@/lib/flags/definitions/htpr-8929-column-select-all";
 
 type Assignee = IUser | IAgent;
 type AssigneeIntent = "assign" | "unassign" | "toggle";
@@ -116,7 +115,6 @@ export const KanbanBulkSelectionProvider = ({
   }, [focusedTaskId]);
   const bulkArchiveUndoAll = useFlag(HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG);
   const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
-  const columnSelectAllEnabled = useFlag(HTPR_8929_COLUMN_SELECT_ALL_FLAG);
   const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const hoveredSectionIdRef = useRef<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -415,21 +413,15 @@ export const KanbanBulkSelectionProvider = ({
     [onLabelTask, runTaskOperation, selectedTasks.length],
   );
 
-  useEffect(
-    columnSelectAllEnabled
-      ? () => {
-          const trackHoveredColumn = (event: MouseEvent) => {
-            hoveredSectionIdRef.current = sectionIdFromElement(
-              event.target as Element | null,
-            );
-          };
-          document.addEventListener("mouseover", trackHoveredColumn);
-          return () =>
-            document.removeEventListener("mouseover", trackHoveredColumn);
-        }
-      : () => {},
-    [columnSelectAllEnabled],
-  );
+  useEffect(() => {
+    const trackHoveredColumn = (event: MouseEvent) => {
+      hoveredSectionIdRef.current = sectionIdFromElement(
+        event.target as Element | null,
+      );
+    };
+    document.addEventListener("mouseover", trackHoveredColumn);
+    return () => document.removeEventListener("mouseover", trackHoveredColumn);
+  }, []);
 
   const handleBulkKeyDown = useCallback(
     (
@@ -455,7 +447,6 @@ export const KanbanBulkSelectionProvider = ({
       }
 
       if (
-        columnSelectAllEnabled &&
         event.keyCode === KeyCodes.A &&
         event.shiftKey &&
         !event.altKey &&
@@ -535,7 +526,6 @@ export const KanbanBulkSelectionProvider = ({
     [
       archiveSelected,
       clearSelection,
-      columnSelectAllEnabled,
       items,
       openBulkCommand,
       selectedTasks,
