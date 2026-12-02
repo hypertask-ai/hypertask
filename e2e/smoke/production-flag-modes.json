@@ -198,7 +198,6 @@
     "htpr-7692-allowance-drift-check": "OFF",
     "htpr-7692-billed-cost": "OFF",
     "htpr-7695-column-reveal-ahead": "EVERYONE",
-    "htpr-7699-desktop-cli-token": "EVERYONE",
     "htpr-7702-phone-chat-list": "EVERYONE",
     "htpr-7708-chat-list-rows": "EVERYONE",
     "htpr-7716-allowance-fallbacks": "EVERYONE",

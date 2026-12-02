@@ -10,7 +10,7 @@
 
 ## How to get to it (user POV)
 
-The desktop pilot exchanges a sign-in code at `POST /api/cli/token-exchange`, then sends that human token in `Authorization: Bearer ...` to the same feature APIs as the web app. `htpr-7699-desktop-cli-token` gates only the cli-bearer cookie bridge (`desktopCliTokenUser.ts` and `requestUser.ts`), not code issue or exchange, so switching it off does not stop `/cli-auth`. Do not change its audience during QA.
+The desktop pilot exchanges a sign-in code at `POST /api/cli/token-exchange`, then sends that human token in `Authorization: Bearer ...` to the same feature APIs as the web app. The cli-bearer cookie bridge (`desktopCliTokenUser.ts` and `requestUser.ts`) is always on.
 
 Open `/cli-auth` from the terminal sign-in link. Open `/login/agent` to start an agent code. That page continues at `/cli-auth?agent=1` only when `htpr-7552-agent-code-signin` is on. The human CLI bearer from this login is what `htpr-7684-desktop-ai-chat-bearer` allows into that person's AI chats.
 
@@ -21,7 +21,7 @@ Open `/cli-auth` from the terminal sign-in link. Open `/login/agent` to start an
 3. With bearer only, read creation defaults on QA Sandbox 7049. Create one uniquely named fixture through `POST /api/tasks/createGlobally` with those defaults, QA user 985 and board 7049. Read it again through the product API and confirm its board, title and author. No production board 15/4060 writes.
 4. Exercise shared bootstrap, user profile, favorites, preferences and AI skills reads. Confirm the identity is QA 985 rather than a body/query actor. Exercise invalid-input POST validation for a legacy draft route and task creation; never modify another user's drafts.
 5. Pair allowed Sandbox reads with a known foreign-board refusal, missing/invalid bearer refusals, and an existing runner agent token refusal on a newly supported human-only web route. Do not create or rotate agents for this test.
-6. A production control that excludes plain account 2343 is **unreachable**: `htpr-7684-desktop-ai-chat-bearer` and `htpr-7699-desktop-cli-token` are EVERYONE. Record that instead of switching a flag.
+6. A production control that excludes plain account 2343 is **unreachable**: `htpr-7684-desktop-ai-chat-bearer` is EVERYONE and the cli-bearer bridge has no switch. Record that instead of switching a flag.
 7. Local entry-point tests cover signed-cookie revocation, token revocation, expired/agent/scoped tokens, flag failure, origin checks and foreign ownership without changing live credentials, permissions, billing, integrations or webhook destinations. Browser-origin requirements remain for selected cookie sessions; verified CLI transport is not a browser session. The agent-run authenticator retains its existing invalid-bearer refusal.
 8. Run the core live Inbox cycle after deployment. No paid AI generation is needed for an authentication change.
 9. Open `/cli-auth` while signed out: it 307s to `/login?returnTo=%2Fcli-auth`. Do not expect Authenticating HyperTask CLI before that login. Sign in as QA 985, open `/cli-auth?port=3456` and confirm `Authenticating HyperTask CLI`, `Allow and continue`, `Cancel`, `Local port: 3456`. Do not press Allow unless you will discard the code. Press Cancel and confirm `You chose not to connect the CLI. You can close this window and keep using Hypertask in your browser.` and `Close`; Close lands on the previous board.
