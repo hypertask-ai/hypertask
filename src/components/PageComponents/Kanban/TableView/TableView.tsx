@@ -15,7 +15,6 @@ import { ChevronDown, MoreHorizontal, RotateCcw } from "lucide-react";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { ViewControlButton } from "../HeaderComponents/ShellViewControls";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8972_TABLE_GROUP_FOLD_FLAG } from "@/lib/flags/definitions/htpr-8972-table-group-fold";
 import { HTPR_8974_TABLE_GROUP_MODES_FLAG } from "@/lib/flags/definitions/htpr-8974-table-group-modes";
 import { effectiveTableGrouping, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
 
@@ -189,7 +188,6 @@ const TableView = ({
     myTasksSort, myTasksSortKey, filteredSections, _sections,
   });
   const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
-  const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
   const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG);
   const [groupMenu, setGroupMenu] = useState<{ id: string; title: string } | null>(null);
   const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled);
@@ -240,7 +238,7 @@ const TableView = ({
   renderTaskRow,
   } = createTableRowRenderer({
     snapshot: useFirstScreenSurface(currentUser?.id),
-    tagGroupingActive: tagGroupingActive && tableGroupFoldEnabled,
+    tagGroupingActive,
     selectedIndex, dragOverSectionId, currentProjectSectionIds, sortState, openTask,
     customFieldBySortColumn, frozenColumnOffset, getTicketText, _currentProject, sectionTitleBySid,
     timeTotals, timeNow, draggedTaskRef, clearTaskDrag, handleMouseEnter,
@@ -391,7 +389,7 @@ const TableView = ({
               Boolean(_currentProject),
               sortState.length > 0,
               isPrioritySort,
-            ) || savedViewPrioritySort) && !((tableGroupFoldEnabled || tableGroupModesEnabled) && Boolean(_currentProject))
+            ) || savedViewPrioritySort) && !_currentProject
           ) ? (
             <div className="bg-containerBackground shadow-md rounded-md py-2">
               <ul className="px-0">
@@ -413,7 +411,7 @@ const TableView = ({
                   ? sectionRows.find((row) => row.type === "more")?.hidden ?? 0
                   : rawItems.length - shown.length;
                 const destinationSectionId = tableSectionNumber(section) ?? null;
-                const folded = tableGroupFoldEnabled && collapsedSections.has(String(sid));
+                const folded = collapsedSections.has(String(sid));
                 return (
                   <div
                     key={sid}
@@ -433,25 +431,23 @@ const TableView = ({
                   >
                     <div className={tableGroupModesEnabled && _currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
                     <div
-                      role={tableGroupFoldEnabled ? "button" : undefined}
-                      tabIndex={tableGroupFoldEnabled ? 0 : undefined}
-                      className={`flex items-center gap-1 px-[10px] pt-1 ${tableGroupFoldEnabled ? "cursor-pointer" : ""}`}
-                      onClick={tableGroupFoldEnabled ? () => toggleCollapsedSection(sid) : undefined}
-                      onKeyDown={tableGroupFoldEnabled ? (event) => {
+                      role="button"
+                      tabIndex={0}
+                      className="flex items-center gap-1 px-[10px] pt-1 cursor-pointer"
+                      onClick={() => toggleCollapsedSection(sid)}
+                      onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
                         event.preventDefault();
                         event.stopPropagation();
                         toggleCollapsedSection(sid);
-                      } : undefined}
+                      }}
                     >
-                      {tableGroupFoldEnabled && (
-                        <ChevronDown
-                          size={14}
-                          strokeWidth={1.75}
-                          className={`shrink-0 text-text-light-gray transition-transform ${folded ? "-rotate-90" : ""}`}
-                          aria-hidden
-                        />
-                      )}
+                      <ChevronDown
+                        size={14}
+                        strokeWidth={1.75}
+                        className={`shrink-0 text-text-light-gray transition-transform ${folded ? "-rotate-90" : ""}`}
+                        aria-hidden
+                      />
                       <SplitTitle isSelected onClick={() => {}} tab={{ idx: sectionIndex, project: section.section_title, length: rawItems.length, hasUnseen: false, overdueCount: myTasksSectionOverdueCounts?.[sectionIndex] ?? 0 }} />
                     </div>
                     {tableGroupModesEnabled && _currentProject && (

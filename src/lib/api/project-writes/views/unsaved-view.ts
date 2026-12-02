@@ -19,7 +19,6 @@ import {
 import { boardDefaultSubtaskSetting } from "@/models/Views/model";
 import { sanitizeTableCollapsedSectionsForWrite } from "@/lib/table-view/tableGroupByTag";
 import { gatedTableGroupByForViewWrite } from "./gate-table-group-by";
-import { gatedTableCollapsedSectionsForViewWrite } from "./gate-table-collapsed-sections";
 import { sanitizeTableColumns, storedTableSortStack } from "@/lib/table-view/tableViewSettings";
 import { tableViewCompareData, tableViewSettingsForWrite, tableViewWriteData } from "./gate-table-view-settings";
 import {
@@ -78,7 +77,7 @@ const route = taskWriteRoute({
       req.body,
       "table_collapsed_sections",
     )
-      ? await gatedTableCollapsedSectionsForViewWrite(table_collapsed_sections, userId)
+      ? sanitizeTableCollapsedSectionsForWrite(table_collapsed_sections)
       : undefined;
     const project = await prisma.project.findFirst({
       where: {
