@@ -58,8 +58,7 @@ so shoot the saved view when the ticket is about persistence.
 
 ### Phone search operators
 
-With `htpr-6371-mobile-search` enabled (Owner + QA), use the same `/search`
-input as desktop. At widths below 768px, check `@` and `#` using input events,
+Phone search always uses the same `/search` input as desktop. At widths below 768px, check `@` and `#` using input events,
 including composition and keyboard prediction replacements. Pick from-person,
 commenter, assignee, in/board, label, is, before/after/on and has suggestions.
 The existing list follows `visualViewport` above the keyboard and clears the
@@ -69,7 +68,7 @@ The existing Show results row is available above the keyboard; the keyboard
 Search key runs the query rather than choosing an autocomplete suggestion.
 Check wrapping, tap the existing x to remove a filter, and compare the URL and
 results with desktop. Verify 390x844, 375x667 and landscape, all four themes,
-then confirm flag-off and desktop retain the current layout. Simulated viewport
+then confirm desktop retains the current layout. Simulated viewport
 checks do not replace a physical iOS Safari and Android Chrome check after deploy.
 
 ### What proof to collect
