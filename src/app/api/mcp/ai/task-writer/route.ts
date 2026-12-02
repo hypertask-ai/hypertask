@@ -1,5 +1,5 @@
 import { AccountSkillAccessError } from "@/app/api/ai/_lib/skillAccess";
-import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { wrapMcpRoute, reportServerFault, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { reportError } from "@/lib/errors/reportError";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     if (!draft.success) {
       return NextResponse.json(
         { success: false, error: draft.error },
-        { status: 500 }
+        { status: 502 }
       );
     }
 
@@ -110,16 +110,17 @@ export async function POST(request: NextRequest) {
       console.warn("[mcp/ai/task-writer] refused: included AI allowance used up");
       return NextResponse.json({ success: false, error: message }, { status: 429 });
     }
-    await reportAiRequestError({
+    const errorClass = await reportAiRequestError({
       url: "/api/mcp/ai/task-writer",
       stage: "request",
       error,
-      });
+    });
     console.error("[mcp/ai/task-writer] error");
-    return NextResponse.json(
-      { success: false, error: errorMessage(error) },
-      { status: 500 }
-    );
+    if (errorClass !== "provider_error") {
+      return NextResponse.json({ success: false, error: message }, { status: 502 });
+    }
+    reportServerFault(request, error);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 
   })(request)

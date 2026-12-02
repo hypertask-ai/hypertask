@@ -141,7 +141,7 @@ async function main() {
         const h = harness({ output, finishReason });
         const r = await h.post(kind);
         if (kind === "mcp") {
-          assert.equal(r.status, 500);
+          assert.equal(r.status, 502);
           const json = JSON.parse(r.content);
           assert.equal(json.success, false);
           assert.equal(json.error, message);
