@@ -141,12 +141,15 @@ test("persisted keep state is required, loaded from JSON or authenticated API, a
     f.write("docs/admin-flags.json", JSON.stringify(flagStates));
     assert.equal((await retireExpiredFlags({ ...args, argv: [...args.argv, "--flag-states", "docs/admin-flags.json"] })).eligible, Number(!keep));
   }
-  const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://app.hypertask.ai/api/mcp/flags"); assert.equal(options.headers.Authorization, "Bearer tok");
-    assert.equal(options.redirect, "error"); assert.ok(options.signal instanceof AbortSignal);
-    return { ok: true, json: async () => ({ flags }) };
-  };
-  for (const token of ["AGENT_TOKEN", "HYPERTASKS_JWT_TOKEN"]) assert.equal((await retireExpiredFlags({ ...args, env: { [token]: "tok" }, fetchImpl })).eligible, 1);
+  const agentJwt = `h.${Buffer.from(JSON.stringify({ agentId: "agent-1" })).toString("base64url")}.s`, humanJwt = `h.${Buffer.from(JSON.stringify({ userId: "user-1" })).toString("base64url")}.s`;
+  for (const [env, endpoint] of [[{ AGENT_TOKEN: "tok" }, "mcp"], [{ AGENT_TOKEN: "tok", HYPERTASKS_JWT_TOKEN: humanJwt }, "mcp"], [{ HYPERTASKS_JWT_TOKEN: agentJwt }, "mcp"], [{ HYPERTASKS_JWT_TOKEN: "tok" }, "admin"], [{ HYPERTASKS_JWT_TOKEN: humanJwt }, "admin"]]) {
+    const fetchImpl = async (url, options) => {
+      assert.equal(url, `https://app.hypertask.ai/api/${endpoint}/flags`); assert.equal(options.headers.Authorization, `Bearer ${env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN}`);
+      assert.equal(options.redirect, "error"); assert.ok(options.signal instanceof AbortSignal);
+      return { ok: true, json: async () => ({ flags }) };
+    };
+    assert.equal((await retireExpiredFlags({ ...args, env, fetchImpl })).eligible, 1);
+  }
   await assert.rejects(retireExpiredFlags({ ...args, env: { AGENT_TOKEN: "tok" }, fetchImpl: async () => ({ ok: false, status: 403 }) }), /403/);
   for (const state of [undefined, {}, { keep: null }, { keep: "false" }, { keep: false }, { keep: false, mode: null }, { keep: false, mode: "OFF" }, { keep: false, mode: "OWNER_ONLY" }, { keep: false, mode: "EVERYONE" }]) {
     const flagStates = state === undefined ? {} : { [f.keys[0]]: state }, expected = Number(state?.keep === false && state.mode === "EVERYONE");

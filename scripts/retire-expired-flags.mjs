@@ -10,6 +10,12 @@ process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= createRequire(import.meta.url).reso
 const { forceFlagOn } = await import("../.github/scripts/feature-flag-gate.mjs");
 const { parseFlagFile } = await import("../.github/scripts/feature-flag-registry.mjs");
 
+function flagStatesUrl(env) {
+  let agent = Boolean(env.AGENT_TOKEN);
+  try { agent ||= Boolean(JSON.parse(Buffer.from(env.HYPERTASKS_JWT_TOKEN.split(".")[1], "base64url").toString("utf8"))?.agentId); } catch {}
+  return `https://app.hypertask.ai/api/${agent ? "mcp" : "admin"}/flags`;
+}
+
 export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date(), releasedAtByKey, flagStates, env = process.env, fetchImpl = fetch } = {}) {
   const { values } = parseArgs({ args: argv, options: {
     count: { type: "string", default: "5" }, keys: { type: "string" }, "released-at": { type: "string" },
@@ -25,7 +31,7 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
   else if (flagStates === undefined) {
     const token = env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN;
     if (!token) throw new Error("Provide --flag-states <admin-flags.json> or AGENT_TOKEN/HYPERTASKS_JWT_TOKEN to verify persisted FeatureFlag.keep state");
-    const res = await fetchImpl("https://app.hypertask.ai/api/mcp/flags", { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const res = await fetchImpl(flagStatesUrl(env), { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`Failed to load persisted feature flag state: ${res.status}`);
     flagStates = (await res.json()).flags;
   }
