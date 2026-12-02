@@ -5,30 +5,24 @@ const path = require("node:path");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const pointerKey = "htpr-7549-first-task-pointer";
-const keys = { HTPR_7549_FIRST_TASK_POINTER_FLAG: pointerKey };
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const response = (data, ok = true) => ({ ok, json: async () => data });
 
 function server(overrides = {}) {
-  const state = { userId: 6, pointer: true, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, firstBoard: 7, connected: false, dismissed: false, ...overrides };
-  const calls = [];
+  const state = { userId: 6, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, firstBoard: 7, connected: false, dismissed: false, ...overrides };
   const connection = load("src/lib/onboarding/agentConnection.ts", {
     "@prisma/client": { LogType: { Signup: "Signup" }, Status: { Normal: "Normal" } },
     "@/lib/prisma": { logs: {
       findFirst: async ({ where }) => where.OR ? (state.connected ? { log: "mcp_connected:codex", createdAt: new Date(0) } : null) : (state.dismissed ? { id: 1 } : null),
       create: async ({ data }) => { assert.equal(data.LoggedById, state.userId); assert.equal(data.log, "agent_connect_dismissed"); state.dismissed = true; },
     }, project: { findFirst: async ({ where, orderBy }) => { assert.equal(where.ownerId, state.userId); assert.deepEqual(orderBy, { id: "asc" }); return { id: state.firstBoard }; } } },
-    "@/lib/flags": { isFeatureEnabled: async (key, id) => { assert.equal(id, state.userId); calls.push(key); return key === pointerKey ? state.pointer : false; } },
-    "@/lib/flags/keys": keys,
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/onboarding/qaArm": {}, "@/lib/redis": {}, "@/lib/email/sendEmail": {},
     "@/lib/onboarding/emails/agentConnected": {}, "@/utils/controllers/notifications/emailTemplates": {}, "@/lib/telemetry/activationAnalytics": {},
   });
   const api = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
-    "@/lib/flags": { isFeatureEnabled: async (key) => { assert.equal(key, pointerKey); return state.pointer; } },
-    "@/lib/flags/keys": keys,
     "@/lib/onboarding/agentConnection": connection,
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: state.userId }) },
     "@/lib/prisma": { project: { findFirst: async ({ where }) => { assert.equal(where.ownerId, state.userId); assert.equal(where.seeded, true); return state.project; } }, task: { count: async () => state.count }, section: { findFirst: async () => state.section } },
@@ -39,7 +33,7 @@ function server(overrides = {}) {
     "@/lib/onboarding/agentConnection": connection,
   });
   const request = (overlay = true) => ({ headers: new Headers(), nextUrl: new URL(`https://fixture.test/api/projects/first-task-pointer?projectId=7${overlay ? "&connectOverlay=1" : ""}`) });
-  return { state, calls, get: (overlay = true) => api.GET(request(overlay)), status, dismiss: () => status.POST({ nextUrl: new URL("https://fixture.test/api/users/ai-connection-status?mode=overlay") }) };
+  return { state, get: (overlay = true) => api.GET(request(overlay)), status, dismiss: () => status.POST({ nextUrl: new URL("https://fixture.test/api/users/ai-connection-status?mode=overlay") }) };
 }
 
 for (const [name, patch] of [
@@ -47,7 +41,7 @@ for (const [name, patch] of [
   ["unenrolled board", { project: { firstTaskPointerTaskId: null } }], ["first real task", { count: 1 }],
   ["completed milestone", { project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: new Date(0) } }],
   ["missing target", { section: null }], ["foreign board", { project: null }], ["agent session", { agentId: "fixture-agent" }],
-  ["anonymous", { userId: null }], ["7549 off", { pointer: false }],
+  ["anonymous", { userId: null }],
 ]) {
   test(`${name} is refused next to an eligible first-starter-board control`, async () => {
     assert.equal((await server().get()).body.eligible, true);
@@ -103,7 +97,7 @@ async function withBoard(fn, overrides = {}) {
   await withDOM(async (domContext) => {
     const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-    const state = { pointer: true, eligible: true, dismissOk: true, pending: false, ...overrides };
+    const state = { eligible: true, dismissOk: true, pending: false, ...overrides };
     const requests = [];
     let release;
     let pickerProps;
@@ -116,8 +110,6 @@ async function withBoard(fn, overrides = {}) {
     };
     const { useConnectAgentOverlay } = load("src/hooks/useConnectAgentOverlay.ts", {
       "@tanstack/react-query": require("@tanstack/react-query"),
-      "@/hooks/useFlag": { useFlag: (key) => key === pointerKey && state.pointer },
-      "@/lib/flags/keys": keys,
     });
     const sharedModal = load("src/components/Common/CommonModalComponents/index.tsx", {
       "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
@@ -135,7 +127,7 @@ async function withBoard(fn, overrides = {}) {
         React.createElement("main", { id: "board" }, "Visible starter board"),
         React.createElement("div", { id: "droppable-section-container-10" }, React.createElement("div", { className: "create-new-task-button" }, "+")),
         !overlayActive && React.createElement("section", { id: "inline-card" }, "Legacy inline card"),
-        state.pointer && !overlay.blocked && React.createElement("button", { id: "pointer" }, "Write your first task here"),
+        !overlay.blocked && React.createElement("button", { id: "pointer" }, "Write your first task here"),
         overlayActive && React.createElement(ConnectAgentOverlay, { sectionId: overlay.sectionId, onClose: overlay.close }));
     }
     const render = async (props = {}) => domContext.act(async () => domContext.root.render(React.createElement(QueryClientProvider, { client }, React.createElement(Board, props))));

@@ -5,7 +5,6 @@ const path = require("node:path");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const key = "htpr-7549-first-task-pointer";
 const { CommandMode } = load("src/models/enums.ts");
 const store = { showCommandsAtom: "commands", activeSectionAtom: "section", activeSectionIdAtom: "sectionId" };
 const keyboard = load("src/lib/utils/keyboardShortcuts.ts", {
@@ -20,7 +19,7 @@ async function withPointer(fn) {
   const { createRoot } = require("react-dom/client");
   const container = dom.window.document.getElementById("root");
   const root = createRoot(container);
-  const state = { enabled: true, apple: false, pending: false, fetching: false, data: { eligible: true, starterTaskId: 71, sectionId: 10 } };
+  const state = { apple: false, pending: false, fetching: false, data: { eligible: true, starterTaskId: 71, sectionId: 10 } };
   const actions = [];
   const cacheWrites = [];
   const cancellations = [];
@@ -28,8 +27,6 @@ async function withPointer(fn) {
   let query;
   const Pointer = load("src/components/PageComponents/Kanban/KanbanSectionComponents/FirstTaskPointer.tsx", {
     "@tanstack/react-query": { useQuery: (options) => { query = options; return { data: state.data, isPending: state.pending, isFetching: state.fetching }; }, useQueryClient: () => queryClient },
-    "@/hooks/useFlag": { useFlag: (flag) => flag === key ? state.enabled : assert.fail(`Unexpected flag ${flag}`) },
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: key },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => state.apple },
     "@/lib/state": { useSetRecoilState: (atom) => (value) => actions.push([atom, value]) },
     "@/lib/utils/keyboardShortcuts": keyboard,
@@ -99,18 +96,13 @@ for (const taskIds of [[71, 72], null, [72]]) {
   });
 }
 
-test("flag-off normal user is still refused, as are read-only, filtered and loading boards", async () => {
+test("read-only, filtered and loading boards are refused", async () => {
   await withPointer(async ({ container, render, state, getQuery }) => {
     for (const props of [{ writable: false }, { filtered: true }, { ready: false }]) {
       await render(props);
       assert.equal(container.querySelector("button"), null);
       assert.equal(getQuery().enabled, false);
     }
-    state.enabled = false;
-    await render();
-    assert.equal(container.querySelector("button"), null);
-    assert.equal(getQuery().enabled, false);
-    state.enabled = true;
     for (const data of [undefined, { eligible: false }, { eligible: true, starterTaskId: 71, sectionId: 11 }]) {
       state.data = data;
       await render();
@@ -124,15 +116,13 @@ test("flag-off normal user is still refused, as are read-only, filtered and load
 });
 
 function routeHarness(overrides = {}) {
-  const state = { userId: 6, enabled: true, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, ...overrides };
+  const state = { userId: 6, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, ...overrides };
   const calls = [];
   const accessWhere = { OR: [{ ownerId: state.userId }, { members: { some: { userId: state.userId, agentId: null } } }] };
   const { GET } = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
     "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => assert.fail("legacy pointer must not query connection state") },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
-    "@/lib/flags": { isFeatureEnabled: async (flag, id) => { assert.equal(flag, key); assert.equal(id, state.userId); return state.enabled; } },
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: key },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => { assert.equal(userId, state.userId); assert.equal(agentId, state.agentId); return accessWhere; } },
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async (args) => { calls.push(args); assert.deepEqual(args.where, { id: 7, ownerId: state.userId, seeded: true, status: "Normal", AND: [accessWhere] }); return state.project; } },
@@ -170,13 +160,9 @@ test("server identifies edited starter by stored ID, counts every status, and re
     { project: null },
     { project: { firstTaskPointerTaskId: null } },
     { project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: new Date() } },
-    { enabled: false },
     { userId: null },
     { agentId: "agent" },
   ]) assert.equal((await routeHarness(patch).get()).body.eligible, false);
-  const off = routeHarness({ userId: 2343, enabled: false });
-  assert.equal((await off.get()).body.eligible, false);
-  assert.deepEqual(off.calls, []);
   assert.equal((await harness.get("bad")).status, 400);
 });
 
@@ -214,13 +200,12 @@ test("Homepage skips task-ID work above one task and deduplicates the starter ac
   const homepage = read("src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx");
   const body = /const pointerTaskIds = useMemo\(\(\) => \{([\s\S]*?)\n  \}, \[/.exec(homepage)?.[1];
   assert.ok(body);
-  const collect = new Function("firstTaskPointerEnabled", "_currentProject", "sections", body);
+  const collect = new Function("_currentProject", "sections", body);
   const unreadableTask = { get id() { assert.fail("a multi-task board must not read task IDs"); } };
-  assert.equal(collect(true, { tasks: [unreadableTask, unreadableTask] }, []), null);
-  assert.equal(collect(true, { tasks: [] }, [{ items: [unreadableTask, unreadableTask] }]), null);
-  assert.equal(collect(false, { get tasks() { assert.fail("OFF must not inspect tasks"); } }, []), null);
-  assert.deepEqual(collect(true, { tasks: [{ id: 71 }] }, [{ items: [{ id: 71 }] }]), [71]);
-  assert.equal(collect(true, { tasks: [] }, [{ items: [{ id: 71 }] }, { items: [{ id: 72 }] }]), null);
+  assert.equal(collect({ tasks: [unreadableTask, unreadableTask] }, []), null);
+  assert.equal(collect({ tasks: [] }, [{ items: [unreadableTask, unreadableTask] }]), null);
+  assert.deepEqual(collect({ tasks: [{ id: 71 }] }, [{ items: [{ id: 71 }] }]), [71]);
+  assert.equal(collect({ tasks: [] }, [{ items: [{ id: 71 }] }, { items: [{ id: 72 }] }]), null);
 });
 
 test("integration keeps the existing plus, shares Ctrl+J action, and adds no motion or synthetic keys", () => {

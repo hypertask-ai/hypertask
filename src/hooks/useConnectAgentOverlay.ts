@@ -1,14 +1,11 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7549_FIRST_TASK_POINTER_FLAG } from "@/lib/flags/keys";
 
 type OverlayState = { eligible: boolean; sectionId?: number };
 
 export function useConnectAgentOverlay(projectId: number, userId: number, active = true) {
-  const pointerEnabled = useFlag(HTPR_7549_FIRST_TASK_POINTER_FLAG);
-  const enabled = active && pointerEnabled;
+  const enabled = active;
   const queryClient = useQueryClient();
   const queryKey = ["connect-agent-overlay", userId, projectId];
   const { data, isPending, isError, isFetching } = useQuery<OverlayState>({
