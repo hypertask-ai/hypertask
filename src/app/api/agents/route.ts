@@ -14,7 +14,7 @@ import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { isFeatureEnabled, isOwnerOrQaUserId } from "@/lib/flags";
-import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG, HTPR_7574_OWNED_UNATTACHED_AGENTS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG } from "@/lib/flags/keys";
 import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
@@ -54,10 +54,6 @@ export async function GET(request: NextRequest) {
     await ensureDefaultTeamAgent(currentUserId, teamId, prisma);
   }
 
-  const includeOwnedUnattached = await isFeatureEnabled(
-    HTPR_7574_OWNED_UNATTACHED_AGENTS_FLAG,
-    currentUserId,
-  );
   const crossTeamEnabled = await crossTeamAgentsEnabled(currentUserId);
   const canListOwnedAcrossTeams = crossTeamEnabled && Boolean(
     await prisma.team.findFirst({
@@ -96,7 +92,7 @@ export async function GET(request: NextRequest) {
         ] }] : []),
         canListOwnedAcrossTeams
           ? { OR: [teamMember, ownedEligible] }
-          : includeOwnedUnattached ? { OR: [teamMember, ownedUnattached] } : teamMember,
+          : { OR: [teamMember, ownedUnattached] },
       ],
     },
     orderBy: { createdAt: "desc" },
@@ -139,7 +135,7 @@ export async function GET(request: NextRequest) {
       crossTeamEnabled ||
       (agent.crossTeamAccessGranted && agent.crossTeamHomeTeamId
         ? agent.crossTeamHomeTeamId === teamId
-        : (includeOwnedUnattached && agent.userId === currentUserId && agent.members.length === 0) ||
+        : (agent.userId === currentUserId && agent.members.length === 0) ||
           getAgentTeamId(
             agent.members.map(({ project: memberProject }) => memberProject.teamId),
           ) === teamId),
