@@ -170,7 +170,7 @@ for (const enabled of [false, true]) {
           inlineAgentImages: enabled,
         });
         assert.equal(saved.length, 1);
-        assert.equal(count(saved[0].description), attached ? enabled && optOut ? 0 : 1 : enabled && !optOut ? 1 : 0);
+        assert.equal(count(saved[0].description), optOut && (enabled || !attached) ? 0 : 1);
       } finally {
         global.fetch = previous.fetch;
         global.DOMParser = previous.DOMParser;
@@ -273,7 +273,7 @@ for (const enabled of [false, true]) {
       const writes = [];
       const task = { id: 91, projectId: 15, userId: 985, uniqueIndex: 91, title: "Evidence", sectionId: 7 };
       const comment = { id: 44, creatorId: 985, taskId: 91, task: { id: 91, projectId: 15, project: {} } };
-      const context = { inlineAgentImagesEnabled: enabled, bulkPreviewsIssued: new Set(), user: { id: 985 }, actingAgentId: null, sendStatus() {}, body: { message: optOut ? "Add these screenshots, attachment only." : `Create two tasks using ${image} and https://files.hypertask.app/other.png.`, images64: [png, { url: "https://files.hypertask.app/other.png", mimeType: "image/png" }] } };
+      const context = { inlineAgentImagesEnabled: enabled, bulkPreviewsIssued: new Set(), creationScreenshotsUsed: new Set(), user: { id: 985 }, actingAgentId: null, sendStatus() {}, body: { message: optOut ? "Add these screenshots, attachment only." : `Create two tasks using ${image} and https://files.hypertask.app/other.png.`, images64: [png, { url: "https://files.hypertask.app/other.png", mimeType: "image/png" }] } };
       const stubs = {
         "@/lib/errors/reportError": { reportError: async () => {} },
         ai: { tool: (definition) => definition },
@@ -327,7 +327,10 @@ for (const enabled of [false, true]) {
       assert.equal((await createUpdateCommentTool(context).hypertask_update_comment.execute({ comment_id: 44, text: html })).success, true);
       assert.equal((await createDraftTool(context).hypertask_draft.execute({ action: "create", task_id: 91, draft_type: "description", text: html })).success, true);
       assert.equal(writes.length, 5);
-      for (const value of writes) {
+      const [created, ...edits] = writes;
+      assert.equal(count(created), optOut ? 0 : 2);
+      assert.equal(created.includes("other.png"), !optOut);
+      for (const value of edits) {
         assert.equal(count(value), enabled && !optOut ? 1 : 0);
         assert.ok(!value.includes("other.png"));
       }
