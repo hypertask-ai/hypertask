@@ -1,8 +1,7 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
-import { HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG } from "@/lib/flags/keys";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG, HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
 import { tool } from "ai";
@@ -11,7 +10,6 @@ import { buildBulkOperationKey } from "@/app/api/ai/chat/stream/bulkTools";
 import { requireCrossMessageConfirmation } from "@/lib/ai/bulkConfirmation";
 import { validateProjectAccess, getSectionForTask, validateParentTask, createTask } from "@/lib/mcp/tasks/services";
 import prisma from "@/lib/prisma";
-import { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG } from "@/lib/flags/definitions/htpr-7758-progressive-chat-create";
 import { taskTitleFromBrief } from "@/lib/ai/taskWriterDuplicateGuard";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
 import { createTaskUpdater } from "./updateOneTask";
@@ -229,7 +227,6 @@ export function createCreateTaskTool(context: ToolContext) {
                 }
               }
               abortSignal?.throwIfAborted();
-              const createBeforeWriting = await isFeatureEnabled(HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG, user.id);
               const publishTicket = async () => {
                 abortSignal?.throwIfAborted();
                 const briefTitle = taskTitleFromBrief(input.brief);
@@ -248,7 +245,7 @@ export function createCreateTaskTool(context: ToolContext) {
                 requestKind: "manual",
                 PROMPT: input.brief,
                 userRetrievalTexts: [input.brief],
-              }), user.id, actingAgentId, abortSignal, undefined, createBeforeWriting ? publishTicket : undefined);
+              }), user.id, actingAgentId, abortSignal, undefined, publishTicket);
               if (!draft.success) throw new Error(draft.error);
               if (!draft.title?.trim()) throw new Error("Task Writer returned an empty title. Try again.");
               if (!labels.length && draft.labelIds?.length &&

@@ -161,7 +161,7 @@ Record the effective flag and response. If chips are returned, wait for them
 
 ### Ticket-first creation
 
-With `htpr-7758-progressive-chat-create`, request one ticket on QA Sandbox.
+Request one ticket on QA Sandbox.
 The saved title-only ticket link appears before its description finishes.
 Open that link while writing continues. The completed writer title, body,
 priority and size must arrive without reloading. Reload both chat and ticket;
