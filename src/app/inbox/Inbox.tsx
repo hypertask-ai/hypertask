@@ -8,7 +8,6 @@ import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264
 import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { HTPR_8868_INBOX_FIRST_ROW_FLAG } from "@/lib/flags/definitions/htpr-8868-inbox-first-row";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { HTPR_9029_STICKY_SPLITS_FLAG } from "@/lib/flags/definitions/htpr-9029-sticky-splits";
 import { HTPR_9071_INBOX_ZERO_IMAGE_FLAG } from "@/lib/flags/definitions/htpr-9071-inbox-zero-image";
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
@@ -1119,7 +1118,6 @@ const SplitTitlesContainer: FC<IProps> = ({
   SelectedCount = null,
   trailingAction,
 }) => {
-  const stickySplits = useFlag(HTPR_9029_STICKY_SPLITS_FLAG);
   const overflowEnabled = useFlag("htpr-9080-split-overflow");
   const { data: preferences } = useGetUserPreferences();
   const overflowHidden = overflowEnabled && preferences?.inboxSplitsOverflowHidden === true;
@@ -1159,7 +1157,6 @@ const SplitTitlesContainer: FC<IProps> = ({
   const [listScrolled, setListScrolled] = useState(false);
 
   useEffect(() => {
-    if (!stickySplits) return;
     const onScroll = (event: Event) => {
       const target = event.target;
       const bar = barRef.current;
@@ -1174,15 +1171,13 @@ const SplitTitlesContainer: FC<IProps> = ({
     };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => document.removeEventListener("scroll", onScroll, { capture: true });
-  }, [stickySplits]);
+  }, []);
 
   return (
     <div
       ref={barRef}
-      className={`inbox-text-left ${
-        stickySplits
-          ? `sticky top-0 z-sticky ${contentGap ? "bg-taskDetailPage" : "bg-containerBackground"} ${listScrolled ? "shadow-[0_1px_0_0_var(--border-light-gray-thin)]" : ""}`
-          : "relative"
+      className={`inbox-text-left sticky top-0 z-sticky ${contentGap ? "bg-taskDetailPage" : "bg-containerBackground"} ${
+        listScrolled ? "shadow-[0_1px_0_0_var(--border-light-gray-thin)]" : ""
       } ${hidden ? "hidden" : narrowLayout ? "flex" : "hidden @md:flex"} items-baseline pr-[16px] pt-4 ${
         contentGap ? "mx-[12px] w-[calc(100%-24px)] pb-4" : "w-full"
       } responsive-inbox-padding ${narrowLayout ? "gap-[9px]" : "@md:gap-[9px]"} h-full inbox_title overflow-x-auto scrollbar-none no-scrollbar`}

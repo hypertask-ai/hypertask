@@ -92,7 +92,6 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
     ChevronLeft: noop,
     ChevronRight: noop,
     useGetUserPreferences: () => ({ data: { inboxSplitsOverflowHidden: false } }),
-    HTPR_9029_STICKY_SPLITS_FLAG: "htpr-9029-sticky-splits",
   }, "SplitTitlesContainer");
   const SplitTitle = load("src/components/notifications/inboxSplit/SplitTitle.tsx", {
     "@/hooks/Inbox/useInboxZeroStyling": { useInboxZeroStyling: () => ({ classes: {} }) },
@@ -129,7 +128,6 @@ test("Overflow hidden keeps the split titles on one line only when the person tu
       ChevronLeft: noop,
       ChevronRight: noop,
       useGetUserPreferences: () => ({ data: { inboxSplitsOverflowHidden: saved } }),
-      HTPR_9029_STICKY_SPLITS_FLAG: "htpr-9029-sticky-splits",
     }, "SplitTitlesContainer");
     return new JSDOM(renderToString(React.createElement(SplitTitles, {
       contentGap: false,
