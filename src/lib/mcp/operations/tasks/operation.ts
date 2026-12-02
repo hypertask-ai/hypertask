@@ -28,7 +28,7 @@ import { decodeCursor, encodeCursor } from '@/lib/mcp/pagination/cursor'
 import prisma from '@/lib/prisma'
 import { isFeatureEnabled } from '@/lib/flags'
 import { previousTicketNumbersFor, withPreviousTicketNumbers } from '@/lib/mcp/tasks/previousTicketNumbers'
-import { HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG, HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, HTPR_8536_SECTION_NOT_FILTER_FLAG, HTPR_8738_PICKER_SKIPS_PARKED_FLAG, HTPR_9393_ARCHIVED_BOARD_TASK_LIST_FLAG } from '@/lib/flags/keys'
+import { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, HTPR_8536_SECTION_NOT_FILTER_FLAG, HTPR_8738_PICKER_SKIPS_PARKED_FLAG, HTPR_9393_ARCHIVED_BOARD_TASK_LIST_FLAG } from '@/lib/flags/keys'
 import {
   ASSIGNED_TO_FILTER_MESSAGE,
   hasPrWhere,
@@ -320,8 +320,7 @@ export async function GET(request: NextRequest) {
 
       if (orConditions.length > 0) {
         const { getMcpSkillContext } = await import('@/lib/mcp/skills/context')
-        const includeAiSummary = !ctx.agentId && !ctx.management &&
-          await isFeatureEnabled(HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG, user.id).catch(() => false)
+        const includeAiSummary = !ctx.agentId && !ctx.management
 
         const where: any = {
           OR: orConditions,

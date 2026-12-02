@@ -5,7 +5,6 @@ import { getCurrentUserFromCookies } from "@/app/api/ai/_lib/editorAi";
 import { validateMcpAuth } from "@/lib/mcp/auth";
 import { hasOAuthAccessTokenClaims } from "@/lib/mcp/oauthTokenContract";
 import { JWT_ISSUER, JWT_MCP_AUDIENCE } from "@/lib/mcp/auth/verifyJwt";
-import { HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 export type AiRequestUser = {
   source?: "cli-bearer";
@@ -89,12 +88,6 @@ export async function getCliBearerChatUser(
 
   if (request.headers.has(SIDEBAR_CHAT_PROJECT_HEADER)) {
     logCliBearerDecision(endpoint, "refuse", "sidebar_not_supported", context.user.id);
-    return null;
-  }
-
-  const enabled = await isFeatureEnabled(HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG, context.user.id).catch(() => null);
-  if (!enabled) {
-    logCliBearerDecision(endpoint, "refuse", enabled === null ? "flag_error" : "flag_off", context.user.id);
     return null;
   }
 
