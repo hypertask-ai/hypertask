@@ -83,7 +83,6 @@ const useKanbanViews = (project: IProject | null) => {
   const queryClient = useQueryClient();
   const deletedViewLeavesTabs = useFlag(HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG);
   const boardDefaultSubtasks = useFlag(HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG);
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
   const boardViewFiltersEnabled = useFlag(HTPR_8881_BOARD_VIEW_FILTERS_FLAG);
   const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
   const router = useRouter();
@@ -250,10 +249,8 @@ const useKanbanViews = (project: IProject | null) => {
     board_show_archived: getActiveShowArchivedOverrideFromProject(queuedProject),
     table_sort_column: getActiveTableSortFromProject(queuedProject)?.column ?? null,
     table_sort_direction: getActiveTableSortFromProject(queuedProject)?.direction ?? null,
-    ...(tableSortColumnsEnabled ? {
-      table_sort_stack: getActiveTableSortStackFromProject(queuedProject),
-      table_columns: getActiveTableColumnsFromProject(queuedProject),
-    } : {}),
+    table_sort_stack: getActiveTableSortStackFromProject(queuedProject),
+    table_columns: getActiveTableColumnsFromProject(queuedProject),
     table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(queuedProject, tableGroupModesEnabled)),
     table_collapsed_sections: serializeTableCollapsedSections(
       getActiveTableCollapsedSectionsFromProject(queuedProject),

@@ -135,8 +135,7 @@ const route = taskWriteRoute({
       });
 
       const currentDate = new Date();
-      const tableSettings = await tableViewSettingsForWrite(
-        userId,
+      const tableSettings = tableViewSettingsForWrite(
         view_settings as Record<string, unknown>,
         null,
       );

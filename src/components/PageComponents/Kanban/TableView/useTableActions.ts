@@ -23,8 +23,6 @@ type Context = Pick<TableViewProps, "myTasksSort" | "onMyTasksSortChange" | "_cu
 
 export function useTableActions(context: Context) {
   const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
-  if (tableSortColumnsEnabled) initialDirection("updated", new Map());
   const {
   customFieldBySortColumn, sortState, myTasksSort, onMyTasksSortChange, setSortState,
   _currentProject, setTableSortViewAndReturn, setSortAccount, setSelectedIndex, updateActiveItemAndItemInView, setTasksPlayList,
@@ -69,7 +67,7 @@ export function useTableActions(context: Context) {
         return;
       }
       setSortState(next);
-      if (tableSortColumnsEnabled && _currentProject) {
+      if (_currentProject) {
         const viewId =
           _currentProject.project_view?.user_project_views?.[0]?.unsavedView?.id ??
           _currentProject.project_view?.user_project_views?.[0]?.appliedView?.id ??
@@ -80,7 +78,7 @@ export function useTableActions(context: Context) {
         setTableSortViewAndReturn(
           _currentProject,
           next[0] ?? null,
-          tableSortColumnsEnabled ? next : undefined,
+          next,
         );
       }
     },
@@ -89,7 +87,6 @@ export function useTableActions(context: Context) {
       _currentProject,
       setTableSortViewAndReturn,
       setSortAccount,
-      tableSortColumnsEnabled,
       customFieldBySortColumn,
       myTasksSort,
       onMyTasksSortChange,

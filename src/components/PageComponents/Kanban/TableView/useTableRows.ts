@@ -9,14 +9,11 @@ import type { TableViewProps } from "./tableViewShared";
 import type { useTableState } from "./useTableState";
 import { getSortComparator, Row, SECTION_CAP, isTaskRow } from "./tableViewShared";
 import { tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
-import { useFlag } from "@/hooks/useFlag";
 
 type Context = Pick<TableViewProps, "myTasksSort" | "_currentProject" | "enableMyTasksBulkSelection"> &
   Pick<ReturnType<typeof useTableState>, "sortState" | "customFieldBySortColumnRef" | "sectionOrderBySid" | "timeTotals" | "timeNow" | "sections" | "expanded" | "collapsedSections" | "myTasksBulk" | "setExcludedTaskIds" | "persistedActiveItem" | "showArchivedOnBoard" | "isApple" | "myTasksSnoozeEnabled" | "setSelectedIndex" | "updateActiveItemAndItemInView" | "setExpanded">;
 
 export function useTableRows(context: Context) {
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
-  if (tableSortColumnsEnabled) getSortComparator("updated", "desc", new Map());
   const snapshot = useFirstScreenSurface();
   const {
   sortState, myTasksSort, _currentProject, customFieldBySortColumnRef, sectionOrderBySid,
@@ -97,7 +94,7 @@ export function useTableRows(context: Context) {
     sections.forEach((section, index) => {
       const sid = tableSectionKey(section) ?? `i${index}`;
       if (collapsedSections.has(String(sid))) return;
-      const items = tableSortColumnsEnabled && _currentProject
+      const items = _currentProject
         ? [...(section.items || [])].sort((a, b) => (a.ranking ?? "").localeCompare(b.ranking ?? ""))
         : (section.items || []);
       const shown = expanded.has(sid) ? items : items.slice(0, SECTION_CAP);
@@ -119,7 +116,6 @@ export function useTableRows(context: Context) {
     collapsedSections,
     foldGroups,
     sortState,
-    tableSortColumnsEnabled,
     sectionOrderBySid,
     _currentProject,
     timeNow,

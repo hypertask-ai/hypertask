@@ -56,7 +56,6 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
     const blockedByMeListEnabled = useFlag(HTPR_8826_BLOCKED_BY_ME_LIST_FLAG);
     const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
-    const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
     const boardLayout = useRecoilValue(boardLayoutAtom)
     const queryClient = useQueryClient();   
     const store = useStore();
@@ -80,9 +79,6 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const { toggleBoardLayout } = useKanbanViews(_currentProject);
     const isMbl = useContext(MobileViewContext);
     const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
-    if (tableSortColumnsEnabled && boardLayout === "table" && appShellRailOn) {
-      queryClient.getQueryData(["projectsAll"]);
-    }
     const [sections, setSections] = useState<ISection[]>(initialSections);
     const [sectionsToDisplay, setSectionsToDisplay] = useState<ISection[]>(filteredSections);
     const [firstTask, setFirstTask] = useState<ITask | undefined|null>(_currentProject?.firstTask);
@@ -224,7 +220,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     if (e.shiftKey && e.keyCode===70) setShowCommands({show: true, mode: CommandMode.ShowFilterHTC})
 
     if (e.shiftKey && e.keyCode===83) {
-      if (tableSortColumnsEnabled && boardLayout === "table" && appShellRailOn) {
+      if (boardLayout === "table" && appShellRailOn) {
         window.dispatchEvent(new CustomEvent("htpr-8973-open-sort"))
         return
       }
