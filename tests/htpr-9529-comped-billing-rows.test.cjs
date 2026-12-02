@@ -209,6 +209,18 @@ test("an internal comp team never reads Free Plan beside its Pro plan", async ()
   assert.doesNotMatch(document.body.textContent, /Free Plan/);
 });
 
+test("an internal comp team keeps no renewal date when a dated comp is also set", async () => {
+  team.id = "08f79efd-770e-4e32-9728-65e6d29ec893";
+  team.compedPlan = "Pro";
+  team.compedUntil = compedUntil;
+
+  await render();
+
+  assert.equal(rowValue("Plan"), "Pro");
+  assert.equal(rowValue("Billing cycle"), "Comped");
+  assert.equal(rowValue("Renewal"), "—");
+});
+
 test("an expired comp falls back to the plan the team really has", async () => {
   team.compedPlan = "Pro";
   team.compedUntil = expiredComp;

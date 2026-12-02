@@ -1,4 +1,5 @@
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
+import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import { planKindFromStripePriceId } from "@/lib/planFromStripePriceId";
 import {
   pickEntitlingSubscriptionRow,
@@ -54,7 +55,9 @@ export function settingsBillingDisplay(
       : billedInterval ?? "Free Plan",
     comped,
     compedUntil:
-      comped && comp && team?.compedUntil ? new Date(team.compedUntil) : null,
+      comped && comp && team?.compedUntil && !isInternalCompTeam(team.id)
+        ? new Date(team.compedUntil)
+        : null,
     plan,
   };
 }
