@@ -520,6 +520,9 @@ function fundedAllowanceMiddleware(
       const { resolveTeamAllowancePolicy } = await import("./planAllowancePolicy");
       return resolveTeamAllowancePolicy(teamId, fundingSource);
     },
+    freeAutomaticLimits: fundingSource === "shared"
+      ? async (teamId) => (await import("./planAllowancePolicy")).freeAutomaticAiLimitsEnabled(teamId)
+      : undefined,
     gatewayApiKey,
     modelSlug,
   });

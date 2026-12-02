@@ -1,3 +1,5 @@
+import { DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE, SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE } from "@/lib/aiAllowancePolicy";
+
 export const SHARED_AI_ALLOWANCE_ERROR_NAME = "SharedAiAllowanceExceededError";
 
 export function findSharedAiAllowanceError(error: unknown): (Error & { periodKey?: string }) | null {
@@ -13,4 +15,14 @@ export function findSharedAiAllowanceError(error: unknown): (Error & { periodKey
     current = wrapped.cause ?? wrapped.lastError;
   }
   return null;
+}
+
+export class SharedAiAllowanceExceededError extends Error {
+  readonly periodKey: string;
+
+  constructor(periodKey: string, readonly reason: "month" | "day" | "demo" = "month", message?: string) {
+    super(message ?? (reason === "day" ? DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE : SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE));
+    this.name = SHARED_AI_ALLOWANCE_ERROR_NAME;
+    this.periodKey = periodKey;
+  }
 }

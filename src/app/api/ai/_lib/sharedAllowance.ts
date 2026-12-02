@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { findSharedAiAllowanceError, SHARED_AI_ALLOWANCE_ERROR_NAME } from "@/app/api/ai/_lib/allowanceError";
+import { findSharedAiAllowanceError, SharedAiAllowanceExceededError } from "@/app/api/ai/_lib/allowanceError";
+import { assertFreeAutomaticBoardActive, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
 
 import { getRedis } from "@/lib/redis";
@@ -11,9 +12,8 @@ import { isHaiku55Model } from "@/lib/aiModelOptions";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import {
   aiAllowancePeriod,
-  SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE,
-  DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE,
   DEMO_GLOBAL_AI_ALLOWANCE_USD,
+  FREE_AUTOMATIC_AI_PAUSED_MESSAGE,
   type TeamAllowancePolicy,
 } from "@/lib/aiAllowancePolicy";
 import { INCLUDED_WITH_HYPERTASK_GATEWAY_TAG } from "@/lib/aiUsageClassification";
@@ -43,6 +43,8 @@ import {
   type HoldReleaseReason,
 } from "./billedAllowance";
 
+export { SharedAiAllowanceExceededError };
+export { SYSTEM_AI_ALLOWANCE_MULTIPLIER, systemLaneCapUsd } from "@/app/api/ai/_lib/freeAutomaticAi";
 export { BILLED_ALLOWANCE_SCOPE_INDEX, billedAllowancePeriod, billedCostEnabled, effectiveAccountingSource,
   gatewaySpendBreakdownMicroUsd, resolveBilledFunding };
 export type { BilledFunding, EffectiveAccountingSource } from "./billedAllowance";
@@ -55,7 +57,6 @@ const RESERVATION_SAFETY_MULTIPLIER = 1.5;
 const LEGACY_RECONCILIATION_WINDOW_MS = 15 * 60 * 1000;
 const LEGACY_RECONCILIATION_INTERVAL_SECONDS = 60;
 const GATEWAY_RESYNC_INTERVAL_SECONDS = 60;
-export const SYSTEM_AI_ALLOWANCE_MULTIPLIER = 10;
 
 type AllowanceLane = "visible" | "system";
 
@@ -205,16 +206,6 @@ return tonumber(visible or "0") + tonumber(system or "0") + tonumber(redis.call(
     return { allowanceUsd, usedUsd: Number(committed ?? 0) / MICRO_USD_PER_USD };
   } catch {
     return null;
-  }
-}
-
-export class SharedAiAllowanceExceededError extends Error {
-  readonly periodKey: string;
-
-  constructor(periodKey: string, readonly reason: "month" | "day" | "demo" = "month") {
-    super(reason === "day" ? DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE : SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE);
-    this.name = SHARED_AI_ALLOWANCE_ERROR_NAME;
-    this.periodKey = periodKey;
   }
 }
 
@@ -877,6 +868,7 @@ async function reserveSharedAllowance(args: {
   gatewayApiKey: string;
   fundingSource?: AllowanceDriftContext["fundingSource"];
   lane: AllowanceLane;
+  freeAutomatic?: boolean;
   languageModelParams?: { maxOutputTokens?: number };
   maxOutputTokens?: number;
   modelSlug: string;
@@ -916,6 +908,9 @@ async function reserveSharedAllowance(args: {
     return { amountMicroUsd, committedKey: scope.committedKey, id: scopes.id, inputOnlyMicroUsd: inputOnly, pricing, recentSettledKey: scope.committedKey.replace(/:committed$/, ":recent-settled"), reservationsKey: scope.reservationsKey, ttlSeconds: scope.ttlSeconds, scopes, ...(scopes.billedCall ? { billedCall: scopes.billedCall } : {}) };
   }
   const { redis, month, visibleCommittedKey, visibleReservationsKey, systemCommittedKey, systemReservationsKey, legacyPendingKey } = legacy!;
+  const laneCapMicroUsd = usdToMicroUsd(args.lane === "system"
+    ? systemLaneCapUsd(args.allowanceUsd, args.freeAutomatic === true)
+    : args.allowanceUsd);
   const committedKey = args.lane === "system" ? systemCommittedKey : visibleCommittedKey;
   const reservationsKey = args.lane === "system" ? systemReservationsKey : visibleReservationsKey;
   const id = billed ? call.reservationId : randomUUID();
@@ -937,12 +932,7 @@ async function reserveSharedAllowance(args: {
       recentSettledKey,
       String(Date.now()),
       String(amountMicroUsd),
-      String(
-        usdToMicroUsd(
-          args.allowanceUsd *
-            (args.lane === "system" ? SYSTEM_AI_ALLOWANCE_MULTIPLIER : 1),
-        ),
-      ),
+      String(laneCapMicroUsd),
       String(expiresAt),
       member,
       String(month.ttlSeconds),
@@ -958,7 +948,7 @@ async function reserveSharedAllowance(args: {
     if (retry) throw new Error("AI allowance period unavailable");
     return reserveSharedAllowance(args, true);
   }
-  const billedScopes: AllowanceScope[] = billed ? [{ reason: "month", cap: usdToMicroUsd(args.allowanceUsd * (args.lane === "system" ? SYSTEM_AI_ALLOWANCE_MULTIPLIER : 1)),
+  const billedScopes: AllowanceScope[] = billed ? [{ reason: "month", cap: laneCapMicroUsd,
     pairs: [{ committedKey, reservationsKey }], pendingKey: args.lane === "visible" ? legacyPendingKey : undefined,
     writeIndex: 1, ttlSeconds: month.ttlSeconds, seedKey: `ai-allowance:${month.key}:${args.teamId}:system-split-v1`, source: source!, field: args.lane, endsAt: billedAllowancePeriod("month", month.key).endsAt, billedTtlSeconds: billedAllowancePeriod("month", month.key).ttlSeconds }] : [];
   const reserveOn = () => reserveBilledScopes({ keys: [committedKey, reservationsKey, legacyPendingKey],
@@ -1002,11 +992,11 @@ async function reserveSharedAllowance(args: {
   if (!accepted) {
     if (observe && Array.isArray(decision)) await recordAllowanceRefusal({
       teamId: args.teamId, reason: "month", lane: args.lane,
-      cap: usdToMicroUsd(args.allowanceUsd * (args.lane === "system" ? SYSTEM_AI_ALLOWANCE_MULTIPLIER : 1)),
+      cap: laneCapMicroUsd,
       committed: Number(decision[1]), liveHolds: Number(decision[2]), requestedHold: amountMicroUsd, policyMode: "legacy",
       fundingSource: args.fundingSource ?? "unknown",
     }, month.key);
-    throw new SharedAiAllowanceExceededError(month.key);
+    throw new SharedAiAllowanceExceededError(month.key, "month", args.freeAutomatic ? FREE_AUTOMATIC_AI_PAUSED_MESSAGE : undefined);
   }
 
   return {
@@ -1093,6 +1083,7 @@ export function createSharedAllowanceMiddleware(args: {
   fundingSource?: AllowanceDriftContext["fundingSource"];
   modelSlug: string;
   resolvePolicy?: (teamId: string) => Promise<TeamAllowancePolicy>;
+  freeAutomaticLimits?: (teamId: string) => Promise<boolean>;
 }): LanguageModelMiddleware {
   const beforeCall = async (params: {
     maxOutputTokens?: number;
@@ -1105,12 +1096,16 @@ export function createSharedAllowanceMiddleware(args: {
         "Shared AI allowance requests require exactly one owning team tag.",
       );
     }
+    const lane = allowanceLaneFromProviderOptions(params.providerOptions);
+    const freeAutomatic = lane === "system" && (await args.freeAutomaticLimits?.(teamId)) === true;
+    if (freeAutomatic) await assertFreeAutomaticBoardActive(params.providerOptions);
     return reserveSharedAllowance({
       allowanceUsd: args.allowanceUsd,
       resolvePolicy: args.resolvePolicy,
       gatewayApiKey: args.gatewayApiKey,
       fundingSource: args.fundingSource,
-      lane: allowanceLaneFromProviderOptions(params.providerOptions),
+      lane,
+      freeAutomatic,
       languageModelParams: params,
       maxOutputTokens: params.maxOutputTokens,
       modelSlug: args.modelSlug,

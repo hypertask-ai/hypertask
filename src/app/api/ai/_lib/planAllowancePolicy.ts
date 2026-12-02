@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7324_PLAN_AI_CAPS_FLAG } from "@/lib/flags/definitions/htpr-7324-plan-ai-caps";
+import { HTPR_7925_FREE_AUTO_AI_CAP_FLAG } from "@/lib/flags/definitions/htpr-7925-free-auto-ai-cap";
 import { isInternalCompTeam } from "@/lib/internalCompTeams";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { isTeamComped, teamCompPlan } from "@/lib/teamComp";
@@ -48,6 +49,14 @@ async function planMode(teamId: string): Promise<"legacy" | "plan" | "strict"> {
 
 export async function teamPlanAllowanceEnabled(teamId: string): Promise<boolean> {
   return await planMode(teamId) !== "legacy";
+}
+
+export async function freeAutomaticAiLimitsEnabled(teamId: string): Promise<boolean> {
+  try {
+    return await isFeatureEnabled(HTPR_7925_FREE_AUTO_AI_CAP_FLAG, (await teamOwner(teamId)).userId);
+  } catch {
+    return false;
+  }
 }
 
 export async function remainingSpendPathEnabled(teamId: string): Promise<boolean> {
