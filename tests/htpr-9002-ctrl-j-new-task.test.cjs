@@ -30,13 +30,6 @@ const template = {
   labelIds: [5],
 };
 
-test("flag is an OWNER_AND_QA feature flag", () => {
-  const source = read("src/lib/flags/definitions/htpr-9002-ctrl-j-new-task.ts");
-  assert.match(source, /"htpr-9002-ctrl-j-new-task"/);
-  assert.match(source, /defaultMode: "OWNER_AND_QA"/);
-  assert.match(source, /kind: "feature"/);
-});
-
 test("Ctrl+J matches only plain Ctrl or Cmd with J", () => {
   const base = { code: "KeyJ", altKey: false, shiftKey: false, metaKey: false, ctrlKey: false };
   assert.equal(isNewTaskCtrlJ({ ...base, ctrlKey: true }, false), true);
@@ -100,15 +93,14 @@ test("a template chip overrides priority, estimate and labels", () => {
   assert.equal(shapeNewTaskWriteResult(untouched, null, labels), untouched);
 });
 
-test("flag off keeps the old Ctrl+J paths", () => {
+test("desktop Ctrl+J writes inline and phones keep the AI chat path", () => {
   const body = read("src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx");
-  assert.match(body, /ctrlJSidebarOnNewTask && !\(newTaskCtrlJFlag && !_mbl\)/);
+  assert.match(body, /useEffect\(ctrlJSidebarOnNewTask && _mbl \?/);
   const modal = read("src/components/RTE/TiptapCreateTaskModal.tsx");
-  assert.match(modal, /const newTaskCtrlJFlag = useFlag\(HTPR_9002_CTRL_J_NEW_TASK_FLAG\)/);
-  assert.match(modal, /if \(newTaskCtrlJFlag && !isMbl\) composeShortcutCapture = false;/);
-  assert.match(modal, /newTaskCtrlJFlag && newTaskWindow && !isMbl && inlineAiOpen && editor/);
+  assert.match(modal, /if \(!isMbl\) composeShortcutCapture = false;/);
+  assert.match(modal, /newTaskWindow && !isMbl && inlineAiOpen && editor/);
   const float = read("src/components/RTE/Components/InlineDraftAiFloat.tsx");
-  assert.match(float, /useFlag\(HTPR_9002_CTRL_J_NEW_TASK_FLAG\)/);
+  assert.match(float, /taskWriter: newTaskWriter,/);
   assert.match(float, /sendLabel = writeMode \? "Write" : "Rewrite"/);
 });
 
@@ -118,6 +110,6 @@ test("the Ctrl+J invite reaches the description placeholder through a live ref",
   assert.match(tiptap, /\(\) => placeholderOverrideRef\.current \?\? defaultPlaceholder/);
   const modal = read("src/components/RTE/TiptapCreateTaskModal.tsx");
   assert.match(modal, /placeholderOverrideRef: descriptionPlaceholderRef/);
-  assert.match(modal, /descriptionPlaceholderRef\.current = newTaskCtrlJFlag && newTaskWindow && !isMbl/);
+  assert.match(modal, /descriptionPlaceholderRef\.current = newTaskWindow && !isMbl/);
   assert.doesNotMatch(modal, /placeholder\.options\.placeholder =/);
 });

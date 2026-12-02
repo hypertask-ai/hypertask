@@ -59,7 +59,6 @@ import {
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8975_CTRL_J_WRITE_WITH_AI_FLAG } from "@/lib/flags/definitions/htpr-8975-ctrl-j-write-with-ai";
-import { HTPR_9002_CTRL_J_NEW_TASK_FLAG } from "@/lib/flags/definitions/htpr-9002-ctrl-j-new-task";
 import type { NewTaskWriteChip, NewTaskWriter } from "@/lib/ai/newTaskWrite";
 
 const CHIP_LINK_CLASS =
@@ -250,7 +249,7 @@ const InlineDraftAiFloat = ({
   presentation = "inline",
   suppressEditorSelectionHighlight = false,
   matchCommentRowControls = false,
-  taskWriter,
+  taskWriter: newTaskWriter,
 }: {
   editor: Editor;
   onClose: () => void;
@@ -266,8 +265,6 @@ const InlineDraftAiFloat = ({
 }) => {
   const isApple = useDeviceContext();
   const ticketEditorCtrlJFlag = useFlag(HTPR_8975_CTRL_J_WRITE_WITH_AI_FLAG);
-  const newTaskCtrlJ = useFlag(HTPR_9002_CTRL_J_NEW_TASK_FLAG);
-  const newTaskWriter = newTaskCtrlJ ? taskWriter : undefined;
   const ticketEditorCtrlJ = ticketEditorCtrlJFlag || Boolean(newTaskWriter);
   const [selectedWriteChipKey, setSelectedWriteChipKey] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");

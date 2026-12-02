@@ -6,7 +6,7 @@
 - `drafts` `/drafts` lists your unsent comment drafts. Signed out, the page redirects to `/login`.
 - `action-chips` With `htpr-7979-action-chips` on, after Ctrl+J creates a ticket the chat can show up to three next-action buttons. Nothing that fits means no buttons. Off restores the writing chips.
 - `picker-auto` With `htpr-8995-picker-auto` on, the New Task model menu lists Auto first and uses that choice. Off hides Auto.
-- `ctrl-j-new-task` With `htpr-9002-ctrl-j-new-task` on, Ctrl+J on the desktop new-task screen opens Write with AI inside the description. It does not save the ticket. Off keeps the old Ctrl+J.
+- `ctrl-j-new-task` Ctrl+J on the desktop new-task screen opens Write with AI inside the description. It does not save the ticket. Always on since HTPR-9677.
 
 ## How to get to it (user POV)
 
@@ -53,8 +53,7 @@ that menu, and saving a task-writer preference of auto is rejected.
 
 ### Ctrl+J inside the new task screen
 
-On desktop, open `/new?id=<board id>` with `htpr-9002-ctrl-j-new-task`
-on. The description placeholder says "Add a description, or press
+On desktop, open `/new?id=<board id>`. The description placeholder says "Add a description, or press
 Ctrl+J to write it with AI" (Cmd+J on a Mac). Press Ctrl+J or Cmd+J.
 The Write with AI box opens in the description. The ticket is not
 saved, and AI chat does not open. With an empty description the prompt
@@ -64,9 +63,9 @@ names, up to eight. Otherwise the chips are Bug report, Feature, and
 Acceptance criteria. Write fills the title and description in the
 form and does not create the task. Press the shortcut again to close
 the box. The shortcut does nothing while the Ctrl+J palette is already
-open. On a phone, the inline box does not open. With the flag off, the
-inline box stays closed. The older shortcut, when that behavior is
-enabled, still saves the draft and opens the new ticket in AI chat.
+open. On a phone, the inline box does not open. There the older
+shortcut, when that behavior is enabled, still saves the draft and
+opens the new ticket in AI chat.
 If that save fails, the toast says "Could not open AI chat. Your task
 draft is still here."
 
