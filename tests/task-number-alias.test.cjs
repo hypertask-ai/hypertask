@@ -189,6 +189,7 @@ function fixture({ tasks = [currentTask], visibleProjects = [20], agentId = null
     "@/lib/agentRuns/service": {},
     "@vercel/functions": {},
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "../../unauthorized/page": { __esModule: true, default: "Unauthorized" },
   }).default;
   return {

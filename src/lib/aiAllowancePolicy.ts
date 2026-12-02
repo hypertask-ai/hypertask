@@ -5,6 +5,14 @@ export const SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE =
 
 export const FREE_TEAM_AI_ALLOWANCE_USD = 1;
 
+export const FREE_TEAM_AUTOMATIC_AI_ALLOWANCE_USD = 2;
+
+export const FREE_AUTOMATIC_AI_PAUSED_MESSAGE =
+  "Automatic summaries are paused for this month on the Free plan.";
+
+export const FREE_AUTOMATIC_AI_IDLE_BOARD_MESSAGE =
+  "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on.";
+
 export const PAID_TEAM_AI_ALLOWANCE_USD = 40;
 
 export function aiAllowancePeriod(now = new Date()) {

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { waitUntil } from "@vercel/functions";
 import { requestTaskSummaryRefreshOnView } from "@/app/api/ai/_lib/taskSummaryFreshness";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { recordHumanBoardActivity, type BoardActor } from "@/lib/ai/humanBoardActivity";
 
 const isPrismaError = (error: unknown, ...codes: string[]) =>
   error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -14,7 +15,7 @@ const isMissingTask = (taskId: number) =>
     .then((task) => !task)
     .catch(() => false);
 
-export const markTaskRead = async (taskId: number, userId: number) => {
+export const markTaskRead = async (taskId: number, userId: number, viewer?: BoardActor) => {
   if (!Number.isFinite(taskId) || !Number.isFinite(userId)) {
     return { status: 400, json: { message: "Task id is required" } };
   }
@@ -40,8 +41,10 @@ export const markTaskRead = async (taskId: number, userId: number) => {
       });
 
     waitUntil((async () => {
-      const task = await prisma.task.findFirst({ where: { id: taskId, project: projectContentAccessWhere(userId) }, select: { userId: true } });
-      if (task) await requestTaskSummaryRefreshOnView({ taskId, ownerUserId: task.userId });
+      const task = await prisma.task.findFirst({ where: { id: taskId, project: projectContentAccessWhere(userId) }, select: { userId: true, projectId: true } });
+      if (!task) return;
+      if (viewer) await recordHumanBoardActivity(task.projectId, viewer);
+      await requestTaskSummaryRefreshOnView({ taskId, ownerUserId: task.userId });
     })().catch(() => undefined));
     return { status: 200, json: readState };
   } catch (error) {

@@ -137,6 +137,11 @@ checkout and do not change a plan. Do not switch
 `tests/htpr-7848-summary-on-view.test.cjs`, including the test
 `a checkout marks in-scope tickets and asks for the backfill otherwise`.
 
+A signed-in person who opens a ticket directly (`src/app/detail/[...slug]/page.tsx`)
+marks that board active for `htpr-7925-free-auto-ai-cap` before the page
+asks for a summary. Guests, agents and CLI tokens do not. Proof:
+`tests/htpr-7925-free-auto-ai-cap.test.cjs`.
+
 ### Empty field labels and the right column
 
 With `htpr-7868-empty-field-labels` on, open a ticket and a new task with no

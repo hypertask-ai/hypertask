@@ -6,6 +6,7 @@ import tasksGetTask from "@/utils/controllers/tasks/getTask";
 import { findTaskByTicketNumber } from "@/utils/controllers/taskDetail/load";
 import { httpStatusConfig } from "@/lib/configs/http-status.config";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
+import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 
 const privateHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie" };
 
@@ -13,8 +14,8 @@ const route = taskWriteRoute({
   schema: z.custom<NonNullable<TaskWriteRequest["query"]>>(() => true),
   validationMessage: "Missing required field",
   allowNullBody: true,
-  prepare: async (session) => loadSessionUserRecord(session.userId),
-  operation: async (query, userObj) => {
+  prepare: async (session) => ({ userObj: await loadSessionUserRecord(session.userId), session }),
+  operation: async (query, { userObj, session }) => {
     try {
       const { project, uniqueIndex } = query;
       const ticketKey = (query.ticketNumber ?? query.ticket_number) as string | undefined;
@@ -22,6 +23,7 @@ const route = taskWriteRoute({
         const resolved = await findTaskByTicketNumber(ticketKey, userObj.id);
         if (!resolved) return NextResponse.json(null, { status: 404, headers: privateHeaders });
         const response = await tasksGetTask(`project-${resolved.projectId}`, resolved.uniqueIndex, userObj);
+        if (response.status === 200) void recordHumanBoardActivity(resolved.projectId, session);
         return NextResponse.json(response.json, { status: response.status, headers: privateHeaders });
       }
       if (!uniqueIndex || !project) {
@@ -32,6 +34,7 @@ const route = taskWriteRoute({
         uniqueIndex as string,
         userObj
       );
+      if (response.status === 200) void recordHumanBoardActivity((response.json as { projectId?: unknown } | null)?.projectId, session);
 
       return NextResponse.json(response.json, { status: response.status, headers: privateHeaders });
     } catch (error) {

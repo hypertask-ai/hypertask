@@ -9,6 +9,7 @@ import type { IUser } from "@/models/model";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
+import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import { extractTaskReferencesFromCommentText } from "@/utils/controllers/comments/extractTaskReferences";
 import { addRelatedTasks } from "@/utils/controllers/tasks/addRelatedTasks";
 import { taskWriteRoute } from "./route";
@@ -86,6 +87,9 @@ export const PUT = taskWriteRoute({
         committedResponse = NextResponse.json(response.json, { status: response.status });
         void broadcastBoardChange((response.json as any)?.projectId ?? newTask?.projectId, {
           originUserId: currentUser?.id,
+        });
+        void recordHumanBoardActivity((response.json as any)?.projectId ?? taskToUpdate?.projectId, {
+          agentId: actingAgentId, source: session.source,
         });
         if (newTask?.description !== undefined || newTask?.title !== undefined || newTask?.status !== undefined) {
           try {
