@@ -16,6 +16,7 @@ function loadCard(enabled, outline) {
   return loader({
     "@/hooks/useFlag": { useFlag: key => key === flagKey ? enabled : key === outlineKey && outline },
     "@/lib/flags/keys": { HTPR_7614_SELECTED_CARD_BORDER_FLAG: outlineKey },
+    "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/lib/state": { useRecoilState: () => [null, empty] },
     "@/store": {},

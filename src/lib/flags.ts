@@ -39,6 +39,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-8971-card-settings",
   "htpr-8951-board-github-repos",
   "htpr-7758-progressive-chat-create",
   "htpr-8262-agent-lane-collapse",
@@ -115,6 +116,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7289-resume-signup-provisioning",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-8971-card-settings": true,
   "htpr-8951-board-github-repos": true,
   "htpr-7758-progressive-chat-create": true,
   "htpr-8262-agent-lane-collapse": true,

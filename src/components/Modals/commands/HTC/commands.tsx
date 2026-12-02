@@ -17,7 +17,6 @@ import {
   type AddFieldEventDetail,
   type AddFieldPalettePayload,
 } from "@/lib/taskDetail/rightColumnFields";
-import { HTPR_8971_CARD_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-8971-card-settings";
 import {
   useCallback,
   useContext,
@@ -184,7 +183,6 @@ const Commands = (props: Props) => {
   const pathname = usePathname();
   const router = useRouter();
   const refreshSearchOnCommandsChange = useFlag(HTPR_8025_REACTIVE_COMMAND_SEARCH_FLAG);
-  const cardSettings = useFlag(HTPR_8971_CARD_SETTINGS_FLAG);
   const amoledModeOutline = useFlag(HTPR_8015_AMOLED_MODE_OUTLINE_FLAG);
   const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
@@ -479,7 +477,7 @@ const Commands = (props: Props) => {
 
   const paletteCommands = useCardSettingsCommands(
     allCommands_,
-    cardSettings ? contextOptions?.context ?? "Others" : null,
+    contextOptions?.context ?? "Others",
   );
   const emptyQueryCommands = useMemo(() => {
     if (scope !== "board") return paletteCommands;
