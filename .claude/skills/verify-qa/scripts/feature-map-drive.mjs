@@ -145,7 +145,7 @@ async function api(account, method, route, data) {
 }
 
 function playwright() {
-  return createRequire(path.join(root, "package.json"))("playwright");
+  return createRequire(import.meta.url)("../../verify-hypertask/bin/lib/playwright-runtime.cjs").loadPlaywright();
 }
 
 async function withBrowser(account, run, options = {}) {
