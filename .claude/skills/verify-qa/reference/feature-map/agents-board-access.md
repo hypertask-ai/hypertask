@@ -15,7 +15,7 @@ Written from the HTPR-7574 live QA runs (PRs 1835 and 1847).
 - `connect-overlay` With `htpr-7550-connect-overlay` on, and the first-task pointer also on, the owner's seeded starter board shows a Connect your agent overlay before the first-task pointer, while that board still has no real task and the agent is not connected. Skip posts to dismiss it. The overlay does not mint an MCP token until the person picks a client and reaches the connect step. Off leaves the earlier connect card and the earlier automatic token.
 - `add-existing-agent` With `htpr-7577-add-existing-agent` on, Board settings, Agents, at `/settings/board-agents` shows Add existing agent. The picker searches agents that person owns. Groups are ON THIS TEAM, NOT ON ANY BOARD, and UNAVAILABLE. Add confirms, then toasts that the agent was added to the board. Off hides the button. The add rule itself does not change.
 - `agent-access-request` With `htpr-7582-agent-access-request` on, an agent can ask its human owner for board access. The owner sees it in Inbox, Decisions split (`/inbox?split=Decisions`): the agent name, "asks to join" the board "as a member", the reason, Decline, and Approve. Approve adds a plain member, the same as ticking Board access, and does not change the role. A board in another team cannot be approved. The agent posts project_id and a reason of 1 to 1000 characters to POST /api/mcp/agents/board-access-requests. A link on the card opens `/agents/<id>` with `boardAccess` set to that board, which expands Board access and highlights the row. Off blocks new requests and decisions. Grants already made stay.
-- `cross-team-agents` With `htpr-8084-cross-team-agents` on, one owned agent can be granted boards in more than one team that its owner belongs to. The add-existing picker then labels the eligible group AVAILABLE AGENTS and includes those other teams. Cross-team conversation stays private to the owner and that agent. Off keeps the label ON THIS TEAM and marks another team's agent unavailable with "Agent belongs to another team". An agent that already crossed teams keeps its original team. Turning the flag off denies the later-team grants.
+- `cross-team-agents` One owned agent can be granted boards in more than one team that its owner belongs to. The add-existing picker labels the eligible group AVAILABLE AGENTS and includes those other teams. Cross-team conversation stays private to the owner and that agent. An agent that already crossed teams keeps its original team.
 
 ## How to get to it (user POV)
 
@@ -59,7 +59,7 @@ Agent lists are not always read-only for QA. `GET /api/agents/owned` can create 
 16. For `htpr-7550-connect-overlay`, open the owner's seeded starter board before any real task and before any agent connection, with the first-task pointer on. Require the dialog Connect your agent and no MCP token until a client is chosen. Press Skip and require the dialog gone. With the flag off, require that dialog absent.
 17. For `htpr-7577-add-existing-agent`, open `/settings/board-agents` on sandbox 7049. Require Add existing agent. Search the throwaway name, choose it, press Add, and require the toast that it was added. Reload and require the agent in the board list. With the flag off, require the button absent. Do not remove a pre-existing agent.
 18. For `htpr-7582-agent-access-request`, from the throwaway agent, post a same-team request for sandbox 7049 to POST /api/mcp/agents/board-access-requests with a short reason. Open `/inbox?split=Decisions` as owner 985. Require the ask, Decline, and Approve. Approve and require the text that the agent was added as a member and that no role changed. A request for a board in another team must say it cannot be approved. With the flag off, require no new decision row. Do not approve a request for a board outside the QA sandbox.
-19. For `htpr-8084-cross-team-agents`, follow the cross-team identities steps below. Also open Add existing agent on the second board and require the group title AVAILABLE AGENTS. With the flag off, require ON THIS TEAM and the unavailable reason "Agent belongs to another team".
+19. For cross-team agents, follow the cross-team identities steps below. Also open Add existing agent on the second board and require the group title AVAILABLE AGENTS.
 
 ### Hands-free drive on production
 
@@ -87,7 +87,6 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Skip on the connect overlay is treated as a failed connect. Skip dismisses the dialog.
 - Add existing agent is confused with creating an agent. It only attaches an agent the person already owns.
 - Approve on an access request is expected to change the agent role. It adds a plain member only.
-- AVAILABLE AGENTS is expected while `htpr-8084-cross-team-agents` is off. Off keeps ON THIS TEAM.
 
 ### What proof to collect
 
@@ -101,7 +100,7 @@ Delete only this run's recorded names/ids through owner detail **Archive or dele
 
 ### Cross-team identities
 
-For `htpr-8084-cross-team-agents`, use one throwaway QA-owned agent and two QA-owned sandbox boards in different teams. Record the agent ID once, add it to the first board, then add the same ID to the second through Board access. Reload both boards and verify the same identity in the mention results and assignment list. Pair this with a normal-account flag-off check, a foreign-team refusal, and a team-bound credential refusal. Never change a real lead's credentials or remove an existing identity.
+For cross-team agents, use one throwaway QA-owned agent and two QA-owned sandbox boards in different teams. Record the agent ID once, add it to the first board, then add the same ID to the second through Board access. Reload both boards and verify the same identity in the mention results and assignment list. Pair this with a foreign-team refusal, and a team-bound credential refusal. Never change a real lead's credentials or remove an existing identity.
 
 An agent that enters cross-team use keeps its original team durably. Turning the rollout Off denies its later-team grants without promoting another board when the original board is removed. Cross-team conversations remain private to owner and agent permanently, including older history and notifications; rollback must never restore teammate chat access. Read, send, drafts, history, polling and broadcasts all need the paired owner-allowed / teammate-refused proof.
 

@@ -1,10 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { HTPR_8084_CROSS_TEAM_AGENTS_FLAG } from "@/lib/flags/definitions/htpr-8084-cross-team-agents";
 
-export async function crossTeamAgentsEnabled(userId: number): Promise<boolean> {
-  const { isFeatureEnabled } = await import("@/lib/flags");
-  return isFeatureEnabled(HTPR_8084_CROSS_TEAM_AGENTS_FLAG, userId);
+export async function crossTeamAgentsEnabled(_userId: number): Promise<boolean> {
+  return true;
 }
 
 export function ownerTeamWhere(userId: number): Prisma.TeamWhereInput {
@@ -25,9 +23,7 @@ export async function crossTeamProjectFence(
   });
   if (!agent) return { id: { in: [] } };
   if (!agent.crossTeamHomeTeamId) return null;
-  const enabled = await crossTeamAgentsEnabled(userId);
   return {
-    ...(enabled || !agent.crossTeamAccessGranted ? {} : { teamId: agent.crossTeamHomeTeamId }),
     ...(agent.crossTeamAccessGranted
       ? { team: ownerTeamWhere(userId) }
       : { OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null } } }] }),
