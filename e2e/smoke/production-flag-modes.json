@@ -439,7 +439,6 @@
     "htpr-9017-smart-page-search": "EVERYONE",
     "htpr-9021-no-empty-chats": "EVERYONE",
     "htpr-9027-amoled-toggle": "OWNER_AND_QA",
-    "htpr-9028-inline-creation-screenshots": "EVERYONE",
     "htpr-9031-chip-starters": "OWNER_AND_QA",
     "htpr-9045-jev-inbox-triage": "OWNER_AND_QA",
     "htpr-9046-jev-duplicate-hint": "EVERYONE",

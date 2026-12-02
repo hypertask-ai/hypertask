@@ -1,7 +1,7 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
-import { HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG, HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
 import { tool } from "ai";
@@ -102,7 +102,6 @@ export function createCreateTaskTool(context: ToolContext) {
         }
 
         const openCreatedTaskInApp = !bulkTasks?.length;
-        const guaranteeScreenshots = await isFeatureEnabled(HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG, user.id);
         const createOneTask = async (taskInput: TaskInput) => {
           const creationStartedAt = Date.now();
           const parsed = itemSchema.safeParse(
@@ -262,7 +261,7 @@ export function createCreateTaskTool(context: ToolContext) {
               estimateIndex = draft.estimate ?? 0;
               abortSignal?.throwIfAborted();
             }
-            if (guaranteeScreenshots && requestedTasks.length === 1 && input.inline_images !== false) {
+            if (requestedTasks.length === 1 && input.inline_images !== false) {
               const note = [body?.message, "brief" in input ? input.brief : ""].filter(Boolean).join("\n");
               const requested = creationScreenshotCandidates([...(body?.images64 ?? []), ...(body?.attachments ?? [])], note)
                 .filter((shot) => !context.creationScreenshotsUsed.has(shot.url));
