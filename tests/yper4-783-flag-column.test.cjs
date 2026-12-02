@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 const { NextRequest } = require("next/server");
 const noop = async () => undefined;
-const own = { key: "htpr-6906-autocap-undo", mode: "OWNER_AND_QA" };
+const own = { key: "htpr-6906-fixture-flag", mode: "OWNER_AND_QA" };
 const dependency = { key: "htpr-5908-retype-lowercase", mode: "OWNER_AND_QA" };
 
 function fixture({ flags = [own, dependency], projectId = 15, section = "Flag: Everyone", flagError = false } = {}) {
