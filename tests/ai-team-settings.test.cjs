@@ -38,11 +38,11 @@ function world() {
       findMany: async ({ where }) => state.teams[where.teamId].members.map((userId) => teamRow(where.teamId, userId)),
     },
     aiSettingOperation: {
-      create: async ({ data }) => { state.receipts.push({ ...data, tx: state.inTx }); return data; },
+      create: async ({ data }) => { state.receipts.push(data); return data; },
       findFirst: async ({ where }) => state.receipts.find((r) => r.id === where.id) ?? null,
       deleteMany: async () => ({ count: 1 }),
     },
-    logs: { create: async ({ data }) => { state.audits.push({ ...data, entry: JSON.parse(data.log), tx: state.inTx }); return data; } },
+    logs: { create: async ({ data }) => { state.audits.push({ ...data, entry: JSON.parse(data.log) }); return data; } },
     chatSession: { findFirst: async () => ({ id: "s1" }) },
     $transaction: async (work) => typeof work === "function" ? work(prisma) : Promise.all(work),
   };
@@ -73,7 +73,7 @@ function world() {
       },
     },
     "@/utils/controllers/teams/leave": {
-      leaveTeam: async (teamId, target, _actor, onRemoved) => { state.teams[teamId].members = state.teams[teamId].members.filter((id) => id !== target); state.inTx = true; await onRemoved(prisma); state.inTx = false; return { status: 200, json: {} }; },
+      leaveTeam: async (teamId, target, _actor, onRemoved) => { state.teams[teamId].members = state.teams[teamId].members.filter((id) => id !== target); await onRemoved({ aiSettingOperation: { create: async ({ data }) => state.receipts.push({ ...data, tx: true }) }, logs: { create: async ({ data }) => state.audits.push({ ...data, entry: JSON.parse(data.log), tx: true }) } }); return { status: 200, json: {} }; },
     },
   };
   return { state, proposals: loadModule("src/lib/ai/settings/proposals.ts", stubs), actions: loadModule("src/lib/ai/settings/actions.ts", stubs) };
