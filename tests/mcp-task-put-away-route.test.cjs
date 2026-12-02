@@ -3,18 +3,11 @@ const test = require("node:test");
 const { NextRequest, NextResponse } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-8215-agent-archive-delete";
-
 function fixture(options = {}) {
   const ctx = { user: { id: 7 }, agentId: "agent-owner", agentRole: "write", teamScope: null, agentTokenGeneration: 3, ...options.ctx };
-  const flags = [], lookups = [], internal = [], leases = [], crashes = [];
+  const lookups = [], internal = [], leases = [], crashes = [];
   const stored = { id: 42, ticketNumber: "HTPR-42", projectId: 15, status: "Normal", archivedAt: null, permanentlyDeleteAt: null };
   const mocks = {
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      flags.push({ key, userId });
-      assert.equal(userId, 7);
-      return options.flagEnabled !== false;
-    } },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => options.readOnly
       ? NextResponse.json({ success: false, code: "insufficient_scope" }, { status: 403 })
       : null },
@@ -60,25 +53,15 @@ function fixture(options = {}) {
     const response = await handler(request(body, raw));
     return { status: response.status, body: await response.json() };
   };
-  return { ctx, flags, lookups, internal, leases, crashes, archive: (body, raw) => call(archive, body, raw), delete: (body, raw) => call(del, body, raw) };
+  return { ctx, lookups, internal, leases, crashes, archive: (body, raw) => call(archive, body, raw), delete: (body, raw) => call(del, body, raw) };
 }
 
 for (const kind of ["archive", "delete"]) {
-  test(`${kind}: flag off answers 404 before any lookup or write`, async () => {
-    const f = fixture({ flagEnabled: false });
-    const res = await f[kind]({ task_id: 42 });
-    assert.deepEqual(res, { status: 404, body: { success: false, error: `Task ${kind} is not enabled` } });
-    assert.deepEqual(f.flags, [{ key: FLAG, userId: 7 }]);
-    assert.deepEqual(f.lookups, []);
-    assert.deepEqual(f.internal, []);
-  });
-
-  test(`${kind}: read-only agent is refused before the flag, lookup or write`, async () => {
+  test(`${kind}: read-only agent is refused before any lookup or write`, async () => {
     const f = fixture({ readOnly: true });
     const res = await f[kind]({ task_id: 42 });
     assert.equal(res.status, 403);
     assert.equal(res.body.code, "insufficient_scope");
-    assert.deepEqual(f.flags, []);
     assert.deepEqual(f.lookups, []);
     assert.deepEqual(f.internal, []);
   });
