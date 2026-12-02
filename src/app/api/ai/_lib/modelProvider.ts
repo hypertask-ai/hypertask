@@ -792,7 +792,7 @@ const modelUsageContexts = new WeakMap<object, ModelUsageContext>();
 function reasoningApi(): typeof import("@/app/api/ai/_lib/reasoningEffort") | null {
   try {
     const loaded = require("@/app/api/ai/_lib/reasoningEffort") as Partial<typeof import("@/app/api/ai/_lib/reasoningEffort")> | null;
-    if (!loaded || typeof loaded.aiThinkingOptInEnabled !== "function" || typeof loaded.applyReasoningToParams !== "function") return null;
+    if (!loaded || typeof loaded.applyReasoningToParams !== "function") return null;
     return loaded as typeof import("@/app/api/ai/_lib/reasoningEffort");
   } catch {
     return null;
@@ -1010,9 +1010,8 @@ export function createUsageTracingMiddleware(
     specificationVersion: "v4",
     transformParams: async ({ params }) => {
       const reasoning = reasoningApi();
-      const optIn = reasoning
-        ? context.userReasoning === true || await reasoning.aiThinkingOptInEnabled(context.userId)
-        : false;
+      const optIn = reasoning !== null &&
+        (context.userReasoning === true || (Number.isInteger(context.userId) && Number(context.userId) > 0));
       if (!isHaiku55Model(modelId)) {
         return optIn && reasoning ? reasoning.applyReasoningToParams(params, context, modelId) : params;
       }

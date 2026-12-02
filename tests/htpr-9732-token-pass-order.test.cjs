@@ -123,9 +123,10 @@ for (const gateway of [false, true]) for (const mode of ["generate", "stream"]) 
     const h = harness(t, options), model = await h.model(gateway);
     assert.equal(await invoke(model, mode), `ok:${expected.at(-1)}`);
     assert.deepEqual(h.calls.map((call) => call.route), expected);
+    const expectedProviderOptions = { ...params.providerOptions, anthropic: { ...params.providerOptions.anthropic, effort: "low" } };
     for (const call of h.calls) {
       assert.equal(call.apiKey, call.route === "direct" ? DIRECT_KEY : MANAGED_KEY);
-      assert.deepEqual(call.input.providerOptions, call.route === "token-pass" ? { gateway: { tags: ["chat"], only: ["token-pass"] } } : params.providerOptions);
+      assert.deepEqual(call.input.providerOptions, call.route === "token-pass" ? { gateway: { tags: ["chat"], only: ["token-pass"] } } : expectedProviderOptions);
     }
     assert.deepEqual(h.calls.filter((call) => call.route === "token-pass").map((call) => call.modelId), TOKEN_MODELS.slice(0, expected.filter((route) => route === "token-pass").length));
     await h.flush();
@@ -155,7 +156,8 @@ for (const auto of [true, false]) for (const mode of ["generate", "stream"]) for
     assert.equal(await invoke(await h.model(false), mode), credential ? "ok:paid" : "ok:direct"); await h.flush();
     assert.equal(h.calls.length, 1);
     assert.equal(h.calls[0].apiKey, credential ?? (agent ? AGENT_KEY : CUSTOMER_KEY));
-    assert.deepEqual(h.calls[0].input.providerOptions, params.providerOptions);
+    const expectedProviderOptions = { ...params.providerOptions, anthropic: { ...params.providerOptions.anthropic, effort: "low" } };
+    assert.deepEqual(h.calls[0].input.providerOptions, expectedProviderOptions);
     assert.equal(h.flagReads.includes("htpr-9732-token-pass-order"), false);
     assert.equal(h.reports.length, 0);
   });
