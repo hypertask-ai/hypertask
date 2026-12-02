@@ -10,7 +10,7 @@
 - `idle-comment-mic` With `htpr-6555-idle-comment-mic` on, the closed phone comment bar shows a microphone beside "Add a comment…". One tap starts dictation before the editor opens. The spoken text then opens the editor and is inserted. A tap on the placeholder while that recording runs does not open the editor. Desktop keeps "Tip: Hit CTRL+M to comment" and shows no idle microphone.
 - `blocker-comment` With `htpr-7724-blocker-comment` on, the comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker. The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task. Off hides the command and answers that blocker comments are not enabled.
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
-- `agent-lane-collapse` With `htpr-8262-agent-lane-collapse` on, Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row. Off leaves lane rows expanded. Shift+O still stacks comments, and one comment stays open.
+- `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
 - `comment-mic-pattern` With `htpr-8926-comment-mic-pattern` on, the desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time. Off restores the previous microphone, Send row, and recording controls.
 - `one-send-inbox` With `htpr-8962-one-send-clears-inbox` on, the desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left. Off restores the extra Send actions, including Ctrl+Shift+Enter for an inbox task.
@@ -82,7 +82,7 @@ With `htpr-7858-comment-summary-reuse` on, run the summary job twice on an
 unchanged comment of at least 120 words. The second run returns the stored
 TL;DR. Edit the comment and confirm the next run does not return the old one.
 
-With `htpr-8262-agent-lane-collapse` on, press Shift+O with no field focused.
+Press Shift+O with no field focused.
 Collapsed lane rows are one line. Shift+O again opens them as comment cards.
 Enter or Space on one row toggles that row only.
 
@@ -131,7 +131,7 @@ persisted with the same formatting.
 sandbox task. A comment you posted outside that script still needs deleting
 on the account's own board.
 
-`htpr-8262-agent-lane-collapse` and `htpr-8964-remove-person-hover` are on
+`htpr-8964-remove-person-hover` is on
 for Owner + QA unless the flag record says otherwise. Confirm the account
 before expecting the new behavior. Do not switch a production flag. A
 learn-tutorial task can keep its inbox row when Send would otherwise archive

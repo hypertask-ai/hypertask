@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Activity as ActivityIcon,
-  CircleAlert,
-  CircleHelp,
-  ExternalLink,
-  Lightbulb,
-} from "lucide-react";
+import { ExternalLink, Lightbulb } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,19 +8,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import RelativeTime from "@/components/Common/RelativeTime";
 import CommentBodyDesktop from "./CommentContainer/CommentBodyDesktop";
 import styles from "@/styles/tiptap.module.scss";
-import { useFlag } from "@/hooks/useFlag";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { safeAgentRunActivityLink } from "@/lib/agentRuns/taskActivityFeed";
 import { refreshTaskComments } from "@/lib/realtime/taskCommentsRefresh";
 import { cn } from "@/utils/undoActions/helperFuncs";
-
-const ACTIVITY_ICONS = {
-  thought: Lightbulb,
-  action: ActivityIcon,
-  error: CircleAlert,
-  elicitation: CircleHelp,
-} as const;
 
 const AgentRunActivityRow = ({
   activity,
@@ -38,7 +24,6 @@ const AgentRunActivityRow = ({
   const queryClient = useQueryClient();
   const [pendingValue, setPendingValue] = useState<string | null>(null);
   const selectionLocked = activity.selectedOption !== null || pendingValue !== null;
-  const collapseLane = useFlag("htpr-8262-agent-lane-collapse");
   const { agentLaneFold } = useTaskContext();
   const laneCollapsed = agentLaneFold.taskId === taskId && agentLaneFold.collapsed;
   const rowRef = useRef<HTMLDivElement>(null);
@@ -83,8 +68,7 @@ const AgentRunActivityRow = ({
     }
   };
 
-  const collapsible = collapseLane;
-  const collapsed = collapsible && (override?.version === agentLaneFold.version && override.taskId === taskId ? override.collapsed : laneCollapsed);
+  const collapsed = override?.version === agentLaneFold.version && override.taskId === taskId ? override.collapsed : laneCollapsed;
   useLayoutEffect(() => {
     if (collapsed && focusWasInside.current) rowRef.current?.focus();
     if (!collapsed && activity.type === "elicitation" && rowRef.current === document.activeElement) headerRef.current?.focus();
@@ -96,30 +80,16 @@ const AgentRunActivityRow = ({
   const laneAuthor = activity.agentName ? (
     <span className="shrink-0">{activity.agentName}</span>
   ) : null;
-  const Icon = collapseLane ? Lightbulb : ACTIVITY_ICONS[type];
-  const icon = (
-    <Icon
-      className={cn(
-        collapseLane ? "h-3.5 w-3.5 shrink-0" : "mt-0.5 h-3 w-3 shrink-0",
-        !collapseLane && type === "error" && "text-destructive",
-      )}
-      strokeWidth={1.75}
-      aria-hidden
-    />
-  );
+  const icon = <Lightbulb className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden />;
   const link = safeAgentRunActivityLink(activity.link);
   const linkIcon = (
     <ExternalLink
-      className={cn(
-        "mt-0.5 h-3 w-3 shrink-0",
-        collapseLane && "opacity-0 group-hover/link:opacity-100 focus-visible:opacity-100",
-      )}
+      className="mt-0.5 h-3 w-3 shrink-0 opacity-0 group-hover/link:opacity-100 focus-visible:opacity-100"
       strokeWidth={1.75}
       aria-hidden
     />
   );
   const toggleRow = () => {
-    if (!collapsible) return;
     setOverride({ version: agentLaneFold.version, taskId, collapsed: !collapsed });
   };
   const rowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -139,40 +109,16 @@ const AgentRunActivityRow = ({
     </time>
   );
 
-  if (collapsed) {
-    return (
-      <div
-        ref={rowRef}
-        role="button"
-        tabIndex={0}
-        aria-expanded={false}
-        aria-label={`Agent ${activity.type}, collapsed`}
-        onClick={toggleRow}
-        onKeyDown={rowKeyDown}
-        className="my-[4px] flex h-[29px] min-w-0 cursor-pointer items-center gap-2 rounded-[4px] border-l-4 border-transparent px-4 text-content text-text-light-gray outline-none hover:bg-active-elementBg focus-visible:bg-hover-active focus-visible:text-white-black"
-      >
-        {icon}
-        {laneAuthor}
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-          {activity.text}
-        </span>
-        {time}
-      </div>
-    );
-  }
+  if (!collapsed) {
+    const openRowProps = {
+      role: "button" as const,
+      tabIndex: 0,
+      "aria-label": `Agent ${activity.type}`,
+      "aria-expanded": true,
+      onClick: toggleRow,
+      onKeyDown: rowKeyDown,
+    };
 
-  const openRowProps = collapsible
-    ? {
-        role: "button" as const,
-        tabIndex: 0,
-        "aria-label": `Agent ${activity.type}`,
-        "aria-expanded": true,
-        onClick: toggleRow,
-        onKeyDown: rowKeyDown,
-      }
-    : { role: "group" as const, "aria-label": `Agent ${activity.type}` };
-
-  if (collapseLane) {
     return (
       <div
         ref={rowRef}
@@ -259,75 +205,21 @@ const AgentRunActivityRow = ({
 
   return (
     <div
-      className={cn(
-        collapseLane ? "my-[8px]" : "px-3 py-1",
-        collapsible &&
-          "cursor-pointer outline-none focus-visible:bg-hover-active focus-visible:text-white-black",
-      )}
-      {...openRowProps}
+      ref={rowRef}
+      role="button"
+      tabIndex={0}
+      aria-expanded={false}
+      aria-label={`Agent ${activity.type}, collapsed`}
+      onClick={toggleRow}
+      onKeyDown={rowKeyDown}
+      className="my-[4px] flex h-[29px] min-w-0 cursor-pointer items-center gap-2 rounded-[4px] border-l-4 border-transparent px-4 text-content text-text-light-gray outline-none hover:bg-active-elementBg focus-visible:bg-hover-active focus-visible:text-white-black"
     >
-      <div
-        className={cn(
-          "rounded-[5px] bg-cardBackground text-meta text-text-light-gray",
-          collapseLane ? "px-4 py-5" : "px-3 py-2",
-        )}
-      >
-        <div className="flex min-w-0 items-start gap-1.5">
-          {icon}
-          {laneAuthor}
-          {link ? (
-            <a
-              href={link}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(event) => event.stopPropagation()}
-              className="inline-flex min-w-0 items-start gap-1 text-white-black hover:text-hypertasks-purple"
-            >
-              <span className="break-words">{activity.text}</span>
-              {linkIcon}
-            </a>
-          ) : (
-            <span className="min-w-0 break-words">{activity.text}</span>
-          )}
-          {time}
-        </div>
-
-        {activity.type === "elicitation" && activity.options ? (
-          <div
-            className="mt-2 flex flex-wrap gap-2"
-            role="group"
-            aria-label="Choose a response"
-          >
-            {activity.options.map((option) => {
-              const selected = activity.selectedOption?.value === option.value;
-              const blocked = selectionLocked;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={selected}
-                  aria-disabled={blocked}
-                  aria-busy={pendingValue === option.value || undefined}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void selectOption(option.value);
-                  }}
-                  className={cn(
-                    "min-h-11 min-w-11 rounded-[4px] px-3 py-2 text-dense font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white-black",
-                    selected
-                      ? "bg-hypertasks-purple text-white"
-                      : "bg-hoverCardBackground text-white-black hover:bg-hover-active",
-                    blocked && !selected && "opacity-50",
-                    pendingValue === option.value && "cursor-wait",
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
+      {icon}
+      {laneAuthor}
+      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+        {activity.text}
+      </span>
+      {time}
     </div>
   );
 };
