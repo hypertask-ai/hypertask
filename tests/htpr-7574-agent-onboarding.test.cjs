@@ -268,9 +268,6 @@ function candidates(rows, access = true) {
       isFeatureEnabled: async () => false,
       isOwnerOrQaUserId: async () => false,
     },
-    "@/lib/flags/keys": {
-      HTPR_7509_AGENT_ROLE_SCREEN_FLAG: "unused",
-    },
     "@/utils/controllers/agents/ensureDefaultTeamAgent": {},
   });
   return {

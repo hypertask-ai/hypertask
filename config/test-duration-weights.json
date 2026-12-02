@@ -790,7 +790,6 @@
   "tests/htpr-7508-search-values-scope.test.cjs": 896,
   "tests/htpr-7508-task-routes-scope.test.cjs": 1055,
   "tests/htpr-7509-agent-role-access.test.cjs": 346,
-  "tests/htpr-7509-agent-role-cache.test.cjs": 555,
   "tests/htpr-7509-agent-role-screen.test.cjs": 999,
   "tests/htpr-7509-write-agent-create-board.test.ts": 1390,
   "tests/htpr-7510-favorites-menu-contrast.test.cjs": 632,
