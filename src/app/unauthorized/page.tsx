@@ -1,7 +1,6 @@
 "use client"
 import { currentUserAtom, showAccountSwitcherAtom, showBoardManagerAtom } from '@/store';
 import { useFlag } from '@/hooks/useFlag';
-import { HTPR_7799_PROJECT_ENTRY_FLAG } from '@/lib/flags/keys';
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from '@/lib/flags/definitions/htpr-9819-board-link-auto-switch';
 import { submitBoardAccountSwitch } from '@/lib/auth/boardAccountSwitch';
 import { getFirstProject } from '@/utils/api/Homepage';
@@ -18,7 +17,6 @@ const Unauthorized = () => {
     const [, setShowBoardManager] = useRecoilState(showBoardManagerAtom);
     const currentUser = useRecoilValue(currentUserAtom);
     const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
-    const projectEntryEnabled = useFlag(HTPR_7799_PROJECT_ENTRY_FLAG);
     const boardSwitchEnabled = useFlag(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG);
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -72,7 +70,7 @@ const Unauthorized = () => {
                     <p className="mt-2 max-w-[420px] text-[14px] text-text-light-gray">
                         If you should have access, ask a board member to invite you.
                     </p>
-                    {projectEntryEnabled && currentUser?.email && (
+                    {currentUser?.email && (
                         <>
                             <p className="mt-4 max-w-full break-all text-content text-text-light-gray">
                                 Signed in as {currentUser.email}

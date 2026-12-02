@@ -28,7 +28,6 @@ function harness() {
     "@/utils/controllers/notifications/visibleInboxScope": {}, "@/utils/controllers/taskDetail/load": {},
     "@/lib/auth/serverUser": { getServerCookieUser: async () => state.userId ? { id: state.userId } : null },
     "@/lib/flags": { isFeatureEnabled: async key => key === "htpr-9819-board-link-auto-switch" && state.enabled },
-    "@/lib/flags/keys": { HTPR_7799_PROJECT_ENTRY_FLAG: "htpr-7799-project-entry" },
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => SITE },
     "@/lib/auth/qaLoginRateLimit": { getQaLoginClientIp: () => "203.0.113.4" },
     "@/lib/redis": { getRedis: async () => ({ eval: async () => [++state.claims, state.claims] }) },

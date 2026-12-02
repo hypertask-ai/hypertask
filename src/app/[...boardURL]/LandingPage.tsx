@@ -3,13 +3,9 @@ import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htp
 import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG } from "@/lib/flags/definitions/htpr-8243-board-switch-address";
 import Unauthorized from "../unauthorized/page";
-import { HTPR_7799_PROJECT_ENTRY_FLAG, HTPR_7885_INVITE_LINK_DIALOG_FLAG } from "@/lib/flags/keys";
-import { HTPR_7775_SAVED_URL_VIEW_FLAG } from "@/lib/flags/keys";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG } from "@/lib/flags/keys";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
+import { HTPR_7885_INVITE_LINK_DIALOG_FLAG , HTPR_7775_SAVED_URL_VIEW_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG , HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
-import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase } from "@/lib/analytics/boardReadinessPhases";
+import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase , createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
 
 import { useLandingSection } from "./LandingPageSection";
@@ -70,7 +66,6 @@ import { getBoardSyncPilotEnabled, persistBoardSyncPilotPreference } from "@/lib
 import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
 
-import { createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
 import { shouldReleaseSecondaryStartupForTerminalBoard, shouldReleaseSecondaryStartupOnBoardRequest } from "@/lib/boardStartup/secondaryRequests";
@@ -1000,7 +995,6 @@ const  LandingPage= ({
   user: IUser,
   authenticated: boolean,
 }) =>{
-  const projectEntryEnabled = useFlag(HTPR_7799_PROJECT_ENTRY_FLAG);
   const {
   queryClient, router, releaseSecondaryStartup, secondaryStartupEnabled, isMblForChat,
   searchParams, slugs, pilotParameter, currentView, requestedSurface,
@@ -1194,14 +1188,14 @@ const boardRender =
       : null)
 
 return (
-    <BoardDocumentBoundary fallback={projectEntryEnabled ? (
+    <BoardDocumentBoundary fallback={
       <div className="flex min-h-[50vh] items-center justify-center text-content text-secondary" role="status">
         Loading board…
       </div>
-    ) : <></>}>
+    }>
       <FirstScreenMobileChrome currentUser={user} />
 
-      {projectEntryEnabled && (projectLookupFailed || currentBoardAccessStatus === "denied" || (!data && !boardRender && (projectsError || (!dataFetching && fetchedData)))) ? (
+      {(projectLookupFailed || currentBoardAccessStatus === "denied" || (!data && !boardRender && (projectsError || (!dataFetching && fetchedData)))) ? (
         <Unauthorized />
       ) : data &&
       Array.isArray(data.updatedProjects) &&
@@ -1240,11 +1234,11 @@ return (
             Loading board…
           </div>
         )
-      ) : projectEntryEnabled ? (
+      ) : (
         <div className="flex min-h-[50vh] items-center justify-center text-content text-secondary" role="status">
           Loading board…
         </div>
-      ) : null}
+      )}
     </BoardDocumentBoundary>
 )
 

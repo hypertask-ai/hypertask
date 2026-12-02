@@ -9,7 +9,6 @@ import { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import getFirst from "@/utils/controllers/projects/getFirst";
 import NoBoardsEmptyState from "./NoBoardsEmptyState";
 import Unauthorized from "../unauthorized/page";
 import { buildEarlyBoardBootstrapScript } from "@/lib/boardBootstrap/earlyBoardBootstrap";
@@ -20,8 +19,6 @@ import {
   resolveBoardRouteTitleRequest,
 } from "@/lib/boardRouteTitle";
 import { getProjectForValidation } from "@/lib/boardRouteMetadata";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7799_PROJECT_ENTRY_FLAG } from "@/lib/flags/keys";
 import {
   buildCanonicalBoardUrl,
   resolveBoardRoutePath,
@@ -93,10 +90,9 @@ export default async function Page(
   }
 
   let previousBoardString = cookieStore.get("previousBoard");
-  let slugs = searchParams?.id;
+  const slugs = searchParams?.id;
 
-  const projectEntryEnabled = await isFeatureEnabled(HTPR_7799_PROJECT_ENTRY_FLAG, userObj.id);
-  if (missingProjectId && projectEntryEnabled) {
+  if (missingProjectId) {
     const rememberedId = previousBoardString?.value.split("|&|")[0].match(/^project-([1-9]\d*)$/)?.[1];
     const where = { status: "Normal" as const, ...getProjectWhere(userObj.id) };
     let board;
@@ -106,39 +102,11 @@ export default async function Page(
         : null;
       board ??= await prisma.project.findFirst({ where, orderBy: { id: "asc" }, select: { id: true } });
     } catch {
-      return projectEntryEnabled ? <Unauthorized /> : null;
+      return <Unauthorized />;
     }
     if (!board) return <NoBoardsEmptyState user={userObj} />;
     redirect(buildCanonicalBoardUrl(String(board.id), searchParams));
   }
-
-  if (!slugs || slugs === "undefined" || slugs === "null" || slugs === "") {
-    console.log("❌ Invalid or missing project ID in URL, resolving valid slug...");
-    
-    if (previousBoardString?.value) {
-      try {
-        const [projectId, view] = previousBoardString.value.split('|&|');
-        const projectIdNumber = projectId.split("-")[1];
-        
-        if (projectIdNumber && projectIdNumber !== "undefined" && projectIdNumber !== "null") {
-          slugs = projectIdNumber;
-        }
-      } catch (error) {
-        console.log("🪵 ~ Error parsing previousBoard cookie:", error);
-      }
-    }
-    
-    if (!slugs || slugs === "undefined" || slugs === "null" || slugs === "") {
-      const response: any = await getFirst(userObj.id);
-      console.log("🚀 ~ getFirst ~ response:", response);
-      if (response?.json?.id) {
-        slugs = response.json.id.toString();
-      } else {
-        return <NoBoardsEmptyState user={userObj} />;
-      }
-    }
-  }
-
 
   const titleRequest = resolveBoardRouteTitleRequest(
     searchParams,

@@ -147,48 +147,28 @@ for (const cleared of [false, true, "blocked"]) {
   });
 }
 
-for (const enabled of [false, true]) {
+for (const listOk of [true, false]) {
   for (const otherAccount of [false, true]) {
-    test(`Sign out uses the ${enabled ? "browser-wide" : "current-account"} action with ${otherAccount ? "multiple" : "one"} account`, async () => {
+    test(`Sign out uses the browser-wide action with ${otherAccount ? "multiple" : "one"} account${listOk ? "" : " and a failed account list"}`, async () => {
       const view = mount();
       let signouts = 0;
-      const switches = [];
       const current = { id: 182, name: "Account 182" };
       const accounts = [current, ...(otherAccount ? [{ id: 6, name: "Account 6", sessionToken: "fixture" }] : [])];
       const load = loader({
         "@/components/Common/CommonModalComponents": { ModalContainerCustom: ({ children }) => React.createElement("div", null, children), ModalHeaderComp: () => null },
         reactstrap: { ModalBody: ({ children }) => React.createElement("div", null, children) },
-        "@/hooks/useFlag": { useFlag: () => enabled },
         "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: async () => { signouts++; return true; } }) },
-        "@/lib/auth/accounts": {
-          getActiveAccountId: () => current.id, getCurrentAccount: () => current,
-          listAccountsWithStatus: async () => ({ accounts, ok: true }), mergeCurrentAccount: list => list,
-          signOutCurrentAccount: async token => { switches.push(token); return true; },
-        },
+        "@/lib/auth/accounts": { listAccountsWithStatus: async () => ({ accounts, ok: listOk }) },
       });
       try {
         await React.act(async () => view.render(React.createElement(load("src/components/Modals/SignOut/SignOutModal.tsx").default, { closeHandler: () => {} })));
         const buttons = Array.from(view.container.querySelectorAll("button"));
         const signOutButtons = buttons.filter(button => button.textContent.startsWith("Sign out"));
-        assert.deepEqual(signOutButtons.map(button => button.textContent), enabled
-          ? ["Sign out of all accounts"]
-          : [...(otherAccount ? ["Sign out of all accounts"] : []), "Sign out Account 182"]);
-        const confirmation = enabled
-          ? "Sign out of every account on this browser?"
-          : otherAccount
-            ? "Sign out Account 182? You’ll switch to Account 6."
-            : "Sign out Account 182?";
-        assert.equal(view.container.querySelector("p").textContent, confirmation);
+        assert.deepEqual(signOutButtons.map(button => button.textContent), ["Sign out of all accounts"]);
+        assert.equal(view.container.querySelector("p").textContent, "Sign out of every account on this browser?");
+        assert.equal(Boolean(view.container.querySelector('[role="alert"]')), !listOk);
         await React.act(async () => signOutButtons.at(-1).click());
-        assert.equal(signouts, enabled || !otherAccount ? 1 : 0);
-        assert.deepEqual(switches, !enabled && otherAccount ? ["fixture"] : []);
-        if (!enabled && otherAccount) {
-          await React.act(async () => view.render(React.createElement(load("src/components/Modals/SignOut/SignOutModal.tsx").default, { key: "secondary", closeHandler: () => {} })));
-          const secondary = Array.from(view.container.querySelectorAll("button")).find(button => button.textContent === "Sign out of all accounts");
-          await React.act(async () => secondary.click());
-          assert.equal(signouts, 1);
-          assert.deepEqual(switches, ["fixture"]);
-        }
+        assert.equal(signouts, 1);
       } finally { view.close(); }
     });
   }
