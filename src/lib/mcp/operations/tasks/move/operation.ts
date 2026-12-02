@@ -355,6 +355,7 @@ export async function POST(request: NextRequest) {
           currentProjectId: taskRef.projectId,
           currentUser,
           agentId: ctx.agentId, teamScope: ctx.teamScope,
+          expectedStatus: taskState?.status,
         })
     );
 

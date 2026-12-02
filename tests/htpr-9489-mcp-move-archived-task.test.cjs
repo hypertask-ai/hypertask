@@ -52,7 +52,7 @@ function loadMove({ taskStatus, agentId = "agent-a" }) {
     },
     "@/utils/controllers/tasks/moveToDifferentBoard": {
       moveTaskToDifferentBoard: async (params) => {
-        calls.moved.push({ taskId: params.taskId, targetProjectId: params.targetProjectId });
+        calls.moved.push({ taskId: params.taskId, targetProjectId: params.targetProjectId, expectedStatus: params.expectedStatus });
         return { success: true, task: { id: params.taskId, projectId: params.targetProjectId } };
       },
     },
@@ -99,10 +99,10 @@ test("a person token moving an archived task gets the same archived refusal", as
   assert.deepEqual(calls.moved, []);
 });
 
-test("still allowed: an active task moves to the target board", async () => {
+test("still allowed: an active task moves, and the move refuses a status change since the check", async () => {
   const { status, body, calls } = await move({ taskStatus: "Normal" });
   assert.equal(status, 200);
   assert.equal(body.success, true);
   assert.equal(body.message, "Task moved successfully");
-  assert.deepEqual(calls.moved, [{ taskId: SOURCE_TASK.id, targetProjectId: TARGET_BOARD }]);
+  assert.deepEqual(calls.moved, [{ taskId: SOURCE_TASK.id, targetProjectId: TARGET_BOARD, expectedStatus: "Normal" }]);
 });
