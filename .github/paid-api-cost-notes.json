@@ -247,5 +247,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9509 removes the expired htpr-7734-agent-chat-context safety switch around an existing same-origin agent chat request; no new provider or paid API call is added.",
     "source": "https://app.hypertask.ai/detail/project-15/9509"
+  },
+  "src/lib/pullRequests/taskPullRequests.ts:f65d6904a3dd11522cb30d4b28db67f25443065bd0dc2a827a6b4ef9a46239a4": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9266 retries a failed GitHub pull request read once with the ticket board's own GitHub App token. GitHub's REST API is free for these reads; no paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9266"
   }
 }
