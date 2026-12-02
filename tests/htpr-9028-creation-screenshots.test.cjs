@@ -165,8 +165,8 @@ function createTool(writes, message = "Create a task from this screenshot.", ima
     },
     "@/utils/controllers/tasks/single": { updateTaskSingle: async () => ({ status: 200, json: task }) },
     "@/lib/realtime/server": { broadcastTaskComment() {}, broadcastBoardChange() {}, broadcastTaskChange() {} },
-    "@/app/api/ai/_lib/taskWriterDraft": {},
-    "@/app/api/ai/_lib/taskWriterRun": {},
+    "@/app/api/ai/_lib/taskWriterDraft": { generateTaskWriterDraft: async (req) => ({ success: true, title: req.PROMPT, html: `<p>${req.PROMPT}</p>` }) },
+    "@/app/api/ai/_lib/taskWriterRun": { taskWriterRequestSchema: { parse: (value) => value } },
     "@/utils/controllers/agents/boardMembers": {},
     "@/utils/controllers/getMemberAndOwnerForBoard": { default: async () => [] },
     "@/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove": {},
@@ -180,14 +180,14 @@ function createTool(writes, message = "Create a task from this screenshot.", ima
 test("sidebar create embeds an uncited screenshot on one task and not across a bulk create", async () => {
   const writes = [];
   const tool = createTool(writes);
-  assert.equal((await tool.execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
+  assert.equal((await tool.execute({ project_id: 15, brief: "Evidence" })).success, true);
   assert.equal(count(writes[0]), 1);
   assert.ok(writes[0].includes("screenshot.png"));
-  assert.equal((await tool.execute({ project_id: 15, title: "Second call", description: "<p>Second</p>" })).success, true);
+  assert.equal((await tool.execute({ project_id: 15, brief: "Second call" })).success, true);
   assert.equal(count(writes[1]), 0);
   assert.equal((await tool.execute({ tasks: [
-    { project_id: 15, title: "First", description: "<p>First</p>" },
-    { project_id: 15, title: "Second", description: "<p>Second</p>" },
+    { project_id: 15, brief: "First" },
+    { project_id: 15, brief: "Second" },
   ] })).success, true);
   assert.equal(count(writes[2]), 0);
   assert.equal(count(writes[3]), 0);
@@ -195,10 +195,10 @@ test("sidebar create embeds an uncited screenshot on one task and not across a b
 
 test("sidebar create leaves the screenshot out when the tool opts out or the user says link only", async () => {
   const toolOff = [];
-  assert.equal((await createTool(toolOff).execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>", inline_images: false })).success, true);
+  assert.equal((await createTool(toolOff).execute({ project_id: 15, brief: "Evidence", inline_images: false })).success, true);
   assert.equal(count(toolOff[0]), 0);
   const opted = [];
-  assert.equal((await createTool(opted, "attachment only").execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
+  assert.equal((await createTool(opted, "attachment only").execute({ project_id: 15, brief: "Evidence" })).success, true);
   assert.equal(count(opted[0]), 0);
 });
 
@@ -245,7 +245,7 @@ test("a screenshot the sidebar chat sends as base64 still lands inline", async (
   const writes = [];
   const base64Images = [{ url: base64Png, fileName: "screenshot.png", mimeType: "image/png" }];
   const tool = createTool(writes, "Create a task from the screenshot.", base64Images);
-  assert.equal((await tool.execute({ project_id: 15, title: "Evidence", description: "<p>Evidence</p>" })).success, true);
+  assert.equal((await tool.execute({ project_id: 15, brief: "Evidence" })).success, true);
   assert.equal(count(writes[0]), 1);
   assert.ok(writes[0].includes("screenshot.png"));
 });

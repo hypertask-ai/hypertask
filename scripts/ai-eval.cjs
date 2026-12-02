@@ -39,7 +39,7 @@ function chatTools() {
       const code = ts.transpileModule(factory.getText(source), {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
       }).outputText;
-      const tools = vm.runInNewContext(`${code}\ncreateCreateTaskTool({ chatTaskWriterEnabled: false });`, {
+      const tools = vm.runInNewContext(`${code}\ncreateCreateTaskTool({});`, {
         ...scope,
         exports: {},
         tool: (definition) => definition,

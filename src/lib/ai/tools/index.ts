@@ -104,7 +104,6 @@ export function buildTools(
   actingAgentId: string | null = null,
   recordToolStart?: ToolStartRecorder,
   heartbeatTurn?: HeartbeatTurnMetadata,
-  chatTaskWriterEnabled = false,
   abortSignal?: AbortSignal,
   inlineAgentImagesEnabled = false,
   teamScope?: AgentTokenTeamScope | null,
@@ -112,7 +111,7 @@ export function buildTools(
   ticketRows?: TicketRowsSink,
   docsRoutingEnabled = false,
 ): ToolSet {
-  const context = createToolContext(user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, chatTaskWriterEnabled, abortSignal, inlineAgentImagesEnabled, teamScope, skillDraftsEnabled, ticketRows, docsRoutingEnabled);
+  const context = createToolContext(user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, abortSignal, inlineAgentImagesEnabled, teamScope, skillDraftsEnabled, ticketRows, docsRoutingEnabled);
   const tools: ToolSet = {
     hypertask_list_agents: createListAgentsTool(context).hypertask_list_agents,
     hypertask_agent_webhook: createAgentWebhookTool(context).hypertask_agent_webhook,

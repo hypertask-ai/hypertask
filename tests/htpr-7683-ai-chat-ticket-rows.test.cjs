@@ -159,7 +159,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "./ticketGroups": { hydrateTicketGroups: async (...args) => { events.push("hydrate"); return h.hydrateTicketGroups(...args); } },
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: d.prompt },
     "@/lib/ai/prompts/registry": { renderPrompt: () => "inline prompt" },
-    "@/lib/flags/keys": { HTPR_7514_INLINE_AGENT_IMAGES_FLAG: "inline", HTPR_7363_CHAT_TASK_WRITER_FLAG: "writer" },
+    "@/lib/flags/keys": { HTPR_7514_INLINE_AGENT_IMAGES_FLAG: "inline" },
     "@/lib/prisma": { default: {} },
     "@/lib/flags": { isFeatureEnabled: async (key) => key === flag && enabled },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => [] },
@@ -173,7 +173,7 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "@/lib/ai/tools/metadata": { writeToolNames: new Set() },
     "@/lib/ai/chatStream/title": {},
     "@/lib/ai/tools": { buildTools: (...args) => {
-      const options = args[12];
+      const options = args[11];
       return { hypertask_get_tasks: {}, hypertask_show_ticket_rows: d.rowsTool([{ name: "hypertask_get_tasks", result: { success: true, tasks: [{ id: 1 }] } }], options?.setGroups ?? (() => undefined)) };
     } },
     "./modelReply": { generateModelReply: async (_, inputs) => {
@@ -285,7 +285,7 @@ test("actual tool registration always lists display for the parity catalog and a
   const { buildTools } = load("src/lib/ai/tools/index.ts", mocks);
   const off = buildTools({ id: 985 }, {}, () => {}, () => {});
   assert.equal(typeof off.hypertask_show_ticket_rows.execute, "function");
-  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, false, undefined, false, null, false, { executions: [], setGroups() {} });
+  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, undefined, false, null, false, { executions: [], setGroups() {} });
   assert.equal(typeof on.hypertask_show_ticket_rows.execute, "function");
   assert.deepEqual(Object.keys(on), Object.keys(off));
   const { isNativeReadOnlyCall } = load("src/lib/ai/tools/readAgentGate.ts", { "@/lib/mcp/agents/readRoleGuard": {} });
