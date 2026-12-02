@@ -1,6 +1,4 @@
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7052_CHAT_NAMES_FLAG } from "@/lib/flags/keys";
 import { firstMessageChatTitle } from "@/lib/ai/chatNames";
 
 export async function nameChatFromFirstMessage(input: {
@@ -11,7 +9,6 @@ export async function nameChatFromFirstMessage(input: {
 }): Promise<string | null | undefined> {
   if (!input.enabled || !input.sessionId) return undefined;
   try {
-    if (!(await isFeatureEnabled(HTPR_7052_CHAT_NAMES_FLAG, input.userId))) return undefined;
     const session = await prisma.chatSession.findFirst({
       where: { id: input.sessionId, userId: input.userId },
       select: { title: true, taskId: true, projectId: true },
@@ -22,7 +19,7 @@ export async function nameChatFromFirstMessage(input: {
       session.projectId ? prisma.project.findFirst({ where: { id: session.projectId }, select: { name: true, title: true } }) : null,
     ]);
     const context = { taskTitle: task?.title, boardName: project?.title || project?.name };
-    const next = firstMessageChatTitle(true, session.title, input.message, context);
+    const next = firstMessageChatTitle(session.title, input.message, context);
     if (!next) return null;
     const written = await prisma.chatSession.updateMany({
       where: { id: input.sessionId, userId: input.userId, title: session.title },
