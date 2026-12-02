@@ -266,7 +266,6 @@ export function AI_Tiptap_Container({
     : !isEditorEmpty;
   const phoneFieldMic = useFlag(HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG);
   const phoneComposerMic = phoneFieldMic && isMbl && !controlledComposer;
-  const phoneComposerMicFillsRow = phoneComposerMic && isRecording;
   let recorderWrapperClassName: string | undefined;
   if (phoneComposerMic) {
     recorderWrapperClassName = isRecording ? "min-w-0 flex-1" : "shrink-0";
@@ -293,9 +292,7 @@ export function AI_Tiptap_Container({
       ariaLabel="Start dictation"
       wrapperClassName={recorderWrapperClassName}
       compactListeningPill={chatCleanupEnabled}
-      visualizerClassName={
-        mobileDictating ? "!mb-0 min-w-0 w-full" : undefined
-      }
+      visualizerClassName={mobileDictating ? "!mb-0 min-w-0 w-full" : undefined}
     />
   );
 
@@ -400,7 +397,7 @@ export function AI_Tiptap_Container({
             className={`
                   transition-all
                   ${phoneComposerMic ? "min-w-0 flex-1" : "w-full"}
-                  ${phoneComposerMicFillsRow ? "hidden" : ""}
+                  ${phoneComposerMic && isRecording ? "hidden" : ""}
                   duration-[40ms]
                   scrollbar-none
                    break-normal
