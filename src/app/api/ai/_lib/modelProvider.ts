@@ -781,7 +781,6 @@ type ModelUsageContext = Partial<Pick<AiUsageRecord,
   initiatingUserId?: number | null;
   trustedChatSessionId?: string | null;
   promptCachingEnabled?: Promise<boolean>;
-  directPromptCachingEnabled?: Promise<boolean>;
   reasoningFeature?: string | null;
   reasoningEffort?: ReasoningEffort | null;
   userReasoning?: boolean;
@@ -818,12 +817,7 @@ export async function aiPromptCachingEnabled(model: LanguageModel): Promise<bool
   if (typeof model === "string") return false;
   const context = modelUsageContexts.get(model);
   if (!context?.initiatingUserId) return false;
-  if (model.provider === "anthropic.messages" && context.feature === "chat") {
-    return context.directPromptCachingEnabled ??= import("@/lib/flags/definitions/htpr-7855-direct-prompt-cache")
-      .then(({ HTPR_7855_DIRECT_PROMPT_CACHE_FLAG }) => import("@/lib/flags")
-        .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7855_DIRECT_PROMPT_CACHE_FLAG, context.initiatingUserId!)))
-      .catch(() => false);
-  }
+  if (model.provider === "anthropic.messages" && context.feature === "chat") return true;
   if (model.provider !== "gateway") return false;
   return context.promptCachingEnabled ??= import("@/lib/flags/definitions/htpr-7689-prompt-caching")
     .then(({ HTPR_7689_PROMPT_CACHING_FLAG }) => import("@/lib/flags")
