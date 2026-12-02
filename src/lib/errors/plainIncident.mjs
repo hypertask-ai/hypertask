@@ -70,11 +70,19 @@ function prismaInvocation(text) {
   return `looking up a ${model} failed`;
 }
 
+function stripStackFrame(line) {
+  const normalized = line.replace(/\s+/g, " ").trim();
+  const marker = normalized.indexOf(" at ");
+  if (marker === -1) return normalized;
+  const after = normalized.slice(marker + 4);
+  return /^\S+\s?\(/.test(after) ? normalized.slice(0, marker) : normalized;
+}
+
 function messageWords(text) {
-  let line = text.split(/\r?\n/)[0].split(/\s+at\s+\S+\s*\(/)[0];
+  let line = stripStackFrame(text.split(/\r?\n/, 1)[0].slice(0, 500));
   for (let previous = ""; previous !== line; ) {
     previous = line;
-    line = line.replace(/^\s*(?:\[[^\]]*\]|(?:Uncaught\s+)?\w*(?:Error|Exception)\s*:)\s*/i, "");
+    line = line.trimStart().replace(/^(?:\[[^\]]*\]|(?:Uncaught )?\w*(?:Error|Exception):) */i, "");
   }
   return line
     .replace(/\bBearer\s+\S+/gi, " ")
