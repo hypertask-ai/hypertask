@@ -1,9 +1,9 @@
 // Picks the subset of tests worth running for a PR's changed files.
 //
-// PRs pay for the full suite on every push while Vercel's instant rollback is
-// the real safety net for staging. So the PR lane runs only the tests that
-// reference something the PR touched; the full suite still runs post-merge on
-// staging (ci-build.yml push path), with auto-revert on red.
+// The full suite runs on every push to production, with automatic rollback on
+// red. So the PR lane runs only the tests connected to something the PR
+// touched, and runs everything only for a change that invalidates the whole
+// selection (dependencies, schema, tsconfig, middleware, the runner itself).
 //
 // Usage: node .github/scripts/select-tests.mjs [changed-file ...]
 //        (reads newline-separated paths from stdin when no args are given)
@@ -50,10 +50,11 @@ const ALWAYS = [
 // Import-graph reachability. The path-substring match alone missed tests that
 // import a changed file through a relative or "@/" specifier (YPER4-238: a
 // lease script change skipped tests/ai-chat-cancellation.test.ts). A test is
-// now selected when it can reach a changed file through imports, requires,
-// path.join/resolve calls or any path-like string literal, transitively
-// through src/, scripts/ and test helpers. Whatever cannot be resolved widens
-// the selection, never narrows it.
+// now selected when it can reach a changed file through imports and requires,
+// transitively through src/, scripts/ and test helpers. A file it only reads
+// as text is a leaf, a directory scan counts only from the test or a file it
+// names directly, and an unresolvable require is traced as far as it resolves
+// (HTPR-9849).
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"];
 const LITERAL_RE = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
 const JOIN_RE = /\b(?:path\.)?(?:join|resolve)\(/g;
@@ -436,7 +437,7 @@ const clean = (p) => {
 
 // Top-level string-literal arguments of every path.join/resolve call. A call
 // with a non-literal argument after its first literal is a prefix ("src/lib/").
-function joinRefs(text, dir) {
+function joinRefs(text, dir, specifierAt = () => false) {
   const out = [];
   JOIN_RE.lastIndex = 0;
   let m;
@@ -469,14 +470,14 @@ function joinRefs(text, dir) {
     }
     if (segs.length === 0) continue;
     const ref = clean(path.posix.join(base, ...segs));
-    if (ref) out.push({ ref, prefix });
+    if (ref) out.push({ ref, prefix, specifier: specifierAt(m.index) });
   }
   return out;
 }
 
 function analyze(file) {
   if (analysisCache.has(file)) return analysisCache.get(file);
-  const result = { edges: new Set(), refs: [], dynamic: false, loaders: new Set(), text: "" };
+  const result = { edges: new Set(), reads: new Set(), refs: [], dynamic: false, loaders: new Set(), text: "" };
   analysisCache.set(file, result);
   let text = "";
   try {
@@ -484,8 +485,9 @@ function analyze(file) {
   } catch {
     return result;
   }
-  if (!/\.(?:[cm]?[jt]sx?)$/.test(file)) return result;
-  result.text = text;
+  const code = /\.(?:[cm]?[jt]sx?)$/.test(file);
+  if (!code && !file.endsWith(".json")) return result;
+  if (code) result.text = text;
   const dir = path.posix.dirname(file);
   // path.join(root, "src") is mostly the "@/" alias shim. A bare top-level
   // directory only counts as a dependency on its whole tree when the file
@@ -497,7 +499,7 @@ function analyze(file) {
     /(?:\bfrom\s*|\b(?:require|import)(?:\.resolve)?\s*\(|(?:^|[^\w$.])import\s*)$/.test(
       text.slice(Math.max(0, index - 160), index).trimEnd(),
     );
-  const add = (ref, prefix, specifier) => {
+  const add = (ref, prefix, specifier, form = "") => {
     if (!ref) return;
     if (!ref.includes("/") && !walks) return;
     const resolved = [];
@@ -507,10 +509,13 @@ function analyze(file) {
           if (isFile(cand)) resolved.push(cand);
         }
       }
-      for (const cand of resolved) result.edges.add(cand);
+      for (const cand of resolved) (specifier ? result.edges : result.reads).add(cand);
     }
-    if (prefix || walks || resolved.length === 0 || !specifier) result.refs.push({ ref, prefix });
+    const directory = form === "" ? !specifier || walks : form === "relative" && !specifier && walks;
+    if (prefix || resolved.length === 0 || directory) result.refs.push({ ref, prefix });
   };
+  const joinSpans = [...text.matchAll(JOIN_RE)].map((m) => [m.index, matchClose(text, m.index + m[0].length - 1)]);
+  const insideJoin = (index) => joinSpans.some(([open, close]) => open < index && index < close);
   for (const m of text.matchAll(LITERAL_RE)) {
     const raw = m[1] ?? m[2] ?? m[3] ?? "";
     const cut = raw.indexOf("${");
@@ -518,12 +523,15 @@ function analyze(file) {
     const prefix = cut !== -1;
     const specifier = specifierAt(m.index);
     if (!lit.includes("/") && !lit.startsWith(".")) continue;
+    if (/^(?:\.\.?\/?)+$/.test(lit)) continue;
+    if (!lit.includes("/") && insideJoin(m.index)) continue;
     if (lit.startsWith("./") || lit.startsWith("../")) {
-      add(clean(path.posix.join(dir, lit)), prefix, specifier);
-    } else if (lit.startsWith("@/")) add(`src/${lit.slice(2)}`, prefix, specifier);
+      add(clean(path.posix.join(dir, lit)), prefix, specifier, "relative");
+    } else if (lit.startsWith("@/")) add(`src/${lit.slice(2)}`, prefix, specifier, "alias");
     else if (!lit.startsWith("@") && !lit.startsWith("/")) add(clean(lit), prefix, specifier);
   }
-  for (const { ref, prefix } of joinRefs(text, dir)) add(ref, prefix, false);
+  if (!code) return result;
+  for (const { ref, prefix, specifier } of joinRefs(text, dir, specifierAt)) add(ref, prefix, specifier);
   // Any non-literal require/import makes the file unresolvable, whatever else
   // it resolves.
   const masked = maskNonCode(text);
@@ -540,41 +548,49 @@ const refMatches = ({ ref, prefix }, file) =>
   file === ref || file.startsWith(`${ref}/`) || (prefix && file.startsWith(ref));
 
 // Which changed files can this test reach? An unresolvable dynamic
-// require/import in the test or a test helper makes it reach everything (null).
+// require/import in the test or a test helper makes it untraceable (null).
 export function reaches(testFile, changed) {
+  return trace(testFile, changed, false);
+}
+
+function trace(testFile, changed, partial) {
   const hit = new Set();
   const weak = new Set();
   const seen = new Set([testFile]);
   const queue = [testFile];
+  const near = new Set([testFile, ...analyze(testFile).edges, ...analyze(testFile).reads]);
   const loaders = new Set();
   const loaderDirs = new Map();
   const prefixes = [];
+  const follow = (next) => {
+    if (!seen.has(next)) {
+      seen.add(next);
+      queue.push(next);
+    }
+  };
   const visit = () => {
     while (queue.length > 0) {
     const file = queue.pop();
-    const { edges, refs, dynamic, loaders: found } = analyze(file);
+    const { edges, reads, refs, dynamic, loaders: found } = analyze(file);
     prefixes.push(...refs.filter((ref) => ref.prefix));
     for (const name of found) {
       loaders.add(name);
       if (!loaderDirs.has(name)) loaderDirs.set(name, new Set());
       loaderDirs.get(name).add(path.posix.dirname(file));
     }
-    // Reaching any unresolvable file (test, helper, src, script) means the
-    // real dependencies are unknown, so the test always runs.
-    if (dynamic) return false;
     if (changed.includes(file)) hit.add(file);
+    if (dynamic && !partial) return false;
+    for (const read of reads) {
+      if (changed.includes(read)) hit.add(read);
+      if (read.endsWith(".json") || (partial && (dynamic || found.size > 0))) follow(read);
+    }
     for (const ref of refs) {
       for (const c of changed) {
-        if (c === ref.ref) hit.add(c);
-        else if (refMatches(ref, c)) weak.add(c);
+        if (c === ref.ref || (!ref.prefix && EXTENSIONS.some((ext) => c === ref.ref + ext || c === `${ref.ref}/index${ext}`))) hit.add(c);
+        else if (near.has(file) && refMatches(ref, c)) weak.add(c);
       }
     }
-    for (const next of edges) {
-      if (!seen.has(next)) {
-        seen.add(next);
-        queue.push(next);
-      }
-    }
+    for (const next of edges) follow(next);
   }
     return true;
   };
@@ -597,7 +613,10 @@ export function reaches(testFile, changed) {
         if (done.has(key)) continue;
         done.add(key);
         const lits = loaderLiterals(file, text, name, loaders);
-        if (lits === null) return null;
+        if (lits === null) {
+          if (partial) continue;
+          return null;
+        }
         for (const { lit, bases } of lits) {
           const dirs = { caller: path.posix.dirname(file), root: "" };
           const cands = new Set();
@@ -618,6 +637,7 @@ export function reaches(testFile, changed) {
                 }
                 if (!isFile(cand)) continue;
                 found = true;
+                if (file === testFile) near.add(cand);
                 if (!seen.has(cand)) {
                   seen.add(cand);
                   queue.push(cand);
@@ -626,7 +646,7 @@ export function reaches(testFile, changed) {
               }
             }
           }
-          if (!found) return null;
+          if (!found && !partial) return null;
         }
       }
     }
@@ -656,7 +676,6 @@ export async function selectTests(changed) {
     fs.readFileSync(path.join(root, file), "utf8"),
   ]);
   const sources = files.filter((f) => !isTest(f));
-  const reachable = new Map(supported.map((t) => [t, reaches(t, sources)]));
   const changedTests = new Set(files.filter((f) => isTest(f) && inventory.has(f)));
   const selected = new Set(changedTests);
   // A test that compiles another test's source runs that file's fixtures in its
@@ -669,43 +688,17 @@ export async function selectTests(changed) {
       if (contents.includes(fixture) || contents.includes(name)) selected.add(candidate);
     }
   }
-  // Directory and prefix references (a test that scans a folder) select a test
-  // but are not proof that the file is covered, and a test with an unresolvable
-  // require runs for every change: neither may end the ALL check below.
-  const weak = new Set();
-
-  for (const file of files) {
-    if (isTest(file)) continue;
-    // Match on the repo-relative path only. A basename stem also matches tests
-    // that merely mention the word, which reads as coverage the file does not
-    // have.
-    const matches = tests.filter(
-      ([t, contents]) =>
-        contents.includes(file) ||
-        (reachable.get(t) !== null && reachable.get(t).hit.has(file)),
-    );
-    // Nothing references this file, so the heuristic has no opinion about it.
-    // Judged per file, and tests changed by this PR do not count: a test that
-    // merely names the file would otherwise buy the PR out of the suite.
-    if (matches.every(([t]) => changedTests.has(t))) return "ALL";
-    for (const [testPath] of matches) selected.add(testPath);
-    for (const [t] of tests) {
-      if (reachable.get(t) !== null && reachable.get(t).weak.has(file)) weak.add(t);
-    }
+  for (const [t, contents] of tests) {
+    const reach = reaches(t, sources) ?? trace(t, sources, true);
+    if (sources.some((f) => contents.includes(f) || reach.hit.has(f) || reach.weak.has(f))) selected.add(t);
   }
 
-  // No test mentions anything the PR touched: the heuristic has no opinion, so
-  // fall back to the suite rather than reporting a vacuous green.
-  if (selected.size === 0) return "ALL";
-
-  for (const t of weak) selected.add(t);
-  for (const [t] of tests) if (reachable.get(t) === null) selected.add(t);
   for (const file of ALWAYS) if (inventory.has(file)) selected.add(file);
   // A pick this wide is the whole suite with extra steps: run everything.
   if (selected.size >= inventory.size * WIDE_PICK_SHARE) return "ALL";
   const result = [...selected].sort();
   // Dropping an unsafe path would quietly shrink the run; widen instead.
-  return result.every(isShellSafe) ? result : "ALL";
+  return result.length > 0 && result.every(isShellSafe) ? result : "ALL";
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
