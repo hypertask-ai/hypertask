@@ -18,6 +18,7 @@
 | No explanatory code comments. Express intent in code. | `eslint-local-rules/no-comments.mjs` |
 | Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`. | `eslint-local-rules/ai-funding-provider-clients.mjs`, `tests/ai-funding-provider-clients-rule.test.cjs` |
 | Trashed rows never show in a read; only trash and restore reads spread `anyStatus`. | `eslint-local-rules/soft-delete-reads.mjs`, `tests/htpr-9718-deleted-reads.test.cjs` |
+| `src/components/` `.tsx` files render JSX. | `eslint-local-rules/ui-patterns.mjs`, `tests/ui-patterns.test.cjs`, `.github/scripts/ux-signoff-gate.mjs`, `tests/ux-signoff-gate.test.cjs`, `.claude/skills/wireframe/scripts/wireframe`, `.claude/skills/wireframe/scripts/wireframe.test.sh` |
 | Wireframes use only live app tokens. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
 | Wireframes need eight fresh theme captures. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
 | Sign-off needs a `/wireframes/` link. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `tests/ux-signoff-gate.test.cjs` |
@@ -31,7 +32,7 @@
 | No new `nookies` imports | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-new-nookies-imports` |
 | Constant first format string in API `console.*` calls | `eslint-local-rules/legacy-stack-gates.mjs` | `legacy-stack/no-tainted-console-format` |
 | Self-hosted local fonts only (`next/font/local`) | `eslint-local-rules/style-guide.mjs` | `hypertask-style/no-google-fonts` |
-| Reuse shared choice menus, view-save actions, and selection styles | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles` |
+| Reuse shared choice menus, view-save actions, and selection styles; no JSX-less component files | `eslint-local-rules/ui-patterns.mjs` | `hypertask-ui/no-new-choice-menus`, `hypertask-ui/no-new-view-save-actions`, `hypertask-ui/no-new-selection-styles`, `hypertask-ui/no-headless-component-files` |
 | AI provider clients created only in `aiFunding.ts` | `eslint-local-rules/ai-funding-provider-clients.mjs` | `ai-funding/no-direct-provider-clients` |
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |

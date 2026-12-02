@@ -27,6 +27,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - No explanatory code comments. Express intent in code.
 - Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
+- `src/components/` `.tsx` files render JSX.
 - Wireframes use only live app tokens.
 - Wireframes need eight fresh theme captures.
 - Sign-off needs a `/wireframes/` link.
