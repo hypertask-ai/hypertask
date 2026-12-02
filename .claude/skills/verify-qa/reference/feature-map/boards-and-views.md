@@ -34,7 +34,7 @@
 - `board-card-data-once` With `htpr-7677-board-card-data-once` on, the board reads drafts and running timers once and shares them with every card. The choice is fixed when the board opens. Off lets each card read both lists itself.
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
 - `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
-- `table-group-by-tag` With `htpr-8630-table-group-by-tag` on for Owner + QA, table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view. Off keeps column grouping unless `htpr-8974-table-group-modes` is also on.
+- `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
 - `bulk-move-board` With `htpr-8737-bulk-move-board` on for Owner + QA, selected tickets can move to another board. The drive is under Bulk move between boards. Off hides the command and the bulk endpoint refuses.
 - `bulk-archive-instant-hide` With `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` both on, archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path. Off waits on that path.
 - `column-select-all` With `htpr-8929-column-select-all` and `htpr-7260-kanban-select-all` both on for Owner + QA, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once. Off leaves only Ctrl/Cmd+A for the whole board.
@@ -152,7 +152,7 @@ Calendar controls: with `htpr-7962-calendar-control-state` on, the filter button
 
 Leave out columns: with `htpr-8536-section-not-filter` on, an agent list or search with filter.section_not set to one column title omits that column. The same call with filter.section as well is a validation refusal. Off, the exclusion is ignored.
 
-Group by tag: with `htpr-8630-table-group-by-tag` on, open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Off, Group table is absent unless `htpr-8974-table-group-modes` is on. Restore the view's grouping.
+Group by tag: open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Restore the view's grouping.
 
 Instant bulk archive: with `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` on, select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
 

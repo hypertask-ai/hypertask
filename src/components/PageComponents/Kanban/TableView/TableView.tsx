@@ -192,11 +192,10 @@ const TableView = ({
   const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
   const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG);
   const [groupMenu, setGroupMenu] = useState<{ id: string; title: string } | null>(null);
-  const legacyTableGroupEnabled = useFlag("htpr-8630-table-group-by-tag");
-  const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled, legacyTableGroupEnabled);
+  const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled);
   const hasHiddenGroups = Boolean(tableGrouping.hiddenGroupIds?.length || tableGrouping.onlyGroupId);
   let tagGroupingActive = false;
-  if (_currentProject && (tableGroupModesEnabled || legacyTableGroupEnabled) && tableGrouping.mode !== "column") tagGroupingActive = true;
+  if (_currentProject && tableGrouping.mode !== "column") tagGroupingActive = true;
   const {
   visibleColumns, getColumnWidth, frozenColumnOffset, setColumnWidth, freezeTitleWidth,
   gridTemplateColumns, tableMinWidth, reorderColumn, normalizedColumnOrder, storedColumnKeys,

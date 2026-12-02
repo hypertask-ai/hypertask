@@ -10,10 +10,10 @@ import {
 const project = (value: string) => ({ project_view: { user_project_views: [{ appliedView: { table_group_by: value } }] } }) as unknown as IProject;
 
 test("new grouping needs the ticket flag and assignee grouping is stable", () => {
-  const value = (setting: string, modes: boolean, legacy: boolean) => serializeEffectiveTableGrouping(effectiveTableGrouping(project(setting), modes, legacy));
-  assert.equal(value("assignee", false, true), "column");
-  assert.equal(value("tag", false, true), "tag");
-  assert.equal(value("tag:l2,l1", true, false), "tag:l2,l1");
+  const value = (setting: string, modes: boolean) => serializeEffectiveTableGrouping(effectiveTableGrouping(project(setting), modes));
+  assert.equal(value("assignee", false), "column");
+  assert.equal(value("tag", false), "tag");
+  assert.equal(value("tag:l2,l1", true), "tag:l2,l1");
   const people = [{ userId: 9, user: { displayName: "Zoe" } }, { userId: 3, user: { displayName: "Ada" } }];
   const titles = (assignees: typeof people) => buildTableSectionsForGrouping([{ section_title: "Backlog", items: [{ id: 1, assignees } as unknown as ITask] }], { mode: "assignee", tagIds: [], allTags: false }).map((section) => section.section_title);
   assert.deepEqual([titles(people), titles([...people].reverse())], [["Ada"], ["Ada"]]);
@@ -75,8 +75,7 @@ test("hide and filter work for column, priority, size and assignee groups", () =
 
 test("visibility never leaks into another grouping mode or the flag-off path", () => {
   const filtered = serializeEffectiveTableGrouping(applyTableGroupAction(grouping, "filter", "tag:mobile"));
-  assert.equal(serializeEffectiveTableGrouping(effectiveTableGrouping(project(filtered), false, true)), "tag");
-  assert.equal(serializeEffectiveTableGrouping(effectiveTableGrouping(project(filtered), false, false)), "column");
+  assert.equal(serializeEffectiveTableGrouping(effectiveTableGrouping(project(filtered), false)), "tag");
   assert.deepEqual(parseTableGrouping("priority"), { mode: "priority", tagIds: [], allTags: false });
   assert.deepEqual(memberships(grouping), [["Mobile", [1]], ["Desktop", [2]], ["Agent Features", [4]], ["Other", [3]]]);
 });

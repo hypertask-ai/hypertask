@@ -86,7 +86,6 @@ const useKanbanViews = (project: IProject | null) => {
   const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
   const boardViewFiltersEnabled = useFlag(HTPR_8881_BOARD_VIEW_FILTERS_FLAG);
   const tableGroupModesEnabled = useFlag("htpr-8974-table-group-modes");
-  const tableGroupByTagEnabled = useFlag("htpr-8630-table-group-by-tag") || tableGroupModesEnabled;
   const router = useRouter();
   const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom);
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
@@ -255,9 +254,7 @@ const useKanbanViews = (project: IProject | null) => {
       table_sort_stack: getActiveTableSortStackFromProject(queuedProject),
       table_columns: getActiveTableColumnsFromProject(queuedProject),
     } : {}),
-    table_group_by: tableGroupByTagEnabled
-      ? serializeEffectiveTableGrouping(effectiveTableGrouping(queuedProject, tableGroupModesEnabled, tableGroupByTagEnabled))
-      : "column",
+    table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(queuedProject, tableGroupModesEnabled)),
     table_collapsed_sections: serializeTableCollapsedSections(
       getActiveTableCollapsedSectionsFromProject(queuedProject),
     ),
@@ -446,7 +443,6 @@ const useKanbanViews = (project: IProject | null) => {
     tableGroupBy: ReturnType<typeof getActiveTableGroupByFromProject>,
     tagIds: string[] = [],
   ) => {
-    if (tableGroupBy !== "column" && !tableGroupByTagEnabled) return;
     const value = tableGroupBy === "tag" && !tableGroupModesEnabled ? "tag" : serializeTableGrouping(tableGroupBy, tagIds);
     return apiHandler(
       (queuedProject) => buildUnsavedBody(queuedProject, {
@@ -465,7 +461,7 @@ const useKanbanViews = (project: IProject | null) => {
     return apiHandler(
       (queuedProject) => buildUnsavedBody(queuedProject, {
         table_group_by: serializeEffectiveTableGrouping(applyTableGroupAction(
-          effectiveTableGrouping(queuedProject, true, tableGroupByTagEnabled), action, groupId,
+          effectiveTableGrouping(queuedProject, true), action, groupId,
         )),
       }),
       project,
@@ -605,14 +601,13 @@ const useKanbanViews = (project: IProject | null) => {
   };
   const saveAsDefaultHandler = async (body: TCreate_view_body) => {
     const requestBody =
-      tableGroupByTagEnabled &&
       body.view_settings.table_group_by === undefined &&
       project?.id === body.projectId
         ? {
             ...body,
             view_settings: {
               ...body.view_settings,
-              table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(project, tableGroupModesEnabled, tableGroupByTagEnabled)),
+              table_group_by: serializeEffectiveTableGrouping(effectiveTableGrouping(project, tableGroupModesEnabled)),
             },
           }
         : body;
