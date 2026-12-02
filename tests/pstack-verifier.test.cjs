@@ -370,7 +370,8 @@ test("a server-only bug fix passes on green checks and a changed test that fails
   assert.match(unproved.notes, /^the bug fix has no changed test that fails on the old code: /);
   assert.match(unproved.notes, /server startup instrumentation/);
   assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, reproFirstPassed: true }).verdict, "FAIL");
-  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: true, checksPending: true }).verdict, "PENDING");
+  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, checksPending: true, reproFirstPassed: true }).verdict, "PENDING");
+  assert.equal(decide({ model: {}, plan: server, evidence: null, binding, checksPassed: false, checksPending: true }).verdict, "FAIL");
   assert.equal(decide({ model: {}, plan: plan([], { ...server, bugfix: false }), evidence: null, binding, checksPassed: true, reproFirstPassed: true }).verdict, "FAIL");
   assert.equal(reproFirstPassed([{ name: REPRO_FIRST_JOB, conclusion: "success" }]), true);
   assert.equal(reproFirstPassed([{ name: REPRO_FIRST_JOB, conclusion: "failure" }]), false);

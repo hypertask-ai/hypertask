@@ -189,6 +189,24 @@ check_ci_tests() {
   fail "$reason"$'\n'"run ci-why $1 for the failed step"
 }
 
+check_verifier() {
+  local sha statuses newest state
+  local unreadable="cannot read pstack-verifier for PR $1; retry"
+  [ "$REPO" = hypertask-ai/hypertask ] || return 0
+  sha=$(head -n 1 "${SHIP_MERGE_PIN:-/dev/null}" 2>/dev/null)
+  if ! [[ $sha =~ ^[0-9a-f]{40}$ ]]; then
+    sha=$(ci_gh_request "head PR" api "repos/$REPO/pulls/$1" --jq .head.sha) || fail "$unreadable: $sha"
+  fi
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || fail "$unreadable: invalid head SHA"
+  statuses=$(ci_gh_request "verifier statuses" api "repos/$REPO/commits/$sha/statuses?per_page=100") || fail "$unreadable: $statuses"
+  newest=$(jq -r '[.[] | select(.context == "pstack-verifier" and .creator.login == "hypertask-runners[bot]")][0] // empty | [.state, (.description // "")] | @tsv' <<<"$statuses" 2>/dev/null) \
+    || fail "$unreadable: statuses are not JSON"
+  [ -n "$newest" ] || fail "pstack-verifier has no verdict on head ${sha:0:7}; wait for the verifier"
+  state=${newest%%$'\t'*}
+  [ "$state" = success ] || fail "pstack-verifier is $state on head ${sha:0:7} (${newest#*$'\t'}); only a fresh PASS on this head merges, and --admin never does"
+  echo "pstack-verifier ok"
+}
+
 fresh_update_advice() {
   echo "update the branch (gh api -X PUT repos/$REPO/pulls/$1/update-branch), wait for fresh checks, then merge"
 }
@@ -1184,11 +1202,13 @@ PY
       fi
       pr=""; [[ $seg =~ merge[[:space:]]+([0-9]+) ]] && pr=${BASH_REMATCH[1]}
       [ -n "$pr" ] || { echo "ship-check blocked the merge: name the PR number.$unresolved" >&2; exit 2; }
+      [[ $rest =~ (^|[[:space:]])--admin([[:space:]=]|$) ]] && { echo "ship-check blocked the merge: --admin skips the required pstack-verifier verdict; merge only after a fresh PASS.$unresolved" >&2; exit 2; }
       out=$(check_title "$pr") || { echo "ship-check blocked the merge: ${out#FAIL: }. Retitle the PR to PREFIX-NNNN [TYPE] ... (create the ticket via vcc if it does not exist).$unresolved" >&2; exit 2; }
       out=$(check_ci_tests "$pr") || { echo "ship-check blocked the merge: ${out#FAIL: }.$unresolved" >&2; exit 2; }
       require_fresh "$pr" pre-status
       out=$(check_premerge_status "$pr") || { echo "ship-check blocked the merge: ${out#FAIL: }.$unresolved" >&2; exit 2; }
       require_fresh "$pr" merge-time
+      out=$(check_verifier "$pr") || { echo "ship-check blocked the merge: ${out#FAIL: }.$unresolved" >&2; exit 2; }
     fi
     # Move to the board's done column, by task move or task update --section: needs merge, deploy and
     # docs (FEATURE/IMPROVE); app tickets also need proof.md.

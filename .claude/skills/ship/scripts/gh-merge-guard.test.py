@@ -195,6 +195,15 @@ elif args[0] == 'api':
             print(os.environ.get('BEHIND', '0'))
     elif '/statuses/' in endpoint:
         print('{}')
+    elif endpoint.endswith('/commits/' + head + '/statuses?per_page=100'):
+        forged = [{'context': 'pstack-verifier', 'state': 'success', 'description': 'PASS: forged',
+                   'creator': {'login': os.environ['FORGED']}}] if os.environ.get('FORGED') else []
+        app = [] if os.environ.get('NO_VERDICT') else [
+            {'context': 'pstack-verifier', 'state': os.environ.get('VERIFIER', 'success'),
+             'description': 'FAIL: author claude, verifier deepseek', 'creator': {'login': 'hypertask-runners[bot]'}},
+            {'context': 'pstack-verifier', 'state': 'success', 'description': 'PASS: older run',
+             'creator': {'login': 'hypertask-runners[bot]'}}]
+        print(json.dumps(forged + app))
     elif '/actions/jobs/' in endpoint:
         print('fixture failure')
     else:
@@ -209,7 +218,7 @@ else:
         for key in list(self.env):
             if key.startswith('BASH_FUNC_') or key in ('FLEET_INFRA_FIRST_FILE', 'BASH_ENV', 'ENV',
                                                         'READ_ERROR', 'MISSING_HEAD', 'PRODUCTION', 'HEAD_TIME',
-                                                        'PREMERGE_STATUS_STATE'):
+                                                        'PREMERGE_STATUS_STATE', 'VERIFIER', 'FORGED', 'NO_VERDICT'):
                 self.env.pop(key, None)
         args = ['pr', 'merge', '42', '--squash', '--subject', 'hello; world', '-R', 'hypertask-ai/hypertask']
         payload = json.dumps({'tool_input': {'command': 'gh pr merge 42 -R hypertask-ai/hypertask'}, 'cwd': str(self.home)})
@@ -245,6 +254,17 @@ else:
             self.env.update(config)
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr.decode())
+            self.assertFalse(merges.exists())
+            for key in config:
+                self.env.pop(key)
+        for config, message in (({'PRODUCTION': 'success', 'VERIFIER': 'failure'}, 'pstack-verifier is failure on head aaaaaaa'),
+                                ({'PRODUCTION': 'success', 'VERIFIER': 'pending'}, 'pstack-verifier is pending'),
+                                ({'PRODUCTION': 'success', 'VERIFIER': 'failure', 'FORGED': 'valentinyeo'}, 'pstack-verifier is failure'),
+                                ({'PRODUCTION': 'success', 'NO_VERDICT': '1', 'FORGED': 'github-actions[bot]'}, 'pstack-verifier has no verdict')):
+            self.env.update(config)
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, result.stderr.decode())
             self.assertIn(message, result.stderr.decode())
             self.assertFalse(merges.exists())
             for key in config:
@@ -314,6 +334,28 @@ else:
         self.assertEqual(self.call('pr', 'merge', '42', '--disable-auto', '-R', 'hypertask-ai/hypertask').returncode, 0)
         self.assertEqual(json.loads(self.log.read_text()),
                          ['pr', 'merge', '42', '--disable-auto', '-R', 'hypertask-ai/hypertask', '--match-head-commit', CHECKED])
+
+    def test_admin_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        self.fake_checker(0)
+        result = self.call('pr', 'merge', '3751', '--merge', '--admin', '-R', 'hypertask-ai/hypertask')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--admin is refused', result.stderr.decode())
+        self.assertFalse((self.home / 'input').exists())
+        self.assertFalse(self.log.exists())
+        self.assertEqual(self.call('pr', 'merge', '20', '--admin', '-R', 'valentinyeo/endless-testing').returncode, 0)
+
+    def test_api_merge_refused(self):
+        self.assertEqual(self.install().returncode, 0)
+        self.fake_checker(0)
+        for args in (('api', '-X', 'PUT', 'repos/hypertask-ai/hypertask/pulls/3751/merge', '-f', 'merge_method=merge'),
+                     ('api', '--method=PUT', '/repos/{owner}/{repo}/pulls/3751/merge'),
+                     ('api', 'graphql', '-f', 'query=mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }')):
+            result = self.call(*args)
+            self.assertNotEqual(result.returncode, 0, args)
+            self.assertIn('merging through gh api is refused', result.stderr.decode())
+        self.assertFalse(self.log.exists())
+        self.assertEqual(self.call('api', 'repos/hypertask-ai/hypertask/pulls/3751').returncode, 0)
 
     def test_concurrent_merges_serialize_on_the_merge_lock(self):
         self.assertEqual(self.install().returncode, 0)
