@@ -110,7 +110,7 @@ function readActions(list, limit) {
   const actions = [], dropped = [];
   for (const item of Array.isArray(list) ? list : []) {
     if (actions.length >= limit) break;
-    try { actions.push(allowAction(normalizeAction(item))); }
+    try { actions.push(planAction(item)); }
     catch (error) { dropped.push(String(error?.message ?? error)); }
   }
   if (!actions.length && dropped.length) throw new Error(`action is not allowed: ${dropped[0]}`);
@@ -121,12 +121,22 @@ function readExpects(list, limit) {
   const expects = [], dropped = [];
   for (const item of Array.isArray(list) ? list : []) {
     if (expects.length >= limit) break;
-    const shaped = typeof item === "string" ? { text: item } : item;
-    try { expects.push(allowExpect(shaped?.text ? { text: shaped.text, force: shaped.force } : shaped)); }
+    try { expects.push(planExpect(item)); }
     catch (error) { dropped.push(String(error?.message ?? error)); }
   }
   if (dropped.length) console.log(`plan dropped ${dropped.length} of ${dropped.length + expects.length} expects: ${dropped[0]}`);
   return expects;
+}
+export const PLAN_STEP_LIMIT = 12;
+export function planAction(item) {
+  return allowAction(normalizeAction(item));
+}
+export function planExpect(item) {
+  const shaped = typeof item === "string" ? { text: item } : item;
+  return allowExpect(shaped?.text ? { text: shaped.text, force: shaped.force } : shaped);
+}
+export function viewportExpect(item) {
+  return allowExpect(typeof item === "string" ? { text: item } : item);
 }
 export function allowAction(action) {
   if (action?.op === "goto") return { op: "goto", path: allowPath(action.path) };
@@ -255,10 +265,10 @@ export function parseAnswer(text) {
   return { actions: readActions(body.actions, 6), notes, verdict };
 }
 function strictLists(body) {
-  if (!body || !Array.isArray(body.actions) || !Array.isArray(body.expect) || !body.actions.length || body.actions.length > 12 || body.expect.length > 12) throw new Error("viewport plan requires actions and expect lists");
+  if (!body || !Array.isArray(body.actions) || !Array.isArray(body.expect) || !body.actions.length || body.actions.length > PLAN_STEP_LIMIT || body.expect.length > PLAN_STEP_LIMIT) throw new Error("viewport plan requires actions and expect lists");
   return {
-    actions: body.actions.map((action) => allowAction(normalizeAction(action))),
-    expect: body.expect.map((item) => allowExpect(typeof item === "string" ? { text: item } : item)),
+    actions: body.actions.map(planAction),
+    expect: body.expect.map(viewportExpect),
   };
 }
 function viewportLists(body) {
@@ -281,7 +291,7 @@ export function parsePlan(text) {
     const byViewport = viewportLists(body.byViewport);
     return { ...byViewport.desktop, byViewport, reason };
   }
-  return { actions: readActions(body.actions, 12), expect: readExpects(body.expect, 12), reason };
+  return { actions: readActions(body.actions, PLAN_STEP_LIMIT), expect: readExpects(body.expect, PLAN_STEP_LIMIT), reason };
 }
 export function smokeDriveIds(seeded) {
   return {
@@ -1302,7 +1312,11 @@ const VERIFY_HEADING = /^\s{0,3}#{1,6}\s+(?:verification(?:\s+steps)?|how\s+to\s
 const API_CALL = /\b(GET|POST|PUT|PATCH|DELETE)\s+`?(\/api\/[A-Za-z0-9_\-./{}]*[A-Za-z0-9_\-{}](?:\?[A-Za-z0-9_\-.=&%{}]*[A-Za-z0-9_\-{}])?)`?/g;
 const NOT_A_STEP = /\b(?:do not|don't|never|must not|avoid)\b/i;
 const apiRoute = (apiPath) => String(apiPath ?? "").split("?")[0].toLowerCase();
-export function verificationSection(body) {
+export const PR_BODY_LIMIT = 4000;
+export const VERIFY_SECTION_LIMIT = 1200;
+export const BOARD_PATH = "/project?id={id}";
+export const TASK_PATH = "/detail/project-{id}/1";
+export function verificationSection(body, limit = VERIFY_SECTION_LIMIT) {
   const lines = String(body ?? "").split("\n");
   const at = lines.findIndex((line) => VERIFY_HEADING.test(line));
   if (at < 0) return "";
@@ -1314,7 +1328,7 @@ export function verificationSection(body) {
     if (/^\s*(?:```|~~~)/.test(line)) continue;
     kept.push(line);
   }
-  return kept.join("\n").trim().slice(0, 1200);
+  return kept.join("\n").trim().slice(0, limit);
 }
 function firstJsonObject(text) {
   const raw = String(text ?? "");
@@ -1340,21 +1354,23 @@ function firstJsonObject(text) {
   }
   return null;
 }
-export function verificationCandidates(body) {
+export function verificationSteps(body) {
   const section = verificationSection(body);
-  if (!section) return [];
   const calls = [...section.matchAll(API_CALL)];
-  const found = [];
-  for (const [index, match] of calls.entries()) {
-    if (NOT_A_STEP.test(section.slice(Math.max(0, match.index - 80), match.index))) continue;
+  return calls.map((match, index) => {
+    const call = `${match[1]} ${match[2]}`;
+    if (NOT_A_STEP.test(section.slice(Math.max(0, match.index - 80), match.index))) return { call, negated: true };
     const step = section.slice(match.index, calls[index + 1]?.index ?? section.length).slice(0, 400);
     const status = Number((step.match(/(?:->|\u2192|require[sd]?|expect(?:s|ed)?|return[sd]?|answer[sd]?|status(?:\s+code)?)\s*[:=]?\s*`?(\d{3})\b/i) ?? [])[1] ?? 0);
-    if (!(status >= 100 && status <= 599)) continue;
+    if (!(status >= 100 && status <= 599)) return { call, skipped: "it names no expected status (write \"Require 200\" or \"-> 200\")" };
     const expectText = String((step.match(/(?:response\s+(?:text|body)|contains?|text)\s*[:=]?\s*`([^`]{2,80})`/i) ?? [])[1] ?? "").trim();
     const at = step.search(/body\s*[`:]/i);
     const shaped = { op: "api", method: match[1], path: match[2], body: (at >= 0 ? firstJsonObject(step.slice(at)) : null) ?? {}, expectStatus: status, expectText, ...(status >= 400 ? { force: `the PR body's own step ${index + 1} request` } : {}) };
-    try { found.push(allowApi(shaped)); } catch { continue; }
-  }
+    try { return { call, action: allowApi(shaped) }; } catch (error) { return { call, skipped: String(error?.message ?? error) }; }
+  });
+}
+export function verificationCandidates(body) {
+  const found = verificationSteps(body).filter((item) => item.action).map((item) => item.action);
   const seen = new Set();
   return found.filter((item) => {
     const key = JSON.stringify([item.method, item.path, item.body, item.expectStatus, item.expectText]);
@@ -1736,7 +1752,7 @@ export async function resolveCommand(io = {}) {
   const reused = await reuseVerdict(io, { repo, item, sha, tree: headTree, diff: fullDiff, patchId, author: botLogin || gate.author });
   if (reused) { output({ stop: "true", mark: "success", description: statusDescription(reused), sha }); return; }
   if (!/^[0-9a-f]{40}$/.test(baseSha)) { output({ stop: "true", mark: "skip", sha }); return; }
-  const request = { ...bound, pr: item.number, baseSha, tree: headTree, patchId, diffSha256: compareLib.sha256(fullDiff), title: String(item.title ?? "").slice(0, 300), body: String(item.body ?? "").slice(0, 4000), coverageFiles: journeyLib.currentFiles(fileEntries).slice(0, FILE_LIST_CAP), files: listed.files, filesTruncated: listed.filesTruncated, authors: botLogin ? [] : gate.author, diff, boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1" };
+  const request = { ...bound, pr: item.number, baseSha, tree: headTree, patchId, diffSha256: compareLib.sha256(fullDiff), title: String(item.title ?? "").slice(0, 300), body: String(item.body ?? "").slice(0, PR_BODY_LIMIT), coverageFiles: journeyLib.currentFiles(fileEntries).slice(0, FILE_LIST_CAP), files: listed.files, filesTruncated: listed.filesTruncated, authors: botLogin ? [] : gate.author, diff, boardPath: BOARD_PATH, taskPath: TASK_PATH };
   if (botLogin) request.botLogin = botLogin;
   writeFileSync(path.join(dir, "request.json"), `${JSON.stringify(request)}\n`, { mode: 0o600 });
   output({ stop: "false", mark: "pending", description: "Planning a user check", pr: String(item.number), sha, base: baseSha, files: listed.files.join("\n"), authors: JSON.stringify(request.authors) });
@@ -1760,8 +1776,11 @@ export function headGrounding({ repo = "", sha = "", files = [], call = gh } = {
   ground.corpus = groundLib.corpusOf({ text: texts.join("\n") });
   return ground;
 }
+export function groundJourneys(journeys, ground) {
+  return groundLib.review({ journeys, corpus: ground.corpus, routes: ground.routes, fixtures: SEEDED_FIXTURES });
+}
 export async function settleGrounding({ plan, request, pages, reach, ask, picked, deps, bugfix, ground }) {
-  const review = groundLib.review({ journeys: plan.journeys, corpus: ground.corpus, routes: ground.routes, fixtures: SEEDED_FIXTURES });
+  const review = groundJourneys(plan.journeys, ground);
   plan.journeys = review.journeys;
   if (!review.readable) console.log("grounding: the head source was unread, so text and selector checks were skipped");
   if (review.dropped.length) console.log(`grounding dropped ${review.dropped.length}: ${review.dropped[0]}`);
@@ -1771,7 +1790,7 @@ export async function settleGrounding({ plan, request, pages, reach, ask, picked
   if (changeProblems.length) {
     console.log(`grounding: ${changeProblems.join("; ")}`);
     const retry = await planJourneys({ request, pages, reach, ask, key: deps.key, model: picked.model, models: picked.models, bugfix, ground, changeOnly: true, feedback: `The head source holds only these names. ${changeProblems.join("; ")}` });
-    const fixed = retry.items.length ? groundLib.review({ journeys: retry.items.slice(0, 1), corpus: ground.corpus, routes: ground.routes, fixtures: SEEDED_FIXTURES }) : null;
+    const fixed = retry.items.length ? groundJourneys(retry.items.slice(0, 1), ground) : null;
     const repaired = fixed && !fixed.problems.length && !fixed.dropped.length ? fixed.journeys[0] : null;
     if (repaired?.actions?.length) plan.journeys = [repaired, ...plan.journeys.filter((item) => !String(item.journey).startsWith("change:"))];
     else plan.unevaluated = `plan used text/selector not in source: ${changeProblems.join("; ")}`.slice(0, 500);
@@ -1795,6 +1814,25 @@ export function coverageRoots({ journeys = [], ...options } = {}) {
     return api.length && (entry.methods?.length ? entry.methods.every((method) => api.some((action) => (action.method || "GET").toUpperCase() === method)) : entry.file.startsWith("src/pages/api/"));
   });
 }
+export function changeReach({ files, pages, sources, readSource, boardPath, taskPath }) {
+  let surfaces = [];
+  let walked = null;
+  try {
+    walked = journeyLib.traceImports({ files, pages, sources, readSource, boardPath, taskPath });
+    surfaces = walked.surfaces;
+  } catch (error) {
+    console.log(`reach: ${failureText(error, 120)}`);
+  }
+  const screens = walked ? changedSurfaces({ files, walked }) : [];
+  const reach = [];
+  for (const item of surfaces) reach.push({ ...item });
+  for (const item of screens) {
+    const held = reach.find((each) => each.file === item.file);
+    if (held) Object.assign(held, { route: item.route, pages: held.pages?.length ? held.pages : item.pages });
+    else reach.push({ ...item });
+  }
+  return { surfaces, screens, reach };
+}
 export async function planFromRequest(request, deps = {}) {
   const ask = deps.ask ?? askVerifier;
   const binding = deps.binding ?? bindingNow();
@@ -1812,24 +1850,9 @@ export async function planFromRequest(request, deps = {}) {
   else if (!plan.unevaluated) {
     const bugfix = bugfixTitle(request.title) && hasAppCode(listed.files);
     const pages = deps.pages ?? readFeaturePages();
-    let surfaces = [];
-    let walked = null;
-    try {
-      walked = journeyLib.traceImports({ files: listed.files, pages, sources: deps.sources, readSource: deps.readSource, boardPath: request.boardPath, taskPath: request.taskPath });
-      surfaces = walked.surfaces;
-    } catch (error) {
-      console.log(`reach: ${failureText(error, 120)}`);
-    }
-    const screens = walked ? changedSurfaces({ files: listed.files, walked }) : [];
+    const { surfaces, screens, reach } = changeReach({ files: listed.files, pages, sources: deps.sources, readSource: deps.readSource, boardPath: request.boardPath, taskPath: request.taskPath });
     plan.reachable = surfaces.map((item) => item.file);
     plan.surfaces = screens.map((item) => item.route);
-    const reach = [];
-    for (const item of surfaces) reach.push({ ...item });
-    for (const item of screens) {
-      const held = reach.find((each) => each.file === item.file);
-      if (held) Object.assign(held, { route: item.route, pages: held.pages?.length ? held.pages : item.pages });
-      else reach.push({ ...item });
-    }
     const ground = deps.ground ?? headGrounding({ repo: String(process.env.GITHUB_REPOSITORY ?? ""), sha: request.sha, files: groundingFiles(listed.files, reach) });
     const journeys = await planJourneys({ request, pages, reach, ask, key: deps.key, model: picked.model, models: picked.models, bugfix, ground });
     plan.journeys = journeys.items;
