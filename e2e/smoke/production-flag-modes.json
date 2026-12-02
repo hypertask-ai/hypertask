@@ -5,7 +5,6 @@
   "modes": {
     "htpr-3533-google-calendar": "EVERYONE",
     "htpr-4857-add-to-slack": "EVERYONE",
-    "htpr-5908-local-writing-assistance": "EVERYONE",
     "htpr-5908-retype-lowercase": "EVERYONE",
     "htpr-6177-auto-task-descriptions": "OFF",
     "htpr-6312-my-tasks-priority-filter": "EVERYONE",

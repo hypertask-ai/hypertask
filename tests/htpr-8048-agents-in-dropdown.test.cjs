@@ -328,7 +328,7 @@ function placeholderFor(attribute, agentFlag = true) {
     react: { useRef: (initial) => ({ current: initial }), useContext: () => false, useEffect: noop },
     "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": { useFlag: (key) => key === AGENT_FLAG && agentFlag },
-    "@/lib/flags/keys": { HTPR_6906_AUTOCAP_UNDO_FLAG: "a", LOCAL_WRITING_ASSISTANCE_FLAG: "b" },
+    "@/lib/flags/keys": { HTPR_6906_AUTOCAP_UNDO_FLAG: "a" },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "c" },
     "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup": { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG: "d" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "e" },

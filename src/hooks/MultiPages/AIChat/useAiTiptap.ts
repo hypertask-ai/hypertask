@@ -17,7 +17,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { writingAssistanceEditorProps } from "@/components/RTE/writingAssistance";
 import { LocalWritingAssistance } from "@/components/RTE/writingAssistance";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG, LOCAL_WRITING_ASSISTANCE_FLAG } from "@/lib/flags/keys";
+import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import { SafeSplitBlock } from "@/components/RTE/Extensions/SafeSplitBlock";
 import { HTPR_8263_FULL_SCREEN_CHAT_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8263-full-screen-chat-cleanup";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
@@ -43,9 +43,6 @@ const useTiptapForAI = ({
 }) => {
   const projectIdRef = useRef(projectId);
   projectIdRef.current = projectId;
-  const localWritingAssistance = useFlag(LOCAL_WRITING_ASSISTANCE_FLAG);
-  const localWritingAssistanceRef = useRef(localWritingAssistance);
-  localWritingAssistanceRef.current = localWritingAssistance;
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
@@ -119,7 +116,6 @@ const useTiptapForAI = ({
       DisableEnter,
       SafeSplitBlock,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => localWritingAssistanceRef.current,
         undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),

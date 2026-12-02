@@ -25,7 +25,6 @@ const autoCapitalKey = new PluginKey<AutoCapital | null>("autoCapitalUndo");
 const AUTO_CAPITAL_HINT_MS = 1800;
 
 function capitalizeTypedSentenceStart(
-  localCapitalizationEnabled: () => boolean,
   undoEnabled: () => boolean,
   retypeEnabled: () => boolean,
   view: EditorView,
@@ -35,7 +34,6 @@ function capitalizeTypedSentenceStart(
   memory: RetypeMemory,
 ) {
   if (
-    !localCapitalizationEnabled() ||
     !view.editable ||
     view.composing ||
     !lowerCaseLetter.test(text)
@@ -119,7 +117,6 @@ function restoreLowercase(undoEnabled: () => boolean, view: EditorView, event: K
 }
 
 export const LocalWritingAssistance = Extension.create<{
-  localCapitalizationEnabled: () => boolean;
   undoCapitalizationEnabled: () => boolean;
   retypeLowercaseEnabled: () => boolean;
 }>({
@@ -127,7 +124,6 @@ export const LocalWritingAssistance = Extension.create<{
 
   addOptions() {
     return {
-      localCapitalizationEnabled: () => false,
       undoCapitalizationEnabled: () => false,
       retypeLowercaseEnabled: () => false,
     };
@@ -136,9 +132,7 @@ export const LocalWritingAssistance = Extension.create<{
   priority: 1000,
 
   addProseMirrorPlugins() {
-    const { localCapitalizationEnabled, undoCapitalizationEnabled, retypeLowercaseEnabled } = this.options;
-    const undoEnabled = () => localCapitalizationEnabled() && undoCapitalizationEnabled();
-    const retypeEnabled = () => localCapitalizationEnabled() && retypeLowercaseEnabled();
+    const { undoCapitalizationEnabled: undoEnabled, retypeLowercaseEnabled: retypeEnabled } = this.options;
     const memory: RetypeMemory = { pos: null };
     return [
       new Plugin<AutoCapital | null>({
@@ -229,7 +223,6 @@ export const LocalWritingAssistance = Extension.create<{
           handleKeyDown: (view, event) => restoreLowercase(undoEnabled, view, event),
           handleTextInput: (view, from, to, text) =>
             capitalizeTypedSentenceStart(
-              localCapitalizationEnabled,
               undoEnabled,
               retypeEnabled,
               view,

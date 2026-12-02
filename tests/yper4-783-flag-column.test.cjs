@@ -4,7 +4,7 @@ const { load } = require("./task-route-loader.cjs");
 const { NextRequest } = require("next/server");
 const noop = async () => undefined;
 const own = { key: "htpr-6906-autocap-undo", mode: "OWNER_AND_QA" };
-const dependency = { key: "htpr-5908-local-writing-assistance", mode: "OWNER_AND_QA" };
+const dependency = { key: "htpr-5908-retype-lowercase", mode: "OWNER_AND_QA" };
 
 function fixture({ flags = [own, dependency], projectId = 15, section = "Flag: Everyone", flagError = false } = {}) {
   const before = { id: 1, projectId, uniqueIndex: 6906, ticketNumber: "HTPR-6906", userId: 985, sectionId: 10, section: "In Progress", status: "Normal", title: "Fixture", description: "", description_: { content: `<a href="https://app.hypertask.ai/admin/flags/${dependency.key}">Flag</a>` } };
@@ -72,7 +72,7 @@ test("a released own flag cannot hide an unreleased linked flag", async () => {
   const h = fixture({ flags: [{ ...own, mode: "EVERYONE" }, dependency] });
   const result = await h.update();
   assert.equal(result.status, 409);
-  assert.match(result.json.message, /htpr-5908-local-writing-assistance/);
+  assert.match(result.json.message, /htpr-5908-retype-lowercase/);
 });
 
 for (const scenario of [

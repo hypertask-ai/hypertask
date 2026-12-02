@@ -28,7 +28,7 @@ import SlashCommands from "./Extensions/SlashCommands/SlashCommands";
 import Snippets from "./Extensions/Snippets/Snippets";
 import Link from "@tiptap/extension-link";
 import LazyEmoji from "./Extensions/LazyEmoji";
-import { HTPR_6906_AUTOCAP_UNDO_FLAG, LOCAL_WRITING_ASSISTANCE_FLAG } from "@/lib/flags/keys";
+import { HTPR_6906_AUTOCAP_UNDO_FLAG } from "@/lib/flags/keys";
 import suggestion from "./suggestion";
 import { createMentionData } from "./MentionData";
 import { Figma } from "./Extensions/FigmaTiptap";
@@ -99,9 +99,6 @@ const useTiptap = ({
   skillProjectIdRef.current = mentionProjectId;
   const isApple = useDeviceContext();
   const newTaskWindow = mode === "read-edit-description";
-  const localWritingAssistance = useFlag(LOCAL_WRITING_ASSISTANCE_FLAG);
-  const localWritingAssistanceRef = useRef(localWritingAssistance);
-  localWritingAssistanceRef.current = localWritingAssistance;
   const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
   const retypeLowercaseRef = useRef(retypeLowercase);
   retypeLowercaseRef.current = retypeLowercase;
@@ -227,7 +224,6 @@ const useTiptap = ({
       SafeSplitBlock,
       HypertaskPasteRule,
       LocalWritingAssistance.configure({
-        localCapitalizationEnabled: () => localWritingAssistanceRef.current,
         undoCapitalizationEnabled: () => autocapUndoRef.current,
         retypeLowercaseEnabled: () => retypeLowercaseRef.current,
       }),

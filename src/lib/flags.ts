@@ -40,6 +40,7 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8264-inbox-name-column",
+  "htpr-5908-local-writing-assistance",
   "htpr-7919-allowance-percent",
   "htpr-6817-slack-app",
   "htpr-7982-cancelled-free",
@@ -105,6 +106,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
   "htpr-8264-inbox-name-column": true,
+  "htpr-5908-local-writing-assistance": true,
   "htpr-7919-allowance-percent": true,
   "htpr-6817-slack-app": true,
   "htpr-7982-cancelled-free": true,
