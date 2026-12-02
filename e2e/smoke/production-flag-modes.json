@@ -82,7 +82,6 @@
     "htpr-7220-legacy-sse-keepalive": "EVERYONE",
     "htpr-7260-kanban-select-all": "EVERYONE",
     "htpr-7263-phone-hold-select": "EVERYONE",
-    "htpr-7289-resume-signup-provisioning": "EVERYONE",
     "htpr-7290-durable-signup-identify": "EVERYONE",
     "htpr-7292-shared-account-category": "EVERYONE",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",

@@ -169,14 +169,13 @@ test('a first provisioning creates every row once and one Stripe customer with a
   assert.equal(db.rows.user.stripe_customer_id, 'cus_new')
 })
 
-function loadResume({ user, enabled = true, provisionError = null }) {
+function loadResume({ user, provisionError = null }) {
   const calls = { provision: [], signups: [] }
   let current = { ...user }
   const client = { user: { findUnique: async () => current && { ...current } } }
   const prisma = client
   const load = loader({
     '@/lib/prisma': prisma,
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'htpr-7289-resume-signup-provisioning' && enabled },
     '@/lib/telemetry/analyticsIntents': { enqueueOutsideSaveAndProcessSoon: async (work) => work() },
     '@/lib/telemetry/signupCompleted': { enqueueSignupCompleted: async (db, input) => { assert.equal(db, prisma); calls.signups.push(input); return 'signup-intent' } },
     './provisionNewUser': { provisionNewUser: async (input) => {
@@ -213,12 +212,11 @@ test('a Better Auth recovery with no profile input uses the saved name, photo an
   assert.equal(calls.provision[0].stripeCustomerNameEmail, 'new@example.test')
 })
 
-test('established, old, guest and flag-off accounts are never re-provisioned and emit no signup', async () => {
+test('established, old and guest accounts are never re-provisioned and emit no signup', async () => {
   const cases = [
     { user: { ...recent, stripe_customer_id: 'cus_existing' } },
     { user: { ...recent, joinedAt: new Date(Date.now() - 8 * DAY) } },
     { user: { ...recent, uid: 'guest_abc' } },
-    { user: recent, enabled: false },
   ]
   for (const options of cases) {
     const { resumeIncompleteSignup, calls } = loadResume(options)
