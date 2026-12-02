@@ -28,7 +28,6 @@ import nookies from "nookies"
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
-import { HTPR_7550_CONNECT_OVERLAY_FLAG } from "@/lib/flags/keys";
 import { CommandMode } from "@/models/enums";
 import { showCommandsAtom, currentProjectAtom, boardLayoutAtom, boardLayoutPreferenceAtom, showAIChatInterfaceAtom, openAiChatByDefaultAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatPinnedAtom } from "@/store";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -1001,7 +1000,6 @@ const  LandingPage= ({
   user: IUser,
   authenticated: boolean,
 }) =>{
-  const connectOverlayEnabled = useFlag(HTPR_7550_CONNECT_OVERLAY_FLAG);
   const projectEntryEnabled = useFlag(HTPR_7799_PROJECT_ENTRY_FLAG);
   const {
   queryClient, router, releaseSecondaryStartup, secondaryStartupEnabled, isMblForChat,
@@ -1223,7 +1221,7 @@ return (
             _readinessSource={boardRender.readinessSource}
             _readinessProjectId={boardRender.readinessProjectId}
             _readinessRouteEntryId={boardRender.readinessRouteEntryId}
-            connectOverlayEnabled={connectOverlayEnabled ? boardRender.boardLayout !== "table" : false}
+            connectOverlayEnabled={boardRender.boardLayout !== "table"}
             />   
       ) : data?.updatedProjects?.[projectIndex] ? (
         hydrationFailedProjectId === data.updatedProjects[projectIndex].id ? (

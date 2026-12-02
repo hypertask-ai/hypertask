@@ -43,7 +43,7 @@ function harness({ rows = [], email = "fixture@example.test", fail = false } = {
     "@/lib/telemetry/activationAnalytics": { trackActivation: (...args) => { activations.push(args); return new Promise(() => {}); } },
     "@prisma/client": enums,
     "@/lib/prisma": prisma,
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer", HTPR_7550_CONNECT_OVERLAY_FLAG: "htpr-7550-connect-overlay" },
+    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer" },
     "@/lib/flags": { HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG: LAYOUT_FLAG, isFeatureEnabled: async (key, id) => { assert.equal(key, LAYOUT_FLAG); assert.equal(id, 42); flagReads.push([key, id]); return true; } },
     "@/lib/email/sendEmail": { sendEmail: async (email) => { sends.push(email); if (fail) throw new Error("Delivery failed"); } },
     "@/lib/onboarding/emails/agentConnected": { renderAgentConnectedEmail: (client, boardId) => ({ subject: "Your agent is connected", html: `${client}:${boardId}` }) },
