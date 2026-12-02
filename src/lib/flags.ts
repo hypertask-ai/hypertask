@@ -39,6 +39,7 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-8264-inbox-name-column",
   "htpr-7919-allowance-percent",
   "htpr-7982-cancelled-free",
   "htpr-9025-ai-box-outline",
@@ -101,6 +102,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8100-no-paid-fallback",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-8264-inbox-name-column": true,
   "htpr-7919-allowance-percent": true,
   "htpr-7982-cancelled-free": true,
   "htpr-9025-ai-box-outline": true,
