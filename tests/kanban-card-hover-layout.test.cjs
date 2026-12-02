@@ -50,7 +50,6 @@ const HTCButton = loadComponent(
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "light" }),
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
     "@/lib/flags/definitions/htpr-7749-header-icon-size": { HTPR_7749_HEADER_ICON_SIZE_FLAG: "htpr-7749-header-icon-size" },
@@ -73,7 +72,6 @@ const TaskTopRow = loadComponent(
     "@/components/Common/UserAvatar": empty,
     "../../TaskDetail/TaskOptions/HTCButton": HTCButton,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
     "@/lib/flags/definitions/htpr-8970-calm-cards": { HTPR_8970_CALM_CARDS_FLAG: "htpr-8970-calm-cards" },
@@ -91,7 +89,6 @@ const TaskDraggableContainer = loadComponent(
   {
     ...shared,
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
     "@/lib/flags/keys": {},
@@ -170,9 +167,10 @@ test("focused and selected containers do not introduce vertical borders or paddi
       })));
       try {
         const card = dom.window.document.body.firstElementChild;
-        assert.ok(card.classList.contains(blocked ? "border-l-[3px]" : "border-l-4"));
+        const stroked = blocked || (state.active && !state.selected);
+        assert.ok(card.classList.contains(stroked ? "border-l-4" : "border-l-0"));
         assert.doesNotMatch(card.className, /(?:^|\s)(?:border(?:-[tyb])?(?:-\d+|-\[\d[^\]]*\])?|p[tyb]?-\S+)(?:\s|$)/);
-        assert.equal(card.querySelector("a").className, "flex items-center p-2 gap-1.5 flex-wrap");
+        assert.equal(card.querySelector("a").className, `flex items-center gap-1.5 flex-wrap ${stroked ? "p-2" : "py-2 pr-2 pl-3"}`);
       } finally {
         dom.window.close();
       }
@@ -191,18 +189,15 @@ test("hover layout bugfix defaults to everyone", () => {
   assert.equal(hoverFlag.default.releaseRisk.risk, "small");
 });
 
-function loadCard(enabled, cleanup) {
+function loadCard(enabled) {
   const cn = (...args) => twMerge(clsx(args));
-  const flags = (key) =>
-    (key === hoverFlagKey && enabled) ||
-    (key === "htpr-8255-kanban-cleanup" && cleanup);
+  const flags = (key) => key === hoverFlagKey && enabled;
   const mocks = {
     ...shared,
     "@/hooks/useFlag": { useFlag: flags },
     "@/hooks/General/useCardParts": { useCardParts: () => ({}) },
     "@/lib/flags/keys": {},
     "@/lib/flags/definitions/htpr-8629-kanban-hover-layout": hoverFlag,
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": { HTPR_8255_KANBAN_CLEANUP_FLAG: "htpr-8255-kanban-cleanup" },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
     "@/lib/flags/definitions/htpr-7975-column-work-limits": {},
@@ -218,40 +213,38 @@ function loadCard(enabled, cleanup) {
 }
 
 for (const enabled of [false, true]) {
-  for (const cleanup of [false, true]) {
-    test(`card selection and content layout: fix ${enabled}, cleanup ${cleanup}`, () => {
-      const Card = loadCard(enabled, cleanup);
-      const app = mount();
-      const selections = [];
-      let opened = 0;
-      const props = {
-        task: { id: 42, projectId: 15, uniqueIndex: 42, ticketNumber: "HTPR-42", title: "Example card", notifications: [{ seen: false }], _count: { notifications: 1 }, parentTask: { ticketNumber: "HTPR-1", title: "Parent card" } },
-        currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false,
-        hover: false, hasDraft: false, openDetail: () => opened++, onSelectionClick: (id, event) => selections.push([id, event.shiftKey]),
-      };
-      try {
-        for (const state of [{}, { selected: true }, { selectionMode: true }]) {
-          app.render(React.createElement(Card, { ...props, ...state }));
-          const link = app.container.querySelector("a[href='/detail/project-15/42']");
-          const button = app.container.querySelector("button[aria-label$='item']");
-          const selecting = !!(state.selected || state.selectionMode);
-          assert.ok(link.textContent.includes("HTPR-1: Parent card"));
-          assert.ok(link.textContent.includes("HTPR-42"));
-          assert.ok(link.textContent.includes("Example card"));
-          assert.ok(link.querySelector(".task-ticket-id").parentElement.querySelector("svg"), "unread notification remains visible");
-          assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), !enabled);
-          assert.equal(link.classList.contains("pl-7"), selecting);
-          if (!selecting) assert.ok(link.classList.contains(cleanup ? "pl-3" : "p-2"));
-          assert.equal(button.classList.contains("-left-2"), enabled && !selecting);
-          assert.equal(button.classList.contains("left-2"), !enabled || selecting);
-          assert.equal(button.style.width, "15px");
-          React.act(() => button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: true })));
-          assert.deepEqual(selections.at(-1), [42, true]);
-          assert.equal(opened, 0, "selection must not open the card");
-        }
-      } finally {
-        app.close();
+  test(`card selection and content layout: fix ${enabled}`, () => {
+    const Card = loadCard(enabled);
+    const app = mount();
+    const selections = [];
+    let opened = 0;
+    const props = {
+      task: { id: 42, projectId: 15, uniqueIndex: 42, ticketNumber: "HTPR-42", title: "Example card", notifications: [{ seen: false }], _count: { notifications: 1 }, parentTask: { ticketNumber: "HTPR-1", title: "Parent card" } },
+      currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false,
+      hover: false, hasDraft: false, openDetail: () => opened++, onSelectionClick: (id, event) => selections.push([id, event.shiftKey]),
+    };
+    try {
+      for (const state of [{}, { selected: true }, { selectionMode: true }]) {
+        app.render(React.createElement(Card, { ...props, ...state }));
+        const link = app.container.querySelector("a[href='/detail/project-15/42']");
+        const button = app.container.querySelector("button[aria-label$='item']");
+        const selecting = !!(state.selected || state.selectionMode);
+        assert.ok(link.textContent.includes("HTPR-1: Parent card"));
+        assert.ok(link.textContent.includes("HTPR-42"));
+        assert.ok(link.textContent.includes("Example card"));
+        assert.ok(link.querySelector(".task-ticket-id").parentElement.querySelector("svg"), "unread notification remains visible");
+        assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), !enabled);
+        assert.equal(link.classList.contains("pl-7"), selecting);
+        if (!selecting) assert.ok(link.classList.contains("pl-3"));
+        assert.equal(button.classList.contains("-left-2"), enabled && !selecting);
+        assert.equal(button.classList.contains("left-2"), !enabled || selecting);
+        assert.equal(button.style.width, "15px");
+        React.act(() => button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: true })));
+        assert.deepEqual(selections.at(-1), [42, true]);
+        assert.equal(opened, 0, "selection must not open the card");
       }
-    });
-  }
+    } finally {
+      app.close();
+    }
+  });
 }

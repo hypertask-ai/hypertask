@@ -1,11 +1,9 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
-import { HTPR_8255_KANBAN_CLEANUP_FLAG } from "@/lib/flags/definitions/htpr-8255-kanban-cleanup";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8628_KANBAN_STICKY_HEADER_FLAG } from "@/lib/flags/definitions/htpr-8628-kanban-sticky-header";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG } from "@/lib/flags/keys";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 
 
 import dynamic from "next/dynamic";
@@ -138,7 +136,6 @@ export const Section = ({
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  const cleanup = useFlag(HTPR_8255_KANBAN_CLEANUP_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stickyHeader = useFlag(HTPR_8628_KANBAN_STICKY_HEADER_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
@@ -443,7 +440,7 @@ export const Section = ({
           {...draggableProps}
           tabIndex={-1}
           onClick={handleSectionClick}
-          data-kanban-cleanup={cleanup ? "" : undefined}
+          data-kanban-cleanup=""
           className={`
               ${hiddenBySearch ? "hidden" : ""}
               ${
@@ -472,25 +469,21 @@ export const Section = ({
             className={`
               ${isMbl ? "" : cardOverflowClamp ? "overflow-x-hidden overflow-y-auto " : "overflow-y-auto "}
               w-full sm:pb-20 h-full  max-h-inherit 
-              
               scrollbar-thin 
               hover:scrollbar-thumb-list-scroll-hover
               scrollbar-thumb-list-scroll
               scrollbar-track-kanban-column-scrollbar
               `}
-            data-kanban-cleanup-scroll={cleanup ? "" : undefined}
+            data-kanban-cleanup-scroll=""
           >
             <div
               {...dragHandleProps}
               data-sticky-header-fix={stickyHeader ? "" : undefined}
-              className={`task-detail-heading-tag bg-containerBackground py-2 !cursor-default ${
-                cleanup ? "pl-5 pr-2" : "px-2"
-              }`}
+              className="task-detail-heading-tag bg-containerBackground py-2 pl-5 pr-2 !cursor-default"
             >
               <TitleAndTasks
                 itemLen={section.items?.length ?? 0}
                 wipLimit={workLimits ? section.wipLimit : null}
-                cleanup={cleanup}
                 wipCount={!workLimits || section.wipLimit == null ? 0 : getManageColumnRows([section], currentProject.tasks)[0].taskCount}
                 title={section.section_title}
                 id={section.sectionId!}
@@ -556,7 +549,6 @@ export const Section = ({
                           onReveal={revealTask}
                           onOpen={openTask}
                           keyboardAccessible={taskModuleFailed}
-                          cleanup={cleanup}
                         />
                       ) : (
                         <TaskRenderer
@@ -651,14 +643,12 @@ const TitleAndTasks = ({
   wipCount,
   title,
   id,
-  cleanup = false,
 }: {
   itemLen: number;
   wipLimit?: number | null;
   wipCount: number;
   title: string;
   id: number;
-  cleanup?: boolean;
 }) => {
   const setShowCommands = useSetRecoilState(showCommandsAtom);
   const tabularCount = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
@@ -676,7 +666,7 @@ const TitleAndTasks = ({
           {title}
         </p>
         <p
-          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${cleanup ? "" : "mt-[2px]"} ${tabularCount ? "tabular-nums" : ""}`}
+          className={`kanban-column-count text-meta font-medium self-center ${wipLimit != null && wipCount > wipLimit ? "!text-destructive" : "text-text-light-gray"} ${tabularCount ? "tabular-nums" : ""}`}
           title={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
           aria-label={wipLimit == null ? undefined : `${wipCount} active tasks; limit ${wipLimit}${wipCount > wipLimit ? "; over limit" : ""}`}
         >
