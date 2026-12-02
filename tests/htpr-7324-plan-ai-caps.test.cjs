@@ -732,18 +732,18 @@ test("fallback credential lookup failures never escape with credential-bearing d
   }
 });
 
-test("broken BYOK automatic model call falls back to the shared key; a customer fallback still works", async () => {
+test("broken BYOK automatic model call refuses the shared key; a customer fallback still works", async () => {
   plan = "BYOK";
   const lookup = { trustedTeamId: "byok-model-team" };
   const model = byok.resolveAutomaticAiModel("claude", "claude-haiku-5-5", "sk_broken_customer", { haiku55Enabled: true, lookup, feature: "summary" });
-  assert.equal((await model.doGenerate({ prompt: [] })).content[0].text, "OK");
-  assert.deepEqual(providerCalls.map((call) => call.credential), ["sk_broken_customer", process.env.AI_GATEWAY_API_KEY]);
-  assert.deepEqual(providerCalls.map((call) => call.provider), ["claude", "openai"]);
+  await assert.rejects(model.doGenerate({ prompt: [] }), /customer model unavailable/);
+  assert.deepEqual(providerCalls.map((call) => call.credential), ["sk_broken_customer"]);
+  assert.deepEqual(providerCalls.map((call) => call.provider), ["claude"]);
   assert.ok(!keyReads.includes("managed_gateway"));
   keyRows.openai = "sk_customer_fallback";
   const working = byok.resolveAutomaticAiModel("claude", "claude-haiku-5-5", "sk_broken_customer", { haiku55Enabled: true, lookup, feature: "summary" });
   assert.equal((await working.doGenerate({ prompt: [] })).content[0].text, "OK");
-  assert.deepEqual(providerCalls.map((call) => call.credential), ["sk_broken_customer", process.env.AI_GATEWAY_API_KEY, "sk_broken_customer", "sk_customer_fallback"]);
+  assert.deepEqual(providerCalls.map((call) => call.credential), ["sk_broken_customer", "sk_broken_customer", "sk_customer_fallback"]);
 });
 
 test("flag-off retains BYOK shared-key fallback and the legacy $1/$40 and 10x policies", async () => {
