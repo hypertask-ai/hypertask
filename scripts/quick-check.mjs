@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { ensureFlagIndex } from "./lib/flag-index.cjs";
 
 const require = createRequire(import.meta.url);
 const FLAG_DEFINITION_PATHS = new Set([
@@ -276,6 +277,7 @@ if (!typeTargets.length && !fullTypecheck) {
   console.log("quick check: no changed TypeScript files, skipping the type check");
   skipped.push("types");
 } else {
+  ensureFlagIndex(root);
   mkdirSync(typeDirectory, { recursive: true });
   let configPath = typeConfig;
   let cachePath = typeCache;

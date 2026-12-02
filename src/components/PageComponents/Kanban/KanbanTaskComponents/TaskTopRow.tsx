@@ -1,8 +1,4 @@
 import React, { useContext, useMemo } from "react";
-import dynamic from "next/dynamic";
-const Tooltip = dynamic(() => import("@/components/Common/Tooltip"), {
-  ssr: false,
-});
 import CommentAndAssignees from "./CommentAndAssignees";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { Circle, Inbox } from "lucide-react";
@@ -15,7 +11,6 @@ import HTCButton from "../../TaskDetail/TaskOptions/HTCButton";
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { useFlag } from "@/hooks/useFlag";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import { HTPR_8970_CALM_CARDS_FLAG } from "@/lib/flags/definitions/htpr-8970-calm-cards";
 import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { stackFaces, useCardAgentStatus, type CardAgentStatus } from "@/lib/agentStatus/cardStatus";
@@ -58,7 +53,6 @@ interface ITaskTopRow {
   hover: boolean;
   archiveNotificationCallback: () => void;
   handleStarTask: () => void;
-  avatarSize?: number;
   staleClock?: React.ReactNode;
 }
 const TaskTopRow: React.FC<ITaskTopRow> = ({
@@ -76,7 +70,6 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   countSubtasks,
   subTaskSetting,
   hover,
-  avatarSize,
   staleClock,
 }) => {
   const updateTaskFocus = updateActiveItemAndItemInView;
@@ -91,10 +84,8 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
   const [_, _setCurrentUser] = useRecoilState(currentUserAtom);
 
   const isMbl = useContext(MobileViewContext);
-  const assigneeAvatarSize = avatarSize ?? (isMbl ? 18 : 22);
 
   const htcButtonCallback = () => updateTaskFocus(task);
-  const calm = useFlag(HTPR_8970_CALM_CARDS_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const agentPulseDot = useFlag(HTPR_7339_AGENT_PULSE_DOT_FLAG);
   const agentStatus = useCardAgentStatus(task, project);
@@ -130,13 +121,11 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
     );
   }
 
-  const showsUnreadDot = !calm && notifications?.length > 0 && notifications[0]?.seen === false;
-  const showsSavedDot = !showsUnreadDot && taskSaved && !(calm && hasNotifications);
+  const showsSavedDot = taskSaved && !hasNotifications;
   const showsSubtaskCount = subTaskSetting !== "None" && countSubtasks > 0;
   const showsCommentCount = Boolean(_count && _count > 0);
-  const showsAvatars = calm ? stackAvatars.length > 0 : assignees.length > 0 || agentAssignees.length > 0;
+  const showsAvatars = stackAvatars.length > 0;
   const hasVisibleContent = Boolean(
-    showsUnreadDot ||
       showsSavedDot ||
       ticketNumber ||
       hasNotifications ||
@@ -150,18 +139,14 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
 
   return (
     <>
-      <div className={cn("flex gap-1 flex-wrap basis-full items-center", calm && "[&>div.h-labelComponent]:!h-4 [&>div.h-labelComponent]:!px-0")}>
+      <div className="flex gap-1 flex-wrap basis-full items-center [&>div.h-labelComponent]:!h-4 [&>div.h-labelComponent]:!px-0">
         <span className="flex flex-grow gap-1 items-center relative">
-          {!calm && notifications &&
-          notifications?.length > 0 &&
-          notifications[0]?.seen === false ? (
-            <Circle size={7} className="fill-current text-[#5896F1] w-new-notification relative" strokeWidth={1.75} fill="currentColor"/>
-          ) : taskSaved && !(calm && hasNotifications) ? (
+          {showsSavedDot ? (
             <Circle size={7} className="fill-current text-[#FFCB33] w-new-notification relative" strokeWidth={1.75} fill="currentColor"/>
           ) : (
             <></>
           )}
-          <p className={cn("task-ticket-id font-medium text-content sm:text-meta text-text-light-gray uppercase text-left", calm && "text-micro sm:text-micro leading-4")}>{`${ticketNumber}`}</p>
+          <p className="task-ticket-id font-medium text-micro sm:text-micro leading-4 text-text-light-gray uppercase text-left">{`${ticketNumber}`}</p>
         </span>
 
         {isMbl ? (
@@ -171,8 +156,7 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
             {hover && <HTCButton isKanban={true} htcButtonCallback={htcButtonCallback} />}
           </div>
         )}
-        {calm ? (
-          hasNotifications && (
+        {hasNotifications && (
             <span
               role="button"
               aria-label={unread ? "New in your inbox" : "Also in your inbox"}
@@ -187,53 +171,20 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
             >
               <Inbox size={12} strokeWidth={1.75} />
             </span>
-          )
-        ) : hasNotifications ? (
-          <span
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              eHandler();
-            }}
-            style={{
-              fontSize: 12,
-            }}
-            className={`
-                relative group
-                whitespace-nowrap
-                border-[1px] border-light-black-border-1
-                bg-white-black-inverted text-white-black font-bold
-                py-[1px] 
-                px-[6px] 
-                h-labelComponent
-                rounded-sm`}
-          >
-            In inbox
-            <Tooltip
-              left={-100}
-              bottom={30}
-              text="Remove notification"
-              keyCombination={["E"]}
-              shouldReAdjustToViewport={false}
-            />
-          </span>
-        ) : (
-          <></>
         )}
         <SubtaskCount
           countSubTask={countSubtasks}
           currentSetting={subTaskSetting}
-          compact={calm}
+          compact
         />
         <CommentAndAssignees
           commentCount={_count}
           notifications={notifications}
-          compact={calm}
+          compact
         />
         {staleClock}
 
-        {calm ? (
-          stackAvatars.length > 0 && (
+        {stackAvatars.length > 0 && (
             <div
               data-testid="card-avatar-stack"
               onClick={(e) => {
@@ -246,52 +197,6 @@ const TaskTopRow: React.FC<ITaskTopRow> = ({
             >
               {stackAvatars}
             </div>
-          )
-        ) : (assignees.length > 0 || agentAssignees.length > 0) && (
-          <div
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              updateActiveItemAndItemInView(task);
-              setShowAssignModal(true);
-            }}
-            className="flex items-center"
-          >
-            {assignees
-              .slice(0, 5)
-              .map(
-                (
-                  assignee,
-                  index: React.Key | null | undefined
-                ) => (
-                  <UserAvatar
-                    key={index}
-                    alt=""
-                    className={`${
-                      index === 0 ? "ml-[0px] " : "ml-[-14px]"
-                    }`}
-                    name={assignee.displayName}
-                    photoURL={assignee.photoURL}
-                    size={assigneeAvatarSize}
-                    title={assignee.displayName}
-                  />
-                )
-              )}
-            {agentAssignees.slice(0, 5).map((agent, index) => (
-              <UserAvatar
-                agentId={agent.id}
-                key={agent.id}
-                alt={`Assigned agent: ${agent.displayName}`}
-                className={`${
-                  assignees.length > 0 || index > 0 ? "ml-[-14px]" : "ml-[0px]"
-                }`}
-                name={agent.displayName}
-                photoURL={agent.photoURL}
-                size={assigneeAvatarSize}
-                title={agent.displayName}
-              />
-            ))}
-          </div>
         )}
       </div>
     </>

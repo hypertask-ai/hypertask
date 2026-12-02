@@ -58,7 +58,7 @@ test("a card with unknown parts draws no detail and never the default parts", ()
   const card = read("src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx");
   assert.match(card, /const savedParts = useCardParts\(\);/);
   assert.match(card, /const parts = savedParts \?\? EMPTY_CARD_PARTS;/);
-  assert.match(card, /cardSettings \? parts : ALL_CARD_PARTS/);
+  assert.match(card, /cardPartsView\(task, blockingUser, parts\)/);
   assert.doesNotMatch(card, /\?\? DEFAULT_CARD_PARTS/);
   assert.ok(everyPart(EMPTY_CARD_PARTS));
 });

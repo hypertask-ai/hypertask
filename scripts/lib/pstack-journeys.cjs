@@ -55,6 +55,8 @@ const ROUTE_HOPS = 4;
 const HUB_IMPORTERS = 30;
 const TRACE_LIMIT = 6;
 const APP_ROUTE = /^src\/app\/(?!api\/)/;
+const JSON_RPC_ROUTE = /^src\/app\/mcp\/route\.[cm]?[jt]sx?$/;
+const ROUTE_HANDLER = /^src\/(?:app|pages)\/api\//;
 const PAGE_FILE = /^page\.(?:tsx|ts|jsx|js)$/;
 const NOT_A_SCREEN = /^(?:layout|template|error|global-error|not-found|loading|default)\.(?:tsx|ts|jsx|js)$/;
 const ROUTE_GROUP = /^\(.*\)$/;
@@ -377,13 +379,23 @@ function apiMethods(file, text) {
   return uniqueSorted(methods.filter((method) => /^(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(method)));
 }
 
+function isRouteHandler(file) { return ROUTE_HANDLER.test(file) || JSON_RPC_ROUTE.test(file); }
+
+const SCREEN_FILE = /\.(?:tsx|jsx|css|scss)$|^src\/(?:components|styles)\//;
+
+function headlessChange({ files, reach } = {}) {
+  const list = Array.isArray(reach) ? reach : [];
+  if (!list.length || currentFiles(files).some((file) => SCREEN_FILE.test(file))) return false;
+  return list.every((item) => !item?.route && isRouteHandler(repoPath(item?.file)));
+}
+
 function journeyRoots({ sources = defaultSources(), readSource = defaultReadSource, boardPath = "", taskPath = "" } = {}) {
   const pageDirs = pageRouteDirs(sources);
   const listed = new Set(sources);
-  const entries = sources.filter((file) => PAGE_FILE.test(path.posix.basename(file)) || /^src\/(?:app|pages)\/api\//.test(file)).map((file) => ({ file, route: appRoute(file, { boardPath, taskPath, pageDirs }), methods: apiMethods(file, readSource(file)) }));
+  const entries = sources.filter((file) => PAGE_FILE.test(path.posix.basename(file)) || isRouteHandler(file)).map((file) => ({ file, route: appRoute(file, { boardPath, taskPath, pageDirs }), methods: JSON_RPC_ROUTE.test(file) ? ["POST"] : apiMethods(file, readSource(file)) }));
   return entries.flatMap((entry) => {
     const roots = [entry];
-    if (/^src\/(?:app|pages)\/api\//.test(entry.file)) return roots;
+    if (isRouteHandler(entry.file)) return roots;
     for (let dir = path.posix.dirname(entry.file); dir === "src/app" || dir.startsWith("src/app/"); dir = path.posix.dirname(dir)) {
       for (const ext of SOURCE_EXT) if (listed.has(`${dir}/layout${ext}`)) roots.push({ file: `${dir}/layout${ext}`, route: entry.route, pageFile: entry.file });
     }
@@ -410,7 +422,9 @@ module.exports = {
   SHARED_DIRS,
   apiPathOf,
   currentFiles,
+  headlessChange,
   importClosure,
+  isRouteHandler,
   journeyIds,
   journeyRoots,
   notProduct,

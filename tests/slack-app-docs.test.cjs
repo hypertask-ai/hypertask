@@ -29,7 +29,7 @@ test("all configured endpoints and assistant/chat events are documented", () => 
 });
 
 test("rollout, identity, storage, signed webhook and deferred-operation risks are explicit", () => {
-  for (const text of ["htpr-6817-slack-app", "Owner + QA", "When off", "thirteen", "fourteen", "HyperAI integration identity", "five-minute", "single-use", "persistent Redis", "Marketplace", "Do not uninstall", "Live Slack verification"]) {
+  for (const text of ["htpr-6817-slack-app", "retired", "permanent", "thirteen", "fourteen", "HyperAI integration identity", "five-minute", "single-use", "persistent Redis", "Marketplace", "Do not uninstall", "Live Slack verification"]) {
     assert.ok(doc.includes(text), text);
   }
   assert.equal(doc.includes("\u2014"), false);

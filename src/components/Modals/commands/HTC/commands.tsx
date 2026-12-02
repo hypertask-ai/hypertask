@@ -2,21 +2,19 @@ import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
 import { HTPR_7907_COLUMN_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7907-column-archive";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8829_CTRLJ_PLUS_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8829-ctrlj-plus-composer";
 import { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG } from "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs";
 import { HTPR_8945_CTRL_TAB_PALETTE_FLAG } from "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette";
 import { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG } from "@/lib/flags/definitions/htpr-8943-ctrlk-tabs-on-top";
 import { HTPR_8947_CTRLK_NO_FOOTER_FLAG } from "@/lib/flags/definitions/htpr-8947-ctrlk-no-footer";
 import { HTPR_8954_CTRLK_FILLED_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-8954-ctrlk-filled-search";
-import { HTPR_8055_FLOATING_ELEVATION_FLAG } from "@/lib/flags/definitions/htpr-8055-floating-elevation";
-import { HTPR_8991_RIGHT_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-8991-right-column";
+import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
+import { isRailHiddenOnPage, LEFT_SIDEBAR_KEY, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
   ADD_FIELD_COMMAND_PREFIX,
   ADD_FIELD_EVENT,
   type AddFieldEventDetail,
   type AddFieldPalettePayload,
 } from "@/lib/taskDetail/rightColumnFields";
-import { HTPR_8971_CARD_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-8971-card-settings";
 import {
   useCallback,
   useContext,
@@ -44,7 +42,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
 import { HTPR_8241_PAGES_INTENT_HOLD_FLAG } from "@/lib/flags/definitions/htpr-8241-pages-intent-hold";
-import { Search, Sparkles } from "lucide-react";
+import { Search } from "lucide-react";
 import { ModalBody } from "reactstrap";
 import styles from "@/styles/linksModal.module.scss";
 import { CommandGroup, ICommandList } from "./HTCTypes";
@@ -52,7 +50,6 @@ import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7656_CTRLJ_SKILL_MENU_FLAG , HTPR_7939_GROK_GEMINI4_MODELS_FLAG , HTPR_6936_ASK_AI_FULLSCREEN_FLAG , HTPR_7307_CTRLJ_FOOTER_CLICKABLE_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG ,
-  GOOGLE_CALENDAR_FLAG,
   HTPR_7260_KANBAN_SELECT_ALL_FLAG,
   HTPR_6868_TICKET_PREFIX_FLAG,
 } from "@/lib/flags/keys";
@@ -134,14 +131,12 @@ const Commands = (props: Props) => {
     focusProxy,
   } = props;
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
-  const floatingElevation = useFlag(HTPR_8055_FLOATING_ELEVATION_FLAG);
-  const plusComposerEnabled = useFlag(HTPR_8829_CTRLJ_PLUS_COMPOSER_FLAG);
   const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
   const integratedTabsFlag = useFlag(HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG);
   const tabsOnTopFlag = useFlag(HTPR_8943_CTRLK_TABS_ON_TOP_FLAG);
   const noFooterFlag = useFlag(HTPR_8947_CTRLK_NO_FOOTER_FLAG);
   const filledSearchFlag = useFlag(HTPR_8954_CTRLK_FILLED_SEARCH_FLAG);
-  const rightColumnFlag = useFlag(HTPR_8991_RIGHT_COLUMN_FLAG);
+  const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const columnArchiveEnabled = useFlag(HTPR_7907_COLUMN_ARCHIVE_FLAG);
   const triageInboxFlag = useFlag(HTPR_8044_TRIAGE_INBOX_FLAG);
   const safeInboxBatches = useFlag("htpr-8045-inbox-batches");
@@ -183,7 +178,6 @@ const Commands = (props: Props) => {
   const pathname = usePathname();
   const router = useRouter();
   const refreshSearchOnCommandsChange = useFlag(HTPR_8025_REACTIVE_COMMAND_SEARCH_FLAG);
-  const cardSettings = useFlag(HTPR_8971_CARD_SETTINGS_FLAG);
   const amoledModeOutline = useFlag(HTPR_8015_AMOLED_MODE_OUTLINE_FLAG);
   const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
@@ -242,7 +236,6 @@ const Commands = (props: Props) => {
   const githubConnectEnabled = useFlag(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG);
   let hiddenGithubCommandKey: string | null = "settingsGithub";
   if (githubConnectEnabled) hiddenGithubCommandKey = null;
-  const googleCalendarSettingsEnabled = useFlag(GOOGLE_CALENDAR_FLAG);
   const autoTaskDescriptionsEnabled = useFlag("htpr-6177-auto-task-descriptions");
   const currentPageActions = useRecoilValue(currentPageActionsAtom);
   const pageActions = isMobile && currentPageActions &&
@@ -295,7 +288,6 @@ const Commands = (props: Props) => {
             command.key !== hiddenAlwaysUseCommandKey &&
             !hiddenXaiCommandKeys.split(" ").includes(command.key) &&
             command.key !== hiddenGithubCommandKey &&
-            (command.key !== "settingsCalendarKeepTasksUpdated" || googleCalendarSettingsEnabled) &&
             (command.key !== "settingsTaskPageSuggestDescriptionsFromTaskTitles" || autoTaskDescriptionsEnabled) &&
             isTicketPrefixCommandVisible(command) &&
             (command.commandMode !== CommandMode.ToggleBoardTimeTracking ||
@@ -326,12 +318,7 @@ const Commands = (props: Props) => {
             };
           }
           if (command.commandMode === CommandMode.ToggleCalendarWeekends) {
-            return {
-              ...command,
-              name: calendarSettings.showWeekends
-                ? "Hide weekends"
-                : "Show weekends",
-            };
+            return { ...command, name: calendarSettings.showWeekends ? "Hide weekends" : "Show weekends" };
           }
           return command;
         }),
@@ -342,6 +329,9 @@ const Commands = (props: Props) => {
       commandMode: CommandMode.Command,
       keywords: "table title wrap truncate multiline single line",
     });
+    if (hideLeftSidebar && appShellRailOn && !isMobile) registryGroups.find((group) => group.group === "App shell surfaces")?.commandLists.push({
+      key: "toggleLeftSidebar", name: leftSidebarCommandName(isRailHiddenOnPage()), keyboard: ["CTRL", LEFT_SIDEBAR_KEY],
+      commandMode: CommandMode.Command, keywords: "hide show left sidebar rail navigation full width focus" });
     const boardsInsertIndex = contextOptions?.commentOptions ? 2 : 1;
     const commandGroups = [
       ...registryGroups.slice(0, boardsInsertIndex),
@@ -433,7 +423,7 @@ const Commands = (props: Props) => {
   }, [
     columnArchiveEnabled,
     triageInboxEnabled,
-    appShellRailOn,
+    appShellRailOn, hideLeftSidebar,
     kanbanSelectAllEnabled,
     selectedTasksFirst,
     boardLayout,
@@ -446,7 +436,6 @@ const Commands = (props: Props) => {
     standalonePages,
     pathname,
     hiddenGithubCommandKey,
-    googleCalendarSettingsEnabled,
     hiddenBasetenCommandKey,
     hiddenAlwaysUseCommandKey,
     hiddenXaiCommandKeys,
@@ -480,7 +469,7 @@ const Commands = (props: Props) => {
 
   const paletteCommands = useCardSettingsCommands(
     allCommands_,
-    cardSettings ? contextOptions?.context ?? "Others" : null,
+    contextOptions?.context ?? "Others",
   );
   const emptyQueryCommands = useMemo(() => {
     if (scope !== "board") return paletteCommands;
@@ -495,8 +484,8 @@ const Commands = (props: Props) => {
     handleCommandSelect, hoveredGroup, setHoveredGroupIndex, setCurrentCommandIndex,
     setSelectedCommand,
   } = useHTC(
-    rightColumnFlag && scope === "add-field" ? addFieldCommands : paletteCommands,
-    rightColumnFlag && scope === "add-field" ? addFieldCommands : emptyQueryCommands,
+    scope === "add-field" ? addFieldCommands : paletteCommands,
+    scope === "add-field" ? addFieldCommands : emptyQueryCommands,
     !isMobile,
     refreshSearchOnCommandsChange,
   );
@@ -664,7 +653,7 @@ const Commands = (props: Props) => {
       if (!findCommandPosition(filterCommands, command)) return;
       if (isDemo) return callback()
       if(isInteractive) return callback(command)
-      if (rightColumnFlag && scope === "add-field" && addFieldPayload &&
+      if (scope === "add-field" && addFieldPayload &&
           command.key.startsWith(ADD_FIELD_COMMAND_PREFIX)) {
         resetShowCommands();
         const detail: AddFieldEventDetail = {
@@ -741,12 +730,8 @@ const Commands = (props: Props) => {
         resetShowCommands();
         return;
       }
-        setTimeout(() => {
-          handleAction&&handleAction(
-                    command.commandMode,
-                    command.payload ?? command.name
-                  );
-                }, 1);
+      if (command.key === "toggleLeftSidebar") { resetShowCommands(); if (hideLeftSidebar) window.dispatchEvent(new Event(LEFT_SIDEBAR_TOGGLE_EVENT)); return; }
+        setTimeout(() => handleAction?.(command.commandMode, command.payload ?? command.name), 1);
     }
 
   useEffect(() => {
@@ -799,7 +784,7 @@ const Commands = (props: Props) => {
     };
     document.addEventListener("keydown", switchTab, true);
     return () => document.removeEventListener("keydown", switchTab, true);
-  }, [newTaskWindow, isCompose, writing, setShowCommands, skillMenuOwnsKeys, plusComposerEnabled, tabPaletteCycle, isMobile]);
+  }, [newTaskWindow, isCompose, writing, setShowCommands, skillMenuOwnsKeys, tabPaletteCycle, isMobile]);
 
   const integratedTabs = newTaskWindow && !isMobile && !isDemo && !isInteractive;
   const modeSwitch = !isDemo && !isInteractive ? (
@@ -807,9 +792,7 @@ const Commands = (props: Props) => {
       <SettingsScopeTabs
         tabs={newTaskWindow ? [
           { id: "search", label: <>Search<Tooltip portal left={0} bottom={-45} text="Search" keyCombination={getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple)} /></> },
-          plusComposerEnabled
-            ? { id: "compose", label: <>New Task<Tooltip portal left={0} bottom={-45} text="New Task" keyCombination={getShortcutDisplay({ key: 74, modifiers: ["ctrl"], description: "New Task" }, isApple)} /></> }
-            : { id: "compose", className: "text-hypertasks-ai-purple hover:text-hypertasks-ai-purple", label: <><span className="flex items-center gap-2"><Sparkles size={18} strokeWidth={1.75} aria-hidden />New Task</span><Tooltip portal left={0} bottom={-45} text="New Task" keyCombination={getShortcutDisplay({ key: 74, modifiers: ["ctrl"], description: "New Task" }, isApple)} /></> },
+          { id: "compose", label: <>New Task<Tooltip portal left={0} bottom={-45} text="New Task" keyCombination={getShortcutDisplay({ key: 74, modifiers: ["ctrl"], description: "New Task" }, isApple)} /></> }
         ] : [{ id: "search", label: "Search" }, { id: "compose", label: "Compose" }]}
         activeId={isCompose ? "compose" : "search"}
         onSelect={(paletteTab) => setShowCommands((previous) => ({ ...previous, paletteTab: paletteTab as "search" | "compose" }))}
@@ -905,7 +888,7 @@ const Commands = (props: Props) => {
         className={`paletteModalSizing sm:top-[24%] sm:min-w-[560px] sm:max-h-fit ${styles.links_modal} ${isInteractive ? "relative group" : ""}`}
         modalClassName="pr-[var(--ht-ai-sidebar-width,0px)]"
         contentClassName={cn(
-          floatingElevation && "shadow-floating",
+          "shadow-floating",
           !isDemo && !isInteractive ? "rounded-[5px] overflow-visible" : "rounded-[5px] overflow-hidden",
         )}
       >

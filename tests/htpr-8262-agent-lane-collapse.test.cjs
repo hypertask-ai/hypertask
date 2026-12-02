@@ -4,7 +4,6 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const flagKey = "htpr-8262-agent-lane-collapse";
 const icon = () => React.createElement("i", null);
 
 const thought = {
@@ -17,7 +16,7 @@ const thought = {
 };
 
 function loadRow(fold) {
-  const { flagEnabled, foldTaskId = 15 } = fold;
+  const { foldTaskId = 15 } = fold;
   return loadModule(
     "src/components/PageComponents/TaskDetail/CommentAndDescription/AgentRunActivityRow.tsx",
     {
@@ -27,40 +26,29 @@ function loadRow(fold) {
       "./CommentContainer/CommentBodyDesktop": { default: ({ children }) => React.createElement("div", { "data-comment-card": true }, children) },
       "@/styles/tiptap.module.scss": { default: { unstacked_grid_row1: "header", unstacked_grid_row2: "body" } },
       "@/components/Common/RelativeTime": { default: () => React.createElement("time", null, "2h") },
-      "@/hooks/useFlag": { useFlag: () => flagEnabled },
       "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ agentLaneFold: { taskId: foldTaskId, collapsed: fold.collapsed ?? false, version: fold.version ?? 1 } }) },
       "@/lib/agentRuns/model": {},
       "@/lib/agentRuns/taskActivityFeed": { safeAgentRunActivityLink: () => null },
-      "@/lib/flags/definitions/htpr-8262-agent-lane-collapse": { HTPR_8262_AGENT_LANE_COLLAPSE_FLAG: flagKey },
       "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
       "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
     },
   ).default;
 }
 
-function render({ flagEnabled, collapsed = false, activity = thought, taskId = 15, foldTaskId = 15 }) {
-  const Row = loadRow({ flagEnabled, collapsed, foldTaskId });
+function render({ collapsed = false, activity = thought, taskId = 15, foldTaskId = 15 }) {
+  const Row = loadRow({ collapsed, foldTaskId });
   return renderToStaticMarkup(React.createElement(Row, { activity, taskId }));
 }
 
 const isFoldedRow = (html) => html.includes("text-ellipsis");
 
-test("flag off preserves the original expanded inset even when the thread is collapsed", () => {
-  const html = render({ flagEnabled: false, collapsed: true });
-  assert.equal(isFoldedRow(html), false);
-  assert.match(html, /role="group"/);
-  assert.match(html, /px-3 py-1/);
-  assert.match(html, /px-3 py-2/);
-  assert.doesNotMatch(html, /data-comment-card/);
-});
-
 test("thread collapse folds agent entries, and restore opens the shared comment card", () => {
-  const folded = render({ flagEnabled: true, collapsed: true });
+  const folded = render({ collapsed: true });
   assert.equal(isFoldedRow(folded), true);
   assert.match(folded, /h-\[29px\]/);
   assert.match(folded, /my-\[4px\]/);
   assert.match(folded, /aria-expanded="false"/);
-  const open = render({ flagEnabled: true, collapsed: false });
+  const open = render({ collapsed: false });
   assert.equal(isFoldedRow(open), false);
   assert.match(open, /aria-expanded="true"/);
   assert.match(open, /data-comment-card/);
@@ -69,10 +57,10 @@ test("thread collapse folds agent entries, and restore opens the shared comment 
 
 test("collapse also applies to a question and restores its options", () => {
   const activity = { ...thought, type: "elicitation", options: [{ value: "yes", label: "Yes" }] };
-  const folded = render({ flagEnabled: true, collapsed: true, activity });
+  const folded = render({ collapsed: true, activity });
   assert.match(folded, /aria-expanded="false"/);
   assert.doesNotMatch(folded, /Choose a response/);
-  const open = render({ flagEnabled: true, collapsed: false, activity });
+  const open = render({ collapsed: false, activity });
   assert.match(open, /role="group" aria-label="Agent elicitation"/);
   assert.match(open, /role="button" tabindex="0" aria-label="Agent elicitation" aria-expanded="true"/);
   assert.match(open, /Choose a response/);
@@ -80,11 +68,11 @@ test("collapse also applies to a question and restores its options", () => {
 });
 
 test("a fold from another task does not collapse this task", () => {
-  assert.equal(isFoldedRow(render({ flagEnabled: true, collapsed: true, foldTaskId: 16 })), false);
+  assert.equal(isFoldedRow(render({ collapsed: true, foldTaskId: 16 })), false);
 });
 
 test("the folded row is keyboard operable", () => {
-  const html = render({ flagEnabled: true, collapsed: true });
+  const html = render({ collapsed: true });
   assert.match(html, /tabindex="0"/);
   assert.match(html, /focus-visible:bg-hover-active/);
 });
@@ -97,7 +85,7 @@ test("elicitation collapse keeps keyboard focus without stealing outside focus",
   const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(global, key, { value, configurable: true, writable: true });
-  const fold = { flagEnabled: true, collapsed: false };
+  const fold = { collapsed: false };
   const Row = loadRow(fold);
   const activity = { ...thought, type: "elicitation", options: [{ value: "yes", label: "Yes" }] };
   const root = createRoot(document.getElementById("root"));
@@ -133,16 +121,6 @@ test("elicitation collapse keeps keyboard focus without stealing outside focus",
   }
 });
 
-test("the flag is a reversible low-risk improvement for owner and QA", () => {
-  const { default: flag } = loadModule("src/lib/flags/definitions/htpr-8262-agent-lane-collapse.ts");
-  assert.equal(flag.key, flagKey);
-  assert.equal(flag.kind, "improvement");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.ok(flag.releaseRisk.reason);
-  assert.equal(flag.releaseRisk.highRisk, undefined);
-});
-
 test("the real thread hook toggles all rows across a refresh", async () => {
   const { JSDOM } = require("jsdom");
   const { createRoot } = require("react-dom/client");
@@ -164,13 +142,9 @@ test("the real thread hook toggles all rows across a refresh", async () => {
   let context;
   let signal = 0;
   let query = thread;
-  let flagEnabled = true;
   let currentUser = null;
   let events = null;
   const useHook = loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts", {
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && flagEnabled },
-    "@/lib/flags/definitions/htpr-8262-agent-lane-collapse": { HTPR_8262_AGENT_LANE_COLLAPSE_FLAG: flagKey },
-    "@/lib/flags/keys": { HTPR_7315_UNREAD_TICKET_OPENS_TOP_FLAG: "unread" },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => context },
     "@/utils/helperFunctions/helperFunctions": { emptyDescription: "", returnIfModalOrInputActive: () => false },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
@@ -192,7 +166,7 @@ test("the real thread hook toggles all rows across a refresh", async () => {
     "@/lib/constants/keyboard-handler": { KeyCodes: {} },
     "@/lib/constants/constants": {},
   }).default;
-  const queryClient = { getQueryData: () => ({}) };
+  const queryClient = { getQueryData: () => ({}), setQueryData: () => {} };
   let result;
   function Harness() {
     const [stacked, setStackedState] = React.useState({ 0: false, 1: false, 2: false });
@@ -230,24 +204,14 @@ test("the real thread hook toggles all rows across a refresh", async () => {
     assert.deepEqual(result.stacked, { 0: false, 1: false, 2: false, 3: false, 4: false });
     assert.equal(context.agentLaneFold.collapsed, false);
 
-    query = thread;
-    flagEnabled = false;
-    await React.act(async () => root.render(React.createElement(Harness, { key: "flag-off" })));
-    signal++;
-    await React.act(async () => root.render(React.createElement(Harness, { key: "flag-off" })));
-    signal++;
-    await React.act(async () => root.render(React.createElement(Harness, { key: "flag-off" })));
-    assert.deepEqual(result.stacked, { 0: true, 1: false, 2: true });
-    assert.equal(context.agentLaneFold.collapsed, false);
-
     currentUser = { id: 1 };
     query = thread.map((comment) => ({ ...comment, creatorId: 1 }));
-    await React.act(async () => root.render(React.createElement(Harness, { key: "flag-off" })));
+    await React.act(async () => root.render(React.createElement(Harness)));
     await React.act(async () => context.setStacked({ 0: true, 1: true, 2: true }));
     events = [];
     query = query.map((comment) => ({ ...comment }));
-    await React.act(async () => root.render(React.createElement(Harness, { key: "flag-off" })));
-    assert.deepEqual(events, ["stacked", "seen"]);
+    await React.act(async () => root.render(React.createElement(Harness)));
+    assert.deepEqual(events, ["seen", "stacked"]);
     assert.deepEqual(result.stacked, { 0: true, 1: false, 2: true });
     events = null;
   } finally {

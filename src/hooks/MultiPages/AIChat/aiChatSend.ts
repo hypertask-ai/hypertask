@@ -23,7 +23,7 @@ import { historyContent } from "@/lib/ai/ticketRowsHistory";
 
 type Context = Pick<ReturnType<typeof useAiChatSessions>, "isByokBlocked" | "fileUpload" | "billing" | "isDemo" | "chatRoute" | "drainQueuedMessage" | "handleSendMessageRef"> &
   Pick<ReturnType<typeof useAiChatState>, "sessionPagingEnabled" | "getDisplayedSession" | "resolveHistorySession" | "sessionsRef" | "isTyping" | "editor" | "messageQueueRef" | "setQueuedMessages" | "sendInFlightRef" | "settleSendRef" | "surface" | "inViewObject" | "currentProject" | "setIsTyping" | "addMessageToSessionQuery" | "scopedProjectId" | "isFullScreenChat" | "taskId" | "dockedProjectId" | "setAiChatBoardSessionMap" | "modelTeamId" | "contextList" | "currentAiOption" | "usesPlanDefault" | "agentSessionAiOption" | "spansAllBoards" | "boardScopeIsExplicit" | "ticketScopeSelected" | "pathname" | "currentUser" | "streamingSessionRef" | "streamingAssistantMessageRef" | "setCurrentStreamingSession" | "streamingRequestRef" | "token" | "setAgentStatus" | "updateSessionTitle" | "queryClient" | "updateLastMessageInSessionCache" | "appendMessageToSessionCache"> &
-  Pick<ReturnType<typeof useAiChatAttachments>, "waitForChatSession" | "buildGuestBoard" | "processAttachments"> & { skillDraftsEnabled: boolean; ticketRowsEnabled?: boolean; parallelStreams?: SessionStreams; progressiveChatCreateEnabled?: boolean; reloadTaskAfterChat: boolean; connectionRetry?: boolean; chipSendSignal?: typeof signalAiChip; persistentQueue?: SessionMessageQueue; stopClosesStream?: boolean; initializeMissingSession?: boolean; navigateToTask?: (projectId: number, uniqueIndex: number) => void };
+  Pick<ReturnType<typeof useAiChatAttachments>, "waitForChatSession" | "buildGuestBoard" | "processAttachments"> & { skillDraftsEnabled: boolean; ticketRowsEnabled?: boolean; parallelStreams?: SessionStreams; reloadTaskAfterChat: boolean; connectionRetry?: boolean; chipSendSignal?: typeof signalAiChip; persistentQueue?: SessionMessageQueue; stopClosesStream?: boolean; initializeMissingSession?: boolean; navigateToTask?: (projectId: number, uniqueIndex: number) => void };
 
 export function createAiChatSend(context: Context, searchHandoff?: { preserveComposer: true; onSettled: () => void }) {
   const sessionId = context.getDisplayedSession?.()?.id;
@@ -38,7 +38,7 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
   pathname, currentUser, billing, isDemo, streamingSessionRef,
   streamingAssistantMessageRef, setCurrentStreamingSession, streamingRequestRef, chatRoute, token,
   setAgentStatus, updateSessionTitle, queryClient, updateLastMessageInSessionCache,
-  appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat, ticketRowsEnabled = false, progressiveChatCreateEnabled, connectionRetry, chipSendSignal, stopClosesStream, navigateToTask,
+  appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat, ticketRowsEnabled = false, connectionRetry, chipSendSignal, stopClosesStream, navigateToTask,
   } = scopedContext;
 
 
@@ -375,7 +375,7 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
           await consumeAiChatStream({
             isCurrentStream: ownsSend,
             response: { body: response.body }, setAgentStatus, assistantMessageId, session, addMessageToSessionQuery,
-            updateSessionTitle, setIsTyping, queryClient, streamTaskId, reloadTaskAfterChat, ticketRowsEnabled, progressiveChatCreateEnabled, navigateToTask, skillDraftsEnabled,
+            updateSessionTitle, setIsTyping, queryClient, streamTaskId, reloadTaskAfterChat, ticketRowsEnabled, navigateToTask, skillDraftsEnabled,
           });
           refusalMessage = null;
           break;

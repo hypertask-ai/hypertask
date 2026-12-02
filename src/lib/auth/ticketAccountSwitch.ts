@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/definitions/htpr-6868-ticket-prefix";
 import { Status } from "@prisma/client";
@@ -111,6 +112,23 @@ export function decideTicketAccountSwitch(
   if (openers.length === 1) return { action: "switch", sessionToken: openers[0].sessionToken };
   if (openers.length > 1) return { action: "choose" };
   return { action: "stay" };
+}
+
+export async function resolveBoardAccountSwitch(
+  currentUserId: number,
+  projectId: number,
+  accounts: DeviceAccount[],
+): Promise<TicketAccountSwitch> {
+  const canOpen = async (userId: number) => Boolean(await prisma.project.findFirst({
+    where: { id: projectId, status: "Normal", ...getProjectWhere(userId) },
+    select: { id: true },
+  }));
+  if (await canOpen(currentUserId)) return { action: "stay" };
+  const openers: DeviceAccount[] = [];
+  for (const account of accounts) {
+    if (account.userId !== currentUserId && await canOpen(account.userId)) openers.push(account);
+  }
+  return decideTicketAccountSwitch(currentUserId, openers, () => true);
 }
 
 export async function resolveTicketAccountSwitch(input: {

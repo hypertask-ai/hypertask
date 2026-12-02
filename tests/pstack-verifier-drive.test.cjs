@@ -74,3 +74,35 @@ test("the phone lane starts while the desktop lane is still loading", { skip: br
     rmSync(work, { recursive: true, force: true });
   }
 });
+
+test("viewport plans open the existing Auto and phone Gauge controls", { skip: browserSkip }, async () => {
+  const { parsePlan, drivePlan } = await loadVerifier();
+  const html = `<style>@media(min-width:600px){#phone{display:none}}@media(max-width:599px){#desktop{display:none}}</style>
+    <button id="desktop" onclick="document.querySelector('output').textContent='Desktop models'">Auto</button>
+    <button id="phone" aria-label="Choose AI model. Current: Auto" onclick="document.querySelector('output').textContent='Phone models'">◴</button><output></output>`;
+  const server = createServer((request, response) => {
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(html);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const work = mkdtempSync(path.join(tmpdir(), "pstack-viewport-controls-"));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const lists = (text, expected) => ({ actions: [{ op: "goto", path: "/chat" }, { op: "click", text }], expect: [{ text: expected }] });
+    const parsed = parsePlan(JSON.stringify({ byViewport: {
+      desktop: lists("Auto", "Desktop models"), phone: lists("Choose AI model. Current: Auto", "Phone models"),
+    } }));
+    const plan = { ...parsed, viewports: ["desktop", "phone"], journeys: [{ ...parsed, journey: "change:primary" }] };
+    const result = await drivePlan({ browser, plan, base: `http://127.0.0.1:${server.address().port}`, shotsRoot: path.join(work, "shots") });
+    assert.deepEqual(result.journeys.map((run) => run.viewport), ["desktop", "phone"]);
+    for (const run of result.journeys) {
+      assert.ok(run.steps.every((step) => step.ok), JSON.stringify(run.steps));
+      assert.ok(run.expects.every((expect) => expect.ok), JSON.stringify(run.expects));
+      assert.equal(run.steps[1].action.text, run.viewport === "phone" ? "Choose AI model. Current: Auto" : "Auto");
+    }
+  } finally {
+    await browser.close();
+    await new Promise((done) => server.close(done));
+    rmSync(work, { recursive: true, force: true });
+  }
+});

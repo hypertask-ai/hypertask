@@ -11,7 +11,7 @@ import {
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { HTPR_8737_BULK_MOVE_BOARD_FLAG } from "@/lib/flags/definitions/htpr-8737-bulk-move-board";
+import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
 import { CommandMode } from "@/models/enums";
@@ -24,7 +24,6 @@ import { BULK_MOVE_BOARD_LIMIT, getInclusiveRange, toggleId } from "@/lib/kanban
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG } from "@/lib/flags/keys";
 import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
-import { HTPR_8929_COLUMN_SELECT_ALL_FLAG } from "@/lib/flags/definitions/htpr-8929-column-select-all";
 
 type Assignee = IUser | IAgent;
 type AssigneeIntent = "assign" | "unassign" | "toggle";
@@ -51,7 +50,6 @@ interface KanbanBulkSelectionContextValue {
   archiveSelected: () => Promise<void>;
   moveSelected: (section: ISection) => Promise<void>;
   moveSelectedToBoard: (projectId: number, sectionId: number) => Promise<void>;
-  bulkMoveBoardEnabled: boolean;
   assignSelected: (assignee: Assignee, intent?: AssigneeIntent) => Promise<void>;
   labelSelected: (label: ILabel) => Promise<void>;
   handleBulkKeyDown: (
@@ -106,7 +104,6 @@ export const KanbanBulkSelectionProvider = ({
   onLabelTask,
 }: KanbanBulkSelectionProviderProps) => {
   const selectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
-  const bulkMoveBoardEnabled = useFlag(HTPR_8737_BULK_MOVE_BOARD_FLAG);
   const queryClient = useQueryClient();
   const focusedTaskId = useRecoilValue(activeItemAtom);
   const latestTaskIdRef = useRef<number | null>(null);
@@ -115,7 +112,7 @@ export const KanbanBulkSelectionProvider = ({
   }, [focusedTaskId]);
   const bulkArchiveUndoAll = useFlag(HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG);
   const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
-  const columnSelectAllEnabled = useFlag(HTPR_8929_COLUMN_SELECT_ALL_FLAG);
+  const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const hoveredSectionIdRef = useRef<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [failedIds, setFailedIds] = useState<Set<number>>(new Set());
@@ -138,6 +135,7 @@ export const KanbanBulkSelectionProvider = ({
     () => items.filter((task) => selectedIds.has(task.id)),
     [items, selectedIds],
   );
+  const boardOrderIds = useMemo(() => items.map((task) => task.id), [items]);
 
   useEffect(() => {
     const visibleIds = new Set(items.map((task) => task.id));
@@ -190,24 +188,22 @@ export const KanbanBulkSelectionProvider = ({
     ) => {
       if (sectionId == null) return;
       latestTaskIdRef.current = taskId;
-      setSelectedIds((current) => {
-        if (withRange && anchorRef.current?.sectionId === sectionId) {
-          const taskIds = taskIdsBySection.get(sectionId) ?? [];
-          const range = getInclusiveRange(
-            taskIds,
-            anchorRef.current.taskId,
-            taskId,
-          );
-          const next = new Set(current);
-          range.forEach((id) => next.add(id));
-          return next;
-        }
-
-        return toggleId(current, taskId);
-      });
-      if (!withRange || anchorRef.current?.sectionId !== sectionId) {
-        anchorRef.current = { sectionId, taskId };
+      const anchor = anchorRef.current;
+      let rangeIds: number[] | undefined;
+      if (withRange && anchor) {
+        if (mouseMultiselect) rangeIds = boardOrderIds;
+        else if (anchor.sectionId === sectionId) rangeIds = taskIdsBySection.get(sectionId) ?? [];
       }
+      const range = anchor && rangeIds
+        ? getInclusiveRange(rangeIds, anchor.taskId, taskId)
+        : undefined;
+      setSelectedIds((current) => {
+        if (!range) return toggleId(current, taskId);
+        const next = new Set(current);
+        range.forEach((id) => next.add(id));
+        return next;
+      });
+      if (!range) anchorRef.current = { sectionId, taskId };
       setFailedIds((current) => {
         if (!current.has(taskId)) return current;
         const next = new Set(current);
@@ -215,7 +211,29 @@ export const KanbanBulkSelectionProvider = ({
         return next;
       });
     },
-    [items, taskIdsBySection],
+    [boardOrderIds, items, mouseMultiselect, taskIdsBySection],
+  );
+
+  const hasSelection = selectedIds.size > 0;
+  useEffect(
+    mouseMultiselect && hasSelection
+      ? () => {
+          const onBoardClick = (event: MouseEvent) => {
+            if (event.defaultPrevented || event.button !== 0) return;
+            if (!(event.target instanceof HTMLElement)) return;
+            if (!event.target.closest("#sectionsContainer")) return;
+            if (
+              event.target.closest(
+                ".kanban-task-card, [id^='task-'], button, a, input, textarea, select, [role='button'], [role='menu'], [role='menuitem'], [contenteditable='true']",
+              )
+            ) return;
+            clearSelection();
+          };
+          document.addEventListener("click", onBoardClick);
+          return () => document.removeEventListener("click", onBoardClick);
+        }
+      : () => {},
+    [clearSelection, hasSelection, mouseMultiselect],
   );
 
   const openBulkCommand = useCallback(
@@ -335,7 +353,7 @@ export const KanbanBulkSelectionProvider = ({
   );
 
   const moveSelectedToBoard = useCallback(async (projectId: number, sectionId: number) => {
-    if (!bulkMoveBoardEnabled || isProcessing || selectedTasks.length === 0) return;
+    if (isProcessing || selectedTasks.length === 0) return;
     const snapshot = selectedTasks;
     if (snapshot.length > BULK_MOVE_BOARD_LIMIT) {
       toast.error(`Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`);
@@ -372,7 +390,7 @@ export const KanbanBulkSelectionProvider = ({
         setIsProcessing(false);
       }
     }
-  }, [bulkMoveBoardEnabled, isProcessing, queryClient, selectedTasks]);
+  }, [isProcessing, queryClient, selectedTasks]);
 
   const assignSelected = useCallback(
     (assignee: Assignee, intent: AssigneeIntent = "assign") =>
@@ -392,21 +410,15 @@ export const KanbanBulkSelectionProvider = ({
     [onLabelTask, runTaskOperation, selectedTasks.length],
   );
 
-  useEffect(
-    columnSelectAllEnabled
-      ? () => {
-          const trackHoveredColumn = (event: MouseEvent) => {
-            hoveredSectionIdRef.current = sectionIdFromElement(
-              event.target as Element | null,
-            );
-          };
-          document.addEventListener("mouseover", trackHoveredColumn);
-          return () =>
-            document.removeEventListener("mouseover", trackHoveredColumn);
-        }
-      : () => {},
-    [columnSelectAllEnabled],
-  );
+  useEffect(() => {
+    const trackHoveredColumn = (event: MouseEvent) => {
+      hoveredSectionIdRef.current = sectionIdFromElement(
+        event.target as Element | null,
+      );
+    };
+    document.addEventListener("mouseover", trackHoveredColumn);
+    return () => document.removeEventListener("mouseover", trackHoveredColumn);
+  }, []);
 
   const handleBulkKeyDown = useCallback(
     (
@@ -432,7 +444,6 @@ export const KanbanBulkSelectionProvider = ({
       }
 
       if (
-        columnSelectAllEnabled &&
         event.keyCode === KeyCodes.A &&
         event.shiftKey &&
         !event.altKey &&
@@ -512,7 +523,6 @@ export const KanbanBulkSelectionProvider = ({
     [
       archiveSelected,
       clearSelection,
-      columnSelectAllEnabled,
       items,
       openBulkCommand,
       selectedTasks,
@@ -565,7 +575,6 @@ export const KanbanBulkSelectionProvider = ({
       archiveSelected,
       moveSelected,
       moveSelectedToBoard,
-      bulkMoveBoardEnabled,
       assignSelected,
       labelSelected,
       handleBulkKeyDown,
@@ -573,7 +582,6 @@ export const KanbanBulkSelectionProvider = ({
     [
       archiveSelected,
       assignSelected,
-      bulkMoveBoardEnabled,
       moveSelectedToBoard,
       clearSelection,
       failedIds,

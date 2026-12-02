@@ -5,7 +5,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7677-board-card-data-once";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-import { HTPR_7549_FIRST_TASK_POINTER_FLAG, HTPR_7550_CONNECT_OVERLAY_FLAG } from "@/lib/flags/keys";
 
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useRecoilValue } from "@/lib/state";
@@ -18,6 +17,7 @@ import {
   showCommandsAtom,
   appShellRailAtom,
   kanbanRunningOnlyAtom,
+  boardSearchAtom,
 } from "../../../../store";
 
 import { IAgent, ILabel, IProject, ISection, IUser, IPriority, IEstimate, ITaskLabel, ITask, IStatus, IAllCommands } from "@/models/model";
@@ -51,7 +51,6 @@ import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/Conn
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
 import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFilterHelperFunction";
-import { boardSearchAtom } from "@/store";
 import { useGetArchivedTasksOnBoard } from "@/hooks/Homepage/useGetArchivedTasksOnBoard";
 import { useShowArchivedOnBoard } from "@/hooks/Homepage/useShowArchivedOnBoard";
 import { useBoardRealtime } from "@/hooks/realtime/useBoardRealtime";
@@ -114,7 +113,6 @@ const HomePage = ({
   const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG);
   const archiveShortcutAlwaysRuns = useFlag(HTPR_8427_KANBAN_ARCHIVE_SHORTCUT_FLAG);
   const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
-  const bulkArchiveBatch = useFlag("htpr-9066-bulk-archive");
   const store = useStore();
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
   const getFocusedTaskId = useCallback(
@@ -158,12 +156,10 @@ const HomePage = ({
       ? getAppliedSearchedTasks(sectionsToDisplay, kw)
       : sectionsToDisplay;
 
-    const pendingFiltered = bulkArchiveBatch
-      ? searchedSections.map((section) => ({
-          ...section,
-          items: (section.items ?? []).filter((task) => !pendingBulkArchiveIds.has(task.id)),
-        }))
-      : searchedSections;
+    const pendingFiltered = searchedSections.map((section) => ({
+      ...section,
+      items: (section.items ?? []).filter((task) => !pendingBulkArchiveIds.has(task.id)),
+    }));
     if (
       !runningOnly ||
       !_currentProject.timeTrackingEnabled ||
@@ -172,16 +168,9 @@ const HomePage = ({
       return pendingFiltered;
     }
 
-    const runningFiltered = pendingFiltered.map((section) => ({
+    return pendingFiltered.map((section) => ({
       ...section,
       items: (section.items ?? []).filter((task) => runningTimers.has(task.id)),
-    }));
-    if (bulkArchiveBatch || pendingBulkArchiveIds.size === 0) return runningFiltered;
-    return runningFiltered.map((section) => ({
-      ...section,
-      items: (section.items ?? []).filter(
-        (task) => !pendingBulkArchiveIds.has(task.id),
-      ),
     }));
   }, [
     _currentProject.id,
@@ -193,7 +182,6 @@ const HomePage = ({
     searchKeyword,
     searchProjectId,
     pendingBulkArchiveIds,
-    bulkArchiveBatch,
   ]);
   const hiddenSectionIndexes = useMemo(() => {
     const kw = searchProjectId === _currentProject.id ? searchKeyword.trim() : "";
@@ -730,27 +718,15 @@ const HomePage = ({
 
       const failures: ITask[] = [];
       const successes: ITask[] = [];
-      if (bulkArchiveBatch) {
-        try {
-          const { data } = await axios.post<{ archivedIds: number[] }>("/api/tasks/bulk-archive", {
-            ids: tasks.map((task) => task.id), projectId: _currentProject.id,
-          });
-          const archivedIds = new Set(data.archivedIds);
-          for (const task of tasks) (archivedIds.has(task.id) ? successes : failures).push(task);
-        } catch (error) {
-          console.error("Kanban bulk archive failed", error);
-          failures.push(...tasks);
-        }
-      } else {
-        for (const task of tasks) {
-          try {
-            await globalAPIHandlers.archiveTask(task.id, "Archive");
-            successes.push(task);
-          } catch (error) {
-            console.error("Kanban bulk archive failed", task.id, error);
-            failures.push(task);
-          }
-        }
+      try {
+        const { data } = await axios.post<{ archivedIds: number[] }>("/api/tasks/bulk-archive", {
+          ids: tasks.map((task) => task.id), projectId: _currentProject.id,
+        });
+        const archivedIds = new Set(data.archivedIds);
+        for (const task of tasks) (archivedIds.has(task.id) ? successes : failures).push(task);
+      } catch (error) {
+        console.error("Kanban bulk archive failed", error);
+        failures.push(...tasks);
       }
 
       if (currentUser?.id) {
@@ -772,7 +748,7 @@ const HomePage = ({
       }
 
       try {
-        if ((bulkArchiveBatch || failures.length > 0) && currentUser?.id) {
+        if (currentUser?.id) {
           await reconcileActiveBoardTasks(
             queryClient,
             _currentProject.id,
@@ -791,7 +767,6 @@ const HomePage = ({
     [
       _currentProject.id,
       currentUser.id,
-      bulkArchiveBatch,
       getBulkSourceSectionId,
       queryClient,
       registerArchiveUndo,
@@ -922,12 +897,10 @@ const HomePage = ({
     ? detectEmptyBoardState(_sections, filteredSections, _currentProject)
     : null;
 
-  const connectOverlayEnabled = useFlag(HTPR_7550_CONNECT_OVERLAY_FLAG);
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
-  const firstTaskPointerEnabled = useFlag(HTPR_7549_FIRST_TASK_POINTER_FLAG);
   const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const pointerTaskIds = useMemo(() => {
-    if (!firstTaskPointerEnabled || (_currentProject.tasks?.length ?? 0) > 1) return null;
+    if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
     for (const section of sections) {
       if ((section.items?.length ?? 0) > 1) return null;
@@ -937,8 +910,8 @@ const HomePage = ({
       }
     }
     return Array.from(ids);
-  }, [firstTaskPointerEnabled, _currentProject.tasks, sections]);
-  const pointerFiltered = !firstTaskPointerEnabled || Boolean(
+  }, [_currentProject.tasks, sections]);
+  const pointerFiltered = Boolean(
     getActiveFiltersFromProject(_currentProject).addedFilters?.length ||
     (searchProjectId === _currentProject.id && searchKeyword.trim()) ||
     runningOnly ||
@@ -946,7 +919,7 @@ const HomePage = ({
   );
 
   const overlaySectionId = connectOverlay.sectionId;
-  const connectOverlayActive = connectOverlayEnabled && connectOverlay.open && !!overlaySectionId && tasksHydrated && secondaryStartupEnabled &&
+  const connectOverlayActive = connectOverlay.open && !!overlaySectionId && tasksHydrated && secondaryStartupEnabled &&
     Number(_currentProject.ownerId) === currentUser.id && !pointerFiltered && pointerTaskIds !== null &&
     displaySections?.some((section, index) => (section.sectionId ?? section.id) === overlaySectionId && !hiddenSectionIndexes.has(index)) === true;
 
@@ -981,7 +954,7 @@ const HomePage = ({
                 renderAllTasks={renderAllTasks}
                 dragDisabled={mobileBoardZoomedOut}
                 project={_currentProject}
-                firstTaskPointer={firstTaskPointerEnabled ? (
+                firstTaskPointer={
                   <FirstTaskPointer
                     projectId={_currentProject.id}
                     sectionId={sec.sectionId ?? sec.id!}
@@ -989,9 +962,9 @@ const HomePage = ({
                     taskIds={pointerTaskIds}
                     ready={tasksHydrated && secondaryStartupEnabled}
                     writable={Number(_currentProject.ownerId) === currentUser.id}
-                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || (connectOverlayEnabled && connectOverlay.blocked)}
+                    filtered={pointerFiltered || hiddenSectionIndexes.has(index) || connectOverlay.blocked}
                   />
-                ) : null}
+                }
               />)}
               </Draggable>
             ));

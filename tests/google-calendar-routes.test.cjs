@@ -6,10 +6,8 @@ const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
 let sessionUserId;
-let enabled;
 let disconnectedUserId;
 let syncChange;
-let eligibilityError;
 
 function stub(file, exports) {
   const filename = path.join(root, file);
@@ -22,10 +20,6 @@ stub("src/lib/auth/getSessionUser.ts", {
 });
 stub("src/lib/googleCalendar/connection.ts", {
   getGoogleCalendarConnection: async () => null,
-  googleCalendarEnabledFor: async () => {
-    if (eligibilityError) throw eligibilityError;
-    return enabled;
-  },
   requestGoogleCalendarDisconnect: async (userId) => {
     disconnectedUserId = userId;
     return true;
@@ -53,18 +47,8 @@ const request = (method, body, origin = "https://app.hypertask.ai") =>
 
 test.beforeEach(() => {
   sessionUserId = 6;
-  enabled = true;
   disconnectedUserId = null;
   syncChange = null;
-  eligibilityError = null;
-});
-
-test("flag lookup failures return a controlled service response", async () => {
-  eligibilityError = new Error("flag unavailable");
-  assert.equal(
-    (await route.PATCH(request("PATCH", { syncEnabled: true }))).status,
-    503,
-  );
 });
 
 test("connection routes require a signed user and same-origin mutations", async () => {
@@ -112,21 +96,4 @@ test("same-origin mutations work behind the production proxy", async () => {
 
   assert.equal((await route.PATCH(proxiedRequest)).status, 200);
   assert.deepEqual(syncChange, { syncEnabled: false, userId: 6 });
-});
-
-test("flag off blocks enabling but still allows cleanup and disconnect", async () => {
-  enabled = false;
-  assert.equal((await route.GET(request("GET"))).status, 404);
-  assert.equal(
-    (await route.PATCH(request("PATCH", { syncEnabled: true }))).status,
-    404,
-  );
-  assert.equal(syncChange, null);
-  assert.equal(
-    (await route.PATCH(request("PATCH", { syncEnabled: false }))).status,
-    200,
-  );
-  assert.deepEqual(syncChange, { syncEnabled: false, userId: 6 });
-  assert.equal((await route.DELETE(request("DELETE"))).status, 200);
-  assert.equal(disconnectedUserId, 6);
 });

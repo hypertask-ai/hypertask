@@ -20,8 +20,8 @@ function composerView(controlled = false) {
   const keyboard = createAiChatKeyboard({ editor, handleSendMessage: () => actions.push("send") }, { focusedShortcuts: true });
   const source = loader({
     "next/navigation": { usePathname: () => "/project" },
-    "@/hooks/useFlag": { useFlag: (key) => [FLAG, "htpr-7734-agent-chat-context"].includes(key) },
-    "@/lib/flags/keys": { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG: "htpr-7734-agent-chat-context" },
+    "@/hooks/useFlag": { useFlag: (key) => key === FLAG },
+    "@/lib/flags/keys": {},
     "@/lib/controlledComposerEditor": { ControlledComposerEditor: () => null },
     "./AiComposerTextarea": { AiComposerTextarea: React.forwardRef((props, ref) => React.createElement("textarea", {
       ref, value: props.value ?? "", onChange: props.onChange, onKeyDown: props.onKeyDown,

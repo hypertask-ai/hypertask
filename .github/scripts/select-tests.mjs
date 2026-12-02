@@ -57,7 +57,8 @@ const ALWAYS = [
 const EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".json"];
 const LITERAL_RE = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
 const JOIN_RE = /\b(?:path\.)?(?:join|resolve)\(/g;
-const DYNAMIC_RE = /\b(?:require|import)\((?!\s*(?:["'`)]|(?:path\.)?(?:join|resolve)\())/;
+const STATIC_ARGUMENT = String.raw`\s*(?:["'\x60)]|(?:path\.)?(?:join|resolve)\(|process\.env\.FEATURE_FLAG_TYPESCRIPT_PATH\s*\))`;
+const DYNAMIC_RE = new RegExp(String.raw`\b(?:require|import)\((?!${STATIC_ARGUMENT})`);
 
 const DYNAMIC_G = new RegExp(DYNAMIC_RE.source, "g");
 
@@ -177,7 +178,7 @@ function classifyDynamic(text, allowLoaders) {
     }
   }
   const calls = loaderBindings.size === 0 ? DYNAMIC_G : new RegExp(
-    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...loaderBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!\\s*(?:["'\x60)]|(?:path\\.)?(?:join|resolve)\\())`,
+    `${DYNAMIC_RE.source}|(?<![\\w$.])(?:${[...loaderBindings].map((n) => n.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")).join("|")})\\s*\\((?!${STATIC_ARGUMENT})`,
     "g",
   );
   calls.lastIndex = 0;

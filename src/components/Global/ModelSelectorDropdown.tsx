@@ -1,13 +1,10 @@
 import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
-import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG } from "@/lib/flags/definitions/htpr-7730-deepseek-flash-fast";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-qwen-max-byok";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
-import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import {
   AI_THINKING_EFFORTS,
@@ -15,6 +12,7 @@ import {
   type TAiThinkingEffort,
 } from "@/lib/aiThinkingPreference";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
+import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import { hasHaikuByokProviderFlags, isByokProviderEnabledForSource } from "@/lib/byokSelectedProviderGate";
 import {
@@ -136,10 +134,8 @@ const AIModelDropDownList = ({
   thinkingControls?: boolean;
 }) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
-  const deepseekFlashFastLoaded = useFlagLoaded(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG);
   const grokGemini4Loaded = useFlagLoaded(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const modelFlagsLoaded = (aiSelected?.id !== "deepseek-v4.1-flash-fast" || deepseekFlashFastLoaded) &&
-    (!isGrokGemini4ModelKey(aiSelected?.id) || grokGemini4Loaded);
+  const modelFlagsLoaded = !isGrokGemini4ModelKey(aiSelected?.id) || grokGemini4Loaded;
   const quickModelIds = haiku55Enabled
     ? ["claude-haiku-5-5", ...MOBILE_AI_CHAT_QUICK_MODEL_IDS]
     : MOBILE_AI_CHAT_QUICK_MODEL_IDS;
@@ -217,15 +213,11 @@ const AIModelDropDownList = ({
       isGuest,
     ]
   );
-  const autoFlag = useFlag(HTPR_7915_AUTO_MODEL_FLAG);
-  const pickerAutoFlag = useFlag(HTPR_8995_PICKER_AUTO_FLAG);
   const thinkingFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
   const { preference: thinkingPreference, setPreference: setThinkingPreference } = useAiThinkingPreference();
-  const autoOption = autoFlag || pickerAutoFlag
-    ? currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
-      (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined)
-    : undefined;
-  const autoSelected = Boolean(autoOption) && aiSelected?.id === AUTO_MODEL_OPTION_ID;
+  const savedModelAuto = useFlag(HTPR_9019_SAVED_MODEL_AUTO_FLAG);
+  const autoOption = currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
+    (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined);
   const defaultContext = useAiDefaultModelContext(settingsTeamId);
   const freePlan = scopedBilling?.storePlanId === "Free";
   const planDefaultOption = getDefaultAiModelOptionForPlan(
@@ -250,8 +242,10 @@ const AIModelDropDownList = ({
     fallbackOption ??
     (haiku55Enabled ? planDefaultOption : defaultAiModelOption);
   const selectedModel = getAiModelDefinition(selectedOption.modelKey);
+  const savedAutoOption = savedModelAuto ? toAutoModelOption(selectedOption) : undefined;
+  const autoSelected = Boolean(autoOption ?? savedAutoOption) && aiSelected?.id === AUTO_MODEL_OPTION_ID;
   const selectedModelLabel = autoSelected
-    ? autoOption?.title
+    ? "Auto"
     : selectedOption.source === "custom"
       ? (customEndpoint.modelId ?? selectedModel?.label)
       : selectedModel?.label;
@@ -263,7 +257,6 @@ const AIModelDropDownList = ({
     thinkingControls &&
     !autoSelected &&
     modelSupportsThinkingControl(selectedOption.modelKey);
-
   const isByokPlan =
     respectTeamAvailability && scopedBilling?.storePlanId === "BYOK";
   const isProviderEnabled = (source: string) =>
@@ -277,7 +270,6 @@ const AIModelDropDownList = ({
           freePlan,
         ) || isProviderEnabled(option.source),
     );
-
   const apiKeysHref =
     respectTeamAvailability && settingsTeamId
       ? getSettingsPath("apiKeys")
@@ -290,7 +282,6 @@ const AIModelDropDownList = ({
     if (settingsTeamId) setSettingsTeamId(settingsTeamId);
     setIsOpen(false);
   };
-
   useEffect(() => {
     if (
       !modelFlagsLoaded ||
@@ -873,7 +864,7 @@ const AIModelDropDownList = ({
                 !isProviderEnabled(fallbackOption.source))
             }
             onClick={() => {
-              const resetOption = autoOption ?? fallbackOption;
+              const resetOption = autoOption ?? savedAutoOption ?? fallbackOption;
               if (resetOption) optionCallback(resetOption);
               setSubmenu(null);
             }}
@@ -977,17 +968,13 @@ type AIModelDropDownButtonProps = Omit<
 >;
 
 const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
-  const deepseekFlashFastEnabled = useFlag(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const htpr8207ModelsEnabled = useFlag(HTPR_8207_QWEN_MAX_BYOK_FLAG);
-  const flagModelOptions = deepseekFlashFastEnabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => option.modelKey !== "deepseek-v4.1-flash-fast");
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
-    ? flagModelOptions
-    : flagModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
+    ? aiModelOptions
+    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
   const ticketModelOptions = htpr8207ModelsEnabled
     ? gatedModelOptions
     : gatedModelOptions.filter((option) => !isHtpr8207ModelKey(option.modelKey));
@@ -1004,7 +991,6 @@ function useTaskWriterBoardContext(destinationProject: IProject | null | undefin
 }
 
 function useTaskWriterPicker(destinationProject: IProject | null | undefined) {
-  const pickerAuto = useFlag(HTPR_8995_PICKER_AUTO_FLAG);
   const { teamId, billing, boardDefaultId } = useTaskWriterBoardContext(destinationProject);
   const preference = useAiModelPreference("taskWriter", { teamId, billing, boardDefaultId });
   const { data: userPreferences } = useGetUserPreferences();
@@ -1013,17 +999,15 @@ function useTaskWriterPicker(destinationProject: IProject | null | undefined) {
   const storedPick = stored.teamScoped ?? stored.global;
   const autoOverride = override?.teamId === teamId ? override.auto : null;
   const autoSettled = preference.teamModelPending ? false : taskWriterShowsAuto(storedPick, preference.usesPlanDefault);
-  const showAuto = pickerAuto && (autoOverride ?? autoSettled);
+  const showAuto = autoOverride ?? autoSettled;
   const currentAiOption = showAuto ? toAutoModelOption(preference.currentAiOption) : preference.currentAiOption;
-  const currentOptions = pickerAuto
-    ? withTaskWriterAutoOption(aiOptions, preference.currentAiOption)
-    : aiOptions;
+  const currentOptions = withTaskWriterAutoOption(aiOptions, preference.currentAiOption);
   const setAiOption = (option: TAiModal) => {
-    if (pickerAuto) setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });
+    setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });
     preference.setAiOption(option);
   };
   const namedPick = Boolean(storedPick && getAiModelOptionById(storedPick));
-  const deferModel = taskWriterDefersModel(pickerAuto, preference.teamModelPending, autoOverride, namedPick);
+  const deferModel = taskWriterDefersModel(preference.teamModelPending, autoOverride, namedPick);
   return { teamId, billing, currentAiOption, setAiOption, currentOptions, deferModel };
 }
 

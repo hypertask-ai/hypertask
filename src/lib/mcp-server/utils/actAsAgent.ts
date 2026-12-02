@@ -1,5 +1,4 @@
 import prisma from '@/lib/prisma'
-import { HTPR_7529_MCP_ACT_AS_AGENT_FLAG, isFeatureEnabled } from '@/lib/flags'
 import { ActAsAgentError, actAsAgentContext, type ActAsAgentDatabase } from '@/lib/mcp/agents/actAs'
 import { NextRequest } from 'next/server'
 import { validateMcpAuth } from '@/lib/mcp/auth'
@@ -67,9 +66,6 @@ export async function runAsAgent<T>(
     new NextRequest('http://mcp.internal/mcp', { headers: { Authorization: `Bearer ${token}` } }),
   )
   if (!auth) throw new ActAsAgentError('Unauthorized. Invalid or missing authentication token.')
-  if (!(await isFeatureEnabled(HTPR_7529_MCP_ACT_AS_AGENT_FLAG, auth.user.id))) {
-    throw new ActAsAgentError('as_agent is not switched on for this account yet.')
-  }
   const projectIds = request.requireBoard ? await resolveActAsBoards(auth.user.id, request.input) : []
   const agentAuth = await actAsAgentContext(prisma as unknown as ActAsAgentDatabase, auth, {
     agentId: request.agentId,

@@ -3,8 +3,6 @@ import { z } from "zod";
 import { waitUntil } from "@vercel/functions";
 import { taskWriteRoute } from "./route";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9066_BULK_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-9066-bulk-archive";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
 import { cancelDueDateJob } from "@/pages/api/queues/duedateQueue";
@@ -23,9 +21,6 @@ export const POST = taskWriteRoute({
   schema: z.object({ ids: z.array(positiveId).min(1).max(500), projectId: positiveId, agentId: z.string().optional() }),
   validationMessage: "Invalid archive request",
   operation: async ({ ids, projectId, agentId }, session) => {
-    if (!await isFeatureEnabled(HTPR_9066_BULK_ARCHIVE_FLAG, session.userId)) {
-      return NextResponse.json({ message: "Not found" }, { status: 404 });
-    }
     if (session.agentId || agentId) {
       return NextResponse.json({ message: "Use the agent archive endpoint" }, { status: 403 });
     }

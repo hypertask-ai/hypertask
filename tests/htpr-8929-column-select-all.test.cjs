@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const selectAllFlag = "htpr-7260-kanban-select-all";
-const columnFlag = "htpr-8929-column-select-all";
 
 const returnIfModalOrInputActive = () => {
   const tagName = (document.activeElement?.tagName ?? "").toLowerCase();
@@ -13,14 +12,14 @@ const returnIfModalOrInputActive = () => {
   );
 };
 
-function fixture(columnEnabled) {
+function fixture() {
   let selection;
   let focusedTaskId = null;
   let items = [{ id: 1, sectionId: 10 }, { id: 2, sectionId: 10 }, { id: 3, sectionId: 20 }];
   const ui = mount();
   const load = loader({
     "@/hooks/useFlag": {
-      useFlag: key => (key === selectAllFlag) || (key === columnFlag && columnEnabled),
+      useFlag: key => key === selectAllFlag,
     },
     "@/lib/state": { useSetRecoilState: () => () => {}, useRecoilValue: () => focusedTaskId },
     "@/store": {},
@@ -74,7 +73,7 @@ function fixture(columnEnabled) {
 const columnIds = fx => [...fx.selection.selectedIdsArray].sort((left, right) => left - right);
 
 test("Shift+A selects every card in the focused column and leaves other columns alone", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.focusTask(1);
     assert.equal(fx.key(65, { shiftKey: true }).defaultPrevented, true);
@@ -87,7 +86,7 @@ test("Shift+A selects every card in the focused column and leaves other columns 
 });
 
 test("Shift+A uses the column under the pointer when no card is focused", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.hover(20);
     assert.equal(fx.key(65, { shiftKey: true }).defaultPrevented, true);
@@ -100,7 +99,7 @@ test("Shift+A uses the column under the pointer when no card is focused", () => 
 });
 
 test("Shift+A follows the column under the pointer after a card was selected by hand", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     React.act(() => fx.selection.toggleTaskSelection(3, 20));
     assert.deepEqual(columnIds(fx), [3]);
@@ -111,7 +110,7 @@ test("Shift+A follows the column under the pointer after a card was selected by 
 });
 
 test("Shift+A selects the focused empty column whose id sits on an inner scroller", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.focusColumn(20);
     assert.equal(fx.key(65, { shiftKey: true }).defaultPrevented, true);
@@ -120,7 +119,7 @@ test("Shift+A selects the focused empty column whose id sits on an inner scrolle
 });
 
 test("Shift+A with no focused card and no pointer over a column selects nothing", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.key(65, { shiftKey: true });
     assert.equal(fx.selection.selectedCount, 0);
@@ -129,7 +128,7 @@ test("Shift+A with no focused card and no pointer over a column selects nothing"
 });
 
 test("Shift+A leaves text fields and modals alone", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.focusTask(1);
     fx.input.focus();
@@ -146,7 +145,7 @@ test("Shift+A leaves text fields and modals alone", () => {
 });
 
 test("Ctrl+A still selects the whole board when Shift+A is available", () => {
-  const fx = fixture(true);
+  const fx = fixture();
   try {
     fx.focusTask(1);
     assert.equal(fx.key(65, { ctrlKey: true }).defaultPrevented, true);
@@ -154,27 +153,13 @@ test("Ctrl+A still selects the whole board when Shift+A is available", () => {
   } finally { fx.close(); }
 });
 
-test("with the column shortcut flag off Shift+A does not intercept the key or change selection", () => {
-  const fx = fixture(false);
-  try {
-    fx.focusTask(1);
-    assert.equal(fx.key(65, { shiftKey: true }).defaultPrevented, false);
-    assert.equal(fx.selection.selectedCount, 0);
-    fx.hover(20);
-    assert.equal(fx.key(65, { shiftKey: true }).defaultPrevented, false);
-    assert.equal(fx.selection.selectedCount, 0);
-  } finally { fx.close(); }
-});
-
-test("the Select all in this column command shows Shift+A only when the ticket flag is on", () => {
+test("the Select all in this column command shows Shift+A", () => {
   const load = loader({});
   const { getBulkTaskCommands } = load("src/components/Modals/commands/HTC/navigationCommands.ts");
-  const row = (options) => getBulkTaskCommands({
+  const row = getBulkTaskCommands({
     context: "Kanban",
     bulkSelectionCount: 2,
     kanbanSelectAllEnabled: true,
-    ...options,
   }).commandLists.find((command) => command.key === "bulkSelectAllInColumn");
-  assert.deepEqual(row({ columnSelectAllHintEnabled: true }).keyboard, ["SHIFT", "A"]);
-  assert.equal(row({}).keyboard, undefined);
+  assert.deepEqual(row.keyboard, ["SHIFT", "A"]);
 });

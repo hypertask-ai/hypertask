@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./task-route-loader.cjs');
 
-function fixture({ enabled = true, allowed = true, fail = false, paused = false, recurring = false } = {}) {
+function fixture({ allowed = true, fail = false, paused = false, recurring = false } = {}) {
   let tasks = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, projectId: 15, status: 'Normal', title: `Task ${i}`, userId: 985, updatedByUserIds: [], recurrence: recurring && i < 10 ? 'daily' : null }));
   tasks.push({ id: 51, projectId: 16, status: 'Normal' }, { id: 52, projectId: 15, status: 'Deleted' });
   const writes = [], comments = [], locks = [], background = [], effects = [], rollovers = [];
@@ -32,7 +32,6 @@ function fixture({ enabled = true, allowed = true, fail = false, paused = false,
   };
   const route = load('src/lib/api/task-writes/bulk-archive.ts', {
     '@/lib/prisma': { default: db },
-    '@/lib/flags': { isFeatureEnabled: async () => enabled },
     '@/lib/auth/agentScope': { withAgentScopeRequest: async (_request, work) => work(), prepareAgentScope: async () => {} },
     '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
     '@/utils/controllers/projects/getAllIncludes': { taskWriteAccessWhere: (user, agent, scope) => { assert.equal(user, 985); assert.equal(agent, null); assert.equal(scope, null); return {}; } },
@@ -109,8 +108,7 @@ test('transaction failure rolls back every card and schedules no follow-ups', as
   assert.deepEqual(f.background, []);
 });
 
-test('flag-off, logged-out, forged-agent and authenticated-agent requests cannot write', async () => {
-  const off = fixture({ enabled: false }); assert.equal((await off.call()).status, 404); assert.deepEqual(off.writes, []);
+test('logged-out, forged-agent and authenticated-agent requests cannot write', async () => {
   const f = fixture();
   assert.equal((await f.call(f.body, null)).status, 401);
   assert.equal((await f.call({ ...f.body, agentId: 'forged' })).status, 403);

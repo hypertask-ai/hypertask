@@ -8,6 +8,15 @@ The consolidated catalog is permanent for authenticated MCP clients. The rollout
 
 All 74 existing resource names plus both discovery names remain callable for clients with cached definitions. Hidden aliases forward the original arguments, bearer credential and invocation identity to the same existing implementation. The existing `hypertask_time` name is already consolidated; it accepts the previous flat arguments as well as the new nested input and returns the new envelope on MCP. Other aliases preserve their original response text and add structured content for JSON results. Turning the flag off intentionally removes new names from the advertised/callable catalog; clients should refresh discovery after a flag change.
 
+## Sandboxed Code Mode
+
+`htpr-9816-mcp-code-mode` adds two tools for Owner + QA on HTTP and legacy SSE. Off hides and refuses both; existing tools and permissions are unchanged.
+- `hypertask_code_search`: `query`, optional resource `category`, `limit` (default 5, maximum 10). Returns matching names, short descriptions and full input schemas from the caller's visible catalog, excluding hidden aliases and unavailable actions.
+- `hypertask_code_execute`: `code`, an async JavaScript body using `await hypertask.call(name, args)` and returning JSON as `{ result }`. For example: `return (await hypertask.call('hypertask_tasks', { action: 'list', input: { project_id: 15 } })).data.tasks`. Calls retain validation, credentials, board membership, team scope and permissions; refusals reject unless caught.
+- Isolation: a fresh QuickJS WebAssembly runtime with a frozen bridge, no Node, environment, filesystem, network, imports, dynamic code generation or guest WebAssembly. Code Mode cannot call itself or the search tool; globals and mutations never survive between invocations.
+- Limits: 16,384 script characters, 25 serialized calls, 5 seconds including tool waits and promise jobs, 16 MiB memory, 256 KiB stack, 262,144 JSON characters per argument, tool result or script result.
+- Writes are not rolled back on failure. In-flight writes may finish after timeout; queued calls are abandoned. Check state before retrying. Nested calls have distinct invocation identities.
+
 ## Usage inventory and resource decisions
 
 There is no reachable **30-day** per-tool usage query or stored transcript source in this checkout. `src/lib/mcp-server/utils/logger.ts` emits invocation records to **stderr**. `mcpSseAnalytics.ts` measures transport usage, while CLI telemetry and AI usage records are not per-tool MCP call counts. No production database or external log credentials were used. This is a resource-based inventory, not a claim about usage frequency. Revisit the grouping after the separately owned eval harness produces transcripts.
@@ -25,6 +34,10 @@ Every advertised tool supplies an object `outputSchema` and returns matching `st
 For the new catalog, invalid arguments, unsupported actions, authorization failures, returned `Error:` strings, JSON failure objects and thrown execution errors produce `isError: true` tool results. Malformed JSON-RPC still uses protocol errors. Validation names the field and explains how to change it; for example, `project_id is required when unique_index is given; pass the project id or use ticket_number`. Permission errors request the proper credential and board membership; transient errors warn callers to inspect writes before retrying. Internal exception details and credential-looking strings are not echoed. Flag-off protocol and response behavior remains unchanged.
 
 HTTP and existing legacy SSE share the permanent consolidated catalog and output/error behavior. Already-open SSE sessions resolve the relayed credential scope and remaining schema flags for every tool list or call. Invocation identity retains the SSE session id. Only the response bindings change; transport, OAuth, annotations and Directory work belong to https://app.hypertask.ai/detail/project-15/6478. The eval harness and CI integration belong to https://app.hypertask.ai/detail/project-15/6505; `tests/fixtures/mcp-6804/golden-tasks.json` contains 25 seeded, realistic tasks as data only. Run mutating tasks only against an isolated fixture environment, never production or shared previews. Chat tool extraction belongs to https://app.hypertask.ai/detail/project-15/6506 and can consume this catalog later; it is not changed here.
+
+## Removing one agent from a ticket
+
+Agents share their owner's numeric user id, so `assignee` cannot name one agent. `hypertask_update_task` and `POST /api/mcp/tasks/update` take `remove_agents`: 1-20 agent UUIDs or display names, removing exactly those agent assignee rows and leaving people assigned. An agent id removes the same row as its display name; two assigned agents sharing a name return 400 with their ids before any field changes. Removals run as one transaction before other updates, and a board the caller cannot write refuses before any assignee write.
 
 ## Scope-limited agent skills
 
@@ -67,7 +80,7 @@ Each reaction in the comments list includes its `createdAt` ISO timestamp. `POST
 
 ## Acting as an owned agent
 
-A person's MCP connection (OAuth or account token, not an agent token or management key) can talk on a board as one of their agents without holding its token. This is behind `htpr-7529-mcp-act-as-agent` (Owner + QA); with it off, `as_agent` is not advertised and is refused, and `ensure` on create is refused.
+A person's MCP connection (OAuth or account token, not an agent token or management key) can talk on a board as one of their agents without holding its token.
 
 1. `hypertask_agents create {display_name, project_ids, role, ensure: true}` returns the caller's active agent with that display name (case-insensitive), adding any missing boards, or creates it. Calling it again returns the same id. It never returns a token.
 2. `as_agent: <agent UUID>` inside `input` on `hypertask_tasks` create/update/move/assign, `hypertask_comments` list/add/update/delete and `hypertask_decisions` create/list/get/cancel runs the action with the agent's identity. The server checks that the caller owns the agent, that it is not revoked or archived, that it is an Accepted member of the ticket's board (and of `target_project_id` on move), and that a read-role agent does not write.
@@ -120,7 +133,7 @@ This is the app repository's API/MCP contract; native CLI argument parsing lives
 
 Archive does the same write as Archive in the app: the ticket leaves the board and stays in Archive. Delete does the same write as Delete in the app: the ticket and its sub-tasks move to Trash, `permanentlyDeleteAt` is 30 days out, and the ticket can be restored from Trash until then. Both answer `{ "success": true, "task": { "id", "ticketNumber", "projectId", "status", "archivedAt", "permanentlyDeleteAt" } }`.
 
-A read-only agent, or an agent without write access to the ticket's board, is refused; a ticket on another board answers 404. The ticket switch `htpr-8215-agent-archive-delete` defaults to Everyone. Switching it off makes both endpoints answer 404 without changing archive or delete in the app. The native CLI commands live in the separate CLI repository.
+A read-only agent, or an agent without write access to the ticket's board, is refused; a ticket on another board answers 404. The native CLI commands live in the separate CLI repository.
 
 A ticket that already sits in a Done column is refused to Delete for every agent. Archiving one is refused while the ticket switch `htpr-8231-agent-archive-done` is off; with it on, the ticket owner's own agents may archive it, and the archive records which agent did it and when.
 

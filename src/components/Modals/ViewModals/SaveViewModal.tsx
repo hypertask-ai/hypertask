@@ -12,7 +12,6 @@ import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
 import toast from "react-hot-toast";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { useFlag } from "@/hooks/useFlag";
 
 type PersonalOptions = {
     canSaveCurrent: boolean;
@@ -108,7 +107,6 @@ const BoardSaveViewModal = ({ toggle, project }: BoardProps) => {
     )
 
     const currentUser = useCurrentUser()
-    const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns")
     const getLatestProject = (): IProject => {
         const allData = queryClient.getQueryData<IProjectsAll>(["projectsAll"])
         return allData?.updatedProjects.find((candidate) => candidate.id === project.id) ?? project
@@ -129,10 +127,8 @@ const BoardSaveViewModal = ({ toggle, project }: BoardProps) => {
             board_show_archived: getActiveShowArchivedOverrideFromProject(sourceProject),
             table_sort_column: activeTableSort?.column ?? null,
             table_sort_direction: activeTableSort?.direction ?? null,
-            ...(tableSortColumnsEnabled ? {
-                table_sort_stack: getActiveTableSortStackFromProject(sourceProject),
-                table_columns: getActiveTableColumnsFromProject(sourceProject),
-            } : {}),
+            table_sort_stack: getActiveTableSortStackFromProject(sourceProject),
+            table_columns: getActiveTableColumnsFromProject(sourceProject),
             board_layout: getExplicitBoardLayout() ?? getActiveBoardLayoutPreferenceFromProject(sourceProject),
         },
         userId: currentUser?.id ?? 0,

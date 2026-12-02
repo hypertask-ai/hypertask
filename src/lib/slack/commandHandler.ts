@@ -1,5 +1,4 @@
 import prisma from "@/lib/prisma";
-import { isSlackAppEnabled } from "@/lib/slack/feature";
 import { executeSlackAction, type SlackAction } from "@/lib/slack/actions";
 import { runAsLinkedSlackUser } from "@/lib/slack/authorization";
 import {
@@ -102,16 +101,13 @@ async function handleConnect(
     await handleConnectConfirmation(payload, rawConfirmation);
     return;
   }
-  if (await isSlackAppEnabled(payload.slackTeamId, payload.slackUserId)) {
-    const install = await prisma.slackInstall.findUnique({
-      where: { slackTeamId: payload.slackTeamId },
-      select: { id: true },
-    });
-    if (install) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, null);
-  }
+  const install = await prisma.slackInstall.findUnique({
+    where: { slackTeamId: payload.slackTeamId },
+    select: { id: true },
+  });
+  if (install) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, null);
   const actor = await resolveSlackActor(payload.slackTeamId, payload.slackUserId);
   if (actor) {
-    await setSlackAutoLinkDisabled(actor.installId, payload.slackUserId, null);
     await postSlackResponseUrl(
       payload.responseUrl,
       confirmBlock(`Connected as ${actor.user.displayName || actor.user.email}.`),
@@ -120,10 +116,6 @@ async function handleConnect(
     return;
   }
 
-  const install = await prisma.slackInstall.findUnique({
-    where: { slackTeamId: payload.slackTeamId },
-    select: { id: true },
-  });
   const secret = process.env.SLACK_CLIENT_SECRET?.trim();
   if (!install || !secret) {
     await postSlackResponseUrl(
@@ -286,10 +278,8 @@ async function handleDisconnect(payload: SlackCommandPayload): Promise<void> {
     select: { id: true },
   });
   if (install) {
-    if (await isSlackAppEnabled(payload.slackTeamId, payload.slackUserId)) {
-      const actor = await resolveSlackActor(payload.slackTeamId, payload.slackUserId);
-      if (actor) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, actor.user.id);
-    }
+    const actor = await resolveSlackActor(payload.slackTeamId, payload.slackUserId);
+    if (actor) await setSlackAutoLinkDisabled(install.id, payload.slackUserId, actor.user.id);
     await prisma.slackUserLink.deleteMany({
       where: { installId: install.id, slackUserId: payload.slackUserId },
     });

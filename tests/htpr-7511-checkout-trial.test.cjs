@@ -16,33 +16,33 @@ const subscription = (status, extra = {}) => ({
 });
 
 
-test("legacy trial remains allowed with frozen 7 days and its legacy price", async () => {
+test("legacy trial remains allowed with frozen 14 days and its legacy price", async () => {
   const h = harness();
   assert.equal((await h.checkout(legacyBody({ trialDays: 99, quantity: 99 }))).status, 200);
   const payload = h.calls[0].payload;
-  assert.equal(payload.subscription_data.trial_period_days, 7);
+  assert.equal(payload.subscription_data.trial_period_days, 14);
   assert.equal(payload.line_items[0].price, "price_legacy_trial");
   assert.equal(payload.line_items[0].quantity, 3);
   assert.deepEqual(payload.line_items[0].adjustable_quantity, { enabled: true, minimum: 3 });
-  assert.equal(h.record.desired.trialDays, 7);
+  assert.equal(h.record.desired.trialDays, 14);
   assert.equal(h.record.desired.ownerUserId, 6);
-  assert.equal(payload.metadata.trialDays, "7");
+  assert.equal(payload.metadata.trialDays, "14");
 });
 
 test("eligible Free owner is allowed with server Pro price, exact seats and safe board returns", async () => {
   const h = harness();
   const preview = await h.checkout(startBody({ action: "preview" }));
-  assert.deepEqual(preview.body, { canStartPlan: true, trialDays: 7 });
+  assert.deepEqual(preview.body, { canStartPlan: true, trialDays: 14 });
   assert.equal(h.record, null); assert.equal(h.calls.length, 0);
   assert.equal((await h.checkout()).status, 200);
   const payload = h.calls[0].payload;
   assert.equal(payload.customer, "cus_owned");
   assert.deepEqual(payload.line_items, [{ price: "price_pro_month", quantity: 3 }]);
-  assert.equal(payload.subscription_data.trial_period_days, 7);
+  assert.equal(payload.subscription_data.trial_period_days, 14);
   assert.equal(payload.success_url, boardUrl);
   assert.equal(payload.cancel_url, boardUrl);
   assert.equal(payload.payment_method_collection, "always");
-  assert.equal(payload.metadata.trialDays, "7");
+  assert.equal(payload.metadata.trialDays, "14");
   assert.equal(payload.metadata.checkoutIntent, "signup-straight-to-board");
   assert.equal(payload.customer_email, undefined);
   assert.equal(h.writes, 0);
@@ -52,10 +52,8 @@ test("member is refused, owner is still allowed and ownership is rechecked under
   const h = harness();
   assert.equal((await h.checkout(startBody(), 99)).status, 403);
   assert.equal(h.calls.length, 0);
-  assert.equal(h.trialFlagReads, undefined);
   assert.equal(h.attemptReads, 0); assert.equal(h.locks, 0);
   assert.equal((await h.checkout()).status, 200);
-  assert.deepEqual(h.trialFlagReads, [6]);
   const off = harness(); off.enabled = false;
   assert.equal((await off.checkout(startBody(), 99)).body.message, "Only the team owner can update billing");
   assert.deepEqual(off.flagReads, []); assert.equal(off.attemptReads, 0); assert.equal(off.locks, 0);
@@ -103,7 +101,7 @@ for (const rollout of [false, true]) {
               assert.equal(h.calls.length, 2);
               assert.equal(h.calls[1].payload.customer, h.team.stripe_customer_id);
               assert.equal(h.calls[1].payload.metadata.googleAccountId, h.team.googleAccountId);
-              assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 7);
+              assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 14);
             }
           }
         }
@@ -261,7 +259,7 @@ test("nonterminal and past-trial checks paginate Stripe subscriptions", async ()
   assert.equal(trial.calls[0].payload.subscription_data, undefined);
 });
 
-test("double clicks/two tabs reuse one session and old/new tabs serialize and expire the incompatible 14-day offer", async () => {
+test("double clicks/two tabs reuse one session and old/new tabs serialize and expire the incompatible legacy offer", async () => {
   const h = harness();
   const [a, b] = await Promise.all([h.checkout(), h.checkout()]);
   assert.equal(a.body.url, b.body.url); assert.equal(h.calls.length, 1);
@@ -269,8 +267,8 @@ test("double clicks/two tabs reuse one session and old/new tabs serialize and ex
   await mixed.checkout(legacyBody());
   assert.equal((await mixed.checkout()).status, 200);
   assert.deepEqual(mixed.expired, ["cs_1"]);
-  assert.equal(mixed.calls[0].payload.subscription_data.trial_period_days, 7);
-  assert.equal(mixed.calls[1].payload.subscription_data.trial_period_days, 7);
+  assert.equal(mixed.calls[0].payload.subscription_data.trial_period_days, 14);
+  assert.equal(mixed.calls[1].payload.subscription_data.trial_period_days, 14);
   assert.notEqual(mixed.calls[0].key, mixed.calls[1].key);
 });
 
@@ -278,11 +276,11 @@ test("compatible orphans are reused, changed trial offers need recovery, and sta
   const h = harness(); const original = await h.checkout(); h.record = null;
   assert.equal((await h.checkout()).body.url, original.body.url);
   assert.equal(h.calls.length, 1);
-  h.record = null; h.sessions.get("cs_1").metadata.trialDays = "14";
+  h.record = null; h.sessions.get("cs_1").metadata.trialDays = "7";
   assert.equal((await h.checkout()).status, 409);
   assert.deepEqual(h.expired, []);
   assert.equal(h.calls.length, 1);
-  h.sessions.get("cs_1").metadata.trialDays = "7";
+  h.sessions.get("cs_1").metadata.trialDays = "14";
   h.sessions.get("cs_1").success_url = "https://app.hypertask.ai/project?id=7&view=old";
   assert.equal((await h.checkout()).status, 200);
   assert.deepEqual(h.expired, ["cs_1"]);
@@ -305,7 +303,7 @@ for (const retryLegacy of [false, true]) {
     assert.deepEqual(h.expired, ["cs_1"]);
     if (retryLegacy) {
       assert.equal(h.calls[2].payload.line_items[0].price, "price_legacy_trial");
-      assert.equal(h.calls[2].payload.subscription_data.trial_period_days, 7);
+      assert.equal(h.calls[2].payload.subscription_data.trial_period_days, 14);
     } else {
       assert.equal(h.calls[2].payload.line_items[0].quantity, 9);
     }
@@ -337,7 +335,7 @@ for (const legacyTimestamp of [false, true]) {
     assert.equal(h.calls.length, 3);
     assert.equal((await h.checkout(legacyBody())).status, 200);
     assert.notEqual(h.record.idempotencyKey, key);
-    assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 7);
+    assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 14);
     assert.deepEqual(h.expired, ["cs_1"]);
   });
 }
@@ -357,7 +355,7 @@ for (const identity of ["owner", "account"]) {
     h.record.submittedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
     assert.equal((await h.checkout(legacyBody(), h.team.googleAccount.userId)).status, 200);
     assert.notEqual(h.record.idempotencyKey, key);
-    assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 7);
+    assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 14);
   });
 }
 
@@ -379,8 +377,8 @@ for (const hours of [24, 25]) {
         if (retryLegacy) {
           assert.equal(h.calls.length, 3);
           assert.notEqual(h.record.idempotencyKey, key);
-          assert.equal(h.calls.at(-1).payload.metadata.checkoutIntent, undefined);
-          assert.equal(h.calls.at(-1).payload.subscription_data?.trial_period_days, pastTrial ? undefined : 7);
+          assert.equal(h.calls.at(-1).payload.metadata.checkoutIntent, "start-plan");
+          assert.equal(h.calls.at(-1).payload.subscription_data?.trial_period_days, pastTrial ? undefined : 14);
           assert.deepEqual(h.expired, ["cs_1"]);
         } else {
           assert.equal(h.calls.length, 2);
@@ -393,7 +391,7 @@ for (const hours of [24, 25]) {
   }
 }
 
-test("a stale lost-response signup is replaced by a seven-day legacy checkout", async () => {
+test("a stale lost-response signup is replaced by a fourteen-day legacy checkout", async () => {
   const h = harness(); h.timeoutAfterCreate = true;
   assert.equal((await h.checkout()).status, 409);
   const key = h.record.idempotencyKey;
@@ -405,7 +403,7 @@ test("a stale lost-response signup is replaced by a seven-day legacy checkout", 
   assert.notEqual(h.record.idempotencyKey, key);
   assert.equal(h.calls.filter((call) => call.key === key).length, 1);
   assert.deepEqual(h.expired, ["cs_1"]);
-  assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 7);
+  assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 14);
   assert.equal((await h.checkout(legacyBody())).body.url, replaced.body.url);
   assert.equal(h.calls.length, 2);
 });
@@ -456,7 +454,7 @@ for (const savedSessionId of [false, true]) {
   });
 }
 
-test("a recorded seven-day checkout is replaced by a legacy request, while an orphan open session is kept", async () => {
+test("a recorded fourteen-day checkout is replaced by a legacy request, while an orphan open session is kept", async () => {
   const known = harness();
   const original = await known.checkout();
   const replaced = await known.checkout(legacyBody());
@@ -472,7 +470,7 @@ test("a recorded seven-day checkout is replaced by a legacy request, while an or
   assert.equal(orphan.calls.length, 1);
 });
 
-test("a legacy in-flight attempt without stored trial days is replayed, then replaced by a seven-day checkout", async () => {
+test("a legacy in-flight attempt without stored trial days is replayed, then replaced by a fourteen-day checkout", async () => {
   const h = harness(); h.hidden = true;
   const desired = { teamId: "team-owned", customerId: "cus_owned", googleAccountId: "account-owned",
     quantity: 3, priceId: "price_legacy_trial", checkoutMode: "Trial",
@@ -495,9 +493,9 @@ test("a legacy in-flight attempt without stored trial days is replayed, then rep
   assert.deepEqual(h.calls[0].payload, wire);
   assert.equal(h.calls[0].payload.metadata.trialDays, undefined);
   assert.equal(h.calls[0].payload.metadata.checkoutIntent, undefined);
-  assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 7);
-  assert.equal(h.calls[1].payload.metadata.trialDays, "7");
-  assert.equal(h.record.desired.trialDays, 7);
+  assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 14);
+  assert.equal(h.calls[1].payload.metadata.trialDays, "14");
+  assert.equal(h.record.desired.trialDays, 14);
   assert.deepEqual(h.expired, ["cs_legacy"]);
 });
 
@@ -578,7 +576,7 @@ test("OPEN Normal checkout reuse stays intent-separated; same-intent retry remai
   assert.notEqual(legacy.body.url, first.body.url);
   assert.equal(h.calls.length, 2);
   assert.deepEqual(h.expired, ["cs_1"]);
-  assert.equal(h.calls[1].payload.metadata.checkoutIntent, undefined);
+  assert.equal(h.calls[1].payload.metadata.checkoutIntent, "start-plan");
 });
 
 test("completed trials are never shortened/replaced, even with stale subscription listings or changed desired terms", async () => {
@@ -631,20 +629,20 @@ test("orphan reuse checks every checkout page, including pages containing only a
   assert.deepEqual(h.expired, []);
 });
 
-test("an open seven-day checkout is replaced by a legacy trial, which is then reused", async () => {
+test("an open fourteen-day checkout is replaced by a legacy trial, which is then reused", async () => {
   const h = harness();
   await h.checkout();
   const oldKey = h.record.idempotencyKey;
   const replaced = await h.checkout(legacyBody());
   assert.equal(replaced.status, 200);
   assert.notEqual(h.record.idempotencyKey, oldKey);
-  assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 7);
+  assert.equal(h.calls.at(-1).payload.subscription_data.trial_period_days, 14);
   assert.deepEqual(h.expired, ["cs_1"]);
   assert.equal((await h.checkout(legacyBody())).body.url, replaced.body.url);
   assert.equal(h.calls.length, 2);
 });
 
-test("completed legacy fourteen-day trial cannot be replaced by a seven-day legacy request when Stripe's subscription list lags", async () => {
+test("completed legacy trial cannot be replaced by a new legacy request when Stripe's subscription list lags", async () => {
   const h = harness(); h.enabled = false;
   await h.checkout(legacyBody());
   const key = h.record.idempotencyKey;
@@ -665,7 +663,7 @@ test("a canceled completed trial offers monthly checkout, and a stale non-entitl
   const stale = harness(); stale.team.activeSubscriptionPlanId = "sub_old";
   stale.team.subscriptionPlan = [{ subscriptionId: "sub_old", subscriptionStatus: "canceled", priceId: "price_pro_month" }];
   assert.equal((await stale.checkout()).status, 200);
-  assert.equal(stale.calls[0].payload.subscription_data.trial_period_days, 7);
+  assert.equal(stale.calls[0].payload.subscription_data.trial_period_days, 14);
 });
 
 test("unsigned and guest requests remain refused while a signed non-guest owner remains allowed", async () => {
@@ -745,7 +743,7 @@ for (const pastTrial of [false, true]) {
     assert.deepEqual(h.calls, [admitted, admitted]);
     assert.equal(h.sessions.size, 1);
     assert.equal(h.record.state, "settled");
-    assert.equal(h.calls[1].payload.subscription_data?.trial_period_days, pastTrial ? undefined : 7);
+    assert.equal(h.calls[1].payload.subscription_data?.trial_period_days, pastTrial ? undefined : 14);
     assert.deepEqual(h.expired, []);
     const replaced = await invoke(startBody({ boardUrl: "https://app.hypertask.ai/project?id=7&view=other" }));
     assert.equal(replaced.code, 200);
@@ -755,7 +753,7 @@ for (const pastTrial of [false, true]) {
   });
 }
 
-test("the checkout route starts a seven-day plan for both signup and legacy trial requests", async () => {
+test("the checkout route starts a fourteen-day plan for both signup and legacy trial requests", async () => {
   const h = harness();
   let forwarded = 0;
   const route = load("src/pages/api/stripe/session/checkout.ts", {
@@ -772,14 +770,14 @@ test("the checkout route starts a seven-day plan for both signup and legacy tria
   const started = await invoke(startBody());
   assert.equal(started.code, 200);
   assert.equal(forwarded, 1);
-  assert.equal(h.calls[0].payload.subscription_data.trial_period_days, 7);
-  assert.equal(h.calls[0].payload.metadata.trialDays, "7");
+  assert.equal(h.calls[0].payload.subscription_data.trial_period_days, 14);
+  assert.equal(h.calls[0].payload.metadata.trialDays, "14");
   assert.equal(h.calls[0].payload.metadata.checkoutIntent, "signup-straight-to-board");
   const legacy = await invoke(legacyBody());
   assert.equal(legacy.code, 200);
   assert.equal(forwarded, 2);
-  assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 7);
-  assert.equal(h.calls[1].payload.metadata.trialDays, "7");
+  assert.equal(h.calls[1].payload.subscription_data.trial_period_days, 14);
+  assert.equal(h.calls[1].payload.metadata.trialDays, "14");
   assert.equal(h.calls[1].payload.line_items[0].price, "price_legacy_trial");
 });
 
@@ -798,8 +796,8 @@ test("checkout no longer warns that a start-plan switch is disabled", async (t) 
     return res;
   };
   assert.equal((await invoke(startBody())).code, 200);
-  assert.equal(h.calls[0].payload.subscription_data.trial_period_days, 7);
-  assert.equal(h.calls[0].payload.metadata.trialDays, "7");
+  assert.equal(h.calls[0].payload.subscription_data.trial_period_days, 14);
+  assert.equal(h.calls[0].payload.metadata.trialDays, "14");
   assert.equal(warning.mock.calls.length, 0);
   assert.equal(h.record.desired.ownerUserId, 6);
 });

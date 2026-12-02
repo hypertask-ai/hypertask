@@ -673,6 +673,7 @@ model UserSetting {
   emojiFrequency           Json?
   calendarViews            Json?
   cardParts                Json?
+  leftSidebarHidden        Boolean       @default(false)
 }
 
 // HTPR-7622: one row per setting change written to the database, created inside the same
@@ -705,6 +706,13 @@ model Htpr7038ModelChoiceResetDone {
   resetAt DateTime @default(now()) @map("reset_at") @db.Timestamptz(6)
 
   @@map("htpr_7038_model_choice_reset_done")
+}
+
+model Htpr9019ModelChoiceAutoDone {
+  userId              Int      @id @map("user_id")
+  previousPreferences Json? @map("previous_preferences")
+
+  @@map("htpr_9019_model_choice_auto_done")
 }
 
 model Favorites {

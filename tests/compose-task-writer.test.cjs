@@ -186,7 +186,7 @@ test('compose fallback retains the unfurled image URL and uploaded images use di
   }
 });
 
-test('compose keeps non-image URLs as plain links and does not unfurl image URLs embedded in prose', async () => {
+test('compose keeps non-image URLs as plain links and keeps a pasted image URL from prose inline', async () => {
   for (const url of ['https://example.com/docs', 'https://example.com/file.heic', 'https://example.com/page?image=photo.png']) {
     const html = `<p><a href="${url}">${url}</a></p>`;
     await withWriter({ html: `<h1 id="ai-generated-task-title">Reference</h1>${html}` }, async ({ createComposedTask, project, creates, writes }) => {
@@ -197,7 +197,7 @@ test('compose keeps non-image URLs as plain links and does not unfurl image URLs
   }
   await withWriter({ writerThrows: true }, async ({ createComposedTask, project, creates }) => {
     await createComposedTask({ text: 'Use https://example.com/photo.png as context', files: [], project, userId: 985 });
-    assert.equal(creates[0].description, '<p>Use https://example.com/photo.png as context</p>');
+    assert.equal(creates[0].description, '<p>Use https://example.com/photo.png as context</p><p><img src="https://example.com/photo.png" alt=""></p>');
   });
 });
 

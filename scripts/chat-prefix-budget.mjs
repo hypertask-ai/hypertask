@@ -11,7 +11,7 @@ import { getEncoding } from "js-tiktoken";
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const modules = new Map();
-const context = { inlineAgentImagesEnabled: false, chatTaskWriterEnabled: false, skillDraftsEnabled: false };
+const context = { inlineAgentImagesEnabled: false, skillDraftsEnabled: false };
 
 function resolveModule(filename, specifier) {
   const base = specifier.startsWith("@/") ? path.join(root, "src", specifier.slice(2)) : path.resolve(path.dirname(filename), specifier);

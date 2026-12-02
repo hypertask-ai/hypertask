@@ -5,16 +5,15 @@ const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7734-agent-chat-context";
 const noop = () => {};
 const hooks = { useCallback: (fn) => fn, useRef: (current) => ({ current }) };
 
-function ui({ enabled = true, mobile = false, external = true, embedded = true, ticketScopeEnabled = true, scope: initialScope = null } = {}) {
+function ui({ mobile = false, external = true, embedded = true, ticketScopeEnabled = true, scope: initialScope = null } = {}) {
   let scope = initialScope;
   const atoms = { currentProjectAtom: "board", currentUserAtom: "user", inViewObjectAtom: "ticket", recentChatBoardIdsAtom: "recent" };
   const source = loader({
     "next/navigation": { usePathname: () => "/detail/project-15/42" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/store": atoms,
     "@/lib/state": {
@@ -60,11 +59,10 @@ function ui({ enabled = true, mobile = false, external = true, embedded = true, 
   };
 }
 
-for (const mobile of [false, true]) for (const enabled of [false, true]) {
-  test(`external ${mobile ? "mobile" : "desktop"} composer reuses the existing dropdown only with flag ${enabled}`, () => {
-    const h = ui({ mobile, enabled });
+for (const mobile of [false, true]) {
+  test(`external ${mobile ? "mobile" : "desktop"} composer reuses the existing dropdown`, () => {
+    const h = ui({ mobile });
     try {
-      if (!enabled) { assert.equal(h.trigger(), null); return; }
       h.click(h.trigger());
       assert.deepEqual(h.rows().map((row) => row.textContent), ["Current ticket", "Current board", "All boards", "Pinned board"]);
       h.click(h.rows()[0]);
@@ -77,13 +75,13 @@ for (const mobile of [false, true]) for (const enabled of [false, true]) {
 }
 
 test("native composer keeps the same picker and standalone external chat gets no new picker", () => {
-  for (const enabled of [false, true]) for (const external of [false, true]) {
-    const h = ui({ enabled, external, embedded: false });
+  for (const external of [false, true]) {
+    const h = ui({ external, embedded: false });
     try { assert.equal(!!h.trigger(), !external); } finally { h.close(); }
   }
 });
 
-function externalSender({ enabled = true, embedded = true, scope = "ticket", ticketScopeEnabled = true, taskId = 42, taskProjectId = 15, pathname = "/detail/project-15/42" } = {}) {
+function externalSender({ embedded = true, scope = "ticket", ticketScopeEnabled = true, taskId = 42, taskProjectId = 15, pathname = "/detail/project-15/42" } = {}) {
   const props = {
     embedded: embedded ? { projectId: 15 } : undefined,
     session: { id: "session" }, sessionIdRef: { current: "session" }, selectedIdRef: { current: "agent" },
@@ -95,29 +93,29 @@ function externalSender({ enabled = true, embedded = true, scope = "ticket", tic
   };
   const { useAgentChatSend } = load("src/app/agents/chat/useAgentChatSend.ts", {
     react: hooks, "react-hot-toast": { default: { error: assert.fail } },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/hooks/MultiPages/AIChat/useDockedChatScope": { useDockedChatScope: () => [scope, noop] },
     "@/lib/state": { useRecoilValue: (key) => key === "board" ? { id: 15 } : { taskId, taskProjectId } },
     "@/store": { currentProjectAtom: "board", inViewObjectAtom: "ticket" },
     "next/navigation": { usePathname: () => pathname },
   });
-  return { props, render: () => useAgentChatSend(props), visit(next) { scope = next.scope; taskId = next.taskId; pathname = next.pathname; }, disable() { enabled = false; } };
+  return { props, render: () => useAgentChatSend(props), visit(next) { scope = next.scope; taskId = next.taskId; pathname = next.pathname; } };
 }
 
 for (const [scope, project, ticket] of [["ticket", 15, 42], [null, 15, undefined], [22, 22, undefined], ["all", undefined, undefined]]) {
-  test(`external ${scope} scope reaches the message and flag off still allows the original send`, async () => {
+  test(`external ${scope} scope reaches the message and standalone chat sends the original message`, async () => {
     const originalFetch = global.fetch;
     const requests = [];
     global.fetch = async (url, options) => { requests.push({ url, ...options, body: JSON.parse(options.body) }); return { ok: true, json: async () => ({ success: true, message: { id: "sent", content: "Which ticket?" } }) }; };
     try {
-      for (const enabled of [true, false]) for (const embedded of [true, false]) {
-        const h = externalSender({ enabled, embedded, scope });
+      for (const embedded of [true, false]) {
+        const h = externalSender({ embedded, scope });
         await h.render().handleSend();
         const request = requests.at(-1);
         assert.equal(request.url, "/api/agent-chat/session/messages");
         assert.equal(request.headers["x-hypertask-sidebar-project"], embedded ? "15" : undefined);
-        if (!enabled || !embedded) { assert.deepEqual(request.body, { text: "Which ticket?" }); continue; }
+        if (!embedded) { assert.deepEqual(request.body, { text: "Which ticket?" }); continue; }
         assert.equal(request.body.default_context.project_id, project);
         assert.equal(request.body.default_context.task_id, ticket);
         assert.equal(request.body.default_context.scope, ticket ? "ticket" : undefined);
@@ -159,26 +157,23 @@ test("current ticket uses its own board and drops a stale ticket after leaving t
   } finally { global.fetch = originalFetch; }
 });
 
-test("queued messages keep their picked ticket after navigation and flag off strips queued context", async () => {
+test("queued messages keep their picked ticket after navigation", async () => {
   const originalFetch = global.fetch;
   const requests = [];
   global.fetch = async (_url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ success: true, message: { id: "sent" } }) }; };
   try {
-    for (const disable of [false, true]) {
-      const h = externalSender();
-      h.props.composerLocked = true;
-      await h.render().handleSend();
-      assert.equal(h.props.messageQueueRef.current[0].context.task_id, 42);
-      h.visit({ scope: 22, taskId: 43, pathname: "/detail/project-22/43" });
-      if (disable) h.disable();
-      h.render().drainQueuedMessageRef.current();
-      await new Promise((resolve) => setImmediate(resolve));
-      assert.deepEqual(requests.at(-1).default_context, disable ? undefined : { project_id: 15, task_id: 42, scope: "ticket", surface_path: "/detail/project-15/42" });
-    }
+    const h = externalSender();
+    h.props.composerLocked = true;
+    await h.render().handleSend();
+    assert.equal(h.props.messageQueueRef.current[0].context.task_id, 42);
+    h.visit({ scope: 22, taskId: 43, pathname: "/detail/project-22/43" });
+    h.render().drainQueuedMessageRef.current();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(requests.at(-1).default_context, { project_id: 15, task_id: 42, scope: "ticket", surface_path: "/detail/project-15/42" });
   } finally { global.fetch = originalFetch; }
 });
 
-function server({ enabled = true, readable = true, agentReadable: initialAgentReadable = true, validBinding = true, sidebar = true, webhook = false } = {}) {
+function server({ readable = true, agentReadable: initialAgentReadable = true, validBinding = true, sidebar = true, webhook = false } = {}) {
   let agentReadable = initialAgentReadable;
   const rows = [], webhooks = [], queries = [], accessChecks = [];
   const session = { id: "11111111-1111-4111-8111-111111111111", userId: 7, agentId: "agent", user: { displayName: "Sender" }, createdAt: new Date(), updatedAt: new Date() };
@@ -219,7 +214,7 @@ function server({ enabled = true, readable = true, agentReadable: initialAgentRe
       loadUserAgentChatSession: async () => ({ ok: true, agentId: "agent", session: { ...session, agent: { runtimeType: "EXTERNAL", userId: 9, credentialTeamId: "agent-team", credentialTeamAccessBinding: "binding" } } }),
       loadAgentTokenChatSession: async () => ({ ok: true, session }),
     },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { assert.equal(userId, 7); return key === flag && enabled; } },
+    "@/lib/flags": { isFeatureEnabled: async (_key, userId) => { assert.equal(userId, 7); return false; } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => access, projectContentAccessWhere: (userId, agentId, teamScope) => {
       accessChecks.push({ userId, agentId, teamScope });
       if (!agentId) { assert.equal(userId, 7); return access; }
@@ -240,7 +235,7 @@ function server({ enabled = true, readable = true, agentReadable: initialAgentRe
     "@/lib/mcp/tasks/services": {}, "@/lib/agents/chatTicketProposal": { serializeChatTicketProposal: () => null },
   };
   const { POST } = load("src/app/api/agent-chat/[sessionId]/messages/route.ts", mocks);
-  return { rows, webhooks, queries, accessChecks, access, contextAccess, disable() { enabled = false; }, setAgentReadable(value) { agentReadable = value; },
+  return { rows, webhooks, queries, accessChecks, access, contextAccess, setAgentReadable(value) { agentReadable = value; },
     send: (context) => POST(new Request("https://app.hypertask.ai/api/agent-chat/session/messages", {
       method: "POST", headers: sidebar ? { "x-hypertask-sidebar-project": "15" } : {},
       body: JSON.stringify({ text: "Which ticket?", ...(context !== undefined ? { default_context: context } : {}) }),
@@ -393,8 +388,8 @@ for (const context of [{ project_id: 15, task_id: 42, scope: "ticket" }, { proje
   });
 }
 
-test("flag off, standalone sends, and old clients still send and store today's plain message", async () => {
-  for (const options of [{ enabled: false }, { sidebar: false }, {}]) {
+test("standalone sends and old clients still send and store today's plain message", async () => {
+  for (const options of [{ sidebar: false }, {}]) {
     const h = server(options);
     assert.equal((await h.send(Object.keys(options).length ? { project_id: -1, scope: "ticket" } : undefined)).status, 200);
     assert.equal(h.rows[0].content, "Which ticket?");
@@ -406,24 +401,6 @@ test("flag off, standalone sends, and old clients still send and store today's p
     assert.equal(Object.hasOwn(pending, "context"), false);
     assert.deepEqual(h.queries, []);
   }
-});
-
-test("switching the flag off hides already-stored context from every agent and human read path", async () => {
-  const h = server();
-  assert.equal((await h.send({ project_id: 15, task_id: 42, scope: "ticket" })).status, 200);
-  assert.ok(h.rows[0].context);
-  h.disable();
-  const pending = (await (await h.pending()).json()).messages[0];
-  const transcript = (await (await h.agentTranscript()).json()).messages[0];
-  const history = (await h.history()).session.messages[0];
-  assert.equal(pending.text, "Which ticket?");
-  assert.equal(transcript.content, "Which ticket?");
-  assert.equal(history.content, "Which ticket?");
-  const humanResponse = await h.humanTranscript();
-  assert.equal(humanResponse.status, 200);
-  const human = (await humanResponse.json()).messages[0];
-  assert.equal(human.content, "Which ticket?");
-  for (const message of [pending, transcript, history, human]) assert.equal(Object.hasOwn(message, "context"), false);
 });
 
 test("agent replies are never rendered with human context and old contextless human messages stay plain", async () => {
@@ -483,13 +460,3 @@ for (const [scope, projectId, taskId] of [["ticket", 15, 42], [null, 15, undefin
     } finally { global.fetch = originalFetch; console.log = originalLog; }
   });
 }
-
-test("flag is registered as an Owner + QA feature dated 2026-10-24 with smoke coverage", () => {
-  const definition = load(`src/lib/flags/definitions/${flag}.ts`, {}).default;
-  assert.equal(definition.key, flag); assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA"); assert.equal(definition.shippedOn, "2026-10-24");
-  assert.ok(definition.releaseRisk.reason);
-  const modes = JSON.parse(fs.readFileSync(path.join(root, "e2e/smoke/production-flag-modes.json"), "utf8"));
-  assert.equal(modes.modes[flag], "OWNER_AND_QA");
-  assert.equal(load("src/lib/flags/definitions.ts", {}).FEATURE_FLAG_DEFINITIONS.filter((entry) => entry.key === flag).length, 1);
-});

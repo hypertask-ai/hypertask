@@ -1,20 +1,18 @@
-import { useCallback, useEffect, useMemo } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { normalizeTableVisibleColumns, withForcedStatusWhileSorted, seedMissingCustomFieldColumns, customFieldColumnKey, isCustomFieldColumnKey, customFieldIdFromColumnKey, LOCKED_TABLE_COLUMNS } from "@/store";
+import { useCallback, useMemo } from "react";
+import { withForcedStatusWhileSorted, isCustomFieldColumnKey, customFieldIdFromColumnKey, LOCKED_TABLE_COLUMNS } from "@/store";
 import type { TableViewProps } from "./tableViewShared";
 import type { useTableState } from "./useTableState";
 import { TableColumn, customFieldSortColumn, tableColumnByKey, StaticSortColumn, baseColumnWidthPx, MIN_COLUMN_WIDTH_PX } from "./tableViewShared";
 
 type Context = Pick<TableViewProps, "_currentProject" | "enableMyTasksBulkSelection"> &
-  Pick<ReturnType<typeof useTableState>, "myTasksColumnsControlled" | "customFieldById" | "customFields" | "setStoredVisibleColumns" | "timeColumnSeededBoards" | "setTimeColumnSeededBoards" | "normalizeVisibleColumns" | "storedVisibleColumns" | "sortState" | "columnWidths" | "setColumnWidths" | "titleHeaderRef">;
+  Pick<ReturnType<typeof useTableState>, "myTasksColumnsControlled" | "customFieldById" | "setStoredVisibleColumns" | "normalizeVisibleColumns" | "storedVisibleColumns" | "sortState" | "columnWidths" | "setColumnWidths" | "titleHeaderRef">;
 
 export function useTableColumns(context: Context) {
   const {
-  _currentProject, myTasksColumnsControlled, customFieldById, customFields, setStoredVisibleColumns,
-  timeColumnSeededBoards, setTimeColumnSeededBoards, normalizeVisibleColumns, storedVisibleColumns, sortState,
+  _currentProject, myTasksColumnsControlled, customFieldById, setStoredVisibleColumns,
+  normalizeVisibleColumns, storedVisibleColumns, sortState,
   columnWidths, setColumnWidths, titleHeaderRef, enableMyTasksBulkSelection,
   } = context;
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
 
   const toTableColumn = useCallback(
     (key: string): TableColumn | undefined => {
@@ -40,43 +38,6 @@ export function useTableColumns(context: Context) {
     },
     [customFieldById, _currentProject?.showTimeTotals, myTasksColumnsControlled]
   );
-  if (tableSortColumnsEnabled) toTableColumn("ticket");
-  useEffect(() => {
-    if (myTasksColumnsControlled || tableSortColumnsEnabled || !customFields.length) return;
-    const customFieldKeys = customFields
-      .filter((field) => field.showInTable !== false)
-      .map((field) => customFieldColumnKey(field.id));
-    setStoredVisibleColumns((current) => {
-      const seeded = seedMissingCustomFieldColumns(normalizeTableVisibleColumns(current), customFieldKeys);
-      return seeded.length === current.length ? current : seeded;
-    });
-  }, [customFields, myTasksColumnsControlled, setStoredVisibleColumns, tableSortColumnsEnabled]);
-  useEffect(() => {
-    if (myTasksColumnsControlled || tableSortColumnsEnabled) return;
-    const projectId = _currentProject?.id;
-    if (
-      !projectId ||
-      !_currentProject.showTimeTotals ||
-      timeColumnSeededBoards.includes(projectId)
-    ) {
-      return;
-    }
-    setStoredVisibleColumns((current) => {
-      const normalized = normalizeTableVisibleColumns(current);
-      return normalized.includes("time") ? current : [...normalized, "time"];
-    });
-    setTimeColumnSeededBoards((current) =>
-      current.includes(projectId) ? current : [...current, projectId],
-    );
-  }, [
-    _currentProject?.id,
-    _currentProject?.showTimeTotals,
-    myTasksColumnsControlled,
-    setStoredVisibleColumns,
-    setTimeColumnSeededBoards,
-    timeColumnSeededBoards,
-    tableSortColumnsEnabled,
-  ]);
   const visibleColumns = useMemo(() => {
     const normalized = normalizeVisibleColumns(storedVisibleColumns);
     const keys = withForcedStatusWhileSorted(

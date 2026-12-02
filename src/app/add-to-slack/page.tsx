@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_4857_ADD_TO_SLACK_FLAG, HTPR_6921_SLACK_MARKETPLACE_FLAG } from "@/lib/flags/keys";
+import { HTPR_6921_SLACK_MARKETPLACE_FLAG } from "@/lib/flags/keys";
 import { SLACK_BOT_SCOPES, buildSlackAuthorizeUrl } from "@/lib/slack/authorize";
 
 export const dynamic = "force-dynamic";
@@ -29,10 +28,6 @@ const SCOPE_PURPOSES: Record<string, string> = {
 
 export default async function AddToSlackPage() {
   const user = await getServerCookieUser();
-  if (!(await isFeatureEnabled(HTPR_4857_ADD_TO_SLACK_FLAG, user?.id ?? -1))) {
-    notFound();
-  }
-
   const marketplaceEnabled = await isFeatureEnabled(
     HTPR_6921_SLACK_MARKETPLACE_FLAG,
     user?.id ?? -1,

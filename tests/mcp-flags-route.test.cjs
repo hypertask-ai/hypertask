@@ -30,7 +30,6 @@ let previousMode;
 let approvalComment;
 let approvalQueries;
 let lockQueries;
-let plainYesFlagOn;
 let templateQuestionFlagOn;
 let commentLockLost;
 let ticketComments;
@@ -74,9 +73,8 @@ stubModule("src/lib/flags.ts", {
     if (legacyFlagsFail) throw new Error("legacy flag unavailable");
     assert.equal(userId, 6);
     if (flagKey === "htpr-7665-agent-read-role-guard") return false;
-    if (flagKey === "htpr-8339-template-switch-question") return templateQuestionFlagOn;
-    assert.equal(flagKey, "htpr-7727-plain-yes-flag-approval");
-    return plainYesFlagOn;
+    assert.equal(flagKey, "htpr-8339-template-switch-question");
+    return templateQuestionFlagOn;
   },
   isFeatureFlagOwnerUserId: async (userId) => { calls.push("owner"); return owner && userId === 6; },
   listFeatureFlagModes: async (options) => { calls.push("list"); assert.deepEqual(options, { includeTicketTitles: true, includeLastChange: true, principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope } }); return rows; },
@@ -265,7 +263,7 @@ test.beforeEach((t) => {
   ctx = { user: { id: 6, email: "valentin.yeo@gmail.com" }, agentId: "runner-3", agentRole: "write" };
   owner = true; limited = null; writes = []; calls = []; broadcasts = 0;
   broadcastFails = false; writeError = null; previousMode = "OWNER_AND_QA";
-  approvalQueries = []; lockQueries = []; plainYesFlagOn = true; commentLockLost = false;
+  approvalQueries = []; lockQueries = []; commentLockLost = false;
   templateQuestionFlagOn = false;
   approvalComment = {
     id: 123, taskId: 900, creatorId: 6, agentId: "runner-3", agentDisplayName: null,
@@ -839,42 +837,6 @@ test("PATCH refuses a quote-block chat record with unrelated trailing text", asy
   await assertRefused();
 });
 
-test("PATCH with plain-yes flag off refuses a quote-block chat record", async () => {
-  plainYesFlagOn = false;
-  quoteBlockRecord();
-  await assertRefused();
-});
-
-for (const kind of ["ticket-yes", "chat-record", "thumbs-up"]) {
-  test(`PATCH with plain-yes flag off ${kind === "thumbs-up" ? "accepts" : "refuses"} ${kind}`, async () => {
-    plainYesFlagOn = false;
-    if (kind === "ticket-yes") ticketYes();
-    else if (kind === "chat-record") chatRecord();
-    else approvalComment.text = `Question: Switch ${key} to Everyone?`;
-    if (kind === "thumbs-up") await assertAllowed("thumbs-up", key, "EVERYONE", [123]);
-    else await assertRefused();
-  });
-}
-
-for (const [name, text] of [
-  ["free wording", `@Valentin Yeo can I switch ${key}? Switch ${key} to Everyone`],
-  ["trailing thanks", `Question: Switch ${key} to Everyone? Thanks`],
-  ["lowercase wording", `question: switch ${key} to everyone?`],
-  ["normalized fullwidth wording", `Ｑuestion: Switch ${key} to Everyone?`],
-]) {
-  test(`PATCH with plain-yes flag off refuses thumbs-up on ${name}`, async () => {
-    plainYesFlagOn = false;
-    approvalComment.text = text;
-    await assertRefused();
-  });
-}
-
-test("PATCH with plain-yes flag off accepts strict batch thumbs-up", async () => {
-  plainYesFlagOn = false;
-  approvalComment.text = `<p>@Valentin Yeo Question: Switch ${key} to Everyone?</p>\n<p>Switch other-flag to Off?</p>`;
-  await assertAllowed("thumbs-up", key, "EVERYONE", [123]);
-});
-
 test("PATCH accepts both batch keys after one question comment and one human yes", async () => {
   ticketYes();
   ticketComments[0].text += "\nSwitch other-flag to Off?";
@@ -1068,14 +1030,6 @@ test("PATCH accepts a thumbs up on a Question in the required shape once its swi
   await assertAllowed("thumbs-up", key, "EVERYONE", [123]);
 });
 
-test("PATCH accepts the strict lane on a Question in the required shape", async () => {
-  templateQuestionFlagOn = true;
-  plainYesFlagOn = false;
-  approvalComment.text = shapedQuestion(key, "Everyone");
-  approvalComment.commentText = null;
-  await assertAllowed("thumbs-up", key, "EVERYONE", [123]);
-});
-
 test("PATCH refuses a Question in the required shape while its switch is off", async () => {
   approvalComment.text = shapedQuestion(key, "Everyone");
   await assertRefused();
@@ -1192,12 +1146,11 @@ test("trusted lead source may record an earlier owner request", async () => {
 });
 
 for (const mode of ["OWNER_ONLY", "OWNER_AND_QA", "EVERYONE", "OFF"]) {
-  for (const flagKey of [key, "htpr-7982-cancelled-free", "htpr-8215-agent-archive-delete", "yper4-651-self-follow-quiet"]) {
+  for (const flagKey of [key, "htpr-7980-stripe-portal-billing", "yper4-651-self-follow-quiet"]) {
     test(`owner request permits ${mode} for ${flagKey} without legacy flags`, async () => {
       const body = ownerBody();
       body.key = flagKey;
       body.mode = mode;
-      plainYesFlagOn = false;
       templateQuestionFlagOn = false;
       legacyFlagsFail = true;
       assert.equal((await result(await PATCH(request("PATCH", body)))).status, 200);

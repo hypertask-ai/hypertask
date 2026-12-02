@@ -4,7 +4,6 @@ const fs = require("node:fs");
 const ts = require("typescript");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const key = "htpr-7799-project-entry";
 const read = file => fs.readFileSync(file, "utf8");
 const boards = [
   { id: 408, ownerId: 182, teamId: null, status: "Normal" },
@@ -12,7 +11,7 @@ const boards = [
   { id: 8423, ownerId: 6, teamId: "team-6", status: "Normal" },
 ];
 
-async function checkPage({ id, accountId = 182, remembered, enabled = true, failed = false, available = boards, document = false } = {}) {
+async function checkPage({ id, accountId = 182, remembered, failed = false, available = boards, document = false } = {}) {
   const user = { id: accountId, displayName: `Account ${accountId}` };
   const calls = { first: [], validation: [] };
   const load = loader({
@@ -22,7 +21,6 @@ async function checkPage({ id, accountId = 182, remembered, enabled = true, fail
     "./LandingPage": { default: "board" },
     "./NoBoardsEmptyState": { default: "no-boards" },
     "../unauthorized/page": { default: "unavailable" },
-    "@/utils/controllers/projects/getFirst": { default: async () => { assert.equal(enabled, false, "flagged entry must not auto-create a board"); return { json: { id: 339 } }; } },
     "@/lib/prisma": { default: { project: { findFirst: async query => {
       calls.first.push(query);
       if (failed) throw new Error("project lookup unavailable");
@@ -35,8 +33,6 @@ async function checkPage({ id, accountId = 182, remembered, enabled = true, fail
       const project = available.find(board => board.id === Number(projectId) && board.ownerId === userId);
       return { success: Boolean(project), project };
     } },
-    "@/lib/flags": { isFeatureEnabled: async (flag, userId) => { assert.equal(flag, key); assert.equal(userId, accountId); return enabled; } },
-    "@/lib/flags/keys": { HTPR_7799_PROJECT_ENTRY_FLAG: key },
     "@/lib/auth/session": { SESSION_COOKIE: "unused", verifySession: () => ({ id: accountId }) },
     "@/lib/boardBootstrap/earlyBoardBootstrap": { buildEarlyBoardBootstrapScript: () => "" },
   });
@@ -82,10 +78,7 @@ test("6 still opens 339 and 8423 explicitly and through remembered no-id entry",
   }
 });
 
-test("flag-off entry and authorized first-screen documents still work", async () => {
-  const legacy = await checkPage({ accountId: 6, enabled: false });
-  assert.equal(legacy.first.length, 0);
-  assert.equal(legacy.validation.length, 1);
+test("authorized first-screen documents still work", async () => {
   const document = await checkPage({ id: "339", accountId: 6, document: true });
   assert.equal(document.result.type, "board");
   assert.equal(document.result.props.slugs, "339");
@@ -108,7 +101,7 @@ function renderBoardContent(overrides) {
     Unauthorized: () => React.createElement("div", null, "unavailable"),
     NoBoardsEmptyState: () => React.createElement("div", null, "no-boards"),
     SectionComp: props => React.createElement("div", null, `board ${props._allProjects[0].id}`),
-    user: { id: 182 }, projectEntryEnabled: true, projectsError: false, projectLookupFailed: false,
+    user: { id: 182 }, projectsError: false, projectLookupFailed: false,
     currentBoardAccessStatus: "pending", dataFetching: false, fetchedData: undefined,
     data: undefined, boardRender: null, projectIndex: -1, hydrationFailedProjectId: null,
     notificationCount: undefined, EMPTY_NOTIFICATION_COUNT: {}, authenticated: true,
@@ -139,8 +132,6 @@ test("board denial, request failure and missing-account data render existing una
     assert.equal(view.container.textContent.trim(), "Loading board…");
     view.render(renderBoardContent({ dataFetching: true }));
     assert.equal(view.container.textContent.trim(), "Loading board…");
-    view.render(renderBoardContent({ projectEntryEnabled: false, projectsError: true }));
-    assert.equal(view.container.textContent, "");
     for (const board of boards.slice(1)) {
       for (const projectsError of [false, true]) {
         view.render(renderBoardContent({ projectsError, currentBoardAccessStatus: "authorized", boardRender: { projects: [board], projectIndex: 0 } }));
@@ -155,17 +146,8 @@ test("entry shares board API access rules and missing-id first-screen startup de
     assert.match(read(file), /getProjectWhere\(/);
   }
   const source = read("src/lib/firstScreen/serverBoardDocument.ts");
-  assert.match(source, /flags\[HTPR_7799_PROJECT_ENTRY_FLAG\][^\n]*projectId <= 0[^\n]*return null/);
-  assert.ok(source.indexOf("flags[HTPR_7799_PROJECT_ENTRY_FLAG]") < source.indexOf("await getFirst(user.id)"));
-});
-
-test("project recovery has an access-classified QA default", () => {
-  const flag = loader()("src/lib/flags/definitions/htpr-7799-project-entry.ts").default;
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.releaseRisk.highRisk, "access");
-  assert.ok(flag.releaseRisk.reason);
+  assert.match(source, /projectId <= 0[^\n]*return null/);
+  assert.doesNotMatch(source, /getFirst|previousBoard/);
 });
 
 test("getFirst no longer returns teamless 408 or creates a board, while 6 retains readable boards", async () => {
@@ -176,17 +158,12 @@ test("getFirst no longer returns teamless 408 or creates a board, while 6 retain
         project: { findFirst: async ({ where }) => boards.find(board => board.ownerId === where.ownerId && board.status === where.status && (!where.teamId || board.teamId !== null)) ?? null },
         $transaction: async () => assert.fail("read-only first-board lookup must not provision a board"),
       } },
-      "@/lib/flags": { isFeatureEnabled: async () => true },
-      "@/lib/flags/keys": { HTPR_7799_PROJECT_ENTRY_FLAG: key },
       "@/utils/controllers/projects/getAllIncludes": {
         getProjectWhere: ownerId => ({ ownerId, teamId: { not: null } }),
-        projectContentAccessWhere: ownerId => ({ ownerId }),
       },
       "@/utils/helperFunctions/Views/BoardFilterSanitizer": { sanitizeProjectBoardFilters: project => project },
       "@/lib/savedViews/boardDefaultSubtasks": { boardDefaultShowsSubtasks: async () => false },
-      "./createProjectWithStableName": {}, "./create": {},
       "./getAll": { getProjectViewInclude: () => ({}) },
-      "@/lib/telemetry/savedWork": {},
     });
     const result = await load("src/utils/controllers/projects/getFirst.ts").default(accountId);
     assert.equal(result.status, 200);
@@ -194,21 +171,10 @@ test("getFirst no longer returns teamless 408 or creates a board, while 6 retain
   }
 });
 
-test("route rendering exceptions use existing unavailable UI when enabled and preserve the old recovery when disabled", () => {
-  for (const enabled of [true, false]) {
-    const load = loader({
-      "../unauthorized/page": { default: () => React.createElement("div", null, "unavailable") },
-      "@/hooks/useFlag": { useFlag: () => enabled },
-      "@/lib/flags/keys": { HTPR_7799_PROJECT_ENTRY_FLAG: key },
-      "@/hooks/MultiPages/HTC/useSignout": { useSignout: () => ({ handleHardReset: async () => true }) },
-      "next/navigation": { useRouter: () => ({ refresh() {} }) },
-      "@tanstack/react-query": { useQueryClient: () => ({ clear() {} }) },
-    });
-    const view = mount();
-    try {
-      view.render(React.createElement(load("src/app/[...boardURL]/error.tsx").default));
-      assert.equal(view.container.textContent.includes("unavailable"), enabled);
-      assert.equal(view.container.querySelectorAll("button").length > 0, !enabled);
-    } finally { view.close(); }
-  }
+test("route rendering exceptions use existing unavailable UI", () => {
+  const view = mount();
+  try {
+    view.render(React.createElement(loader({ "../unauthorized/page": { default: () => "unavailable" } })("src/app/[...boardURL]/error.tsx").default));
+    assert.equal(view.container.textContent, "unavailable");
+  } finally { view.close(); }
 });

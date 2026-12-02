@@ -30,7 +30,7 @@ function teamFixture(mode, actor = 'bound') {
   f.projects.splice(0, f.projects.length, ...definitions.map(([id, label, teamId, owned, member]) => {
     const humanMember = { userId: f.user.id, user: f.user, agentId: null, status: 'Accepted' };
     const grant = (label === 'A1' || label === 'A2' || actor === 'unbound' && ['B1', 'B2'].includes(label));
-    return { ...originalProject, id, title: `${label}-sentinel`, name: label, uniqueIdentifier: label, teamId, ownerId: owned ? f.user.id : unrelated.id, owner: owned ? f.user : unrelated, members: [...(member ? [humanMember] : []), ...(grant ? [{ userId: f.user.id, agentId: f.agent.id, status: 'Accepted', agent: f.agent }] : [])] };
+    return { ...originalProject, id, title: `${label}-sentinel`, name: label, uniqueIdentifier: label, teamId, team: teamId && { id: teamId, googleAccount: { userId: f.user.id } }, ownerId: owned ? f.user.id : unrelated.id, owner: owned ? f.user : unrelated, members: [...(member ? [humanMember] : []), ...(grant ? [{ userId: f.user.id, agentId: f.agent.id, status: 'Accepted', agent: f.agent }] : [])] };
   }));
   f.tasks.splice(0, f.tasks.length, ...f.projects.map(project => ({ ...originalTask, id: project.id * 10, projectId: project.id, project, title: `${project.name}-sentinel`, description: `${project.name}-sentinel`, description_: { content: `${project.name}-sentinel` }, ticketNumber: `${project.name}-1`, createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01'), dueDate: null, savedContent: [], _count: { comments: 1, taskLabels: 0 } })));
   f.agent.members = f.projects.filter(p => p.members.some(m => m.agentId === f.agent.id)).map(project => ({ id: project.id, projectId: project.id, status: 'Accepted', project }));

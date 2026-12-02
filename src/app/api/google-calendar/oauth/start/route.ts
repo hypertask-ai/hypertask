@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import {
-  getGoogleCalendarConnectPrincipal,
+  getGoogleCalendarPrincipal,
   googleCalendarRedirectUri,
   noStore,
   setOAuthAttemptCookie,
@@ -27,11 +27,9 @@ function settingsError(request: NextRequest, error: string): URL {
 }
 
 export async function GET(request: NextRequest) {
-  const principal = await getGoogleCalendarConnectPrincipal(request);
+  const principal = await getGoogleCalendarPrincipal(request);
   if (principal.status === "unauthorized")
     return noStore({ error: "Unauthorized" }, 401);
-  if (principal.status === "disabled")
-    return noStore({ error: "Not found" }, 404);
   if (principal.status === "error")
     return noStore({ error: "Google Calendar is unavailable" }, 503);
   const config = getGoogleCalendarOAuthConfig();

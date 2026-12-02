@@ -212,7 +212,7 @@ for (const enabled of [true, false]) {
       assert.match(instructions, /before the tool returns navigation_emitted=true/);
       assert.match(instructions, /say you could not open the task/);
     } else {
-      assert.equal(instructions, "Existing instructions");
+      assert.match(instructions, /^Existing instructions\n\nFor bulk task updates[^\n]*$/);
     }
   });
 }
