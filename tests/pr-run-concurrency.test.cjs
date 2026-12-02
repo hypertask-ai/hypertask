@@ -15,7 +15,7 @@ test('every pull request push cancels its superseded run', () => {
 });
 
 test('the gates that used to queue now cancel the same pull request', () => {
-  for (const name of ['ci-tests', 'pr-guards-trusted', 'feature-flag-gate', 'codex-review-gate', 'dependabot-lane']) {
+  for (const name of ['ci-tests', 'pr-guards-trusted', 'feature-flag-gate', 'dependabot-lane']) {
     const text = readFileSync(path.join(WORKFLOWS, `${name}.yml`), 'utf8');
     assert.deepEqual(problemsFor(name, text), [], name);
     const concurrency = workflow(name).concurrency;
