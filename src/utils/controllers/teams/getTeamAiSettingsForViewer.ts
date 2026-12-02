@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { isTeamOwner, teamOwnerSelect } from "@/utils/controllers/teams/assertTeamByokAccess";
 
 export function teamAiSettingsViewerWhere(
   userId: number,
@@ -23,11 +24,16 @@ export async function getTeamAiSettingsForViewer(
 ) {
   const team = await prisma.team.findFirst({
     where: teamAiSettingsViewerWhere(userId, accountId, teamId),
-    select: { aiProviderSettings: true },
+    select: { aiProviderSettings: true, ...teamOwnerSelect },
   });
 
   if (team) {
-    return { ok: true as const, settings: team.aiProviderSettings };
+    return {
+      ok: true as const,
+      settings: team.aiProviderSettings,
+      canManage: isTeamOwner(team, userId, accountId),
+      ownerUserId: team.googleAccount.userId,
+    };
   }
 
   const exists = await prisma.team.findUnique({
