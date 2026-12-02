@@ -20,8 +20,8 @@ The address is `https://app.hypertask.ai/scheduled`. A signed-out visit is sent 
 `phone-shot.sh` or `agent-browser`, headless, against production. Load the
 page, wait for the table, then look at what sits between the filter row and
 the first table row. Scopes are hardcoded on; the flags My Tasks actually read
-are `htpr-8144-phone-my-tasks`, `htpr-6940-drop-board-tabs`,
-`htpr-6312-my-tasks-priority-filter` and `htpr-8171-hide-tags`. Views, bulk
+are `htpr-8144-phone-my-tasks`, `htpr-6940-drop-board-tabs` and
+`htpr-6312-my-tasks-priority-filter`. Views, bulk
 selection and snooze are not flag-gated, so running both storage states proves
 nothing extra for them. Pick a board tab only while `htpr-6940-drop-board-tabs`
 is off: it ships `EVERYONE`, so the tab row is gone for every account and the

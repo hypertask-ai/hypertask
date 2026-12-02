@@ -1,5 +1,4 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
 
 import { ISection, ITask } from '@/models/model'
@@ -47,9 +46,6 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const {initialSections , handleBoardChange, filteredSections} = props
     const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG)
     const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-    const tagHideFilterEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG)
-    let tagHideOn = false
-    if (tagHideFilterEnabled) tagHideOn = true
     const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG)
     const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
     const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
@@ -507,7 +503,6 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const filterRuntimeContext = {
       legacyAgentAssigneeMatch: !assigneeFixEnabled,
       agentCreatorFilterEnabled,
-      tagHideFilterEnabled: tagHideOn,
       legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
       blockedByMeListEnabled,
       ...(Array.isArray(runningTimers)

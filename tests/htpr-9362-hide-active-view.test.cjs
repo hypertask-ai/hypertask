@@ -130,7 +130,6 @@ test("a hidden Blocked view is still hidden when the board display is read back"
 function renderedIds(hideOpenView) {
   const hook = loadModule("src/hooks/Homepage/Views/useRenderedViews.ts", {
     "@/lib/flags/definitions/htpr-7865-agent-creator-filter": { HTPR_7865_AGENT_CREATOR_FILTER_FLAG: "htpr-7865-agent-creator-filter" },
-    "@/lib/flags/definitions/htpr-8171-hide-tags": { HTPR_8171_HIDE_TAGS_FLAG: "htpr-8171-hide-tags" },
     "@/lib/flags/definitions/htpr-9362-hide-active-view": { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG: "htpr-9362-hide-active-view" },
     "@/lib/flags/definitions/htpr-7804-blocked-by-me": { HTPR_7804_BLOCKED_BY_ME_FLAG: "htpr-7804-blocked-by-me" },
     react: { useMemo: (fn) => fn() },
