@@ -242,5 +242,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9686 saves one boolean per person to Hypertask's own same-origin preferences route when they hide or show the left sidebar. No provider, model or paid API call.",
     "source": "https://app.hypertask.ai/detail/project-15/9686"
+  },
+  "src/app/agents/chat/useAgentChatSend.ts:d9f8dd2eeab57c11828c51486060f5915221a00d4a6426790f40b5ea2a214fc5": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9509 removes the expired htpr-7734-agent-chat-context safety switch around an existing same-origin agent chat request; no new provider or paid API call is added.",
+    "source": "https://app.hypertask.ai/detail/project-15/9509"
   }
 }

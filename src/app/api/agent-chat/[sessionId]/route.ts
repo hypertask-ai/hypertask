@@ -20,7 +20,6 @@ import {
 import { readAgentChatTurn } from "@/lib/agentRuns/service";
 import { agentChatDeliveryMode } from "@/lib/agents/chatAvailability";
 import { HTPR_7742_AGENT_CHAT_ALL_FLAG } from "@/lib/flags/definitions/htpr-7742-agent-chat-all";
-import { HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/definitions/htpr-7734-agent-chat-context";
 
 export const runtime = "nodejs";
 
@@ -101,10 +100,6 @@ export async function GET(
     }
 
     const activityRowsEnabled = sidebarChatProjectId(request.headers) === undefined;
-    const contextEnabled = await isFeatureEnabled(
-      HTPR_7734_AGENT_CHAT_CONTEXT_FLAG,
-      userId,
-    );
     await readAgentChatTurn(
       { userId, agentId: null, displayName: "Hypertask user", source: "browser" },
       session.id,
@@ -178,7 +173,7 @@ export async function GET(
         role: isAgentChatSystemMessage(message) ? "system" : message.role,
         content: message.content,
         createdAt: message.createdAt,
-        ...(contextEnabled ? sentContextIds(message.context) : {}),
+        ...sentContextIds(message.context),
       })).map((message, index) => ({
         ...message,
         proposal: serializeChatTicketProposal(
