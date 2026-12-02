@@ -381,6 +381,14 @@ function apiMethods(file, text) {
 
 function isRouteHandler(file) { return ROUTE_HANDLER.test(file) || JSON_RPC_ROUTE.test(file); }
 
+const SCREEN_FILE = /\.(?:tsx|jsx|css|scss)$|^src\/(?:components|styles)\//;
+
+function headlessChange({ files, reach } = {}) {
+  const list = Array.isArray(reach) ? reach : [];
+  if (!list.length || currentFiles(files).some((file) => SCREEN_FILE.test(file))) return false;
+  return list.every((item) => !item?.route && isRouteHandler(repoPath(item?.file)));
+}
+
 function journeyRoots({ sources = defaultSources(), readSource = defaultReadSource, boardPath = "", taskPath = "" } = {}) {
   const pageDirs = pageRouteDirs(sources);
   const listed = new Set(sources);
@@ -414,6 +422,7 @@ module.exports = {
   SHARED_DIRS,
   apiPathOf,
   currentFiles,
+  headlessChange,
   importClosure,
   isRouteHandler,
   journeyIds,
