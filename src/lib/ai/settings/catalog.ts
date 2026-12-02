@@ -90,6 +90,7 @@ export type SettingProposal = {
 export type SettingProposalCard = Pick<SettingProposal, "id" | "label" | "before" | "after" | "status"> & {
   path: string;
   accessChange: boolean;
+  canUndo?: boolean;
 };
 
 export function settingsScopeFromPath(path: string | null | undefined, projectId?: number, theme?: SettingsScope["theme"]): SettingsScope | undefined {
@@ -115,6 +116,7 @@ export function settingProposalCard(proposal: SettingProposal): SettingProposalC
     status: proposal.status,
     path: `/settings/${proposal.scope.section}`,
     accessChange: ["board-role", "team-role", "team-member"].includes(proposal.change.kind),
+    ...(proposal.change.kind === "team-member" ? { canUndo: false } : {}),
   };
 }
 

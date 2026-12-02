@@ -75,10 +75,8 @@ export async function readTeamSettingChange(userId: number, scope: SettingsScope
       where: { teamId: team.id, userId: change.targetUserId, status: InviteStatus.Accepted },
       select: { user: { select: { displayName: true, email: true } } },
     });
-    return {
-      label: `${member ? member.user.displayName || member.user.email : `Person ${change.targetUserId}`} — member of ${team.title || "this team"}`,
-      value: member ? "Member" : "Removed",
-    };
+    const who = member ? member.user.displayName || member.user.email : `Person ${change.targetUserId}`;
+    return { label: `${who} — member of ${team.title || "this team"}`, value: member ? "Member" : "Removed" };
   }
   if (change.kind === "team-role") {
     const board = await teamBoard(userId, team.id, scope.projectId);
@@ -93,10 +91,10 @@ export async function readTeamSettingChange(userId: number, scope: SettingsScope
   }
   if (change.labelId) {
     const label = await prisma.label.findFirst({
-      where: { id: change.labelId, project: { teamId: team.id, ...boardAccessWhere(userId) } },
+      where: { id: change.labelId, projectId: scope.projectId, project: { teamId: team.id, ...boardAccessWhere(userId) } },
       select: { value: true, project: { select: { title: true } } },
     });
-    if (!label) throw new Error("Label not found on the team open in Settings.");
+    if (!label) throw new Error("Label not found on the board open in Settings.");
     return { label: `Label name on ${label.project?.title || "this board"}`, value: label.value ?? "" };
   }
   const board = await teamBoard(userId, team.id, scope.projectId);
@@ -105,12 +103,8 @@ export async function readTeamSettingChange(userId: number, scope: SettingsScope
 }
 
 function auditRow(proposal: SettingProposal, teamId: string, operation: TeamOperation, from: SettingValue, to: SettingValue) {
-  return {
-    type: LogType.Team,
-    status: Status.Normal,
-    LoggedById: proposal.userId,
-    log: JSON.stringify({ event: "ai_team_setting", action: operation.action, who: proposal.userId, what: proposal.label, kind: proposal.change.kind, from, to, teamId, proposalId: proposal.id }),
-  };
+  const log = JSON.stringify({ event: "ai_team_setting", action: operation.action, who: proposal.userId, what: proposal.label, kind: proposal.change.kind, from, to, teamId, proposalId: proposal.id });
+  return { type: LogType.Team, status: Status.Normal, LoggedById: proposal.userId, log };
 }
 
 function receiptRow(proposal: SettingProposal, operation: TeamOperation) {
@@ -128,22 +122,18 @@ export async function applyTeamSettingChange(proposal: SettingProposal & { chang
   const change = proposal.change;
   if (change.kind === "team-member") {
     if (undo) throw new Error("A removed member cannot be restored here. Invite them again from Settings, Members.");
-    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId);
+    const result = await leaveTeam(team.id, change.targetUserId, proposal.userId, async (tx) => [await tx.aiSettingOperation.create({ data: receiptRow(proposal, operation) }), await tx.logs.create({ data: auditRow(proposal, team.id, operation, from, to) })]);
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not remove the team member.");
-    await prisma.$transaction([prisma.aiSettingOperation.create({ data: receiptRow(proposal, operation) }), prisma.logs.create({ data: auditRow(proposal, team.id, operation, from, to) })]);
     return;
   }
   if (change.kind === "team-role") {
-    const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, to as "Admin" | "Member", from as "Admin" | "Member", receiptRow(proposal, operation));
+    const result = await setMemberRole(proposal.userId, scope.projectId!, change.targetUserId, to as "Admin" | "Member", from as "Admin" | "Member", receiptRow(proposal, operation), auditRow(proposal, team.id, operation, from, to));
     if (result.status !== 200) throw new Error((result.json as { message?: string }).message ?? "Could not change member role.");
-    await prisma.logs.create({ data: auditRow(proposal, team.id, operation, from, to) });
     void broadcastBoardChange(scope.projectId!, { originUserId: proposal.userId });
     return;
   }
   const projectId = await prisma.$transaction(async (tx) => {
-    const labelWhere = change.labelId
-      ? { id: change.labelId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId) } }
-      : { projectId: scope.projectId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId) } };
+    const labelWhere = { id: change.labelId, projectId: scope.projectId, value: String(from), project: { teamId: team.id, ...boardAccessWhere(proposal.userId) } };
     const label = from === NO_LABEL ? null : await tx.label.findFirst({ where: labelWhere, select: { id: true, projectId: true } });
     if (from !== NO_LABEL && !label) throw new Error("This label changed since the preview. Ask for a fresh proposal.");
     const boardId = label?.projectId ?? (await teamBoard(proposal.userId, team.id, scope.projectId)).id;

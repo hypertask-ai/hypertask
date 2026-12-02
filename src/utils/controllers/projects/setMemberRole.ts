@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 
 type MemberRole = "Admin" | "Member";
@@ -11,6 +12,7 @@ const setMemberRole = async (
   role: MemberRole,
   expectedRole?: MemberRole,
   operation?: SettingOperationReceipt,
+  auditLog?: Prisma.LogsUncheckedCreateInput,
 ) => {
   try {
     if (!actingUserId || !projectId || !targetUserId || !role) {
@@ -90,6 +92,7 @@ const setMemberRole = async (
         ? await prisma.$transaction(async (tx) => {
           const result = await tx.member.updateMany({ where, data: { role } });
           if (result.count === 1) await tx.aiSettingOperation.create({ data: operation });
+          if (result.count === 1 && auditLog) await tx.logs.create({ data: auditLog });
           return result;
         })
         : await prisma.member.updateMany({ where, data: { role } });
