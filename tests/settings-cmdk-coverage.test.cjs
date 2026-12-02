@@ -266,7 +266,6 @@ const gatedCommands = [
   { keys: ["settingsApiKeysBasetenApiKey"], flag: "basetenByokEnabled", dependency: "hiddenBasetenCommandKey", file: "ApiKeysSection.tsx", uiFlag: "basetenEnabled" },
   { keys: ["settingsApiKeysXaiApiKey", "settingsAiModelsXai"], flag: "grokGemini4Enabled", dependency: "hiddenXaiCommandKeys", file: "ApiKeysSection.tsx", uiFlag: "grokGemini4Enabled" },
   { keys: ["settingsGithub"], flag: "githubConnectEnabled", dependency: "hiddenGithubCommandKey", file: "GitHubSection.tsx", uiFlag: "enabled" },
-  { keys: ["settingsCalendarKeepTasksUpdated"], flag: "googleCalendarSettingsEnabled", file: "CalendarSection.tsx", uiFlag: "enabled" },
   { keys: ["settingsTaskPageSuggestDescriptionsFromTaskTitles"], flag: "autoTaskDescriptionsEnabled", file: "src/components/sidebars/RightSidebar/UserPreference.tsx", uiFlag: "autoTaskDescriptionsEnabled" },
 ];
 
@@ -317,8 +316,5 @@ for (const { keys, flag, dependency = flag, file, uiFlag } of gatedCommands) {
       setFlag(false);
     }
     assert.equal(evaluate()({ key: "settingsGeneral", commandMode: "Setting" }), true, "Unrelated settings were gated");
-    if (flag === "googleCalendarSettingsEnabled") {
-      assert.equal(evaluate()({ key: "settingsCalendarShowWeekends", commandMode: "Setting" }), true, "Calendar preferences must be accessible without the integration flag");
-    }
   });
 }

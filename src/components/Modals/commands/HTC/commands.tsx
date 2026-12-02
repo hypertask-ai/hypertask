@@ -52,7 +52,6 @@ import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7656_CTRLJ_SKILL_MENU_FLAG , HTPR_7939_GROK_GEMINI4_MODELS_FLAG , HTPR_6936_ASK_AI_FULLSCREEN_FLAG , HTPR_7307_CTRLJ_FOOTER_CLICKABLE_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG ,
-  GOOGLE_CALENDAR_FLAG,
   HTPR_7260_KANBAN_SELECT_ALL_FLAG,
   HTPR_6868_TICKET_PREFIX_FLAG,
 } from "@/lib/flags/keys";
@@ -241,7 +240,6 @@ const Commands = (props: Props) => {
   const githubConnectEnabled = useFlag(HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG);
   let hiddenGithubCommandKey: string | null = "settingsGithub";
   if (githubConnectEnabled) hiddenGithubCommandKey = null;
-  const googleCalendarSettingsEnabled = useFlag(GOOGLE_CALENDAR_FLAG);
   const autoTaskDescriptionsEnabled = useFlag("htpr-6177-auto-task-descriptions");
   const currentPageActions = useRecoilValue(currentPageActionsAtom);
   const pageActions = isMobile && currentPageActions &&
@@ -294,7 +292,6 @@ const Commands = (props: Props) => {
             command.key !== hiddenAlwaysUseCommandKey &&
             !hiddenXaiCommandKeys.split(" ").includes(command.key) &&
             command.key !== hiddenGithubCommandKey &&
-            (command.key !== "settingsCalendarKeepTasksUpdated" || googleCalendarSettingsEnabled) &&
             (command.key !== "settingsTaskPageSuggestDescriptionsFromTaskTitles" || autoTaskDescriptionsEnabled) &&
             isTicketPrefixCommandVisible(command) &&
             (command.commandMode !== CommandMode.ToggleBoardTimeTracking ||
@@ -443,7 +440,6 @@ const Commands = (props: Props) => {
     standalonePages,
     pathname,
     hiddenGithubCommandKey,
-    googleCalendarSettingsEnabled,
     hiddenBasetenCommandKey,
     hiddenAlwaysUseCommandKey,
     hiddenXaiCommandKeys,
