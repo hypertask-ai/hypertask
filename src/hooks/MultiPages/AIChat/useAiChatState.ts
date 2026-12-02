@@ -14,7 +14,6 @@ import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilSta
 import { useMcpToken } from "@/components/Modals/McpToken/hooks/useMcpToken";
 import { useAiChatModelPreference } from "./useAiChatModelPreference";
 import { useQueryClient } from "@tanstack/react-query";
-import { HTPR_8048_AGENT_SESSIONS_FLAG } from "@/lib/flags/definitions/htpr-8048-agent-sessions";
 import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
@@ -23,7 +22,6 @@ import { HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG } from "@/lib/flags/definitions/
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import { aiOptionsWithoutOpenRouter } from "./aiChatShared";
 import { defaultAiModelOption, toAutoModelOption } from "@/lib/aiModelOptions";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
 import { createSessionMessageQueue, type QueuedAiChatMessage } from "@/lib/aiChat/sessionMessageQueue";
 import { HTPR_7767_SESSION_MESSAGE_QUEUE_FLAG } from "@/lib/flags/definitions/htpr-7767-session-message-queue";
 import type { AiChatWindowScope } from "@/lib/aiChat/chatWindows";
@@ -39,7 +37,6 @@ const EMPTY_CHAT_BOARD_SESSION_MAP: BoardSessionMap = {};
 export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiChatWindowScope) {
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
   const windowSecondary = multiChatWindowsEnabled && Boolean(windowScope);
-  const agentSessionsEnabled = useFlag(HTPR_8048_AGENT_SESSIONS_FLAG);
   const agentSidebarEnabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
 
   const lastWorkspaceFocusRef = useRef<HTMLElement | null>(null);
@@ -158,8 +155,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   const streamingAssistantMessageRef = useRef<string | null>(null);
   const streamingRequestRef = useRef<string | null>(null);
   const settleSendRef = useRef<(() => void) | null>(null);
-  const autoModelEnabled = useFlag(HTPR_7915_AUTO_MODEL_FLAG);
-  const displayAiOptions = autoModelEnabled ? withAutoOption(aiOptionsWithoutOpenRouter) : aiOptionsWithoutOpenRouter;
+  const displayAiOptions = withAutoOption(aiOptionsWithoutOpenRouter);
   const [contextList, setContextList] = useState<MentionItem[]>([]);
   const [agentStatus, setAgentStatus] = useState<string | undefined>(undefined);
   const [showRenameChatModal, setShowRenameChatModal] =
@@ -224,8 +220,8 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
     }
     contextCallback(mentionData);
   }
-  const contextCallbackRef = useRef(agentSessionsEnabled && agentSidebarEnabled ? agentContextCallback : contextCallback);
-  contextCallbackRef.current = agentSessionsEnabled && agentSidebarEnabled ? agentContextCallback : contextCallback;
+  const contextCallbackRef = useRef(agentSidebarEnabled ? agentContextCallback : contextCallback);
+  contextCallbackRef.current = agentSidebarEnabled ? agentContextCallback : contextCallback;
   const stableContextCallback = useCallback(
     (node: any) => contextCallbackRef.current(node),
     []

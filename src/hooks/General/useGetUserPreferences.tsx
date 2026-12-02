@@ -34,6 +34,7 @@ export interface IUserPreferences {
   aiChatOpenTickets?: boolean | null;
   aiChatOpenBoards?: boolean | null;
   cardParts?: unknown;
+  leftSidebarHidden?: boolean;
 }
 
 export const DEFAULT_USER_PREFERENCES: IUserPreferences = {
@@ -57,6 +58,7 @@ export const DEFAULT_USER_PREFERENCES: IUserPreferences = {
   aiChatOpenNewTickets: null,
   aiChatOpenTickets: null,
   aiChatOpenBoards: null,
+  leftSidebarHidden: false,
 };
 
 export const USER_PREFERENCES_QUERY_KEY = ["user-preferences"] as const;

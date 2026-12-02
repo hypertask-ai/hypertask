@@ -61,12 +61,12 @@ function loadModule(file, stubs = {}) {
         if (!specifier.startsWith("@/") && !specifier.startsWith(".") && !specifier.startsWith("src/") && !specifier.startsWith("scripts/") && !path.isAbsolute(specifier)) return localRequire(specifier);
         const base = specifier.startsWith("@/") ? path.join(root, "src", specifier.slice(2)) :
           specifier.startsWith("src/") || specifier.startsWith("scripts/") ? path.join(root, specifier) : path.resolve(path.dirname(filename), specifier);
+        if ([base, `${base}.ts`].includes(path.join(root, "src/lib/flags/definitions/index.generated.ts"))) return require("./flag-files.cjs").load("src/lib/flags/definitions/index.generated.ts");
         const target = [base, ...[".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", "/index.ts", "/index.tsx", "/index.js", "/index.mjs"].map(ext => base + ext)]
           .find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
         if (!target) throw new Error(`Missing module: ${specifier} from ${filename}`);
         if (target === path.join(root, "src/lib/flags/keys.ts")) return require("./flag-files.cjs").load("src/lib/flags/keys.ts");
         if (target === path.join(root, "src/lib/flags/definitions.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions.ts");
-        if (target === path.join(root, "src/lib/flags/definitions/index.generated.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions/index.generated.ts");
         return load(target);
       }, mod, mod.exports, filename, path.dirname(filename),
     );

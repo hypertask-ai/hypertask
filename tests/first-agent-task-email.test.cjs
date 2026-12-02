@@ -39,7 +39,7 @@ const before = { id: 42, projectId: 15, uniqueIndex: 7028, title: "Review the re
 const after = { ...before, sectionId: 2, section: "Done" };
 
 function fixture(options = {}) {
-  const calls = { scheduled: [], sent: [], flags: [], locks: [], reads: 0, markerReads: 0, agentReads: 0, boardReads: 0 };
+  const calls = { scheduled: [], sent: [], locks: [], reads: 0, markerReads: 0, agentReads: 0, boardReads: 0 };
   const store = options.store ?? [];
   let lockTail = Promise.resolve();
   const prisma = {
@@ -47,7 +47,7 @@ function fixture(options = {}) {
       calls.markerReads++;
       assert.deepEqual(select, { id: true });
       assert.deepEqual(where, { LoggedById: options.userId ?? 985, log: "htpr-7028:agent-first-task-email:claimed" });
-      if (calls.markerReads === 1) assert.equal(calls.reads + calls.agentReads + calls.boardReads + calls.flags.length, 0);
+      if (calls.markerReads === 1) assert.equal(calls.reads + calls.agentReads + calls.boardReads, 0);
       if (options.suppressionFailure) throw new Error("Marker read unavailable");
       return store.find((row) => row.LoggedById === where.LoggedById && row.log === where.log) ?? null;
     } },
@@ -105,15 +105,6 @@ function fixture(options = {}) {
       if (options.schedulerFailure) throw new Error("No request context");
     } },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/flags": {
-      HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG: "htpr-7037-shared-email-layout",
-      isFeatureEnabled: async (key, userId) => {
-        assert.equal(key, "htpr-7037-shared-email-layout");
-        calls.flags.push({ key, userId });
-        if (options.flagFailure) throw new Error("Flag read failed");
-        return options.enabled !== false;
-      },
-    },
     "@/lib/telemetry/activationAnalytics": { trackActivation: () => {} },
     "@/lib/email/sendEmail": { sendEmail: async (input) => {
       calls.sent.push(input);
@@ -123,10 +114,6 @@ function fixture(options = {}) {
     } },
     "@/lib/email/unsubscribe": { unsubscribeHeaders: () => ({ "List-Unsubscribe": "<https://example.invalid/unsubscribe>" }) },
     "@/lib/onboarding/emails/agentFirstTask": templates(),
-    "./emailTemplates": load("src/utils/controllers/notifications/emailTemplates.ts", {
-      "./commentPreview": { commentPreview: () => "" },
-      "./mentionText": { mentionQuoteHtml: () => "" },
-    }),
   });
   const schedule = (oldTask = before, task = after, userId = options.userId ?? 985, agentId = "authenticated-agent") =>
     scheduleAgentFirstTaskEmail(oldTask, task, userId, agentId);
@@ -141,7 +128,6 @@ test("agent completion sends once to the board and agent owner", async () => {
   assert.equal(f.calls.sent.length, 1);
   assert.equal(f.calls.sent[0].to, "qa@example.invalid");
   assert.equal(f.calls.sent[0].subject, "Your agent just finished its first task");
-  assert.deepEqual(f.calls.flags, [{ key: "htpr-7037-shared-email-layout", userId: 985 }]);
   assert.equal(f.store.length, 1);
 });
 
@@ -149,17 +135,17 @@ test("second agent completion and a fresh process reuse the durable marker", asy
   const f = fixture();
   f.schedule();
   await f.settle();
-  const initialReads = [f.calls.reads, f.calls.agentReads, f.calls.boardReads, f.calls.flags.length, f.calls.locks.length];
+  const initialReads = [f.calls.reads, f.calls.agentReads, f.calls.boardReads, f.calls.locks.length];
   f.schedule(before, { ...after, id: 43, projectId: 16 }, 985, "another-agent");
   await f.settle();
-  assert.deepEqual([f.calls.reads, f.calls.agentReads, f.calls.boardReads, f.calls.flags.length, f.calls.locks.length], initialReads);
+  assert.deepEqual([f.calls.reads, f.calls.agentReads, f.calls.boardReads, f.calls.locks.length], initialReads);
   const restarted = fixture({ store: f.store });
   restarted.schedule();
   await restarted.settle();
   assert.equal(f.calls.sent.length, 1);
   assert.equal(restarted.calls.sent.length, 0);
   assert.equal(restarted.calls.markerReads, 1);
-  assert.deepEqual([restarted.calls.reads, restarted.calls.agentReads, restarted.calls.boardReads, restarted.calls.flags.length, restarted.calls.locks.length], [0, 0, 0, 0, 0]);
+  assert.deepEqual([restarted.calls.reads, restarted.calls.agentReads, restarted.calls.boardReads, restarted.calls.locks.length], [0, 0, 0, 0]);
   assert.equal(f.store.length, 1);
 });
 
@@ -179,15 +165,6 @@ test("human completion never starts email work even on an agent-created task", a
   assert.equal(f.calls.reads, 0);
   assert.equal(f.calls.sent.length, 0);
   assert.equal(f.store.length, 0);
-});
-
-test("email sends permanently when the shared layout flag is off", async () => {
-  const f = fixture({ enabled: false });
-  f.schedule();
-  await f.settle();
-  assert.equal(f.calls.sent.length, 1);
-  assert.equal(f.store.length, 1);
-  assert.deepEqual(f.calls.flags, [{ key: "htpr-7037-shared-email-layout", userId: 985 }]);
 });
 
 test("non-owner board and mismatched agent owner email neither user", async () => {
@@ -222,13 +199,12 @@ test("email failure does not throw and retains marker against ambiguous delivery
   assert.equal(f.store.length, 1);
 });
 
-test("shared layout flag, marker and scheduling failures never reject the task-side work", async () => {
-  for (const options of [{ flagFailure: true }, { markerFailure: true }, { suppressionFailure: true }, { schedulerFailure: true }]) {
+test("marker and scheduling failures never reject the task-side work", async () => {
+  for (const options of [{ markerFailure: true }, { suppressionFailure: true }, { schedulerFailure: true }]) {
     const f = fixture(options);
     assert.doesNotThrow(() => f.schedule());
     await assert.doesNotReject(f.settle());
-    assert.equal(f.calls.sent.length, options.schedulerFailure || options.flagFailure ? 1 : 0);
-    assert.ok(f.calls.flags.every(({ key }) => key === "htpr-7037-shared-email-layout"));
+    assert.equal(f.calls.sent.length, options.schedulerFailure ? 1 : 0);
   }
 });
 

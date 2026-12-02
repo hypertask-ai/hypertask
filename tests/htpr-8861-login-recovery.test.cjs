@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { NextRequest } = require('next/server');
 const { load } = require('./task-route-loader.cjs');
 
-function recovery({ enabled = true, session = { userId: 985 }, ownerId = 985, revoked = true, grant = true, race = false } = {}) {
+function recovery({ session = { userId: 985 }, ownerId = 985, revoked = true, grant = true, race = false } = {}) {
   const writes = [];
   const agent = {
     id: 'existing-agent', userId: ownerId, runtimeType: 'EXTERNAL', runtimeGeneration: 4,
@@ -40,7 +40,6 @@ function recovery({ enabled = true, session = { userId: 985 }, ownerId = 985, re
   const stubs = {
     '@/lib/prisma': { default: prisma },
     '@/lib/auth/getSessionUser': { getSessionUser: async () => session },
-    '@/lib/flags': { isFeatureEnabled: async () => enabled },
     '@/lib/auth/agentTeamScope': { resolveAgentTeamScope: async () => {
       if (!grant) throw new Error('grant removed');
       return scope;
@@ -73,7 +72,6 @@ test('owner recovers the same revoked agent once without widening its grant', as
 });
 
 for (const [name, options, expected] of [
-  ['flag off keeps revoked-agent recovery unavailable', { enabled: false }, 404],
   ['another owner cannot recover it', { ownerId: 2343 }, 404],
   ['agent session cannot issue logins', { session: { userId: 985, agentId: 'caller-agent' } }, 401],
   ['signed out cannot issue logins', { session: null }, 401],
@@ -89,8 +87,8 @@ for (const [name, options, expected] of [
   });
 }
 
-test('flag-off still allows an owner to rotate an active login', async () => {
-  const f = recovery({ enabled: false, revoked: false });
+test('owner can still rotate an active login', async () => {
+  const f = recovery({ revoked: false });
   const response = await f.post();
   assert.equal(response.status, 200);
   assert.equal((await response.json()).token, 'shown-once-fixture');
@@ -121,10 +119,12 @@ for (const [name, options, status] of [
   });
 }
 
-test('owner recovery ships restricted for independent access and visual review', () => {
-  const { default: definition } = load('src/lib/flags/definitions/htpr-8861-agent-login-recovery.ts');
-  assert.equal(definition.key, 'htpr-8861-agent-login-recovery');
-  assert.equal(definition.kind, 'bugfix');
-  assert.equal(definition.defaultMode, 'OWNER_AND_QA');
-  assert.equal(definition.releaseRisk.highRisk, 'access');
+test('owner recovery is permanent with no safety switch', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+  assert.equal(fs.existsSync(path.join(root, 'src/lib/flags/definitions/htpr-8861-agent-login-recovery.ts')), false);
+  for (const file of ['src/app/api/agents/[agentId]/mcp-token/route.ts', 'src/app/agents/[agentId]/AgentInstructions.tsx', 'src/app/agents/[agentId]/useAgentDetailLifecycle.ts']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /HTPR_8861|loginRecovery/);
+  }
 });

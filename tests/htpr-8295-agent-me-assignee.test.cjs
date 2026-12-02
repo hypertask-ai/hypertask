@@ -39,7 +39,6 @@ function fixture(surface, { personFilter = true, agentFilter = true, agentId = c
     "@/lib/flags/keys": {
       HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: personFlag,
       HTPR_8295_AGENT_ME_ASSIGNEE_FLAG: agentFlag,
-      HTPR_7684_DESKTOP_AI_CHAT_BEARER_FLAG: "htpr-7684-desktop-ai-chat-bearer",
       HTPR_8738_PICKER_SKIPS_PARKED_FLAG: parkedFlag,
     },
     "@/lib/flags": {

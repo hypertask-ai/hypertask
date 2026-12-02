@@ -174,13 +174,11 @@ export async function requestNewTaskWrite({
   instruction,
   chip,
   currentTitle,
-  guaranteeScreenshots,
 }: {
   project: IProject;
   instruction: string;
   chip: NewTaskWriteChip | null;
   currentTitle: string;
-  guaranteeScreenshots: boolean;
 }): Promise<string> {
   const boardAi = project.ai_custom_instructions?.[0];
   const savedModelId = boardAi?.model_selected ?? undefined;
@@ -205,7 +203,7 @@ export async function requestNewTaskWrite({
   const html = await response.text();
   const failure = describeTaskWriterStreamFailure(html);
   if (failure) throw new Error(failure);
-  if (guaranteeScreenshots && html.trim()) {
+  if (html.trim()) {
     return guaranteeCreationScreenshots(html, {
       instructions: instruction,
       attachments: creationScreenshotCandidates([], instruction),

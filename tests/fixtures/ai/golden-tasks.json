@@ -87,7 +87,7 @@
       "arguments": {
         "0": {
           "project_id": 99,
-          "title": "Check invoices"
+          "brief": "Check invoices"
         },
         "1": {
           "task_id": 1002,

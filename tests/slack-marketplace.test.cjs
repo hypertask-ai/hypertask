@@ -82,24 +82,24 @@ test("support renders anonymously when enabled and includes setup, retention, un
   assert.ok(existingSupport.includes("mailto:help@hypertask.ai"));
 });
 
-test("Add to Slack fixes /ht copy even with Marketplace off and gates only new links", async () => {
+test("Add to Slack renders for every visitor and gates only Marketplace links", async () => {
   for (const enabled of [false, true]) {
     const calls = [];
     const page = loadPage(installPath, { id: 985 }, async (key, userId) => {
       calls.push([key, userId]);
-      return key === keys.HTPR_4857_ADD_TO_SLACK_FLAG || (key === marketplaceKey && enabled);
+      return key === marketplaceKey && enabled;
     });
     const html = renderToStaticMarkup(await page());
     assert.match(html, /Support the \/ht slash command/);
     assert.ok(html.includes("Add to Slack"));
-    assert.deepEqual(calls, [[keys.HTPR_4857_ADD_TO_SLACK_FLAG, 985], [marketplaceKey, 985]]);
+    assert.deepEqual(calls, [[marketplaceKey, 985]]);
     for (const href of ["https://hypertask.ai/privacy/", "https://hypertask.ai/terms/", "/slack/support"]) {
       assert.equal(html.includes(`href="${href}"`), enabled, href);
     }
     assert.doesNotMatch(html, /\/hypertask\b(?!\.)/);
   }
-  const page = loadPage(installPath, null, async () => false);
-  await assert.rejects(page(), /NOT_FOUND/);
+  const html = renderToStaticMarkup(await loadPage(installPath, null, async () => false)());
+  assert.ok(html.includes("Add to Slack"));
 });
 
 test("support is exempt from signed-out and incomplete-onboarding redirects, without exposing sibling routes", () => {

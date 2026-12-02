@@ -8,7 +8,7 @@ import { currentProjectAtom, inViewObjectAtom } from "@/store";
 import { useDockedChatScope } from "@/hooks/MultiPages/AIChat/useDockedChatScope";
 import { isDockedChatTicketScope } from "@/hooks/MultiPages/AIChat/dockedChatScope";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7734_AGENT_CHAT_CONTEXT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import type { AgentChatContext } from "@/lib/agents/chatContext";
 import toast from "react-hot-toast";
 import { MAX_MESSAGE_LENGTH, TChatMessage } from "./agentChatTypes";
@@ -74,7 +74,6 @@ export function useAgentChatSend({
   setStopping, loadMessages, draft, dismissMention, composerEditorRef, composerRef, focusComposer,
   composerLocked, roster, selectedId, selectAgent, messages, projectIdForPrefix,
 }: Props) {
-  const contextEnabled = useFlag(HTPR_7734_AGENT_CHAT_CONTEXT_FLAG);
   const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const [scope] = useDockedChatScope();
   const currentProject = useRecoilValue(currentProjectAtom);
@@ -82,7 +81,7 @@ export function useAgentChatSend({
   const pathname = usePathname();
   const onTask = !!pathname?.startsWith("/detail") && inViewObject?.taskId != null;
   const selectedTaskId = isDockedChatTicketScope(scope, onTask, ticketScopeEnabled) ? inViewObject.taskId : null;
-  const context: AgentChatContext | undefined = contextEnabled && embedded ? {
+  const context: AgentChatContext | undefined = embedded ? {
     project_id: selectedTaskId != null ? inViewObject.taskProjectId ?? currentProject?.id ?? embedded.projectId
       : typeof scope === "number" ? scope : scope === "all" ? undefined : currentProject?.id ?? embedded.projectId,
     ...(selectedTaskId != null ? { task_id: selectedTaskId, scope: "ticket" } : {}),
@@ -110,7 +109,7 @@ export function useAgentChatSend({
       const res = await fetch(`/api/agent-chat/${targetSessionId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(embedded ? { "x-hypertask-sidebar-project": String(embedded.projectId) } : {}) },
-        body: JSON.stringify({ text, ...(contextEnabled && embedded && messageContext ? { default_context: messageContext } : {}) }),
+        body: JSON.stringify({ text, ...(embedded && messageContext ? { default_context: messageContext } : {}) }),
       });
       const data = (await res.json()) as {
         success?: boolean;
@@ -154,7 +153,7 @@ export function useAgentChatSend({
         setSending(false);
       }
     }
-  }, [embedded?.projectId, contextEnabled]);
+  }, [embedded?.projectId]);
 
   const removeQueuedMessage = useCallback((id: string) => {
     messageQueueRef.current = messageQueueRef.current.filter(

@@ -27,7 +27,6 @@ stub("src/lib/crypto/byokCipher.ts", {
   encryptSecret: (value) => value,
 });
 stub("src/lib/flags.ts", {
-  GOOGLE_CALENDAR_FLAG: "htpr-3533-google-calendar",
   isFeatureEnabled: async () => true,
 });
 const googleCalendarConnection = {

@@ -22,7 +22,6 @@ import {
 import { isMyTasksSnoozed } from "@/lib/myTasksSnooze";
 import {
   defaultConditions,
-  filtersRespectingTagHide,
   priorityFilterCondition,
 } from "@/utils/helperFunctions/Views/FilterHelperFunctions";
 import type {
@@ -215,8 +214,7 @@ const matchesFilterSettings = (
 ): boolean => {
   const settings = config.filterSettings;
   if (!settings?.addedFilters?.length) return true;
-  const addedFilters = filtersRespectingTagHide(settings.addedFilters, runtimeContext);
-  if (!addedFilters.length) return true;
+  const addedFilters = settings.addedFilters;
   const hideFilters = addedFilters.filter((filter) => filter.type === "Labels" && filter.match === "HIDE");
   const matchFilters = hideFilters.length === 0 ? addedFilters : addedFilters.filter((filter) => !hideFilters.includes(filter));
   const overall: TMatchFilters =

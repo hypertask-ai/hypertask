@@ -12,7 +12,6 @@ import { inboxConfig, systemDefinedSplits } from '@/lib/configs/inbox.config';
 import { formatWaitingOnAge } from '@/lib/waitingOn';
 import { useFlag } from '@/hooks/useFlag';
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from '@/lib/flags/definitions/htpr-8264-inbox-row-fill';
-import { HTPR_8264_INBOX_NAME_COLUMN_FLAG } from '@/lib/flags/definitions/htpr-8264-inbox-name-column';
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from '@/lib/flags/definitions/htpr-9076-narrow-inbox-layout';
 import { useMobileView } from '@/lib/contexts/mobileContext';
 
@@ -165,7 +164,7 @@ const TitleContainer: React.FC<ITitleContainer> = ({ notification, className, ta
         task.waitingOnUserId != null &&
         task.waitingOnUserId === notification?.userId;
     const rowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
-    const nameColumn = useFlag(HTPR_8264_INBOX_NAME_COLUMN_FLAG) && rowFill && Boolean(notification);
+    const nameColumn = rowFill && Boolean(notification);
     const flipMentionHierarchy = !rowFill && notification?.type === "Mentioned" && Boolean(notification.commentId) && Boolean(notification.task);
     const isPhone = useMobileView();
     const narrowRow = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;

@@ -4,8 +4,6 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loader, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-8255-kanban-cleanup";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
 const cn = loader({
   "@/lib/constants/APIRouteConstants": {},
   "@/lib/realtime/client": {},
@@ -18,7 +16,7 @@ const views = [
   { id: "smart", title: "Smart", visibility: "Shared" },
 ];
 
-function render(enabled, appShellRail) {
+function render(appShellRail) {
   const ViewTabsBar = loader({
     "@/lib/state": { useRecoilValue: () => [] },
     "@/store": { activeBuiltinViewsAtom: {} },
@@ -42,11 +40,8 @@ function render(enabled, appShellRail) {
       getActiveBoardViewId: () => "plain",
       isBuiltinView: () => false,
     },
-    "@/hooks/MultiPages/useGetAllProjectLabels": { useGetAllProjectLabels: () => ({ data: [] }) },
-    "@/lib/smartSplits": { getSmartSplitLabel: (view) => (view.id === "smart" ? { id: "l" } : null) },
-    "@/lib/contexts/boardStartupContext": { useBoardStartup: () => ({ secondaryStartupEnabled: true }) },
-    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
-    "@/lib/flags/definitions/htpr-8255-kanban-cleanup": flag,
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability": {},
     "@prisma/client": { ViewVisibility: { Private: "Private", Shared: "Shared" } },
   })("src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx").default;
   const html = renderToStaticMarkup(React.createElement(ViewTabsBar, {
@@ -63,13 +58,7 @@ function render(enabled, appShellRail) {
 
 for (const appShellRail of [true, false]) {
   const where = appShellRail ? "rail tabs" : "classic tabs";
-  test(`${where}: smart split icon is purple with the cleanup off`, () => {
-    const icons = render(false, appShellRail);
-    assert.equal(icons.length, 1);
-    assert.ok(icons[0].split(/\s+/).includes("text-hypertasks-ai-purple"));
-  });
-
-  test(`${where}: no smart split sparkle with the cleanup on`, () => {
-    assert.deepEqual(render(true, appShellRail), []);
+  test(`${where}: no smart split sparkle`, () => {
+    assert.deepEqual(render(appShellRail), []);
   });
 }

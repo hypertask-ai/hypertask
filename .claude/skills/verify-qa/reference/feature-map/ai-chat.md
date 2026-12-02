@@ -35,31 +35,33 @@
 - `returning-from-settings` Returning from Settings.
 - `chat-session-url` Open `/chat/<sessionId>` for one saved conversation. `src/app/chat/[sessionId]/page.tsx` passes that id into the full-screen chat.
 - `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
-- `chat-names` With `htpr-7052-chat-names` on, a new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
+- `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
 - `chat-scope-ticket` With `htpr-7316-chat-scope-ticket` on, docked chat on an open ticket offers Current ticket and limits context to that title, description and comments.
-- `chat-task-writer` With `htpr-7363-chat-task-writer` on, sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
+- `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
 - `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
 - `ai-settings` With `htpr-7622-ai-settings` on, personal AI chat beside an open Settings page can propose one change on that page. Apply and Undo go through the app card.
+- `ai-team-settings` With `htpr-7769-ai-team-settings` also on, chat on Members or Board members can propose board label create or rename, a board role, or removing a team member, only on the team that owns the open board.
 - `ai-chat-open-switches` With `htpr-7650-ai-chat-open-switches` on, Settings has three per-person switches: new tickets, opened tickets, and boards.
 - `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
-- `deepseek-flash-fast` With `htpr-7730-deepseek-flash-fast` on, the picker lists DeepSeek V4.1 Flash Fast. Off hides it and saved or requested choices use the plan default.
+- `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` With `htpr-7780-docs-routing` on, product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state.
-- `ai-thinking-opt-in` With `htpr-7854-ai-thinking-opt-in` on, each AI feature sends the reasoning effort from one map. Off keeps the adaptive medium default.
+- `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
 - `chat-prompt-lean` With `htpr-7861-chat-prompt-lean` on, the chat system prompt drops repeated instructions and names the tools this turn can call.
-- `auto-model` With `htpr-7915-auto-model` on, Auto is the default model and each AI job picks inside the models that team has enabled.
+- `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
-- `chat-cleanup` With `htpr-8261-chat-cleanup` on, the floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
-- `full-screen-chat-cleanup` With `htpr-8263-full-screen-chat-cleanup` on, `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
+- `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
+- `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
 - `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
-- `sidebar-sections` With `htpr-8963-sidebar-sections` on, the full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
+- `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
+- `older-rail-folded` With `htpr-9079-older-rail-folded` on, the full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved. Off starts every group open, except one the person already folded.
 
 ## How to get to it (user POV)
 
@@ -159,7 +161,7 @@ Record the effective flag and response. If chips are returned, wait for them
 
 ### Ticket-first creation
 
-With `htpr-7758-progressive-chat-create`, request one ticket on QA Sandbox.
+Request one ticket on QA Sandbox.
 The saved title-only ticket link appears before its description finishes.
 Open that link while writing continues. The completed writer title, body,
 priority and size must arrive without reloading. Reload both chat and ticket;
@@ -182,7 +184,7 @@ With `htpr-6971-chat-history-paging` on, open the chat history list on the docke
 
 ### Names for new chats
 
-With `htpr-7052-chat-names` on, start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
+Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
 
 ### Current ticket scope
 
@@ -190,7 +192,7 @@ With `htpr-7316-chat-scope-ticket` on, open a ticket and the docked AI chat. The
 
 ### Tasks written from chat
 
-With `htpr-7363-chat-task-writer` on, ask the sidebar chat to create a task from a brief. The create path runs the task writer, including its authoring style, priority and size, before the ticket is saved. If the writer fails or returns an empty title, the turn refuses the write. Chat-authored text is not saved in its place.
+Ask the sidebar chat to create a task from a brief. The create path runs the task writer, including its authoring style, priority and size, before the ticket is saved. If the writer fails or returns an empty title, the turn refuses the write. Chat-authored text is not saved in its place.
 
 ### Agents in the sidebar
 
@@ -204,6 +206,8 @@ With `htpr-7530-keep-ai-chat-closed` on, and `htpr-7650-ai-chat-open-switches` o
 
 With `htpr-7622-ai-settings` on, open one Settings page and the personal AI chat beside it. Ask for one change that belongs on that page: theme on Appearance, a notification on Notifications, or a board role on the members page. The reply is a proposal card. Apply and Undo run the existing settings action after you confirm. Cancel drops the proposal. A proposal expires. An agent chat cannot make one. A board-role change is an access change: apply and undo it only as the board owner, on a board you can restore.
 
+With `htpr-7769-ai-team-settings` also on, the same card covers team changes on Members or Board members, for the team that owns the open board only. Any team member can create or rename a label on that team's boards; Undo of a new label deletes it while no ticket uses it. Only the team owner can change a board role (as that board's owner too) or remove a team member. Removal has no in-chat Undo: `src/components/AI_CHAT/AiSettingChangeCard.tsx` hides it; re-invite from Members. A plain member's role or removal ask, an ask naming another team, or a label from another team's board is refused before any card. Apply and Undo recheck the team access the card was issued for, and each one writes a `Logs` row of type Team with who, what, from, to and teamId. With the flag off, chat cannot propose, load or apply these changes.
+
 ### When chat opens by itself
 
 With `htpr-7650-ai-chat-open-switches` on, open Settings, Task page, in `src/components/Modals/Settings/TaskPageSection.tsx`. Three switches are stored per person and followed in each browser: Open AI chat on newly created tickets, Open AI chat when I open a ticket, and Open AI chat on boards. Each one controls only that case. Manual open still works. While manual chat is on, these three switches are hidden and chat opens only when you open it, except the new-ticket case that manual chat still owns.
@@ -214,7 +218,7 @@ With `htpr-7689-prompt-caching` on, send a normal gateway chat turn. Claude mode
 
 ### DeepSeek Flash Fast
 
-With `htpr-7730-deepseek-flash-fast` on, open the model picker in chat or in Settings. DeepSeek V4.1 Flash Fast is listed, from `src/lib/aiModelOptions.ts`. Choose it and send. The stream body carries that option. Off hides the row. A saved or requested choice of that model falls back to the plan default. The option costs more than DeepSeek V4.1 Flash and draws on the team AI allowance.
+Open the model picker in chat or in Settings. DeepSeek V4.1 Flash Fast is listed, from `src/lib/aiModelOptions.ts`. Choose it and send. The stream body carries that option. The option costs more than DeepSeek V4.1 Flash and draws on the team AI allowance.
 
 ### Ctrl+Tab between chats
 
@@ -226,15 +230,21 @@ With `htpr-7780-docs-routing` on, ask a product, plan, price, limit, shortcut or
 
 ### Reasoning effort map
 
-With `htpr-7854-ai-thinking-opt-in` on, there is no new switch. Each AI feature sends the reasoning effort stored in one map. Titles, summaries, labels, heartbeats and questions use the lower effort in that map. Chat, task writer and mentions stay on low effort. Off keeps today's adaptive medium default. Reasoning tokens are billed as model output. This is separate from the Thinking switch.
+There is no switch. Each signed-in AI feature sends the reasoning effort stored in one map. Titles, summaries, labels, heartbeats and questions use the lower effort in that map. Chat, task writer and mentions stay on low effort. Calls with no user keep the adaptive medium default. Reasoning tokens are billed as model output. This is separate from the Thinking switch.
 
 ### Shorter chat instructions
 
 With `htpr-7861-chat-prompt-lean` on, send any chat message. The system prompt uses the lean agent instructions and names the tools this turn can call, instead of the longer repeated block. Confirmation, task scope, label safety and writing rules stay. The tool validators still decide what a tool may do. Nothing in the composer changes.
 
+### Auto funding order
+
+`src/app/api/ai/_lib/editorAi.ts` enables the Task Writer funding order; `src/app/api/ai/_lib/tokenPassFallback.ts` tries Token Pass before paid Gateway.
+Verify Auto uses Anthropic credit first, skips disabled Token Pass providers, and raises an urgent alert only when falling back to paid Gateway.
+With `htpr-9732-token-pass-order` on, Hypertask-funded Auto in chat and Task Writer tries Anthropic credit, team-enabled Token Pass models, then paid Vercel Gateway with an urgent funding alert. Customer and agent keys bypass this order; Off preserves direct-to-paid behavior. Hosted `tests/htpr-9732-token-pass-order.test.cjs` covers both call modes, key isolation, failed finishes, partial output, attribution and flag-read failure. Open `/settings/ai-usage`, wait for `AI usage`, and compare existing records without paid calls.
+
 ### Auto model
 
-With `htpr-7915-auto-model` on, open the model picker. Auto is the default, described as picking the right model for each job. A chat turn, and the other AI features that share this preference, route inside the models that team has already enabled. Off keeps the previous default pick.
+Open the model picker. Auto is the default, described as picking the right model for each job. A chat turn, and the other AI features that share this preference, route inside the models that team has already enabled.
 
 ### Grok 4.7 and Gemini 4 Argon
 
@@ -246,11 +256,11 @@ With `htpr-7978-ai-chip-events` on, open a new chat so suggestion chips show, cl
 
 ### Sidebar and floating composer
 
-With `htpr-8261-chat-cleanup` on, open the docked sidebar and the floating chat. The microphone sits to the left of a Send button that uses the word Send. While dictation is active, a Dictation pill is shown. Sparkle and purple are gone from those two surfaces. Sending, dictation and attachments behave as before. Off restores the previous look.
+Open the docked sidebar and the floating chat. The microphone sits to the left of a Send button that uses the word Send. While dictation is active, a Dictation pill is shown. Sparkle and purple are gone from those two surfaces. Sending, dictation and attachments behave as before.
 
 ### Full-screen chat cleanup
 
-With `htpr-8263-full-screen-chat-cleanup` on, open `/chat`. The header is the title only. The microphone sits left of a Send button that uses the word Send. The placeholder is plain. Corners are 4px. Rows in the chat list are shorter. The same composer cleanup is shared with the other chat surfaces that use it. Off restores the sparkle header, the icon Send button, the old placeholder and the old spacing. Sending, dictation and session handling stay the same.
+Open `/chat`. The header is the title only. The microphone sits left of a Send button that uses the word Send. The placeholder is plain. Corners are 4px. Rows in the chat list are shorter. The same composer cleanup is shared with the other chat surfaces that use it. Sending, dictation and session handling stay the same.
 
 ### One composer
 
@@ -266,7 +276,11 @@ With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and ch
 
 ### Collapsible rail sections
 
-With `htpr-8963-sidebar-sections` on, open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them as Today, Previous 7 days and Older. A pinned chat also gets a Pinned group. Each header is a button that collapses and expands that group. A pinned chat shows a pin mark on the row, not only while the pointer is over it. Searching the rail does not collapse groups. Off leaves every section open and shows the pin only on hover.
+Open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them as Today, Previous 7 days and Older. A pinned chat also gets a Pinned group. Each header is a button that collapses and expands that group. A pinned chat shows a pin mark on the row, not only while the pointer is over it. Searching the rail does not collapse groups.
+
+### Older chats start folded
+
+With `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
 
 ### Thinking and effort
 
@@ -274,7 +288,7 @@ With `htpr-9004-thinking-effort` on, open the model selector in `src/components/
 
 ### Starter questions
 
-With `htpr-9031-chip-starters` on, open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. Off keeps the centered, full-width, 12px questions.
+With `htpr-9031-chip-starters` on, open a new AI chat so the welcome questions show, in `src/components/AI_CHAT/WelcomeScreen.tsx`. They sit at the bottom left, just above the message box. Each chip is only as wide as its text, uses the regular 14px chat font, and has 4px corners. On a ticket page, press Open AI chat (Ask AI on a phone): the welcome block under Summarize the current task shows the same layout. Off keeps the centered, full-width, 12px questions on both surfaces.
 
 ### Jev's effort guess
 
@@ -557,8 +571,7 @@ only this shortcut, preserving existing sidebar and profile navigation.
 
 ### Agent sessions in the sidebar
 
-On a board with an agent, open AI chat. With `htpr-8048-agent-sessions`
-enabled, the Bot button beside History lists the board's available agents.
+On a board with an agent, open AI chat. The Bot button beside History lists the board's available agents.
 Expand an agent, start a new session, then reopen the list and resume its
 saved session. History mixes those sessions with personal chats and labels
 agent rows with the agent's name. Selecting an agent row must keep its agent
@@ -622,15 +635,13 @@ must refuse the archive. Never archive pre-existing QA inbox messages.
 
 ### Direct Anthropic prompt caching
 
-With `htpr-7855-direct-prompt-cache` in Owner + QA, use QA 985 on
-an approved direct-Anthropic team. Send two harmless turns without writes.
+Use QA 985 on an approved direct-Anthropic team. Send two harmless turns without writes.
 Verify the recorded transport is direct Anthropic, not gateway, and the
 second completed request records cache reads in the approved AI usage
 surface. Keep the system instructions and tool definitions unchanged.
 Changing the user, current ticket or clock must not move that live context
 inside the system cache boundary. An uncached first request is expected;
 cache reads depend on the provider's model-specific minimum and expiry.
-With the flag off, preserve the existing direct request and prompt order.
 Do not make paid model calls without the run's authorization. Offline
 transport coverage uses fixture credentials and an intercepted SDK fetch
 in `tests/htpr-7855-direct-prompt-cache.test.cjs`; it does not prove live hits.
@@ -656,7 +667,7 @@ UNREACHABLE, with the actual scoped usage response as closest evidence.
 
 ### Agent session picker containment
 
-For the approved agent-session layout (`htpr-8048-agent-sessions`), open the
+For the approved agent-session layout, open the
 existing Bot icon beside History. The picker starts beneath the title,
 inside the sidebar, matching the conversation list's position and width.
 Names use normal weight; each agent has one complete 16px Bot icon.
@@ -707,9 +718,7 @@ it still open. The computed `box-shadow` of `.chatwindow` and of
 `#htc .modal-content` must be the same value, and `#htc` itself must report
 `none`. Change `--shadow-floating` on the document element: both panels must
 change together, and restoring the token must restore both. Check every theme.
-Resize to 390x844: the chat sheet must report no shadow. With
-`htpr-8055-floating-elevation` Off, the chat returns to its previous halo and
-the palette stays flat.
+Resize to 390x844: the chat sheet must report no shadow.
 
 ### Returning from Settings
 

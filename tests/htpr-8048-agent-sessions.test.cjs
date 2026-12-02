@@ -5,12 +5,10 @@ const path = require("node:path");
 const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
 const root = path.resolve(__dirname, "..");
-const FLAG = "htpr-8048-agent-sessions";
 
 function service() {
   const sessions = [{ id: "default-session", userId: 6, agentId: "agent", agentSessionKey: "default", teamId: "team", title: "Runner" }];
   const participants = [];
-  let enabled = true;
   let boardAllowed = true;
   const agent = { id: "agent", userId: 6, displayName: "Runner" };
   const { openAgentChat } = load("src/lib/agents/chatService.ts", {
@@ -25,7 +23,6 @@ function service() {
         },
       },
     } },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === FLAG ? enabled : false },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
     "@/utils/controllers/agents/boardMembers": { getAgentTeamIds: async () => new Map([[agent.id, "team"]]) },
     "./chatAccess": {
@@ -39,7 +36,7 @@ function service() {
     },
   });
   return { sessions, participants, open: (options = {}) => openAgentChat({ userId: 6, agentId: agent.id, sidebarProjectId: 15, ...options }),
-    setEnabled(value) { enabled = value; }, setBoardAllowed(value) { boardAllowed = value; } };
+    setBoardAllowed(value) { boardAllowed = value; } };
 }
 
 test("new agent sessions are distinct; opening the default conversation remains idempotent", async () => {
@@ -69,17 +66,6 @@ test("resuming validates the exact session and does not create or reset a conver
   assert.equal((await view.open({ sessionId: "session-1" })).ok, false);
   view.setBoardAllowed(true);
   assert.equal((await view.open({ sessionId: "session-1" })).ok, true);
-});
-
-test("flag Off denies new-session operations while preserving the default conversation", async () => {
-  const view = service();
-  view.setEnabled(false);
-  assert.equal((await view.open({ newSession: true })).ok, false);
-  assert.equal((await view.open({ sessionId: "default-session" })).ok, false);
-  assert.deepEqual(await view.open(), { ok: true, session: { id: "default-session" } });
-  assert.equal(view.sessions.length, 1);
-  view.setEnabled(true);
-  assert.equal((await view.open({ newSession: true })).ok, true);
 });
 
 function picker({ agentsOnly = true, agents = [{ id: "agent", displayName: "Runner", runtimeType: "EXTERNAL", sessions: [{ id: "saved", title: "Fix inbox" }] }] } = {}) {
@@ -143,16 +129,6 @@ test("an empty agent roster renders without crashing; the legacy conversation mo
   assert.deepEqual(view.selected, [{ kind: "ai" }]);
 });
 
-test("access-risk sessions default to Owner + QA with a reversible server/client flag", () => {
-  const definition = load("src/lib/flags/definitions/htpr-8048-agent-sessions.ts", {}).default;
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.highRisk, "access");
-  assert.equal(definition.releaseRisk.risk, "new");
-});
-
-
 test("Show more keeps the picker open while requesting the next agent page", () => {
   const view = picker({ agents: [{ id: "agent", displayName: "Runner", hasMoreSessions: true, sessions: [{ id: "latest", title: "Latest" }] }] });
   let rows = view.render();
@@ -165,7 +141,6 @@ test("Show more keeps the picker open while requesting the next agent page", () 
 });
 
 test("roster paging reaches session 101 without exposing another team's titles", async () => {
-  let enabled = true;
   const sessions = Array.from({ length: 101 }, (_, index) => ({ id: `saved-${index}`, title: `Session ${index}`, userId: 6, agentId: "agent", teamId: "team" }));
   sessions.push({ id: "private", title: "Other team", userId: 6, agentId: "agent", teamId: "other-team" });
   const queries = [];
@@ -191,7 +166,7 @@ test("roster paging reaches session 101 without exposing another team's titles",
     },
     "@/lib/agents/chatService": { openAgentChat: async () => assert.fail("GET must not create sessions") },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === FLAG ? enabled : true },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/utils/controllers/agents/boardMembers": { getAgentTeamIds: async () => new Map([["agent", "team"]]) },
     "@/lib/agents/chatAvailability": { agentChatDeliveryMode: () => null, hasFreshAgentChatHeartbeat: () => false },
     "@/lib/agents/runtimeState": {},
@@ -210,10 +185,7 @@ test("roster paging reaches session 101 without exposing another team's titles",
   assert.deepEqual((await (await get("&agentId=agent&before=private")).json()).agents, []);
   assert.deepEqual((await (await get("&agentId=agent&before=wrong-agent")).json()).agents, []);
   assert.equal(queries.length, 3);
-  enabled = false;
-  assert.equal((await get("&agentId=agent&before=saved-49")).status, 404);
-  const legacy = (await (await get()).json()).agents[0];
-  assert.equal(Object.hasOwn(legacy, "sessions"), false);
+  assert.equal((await get("&before=saved-49")).status, 404);
 });
 
 test("mention routing updates a cached external composer without overwriting later drafts", () => {
@@ -289,7 +261,7 @@ for (const runtimeType of ["NATIVE", "EXTERNAL"]) {
     const queryClient = { invalidateQueries: () => { invalidationStarted.resolve(); return invalidation.promise; } };
     const source = loader({
       "react-hot-toast": { default: { error: message => errors.push(message) } },
-      "@/hooks/useFlag": { useFlag: key => [FLAG, "htpr-7518-agent-sidebar-chats"].includes(key) },
+      "@/hooks/useFlag": { useFlag: key => key === "htpr-7518-agent-sidebar-chats" },
       "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
       "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
       "@/app/agents/chat/AgentChatClient": { default: props => { embedded = props.embedded; return null; } },
@@ -399,15 +371,14 @@ test("Enter selects the active agent mention before send; ordinary Enter still s
 });
 
 
-for (const mobile of [false, true]) for (const enabled of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} title toggles the existing conversation list with agent sessions ${enabled ? "On" : "Off"}`, () => {
+for (const mobile of [false, true]) {
+  test(`${mobile ? "phone" : "desktop"} title toggles the existing conversation list next to agent sessions`, () => {
     const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
     const view = mount();
     const noop = () => {};
     const source = loader({
       "next/navigation": { usePathname: () => "/project", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: noop }) },
-      "@/lib/flags/definitions/htpr-8261-chat-cleanup": { HTPR_8261_CHAT_CLEANUP_FLAG: "htpr-8261-chat-cleanup" },
-      "@/hooks/useFlag": { useFlag: key => key === FLAG && enabled },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({
         sessions: [], currentSession: { id: "saved", title: "Existing chat" }, runningSessionIds: [],
@@ -430,11 +401,8 @@ for (const mobile of [false, true]) for (const enabled of [false, true]) {
       view.render(React.createElement(Header, { sidebarChats: { projectId: 15, target: { kind: "ai" }, agents: [], onSelect: noop } }));
       const title = view.container.querySelector('[aria-label="Switch conversation"]');
       const agents = view.container.querySelector('[aria-label="Agent sessions"]');
-      assert.equal(Boolean(agents), enabled);
-      if (enabled) {
-        React.act(() => agents.click());
-        assert.equal(view.container.querySelector('[data-testid="agents"]').parentElement, title.parentElement);
-      }
+      React.act(() => agents.click());
+      assert.equal(view.container.querySelector('[data-testid="agents"]').parentElement, title.parentElement);
       React.act(() => title.click());
       assert.equal(title.getAttribute("aria-expanded"), "true");
       assert.equal(view.container.querySelector('[data-testid="conversations"]').parentElement, title.parentElement);

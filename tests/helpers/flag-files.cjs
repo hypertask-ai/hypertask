@@ -1,8 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { createJiti } = require("jiti");
+const { ensureFlagIndex } = require("../../scripts/lib/flag-index.cjs");
 
 const root = path.resolve(__dirname, "../..");
+ensureFlagIndex(root);
 const directory = path.join(root, "src/lib/flags/definitions");
 const load = createJiti(__filename, { interopDefault: true });
 const paths = () => fs.readdirSync(directory).filter((name) => name !== "index.generated.ts").sort();

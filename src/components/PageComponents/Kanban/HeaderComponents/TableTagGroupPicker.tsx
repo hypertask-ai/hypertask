@@ -6,13 +6,11 @@ import SelectionCheckbox from "@/components/Common/selection-checkbox";
 import { ModalContainerCustom, ModalFooterComp, ModalHeaderComp, ModalInput, ModalListContainer } from "@/components/Common/CommonModalComponents";
 import { countTableTags, getActiveTableGroupingFromProject } from "@/lib/table-view/tableGroupByTag";
 import type { IProject } from "@/models/model";
-import { useFlag } from "@/hooks/useFlag";
 
 const ACTION = "inline-flex min-h-7 items-center rounded-[4px] border-0 px-2 py-1 text-meta font-medium text-white-black hover:bg-hover-active";
 const byTitle = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 const TableTagGroupPicker = ({ project, onClose, onApply }: { project: IProject; onClose: () => void; onApply: (tagIds: string[]) => void }) => {
-  const enabled = useFlag("htpr-8974-table-group-modes");
   const counts = useMemo(() => countTableTags(project.filteredSections ?? project.sections ?? []), [project.filteredSections, project.sections]);
   const [selected, setSelected] = useState<string[]>(() => {
     const grouping = getActiveTableGroupingFromProject(project);
@@ -37,7 +35,7 @@ const TableTagGroupPicker = ({ project, onClose, onApply }: { project: IProject;
       return next;
     });
   };
-  return enabled ? <ModalContainerCustom id="table-tag-group-picker" isOpen toggle={onClose} shouldCloseOnClickOutside className="xs:max-h-full sm:min-w-[480px] sm:top-[24%] sm:max-h-[520px]">
+  return <ModalContainerCustom id="table-tag-group-picker" isOpen toggle={onClose} shouldCloseOnClickOutside className="xs:max-h-full sm:min-w-[480px] sm:top-[24%] sm:max-h-[520px]">
       <ModalHeaderComp header="Group by tags" />
       <ModalBody className="p-0 rounded-b-[4px]">
         <ModalInput id="table-tag-group-search" value={keyword} placeholder="Search tags…" onChange={(event) => setKeyword(event.target.value)} />
@@ -58,6 +56,6 @@ const TableTagGroupPicker = ({ project, onClose, onApply }: { project: IProject;
         <button type="button" className={ACTION} onClick={onClose}>Cancel</button>
         <button type="button" className={ACTION} onClick={() => onApply(selected)}>Apply</button>
       </ModalFooterComp>
-    </ModalContainerCustom> : null;
+    </ModalContainerCustom>;
 };
 export default TableTagGroupPicker;

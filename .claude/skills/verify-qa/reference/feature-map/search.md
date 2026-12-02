@@ -13,6 +13,7 @@ Fuzzy-person search is permanent for everyone: typed `from:`/`assignee:` names o
 - `search-server-start` With `htpr-7501-search-server-start` on, a full page load of `/search` with a query starts that search on the server. Results, tabs and order are that same search. A missing or mismatched server result falls back to the page searching itself.
 - `search-once` With `htpr-7502-search-once` on, that full page load does not send the search a second time when the server already started the same query. Off, the page sends the search again.
 - `search-lookups` With `htpr-9015-search-lookups` on, AI search remembers one team route for a minute, reuses the Task Writer ticket search, and skips the memory list when board memory is off. The tickets returned stay the same. Off repeats those lookups.
+- `phone-search-stable` With `htpr-9829-board-mobile-layout-stability` on, phone `/search` (`src/app/search/SearchChipsInput.tsx`) reserves a 44px chip row, and suggestions stay invisible and out of the page flow until their fixed position is measured. Off keeps the 40px row and shows suggestions in place first.
 
 ## How to get to it (user POV)
 

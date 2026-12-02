@@ -1,12 +1,10 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG, HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG } from "@/lib/flags/keys";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
-import { HTPR_7471_WRITER_BOARD_FORMAT_FLAG } from "@/lib/flags/keys";
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { taskWriterDueDateForSave } from "@/lib/ai/taskWriterDueDate";
-import { HTPR_7054_CTRLJ_DUE_DATE_FLAG } from "@/lib/flags/keys";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseCookies } from "better-auth/cookies";
@@ -271,8 +269,7 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     if (writerLabelIds.length) {
       tagIds = brainTools?.enforceBrainLabel([...tagIds, ...writerLabelIds], writerBrain) ?? [...new Set([...tagIds, ...writerLabelIds])];
     }
-    const initializeWriterDefaults = body.initializeWriterDefaults === true &&
-      await isFeatureEnabled(HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG, session.userId);
+    const initializeWriterDefaults = body.initializeWriterDefaults === true;
     const initialPriority = initializeWriterDefaults ? { priority_index: 0, Priority_Value: "No Priority" } : priority;
     let priorityCreated: any = undefined;
     let estimateCreated: any = undefined;

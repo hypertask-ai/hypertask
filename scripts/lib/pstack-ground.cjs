@@ -67,7 +67,7 @@ function apiPaths(paths) {
 function routeIn(paths, apiPath) {
   const wanted = seed(String(apiPath ?? "")).split("?")[0].split("/").filter(Boolean);
   if (wanted[0] !== "api") return (Array.isArray(paths) ? paths : []).some((file) => {
-    const page = /^src\/app\/(?!api\/)(?:(.*?)\/)?page\.(?:ts|tsx|js|jsx)$/.exec(String(file));
+    const page = /^src\/app\/(?!api\/)(?:(.*?)\/)?page\.(?:ts|tsx|js|jsx)$/.exec(String(file)) ?? /^src\/app\/(?!api\/)(?:(.*?)\/)?route\.(?:ts|tsx|js)$/.exec(String(file));
     return page && routeMatches((page[1] || "").split("/").filter((part) => part && !/^\(.*\)$/.test(part)), wanted);
   });
   if (wanted.length < 2) return false;
@@ -115,6 +115,15 @@ function checkExpect(expect, index, context) {
 }
 
 function checkJourney(item, context) {
+  if (item.byViewport) {
+    const checked = Object.entries(item.byViewport).map(([viewport, lists]) => [viewport, checkJourney({ ...item, ...lists, byViewport: undefined }, context)]);
+    const byViewport = Object.fromEntries(checked.map(([viewport, result]) => [viewport, { actions: result.journey.actions, expect: result.journey.expect }]));
+    return {
+      journey: { ...item, ...byViewport.desktop, byViewport },
+      problems: checked.flatMap(([viewport, result]) => result.problems.map((text) => `${text} [${viewport}]`)),
+      dropped: checked.flatMap(([viewport, result]) => result.dropped.map((text) => `${text} [${viewport}]`)),
+    };
+  }
   const actions = [], expects = [], problems = [], dropped = [];
   const name = String(item?.journey ?? "change:primary");
   for (const [index, action] of (Array.isArray(item?.actions) ? item.actions : []).entries()) {
@@ -134,7 +143,8 @@ function checkJourney(item, context) {
 
 function review({ journeys, corpus = "", routes = [], fixtures = "" } = {}) {
   const list = Array.isArray(journeys) ? journeys : [];
-  const values = list.flatMap((item) => (item?.actions ?? []).map((action) => action?.value).filter((value) => typeof value === "string" && value.length > 1));
+  const actions = list.flatMap((item) => (item?.byViewport ? Object.values(item.byViewport) : [item]).flatMap((variant) => variant?.actions ?? []));
+  const values = actions.map((action) => action?.value).filter((value) => typeof value === "string" && value.length > 1);
   const context = { corpus: String(corpus ?? ""), routes: Array.isArray(routes) ? routes : [], extra: [fixtures, ...values].filter(Boolean), readable: flat(corpus).length > 0 };
   const checked = [], problems = [], dropped = [];
   for (const item of list) {

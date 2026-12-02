@@ -1375,7 +1375,8 @@
             "inboxSplitsOverflowHidden": null,
             "emojiFrequency": null,
             "calendarViews": null,
-            "cardParts": null
+            "cardParts": null,
+            "leftSidebarHidden": null
           },
           "userPicture": {
             "id": "71",
@@ -1486,7 +1487,8 @@
               "inboxSplitsOverflowHidden": null,
               "emojiFrequency": null,
               "calendarViews": null,
-              "cardParts": null
+              "cardParts": null,
+              "leftSidebarHidden": null
             },
             "userPicture": {
               "id": "71",
@@ -1620,7 +1622,8 @@
               "inboxSplitsOverflowHidden": null,
               "emojiFrequency": null,
               "calendarViews": null,
-              "cardParts": null
+              "cardParts": null,
+              "leftSidebarHidden": null
             },
             "userPicture": {
               "id": "71",

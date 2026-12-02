@@ -145,7 +145,8 @@ const baseline = {
                 "aiChatOpenNewTickets": true,
                 "aiChatOpenTickets": true,
                 "aiChatOpenBoards": true,
-                "cardParts": true
+                "cardParts": true,
+                "leftSidebarHidden": true
               }
             }
           ]
@@ -299,7 +300,8 @@ const baseline = {
                 "aiChatOpenNewTickets": true,
                 "aiChatOpenTickets": true,
                 "aiChatOpenBoards": true,
-                "cardParts": true
+                "cardParts": true,
+                "leftSidebarHidden": true
               }
             }
           ]

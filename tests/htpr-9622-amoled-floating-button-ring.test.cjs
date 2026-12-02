@@ -11,8 +11,10 @@ const DOCK_BOTTOM =
 function ringControl(enabled) {
   const reads = [];
   const Button = loadModule(COMPONENT, {
+    "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": {
       useFlag: (key) => {
+        if (key !== FLAG) return false;
         reads.push(key);
         return enabled;
       },

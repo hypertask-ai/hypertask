@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { mutateAndSyncSeatBilling } from "@/lib/syncSeatBilling";
 import getFirst from "../projects/getFirst";
@@ -8,6 +9,7 @@ export async function leaveTeam(
   teamId: string,
   userId: number,
   requestingUserId: number,
+  onRemoved?: (tx: Prisma.TransactionClient) => Promise<unknown>,
 ) {
   try {
     console.log("🤔 ~ Starting team exit operations.");
@@ -96,6 +98,7 @@ export async function leaveTeam(
           if (updatedTeam.count !== 1) {
             throw new Error("Team ownership changed during member removal");
           }
+          await onRemoved?.(tx);
 
           return {
             value: "success" as LeaveTeamMutationStatus,

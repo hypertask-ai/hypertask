@@ -13,6 +13,7 @@ import OptionPickerModal from "@/components/Modals/OptionPicker";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
+import { useFlag } from "@/hooks/useFlag";
 import { listBrowserPages } from "@/lib/pages/browser";
 import { useRecoilValue } from "@/lib/state";
 import type { IProject, IUser } from "@/models/model";
@@ -26,6 +27,7 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
   const currentProject = useRecoilValue(currentProjectAtom);
   const showRail = useRecoilValue(appShellRailAtom);
   const isMobile = useContext(MobileViewContext);
+  const stableLayout = useFlag("htpr-9827-page-layout-stability");
   const { data: projects = [] } = useGetAllProjectsMinimal(["projectsAllMinimal"]);
   const availableProjects: IProject[] = Array.isArray(projects) ? projects : [];
   const projectId = Number(searchParams?.get("project_id")) || currentProject?.id;
@@ -102,16 +104,19 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
       <main className={railOn ? "pl-[var(--app-shell-rail-w,48px)]" : ""} aria-label="Pages">
         <div className="flex min-h-screen w-full justify-center bg-pageBackground text-white-black">
           <div className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-col items-start gap-4 bg-containerBackground px-4 pb-24 pt-24 md:px-8 lg:px-16 lg:pt-9">
-            <div className="flex w-full flex-wrap items-center justify-between gap-3">
-              <div className="flex gap-5" role="tablist" aria-label="Page status">
+            <div className={`flex w-full items-center justify-between gap-3 ${stableLayout ? "flex-nowrap" : "flex-wrap"}`}>
+              <div className={stableLayout ? "flex min-w-0 gap-5 overflow-x-auto" : "flex gap-5"} role="tablist" aria-label="Page status">
                 {[false, true].map((value) => (
                   <button key={String(value)} type="button" role="tab" aria-selected={archived === value} onClick={() => setArchived(value)}
-                    className={`border-b-2 pb-1 text-subheading ${archived === value ? "border-selected-item-border font-bold" : "border-transparent text-text-light-gray"}`}>
-                    {value ? "Archived pages" : "Pages"}{archived === value && pagesQuery.data ? ` ${pagesQuery.data.length}` : ""}
+                    className={`border-b-2 pb-1 text-subheading ${stableLayout ? "shrink-0 whitespace-nowrap " : ""}${archived === value ? "border-selected-item-border font-bold" : "border-transparent text-text-light-gray"}`}>
+                    {value ? "Archived pages" : "Pages"}
+                    {stableLayout
+                      ? archived === value && <span className="ml-1 inline-block min-w-[4ch] text-left tabular-nums">{pagesQuery.data?.length}</span>
+                      : archived === value && pagesQuery.data ? ` ${pagesQuery.data.length}` : ""}
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={newPage} className="inline-flex min-h-11 items-center gap-1 text-content text-text-light-gray hover:text-white-black">
+              <button type="button" onClick={newPage} className={`inline-flex min-h-11 items-center gap-1 text-content text-text-light-gray hover:text-white-black${stableLayout ? " shrink-0 whitespace-nowrap" : ""}`}>
                 <Plus size={14} strokeWidth={1.75} /> New page
               </button>
             </div>

@@ -14,8 +14,6 @@ const composer = load(path.join(root, "src/app/api/android/ai/composer/config.ts
 const keys = load(path.join(root, "src/lib/flags/keys.ts"));
 const policy = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
 const fallback = load(path.join(root, "src/app/api/ai/chat/stream/modelFallback.ts"));
-const flag = load(path.join(root, "src/lib/flags/definitions/htpr-7634-openai-only-default.ts"));
-const agentChatFlag = load(path.join(root, "src/lib/flags/definitions/htpr-7681-agent-team-openai-default.ts"));
 const userId = 1000;
 const projectId = 7634;
 const teamId = "fixture-team";
@@ -26,7 +24,7 @@ const agentKey = "fixture-agent-anthropic";
 const output = "<p>Draft</p>";
 
 function moduleWithStubs(file, stubs) {
-  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-7915-auto-model": { HTPR_7915_AUTO_MODEL_FLAG: "htpr-7915-auto-model" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/flags/definitions/htpr-8100-no-paid-fallback": { HTPR_8100_NO_PAID_FALLBACK_FLAG: "htpr-8100-no-paid-fallback" }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
+  stubs = { "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} }, "@/utils/controllers/teams/aiProviderSettingsView": load(path.join(root, "src/utils/controllers/teams/aiProviderSettingsView.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -43,16 +41,11 @@ function moduleWithStubs(file, stubs) {
   return loadedModule.exports;
 }
 
-function harness({ enabled = true, agentTeamOpenai = false, plan = "Pro", saved = null, teamByok = false, managed = false, openai = false, openaiGateway = false, gateway = false, openrouter = false, agentProvider = null, agentCiphertext = null, agentKeys = {}, agentId = null, settings = {}, flagError = false, background = false } = {}) {
+function harness({ plan = "Pro", saved = null, teamByok = false, managed = false, openai = false, openaiGateway = false, gateway = false, openrouter = false, agentProvider = null, agentCiphertext = null, agentKeys = {}, agentId = null, settings = {}, background = false } = {}) {
   const checks = [], calls = [], reservations = [], agentLookups = [], usage = [], observations = [];
   let preferenceReads = 0;
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
-    if (key === flag.HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG) {
-      if (flagError) throw new Error("Fixture flag read failed");
-      return enabled;
-    }
-    if (key === agentChatFlag.HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG) return agentTeamOpenai;
     if (key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG) return background;
     return false;
   } };
@@ -121,6 +114,7 @@ function harness({ enabled = true, agentTeamOpenai = false, plan = "Pro", saved 
     "@openrouter/ai-sdk-provider": { createOpenRouter: ({ apiKey }) => factory("openrouter", apiKey) },
   };
   const modelApi = moduleWithStubs("src/app/api/ai/_lib/modelProvider.ts", {
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     ...providerStubs,
     ai: { ...ai, createGateway: ({ apiKey }) => factory("gateway", apiKey) },
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
@@ -254,16 +248,6 @@ function assertCall(h, model, credential) {
   assert.notEqual(h.calls[0].credential, sharedKey);
 }
 
-test("ticket bugfix flag starts Owner + QA as a money-risk flag", () => {
-  assert.equal(flag.HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG, "htpr-7634-openai-only-default");
-  assert.equal(flag.default.key, flag.HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "OWNER_AND_QA");
-  assert.equal(flag.default.releaseRisk.highRisk, "money");
-  assert.equal(flag.default.shippedOn, "2026-10-23");
-  assert.ok(flag.default.releaseRisk.reason);
-});
-
 for (const kind of ["app", "mcp"]) {
   for (const plan of ["Pro", "AI"]) {
     test(`${kind} ${plan}: OpenAI-only default uses Luna on the direct key, including background Claude`, async () => {
@@ -273,7 +257,6 @@ for (const kind of ["app", "mcp"]) {
         assert.equal(result.status, 200, result.content);
         assertCall(h, "gpt-6-luna", "fixture-direct-openai");
         assert.equal(h.reservations.length, 0);
-        assert.ok(h.checks.some(([key, id]) => key === flag.HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG && id === userId));
       }
     });
 
@@ -306,10 +289,8 @@ for (const kind of ["app", "mcp"]) {
   for (const scope of ["personal", "team"]) {
     test(`${kind}: saved ${scope} Claude choice is not replaced by Luna`, async () => {
       const saved = "claude-haiku-5-5";
-      for (const enabled of [false, true]) {
-        const h = harness({ enabled, openai: true, ...(scope === "personal" ? { saved } : { settings: { featureModels: { writeWithAi: saved } } }) });
-        await assertMissingClaudeKey(h, kind);
-      }
+      const h = harness({ openai: true, ...(scope === "personal" ? { saved } : { settings: { featureModels: { writeWithAi: saved } } }) });
+      await assertMissingClaudeKey(h, kind);
     });
 
     test(`${kind}: saved ${scope} Luna choice wins over a Claude-capable default`, async () => {
@@ -329,32 +310,20 @@ for (const kind of ["app", "mcp"]) {
     assert.equal(h.calls.length, 0);
   });
 
-  test(`${kind}: flag off or a failed flag read preserves the Pro/AI Claude-key error`, async () => {
-    for (const plan of ["Pro", "AI"]) {
-      for (const flagError of [false, true]) {
-        await assertMissingClaudeKey(harness({ enabled: false, flagError, plan, openai: true }), kind);
-      }
-    }
-  });
-
-  test(`${kind}: BYOK OpenAI-only team keeps Haiku on the shared allowance, flag on or off`, async () => {
-    for (const enabled of [false, true]) {
-      const h = harness({ enabled, plan: "BYOK", openai: true });
-      const result = await h.post(kind);
-      assert.equal(result.status, 200, result.content);
-      assert.equal(h.calls[0].modelId, "anthropic/claude-haiku-5.5");
-      assert.equal(h.calls[0].credential, sharedKey);
-    }
+  test(`${kind}: BYOK OpenAI-only team keeps Haiku on the shared allowance`, async () => {
+    const h = harness({ plan: "BYOK", openai: true });
+    const result = await h.post(kind);
+    assert.equal(result.status, 200, result.content);
+    assert.equal(h.calls[0].modelId, "anthropic/claude-haiku-5.5");
+    assert.equal(h.calls[0].credential, sharedKey);
   });
 
   test(`${kind}: Free default is Haiku on the shared pool`, async () => {
-    for (const enabled of [false, true]) {
-      const h = harness({ enabled, plan: "Free", openai: true, teamByok: true });
-      const result = await h.post(kind);
-      assert.equal(result.status, 200, result.content);
-      assert.equal(h.calls[0].modelId, "anthropic/claude-haiku-5.5");
-      assert.equal(h.calls[0].credential, sharedKey);
-    }
+    const h = harness({ plan: "Free", openai: true, teamByok: true });
+    const result = await h.post(kind);
+    assert.equal(result.status, 200, result.content);
+    assert.equal(h.calls[0].modelId, "anthropic/claude-haiku-5.5");
+    assert.equal(h.calls[0].credential, sharedKey);
   });
 }
 
@@ -427,16 +396,14 @@ for (const [label, input] of [
   ["agent OpenAI slot holding the shared gateway key", { agentProvider: "openai", agentCiphertext: sharedKey }],
   ["agent OpenAI slot holding the managed gateway key", { agentProvider: "openai", agentCiphertext: managedKey, managed: true }],
 ]) {
-  test(`team OpenAI key plus ${label}: the final model and key match the flag-off behavior and never Luna`, async () => {
-    const on = await agentEditorOutcome({ ...input, enabled: true });
-    const off = await agentEditorOutcome({ ...input, enabled: false });
-    assert.deepEqual(on, off);
-    assert.ok(on.calls.every(({ modelId }) => modelId !== "gpt-6-luna"), JSON.stringify(on));
+  test(`team OpenAI key plus ${label}: the final model and key never run Luna`, async () => {
+    const outcome = await agentEditorOutcome(input);
+    assert.ok(outcome.calls.every(({ modelId }) => modelId !== "gpt-6-luna"), JSON.stringify(outcome));
   });
 }
 
 test("team OpenAI key plus an agent Claude key still runs Haiku on the agent's Claude key", async () => {
-  const outcome = await agentEditorOutcome({ agentProvider: "claude", enabled: true });
+  const outcome = await agentEditorOutcome({ agentProvider: "claude" });
   assert.equal(outcome.refused, undefined, JSON.stringify(outcome));
   assert.deepEqual(outcome.calls, [{ modelId: "claude-haiku-5-5", credential: agentKey }]);
 });
@@ -459,7 +426,6 @@ function chatTurnModule(h, actingAgentId, agentPin = null) {
   return moduleWithStubs("src/lib/ai/chatStream/turnModel.ts", {
     "next/server": { NextResponse: { json: Response.json } },
     "@/lib/flags": h.flags,
-    "@/lib/flags/definitions/htpr-7681-agent-team-openai-default": agentChatFlag,
     "@/lib/prisma": { __esModule: true, default: { chatSession: { findFirst: async () => ({ agent: actingAgentId ? { runtimeType: "NATIVE" } : null }) }, userSetting: { findUnique: async () => null } } },
     "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => "disabled" },
     "@/lib/aiModelOptions": catalog, "@/lib/systemModelLadder": ladder, "@/lib/aiProviders": providers,
@@ -500,15 +466,12 @@ test("chat payload: an agent session leaves the default to the server, a team se
 
 for (const [label, input] of [
   ["agent Claude key", { agentProvider: "claude" }],
-  ["agent direct OpenAI key", { agentProvider: "openai" }],
-  ["agent OpenAI slot holding the shared gateway key", { agentProvider: "openai", agentCiphertext: sharedKey }],
-  ["agent OpenAI slot holding a registered managed gateway key", { agentProvider: "openai", agentCiphertext: managedKey, registerManaged: true }],
 ]) {
-  test(`agent chat with ${label}: a browser Luna default never runs Luna and matches the flag-off server default`, async () => {
+  test(`agent chat with ${label}: a browser Luna default never runs Luna and matches the server default`, async () => {
     const guarded = await chatTurnOutcome(input, browserLunaDefault);
-    const flagOffDefault = await chatTurnOutcome({ ...input, enabled: false }, { aiFeature: "aiChat", session_id: "fixture-session", modelFromDefault: true });
+    const serverDefault = await chatTurnOutcome(input, { aiFeature: "aiChat", session_id: "fixture-session", modelFromDefault: true });
     assert.notEqual(guarded.modelId, "gpt-6-luna", JSON.stringify(guarded));
-    assert.deepEqual(guarded, flagOffDefault);
+    assert.deepEqual(guarded, serverDefault);
   });
 }
 
@@ -526,7 +489,7 @@ for (const [label, input] of [
   for (const body of [serverDefaultTurn, browserLunaDefault]) {
     for (const agentPin of [null, lunaOption.id]) {
       test(`HTPR-7681 default agent chat with ${label}, ${body.model ? "browser Luna" : "server default"}, pin ${agentPin}: Luna uses only the team's stored OpenAI key`, async () => {
-        const outcome = await chatTurnOutcome({ ...input, agentPin, agentTeamOpenai: true }, body);
+        const outcome = await chatTurnOutcome({ ...input, agentPin }, body);
         assert.deepEqual(outcome, { modelId: "gpt-6-luna", credential: "fixture-direct-openai" });
       });
     }
@@ -534,24 +497,21 @@ for (const [label, input] of [
 }
 
 test("HTPR-7681 an agent with Claude and OpenAI keys keeps Haiku on its Claude key", async () => {
-  const outcome = await chatTurnOutcome({ agentTeamOpenai: true, agentKeys: { claude: agentKey, openai: "fixture-agent-openai" } }, serverDefaultTurn);
+  const outcome = await chatTurnOutcome({ agentKeys: { claude: agentKey, openai: "fixture-agent-openai" } }, serverDefaultTurn);
   assert.deepEqual(outcome, { modelId: "claude-haiku-5.5", credential: agentKey });
 });
 
 test("HTPR-7681 a hand-picked Luna keeps the agent's own direct OpenAI key", async () => {
-  const outcome = await chatTurnOutcome({ agentTeamOpenai: true, agentProvider: "openai" }, { ...browserLunaDefault, modelFromDefault: false });
+  const outcome = await chatTurnOutcome({ agentProvider: "openai" }, { ...browserLunaDefault, modelFromDefault: false });
   assert.deepEqual(outcome, { modelId: "gpt-6-luna", credential: agentKey });
 });
 
 test("HTPR-7681 without a stored team OpenAI key an agent's shared key never becomes the Luna default", async () => {
-  const outcome = await chatTurnOutcome({ agentTeamOpenai: true, openai: false, agentProvider: "openai", agentCiphertext: sharedKey }, serverDefaultTurn);
+  const outcome = await chatTurnOutcome({ openai: false, agentProvider: "openai", agentCiphertext: sharedKey }, serverDefaultTurn);
   assert.notEqual(outcome.modelId, "gpt-6-luna", JSON.stringify(outcome));
 });
 
 for (const [label, input] of [
-  ["a shared gateway key in its OpenAI slot", { agentProvider: "openai", agentCiphertext: sharedKey }],
-  ["a registered managed key in its OpenAI slot", { agentProvider: "openai", agentCiphertext: managedKey, registerManaged: true }],
-  ["its own direct OpenAI key", { agentProvider: "openai" }],
   ["its own Claude key", { agentProvider: "claude" }],
 ]) {
   for (const body of [serverDefaultTurn, browserLunaDefault]) {
@@ -582,20 +542,18 @@ test("agent chat keeps a hand-picked Luna, and a team chat keeps the OpenAI-only
   assert.deepEqual(teamChat, { modelId: "gpt-6-luna", credential: "fixture-direct-openai" });
 });
 
-for (const [label, server] of [["flag off", { enabled: false }], ["flag read failing", { flagError: true }]]) {
-  for (const [keyLabel, key, registerManaged] of [["shared gateway key", sharedKey, false], ["registered managed key", managedKey, true]]) {
-    test(`team chat with the server ${label} and a supplied ${keyLabel}: a browser Luna default matches the flag-off server default`, async () => {
-      const body = { ...browserLunaDefault, byokProviderFlags: [{ provider: "openai", enabled: true, ciphertext: key }] };
-      const guarded = await chatTurnOutcome({ ...server, registerManaged }, body, null);
-      const flagOffDefault = await chatTurnOutcome({ enabled: false, registerManaged }, { ...body, modelOptionId: undefined, model: undefined, provider: undefined }, null);
-      assert.notEqual(guarded.modelId, "gpt-6-luna", JSON.stringify(guarded));
-      assert.deepEqual(guarded, flagOffDefault);
-    });
-  }
+for (const [keyLabel, key, registerManaged] of [["shared gateway key", sharedKey, false], ["registered managed key", managedKey, true]]) {
+  test(`team chat with a supplied ${keyLabel}: a browser Luna default matches the server default and never runs Luna`, async () => {
+    const body = { ...browserLunaDefault, byokProviderFlags: [{ provider: "openai", enabled: true, ciphertext: key }] };
+    const guarded = await chatTurnOutcome({ registerManaged }, body, null);
+    const serverDefault = await chatTurnOutcome({ registerManaged }, { ...body, modelOptionId: undefined, model: undefined, provider: undefined }, null);
+    assert.notEqual(guarded.modelId, "gpt-6-luna", JSON.stringify(guarded));
+    assert.deepEqual(guarded, serverDefault);
+  });
 }
 
-test("still allowed: a hand-picked Luna with the server flag off keeps Luna", async () => {
-  const picked = await chatTurnOutcome({ enabled: false }, { ...browserLunaDefault, modelFromDefault: false }, null);
+test("still allowed: a hand-picked Luna in a team chat keeps Luna", async () => {
+  const picked = await chatTurnOutcome({}, { ...browserLunaDefault, modelFromDefault: false }, null);
   assert.equal(picked.modelId, "gpt-6-luna");
 });
 
@@ -609,8 +567,8 @@ test("a request-supplied shared or managed key is refused the Luna default", asy
   const disabledFlag = await h.byok.getAiDefaultModelContext({ trustedTeamId: teamId, userId }, true, "Pro", [{ provider: "openai", enabled: false, ciphertext: sharedKey }]);
   assert.equal(catalog.isOpenAiOnlyPaidTeam(disabledFlag), true, "a disabled supplied key changes nothing");
   for (const register of [false, true]) {
-    const outcome = async (enabled) => {
-      const run = harness({ openai: true, enabled });
+    const outcome = async () => {
+      const run = harness({ openai: true });
       if (register) run.modelApi.registerManagedGatewayKey(managedKey);
       const flags = [{ provider: "openai", enabled: true, ciphertext: register ? managedKey : sharedKey }];
       try {
@@ -621,9 +579,8 @@ test("a request-supplied shared or managed key is refused the Luna default", asy
       }
       return { calls: run.calls.map(({ modelId, credential }) => ({ modelId, credential })), reservations: run.reservations.length };
     };
-    const on = await outcome(true);
-    assert.deepEqual(on, await outcome(false));
-    assert.ok(on.calls.every(({ modelId }) => modelId !== "gpt-6-luna"), JSON.stringify(on));
+    const result = await outcome();
+    assert.ok(result.calls.every(({ modelId }) => modelId !== "gpt-6-luna"), JSON.stringify(result));
   }
 });
 
@@ -647,8 +604,8 @@ test("conversation titles never apply the OpenAI-only default, so a supplied gat
   assert.ok(resolved.every(({ input }) => input !== "vck_fixture_agent_gateway"), JSON.stringify(resolved));
 });
 
-test("provider settings stays available with the flag off or a failing key read", async () => {
-  for (const context of [async () => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }), async () => { throw new Error("Fixture corrupt stored key"); }]) {
+test("provider settings stays available with a failing key read", async () => {
+  for (const context of [async () => { throw new Error("Fixture corrupt stored key"); }]) {
     const route = moduleWithStubs("src/pages/api/teams/aiProviderSettings.ts", {
       "@/lib/aiProviders": providers,
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId }) },
@@ -664,21 +621,16 @@ test("provider settings stays available with the flag off or a failing key read"
   }
 });
 
-test("picker hook consumes only the scoped server classification and obeys the client flag", () => {
-  let enabled = true;
+test("picker hook consumes only the scoped server classification", () => {
   const scopes = [];
   const context = { openaiOnlyDefaultEnabled: true, hasClaudeRoute: false, hasDirectOpenAiKey: true };
   const hook = moduleWithStubs("src/hooks/useAiDefaultModelContext.ts", {
-    "@/hooks/useFlag": { useFlag: (key) => enabled && key === flag.HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG },
     "@/hooks/useTeamAiProviders": { useTeamAiProviders: (id) => { scopes.push(id); return { defaultModelContext: context }; } },
   });
   const current = hook.useAiDefaultModelContext(teamId);
   assert.equal(current, context);
   assert.equal(scopes.at(-1), teamId);
   assert.equal(catalog.getDefaultAiModelOptionForPlan("Pro", false, true, true, current).id, "gpt-6-luna");
-  enabled = false;
-  assert.equal(hook.useAiDefaultModelContext(teamId), undefined);
-  assert.equal(scopes.at(-1), null);
 });
 
 test("provider settings exposes route booleans but never sends credentials to the picker", async () => {

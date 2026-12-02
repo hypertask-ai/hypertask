@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `webhooks` Webhooks.
-- `agent-webhook-auth-header` With `htpr-7905-agent-webhook-auth-header` on, an agent webhook can store one extra header (`auth_header_name` and `auth_header_value`) or a bearer secret (`bearer_secret`, sent as `Authorization: Bearer …`). Deliveries, tests and replays send that header to the saved HTTPS endpoint. The value is sealed. A later read returns `authHeaderName` and `authHeaderSet`, never the value. `clear_auth_header` removes it. Names must be 1 to 64 letters, digits or hyphens, and must not be a reserved HTTP name or start with `x-hypertask-`. Flag off refuses a new header and sends none.
+- `agent-webhook-auth-header` An agent webhook can store one extra header (`auth_header_name` and `auth_header_value`) or a bearer secret (`bearer_secret`, sent as `Authorization: Bearer …`). Deliveries, tests and replays send that header to the saved HTTPS endpoint. The value is sealed. A later read returns `authHeaderName` and `authHeaderSet`, never the value. `clear_auth_header` removes it. Names must be 1 to 64 letters, digits or hyphens, and must not be a reserved HTTP name or start with `x-hypertask-`.
 
 ## How to get to it (user POV)
 
@@ -52,11 +52,10 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
-- Signing keys stored encrypted (`enc:v1:`, HTPR-7624, flag `htpr-7624-sealed-webhook-keys`): a key that cannot be opened (wrong or replaced `BYOK_CIPHER_SECRET`, damaged value) makes the delivery fail with "Webhook signing key is unavailable" and no request is sent. The hint then shows `unavailable`.
-- Old plain-text keys must keep delivering until the backfill cron (`/api/cron/webhook-signing-key-sweep`, runs only when the flag is Everyone) seals them.
-- Rollback: once any key is sealed, reverting below HTPR-7624 makes those endpoints sign with the stored ciphertext, so receivers reject the deliveries. Switch the flag Off instead.
+- Signing keys stored encrypted (`enc:v1:`, HTPR-7624; every new or rotated key, and a 10-minute sweep encrypts old plain keys): a key that cannot be opened (wrong or replaced `BYOK_CIPHER_SECRET`, damaged value) makes the delivery fail with "Webhook signing key is unavailable" and no request is sent. The hint then shows `unavailable`.
+- Old plain-text keys must keep delivering until the backfill cron (`/api/cron/webhook-signing-key-sweep`, runs unconditionally) seals them.
+- Rollback floor: once any key is sealed, never revert below HTPR-7624 (older builds sign with the stored ciphertext and receivers reject deliveries). Roll back only to a build that can decrypt `enc:v1:` keys, or rotate affected webhook signing keys after fixing `BYOK_CIPHER_SECRET`.
 - Team-owner checks: only the team owner can manage workspace webhooks (403 otherwise), and a board must belong to the chosen team.
-- `htpr-7905-agent-webhook-auth-header` off still sending a stored header. Off sends none.
 - A sealed header that cannot be opened. The delivery fails and no request is sent.
 - Combining `bearer_secret` with `auth_header_name`. The save is rejected.
 

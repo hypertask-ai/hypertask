@@ -67,7 +67,7 @@ test("a change whose only failure is a page still loading is not judged a failur
   const { decide } = await load();
   const actions = [{ op: "goto", path: "/chat" }, { op: "shot", name: "mic" }];
   const expect = [{ text: "Message" }];
-  const plan = { ...binding, actions, expect, authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash" };
+  const plan = { ...binding, actions, expect, authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" };
   const evidence = {
     ...binding,
     steps: [{ action: actions[0], ok: true, error: "" }, { action: actions[1], ok: true, error: "", note: "page still loading: Loading AI chat" }],
@@ -94,7 +94,7 @@ test("a journey whose only failure is a page still loading is unevaluated, not a
     judged: "",
   };
   assert.deepEqual(classifyRun(loadingRun, null), { state: "unjudged", failIndex: -1, loading: true });
-  const plan = { actions: [{ op: "goto", path: "/chat" }], expect: [{ text: "Message" }], authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash" };
+  const plan = { actions: [{ op: "goto", path: "/chat" }], expect: [{ text: "Message" }], authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash" };
   assert.equal(worthAsking(plan, plan, loadingRun, { model: plan.verifierModel }), false);
   const result = decideHeadOnly({ journeys: [{ journey: "change:primary", plan, head: loadingRun }] });
   assert.equal(result.verdict, "UNEVALUATED");

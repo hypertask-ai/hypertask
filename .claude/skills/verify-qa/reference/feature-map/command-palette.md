@@ -20,7 +20,7 @@
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on and `htpr-7312-ctrlj-skills` on, typing `/` in New Task opens the skill picker. Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
-- `ctrlj-plus-composer` With `htpr-8829-ctrlj-plus-composer` on, desktop New Task puts a + menu, a filled microphone, and a text Send inside the box. The board chip and model picker sit under the box. The flag starts on for Owner and QA.
+- `ctrlj-plus-composer` Desktop New Task always puts a + menu, a filled microphone, and a text Send inside the box. The board chip and model picker sit under the box.
 - `ctrlk-integrated-tabs` With `htpr-8931-ctrlk-integrated-tabs` on, desktop Search and New Task tabs sit inside the window. The New Task box uses 4px corners.
 - `ctrlk-tabs-on-top` With `htpr-8943-ctrlk-tabs-on-top` on and `htpr-8931-ctrlk-integrated-tabs` on, those tabs stay above the search box, so they do not jump when you switch to New Task.
 - `ctrlk-no-footer` With `htpr-8947-ctrlk-no-footer` on, Search hides the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
@@ -59,7 +59,7 @@ rows `Copy private task link (title + URL)` with chips `CTRL` `;` and
 `Copy private task URL` with `CTRL` `SHIFT` `;`, plus `Search tasks: "copy
 private"`. Never `CTRL :`.
 
-Require on New Task with QA 985 (`htpr-8829-ctrlj-plus-composer` on): visible
+Require on desktop New Task with QA 985: visible
 `Send` (button and text), `Choose a board`, `Auto` model picker, `Attach file`
 and `Add context` inside the box, and no footer row and no `Create task` button.
 `Escape` closes the window.
@@ -114,7 +114,7 @@ With `htpr-8253-ctrlj-ctrl-enter-send` on (default Everyone), Ctrl+Enter opens
 in the New Task composer, type a two-paragraph note, and press Enter: a line
 break must appear and no ticket may be created. Without the plus composer the
 footer below the box reads a spaced `Ctrl Enter` `Send` (not `CTRL+ENTER`), and
-the plus composer (`htpr-8829`) hides the footer entirely. Press Ctrl+Enter
+the desktop plus composer hides the footer entirely. Press Ctrl+Enter
 (Cmd+Enter on a Mac): exactly one ticket is created with the whole note, the
 composer closes and the new ticket opens. Repeat at 1440x900 and 390x844 in
 Porcelain, Graphite, AMOLED and Dia, and capture the footer hint in each. With
@@ -164,7 +164,7 @@ Turn `htpr-8260-ctrlj-composer-keys` on and leave the plus-composer flag off. Op
 
 ### Plus menu inside the box
 
-Turn `htpr-8829-ctrlj-plus-composer` on. This flag starts on for Owner and QA. Open New Task on desktop. Inside the box you must see a + control, a filled microphone, and a Send label. The + menu must offer Attach file and Add context. The board chip and the model picker must sit under the box, and the old footer must be gone. Open New Task on a phone. This layout must not appear. Turn the flag off on desktop. The previous row and footer must return.
+Open New Task on desktop. Inside the box you must see a + control, a filled microphone, and a Send label. The + menu must offer Attach file and Add context. The board chip and the model picker must sit under the box, and the old footer must be gone. Open New Task on a phone. This layout must not appear.
 
 ### Tabs inside the window
 
@@ -207,8 +207,7 @@ never prints a cookie, token or email address.
   `htpr-7312-ctrlj-skills` are both on. The filled search box changes only
   when `htpr-8954-ctrlk-filled-search`, `htpr-8931-ctrlk-integrated-tabs`,
   and `htpr-8943-ctrlk-tabs-on-top` are all on. The plus-composer row
-  replaces the Create-button row on desktop while `htpr-8829-ctrlj-plus-composer`
-  is on.
+  replaces the Create-button row on desktop.
 
 ### What proof to collect
 
@@ -230,8 +229,8 @@ for the QA 985 plus-composer default; see the harness gap above.
 None; reading the palette and the help list writes nothing.
 ### Desktop New Task entry
 
-While `htpr-8035-sidebar-new-task` and the compose task writer are on, the
-left sidebar has a primary plus button. Hover shows New Task and Ctrl+J
+While the compose task writer is on, the left sidebar has a primary plus
+button. Hover shows New Task and Ctrl+J
 (Cmd+J on Apple); expanding the sidebar also shows the text label. Clicking
 opens the same New Task compose tab as the shortcut, without changing routes.
 Check a board, task, Inbox, My Tasks, Calendar and Search; cancel with Escape,
@@ -280,15 +279,13 @@ in either mode. Do not modify shared QA history outside your browser context.
 
 ### New Task model picker
 
-With `htpr-8265-task-shortcuts-writer-model` on, Ctrl+J New Task shows the
-shared model picker left of the attach button. It starts on the board or
+Ctrl+J New Task shows the shared model picker left of the attach button. It starts on the board or
 plan default, the same as the AI chat picker, and its model list, effort
 submenu and Reset to default behave the same. Pick a non-default model,
 send a note, and confirm the task writer request carries that model id; the
 created ticket still opens normally. Reopening the writer keeps the choice,
 and the task-detail AI writer shows the same model because both use the
-`taskWriter` preference. Flag Off hides the picker and restores the board
-default. Repeat at 1440x900 and 390x844 in all four themes.
+`taskWriter` preference. Repeat at 1440x900 and 390x844 in all four themes.
 
 ### New Task dictation shortcut
 

@@ -1,5 +1,7 @@
 const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { load } = require('./task-route-loader.cjs');
 const { NextRequest } = require('next/server');
 const store = load('src/lib/webhooks/signingKeyStore.ts', {});
@@ -18,15 +20,11 @@ afterEach(() => {
   }
 });
 
-function fixture(mode = 'EVERYONE') {
+function fixture() {
   const tables = { webhookSubscription: [], agentWebhookSubscription: [] };
   const calls = [];
   let beforeUpdate;
-  const db = { featureFlag: { findUnique: async ({ where, select }) => {
-    assert.deepEqual(where, { key: 'htpr-7624-sealed-webhook-keys' });
-    assert.deepEqual(select, { mode: true });
-    return mode === null ? null : { mode };
-  } } };
+  const db = {};
   for (const model of Object.keys(tables)) {
     const rows = tables[model];
     const pending = query => {
@@ -56,14 +54,10 @@ function fixture(mode = 'EVERYONE') {
   return { db, tables, calls, beforeUpdate: fn => { beforeUpdate = fn; } };
 }
 
-for (const mode of ['OFF', 'OWNER_ONLY', 'OWNER_AND_QA', null]) {
-  test(`no-op before either subscription model is read unless mode is EVERYONE (${mode ?? 'unset'})`, async () => {
-    const h = fixture(mode);
-    delete process.env.BYOK_CIPHER_SECRET;
-    assert.deepEqual(await sweepWebhookSigningKeys(h.db), { scanned: 0, encrypted: 0, conflicts: 0, failed: 0, remaining: 0 });
-    assert.deepEqual(h.calls, []);
-  });
-}
+test('sweep cron stays scheduled every ten minutes', () => {
+  const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, '../vercel.json'), 'utf8'));
+  assert.equal(vercel.crons.find(({ path }) => path === '/api/cron/webhook-signing-key-sweep').schedule, '*/10 * * * *');
+});
 
 test('sweep includes active and inactive rows in both models, preserves sealed/reserved values and reruns as a no-op', async () => {
   const h = fixture();
@@ -194,7 +188,7 @@ test('authorized cron returns counts only, and failures return a fixed error wit
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { scanned: 1, encrypted: 1, conflicts: 0, failed: 0, remaining: 0 });
-  h.db.featureFlag.findUnique = async () => { throw new Error(h.tables.agentWebhookSubscription[0].secret); };
+  h.db.webhookSubscription.findMany = async () => { throw new Error(h.tables.agentWebhookSubscription[0].secret); };
   const failure = await GET(request(`Bearer ${process.env.CRON_SECRET}`));
   assert.equal(failure.status, 500);
   assert.equal(failure.headers.get('cache-control'), 'no-store');

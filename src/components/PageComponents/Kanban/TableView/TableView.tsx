@@ -14,10 +14,7 @@ import { lazy, Suspense, useCallback, useRef, useState, type PointerEvent as Rea
 import { ChevronDown, MoreHorizontal, RotateCcw } from "lucide-react";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { ViewControlButton } from "../HeaderComponents/ShellViewControls";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8972_TABLE_GROUP_FOLD_FLAG } from "@/lib/flags/definitions/htpr-8972-table-group-fold";
-import { HTPR_8974_TABLE_GROUP_MODES_FLAG } from "@/lib/flags/definitions/htpr-8974-table-group-modes";
-import { effectiveTableGrouping, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
+import { getActiveTableGroupingFromProject, tableTaskRowKey } from "@/lib/table-view/tableGroupByTag";
 
 
 
@@ -175,10 +172,10 @@ const TableView = ({
   toggleCreateTaskGlobally, updateActiveItemAndItemInView, removeFromListWithStatus, updateTaskInCache, starTask,
   showCommands, setShowCommands, persistedActiveItem, myTasksBulk, showArchivedOnBoard,
   isApple, setTasksPlayList, myTasksColumnsControlled, storedVisibleColumns, normalizeVisibleColumns,
-  setStoredVisibleColumns, timeColumnSeededBoards, setTimeColumnSeededBoards, columnWidths, setColumnWidths,
+  setStoredVisibleColumns, columnWidths, setColumnWidths,
   timeTotals, timeNow, draggedColumn, setDraggedColumn, draggedTaskRef,
   dragOverSectionId, setDragOverSectionId, moveTaskToSection, dragOverColumn, setDragOverColumn,
-  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef, customFields,
+  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef,
   selectedIndex, setSelectedIndex, assignTask, setAssignTask, assignProject,
   expanded, setExpanded, collapsedSections, toggleCollapsedSection, setExcludedTaskIds, sortState, setSortState,
   setTableSortViewAndReturn, setTableGroupVisibilityViewAndReturn, setSortAccount, changeBoardLayout, didRestore, timerToggling, lastGAt,
@@ -188,21 +185,17 @@ const TableView = ({
     myTasksSnoozeActive, _currentProject, myTasksVisibleColumns, onMyTasksVisibleColumnsChange, currentUser,
     myTasksSort, myTasksSortKey, filteredSections, _sections,
   });
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
-  const tableGroupFoldEnabled = useFlag(HTPR_8972_TABLE_GROUP_FOLD_FLAG);
-  const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG);
   const [groupMenu, setGroupMenu] = useState<{ id: string; title: string } | null>(null);
-  const legacyTableGroupEnabled = useFlag("htpr-8630-table-group-by-tag");
-  const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled, legacyTableGroupEnabled);
+  const tableGrouping = getActiveTableGroupingFromProject(_currentProject);
   const hasHiddenGroups = Boolean(tableGrouping.hiddenGroupIds?.length || tableGrouping.onlyGroupId);
   let tagGroupingActive = false;
-  if (_currentProject && (tableGroupModesEnabled || legacyTableGroupEnabled) && tableGrouping.mode !== "column") tagGroupingActive = true;
+  if (_currentProject && tableGrouping.mode !== "column") tagGroupingActive = true;
   const {
   visibleColumns, getColumnWidth, frozenColumnOffset, setColumnWidth, freezeTitleWidth,
   gridTemplateColumns, tableMinWidth, reorderColumn, normalizedColumnOrder, storedColumnKeys,
   } = useTableColumns({
-    _currentProject, myTasksColumnsControlled, customFieldById, customFields, setStoredVisibleColumns,
-    timeColumnSeededBoards, setTimeColumnSeededBoards, normalizeVisibleColumns, storedVisibleColumns, sortState,
+    _currentProject, myTasksColumnsControlled, customFieldById, setStoredVisibleColumns,
+    normalizeVisibleColumns, storedVisibleColumns, sortState,
     columnWidths, setColumnWidths, titleHeaderRef, enableMyTasksBulkSelection,
   });
   const {
@@ -241,13 +234,12 @@ const TableView = ({
   renderTaskRow,
   } = createTableRowRenderer({
     snapshot: useFirstScreenSurface(currentUser?.id),
-    tagGroupingActive: tagGroupingActive && tableGroupFoldEnabled,
+    tagGroupingActive,
     selectedIndex, dragOverSectionId, currentProjectSectionIds, sortState, openTask,
     customFieldBySortColumn, frozenColumnOffset, getTicketText, _currentProject, sectionTitleBySid,
     timeTotals, timeNow, draggedTaskRef, clearTaskDrag, handleMouseEnter,
     handleMouseLeave, gridTemplateColumns, enableMyTasksBulkSelection, myTasksBulk, visibleColumns,
   });
-  if (tableSortColumnsEnabled) queryClient.getQueryData(["projectsAll"]);
 
   const selectedAssignees = splitAssignees(assignTask?.assignees);
   let cursor = -1;
@@ -278,7 +270,7 @@ const TableView = ({
       style={{ maxHeight: "calc(100vh - 64px)" }}
     >
       <div className="w-full px-4 pb-6 pt-3">
-        {tableGroupModesEnabled && _currentProject && hasHiddenGroups && (
+        {_currentProject && hasHiddenGroups && (
           <ViewControlButton
             label="Show all groups"
             tooltipLeft={0}
@@ -392,7 +384,7 @@ const TableView = ({
               Boolean(_currentProject),
               sortState.length > 0,
               isPrioritySort,
-            ) || savedViewPrioritySort) && !((tableGroupFoldEnabled || tableGroupModesEnabled) && Boolean(_currentProject))
+            ) || savedViewPrioritySort) && !_currentProject
           ) ? (
             <div className="bg-containerBackground shadow-md rounded-md py-2">
               <ul className="px-0">
@@ -414,7 +406,7 @@ const TableView = ({
                   ? sectionRows.find((row) => row.type === "more")?.hidden ?? 0
                   : rawItems.length - shown.length;
                 const destinationSectionId = tableSectionNumber(section) ?? null;
-                const folded = tableGroupFoldEnabled && collapsedSections.has(String(sid));
+                const folded = collapsedSections.has(String(sid));
                 return (
                   <div
                     key={sid}
@@ -432,30 +424,28 @@ const TableView = ({
                     }}
                     className={`${destinationSectionId !== null && dragOverSectionId === destinationSectionId ? "bg-hover-active" : "bg-containerBackground"} shadow-md rounded-md py-2`}
                   >
-                    <div className={tableGroupModesEnabled && _currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
+                    <div className={_currentProject ? "flex items-center justify-between pr-[10px]" : undefined}>
                     <div
-                      role={tableGroupFoldEnabled ? "button" : undefined}
-                      tabIndex={tableGroupFoldEnabled ? 0 : undefined}
-                      className={`flex items-center gap-1 px-[10px] pt-1 ${tableGroupFoldEnabled ? "cursor-pointer" : ""}`}
-                      onClick={tableGroupFoldEnabled ? () => toggleCollapsedSection(sid) : undefined}
-                      onKeyDown={tableGroupFoldEnabled ? (event) => {
+                      role="button"
+                      tabIndex={0}
+                      className="flex items-center gap-1 px-[10px] pt-1 cursor-pointer"
+                      onClick={() => toggleCollapsedSection(sid)}
+                      onKeyDown={(event) => {
                         if (event.key !== "Enter" && event.key !== " ") return;
                         event.preventDefault();
                         event.stopPropagation();
                         toggleCollapsedSection(sid);
-                      } : undefined}
+                      }}
                     >
-                      {tableGroupFoldEnabled && (
-                        <ChevronDown
-                          size={14}
-                          strokeWidth={1.75}
-                          className={`shrink-0 text-text-light-gray transition-transform ${folded ? "-rotate-90" : ""}`}
-                          aria-hidden
-                        />
-                      )}
+                      <ChevronDown
+                        size={14}
+                        strokeWidth={1.75}
+                        className={`shrink-0 text-text-light-gray transition-transform ${folded ? "-rotate-90" : ""}`}
+                        aria-hidden
+                      />
                       <SplitTitle isSelected onClick={() => {}} tab={{ idx: sectionIndex, project: section.section_title, length: rawItems.length, hasUnseen: false, overdueCount: myTasksSectionOverdueCounts?.[sectionIndex] ?? 0 }} />
                     </div>
-                    {tableGroupModesEnabled && _currentProject && (
+                    {_currentProject && (
                       <ViewControlButton
                         label={`Group actions: ${section.section_title}`}
                         tooltipLeft={-80}
@@ -501,7 +491,7 @@ const TableView = ({
           )}
         </div>
       </div>
-      {tableGroupModesEnabled && _currentProject && groupMenu && (
+      {_currentProject && groupMenu && (
         <OptionPickerModal
           header={groupMenu.title}
           options={[

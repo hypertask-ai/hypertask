@@ -13,8 +13,6 @@ import {
   IMAGE_FALLBACK_MIME,
 } from "@/utils/helperFunctions/getFileTypeFromUrl";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG } from "@/lib/flags/keys";
 import "./styles.scss";
 
 const Spinner = ({ radiusClass }: { radiusClass: string }) => (
@@ -353,8 +351,7 @@ export const ResizableMediaNodeView = ({
     setIsAlign(node.attrs.dataAlign);
   }, [node.attrs]);
 
-  const inlineScreenshotCorners = useFlag(HTPR_9028_INLINE_CREATION_SCREENSHOTS_FLAG);
-  const imageRadiusClass = inlineScreenshotCorners ? "rounded-[4px]" : "rounded-lg";
+  const imageRadiusClass = "rounded-[4px]";
   const shownMediaType = mediaType ?? node.attrs["media-type"];
   const loadingRadiusClass = shownMediaType === "video" ? "rounded-lg" : imageRadiusClass;
 

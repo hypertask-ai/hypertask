@@ -7,7 +7,6 @@ import { matchLabelIds, validateProjectAccess, validateProjectMemberIds } from '
 import { unresolvedLabelMessage } from '@/lib/mcp/labelMessages';
 import { isFeatureEnabled } from '@/lib/flags';
 import { HTPR_8135_VIEW_LABEL_ERROR_FLAG } from '@/lib/flags/definitions/htpr-8135-view-label-error';
-import { HTPR_8171_HIDE_TAGS_FLAG } from '@/lib/flags/definitions/htpr-8171-hide-tags';
 import { broadcastBoardChange } from '@/lib/realtime/server';
 import { sanitizeBoardFilters } from '@/utils/helperFunctions/Views/BoardFilterSanitizer';
 import { EmptySections, Prisma, SortingMode, SortingOrder, SubtaskSetting, ViewVisibility } from '@prisma/client';
@@ -54,29 +53,6 @@ function assertEmptySections(value: unknown): asserts value is EmptySections | u
 }
 
 type BoardFilterEntry = { type: string; searchPayload: unknown[]; match?: LabelMatchMode };
-
-function boardFiltersHideLabels(value: unknown) {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-    const added = (value as { addedFilters?: unknown }).addedFilters;
-    if (!Array.isArray(added)) return false;
-    return added.some((entry) =>
-        entry !== null &&
-        typeof entry === 'object' &&
-        !Array.isArray(entry) &&
-        (entry as { type?: unknown }).type === 'Labels' &&
-        (entry as { match?: unknown }).match === 'HIDE'
-    );
-}
-
-async function assertTagHideAllowed(userId: number | undefined, requested: boolean) {
-    if (!requested) return;
-    if (userId === undefined || !(await isFeatureEnabled(HTPR_8171_HIDE_TAGS_FLAG, userId))) {
-        throw new ValidationError('Hiding tickets by tag is not available.', {
-            field: 'label_match',
-            code: 'invalid_value',
-        });
-    }
-}
 
 function withLabelMatch(
     entry: BoardFilterEntry | undefined,
@@ -280,10 +256,6 @@ export async function createView(input: CreateViewInput) {
         if (access.error) throw new Error(access.error.message);
     }
     assertEmptySections(input.board_empty_sections);
-    await assertTagHideAllowed(
-        userId,
-        input.filters?.label_match === 'HIDE' || boardFiltersHideLabels(input.board_filters),
-    );
 
     const existing = await prisma.view.findFirst({
         where: { title, project_view: { projectId } },
@@ -379,10 +351,6 @@ export type UpdateViewInput = {
 export async function updateView(input: UpdateViewInput) {
     const { viewId, userId, agentId } = input;
     assertEmptySections(input.board_empty_sections);
-    await assertTagHideAllowed(
-        userId,
-        input.filters?.label_match === 'HIDE' || boardFiltersHideLabels(input.board_filters),
-    );
 
     const view = await prisma.view.findUnique({
         where: { id: viewId },
