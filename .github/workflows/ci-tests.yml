@@ -63,7 +63,7 @@ concurrency:
 # slowest leg on a real run is recorded on the ticket, and the required check
 # stays ci-tests.
 env:
-  CI_TEST_SHARDS: ${{ github.event_name == 'pull_request' && '3' || '6' }}
+  CI_TEST_SHARDS: 6
   CI_SERIAL_SHARDS: 2
 
 jobs:
@@ -121,15 +121,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node .github/scripts/stale-rerun.cjs
 
-      - name: Runner admission, dispatcher and selfupdate fixtures
-        run: |
-          python3 .claude/skills/ship/scripts/session-policy-guard.test.py
-          python3 .claude/skills/ship/scripts/runner-dispatch.test.py
-          python3 .claude/skills/ship/scripts/runner-dispatch.cache.test.py
-          python3 .claude/skills/ship/scripts/runner-snapshot.test.py
-          bash .claude/skills/ship/scripts/runner-selfupdate.test.sh
-          bash .claude/skills/ship/scripts/gh-notify.test.sh
-
       - name: Guard CI image sources
         run: node --test tests/ci-image-sources.test.cjs
 
@@ -150,6 +141,23 @@ jobs:
             echo "build_needed=true" >> "$GITHUB_OUTPUT"
             : > "$RUNNER_TEMP/changed-files.txt"
           fi
+
+      - name: Runner admission, dispatcher and selfupdate fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/changed-files.txt"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -s "$changed" ] \
+            && ! grep -Eq '^(\.claude/skills/ship/|\.github/workflows/ci-tests\.yml$)' "$changed"; then
+            echo "No ship skill or CI Tests workflow change: runner fixtures skipped."
+            exit 0
+          fi
+          python3 .claude/skills/ship/scripts/session-policy-guard.test.py
+          python3 .claude/skills/ship/scripts/runner-dispatch.test.py
+          python3 .claude/skills/ship/scripts/runner-dispatch.cache.test.py
+          python3 .claude/skills/ship/scripts/runner-snapshot.test.py
+          bash .claude/skills/ship/scripts/runner-selfupdate.test.sh
+          bash .claude/skills/ship/scripts/gh-notify.test.sh
 
       - name: Determine boundary scan scope
         id: boundary-scope

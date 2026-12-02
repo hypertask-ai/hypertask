@@ -17,6 +17,9 @@ test("a dependency or schema change runs the whole suite", async () => {
   assert.equal(await select(["package.json"]), "ALL");
   assert.equal(await select(["prisma/schema.prisma"]), "ALL");
   assert.equal(await select(["tsconfig.json"]), "ALL");
+  assert.equal(await select(["next.config.mjs"]), "ALL");
+  assert.equal(await select(["scripts/run-tests.mjs"]), "ALL");
+  assert.equal(await select(["scripts/test-inventory.mjs"]), "ALL");
 });
 
 const SIX_SHARED = [
@@ -75,8 +78,38 @@ test("the selector, the sharding and the scope detector run the whole suite", as
   }
 });
 
-test("a workflow no test names still runs the whole suite", async () => {
-  assert.equal(await select([`.github/workflows/${"no"}${"-test-names-this-qz"}.yml`]), "ALL");
+test("unreferenced isolated workflows and scripts do not widen to the suite", async () => {
+  for (const file of [`.github/workflows/${"no"}${"-test-names-this-qz"}.yml`, `scripts/${"unreferenced"}${"-qz"}.mjs`]) {
+    const selected = await select([file]);
+    assert.notEqual(selected, "ALL");
+    for (const guard of ["tests/demo-smoke.test.cjs", "tests/file-size-limit.test.cjs", "tests/test-inventory.test.cjs"]) {
+      assert.ok(selected.includes(guard));
+    }
+    assert.ok(selected.length < 100, `${file} selects ${selected.length} tests`);
+  }
+});
+
+test("the verifier PR selects its referencing tests even when those tests also changed", async () => {
+  const sources = [
+    ".github/workflows/pstack-verifier.yml",
+    "scripts/lib/pstack-video.cjs",
+    "scripts/pstack-verifier-drive.mjs",
+    "scripts/pstack-verifier.mjs",
+  ];
+  for (const changed of [...sources.map((file) => [file]), [
+    ...sources,
+    "tests/htpr-9665-verifier-video.test.cjs",
+    "tests/pstack-verifier-workflow.test.cjs",
+  ]]) {
+    const selected = await select(changed);
+    assert.notEqual(selected, "ALL");
+    assert.ok(selected.includes("tests/pstack-verifier-workflow.test.cjs"));
+    if (!changed.includes("scripts/pstack-verifier-drive.mjs") || changed.length > 1) {
+      assert.ok(selected.includes("tests/htpr-9665-verifier-video.test.cjs"));
+    }
+    assert.ok(selected.length < 100, `${changed.join(", ")} selects ${selected.length} tests`);
+    assert.ok(!selected.includes("tests/account-token-revocation.test.cjs"));
+  }
 });
 
 test("a change no test references falls back to the whole suite", async () => {
@@ -96,7 +129,7 @@ test("a test importing a changed file by relative path is selected (YPER4-238)",
   assert.ok(selected.includes("tests/ai-chat-cancellation.test.ts"));
 });
 
-test("the import graph follows aliases, relative hops, path.join and unresolvable requires", () => {
+test("the import graph keeps known paths without widening opaque requires", () => {
   const fs = require("node:fs");
   const os = require("node:os");
   const { execFileSync } = require("node:child_process");
@@ -112,6 +145,13 @@ test("the import graph follows aliases, relative hops, path.join and unresolvabl
   put("src/lib/dir/index.ts", "export const d = 1;\n");
   put("src/lib/other.ts", "export const other = 1;\n");
   put("src/lib/orphan.ts", "export const orphan = 1;\n");
+  put("src/lib/mentions.ts", 'export const example = "src/lib/leaf.ts";\n');
+  put("tests/mentions.test.cjs", 'require("../src/lib/mentions.ts");\n');
+  put("scripts/read-leaf.cjs", 'require("node:fs").readFileSync("src/lib/leaf.ts", "utf8");\n');
+  put("tests/read-leaf.test.cjs", 'require("../scripts/read-leaf.cjs");\n');
+  put("scripts/isolated.mjs", "export const isolated = 1;\n");
+  put(".github/workflows/isolated.yml", "name: isolated\n");
+  put("tests/isolated.test.cjs", 'require("node:fs").readFileSync(".github/workflows/isolated.yml");\nimport("../scripts/isolated.mjs");\n');
   put("tests/alias.test.cjs", 'require("../src/lib/mid");\n');
   put("tests/barrel.test.ts", 'import "../src/lib/dir";\n');
   put("tests/join.test.cjs", 'const p = require("node:path").join(__dirname, "..", "src", "lib", "other.ts");\n');
@@ -254,12 +294,20 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
   put("tests/test-inventory.test.cjs", "// guard\n");
   put("tests/demo-smoke.test.cjs", "// guard\n");
   put("tests/file-size-limit.test.cjs", "// guard\n");
-  const pick = (file) =>
-    execFileSync(process.execPath, [".github/scripts/select-tests.mjs", file], { cwd: dir, encoding: "utf8" })
+  const pick = (...files) =>
+    execFileSync(process.execPath, [".github/scripts/select-tests.mjs", ...files], { cwd: dir, encoding: "utf8" })
       .trim().split("\n");
   try {
     const leaf = pick("src/lib/leaf.ts");
     const unrelated = pick("src/lib/other.ts");
+    assert.ok(!leaf.includes("tests/mentions.test.cjs"), "an example path in source is not a dependency");
+    assert.ok(leaf.includes("tests/read-leaf.test.cjs"), "a script's explicit file read remains reachable");
+    assert.deepEqual(pick("scripts/isolated.mjs", ".github/workflows/isolated.yml", "tests/isolated.test.cjs"), [
+      "tests/demo-smoke.test.cjs",
+      "tests/file-size-limit.test.cjs",
+      "tests/isolated.test.cjs",
+      "tests/test-inventory.test.cjs",
+    ]);
     for (const name of ["arrowShim", "defaultParam", "forwarding", "shadowedLoader", "jitiWrappedLiteral", "jitiBoundLiteral", "jitiWrappedJoined", "jitiBoundJoined", "jitiLocalLiteral", "jitiChainedLiteral", "jitiChainedJoined", "jitiFactoryLiteral", "jitiObjectForward"]) {
       assert.ok(leaf.includes(`tests/${name}.test.cjs`), `${name} follows the loaded file's transitive alias`);
       assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is not unconditional`);
@@ -271,12 +319,15 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
     unknown.push("jitiLocalDynamic", "jitiChained", "jitiAssignedChained", "jitiShadowBinding", "jitiShadowArrow", "jitiShadowFunction", "jitiDynamicHelper", "jitiChainedMissing", "jitiFactoryDynamic", "jitiUnboundedJoin", "jitiUnboundedMap", "jitiComputedDynamic", "jitiMemberComputedDynamic");
     unknown.push("createViewDynamic", "createRequireInlineDynamic", "createRequireMemberDynamic", "createRequireNamedDynamic");
     for (let i = 0; i < exclusions.length; i++) unknown.push(`incompleteGuard${i}`);
-    const widened = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+    const opaque = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
       `import { reaches } from "./.github/scripts/select-tests.mjs";
-       console.log(JSON.stringify(${JSON.stringify(unknown)}.map(n => reaches("tests/" + n + ".test.cjs", []) === null)));`,
+       console.log(JSON.stringify(${JSON.stringify(unknown)}.map(n => reaches("tests/" + n + ".test.cjs", []).opaque)));`,
       "static-fixture",
     ], { cwd: dir, encoding: "utf8" }));
-    assert.deepEqual(widened, unknown.map(() => true), "unvalidated paths must remain untraceable");
+    assert.deepEqual(opaque, unknown.map(() => true), "unvalidated paths must remain untraceable");
+    for (const name of unknown) {
+      assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} does not reach an unrelated file`);
+    }
     for (const name of ["jitiDirectory", "jitiGenerated"]) {
       assert.ok(!unrelated.includes(`tests/${name}.test.cjs`), `${name} is directory-bound`);
       assert.ok(pick("src/lib/dir/index.generated.ts").includes(`tests/${name}.test.cjs`), `${name} selects generated directory entries`);
@@ -294,9 +345,11 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
     assert.ok(pick("tests/helpers/jiti-target.ts").includes("tests/jitiHelperRelative.test.cjs"), "a direct call traces the helper's directory");
     assert.ok(leaf.includes("tests/alias.test.cjs"), "alias + relative hop");
     assert.ok(leaf.includes("tests/viahelper.test.cjs"), "through a test helper");
-    assert.ok(leaf.includes("tests/dynamic.test.cjs"), "unresolvable require widens");
+    assert.ok(!leaf.includes("tests/dynamic.test.cjs"), "an opaque require alone does not reach the leaf");
     assert.ok(leaf.includes("tests/mixed.test.cjs"), "static helper plus dynamic require");
-    assert.ok(leaf.includes("tests/viaLoader.test.cjs"), "dynamic require reached in src");
+    assert.ok(!leaf.includes("tests/viaLoader.test.cjs"), "an opaque source loader does not reach the leaf");
+    assert.ok(pick("src/lib/loader.ts").includes("tests/viaLoader.test.cjs"), "the opaque loader itself remains reachable");
+    assert.ok(pick("tests/helpers/loadTs.cjs").includes("tests/shimHelperDynamic.test.cjs"), "an opaque helper's callers still run when it changes");
     assert.ok(!leaf.includes("tests/join.test.cjs"), "unrelated test is skipped");
     const viaShim = pick("src/lib/shimTarget.ts");
     assert.ok(viaShim.includes("tests/shimLiteral.test.cjs"), "literal loader path is traced");
@@ -304,21 +357,21 @@ exports.load = (relative) => path.isAbsolute(relative) ? load(relative) : load(p
     assert.ok(!pick("src/lib/other.ts").includes("tests/shimLiteral.test.cjs"), "shim test is not always-selected");
     assert.ok(!pick("src/lib/other.ts").includes("tests/shimHelper.test.cjs"), "helper shim test is not always-selected");
     const otherPick = pick("src/lib/other.ts");
-    assert.ok(otherPick.includes("tests/shimSecond.test.cjs"), "require of a non-first parameter stays always-selected");
+    assert.ok(!otherPick.includes("tests/shimSecond.test.cjs"), "a non-first parameter does not make unrelated files reachable");
     assert.ok(!otherPick.includes("tests/shimGone.test.cjs"), "deleted-target test is traced, not always-selected");
     assert.ok(pick("tests/helpers/gone.ts").includes("tests/shimGone.test.cjs"), "deleted helper-relative target selects the test");
     assert.ok(pick("tests/helpers/b/t.ts").includes("tests/shimDirs.test.cjs"), "late loader dir re-validates earlier calls");
-    assert.ok(otherPick.includes("tests/shimAnon.test.cjs"), "anonymous exported loader stays always-selected");
-    assert.ok(otherPick.includes("tests/shimNested.test.cjs"), "unknown nested loader call stays always-selected");
-    assert.ok(otherPick.includes("tests/shimRelMissing.test.cjs"), "literal that resolves nowhere stays always-selected");
+    assert.ok(!otherPick.includes("tests/shimAnon.test.cjs"), "an anonymous exported loader does not reach unrelated files");
+    assert.ok(!otherPick.includes("tests/shimNested.test.cjs"), "an unknown nested loader call does not reach unrelated files");
+    assert.ok(!otherPick.includes("tests/shimRelMissing.test.cjs"), "an unresolved literal does not reach unrelated files");
     assert.ok(!otherPick.includes("tests/shimRel.test.cjs"), "helper-relative literal is traced, not always-selected");
     assert.ok(pick("tests/helpers/relTarget.ts").includes("tests/shimRel.test.cjs"), "literal resolved from the helper dir");
-    assert.ok(pick("src/lib/other.ts").includes("tests/shimRef.test.cjs"), "loader passed by reference is untraceable");
-    assert.ok(pick("src/lib/other.ts").includes("tests/shimAlias.test.cjs"), "destructured loader alias is untraceable");
+    assert.ok(!pick("src/lib/other.ts").includes("tests/shimRef.test.cjs"), "a loader reference does not reach unrelated files");
+    assert.ok(!pick("src/lib/other.ts").includes("tests/shimAlias.test.cjs"), "a loader alias does not reach unrelated files");
     assert.ok(viaShim.includes("tests/shimNs.test.cjs"), "namespace call h.loader('lit') is traced");
     assert.ok(!pick("src/lib/other.ts").includes("tests/shimNs.test.cjs"), "namespace call is not always-selected");
-    assert.ok(pick("src/lib/other.ts").includes("tests/shimDynamic.test.cjs"), "loader with non-literal path stays untraceable");
-    assert.ok(pick("src/lib/other.ts").includes("tests/shimHelperDynamic.test.cjs"), "helper loader with non-literal path stays untraceable");
+    assert.ok(!pick("src/lib/other.ts").includes("tests/shimDynamic.test.cjs"), "an opaque loader does not reach unrelated files");
+    assert.ok(!pick("src/lib/other.ts").includes("tests/shimHelperDynamic.test.cjs"), "an opaque helper loader does not reach unrelated files");
     assert.ok(pick("src/lib/dir/index.ts").includes("tests/barrel.test.ts"), "directory index");
     assert.ok(pick("src/lib/other.ts").includes("tests/join.test.cjs"), "path.join with __dirname");
   } finally {
@@ -342,13 +395,15 @@ test("shared route helpers still select their route's test hosts", async () => {
   }
 });
 
-test("unrelated changes share fewer than 500 unconditional test files", async () => {
+test("small source changes select fewer than 500 tests without an opaque baseline", async () => {
   const smoke = await select(["src/lib/productionSmoke/coreActions.ts"]);
   const trash = await select(["src/utils/controllers/trash/getByProjectId.ts"]);
   assert.notEqual(smoke, "ALL");
   assert.notEqual(trash, "ALL");
   const intersection = smoke.filter((file) => trash.includes(file));
-  assert.ok(intersection.length < 500, `${intersection.length} shared test files exceeds 500`);
+  assert.ok(smoke.length < 500, `${smoke.length} smoke tests exceeds 500`);
+  assert.ok(trash.length < 500, `${trash.length} trash tests exceeds 500`);
+  assert.ok(intersection.length < 100, `${intersection.length} shared test files exceeds 100`);
 });
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
@@ -395,6 +450,7 @@ test("a changed test file is always run", async () => {
   const selected = await select(["tests/agent-slug.test.cjs"]);
   assert.ok(Array.isArray(selected));
   assert.ok(selected.includes("tests/agent-slug.test.cjs"));
+  assert.ok(selected.length < 100, `${selected.length} tests selected for a test-only change`);
 });
 
 test("a changed test file also runs the files that compile its source (HYCI-69)", async () => {
@@ -451,7 +507,7 @@ test("importing a barrel does not select every file under that directory", () =>
   put(".github/scripts/select-tests.mjs", fs.readFileSync(path.join(root, ".github/scripts/select-tests.mjs"), "utf8"));
   put("src/utils/index.ts", "export const base = 1;\n");
   put("src/utils/leaf.ts", "export const leaf = 1;\n");
-  put("src/lib/usesBarrel.ts", 'import { base } from "@/utils";\nexport const uses = base;\n');
+  put("src/lib/usesBarrel.ts", 'import { base } from "@/utils";\nimport { readdirSync } from "node:fs";\nexport const uses = base;\nreaddirSync("/tmp");\n');
   put("tests/barrel-importer.test.cjs", 'require("../src/lib/usesBarrel.ts");\n');
   put("tests/leaf-importer.test.cjs", 'require("../src/utils/leaf.ts");\n');
   put("tests/scan-utils.test.cjs", 'require("node:fs").readdirSync("src/utils");\n');
