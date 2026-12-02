@@ -203,7 +203,6 @@
     "htpr-7723-task-waiting-on": "EVERYONE",
     "htpr-7724-blocker-comment": "EVERYONE",
     "htpr-7725-saved-view-assignee": "EVERYONE",
-    "htpr-7727-plain-yes-flag-approval": "EVERYONE",
     "htpr-7728-comment-summary-refusal": "EVERYONE",
     "htpr-7730-deepseek-flash-fast": "EVERYONE",
     "htpr-7732-baseten-byok": "OWNER_AND_QA",
