@@ -57,7 +57,7 @@
 - `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
-- `sidebar-sections` With `htpr-8963-sidebar-sections` on, the full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
+- `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
@@ -276,11 +276,11 @@ With `htpr-8956-ai-chat-header-menus` on, open the docked chat. The title and ch
 
 ### Collapsible rail sections
 
-With `htpr-8963-sidebar-sections` on, open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them as Today, Previous 7 days and Older. A pinned chat also gets a Pinned group. Each header is a button that collapses and expands that group. A pinned chat shows a pin mark on the row, not only while the pointer is over it. Searching the rail does not collapse groups. Off leaves every section open and shows the pin only on hover.
+Open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them as Today, Previous 7 days and Older. A pinned chat also gets a Pinned group. Each header is a button that collapses and expands that group. A pinned chat shows a pin mark on the row, not only while the pointer is over it. Searching the rail does not collapse groups.
 
 ### Older chats start folded
 
-With `htpr-8963-sidebar-sections` and `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
+With `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
 
 ### Thinking and effort
 
