@@ -23,6 +23,7 @@
 | Sign-off needs a `/wireframes/` link. | `.claude/skills/wireframe/scripts/wireframe.test.sh`, `tests/ux-signoff-gate.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
+| Coding and agent work runs on subscriptions; pay-per-use AI APIs are forbidden unless Valentin approves; monthly Anthropic and Google free API gifts are client-only. | nothing yet |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |
