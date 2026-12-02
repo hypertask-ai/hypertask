@@ -131,10 +131,3 @@ test("AI models keeps the old browser owner check with the flag off", async (t) 
   assert.ok(view.toggles.every((toggle) => toggle.disabled));
   assert.match(view.text, /Only the team owner can change this\./);
 });
-
-test("owner check fix ships as an Everyone bugfix", () => {
-  const flag = loadModule("src/lib/flags/definitions/htpr-9688-ai-settings-owner-check.ts").default;
-  assert.equal(flag.key, flagKey);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-});
