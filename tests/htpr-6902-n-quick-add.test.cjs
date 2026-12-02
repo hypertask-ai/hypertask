@@ -41,7 +41,6 @@ async function fixture(run) {
   });
   try { await run({ dom, reactRoot, press }); }
   finally {
-    quickAddShortcutsEnabled = false;
     await React.act(async () => reactRoot.unmount());
     dom.window.close();
     for (const [name, descriptor] of previous) {
@@ -51,15 +50,11 @@ async function fixture(run) {
   }
 }
 
-let quickAddShortcutsEnabled = false;
-
 function commonMocks(calls) {
   return {
     "@/lib/flags/definitions/htpr-7865-agent-creator-filter": load("src/lib/flags/definitions/htpr-7865-agent-creator-filter.ts"),
-    "@/lib/flags/definitions/htpr-8265-task-shortcuts-writer-model": { HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG: "htpr-8265-task-shortcuts-writer-model" },
     "@/hooks/useFlag": { useFlag: (key) => {
       if (key === "htpr-6175-quick-entry-cards") throw new Error("Removed flag must not be read");
-      if (key === "htpr-8265-task-shortcuts-writer-model") return quickAddShortcutsEnabled;
       return false;
     }, useFlagLoaded: () => true },
     "@/lib/flags/keys": { HTPR_7047_SHARP_PLUS_SIGNS_FLAG: "htpr-7047-sharp-plus-signs" },
@@ -93,8 +88,7 @@ const sections = [
 ];
 
 for (const [surface, key, shiftKey, shortcut] of [
-  ["board", "n", false, "N"], ["board", "C", true, "Shift+C"], ["board", "c", true, "Shift+c"],
-  ["table", "n", false, "N"], ["table", "C", true, "Shift+C"], ["table", "c", true, "Shift+c"],
+  ["board", "n", false, "N"], ["table", "n", false, "N"],
 ]) {
   test(`${surface}: ${shortcut} opens quick entry; plain and Caps Lock C stay unchanged`, async () => fixture(async ({ reactRoot, press }) => {
     const pressQuick = (overrides = {}) => press(key, { shiftKey, ...overrides });
@@ -172,7 +166,7 @@ for (const [surface, key, shiftKey, shortcut] of [
     const render = async () => React.act(async () => reactRoot.render(React.createElement(Harness)));
     await render();
     if (surface === "table") assert.equal(document.querySelector("button").title,
-      "Create task in the selected column (N / Shift+C)");
+      "Create task in the selected column (N)");
     await pressQuick();
     assert.equal(Boolean(document.querySelector("[data-quick]")), true);
     assert.equal(calls.length, 0, "quick add never opens the full editor");
@@ -256,7 +250,7 @@ for (const [surface, key, shiftKey, shortcut] of [
   }));
 }
 
-test("table: N and Shift+C keep working across rerenders with every context dependency stable", async () => fixture(async ({ reactRoot, press }) => {
+test("table: N keeps working and Shift+C stays inert across rerenders with every context dependency stable", async () => fixture(async ({ reactRoot, press }) => {
   const calls = [];
   const useTable = load(`${tablePath}useTableKeyboard.ts`, {
     ...commonMocks(calls),
@@ -282,7 +276,7 @@ test("table: N and Shift+C keep working across rerenders with every context depe
     for (const key of ["C", "c"]) {
       const beforeShift = opened;
       await press(key, { shiftKey: true });
-      assert.equal(opened - beforeShift, 1);
+      assert.equal(opened - beforeShift, 0);
       assert.equal(calls.length, 0);
     }
   }
@@ -318,7 +312,6 @@ test("mobile classic form: N stays inline", async () => fixture(async ({ dom, re
 }));
 
 test("bottom shortcut hint shows N; top hint and clicks stay unchanged", async () => fixture(async ({ reactRoot }) => {
-  quickAddShortcutsEnabled = true;
   const calls = [];
   const Button = load("src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx", {
     ...commonMocks(calls),
@@ -338,8 +331,8 @@ test("bottom shortcut hint shows N; top hint and clicks stay unchanged", async (
 test("retired definition is absent, reused hints and existing full-editor scope are explicit", () => {
   assert.equal(fs.existsSync(path.join(root, "src/lib/flags/definitions", path.basename(__filename, ".test.cjs") + ".ts")), false);
   assert.match((source("src/lib/flags.ts") + require("./helpers/flag-files.cjs").source()), /DEFAULT_FEATURE_FLAG_MODE: FeatureFlagMode = "OWNER_AND_QA"/);
-  assert.match(source("src/components/Global/BottomSettings_QuickTips.tsx"), /boardTips=\{quickAddShortcutsEnabled \? boardTips : boardTips\.map[\s\S]*key: \["N \/ Shift\+C"\]/);
-  assert.match(source("src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx"), /quickAddShortcutsEnabled \? \["N"\] : \["N \/ Shift\+C"\]/);
+  assert.doesNotMatch(source("src/components/Global/BottomSettings_QuickTips.tsx"), /Shift\+C/);
+  assert.doesNotMatch(source("src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx"), /Shift\+C/);
   assert.match(source(sectionPath), /useEffect\(\(\) => \{[\s\S]*?addEventListener\("OPEN_QUICK_ENTRY"/);
   assert.match(source(boardPath), /if \(returnIfModalOrInputActive\(\)\) return/);
   assert.match(source(`${tablePath}useTableKeyboard.ts`), /returnIfModalOrInputActive\(\)/);
@@ -349,7 +342,7 @@ test("retired definition is absent, reused hints and existing full-editor scope 
 });
 
 
-test("global quick-add hints always include N / Shift+C", () => {
+test("global quick-add hints always include N", () => {
   const file = "src/components/Global/BottomSettings_QuickTips.tsx";
   const text = source(file);
   const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -362,14 +355,12 @@ test("global quick-add hints always include N / Shift+C", () => {
   }
   visit(ast);
   assert.ok(initializer && prop);
-  const hints = new Function("KanbanTipsConstants", "quickAddShortcutsEnabled", `const boardTips = ${initializer}; return ${prop};`);
+  const hints = new Function("KanbanTipsConstants", `const boardTips = ${initializer}; return ${prop};`);
   const original = { key: ["C"], hint: "add task" };
-  assert.deepEqual(hints([original], true), [original, { key: ["N"], hint: "quick add" }]);
-  assert.deepEqual(hints([original], false), [original, { key: ["N / Shift+C"], hint: "quick add" }]);
+  assert.deepEqual(hints([original]), [original, { key: ["N"], hint: "quick add" }]);
 });
 
-test("flag on: N opens the hovered column, Shift+C is cut, hints read N", async () => fixture(async ({ dom, reactRoot, press }) => {
-  quickAddShortcutsEnabled = true;
+test("N opens the hovered column, Shift+C is cut, hints read N", async () => fixture(async ({ dom, reactRoot, press }) => {
   const calls = [];
   const mocks = commonMocks(calls);
   let activeItem = null;

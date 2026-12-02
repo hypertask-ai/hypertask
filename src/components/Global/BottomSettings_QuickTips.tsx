@@ -42,7 +42,6 @@ import { useGlobalUIState } from "../ProviderGlobal/useGlobalUIState";
 import { useSettingsNavigation } from "../Modals/Settings/settingsNavigation";
 import { tooltipConfig } from "@/lib/configs/tooltip.config";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG } from "@/lib/flags/definitions/htpr-8265-task-shortcuts-writer-model";
 import { HTPR_9018_QUICK_TIPS_FLAG } from "@/lib/flags/definitions/htpr-9018-quick-tips";
 import { CLASS_NAME_CONSTANTS } from "@/lib/configs/general.config";
 
@@ -126,12 +125,11 @@ const BottomSettings_QuickTips = ({
 }: {
   announcements: any;
 }) => {
-  const quickAddShortcutsEnabled = useFlag(HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG);
   const boardTips = KanbanTipsConstants.flatMap(tip => tip.hint === "add task"
     ? [tip, { key: ["N"], hint: "quick add" }]
     : [tip]);
   const tidyBoardTips = KanbanTipsTidyConstants.map(tip => tip.hint === "quick add"
-    ? { ...tip, key: [quickAddShortcutsEnabled ? "N" : "N / Shift+C"] }
+    ? { ...tip, key: ["N"] }
     : tip);
   const mbl = useContext(MobileViewContext);
   const pathname = usePathname();
@@ -246,7 +244,7 @@ const BottomSettings_QuickTips = ({
         </div>
       )}
 
-      {!mbl && <QuickTips boardTips={quickAddShortcutsEnabled ? boardTips : boardTips.map(tip => tip.hint === "quick add" ? { ...tip, key: ["N / Shift+C"] } : tip)} tidyBoardTips={tidyBoardTips} />}
+      {!mbl && <QuickTips boardTips={boardTips} tidyBoardTips={tidyBoardTips} />}
     </>
   );
 };

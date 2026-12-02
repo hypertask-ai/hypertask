@@ -1,7 +1,6 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
-import { HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG } from "@/lib/flags/definitions/htpr-8265-task-shortcuts-writer-model";
 
 import { ISection, ITask } from '@/models/model'
 import  { useContext, useEffect, useRef, useState } from 'react'
@@ -35,7 +34,7 @@ import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import { useFlag } from '@/hooks/useFlag'
 import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
-import { shouldIgnoreTaskShortcutTarget , quickAddShortcutsFromFocus, quickAddShortcutsWithPointer } from '@/lib/keyboard/taskShortcuts'
+import { shouldIgnoreTaskShortcutTarget } from '@/lib/keyboard/taskShortcuts'
 
 interface IHandleKeyDownOperations {
     initialSections: ISection[];
@@ -108,17 +107,14 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       }
     };
 
-    const quickAddShortcutsEnabled = useFlag(HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG)
     const hoveredColumn = useRef<Element | null>(null);
-    const quickAddShortcuts = quickAddShortcutsEnabled ? quickAddShortcutsWithPointer() : quickAddShortcutsFromFocus();
-    const registerQuickAdd = (shortcuts: { acceptShiftC: boolean; useHoveredColumn: boolean }) => {
+    const registerQuickAdd = () => {
       const trackHoveredColumn = (e: MouseEvent) => {
         hoveredColumn.current = (e.target as HTMLElement | null)?.closest('.section-container') ?? null;
       };
       const handleQuickAdd = (e: KeyboardEvent) => {
-        const shiftCQuickAdd = shortcuts.acceptShiftC && e.key.toLowerCase() === "c" && e.shiftKey;
         if (
-          !((e.key.toLowerCase() === "n" && !e.shiftKey) || shiftCQuickAdd) ||
+          e.key.toLowerCase() !== "n" || e.shiftKey ||
           e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing ||
           showCommands.show || returnIfModalOrInputActive() ||
           shouldIgnoreTaskShortcutTarget(e.target as HTMLElement | null) ||
@@ -133,7 +129,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
         const taskColumnIndex = filteredSections.findIndex(section =>
           section.items.some(task => task.id === activeItem)
         );
-        const hoveredColumnIndex = shortcuts.useHoveredColumn ? columnIndex(hoveredColumn.current) : -1;
+        const hoveredColumnIndex = columnIndex(hoveredColumn.current);
         const targetIndex = focusedColumnIndex >= 0
           ? focusedColumnIndex
           : hoveredColumnIndex >= 0
@@ -145,13 +141,13 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
         sectionEls[targetIndex]?.dispatchEvent(new CustomEvent('OPEN_QUICK_ENTRY'));
       };
       document.addEventListener("keydown", handleQuickAdd);
-      if (shortcuts.useHoveredColumn) document.addEventListener("mouseover", trackHoveredColumn);
+      document.addEventListener("mouseover", trackHoveredColumn);
       return () => {
         document.removeEventListener("keydown", handleQuickAdd);
         document.removeEventListener("mouseover", trackHoveredColumn);
       };
     };
-    useEffect(() => registerQuickAdd(quickAddShortcuts), [showCommands.show, filteredSections, store, quickAddShortcutsEnabled]);
+    useEffect(registerQuickAdd, [showCommands.show, filteredSections, store]);
 
     const handleKeyDown = (e: any) => {
     let cmdControl = isApple&&e.metaKey || !isApple&&e.ctrlKey;

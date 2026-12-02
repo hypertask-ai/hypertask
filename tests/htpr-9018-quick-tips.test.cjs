@@ -5,7 +5,6 @@ const { mount } = require("./helpers/htpr-7260-ui.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const TICKET_FLAG = "htpr-9018-quick-tips";
-const QUICK_ADD_FLAG = "htpr-8265-task-shortcuts-writer-model";
 const COMMAND_MENU_KEYCAP = "bg-label-span";
 const TODAY_KEYCAP = "bg-[var(--bg-quick-tip-key)]";
 
@@ -21,7 +20,7 @@ function atoms() {
   };
 }
 
-function loadBar({ ticketFlagOn, quickAddOn = true }) {
+function loadBar({ ticketFlagOn }) {
   const opened = [];
   const loaded = loadModule("src/components/Global/BottomSettings_QuickTips.tsx", {
     "@/store": atoms(),
@@ -30,8 +29,7 @@ function loadBar({ ticketFlagOn, quickAddOn = true }) {
       useRecoilValue: (atom) => atom.__initial,
     },
     "@/hooks/useFlag": {
-      useFlag: (key) =>
-        key === TICKET_FLAG ? ticketFlagOn : key === QUICK_ADD_FLAG ? quickAddOn : false,
+      useFlag: (key) => (key === TICKET_FLAG ? ticketFlagOn : false),
     },
     "@/hooks/MultiPages/AIChat/useAiChatMainContentLayout": {
       useAiChatMainContentLayout: () => ({ mainContentWidth: "100%", sidebarRightOffsetPx: 0 }),
@@ -144,16 +142,6 @@ test("flag on: All shortcuts opens the shortcuts panel", async () => {
     assert.ok(link, "the bar ends with an All shortcuts link");
     await React.act(async () => link.click());
     assert.deepEqual(view.opened, [true]);
-  } finally {
-    await view.close();
-  }
-});
-
-test("flag on: the quick add tip follows the shortcut writer flag", async () => {
-  const view = await renderBar({ ticketFlagOn: true, quickAddOn: false });
-  try {
-    const contents = view.keys().map((key) => key.dataset.key);
-    assert.ok(contents.includes("N / Shift+C"), "quick add reads N / Shift+C when N is not the key");
   } finally {
     await view.close();
   }
