@@ -113,7 +113,7 @@ const route = taskWriteRoute({
         );
       }
 
-      const tableSettings = await tableViewSettingsForWrite(userId, view_settings as Record<string, unknown>, null);
+      const tableSettings = tableViewSettingsForWrite(view_settings as Record<string, unknown>, null);
       const sanitizedTableGroupBy =
         (await gatedTableGroupByForViewWrite(view_settings.table_group_by, userId)) ?? "column";
       const sanitizedBoardFilters = sanitizeBoardFilters(

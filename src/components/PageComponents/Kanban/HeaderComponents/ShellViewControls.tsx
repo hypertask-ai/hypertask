@@ -58,7 +58,6 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
   const boardLayout = useRecoilValue(boardLayoutAtom)
   const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG)
   const { setTableGroupByViewAndReturn, setTableGroupVisibilityViewAndReturn, setTableSortViewAndReturn } = useKanbanViews(project)
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns")
   const sortAccount = useRecoilValue(tableSortAccountAtom)
   const setSortAccount = useSetRecoilState(tableSortAccountAtom)
   const [sortOpen, setSortOpen] = useState(false)
@@ -75,7 +74,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
     project.project_view?.user_project_views?.[0]?.unsavedView?.id ??
     project.project_view?.user_project_views?.[0]?.appliedView?.id ??
     project.project_view?.default_view?.id
-  const tableSortMode = tableSortColumnsEnabled && boardLayout === "table"
+  const tableSortMode = boardLayout === "table"
   const projectTableSort = getActiveTableSortStackFromProject(project)
   const tableSort = tableSortMode && sortAccount && sortAccount.viewId === tableViewId
     ? sortAccount.sort
@@ -93,7 +92,6 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
   }, [])
 
   if (isMbl) return null
-  if (tableSortColumnsEnabled && boardLayout === "table") getActiveTableSortStackFromProject(project)
 
   const openModal = (mode: CommandMode) =>
     setShowCommands({ show: true, mode })
@@ -121,7 +119,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
         tooltipLeft={-72}
         active={hasActiveSort}
         keyCombination={["SHIFT", "S"]}
-        onClick={() => (tableSortColumnsEnabled && boardLayout === "table") ? setSortOpen(true) : openModal(CommandMode.SortKanbanBoard)}
+        onClick={() => tableSortMode ? setSortOpen(true) : openModal(CommandMode.SortKanbanBoard)}
       >
         <ArrowUpDown size={18} strokeWidth={1.75} />
         {sortLevels > 1 && (
@@ -263,8 +261,6 @@ export const ViewControlButton = ({
   expanded?: boolean
   className?: string
 }) => {
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns")
-  if (tableSortColumnsEnabled) label.trim()
   return (
   <button
     type="button"

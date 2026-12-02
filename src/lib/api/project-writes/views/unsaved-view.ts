@@ -197,8 +197,7 @@ const route = taskWriteRoute({
       const comparisonViewForTable = hasBaseViewId
         ? baseView
         : user_project_view?.appliedView ?? projectView.default_view;
-      const tableSettings = await tableViewSettingsForWrite(
-        userId,
+      const tableSettings = tableViewSettingsForWrite(
         req.body,
         comparisonViewForTable,
       );

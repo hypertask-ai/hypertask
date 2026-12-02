@@ -174,10 +174,10 @@ const TableView = ({
   toggleCreateTaskGlobally, updateActiveItemAndItemInView, removeFromListWithStatus, updateTaskInCache, starTask,
   showCommands, setShowCommands, persistedActiveItem, myTasksBulk, showArchivedOnBoard,
   isApple, setTasksPlayList, myTasksColumnsControlled, storedVisibleColumns, normalizeVisibleColumns,
-  setStoredVisibleColumns, timeColumnSeededBoards, setTimeColumnSeededBoards, columnWidths, setColumnWidths,
+  setStoredVisibleColumns, columnWidths, setColumnWidths,
   timeTotals, timeNow, draggedColumn, setDraggedColumn, draggedTaskRef,
   dragOverSectionId, setDragOverSectionId, moveTaskToSection, dragOverColumn, setDragOverColumn,
-  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef, customFields,
+  resizeGuide, setResizeGuide, tableWrapperRef, titleHeaderRef,
   selectedIndex, setSelectedIndex, assignTask, setAssignTask, assignProject,
   expanded, setExpanded, collapsedSections, toggleCollapsedSection, setExcludedTaskIds, sortState, setSortState,
   setTableSortViewAndReturn, setTableGroupVisibilityViewAndReturn, setSortAccount, changeBoardLayout, didRestore, timerToggling, lastGAt,
@@ -187,7 +187,6 @@ const TableView = ({
     myTasksSnoozeActive, _currentProject, myTasksVisibleColumns, onMyTasksVisibleColumnsChange, currentUser,
     myTasksSort, myTasksSortKey, filteredSections, _sections,
   });
-  const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
   const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG);
   const [groupMenu, setGroupMenu] = useState<{ id: string; title: string } | null>(null);
   const tableGrouping = effectiveTableGrouping(_currentProject, tableGroupModesEnabled);
@@ -198,8 +197,8 @@ const TableView = ({
   visibleColumns, getColumnWidth, frozenColumnOffset, setColumnWidth, freezeTitleWidth,
   gridTemplateColumns, tableMinWidth, reorderColumn, normalizedColumnOrder, storedColumnKeys,
   } = useTableColumns({
-    _currentProject, myTasksColumnsControlled, customFieldById, customFields, setStoredVisibleColumns,
-    timeColumnSeededBoards, setTimeColumnSeededBoards, normalizeVisibleColumns, storedVisibleColumns, sortState,
+    _currentProject, myTasksColumnsControlled, customFieldById, setStoredVisibleColumns,
+    normalizeVisibleColumns, storedVisibleColumns, sortState,
     columnWidths, setColumnWidths, titleHeaderRef, enableMyTasksBulkSelection,
   });
   const {
@@ -244,7 +243,6 @@ const TableView = ({
     timeTotals, timeNow, draggedTaskRef, clearTaskDrag, handleMouseEnter,
     handleMouseLeave, gridTemplateColumns, enableMyTasksBulkSelection, myTasksBulk, visibleColumns,
   });
-  if (tableSortColumnsEnabled) queryClient.getQueryData(["projectsAll"]);
 
   const selectedAssignees = splitAssignees(assignTask?.assignees);
   let cursor = -1;
