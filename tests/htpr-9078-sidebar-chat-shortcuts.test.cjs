@@ -195,7 +195,6 @@ test("the shortcuts panel keeps the chat width only while the fix is on", () => 
         HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG: "htpr-7045-shortcuts-help-phone",
         HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG: "htpr-7564-phone-shortcuts-header",
       },
-      "@/lib/flags/definitions/htpr-8929-column-select-all": { HTPR_8929_COLUMN_SELECT_ALL_FLAG: "htpr-8929-column-select-all" },
       "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: flagKey },
       "@/lib/keyboard/sidebarChatTyping": typing,
       "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
