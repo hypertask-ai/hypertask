@@ -55,6 +55,7 @@ import {
   type TAiProviderOptions,
 } from "@/lib/aiModelOptions";
 import { BASETEN_BYOK_PROVIDER, BASETEN_MODEL_SLUGS, getAiProviderInfo, type TAiProviderKey } from "@/lib/aiProviders";
+import type { AiModelRoute } from "@/app/api/ai/_lib/teamProviderGuard";
 import {
   FREE_TEAM_AI_ALLOWANCE_USD,
   PAID_TEAM_AI_ALLOWANCE_USD,
@@ -1093,9 +1094,69 @@ export function createUsageTracingMiddleware(
   };
 }
 
+function teamProviderGuardApi(): typeof import("@/app/api/ai/_lib/teamProviderGuard") | null {
+  try {
+    const loaded = require("@/app/api/ai/_lib/teamProviderGuard") as Partial<typeof import("@/app/api/ai/_lib/teamProviderGuard")> | null;
+    if (loaded && typeof loaded.assertTeamAllowsModelRoute === "function") {
+      return loaded as typeof import("@/app/api/ai/_lib/teamProviderGuard");
+    }
+  } catch {}
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("The team AI provider check is unavailable.");
+  }
+  return null;
+}
+
+function createTeamProviderGuardMiddleware(
+  context: ModelUsageContext,
+  route: AiModelRoute,
+): LanguageModelMiddleware {
+  const assertAllowed = async () => {
+    if (!context.teamId && context.projectId == null) return;
+    await teamProviderGuardApi()?.assertTeamAllowsModelRoute(
+      { teamId: context.teamId, projectId: context.projectId },
+      route,
+    );
+  };
+  return {
+    specificationVersion: "v4",
+    wrapGenerate: async ({ doGenerate }) => {
+      await assertAllowed();
+      return doGenerate();
+    },
+    wrapStream: async ({ doStream }) => {
+      await assertAllowed();
+      return doStream();
+    },
+  };
+}
+
+function aiModelRoute(
+  provider: ModelProviderId,
+  modelId: string,
+  credential?: AiModelCredential,
+  modelOption?: TAiModelOption,
+  directProvider?: TAiProviderKey,
+): AiModelRoute {
+  return {
+    route: provider,
+    modelId,
+    credential: isPlatformAnthropicCredential(credential)
+      ? "platform-anthropic"
+      : isBasetenCredential(credential)
+        ? "baseten"
+        : isCustomEndpointConfig(credential)
+          ? "custom"
+          : "key",
+    modelKey: modelOption?.modelKey,
+    directProvider,
+  };
+}
+
 function traceLanguageModel(
   model: LanguageModel,
   provider: string,
+  route: AiModelRoute,
   replacement?: () => LanguageModel,
 ): LanguageModel {
   if (typeof model === "string") throw new Error("A resolved AI model is required");
@@ -1103,6 +1164,7 @@ function traceLanguageModel(
   let traced = wrapLanguageModel({
     model,
     middleware: [
+      createTeamProviderGuardMiddleware(context, route),
       createUsageTracingMiddleware(
         context,
         model.modelId,
@@ -1155,6 +1217,7 @@ export function resolveAiModel(
   return traceLanguageModel(
     resolveUntracedAiModel(provider, modelId, byokCredential, modelOption, directProvider),
     aiUsageProviderForCredential(provider, byokCredential, modelOption, directProvider),
+    aiModelRoute(provider, modelId, byokCredential, modelOption, directProvider),
     isHaiku45Model(persistedModelId)
       ? () => resolveAiModel(
           provider,
@@ -1175,6 +1238,7 @@ export function resolveGatewayModel(modelSlug: string, gatewayApiKey?: string): 
   return traceLanguageModel(
     resolveUntracedGatewayModel(modelSlug, gatewayApiKey),
     "gateway",
+    aiModelRoute("gateway", modelSlug),
     isHaiku45Model(modelSlug)
       ? () => resolveGatewayModel(resolveHaikuModelId(modelSlug, true), gatewayApiKey)
       : undefined,

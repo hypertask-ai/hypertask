@@ -99,8 +99,8 @@ test("empty and undefined settings resolve to Gemini", () => {
   assert.deepEqual(resolveSystemModel("summaries", undefined), expected);
 });
 
-test("nothing enabled falls back to the first entry", () => {
-  assert.doesNotThrow(() =>
+test("nothing enabled resolves to no model instead of a turned-off company", () => {
+  assert.equal(
     resolveSystemModel("summaries", {
       providers: {
         google: false,
@@ -113,21 +113,7 @@ test("nothing enabled falls back to the first entry", () => {
         zhipu: false,
       },
     }),
-  );
-  assert.deepEqual(
-    resolveSystemModel("summaries", {
-      providers: {
-        google: false,
-        xai: false,
-        openai: false,
-        anthropic: false,
-        deepseek: false,
-        moonshot: false,
-        alibaba: false,
-        zhipu: false,
-      },
-    }),
-    { provider: "google", model: "google/gemini-3.5-flash-lite" },
+    null,
   );
 });
 
