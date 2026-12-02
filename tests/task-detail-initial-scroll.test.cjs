@@ -170,13 +170,9 @@ test("task detail wires the guard to task lifecycle and every delayed mobile scr
   );
   assert.match(mountPositioning, /runInitialPositioning\(scrollToElement\)/);
   assert.match(mountPositioning, /runInitialPositioning\(\(\) =>\s*focusOn/);
-  assert.match(mountPositioning, /\}, \[_parsedTask\.id, stableLayout, cachedLayout, unreadTicketOpensTop\]\);$/);
+  assert.match(mountPositioning, /\}, \[_parsedTask\.id, stableLayout, cachedLayout\]\);$/);
   assert.match(mountPositioning, /useEffect\(\(\) => \{/);
-  assert.ok(
-    mountPositioning.indexOf("else if (stableLayout && cachedLayout)") >
-      mountPositioning.indexOf("searchParams?.get(taskDetailConfig.searchParams.audio)"),
-    "automatic scroll suppression must follow all explicit URL actions"
-  );
+  assert.doesNotMatch(mountPositioning, /scrollWindowToBottomMobile/);
   assert.match(unreadPositioning, /initialScrollGuard\.allows\(generation\)/);
   assert.notEqual(
     unreadDependencyStart,
