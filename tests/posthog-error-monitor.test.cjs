@@ -120,6 +120,56 @@ test("watchdog directly creates one infra ticket and comments on it for subseque
   assert.ok(calls.every((call) => !["eu.posthog.com", "api.github.com"].includes(new URL(call.url).hostname) && !call.url.includes("integrations/posthog")));
 });
 
+test("watchdog names a failed Vercel error feed on its own infra ticket and leaves the PostHog ticket alone", async () => {
+  const { reportFailure, FAILURE_TITLE, VERCEL_FEED_FAILURE_TITLE } = await import(script);
+  const tasks = [{ title: FAILURE_TITLE, id: 50, status: "Normal" }];
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    const body = options.body ? JSON.parse(options.body) : undefined;
+    if (url.includes("/tasks?")) return response({ tasks });
+    if (url.endsWith("/tasks/create")) { tasks.push({ ...body, id: 100, status: "Normal" }); return response({ task: { id: 100 } }); }
+    if (url.includes("/projects?")) return response({ projects: [{ id: 11514, sections: [{ id: 10, title: "Backlog" }, { id: 20, title: "Done" }] }] });
+    if (url.endsWith("/comments")) return response({ success: true });
+    assert.fail(url);
+  };
+  for (const runId of ["20001", "20002"]) await reportFailure({ fetchImpl, token: "fixture", runId, runUrl: `https://github.com/hypertask-ai/hypertask/actions/runs/${runId}`, workflow: "Vercel error feed" });
+  assert.equal(VERCEL_FEED_FAILURE_TITLE, "[INFRA] Vercel error feed failed");
+  const created = calls.filter((call) => call.url.endsWith("/tasks/create"));
+  assert.equal(created.length, 1);
+  const ticket = JSON.parse(created[0].options.body);
+  assert.equal(ticket.project_id, 11514);
+  assert.equal(ticket.title, VERCEL_FEED_FAILURE_TITLE);
+  assert.match(ticket.description, /Vercel error feed/);
+  assert.doesNotMatch(ticket.description, /PostHog/);
+  assert.equal(created[0].options.headers["Idempotency-Key"], "vercel-feed-failure-ticket");
+  const comments = calls.filter((call) => call.url.endsWith("/comments"));
+  assert.equal(comments.length, 1);
+  assert.equal(JSON.parse(comments[0].options.body).task_id, 100);
+  assert.equal(comments[0].options.headers["Idempotency-Key"], "vercel-feed-failure-20002");
+  assert.ok(calls.filter((call) => call.url.includes("/tasks?")).every((call) => call.url.includes(encodeURIComponent(VERCEL_FEED_FAILURE_TITLE))));
+});
+
+test("watchdog keeps the PostHog title and idempotency keys for PostHog workflows", async () => {
+  const { reportFailure, FAILURE_TITLE } = await import(script);
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (url.includes("/tasks?")) return response({ tasks: [] });
+    if (url.endsWith("/tasks/create")) return response({ task: { id: 100 } });
+    assert.fail(url);
+  };
+  for (const workflow of ["PostHog Error Alert", "PostHog Error Nightly Canary", undefined]) await reportFailure({ fetchImpl, token: "fixture", runId: "10001", runUrl: "https://github.com/hypertask-ai/hypertask/actions/runs/10001", workflow });
+  const created = calls.filter((call) => call.url.endsWith("/tasks/create"));
+  assert.equal(created.length, 3);
+  for (const call of created) {
+    const ticket = JSON.parse(call.options.body);
+    assert.equal(ticket.title, FAILURE_TITLE);
+    assert.match(ticket.description, /The PostHog error-to-ticket safety net failed\./);
+    assert.equal(call.options.headers["Idempotency-Key"], "posthog-monitor-failure-ticket");
+  }
+});
+
 test("watchdog reuses archived incidents and rejects untrusted run links", async () => {
   const { reportFailure, FAILURE_TITLE } = await import(script);
   const writes = [];
@@ -140,7 +190,7 @@ test("nightly and independent workflow_run watchdog use trusted production code 
   const watcher = yaml.load(readFileSync(new URL("../.github/workflows/posthog-error-watchdog.yml", `file://${__filename}`), "utf8"));
   assert.equal(nightly.on.schedule[0].cron, "17 2 * * *");
   assert.equal(nightly.jobs.canary["timeout-minutes"], 20);
-  assert.deepEqual(watcher.on.workflow_run.workflows, ["PostHog Error Alert", "PostHog Error Nightly Canary"]);
+  assert.deepEqual(watcher.on.workflow_run.workflows, ["PostHog Error Alert", "PostHog Error Nightly Canary", "Vercel error feed"]);
   assert.deepEqual(watcher.on.workflow_run.types, ["completed"]);
   assert.deepEqual(watcher.on.workflow_run.branches, ["production"]);
   assert.ok(String(watcher.jobs.report.if).includes("failure"));
