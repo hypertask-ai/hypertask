@@ -395,6 +395,95 @@ test("a person opening a task detail page directly marks its board active; agent
   assert.equal(await boardHasRecentHumanActivity(board), true);
 });
 
+test("flag on: a direct /detail load records a person's board visit before the summary refresh; guests, agents, CLI tokens and flag off do not", async () => {
+  currentRedis = fakeRedis();
+  const board = freshBoard();
+  const order = [];
+  let principal;
+  let ownerFlagOn = true;
+  const activityStubs = {
+    ...stubs,
+    "next/headers": { headers: async () => new Headers() },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => principal },
+  };
+  const { recordDetailPageBoardActivity } = loadModule("src/lib/ai/detailPageBoardActivity.ts", {
+    ...activityStubs,
+    "@/lib/ai/humanBoardActivity": {
+      recordHumanBoardActivity: async (...args) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        await recordHumanBoardActivity(...args);
+        order.push("activity");
+      },
+    },
+  });
+  const viewer = { id: 3, uid: "user_3" };
+  const { default: Page } = loadModule("src/app/detail/[...slug]/page.tsx", {
+    ...activityStubs,
+    "./TaskDetailComp": { default: () => null },
+    "@/utils/controllers/taskDetail/load": {
+      fetchCommentsForSlug: async () => [],
+      fetchTaskDetail: async () => ({ id: 55, userId: 1, projectId: board, project: { team: { googleAccount: { userId: FLAG_OWNER } } } }),
+      findTaskNumberAlias: async () => null,
+      findTaskByTicketNumber: async () => null,
+      parseDetailSlug: () => ({ projectId: board, uniqueIndex: 1 }),
+      parseProjectSlug: () => board,
+    },
+    "@/lib/auth/serverUser": { getServerCookieUser: async () => viewer, requireServerCookieUser: async () => viewer },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/lib/flags": {
+      HTPR_6868_TICKET_PREFIX_FLAG: "htpr-6868-ticket-prefix",
+      HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG: "htpr-7611-comments-fold",
+      HTPR_7848_SUMMARY_ON_VIEW_FLAG: "htpr-7848-summary-on-view",
+      HTPR_7925_FREE_AUTO_AI_CAP_FLAG: "htpr-7925-free-auto-ai-cap",
+      isFeatureEnabled: async (key, userId) => key === "htpr-7848-summary-on-view" ||
+        (key === "htpr-7925-free-auto-ai-cap" && userId === FLAG_OWNER && ownerFlagOn),
+    },
+    "next/navigation": { redirect: () => { throw new Error("unexpected redirect"); } },
+    "@/lib/prisma": { default: {} },
+    "@/lib/contexts/TaskDetail/TaskProvider": { TasksProvider: () => null },
+    "@/lib/contexts/TaskDetail/FollowersProvider": { FollowersProvider: () => null },
+    "@/utils/helperFunctions/TaskDetail": { processComments: () => ({}) },
+    "@/utils/controllers/users/fetch_preferences": {
+      fetchUserPreferenceController: async () => ({ res: { commentsStacked: false, scrollSetting: "Bottom", shareReadReceipts: false } }),
+    },
+    "@prisma/client": {},
+    "@/utils/controllers/tasks/markRead": { getTaskReadStateLastReadAt: async () => null },
+    "@/utils/controllers/comments/readReceipts": { filterCommentReadReceipts: async () => [] },
+    "@/lib/agentRuns/service": { listTaskAgentRunActivities: async () => [] },
+    "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => { order.push("summary"); return "scheduled"; } },
+    "@vercel/functions": { waitUntil: () => undefined },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity },
+    "../../unauthorized/page": { default: () => null },
+  });
+  const open = async () => {
+    order.length = 0;
+    await Page({ params: Promise.resolve({ slug: [`project-${board}`, "1"] }), searchParams: Promise.resolve({}) });
+  };
+
+  for (const visitor of [
+    { session: { userId: 3, source: "better-auth" }, flagOff: true },
+    { session: { userId: 3, agentId: "agent-1", source: "better-auth" } },
+    { session: { userId: 3, source: "cli-bearer" } },
+    { session: null },
+    { session: { userId: 4, source: "better-auth" } },
+    { session: { userId: 3, source: "better-auth" }, uid: "guest_3" },
+  ]) {
+    principal = visitor.session;
+    viewer.uid = visitor.uid ?? "user_3";
+    ownerFlagOn = !visitor.flagOff;
+    await open();
+    assert.deepEqual(order.filter((step) => step === "summary"), ["summary"]);
+    assert.equal(await boardHasRecentHumanActivity(board), false);
+  }
+
+  principal = { userId: 3, source: "better-auth" };
+  viewer.uid = "user_3";
+  ownerFlagOn = true;
+  await open();
+  assert.deepEqual(order, ["activity", "summary"]);
+  assert.equal(await boardHasRecentHumanActivity(board), true);
+});
+
 test("the flag is read for the team owner and fails closed to Off", async () => {
   const { freeAutomaticAiLimitsEnabled } = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
   flagOwners = new Set([FLAG_OWNER]);
