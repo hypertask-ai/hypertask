@@ -24,7 +24,7 @@ for (const action of ["hide", "filter"]) {
       "./tableViewShared": { TABLE_GRID_CLASS: "grid", SECTION_CAP: 100, isTaskRow: (row) => row.type === "task" },
       "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8974-table-group-modes" && enabled },
       "./useTableState": { useTableState: ({ _currentProject }) => ({
-        sections: grouping.buildTableSectionsForGrouping(sections, grouping.effectiveTableGrouping(_currentProject, enabled, false)),
+        sections: grouping.buildTableSectionsForGrouping(sections, grouping.effectiveTableGrouping(_currentProject, enabled)),
         sortState: [], expanded: new Set(), collapsedSections: new Set(), showCommands: { show: false },
         setTableGroupVisibilityViewAndReturn: (project, nextAction, id) => {
           writes.push([project.id, nextAction, id]);

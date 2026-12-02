@@ -57,7 +57,6 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
   const [runningOnly, setRunningOnly] = useRecoilState(kanbanRunningOnlyAtom)
   const boardLayout = useRecoilValue(boardLayoutAtom)
   const tableGroupModesEnabled = useFlag(HTPR_8974_TABLE_GROUP_MODES_FLAG)
-  const tableGroupByTagEnabled = useFlag("htpr-8630-table-group-by-tag") || tableGroupModesEnabled
   const { setTableGroupByViewAndReturn, setTableGroupVisibilityViewAndReturn, setTableSortViewAndReturn } = useKanbanViews(project)
   const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns")
   const sortAccount = useRecoilValue(tableSortAccountAtom)
@@ -66,7 +65,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
   const [groupOpen, setGroupOpen] = useState(false)
   const [tagPickerOpen, setTagPickerOpen] = useState(false)
   const { timers: runningTimers } = useBoardRunningTimers(project.id)
-  const tableGrouping = effectiveTableGrouping(project, tableGroupModesEnabled, tableGroupByTagEnabled)
+  const tableGrouping = effectiveTableGrouping(project, tableGroupModesEnabled)
   const tableGroupBy = tableGroupModesEnabled ? getActiveTableGroupByFromProject(project) : tableGrouping.mode
   const hasHiddenGroups = Boolean(tableGrouping.hiddenGroupIds?.length || tableGrouping.onlyGroupId)
   const groupByLabel: Record<TableGroupBy, string> = { column: "Column", tag: "Tags", assignee: "Assignee", priority: "Priority", size: "Size" }
@@ -161,7 +160,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
           onClose={() => setSortOpen(false)}
         />
       )}
-      {tableGroupByTagEnabled && boardLayout === "table" && (
+      {boardLayout === "table" && (
         <>
           <ViewControlButton
             label="Group table"

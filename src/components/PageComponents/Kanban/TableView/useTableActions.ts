@@ -25,8 +25,6 @@ export function useTableActions(context: Context) {
   const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
   const tableSortColumnsEnabled = useFlag("htpr-8973-table-sort-columns");
   if (tableSortColumnsEnabled) initialDirection("updated", new Map());
-  const legacyTableGroupEnabled = useFlag("htpr-8630-table-group-by-tag");
-  const tableGroupByTagEnabled = useFlag("htpr-8974-table-group-modes") || legacyTableGroupEnabled;
   const {
   customFieldBySortColumn, sortState, myTasksSort, onMyTasksSortChange, setSortState,
   _currentProject, setTableSortViewAndReturn, setSortAccount, setSelectedIndex, updateActiveItemAndItemInView, setTasksPlayList,
@@ -116,7 +114,7 @@ export function useTableActions(context: Context) {
       setTasksPlayList(playlist);
       navigateToTask(task.projectId, task.uniqueIndex, "push", undefined, task);
     },
-    [navigateToTask, rows, setTasksPlayList, setSelectedIndex, tableGroupByTagEnabled, updateActiveItemAndItemInView]
+    [navigateToTask, rows, setTasksPlayList, setSelectedIndex, updateActiveItemAndItemInView]
   );
   const handleMouseEnter = useCallback(
     (index: number) => {
