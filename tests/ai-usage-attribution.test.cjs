@@ -73,13 +73,10 @@ test("agent attribution survives MCP calls and summary debounce/retry", () => {
 
 test("usage reporting exposes ticket and agent breakdowns", () => {
   const settingsRoute = read("src/app/api/settings/ai-usage/route.ts");
-  const settingsUi = read("src/components/Modals/Settings/AiUsageSection.tsx");
   const mcpRoute = read("src/app/api/mcp/ai/usage/route.ts");
 
   assert.match(settingsRoute, /by: \["taskId"\]/);
   assert.match(settingsRoute, /by: \["agentId"\]/);
-  assert.match(settingsUi, /Most active tickets/);
-  assert.match(settingsUi, /Most active agents/);
   assert.match(mcpRoute, /'task', 'agent'/);
   assert.match(mcpRoute, /task: 'taskId'/);
   assert.match(mcpRoute, /agent: 'agentId'/);

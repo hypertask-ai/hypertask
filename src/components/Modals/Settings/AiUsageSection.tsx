@@ -1,12 +1,9 @@
 "use client";
 
 import axios from "axios";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7788_TEAM_AI_BREAKDOWN_FLAG } from "@/lib/flags/definitions/htpr-7788-team-ai-breakdown";
 import { useEffect, useState } from "react";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
-import { useSettingsNavigation } from "./settingsNavigation";
 import { useSettingsTeam } from "./useSettingsTeam";
 
 type PercentageRow = {
@@ -43,248 +40,6 @@ type AiUsageData = {
   usageMessage: string | null;
 };
 
-const AiUsageSection = () => {
-  const teamBreakdown = useFlag(HTPR_7788_TEAM_AI_BREAKDOWN_FLAG);
-  const { teamId, project } = useSettingsTeam();
-  const { setSettingsSection } = useSettingsNavigation();
-  const [data, setData] = useState<AiUsageData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    if (teamBreakdown) return;
-    if (!teamId) {
-      setData(null);
-      setError(null);
-      setLoading(false);
-      return;
-    }
-
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await axios.get<AiUsageData>(
-          "/api/settings/ai-usage",
-          { params: { teamId, projectId: project?.id } },
-        );
-        if (!cancelled) {
-          setData(response.data);
-        }
-      } catch (requestError) {
-        console.error(requestError);
-        if (!cancelled) {
-          setData(null);
-          const usageMessage = axios.isAxiosError<{ usageMessage?: unknown }>(requestError)
-            ? requestError.response?.data?.usageMessage
-            : undefined;
-          if (typeof usageMessage === "string") {
-            setError(usageMessage);
-          } else {
-            setError(
-              axios.isAxiosError(requestError) &&
-                requestError.response?.status === 403
-                ? "Only the team owner or a board admin can view AI usage."
-                : "AI usage is currently unavailable.",
-            );
-          }
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [teamBreakdown, teamId, project?.id]);
-
-  if (teamBreakdown) return <AllTeamsAiUsage />;
-
-  if (!teamId) {
-    return (
-      <SettingsSectionShell title="AI Usage">
-        <SettingsCard title="Team">
-          <EmptyState>Open a team board before viewing AI usage.</EmptyState>
-        </SettingsCard>
-      </SettingsSectionShell>
-    );
-  }
-
-  if (loading) {
-    return (
-      <SettingsSectionShell title="AI Usage">
-        <SettingsCard title="Gateway">
-          <EmptyState>Loading AI Gateway usage</EmptyState>
-        </SettingsCard>
-      </SettingsSectionShell>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <SettingsSectionShell title="AI Usage">
-        <SettingsCard title="Gateway">
-          <EmptyState>
-            {error ?? "AI usage is currently unavailable."}
-          </EmptyState>
-        </SettingsCard>
-      </SettingsSectionShell>
-    );
-  }
-
-  if (!data.configured) {
-    return (
-      <SettingsSectionShell title="AI Usage">
-        <SettingsCard title="Gateway">
-          <EmptyState>
-            {data.usageMessage ??
-              "No AI Gateway key is configured for this team."}
-          </EmptyState>
-        </SettingsCard>
-      </SettingsSectionShell>
-    );
-  }
-
-  return (
-    <SettingsSectionShell title="AI Usage">
-      <SettingsCard
-        title={
-          data.fundingSource === "customer"
-            ? "Customer AI key"
-            : "Monthly AI allowance"
-        }
-      >
-        {data.allowance ? (
-          <div className="flex flex-col gap-4">
-            <div>
-              <div className="flex items-end gap-2">
-                <span className="text-[32px] font-semibold leading-none text-white-black">
-                  {data.allowance.pct}%
-                </span>
-                <span className="pb-0.5 text-dense font-medium text-text-light-gray">
-                  used this month
-                </span>
-              </div>
-
-              <div
-                aria-label={`${data.allowance.pct}% of monthly AI allowance used`}
-                aria-valuemax={100}
-                aria-valuemin={0}
-                aria-valuenow={Math.min(data.allowance.pct, 100)}
-                className="mt-4 h-2 w-full overflow-hidden rounded-full bg-hover-active"
-                role="progressbar"
-              >
-                <div
-                  className={`h-full rounded-full transition-[width] ${allowanceBarColor(
-                    data.allowance.pct,
-                    data.allowance.capped,
-                  )}`}
-                  style={{ width: `${Math.min(data.allowance.pct, 100)}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <p className="text-dense font-medium text-text-light-gray">
-                Resets on {formatResetDate(data.allowance.resetsOn)}
-                {data.allowance.projectedPct !== null
-                  ? ` · on track to use ~${data.allowance.projectedPct}% this month`
-                  : ""}
-              </p>
-              {data.includedWithHypertask ? (
-                <p className="text-dense font-medium text-text-light-gray">
-                  Included with Hypertask · automatic features do not reduce your allowance
-                </p>
-              ) : null}
-            </div>
-
-            {data.allowance.capped ? (
-              <div className="flex flex-col gap-2 rounded-[5px] bg-amber-500/10 px-3 py-3">
-                <p className="text-dense font-semibold text-amber-200">
-                  You’ve used this month’s included AI pool
-                </p>
-                <p className="text-dense font-medium leading-relaxed text-text-light-gray">
-                  AI on Hypertask&apos;s key pauses until the monthly reset.
-                  Upgrade or add your own AI key to continue now; usage on your
-                  key is billed to you and is not counted here.
-                </p>
-                <button
-                  className="w-fit rounded-[5px] px-2 py-1 text-dense font-semibold text-amber-200 transition hover:bg-hover-active focus-visible:bg-hover-active focus-visible:outline-none"
-                  onClick={() => setSettingsSection("apiKeys")}
-                  type="button"
-                >
-                  Review AI options →
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <EmptyState>
-            {data.usageMessage ??
-              "Monthly AI allowance is currently unavailable."}
-          </EmptyState>
-        )}
-      </SettingsCard>
-
-      {data.models.length > 0 ? (
-        <SettingsCard title="By model">
-          <div className="flex flex-col gap-1">
-            {data.models.map((row, index) => (
-              <ModelRow key={`${row.label}-${index}`} row={row} />
-            ))}
-          </div>
-        </SettingsCard>
-      ) : null}
-
-      {data.features.length > 0 ? (
-        <SettingsCard title="By feature">
-          <div className="flex flex-col gap-1">
-            {data.features.map((row, index) => (
-              <PercentageUsageRow
-                key={`${row.label}-${index}`}
-                row={{ ...row, label: featureLabel(row.label) }}
-              />
-            ))}
-          </div>
-        </SettingsCard>
-      ) : null}
-
-      {data.boards.length > 0 ? (
-        <SettingsCard title="Most active boards">
-          <div className="flex flex-col gap-1">
-            {data.boards.map((row, index) => (
-              <PercentageUsageRow key={`${row.label}-${index}`} row={row} />
-            ))}
-          </div>
-        </SettingsCard>
-      ) : null}
-
-      {data.tasks.length > 0 ? (
-        <SettingsCard title="Most active tickets">
-          <div className="flex flex-col gap-1">
-            {data.tasks.map((row, index) => (
-              <PercentageUsageRow key={`${row.label}-${index}`} row={row} />
-            ))}
-          </div>
-        </SettingsCard>
-      ) : null}
-
-      {data.agents.length > 0 ? (
-        <SettingsCard title="Most active agents">
-          <div className="flex flex-col gap-1">
-            {data.agents.map((row, index) => (
-              <PercentageUsageRow key={`${row.label}-${index}`} row={row} />
-            ))}
-          </div>
-        </SettingsCard>
-      ) : null}
-    </SettingsSectionShell>
-  );
-};
-
 const FEATURE_LABELS: Record<string, string> = {
   chat: "AI chat",
   summary: "Summaries",
@@ -306,12 +61,6 @@ const formatResetDate = (iso: string) => {
         month: "short",
         timeZone: "UTC",
       });
-};
-
-const allowanceBarColor = (pct: number, capped: boolean) => {
-  if (capped) return "bg-red-500";
-  if (pct >= 80) return "bg-amber-500";
-  return "bg-hypertasks-header-blue";
 };
 
 const ModelRow = ({ row }: { row: ModelUsageRow }) => (
@@ -352,7 +101,7 @@ const EmptyState = ({ children }: { children: React.ReactNode }) => (
 
 type TeamTarget = { projectId?: number; teamId: string; teamName: string };
 
-const AllTeamsAiUsage = () => {
+const AiUsageSection = () => {
   const { teamId, project, team } = useSettingsTeam();
   const [teams, setTeams] = useState<TeamTarget[] | null>(null);
   const [error, setError] = useState<string | null>(null);

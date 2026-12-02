@@ -9,47 +9,6 @@ const plans = load("src/lib/subscriptionPlans.ts", {
 });
 const limits = { planLimits: false, unlimitedTickets: false };
 
-function renderUsage(pct = 70, capped = false) {
-  const data = {
-    configured: true,
-    fundingSource: "shared",
-    allowance: {
-      pct, capped, usedUsd: 3.5, remainingUsd: 1.5, budgetUsd: 5,
-      resetsOn: "2026-11-01", projectedPct: 90,
-    },
-    includedWithHypertask: { usedUsd: 2.25 },
-    models: [], features: [], boards: [], tasks: [], agents: [],
-  };
-  let index = 0;
-  const values = [data, null, false];
-  const container = ({ children, title }) => React.createElement("section", null,
-    React.createElement("h2", null, title), children);
-  const Screen = load("src/components/Modals/Settings/AiUsageSection.tsx", {
-    react: { useState: () => [values[index++], () => {}], useEffect: () => {} },
-    axios: {},
-    "@/hooks/useFlag": { useFlag: () => false },
-    "./SettingsCard": { __esModule: true, default: container },
-    "./SettingsSectionShell": { __esModule: true, default: container },
-    "./settingsNavigation": { useSettingsNavigation: () => ({ setSettingsSection() {} }) },
-    "./useSettingsTeam": { useSettingsTeam: () => ({ teamId: "team", project: null }) },
-  }).default;
-  return renderToStaticMarkup(Screen());
-}
-
-for (const pct of [0, 70, 95, 130]) {
-  test(`usage screen shows ${pct}% without dollars, retaining reset and recovery`, () => {
-    const html = renderUsage(pct, pct >= 100);
-    assert.doesNotMatch(html, /\$/);
-    assert.match(html, new RegExp(`${pct}%`));
-    assert.match(html, new RegExp(`aria-valuenow="${Math.min(pct, 100)}"`));
-    assert.match(html, /Resets on Nov 1/);
-    assert.match(html, /on track to use ~90% this month/);
-    assert.match(html, /Included with Hypertask · automatic features do not reduce your allowance/);
-    assert.equal(html.includes("Review AI options"), pct >= 100);
-    if (pct >= 100) assert.match(html, /Upgrade or add your own AI key to continue now/);
-  });
-}
-
 test("plan copy changes only the Pro allowance perk, never prices or limits", () => {
   const before = plans.subscriptionPlansFor(limits);
   const after = plans.subscriptionPlansFor(limits, true);
