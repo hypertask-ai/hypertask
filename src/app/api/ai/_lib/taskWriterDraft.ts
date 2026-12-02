@@ -6,6 +6,7 @@ import { filterOneImagePass } from "./editorAi";
 import { prepareTaskWriterRun, type TaskWriterRequest } from "./taskWriterRun";
 import { extractTaskWriterProperties, hasUsableTaskWriterDraft, TASK_WRITER_EMPTY_DRAFT_MESSAGE } from "./taskWriterProperties";
 import { taskTitleFromBrief } from "@/lib/ai/taskWriterDuplicateGuard";
+import { ownKeyNoCreditRefusal } from "@/lib/ai/ownKeyNoCredit";
 
 export async function generateTaskWriterDraft(
   body: TaskWriterRequest,
@@ -55,6 +56,8 @@ export async function generateTaskWriterDraft(
     providerOptions: selected.providerOptions,
     ...selected.settings,
     ...(abortSignal ? { abortSignal } : {}),
+  }).catch(async (error: unknown) => {
+    throw (await ownKeyNoCreditRefusal(selected.usageProvider, error, userId)) ?? error;
   });
 
   const generatedAt = Date.now();

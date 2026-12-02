@@ -980,6 +980,9 @@ export function createUsageTracingMiddleware(
         const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number"
           ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch(() => error)
           : error;
+        const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number"
+          ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch(() => null)
+          : null;
         await Promise.allSettled([
           logAiUsage(row),
           ...(row.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER
@@ -992,7 +995,7 @@ export function createUsageTracingMiddleware(
             teamAllowanceUsedUsd: allowanceSnapshot?.usedUsd ?? null,
             error: outcome === "failed" ? "AI model generation failed" : undefined,
           }),
-          ...(outcome === "failed" && !sharedAiAllowanceErrorMessage(error) && !(authError instanceof Error && authError.name === "AiProviderAuthenticationError") ? [reportError({
+          ...(outcome === "failed" && !sharedAiAllowanceErrorMessage(error) && !(authError instanceof Error && authError.name === "AiProviderAuthenticationError") && !ownKeyNoCredit ? [reportError({
             message: "AI model generation failed",
             source: "server",
             fingerprintKey: `ai-generation:${errorClass}`,
