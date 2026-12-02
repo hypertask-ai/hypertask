@@ -10,7 +10,6 @@ import { AI_Tiptap_Container } from "./AI_Tiptap_Container";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { Loader2, X } from "lucide-react";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8055_FLOATING_ELEVATION_FLAG } from "@/lib/flags/definitions/htpr-8055-floating-elevation";
 import { HTPR_8988_CHAT_WINDOW_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8988-chat-window-layout";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 
@@ -24,7 +23,6 @@ export const ChatWindow = ({ framed = false, primary = false }: { framed?: boole
     enabled: sharedShortcutsEnabled,
     ...(chatWindows?.enabled && !isMbl ? { onNewChat: chatWindows.openNewChatWindow } : {}),
   });
-  const floatingElevation = useFlag(HTPR_8055_FLOATING_ELEVATION_FLAG);
   const multiChatWindowsEnabled = useFlag(HTPR_8334_MULTI_CHAT_WINDOWS_FLAG);
   const windowFramed = framed && multiChatWindowsEnabled;
 
@@ -73,14 +71,8 @@ export const ChatWindow = ({ framed = false, primary = false }: { framed?: boole
         isMbl || windowFramed
           ? "h-full min-h-0 w-full flex-1 rounded-none"
           : cn("h-[70svh] max-h-[calc(100svh-1rem)] w-[30vw] min-w-[360px] max-w-[calc(100vw-1rem)]", "rounded-[4px]"),
-        !isMbl && !windowFramed && floatingElevation && "shadow-floating"
+        !isMbl && !windowFramed && "shadow-floating"
       )}
-      style={{
-        boxShadow:
-          isMbl || windowFramed || floatingElevation
-            ? undefined
-            : "var(--shadow-floating-previous)",
-      }}
     >
       {shortcuts.modal}
       <ChatHeader windowDrag={windowFramed} allowDocking={(sideBySide && primary) || !windowFramed} />
