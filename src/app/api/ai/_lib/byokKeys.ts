@@ -645,7 +645,7 @@ export async function resolveAutoFundingContext(
   plan: AiDefaultModelContext["plan"],
   flags?: ByokProviderFlag[] | null,
 ): Promise<{ payer: "customer" | "hypertask"; byokProviderFlags: ByokProviderFlag[] }> {
-  if (plan === "Free" || await internalCompAnthropicFirstEnabled(lookup)) return { payer: "hypertask", byokProviderFlags: [] };
+  if (plan === "Free" || await internalCompAnthropicCredit(lookup)) return { payer: "hypertask", byokProviderFlags: [] };
   const resolvedFlags = await Promise.all(BYOK_PROVIDER_KEYS.filter((provider) => provider !== "custom").map(async (provider) => {
     const credential = await getByokApiKeyForProvider(provider, flags, lookup, { resolveWithoutFlag: true });
     return { provider, enabled: isCustomerPaidCredential(credential, process.env.AI_GATEWAY_API_KEY?.trim(), isOurGatewayKey) };
@@ -989,7 +989,7 @@ export async function getAiDefaultModelContext(lookup: ByokLookupContext, haiku5
   const enabled = haikuDefaultEnabled || (haiku55Enabled ?? (await haiku55ModelEnabled?.(lookup.userId) ?? false));
   const storePlanId = plan ?? (enabled ? await storePlanIdForProject(lookup.projectId, normalizeTeamId(lookup.trustedTeamId ?? lookup.teamId)) : "Free");
   let byok: { provider: "claude" | "gateway" | "openrouter"; credential: string } | undefined;
-  if (enabled && storePlanId && storePlanId !== "Free") {
+  if (enabled && storePlanId && storePlanId !== "Free" && !(await internalCompAnthropicCredit(lookup))) {
     for (const provider of ["claude", "gateway", "openrouter"] as const) {
       const credential = await getByokApiKeyForProvider(provider, undefined, lookup, { resolveWithoutFlag: true });
       if (credential) {

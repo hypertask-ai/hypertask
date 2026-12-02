@@ -15,7 +15,7 @@ const providers = loadModule("src/lib/aiProviders.ts");
 
 const ENV_KEYS = ["ANTHROPIC_API_KEY", "ANTHROPIC_MONTHLY_CREDIT_USD", "AI_GATEWAY_API_KEY"];
 
-function harness(t, { teamId, flagOn, byokRows, forcedProvider = null }) {
+function harness(t, { teamId, flagOn, byokRows, forcedProvider = null, anthropicKey = PLATFORM_ANTHROPIC_KEY, credit = "200" }) {
   const saved = ENV_KEYS.map((key) => [key, process.env[key]]);
   t.after(() => {
     for (const [key, value] of saved) {
@@ -23,8 +23,9 @@ function harness(t, { teamId, flagOn, byokRows, forcedProvider = null }) {
       else process.env[key] = value;
     }
   });
-  process.env.ANTHROPIC_API_KEY = PLATFORM_ANTHROPIC_KEY;
-  process.env.ANTHROPIC_MONTHLY_CREDIT_USD = "200";
+  if (anthropicKey) process.env.ANTHROPIC_API_KEY = anthropicKey;
+  else delete process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_MONTHLY_CREDIT_USD = credit;
   process.env.AI_GATEWAY_API_KEY = "vck_shared_fixture";
   const flags = {
     isFeatureEnabled: async (key) => ({
@@ -72,6 +73,7 @@ function harness(t, { teamId, flagOn, byokRows, forcedProvider = null }) {
   const haiku = catalog.getAiModelOptionById("claude-haiku-5-5", true);
   return {
     aiFunding,
+    defaultByok: async () => (await byokKeys.getAiDefaultModelContext(lookup, true, "Pro")).byok,
     autoFunding: () => byokKeys.resolveAutoFundingContext(lookup, "Pro", []),
     pick: (funding) => auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro", ...funding }),
     claudeKey: () => byokKeys.getByokOrTeamGatewayApiKey("claude", [], lookup),
@@ -94,6 +96,25 @@ test("internal comped team with the flag on burns the gifted Anthropic credit be
   assert.equal(decision.payer, "hypertask");
   assert.equal(decision.credential.apiKey, PLATFORM_ANTHROPIC_KEY);
 });
+
+test("internal comped team Haiku shortcut in Task Writer and Chat skips leftover Claude and gateway keys", async (t) => {
+  const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { claude: CLAUDE_KEY, gateway: CUSTOMER_GATEWAY_KEY } });
+  assert.equal(await h.defaultByok(), undefined);
+  assert.equal((await h.haikuKey()).apiKey, PLATFORM_ANTHROPIC_KEY);
+  const off = harness(t, { teamId: INTERNAL_TEAM, flagOn: false, byokRows: { claude: CLAUDE_KEY } });
+  assert.deepEqual(await off.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+});
+
+for (const [name, setup] of [["no platform Anthropic key", { anthropicKey: null }], ["the monthly credit used up", { credit: "0" }]]) {
+  test(`internal comped team with ${name} keeps paying with its saved keys`, async (t) => {
+    const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: true, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY }, ...setup });
+    const funding = await h.autoFunding();
+    assert.equal(funding.payer, "customer");
+    assert.ok(funding.byokProviderFlags.some((flag) => flag.provider === "deepseek" && flag.enabled));
+    assert.deepEqual(await h.defaultByok(), { provider: "claude", credential: CLAUDE_KEY });
+    assert.equal(await h.claudeKey(), CLAUDE_KEY);
+  });
+}
 
 test("internal comped team with the flag off keeps leftover keys first", async (t) => {
   const h = harness(t, { teamId: INTERNAL_TEAM, flagOn: false, byokRows: { deepseek: DEEPSEEK_KEY, claude: CLAUDE_KEY } });
