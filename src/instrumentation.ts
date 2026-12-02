@@ -15,8 +15,8 @@ export async function register() {
   if (!shouldAutoEnsureSweepSchedule()) return;
 
   try {
-    const { ensureSweepSchedule } = await import("./lib/qstashSweepSchedule");
-    await ensureSweepSchedule();
+    const { ensureSweepScheduleOnStartup } = await import("./lib/qstashSweepSchedule");
+    await ensureSweepScheduleOnStartup();
   } catch (error) {
     console.error("[instrumentation] sweep schedule registration failed", error);
   }
