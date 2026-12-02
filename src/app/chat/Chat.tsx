@@ -44,7 +44,6 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
-import { HTPR_8963_SIDEBAR_SECTIONS_FLAG } from "@/lib/flags/definitions/htpr-8963-sidebar-sections";
 import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -423,9 +422,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const newSessionFocusEnabled = useFlag(HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
-  const sectionsEnabled = useFlag(HTPR_8963_SIDEBAR_SECTIONS_FLAG);
   const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
-  const railSectionsEnabled = sectionsEnabled || olderStartsShut;
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -567,8 +564,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   ], [pinnedSessions, sessionGroups]);
 
   const displayedSessions = displayedSessionGroups.flatMap((group) => group.sessions);
-  const holdRailPaging = railSectionsEnabled
-    && searchQuery.trim().length === 0
+  const holdRailPaging = searchQuery.trim().length === 0
     && displayedSessionGroups.some((group) => collapsedRailSections.includes(group.title));
 
   useEffect(() => {
@@ -636,7 +632,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const sectionLabelClass = `flex w-full items-center gap-1 rounded-[4px] pb-1 pt-2 text-left text-micro font-medium text-icon-dark-gray px-1`;
   const sessionSections: React.ReactElement[] = [];
   for (const group of displayedSessionGroups) {
-    const shut = railSectionsEnabled && searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
+    const shut = searchQuery.trim().length === 0 && collapsedRailSections.includes(group.title);
     const rows: React.ReactElement[] = [];
     for (const session of group.sessions) {
       const isActive = session.id === currentSession?.id;
@@ -658,7 +654,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
               className={`flex min-w-0 flex-1 items-center gap-3 text-left text-content h-[29px] px-1`}
             >
               <span className="min-w-0 flex-1 truncate">{session.title}</span>
-              {sectionsEnabled && isPinned && (
+              {isPinned && (
                 <Pin
                   size={14}
                   aria-hidden
@@ -700,30 +696,24 @@ export default function Chat({ initialSessionId }: ChatProps) {
     }
     sessionSections.push(
       <section key={group.title} className="mb-[16px]">
-        {railSectionsEnabled ? (
-          <button
-            type="button"
-            data-chat-rail-section=""
-            aria-expanded={!shut}
-            onClick={() => {
-              if (searchQuery.trim().length > 0) return;
-              setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
-            }}
-            className={sectionLabelClass}
-          >
-            <ChevronDown
-              size={14}
-              strokeWidth={1.75}
-              aria-hidden
-              className={cn("shrink-0 transition-transform", shut && "-rotate-90")}
-            />
-            {group.title}
-          </button>
-        ) : (
-          <h2 className={`pb-1 pt-2 text-micro font-medium text-icon-dark-gray px-1`}>
-            {group.title}
-          </h2>
-        )}
+        <button
+          type="button"
+          data-chat-rail-section=""
+          aria-expanded={!shut}
+          onClick={() => {
+            if (searchQuery.trim().length > 0) return;
+            setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
+          }}
+          className={sectionLabelClass}
+        >
+          <ChevronDown
+            size={14}
+            strokeWidth={1.75}
+            aria-hidden
+            className={cn("shrink-0 transition-transform", shut && "-rotate-90")}
+          />
+          {group.title}
+        </button>
         {!shut && (
           <ul className="space-y-2">{rows}</ul>
         )}
