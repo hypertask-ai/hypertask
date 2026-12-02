@@ -257,7 +257,6 @@
     "htpr-7843-sections-role": "EVERYONE",
     "htpr-7848-summary-on-view": "OWNER_AND_QA",
     "htpr-7850-label-backfill-skip-unchanged": "EVERYONE",
-    "htpr-7855-direct-prompt-cache": "EVERYONE",
     "htpr-7856-summary-context": "EVERYONE",
     "htpr-7857-heartbeat-step-cap": "EVERYONE",
     "htpr-7858-comment-summary-reuse": "EVERYONE",
