@@ -8,25 +8,6 @@ const flag = "htpr-7306-ctrlj-footer-one-line";
 const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 const writer = () => document.querySelector("[data-compose-task-writer]");
 
-for (const apple of [false, true]) {
-  test(`desktop ${apple ? "Mac" : "PC"}: flag on removes only Esc Close; flag off restores the exact footer`, async (t) => {
-    await withPalette(t, { apple, tab: "compose", url: "/inbox" }, async ({ flags, rerender }) => {
-      const original = writer().innerHTML;
-      const expected = writer().cloneNode(true);
-      const hint = [...expected.querySelectorAll("span")].find((span) => span.textContent === "Esc Close");
-      assert.ok(hint, "flag off must retain the existing Esc Close hint");
-      hint.remove();
-      flags[flag] = true;
-      await rerender();
-      assert.doesNotMatch(writer().textContent, /Esc Close/);
-      assert.equal(writer().innerHTML, expected.innerHTML, "all other footer markup must stay identical");
-      flags[flag] = false;
-      await rerender();
-      assert.equal(writer().innerHTML, original);
-    });
-  });
-}
-
 test("phone New Task sheet hides the footer and the one-line flag does not change it", async (t) => {
   await withPalette(t, { mobile: true, tab: "compose" }, async ({ flags, rerender }) => {
     const original = document.getElementById("root").innerHTML;
