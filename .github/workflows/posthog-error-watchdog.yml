@@ -7,7 +7,7 @@ on:
     branches: [production]
 
 concurrency:
-  group: posthog-pipeline-failure-ticket
+  group: ${{ github.event.workflow_run.name == 'Vercel error feed' && 'vercel-error-feed-failure-ticket' || 'posthog-pipeline-failure-ticket' }}
   cancel-in-progress: false
 
 permissions:

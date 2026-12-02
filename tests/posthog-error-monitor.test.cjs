@@ -196,6 +196,7 @@ test("nightly and independent workflow_run watchdog use trusted production code 
   assert.ok(String(watcher.jobs.report.if).includes("failure"));
   assert.ok(String(watcher.jobs.report.if).includes("timed_out"));
   assert.equal(watcher.concurrency["cancel-in-progress"], false);
+  assert.equal(watcher.concurrency.group, "${{ github.event.workflow_run.name == 'Vercel error feed' && 'vercel-error-feed-failure-ticket' || 'posthog-pipeline-failure-ticket' }}");
   for (const job of [nightly.jobs.canary, watcher.jobs.report]) {
     assert.equal(job["runs-on"], "ubuntu-latest");
     assert.equal(job.steps[0].with.ref, "production");
