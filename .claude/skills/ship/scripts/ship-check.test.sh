@@ -1503,7 +1503,7 @@ MOCK
   O 0 "feature map proof still passes" '' "$feature" "$doctor" "$runline" "$left" "$cases"
   O 0 "feature map proof keeps trailing notes" '' "$feature (unread list)" "$doctor" "$runline" "$left" "$cases"
   O 1 "ops map naming a missing recipe fails" "Ops map:" \
-    'Ops map: .claude/skills/verify-qa/reference/ops-map/made-up.md' "$doctor" "$runline" "$left" "$cases"
+    "${ops%runner-dispatch.md}made-up.md" "$doctor" "$runline" "$left" "$cases"
   O 1 "ops map naming the index fails" "Ops map:" \
     'Ops map: .claude/skills/verify-qa/reference/ops-map/INDEX.md' "$doctor" "$runline" "$left" "$cases"
   O 1 "ops map climbing out of the ops map fails" "Ops map:" \
