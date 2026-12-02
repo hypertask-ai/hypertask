@@ -14,7 +14,7 @@
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
 - `comment-mic-pattern` With `htpr-8926-comment-mic-pattern` on, the desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time. Off restores the previous microphone, Send row, and recording controls.
 - `one-send-inbox` With `htpr-8962-one-send-clears-inbox` on, the desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left. Off restores the extra Send actions, including Ctrl+Shift+Enter for an inbox task.
-- `person-hover-card` With `htpr-8964-remove-person-hover` on, hovering a comment author, a description author, or a person or agent mention does not open the person card. Keyboard focus, and a tap that is not a mouse hover, can still open it. Escape still closes it. Off opens the card on mouse hover again.
+- `person-hover-card` Hovering a comment author, a description author, or a person or agent mention does not open the person card. Keyboard focus, and a tap that is not a mouse hover, can still open it. Escape still closes it.
 
 ## How to get to it (user POV)
 
@@ -98,7 +98,7 @@ description. Start dictation and confirm the compact pill. With
 Send archives that inbox entry and leaves the task on the board. A blank
 comment is refused.
 
-With `htpr-8964-remove-person-hover` on, hover a comment author and a
+Hover a comment author and a
 mention. The person card stays closed. Focus the name, or tap it without a
 mouse hover, and the card can open. Escape closes it.
 
@@ -131,9 +131,7 @@ persisted with the same formatting.
 sandbox task. A comment you posted outside that script still needs deleting
 on the account's own board.
 
-`htpr-8964-remove-person-hover` is on
-for Owner + QA unless the flag record says otherwise. Confirm the account
-before expecting the new behavior. Do not switch a production flag. A
+Do not switch a production flag. A
 learn-tutorial task can keep its inbox row when Send would otherwise archive
 it. Screenshot the idle microphone, the red blocker outline, the white
 microphone, the single Send, and the closed hover card. For the TL;DR and

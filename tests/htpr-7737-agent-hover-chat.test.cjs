@@ -18,7 +18,7 @@ test("hover chat is reversible and preserves profile links, human contacts and l
     useInteractions: () => ({ getFloatingProps: value => value }),
     FloatingFocusManager: pass, FloatingPortal: pass,
   };
-  for (const key of ["autoUpdate", "flip", "offset", "safePolygon", "shift", "useDismiss", "useFocus", "useHover", "useRole"]) floating[key] = noop;
+  for (const key of ["autoUpdate", "flip", "offset", "shift", "useDismiss", "useFocus", "useRole"]) floating[key] = noop;
   const source = loader({
     "@/components/Common/UserAvatar": { default: () => null },
     "./TooltipPortal": { default: pass },
@@ -121,7 +121,7 @@ for (const deepLink of [null, "agent-other"]) test(`existing sidebar dispatch se
   } finally { view.close(); global.fetch = originalFetch; }
 });
 
-test("a tap keeps the person card open; a mouse hover still closes on leave", async () => {
+test("a tap keeps the person card open; a mouse hover never opens it", async () => {
   const view = mount();
   const pass = ({ children }) => children;
   const floating = {
@@ -129,9 +129,7 @@ test("a tap keeps the person card open; a mouse hover still closes on leave", as
     useInteractions: () => ({ getReferenceProps: value => value, getFloatingProps: value => value }),
     FloatingFocusManager: pass, FloatingPortal: pass,
   };
-  const hoverOptions = [];
-  floating.useHover = (_context, options) => { hoverOptions.push(options); return {}; };
-  for (const key of ["autoUpdate", "flip", "offset", "safePolygon", "shift", "useDismiss", "useFocus", "useRole"]) floating[key] = noop;
+  for (const key of ["autoUpdate", "flip", "offset", "shift", "useDismiss", "useFocus", "useRole"]) floating[key] = noop;
   const source = loader({
     "@/components/Common/UserAvatar": { default: () => null },
     "./TooltipPortal": { default: pass },
@@ -157,27 +155,26 @@ test("a tap keeps the person card open; a mouse hover still closes on leave", as
     row().dispatchEvent(pointer(type, pointerType));
     if (wait) await new Promise(resolve => setTimeout(resolve, wait));
   });
+  const escape = async () => React.act(async () => {
+    row().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
   try {
     await view.render(React.createElement(Harness));
     assert.equal(expanded(), "false");
-    await fire("pointerenter", "mouse");
-    assert.equal(expanded(), "true");
-    await fire("pointerleave", "mouse", 150);
-    assert.equal(expanded(), "false", "a mouse hover still closes on leave");
+    await fire("pointerenter", "mouse", 150);
+    assert.equal(expanded(), "false", "a mouse hover never opens the card");
     await fire("click", "touch");
     assert.equal(expanded(), "true");
     await fire("pointerleave", "touch", 200);
     assert.equal(expanded(), "true", "the pointerleave after a tap must not close the card");
     await fire("pointerleave", "mouse", 150);
-    assert.equal(expanded(), "false", "a mouse leave closes the card");
+    assert.equal(expanded(), "true", "a mouse leave does not close a tapped card");
+    await escape();
+    assert.equal(expanded(), "false", "Escape closes the card");
     await fire("focusin", "touch");
     assert.equal(expanded(), "false", "focus handed back after a pointer close must not reopen the card");
     Object.defineProperty(row(), "matches", { configurable: true, value: (selector) => selector === ":focus-visible" });
     await fire("focusin", "touch");
     assert.equal(expanded(), "true", "keyboard focus still opens the card");
-    assert.equal(hoverOptions.at(-1).enabled, false, "a card opened from outside must not add the library mouseleave close");
-    const { PersonHovercardSurface } = source("src/components/Common/PersonHovercard.tsx");
-    await React.act(async () => view.render(React.createElement(PersonHovercardSurface, { projectId: 7049, subject: { kind: "agent", id: "agent-one" } })));
-    assert.equal(hoverOptions.at(-1).enabled, true, "a card that owns its own open state keeps hover");
   } finally { view.close(); }
 });
