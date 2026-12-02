@@ -618,10 +618,10 @@ export async function updateTaskSingle(
         let updatedTask = await tx.task.update({
           where: {
             id: newTask.id,
+            ...(options.expectedStatus !== undefined ? { status: options.expectedStatus } : {}),
             ...(options.expectedSectionId !== undefined ? {
               projectId: options.expectedProjectId,
               sectionId: options.expectedSectionId,
-              status: options.expectedStatus,
               ...(options.expectedUpdatedAt !== undefined ? { updatedAt: options.expectedUpdatedAt } : {}),
               ...(options.expectedAssigneeAgentId !== undefined ? { assignees: { some: { agentId: options.expectedAssigneeAgentId } } } : {}),
             } : {}),
@@ -965,7 +965,7 @@ export async function updateTaskSingle(
       };
     }
     if (error instanceof TaskTargetChangedError || (
-      options.expectedSectionId !== undefined && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
+      (options.expectedSectionId !== undefined || options.expectedStatus !== undefined) && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025"
     )) {
       return {
         status: 409,
