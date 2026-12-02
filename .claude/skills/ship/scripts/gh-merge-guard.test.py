@@ -371,7 +371,12 @@ else:
                      ('api', 'graphql', '-Fquery=@mutation.graphql'),
                      ('api', 'graphql', '--field', 'query=@mutation.graphql'),
                      ('api', 'graphql', '--field=query=@mutation.graphql'),
-                     ('api', 'graphql', '-F', 'query=@auto.graphql')):
+                     ('api', 'graphql', '-F', 'query=@auto.graphql'),
+                     ('api', 'graphql', '-iF', 'query=@mutation.graphql'),
+                     ('api', 'graphql', '-iFquery=@mutation.graphql'),
+                     ('api', 'graphql', '-F=query=@mutation.graphql'),
+                     ('api', 'graphql', '-iF=query=@mutation.graphql'),
+                     ('api', 'https://api.github.com/graphql', '-F', 'query=@mutation.graphql')):
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0, args)
             self.assertIn('merging through gh api is refused', result.stderr.decode(), args)
@@ -380,7 +385,8 @@ else:
                      ('api', 'graphql', '-F', 'query=@-'),
                      ('api', 'graphql', '-F', 'query=@missing.graphql'),
                      ('api', 'graphql', '--input', 'missing.json'),
-                     ('api', 'graphql', '-F', 'query=@/dev/stdin')):
+                     ('api', 'graphql', '-F', 'query=@/dev/stdin'),
+                     ('api', 'graph%71l', '-iF', 'query=@-')):
             result = self.call(*args)
             self.assertNotEqual(result.returncode, 0, args)
             self.assertIn('cannot inspect', result.stderr.decode(), args)
@@ -389,7 +395,9 @@ else:
         (self.home / 'readonly.json').write_text(json.dumps({'query': 'query { viewer { login } }'}))
         for args in (('api', 'graphql', '-F', 'query=@readonly.graphql'),
                      ('api', 'graphql', '--input', 'readonly.json'),
-                     ('api', 'graphql', '-F', 'owner=hypertask-ai', '-f', 'query=query { viewer { login } }')):
+                     ('api', 'graphql', '-F', 'owner=hypertask-ai', '-f', 'query=query { viewer { login } }'),
+                     ('api', '--method', 'POST', 'repos/hypertask-ai/reviewer/dispatches', '--input', '-'),
+                     ('api', '-X', 'POST', 'repos/hypertask-ai/hypertask/issues/1/comments', '-F', 'body=@-')):
             self.assertEqual(self.call(*args).returncode, 0, args)
 
     def test_concurrent_merges_serialize_on_the_merge_lock(self):
