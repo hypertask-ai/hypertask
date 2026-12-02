@@ -35,7 +35,7 @@
 - `returning-from-settings` Returning from Settings.
 - `chat-session-url` Open `/chat/<sessionId>` for one saved conversation. `src/app/chat/[sessionId]/page.tsx` passes that id into the full-screen chat.
 - `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
-- `chat-names` With `htpr-7052-chat-names` on, a new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
+- `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
 - `chat-scope-ticket` With `htpr-7316-chat-scope-ticket` on, docked chat on an open ticket offers Current ticket and limits context to that title, description and comments.
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
@@ -184,7 +184,7 @@ With `htpr-6971-chat-history-paging` on, open the chat history list on the docke
 
 ### Names for new chats
 
-With `htpr-7052-chat-names` on, start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
+Start a chat on a ticket or a board. The title begins as that ticket title or board name. After the first message, an automatic title, including New AI Chat, becomes a short form of that message, at most fifty characters. A title you renamed by hand stays as you wrote it.
 
 ### Current ticket scope
 
