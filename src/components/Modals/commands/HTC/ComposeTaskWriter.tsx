@@ -47,7 +47,6 @@ import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
-import { HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG } from "@/lib/flags/definitions/htpr-8265-task-shortcuts-writer-model";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
 import type { IProject, ITask } from "@/models/model";
 
@@ -99,7 +98,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
   const dictationDelivered = useRef(false);
-  const writerModelPicker = useFlag(HTPR_8265_TASK_SHORTCUTS_WRITER_MODEL_FLAG);
   const [selectedBoardId, setSelectedBoardId] = useState<number>();
   const [boardPickerOpen, setBoardPickerOpen] = useState(false);
   const boardChip = useRef<HTMLButtonElement>(null);
@@ -392,7 +390,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
         text, files, project, userId: user.id, explainWriterFailure: writerReasonEnabled, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(applyWriterProperties ? { applyWriterProperties } : {}), ...(existingTaskId ? { existingTaskId } : {}),
-        ...(writerModelPicker && writerModel ? { writerModel } : {}),
+        ...(writerModel ? { writerModel } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
         ...(showProgress ? { onProgress: (next: ComposeTaskStage) => { if (mounted.current) setStage(next); } } : {}),
@@ -708,7 +706,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
             <div className={phoneTaskWriterSheet ? "flex w-full shrink-0 items-center justify-between pt-2" : "flex w-full items-center justify-between pt-2"}>
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {composerKeysLayout && boardControl}
-                {writerModelPicker && <TaskWriterModelPicker project={targetBoard} mobile={mobile} className="bottom-[110%] top-auto" />}
+                <TaskWriterModelPicker project={targetBoard} mobile={mobile} className="bottom-[110%] top-auto" />
                 {!recording && <AttachmentButton disabled={addingImages || dictating} mobile={mobile} onClick={handleAttachmentClick} />}
                 {!composerKeysLayout && dictationControl}
                 {!composerKeysLayout && boardControl}
@@ -746,7 +744,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
           {plusLayout && (
             <div data-compose-below-row className="flex w-full items-center justify-between gap-2 pt-2">
               {boardControl || <span />}
-              {writerModelPicker && <TaskWriterModelPicker project={targetBoard} mobile={false} className="bottom-[110%] top-auto right-0 left-auto" />}
+              <TaskWriterModelPicker project={targetBoard} mobile={false} className="bottom-[110%] top-auto right-0 left-auto" />
             </div>
           )}
           <input type="file" accept={newTaskWindow ? undefined : "image/*"} multiple hidden ref={fileInputRef} onChange={(event) => {
