@@ -10,6 +10,7 @@ import {
 import { checkOutcome, createTapParser, loadQuarantine } from "./test-quarantine.mjs";
 import { combineCounters, createExecutionCounter, executionFailure } from "./test-execution-count.mjs";
 import { findPassingTodos, todoRemovalMessages } from "./todo-passing.mjs";
+import { ensureFlagIndex } from "./lib/flag-index.cjs";
 import { LANE_BATCH, batchLaneFiles, chainBatches, chainBudgets, classifySuite, partitionSafeFiles, positiveInt } from "./test-lanes.mjs";
 
 const startedAt = performance.now();
@@ -135,6 +136,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
 }
 
 const requested = process.argv.slice(2);
+ensureFlagIndex(root);
 const { candidates, supported, unsupported } = await discoverTestFiles({
   root,
   testsRoot,
