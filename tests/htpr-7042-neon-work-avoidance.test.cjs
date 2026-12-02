@@ -510,7 +510,7 @@ test("browser smoke rejects nonlocal Redis before any seed or invalidation write
 });
 test("browser smoke reseeding invalidates cached raw modes before publishing all-flags fixtures", async () => {
   const h = flagHarness();
-  const key = "htpr-7037-shared-email-layout";
+  const key = "htpr-6936-ask-ai-fullscreen";
   h.rows.set(key, { key, mode: "OFF" });
   assert.equal((await h.flags.featureFlagsForUser(7))[key], false);
   assert.notEqual(await redis.get("flags:raw-modes:7042"), null);
