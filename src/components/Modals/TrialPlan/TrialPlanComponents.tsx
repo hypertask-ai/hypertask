@@ -1,4 +1,3 @@
-import { HTPR_7919_ALLOWANCE_PERCENT_FLAG } from "@/lib/flags/definitions/htpr-7919-allowance-percent";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
 import { HTPR_7923_UNLIMITED_FREE_TICKETS_FLAG } from "@/lib/flags/definitions/htpr-7923-unlimited-free-tickets";
@@ -50,7 +49,6 @@ export const TrialsButton = ({teamId}:{teamId:string}) => {
 
 export const PlansTable = ()=>{
     const showCorrectedCopy = useFlag(HTPR_7686_FREE_PLAN_COPY_FLAG);
-    const percentageAllowance = useFlag(HTPR_7919_ALLOWANCE_PERCENT_FLAG);
     const planLimits = useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG);
     const unlimitedBoards = useFlag(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG);
     const unlimitedTickets = useFlag(HTPR_7923_UNLIMITED_FREE_TICKETS_FLAG);
@@ -61,9 +59,7 @@ export const PlansTable = ()=>{
         raisedFileLimit,
         unlimitedBoards: unlimitedBoards ? true : undefined,
     };
-    const columns = trialComparisonColumns(showCorrectedCopy, showCorrectedCopy || percentageAllowance
-        ? subscriptionPlansFor(entitlementFlags, percentageAllowance, showCorrectedCopy)
-        : undefined);
+    const columns = trialComparisonColumns(showCorrectedCopy, subscriptionPlansFor(entitlementFlags, true, showCorrectedCopy));
     return(
         <>
         <h2 className="text-4xl text-center sm:text-4xl font-semibold mb-2 sm:mb-0 lg:w-3/5 ">Start a Hypertask plan</h2>

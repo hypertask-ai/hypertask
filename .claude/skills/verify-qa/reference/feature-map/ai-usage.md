@@ -35,9 +35,9 @@ Bring your own key is Settings > Team > AI > Bring your own key. The Baseten row
 
 ### Percentage-only allowance copy
 
-`htpr-7919-allowance-percent` keeps the existing monthly percentage bar, reset date, projection, warning colours and at-limit recovery controls. It removes the allowance dollar line and the dollar prefix from automatic-feature usage. The trial comparison table's Pro allowance perk also stops promising a dollar value or overage price. Subscription prices and enforced allowance caps remain unchanged. The money-classified preview defaults to Owner + QA; never widen it to create a test fixture.
+AI usage shows the monthly percentage bar, reset date, projection, warning colours and at-limit recovery controls, with no allowance dollar line and no dollar prefix on automatic-feature usage. The trial comparison table and Settings, Plans show the Pro allowance perk as "Included AI; add your own key for more", with no dollar value or overage price. Subscription prices and enforced allowance caps are unchanged.
 
-As QA 985, compare `/settings/ai-usage` against its actual successful `/api/settings/ai-usage` response: displayed percentage and reset date must match. Reload and capture desktop and phone in every theme. Check 0%, near-limit and capped fixtures through the component regression suite; never spend a real allowance to manufacture a state. Off retains both dollar lines. The Free account can verify its actual cap but does not see the restricted preview; the comped Pro fixture's missing managed key makes its live success path unavailable until that separate issue is repaired.
+As QA 985, compare `/settings/ai-usage` against its actual successful `/api/settings/ai-usage` response: displayed percentage and reset date must match. Reload and capture desktop and phone in every theme. Check 0%, near-limit and capped fixtures through the component regression suite; never spend a real allowance to manufacture a state. The Free account can verify its actual cap; the comped Pro fixture's missing managed key makes its live success path unavailable until that separate issue is repaired.
 
 ### Hands-free drive on production
 

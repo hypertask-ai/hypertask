@@ -166,7 +166,6 @@ test("the trial table renders each plan's own features only when the copy flag i
     "@/lib/subscriptionPlans": plans,
     "@/lib/flags/definitions/htpr-7686-free-plan-copy": { HTPR_7686_FREE_PLAN_COPY_FLAG: "htpr-7686-free-plan-copy" },
     "@/components/PageComponents/Kanban/HeaderComponents/StartPlanButton": { StartPlanButton: () => null, requestCheckout: async () => "" },
-    "@/lib/flags/definitions/htpr-7919-allowance-percent": { HTPR_7919_ALLOWANCE_PERCENT_FLAG: "htpr-7919-allowance-percent" },
     "@/hooks/useFlag": { useFlag: (name) => name === "htpr-7686-free-plan-copy" && shown.corrected, useFlagReady: () => true },
     "next/navigation": { useRouter: () => ({ push() {} }) },
   }).PlansTable;
@@ -177,7 +176,8 @@ test("the trial table renders each plan's own features only when the copy flag i
   const off = markup(false);
   const on = markup(true);
   assert.equal(off.includes("unlimited AI"), true);
-  assert.equal(off.includes("$15 of tokens"), true);
+  assert.equal(off.includes("$15 of tokens"), false);
+  assert.equal(off.includes("Included AI; add your own key for more"), true);
   assert.equal(on.includes("unlimited AI"), false);
   assert.equal(on.includes("more included AI"), true);
   assert.equal(on.includes("$15 of tokens"), false);

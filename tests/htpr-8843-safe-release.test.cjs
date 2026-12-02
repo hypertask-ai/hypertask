@@ -27,7 +27,6 @@ const HELD = {
   "htpr-7575-phone-chat-delete": "data-deletion",
   "htpr-7686-free-plan-copy": "money",
   "htpr-7854-ai-thinking-opt-in": "money",
-  "htpr-7919-allowance-percent": "money",
   "htpr-7730-deepseek-flash-fast": "money",
   "htpr-7509-agent-role-screen": "access",
   "htpr-7509-write-agents-create-boards": "access",
