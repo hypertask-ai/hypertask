@@ -365,6 +365,36 @@ test("only people mark a board active; agents and CLI tokens never do", async ()
   assert.equal(await boardHasRecentHumanActivity(board), true);
 });
 
+test("a person opening a task detail page directly marks its board active; agents and CLI tokens do not", async () => {
+  currentRedis = fakeRedis();
+  const board = freshBoard();
+  const background = [];
+  const { markTaskRead } = loadModule("src/utils/controllers/tasks/markRead.ts", {
+    ...stubs,
+    "@/lib/prisma": {
+      default: {
+        taskReadState: { upsert: async () => ({ lastReadAt: new Date() }) },
+        task: { findFirst: async ({ select }) => (select.projectId ? { userId: 1, projectId: board } : { userId: 1 }) },
+      },
+    },
+    "@vercel/functions": { waitUntil: (work) => background.push(work) },
+    "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "scheduled" },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+  });
+  const open = async (viewer) => {
+    assert.equal((await markTaskRead(55, 3, viewer)).status, 200);
+    await Promise.all(background.splice(0));
+  };
+
+  await open({ userId: 3, agentId: "agent-1", source: "better-auth" });
+  await open({ userId: 3, source: "cli-bearer" });
+  await open(undefined);
+  assert.equal(await boardHasRecentHumanActivity(board), false);
+
+  await open({ userId: 3, source: "better-auth" });
+  assert.equal(await boardHasRecentHumanActivity(board), true);
+});
+
 test("the flag is read for the team owner and fails closed to Off", async () => {
   const { freeAutomaticAiLimitsEnabled } = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", policyStubs);
   flagOwners = new Set([FLAG_OWNER]);
