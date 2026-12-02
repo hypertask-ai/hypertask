@@ -37,17 +37,3 @@ test("the share tools are registered and the share route serves both doors", () 
   const tool = MCP_TOOLS.find((entry) => entry.name === "hypertask_get_task_share");
   assert.deepEqual(Object.keys(tool.parameters.shape), ["taskId"]);
 });
-
-test("ticket sharing has its own Everyone-default feature flag with a release risk", () => {
-  const { default: definition, HTPR_8216_AGENT_TASK_SHARE_FLAG } = load(
-    "src/lib/flags/definitions/htpr-8216-agent-task-share.ts",
-    {},
-  );
-  assert.equal(HTPR_8216_AGENT_TASK_SHARE_FLAG, "htpr-8216-agent-task-share");
-  assert.equal(definition.key, HTPR_8216_AGENT_TASK_SHARE_FLAG);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "OWNER_AND_QA");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-  assert.equal(definition.releaseRisk.highRisk, "access");
-});

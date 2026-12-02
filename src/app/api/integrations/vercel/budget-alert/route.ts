@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { HTPR_8101_VERCEL_BUDGET_ALERTS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { BudgetAlertPendingError, BudgetAlertRaceError, fileVercelBudgetTicket } from "@/lib/ops/fileVercelBudgetTicket";
 import { parseVercelBudgetAlert, verifyVercelSignature } from "@/lib/ops/vercelBudgetAlert";
 
@@ -8,7 +7,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const MAX_BODY_BYTES = 8 * 1024;
-const RELEASE_OWNER_USER_ID = 6;
 
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") || 0);
@@ -42,10 +40,6 @@ export async function POST(request: Request) {
   const alert = parseVercelBudgetAlert(payload);
   if (!alert) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
-  }
-
-  if (!(await isFeatureEnabled(HTPR_8101_VERCEL_BUDGET_ALERTS_FLAG, RELEASE_OWNER_USER_ID))) {
-    return NextResponse.json({ error: "Webhook is off" }, { status: 503 });
   }
 
   let filed: Awaited<ReturnType<typeof fileVercelBudgetTicket>>;

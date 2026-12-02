@@ -13,7 +13,6 @@ process.env.JWT_ISSUER = "hypertask";
 process.env.JWT_OAUTH_AUDIENCE = "https://mcp.hypertask.ai";
 delete process.env.REDIS_URL;
 
-const FLAG = "htpr-7684-desktop-ai-chat-bearer";
 const owner = { id: 6, email: "owner@example.test", displayName: "Owner" };
 const agentId = "44444444-4444-4444-8444-444444444444";
 
@@ -24,8 +23,6 @@ function stubModule(relativePath, exports) {
 
 const state = {
   cookieUser: null,
-  flagMode: "EVERYONE",
-  flagLookupFails: false,
   users: new Map([[owner.id, { ...owner, mcpTokensRevokedAt: null }]]),
   revokedJtis: new Map(),
   agent: null,
@@ -53,13 +50,7 @@ stubModule("src/lib/prisma.ts", {
           ? state.agent
           : null,
     },
-    featureFlag: {
-      findUnique: async ({ where }) => {
-        if (where.key !== FLAG) return null;
-        if (state.flagLookupFails) throw new Error("flag store unavailable");
-        return { mode: state.flagMode };
-      },
-    },
+    featureFlag: { findUnique: async () => null },
     logs: { create: async () => ({ id: 1 }) },
   },
 });
@@ -93,8 +84,6 @@ test.after(() => { console.info = originalInfo; });
 
 test.beforeEach(() => {
   state.cookieUser = null;
-  state.flagMode = "EVERYONE";
-  state.flagLookupFails = false;
   state.revokedJtis.clear();
   state.agent = null;
   state.users.get(owner.id).mcpTokensRevokedAt = null;
@@ -108,21 +97,6 @@ for (const endpoint of ["chat-stream", "chat-cancel", "all-sessions"]) {
     assert.deepEqual(decisions, [{ endpoint, decision: "allow", reason: "human_cli_token", userId: owner.id }]);
   });
 }
-
-test("flag off refuses the desktop token; flag on still allows it", async () => {
-  const token = desktopToken();
-  state.flagMode = "OFF";
-  assert.equal(await getCliBearerChatUser(requestWith(token), "chat-stream"), null);
-  assert.equal(decisions.at(-1).reason, "flag_off");
-  state.flagMode = "EVERYONE";
-  assert.equal((await getCliBearerChatUser(requestWith(token), "chat-stream"))?.id, owner.id);
-});
-
-test("a failing flag lookup refuses and logs flag_error", async () => {
-  state.flagLookupFails = true;
-  assert.equal(await getCliBearerChatUser(requestWith(desktopToken()), "chat-stream"), null);
-  assert.equal(decisions.at(-1).reason, "flag_error");
-});
 
 test("the sidebar board header is refused for the desktop token; without it the token is allowed", async () => {
   const token = desktopToken();

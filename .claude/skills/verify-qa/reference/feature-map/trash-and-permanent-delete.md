@@ -4,7 +4,7 @@
 
 - `trash-and-permanent-delete` Trash and permanent delete.
 - `archived-list` `/archived` (`src/app/archived/page.tsx`) is the Archive screen. G then E, or **Go to archived tasks**, opens it. The title is Archive. Tabs are Tasks Archive and Inbox Archive. Tab switches them. `/archived?inbox=true` opens Inbox Archive (G then R, or **Go to archived inbox**). Scopes are Active boards, All boards, and Archived boards. The first paint is active boards. Escape goes back.
-- `agent-archive-or-trash` With `htpr-8215-agent-archive-delete` on, an agent token can `POST /api/mcp/tasks/archive` or `POST /api/mcp/tasks/delete` with exactly one of `task_id`, `ticket_number`, or `project_id` plus `unique_index`. Archive sets status Archive. Delete calls the same Trash write as the app (`POST /api/queues/tasks/taskDeleteReminder`) and returns the task with `permanentlyDeleteAt`. Flag off, the route answers 404 `Task archive is not enabled` or `Task delete is not enabled`. This does not permanently delete. Default mode is Everyone.
+- `agent-archive-or-trash` An agent token can `POST /api/mcp/tasks/archive` or `POST /api/mcp/tasks/delete` with exactly one of `task_id`, `ticket_number`, or `project_id` plus `unique_index`. Archive sets status Archive. Delete calls the same Trash write as the app (`POST /api/queues/tasks/taskDeleteReminder`) and returns the task with `permanentlyDeleteAt`. This does not permanently delete.
 - `agent-archive-done` With `htpr-8231-agent-archive-done` on, an agent write that sets a ticket in a Done column to Archive is allowed. Setting that ticket to Deleted still answers 403 `{ "message": "Authenticated agents cannot delete tasks in Done", "code": "agent_done_lifecycle_denied" }`. Flag off, Archive from a Done column is refused with that same 403. Default mode is Owner + QA.
 
 ## How to get to it (user POV)
@@ -54,7 +54,7 @@ same calls the page drives, in this order.
 
 Open `/archived` and confirm Tasks Archive, the active-boards scope, and a count. Press Tab and confirm Inbox Archive. Open `/archived?inbox=true` and confirm Inbox Archive is already selected. Escape returns to the previous screen.
 
-With `htpr-8215-agent-archive-delete` on, `POST /api/mcp/tasks/archive` for a fixture not in a Done column. Expect 200 and status Archive, then see that task on `/archived`. `POST /api/mcp/tasks/delete` for a second fixture not in a Done column. Expect 200 and a `permanentlyDeleteAt` about 30 days out, then see it on `/trash/<boardId>`. Flag off, both routes answer 404. With `htpr-8231-agent-archive-done` off, archive of a fixture in a Done column answers 403 `Authenticated agents cannot delete tasks in Done`. Turn `htpr-8231-agent-archive-done` on and expect that archive to return 200, while delete of a Done-column fixture still answers 403.
+`POST /api/mcp/tasks/archive` for a fixture not in a Done column. Expect 200 and status Archive, then see that task on `/archived`. `POST /api/mcp/tasks/delete` for a second fixture not in a Done column. Expect 200 and a `permanentlyDeleteAt` about 30 days out, then see it on `/trash/<boardId>`. With `htpr-8231-agent-archive-done` off, archive of a fixture in a Done column answers 403 `Authenticated agents cannot delete tasks in Done`. Turn `htpr-8231-agent-archive-done` on and expect that archive to return 200, while delete of a Done-column fixture still answers 403.
 
 Drive the refusals too, with ids you create for it. Permanent delete of a live
 task answers 409 "Task is not in the trash". Permanent delete of a task you
@@ -91,9 +91,19 @@ Agent routes (`/api/mcp/tasks/archive`, `/api/mcp/tasks/delete`) are
 401`. `htpr-8231-agent-archive-done` reads OWNER_AND_QA and the delete of a
 Done-column ticket stays 403.
 
+### Hands-free drive on production
+
+```bash
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+```
+
+Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
+`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
+
 ## Gotchas
 
-- Permanent delete on the trash page stays a human write. `htpr-8215-agent-archive-delete` lets an agent archive or move a ticket to Trash. It does not call `DELETE /api/tasks/deleteTask`. `htpr-8231-agent-archive-done` allows Archive out of a Done column and still refuses Deleted. Drive permanent delete as the QA human account.
+- Permanent delete on the trash page stays a human write. The agent archive and delete routes let an agent archive or move a ticket to Trash. It does not call `DELETE /api/tasks/deleteTask`. `htpr-8231-agent-archive-done` allows Archive out of a Done column and still refuses Deleted. Drive permanent delete as the QA human account.
 - Permanent delete of a live task used to answer "Task not found or access
   denied", which read as a missing ticket instead of a refusal
   ([HTPR-8431](https://app.hypertask.ai/detail/project-15/8431)).

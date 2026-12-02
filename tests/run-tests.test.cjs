@@ -12,8 +12,8 @@ const root = path.resolve(__dirname, "..");
 function fixture(t, sources) {
   const directory = mkdtempSync(path.join(tmpdir(), "run-tests-timings-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  for (const folder of ["scripts", "config", "tests/helpers", "node_modules/tsx/dist"]) mkdirSync(path.join(directory, folder), { recursive: true });
-  for (const file of ["run-tests.mjs", "test-inventory.mjs", "test-duration-reporter.mjs", "test-quarantine.mjs", "test-execution-count.mjs", "todo-passing.mjs", "test-isolation.mjs", "test-lanes.mjs"]) {
+  for (const folder of ["scripts/lib", "config", "tests/helpers", "node_modules/tsx/dist"]) mkdirSync(path.join(directory, folder), { recursive: true });
+  for (const file of ["run-tests.mjs", "test-inventory.mjs", "test-duration-reporter.mjs", "test-quarantine.mjs", "test-execution-count.mjs", "todo-passing.mjs", "test-isolation.mjs", "test-lanes.mjs", "test-selection.mjs", "lib/flag-index.cjs"]) {
     copyFileSync(path.join(root, "scripts", file), path.join(directory, "scripts", file));
   }
   writeFileSync(path.join(directory, "tests/helpers/register-server-only.cjs"), "");
@@ -26,12 +26,13 @@ function fixture(t, sources) {
 function run(directory, files = [], overrides = {}) {
   const result = spawnSync(process.execPath, ["scripts/run-tests.mjs", ...files], {
     cwd: directory,
-    env: { ...process.env, NODE_TEST_CONTEXT: undefined, NODE_OPTIONS: "", CI: "true", TEST_CONCURRENCY: "2", GITHUB_STEP_SUMMARY: path.join(directory, "summary.md"), ...overrides },
+    env: { ...process.env, NODE_TEST_CONTEXT: undefined, npm_config_test_name_pattern: undefined, NODE_OPTIONS: "", CI: "true", TEST_CONCURRENCY: "2", GITHUB_STEP_SUMMARY: path.join(directory, "summary.md"), ...overrides },
     encoding: "utf8",
     timeout: 20000,
   });
   const reportFile = path.join(directory, "test-durations.json");
-  return { ...result, report: existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, "utf8")) : null, summary: readFileSync(path.join(directory, "summary.md"), "utf8") };
+  const summaryFile = path.join(directory, "summary.md");
+  return { ...result, report: existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, "utf8")) : null, summary: existsSync(summaryFile) ? readFileSync(summaryFile, "utf8") : "" };
 }
 
 test("runner publishes every process run, descending top 20 and lane accounting", (t) => {
@@ -143,6 +144,76 @@ test("process-wide state, loader edits and their helpers keep their own process"
   for (const file of Object.keys(sources).filter(file => file !== "clean.test.cjs")) {
     assert.ok(pool.includes(`tests/${file}`), `${file} keeps its own process`);
   }
+});
+
+test("pure loadModule callers share lanes while cache-mutating callers stay isolated", async (t) => {
+  const sources = {};
+  const safeFiles = [];
+  const poolFiles = [];
+  for (const [index, specifier] of ["tests/helpers/loadModule.cjs", "./helpers/loadModule.cjs", "../helpers/loadModule.cjs", "./helpers/loadModule"].entries()) {
+    const file = `pure-${index}.test.cjs`;
+    sources[file] = `const { loadModule, findElement } = require('${specifier}'); findElement(loadModule('fixture.ts'), 'div');`;
+    safeFiles.push(`tests/${file}`);
+    for (const method of ["stubModule", "reloadModule"]) {
+      for (const style of ["destructured", "property"]) {
+        const file = `${method}-${style}-${index}.test.cjs`;
+        sources[file] = style === "destructured"
+          ? `const { ${method} } = require('${specifier}'); ${method}('fixture');`
+          : `const helpers = require('${specifier}'); helpers.${method}('fixture');`;
+        poolFiles.push(`tests/${file}`);
+      }
+    }
+  }
+  sources["pure-env-writer.test.cjs"] = `${sources["pure-0.test.cjs"]} process.env.FIXTURE_FLAG = 'set';`;
+  sources["pure-hazardous-helper.test.cjs"] = `${sources["pure-0.test.cjs"]} require('./helpers/env-poison.cjs');`;
+  poolFiles.push("tests/pure-env-writer.test.cjs", "tests/pure-hazardous-helper.test.cjs");
+  const mutations = {
+    "console-computed": `console[level] = () => {};`,
+    "console-delete-computed": `delete console[level];`,
+    "console-delete-property": `delete console.log;`,
+    "console-assign": `Object.assign(console, { log() {} });`,
+    "console-define": `Object.defineProperty(console, 'log', { value() {} });`,
+    "console-define-properties": `Object.defineProperties(console, { log: { value() {} } });`,
+    "console-reflect-set": `Reflect.set(console, level, () => {});`,
+    "console-reflect-define": `Reflect.defineProperty(console, level, { value() {} });`,
+    "console-reflect-delete": `Reflect.deleteProperty(console, level);`,
+    "global-define-properties": `Object.defineProperties(globalThis, { fetch: { value() {} } });`,
+    "global-reflect-set": `Reflect.set(global, 'fetch', () => {});`,
+    "process-reflect-define": `Reflect.defineProperty(process, 'cwd', { value() {} });`,
+    "date-computed": `Date[method] = () => 0;`,
+    "date-prototype-computed": `Date.prototype[method] = () => '';`,
+    "math-computed": `Math[method] = () => 0;`,
+    "json-computed": `JSON[method] = () => '';`,
+    "date-define": `Object.defineProperty(Date, 'now', { value() {} });`,
+    "math-define": `Object.defineProperty(Math, 'random', { value() {} });`,
+    "json-reflect-set": `Reflect.set(JSON, 'parse', () => ({}));`,
+    "fetch-define": `Object.defineProperty(fetch, 'fixture', { value: true });`,
+    "global-fetch": `global.fetch = () => {};`,
+    "global-this-fetch": `globalThis.fetch = () => {};`,
+  };
+  for (const [name, mutation] of Object.entries(mutations)) {
+    const file = `pure-${name}.test.cjs`;
+    sources[file] = `${sources["pure-0.test.cjs"]} ${mutation}`;
+    poolFiles.push(`tests/${file}`);
+  }
+  const directory = fixture(t, sources);
+  copyFileSync(path.join(root, "tests/helpers/loadModule.cjs"), path.join(directory, "tests/helpers/loadModule.cjs"));
+  writeFileSync(path.join(directory, "tests/helpers/env-poison.cjs"), `process.env.FIXTURE_FLAG = 'set';`);
+  const { classifySuite, hazardousHelpers, needsOwnProcess } = await import(pathToFileURL(path.join(root, "scripts/test-lanes.mjs")).href);
+  const helpers = await hazardousHelpers(directory);
+  const { safe, pool } = await classifySuite({ root: directory, files: Object.keys(sources).map(file => `tests/${file}`) });
+  assert.deepEqual(safe.sort(), safeFiles.sort());
+  assert.deepEqual(pool.sort(), poolFiles.sort());
+  for (const file of safeFiles) assert.equal(needsOwnProcess(file, sources[file.slice(6)], helpers), false, file);
+  for (const file of poolFiles) assert.equal(needsOwnProcess(file, sources[file.slice(6)], helpers), true, file);
+});
+
+test("the repository keeps at least 1120 CommonJS test files in shared lanes", async () => {
+  const { discoverTestFiles } = await import(pathToFileURL(path.join(root, "scripts/test-inventory.mjs")).href);
+  const { classifySuite } = await import(pathToFileURL(path.join(root, "scripts/test-lanes.mjs")).href);
+  const { supported } = await discoverTestFiles({ root, testsRoot: path.join(root, "tests") });
+  const { safe } = await classifySuite({ root, files: supported.filter(file => file.endsWith(".test.cjs")) });
+  assert.ok(safe.length >= 1120, `expected at least 1120 safe files, got ${safe.length}`);
 });
 
 test("a lane over the file cap runs in bounded batches without dropping a file", (t) => {
@@ -266,6 +337,92 @@ test("runner honors selected files and overwrites previous timing JSON", (t) => 
   assert.equal(report.selectedFiles, 1);
   assert.deepEqual(report.files.map(({ file }) => file), ["tests/chosen.test.cjs"]);
   assert.equal(report.stale, undefined);
+});
+
+const focusedSources = {
+  "alpha.test.cjs": `const test = require('node:test'); test('alpha one', () => console.log('ran alpha one')); test('alpha two', () => console.log('ran alpha two'));`,
+  "beta.test.cjs": `require('node:test')('beta one', () => console.log('ran beta one'));`,
+  "gamma.test.cjs": `require('node:test')('gamma', () => console.log('ran gamma'));`,
+  "delta.test.ts": `import('node:test').then(({ default: test }) => { test('delta one', () => console.log('ran delta one')); test('delta two', () => console.log('ran delta two')); });`,
+};
+const everyFocusedCase = ["alpha one", "alpha two", "beta one", "gamma", "delta one", "delta two"];
+
+function ranCases(stdout) {
+  return everyFocusedCase.filter((name) => stdout.includes(`ran ${name}`));
+}
+
+test("a named case runs only that case, whether its file runs alone or in a shared lane", (t) => {
+  const directory = fixture(t, focusedSources);
+  const alone = run(directory, ["tests/alpha.test.cjs", "--test-name-pattern=alpha one"]);
+  assert.equal(alone.status, 0, alone.stderr);
+  assert.deepEqual(ranCases(alone.stdout), ["alpha one"]);
+  assert.equal(alone.report.selectedFiles, 1);
+  const shared = run(directory, ["tests/alpha.test.cjs", "tests/beta.test.cjs", "tests/gamma.test.cjs", "--test-name-pattern", "one$"]);
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.match(shared.stdout, /Shared lanes: [1-9]/);
+  assert.deepEqual(ranCases(shared.stdout), ["alpha one", "beta one"]);
+  assert.equal(shared.report.selectedFiles, 3);
+});
+
+test("a named case reaches TypeScript tests too", (t) => {
+  const directory = fixture(t, focusedSources);
+  const mixed = run(directory, ["tests/delta.test.ts", "tests/alpha.test.cjs", "--test-name-pattern=two"]);
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.deepEqual(ranCases(mixed.stdout), ["alpha two", "delta two"]);
+  for (const reporter of ["", "--test-reporter=spec"]) {
+    const alone = run(directory, ["tests/delta.test.ts", "--test-name-pattern=delta one"], { NODE_OPTIONS: reporter });
+    assert.equal(alone.status, 0, alone.stderr);
+    assert.deepEqual(ranCases(alone.stdout), ["delta one"]);
+  }
+});
+
+test("a pattern npm took as its own option still selects only that case", (t) => {
+  const directory = fixture(t, focusedSources);
+  const { status, stdout, stderr } = run(directory, ["tests/alpha.test.cjs"], { npm_config_test_name_pattern: "alpha two" });
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(ranCases(stdout), ["alpha two"]);
+});
+
+test("a case that matches nothing fails clearly instead of passing on empty files", (t) => {
+  const directory = fixture(t, focusedSources);
+  for (const selection of [
+    ["tests/alpha.test.cjs"],
+    ["tests/alpha.test.cjs", "tests/beta.test.cjs", "tests/gamma.test.cjs"],
+    ["tests/delta.test.ts"],
+  ]) {
+    const { status, stdout, stderr } = run(directory, [...selection, "--test-name-pattern=no such case"], { CI: undefined, GITHUB_ACTIONS: undefined });
+    assert.equal(status, 1, selection.join(" "));
+    assert.match(stderr, new RegExp(`No test case matched --test-name-pattern=no such case in ${selection.join(", ")}\\.`));
+    assert.deepEqual(ranCases(stdout), []);
+  }
+});
+
+test("a selection the runner cannot honor fails before any test starts", (t) => {
+  const directory = fixture(t, focusedSources);
+  const cases = [
+    [["--test-name-pattern=alpha one"], {}, /--test-name-pattern needs the test file that holds the case/],
+    [["tests/alpha.test.cjs", "-t", "alpha one"], {}, /Unknown option -t\./],
+    [["tests/alpha.test.cjs", "--only"], {}, /Unknown option --only\./],
+    [["tests/alpha.test.cjs", "--test-name-pattern"], {}, /--test-name-pattern needs a pattern/],
+    [["tests/alpha.test.cjs", "--test-name-pattern="], {}, /--test-name-pattern needs a non-empty pattern/],
+    [["tests/alpha.test.cjs"], { npm_config_test_name_pattern: "true" }, /npm read --test-name-pattern as its own option/],
+    [["tests/missing.test.cjs"], {}, /Requested files are not supported committed tests:\n- tests\/missing\.test\.cjs/],
+  ];
+  for (const [args, env, message] of cases) {
+    const { status, stdout, stderr } = run(directory, args, env);
+    assert.equal(status, 1, args.join(" "));
+    assert.match(stderr, message);
+    assert.doesNotMatch(stdout, /Test inventory/);
+    assert.deepEqual(ranCases(stdout), []);
+  }
+});
+
+test("no selection still runs every case in every file", (t) => {
+  const directory = fixture(t, focusedSources);
+  const { status, stdout, stderr, report } = run(directory);
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(ranCases(stdout), everyFocusedCase);
+  assert.equal(report.selectedFiles, Object.keys(focusedSources).length);
 });
 
 test("a selection whose tests all skip fails the run instead of showing green", (t) => {

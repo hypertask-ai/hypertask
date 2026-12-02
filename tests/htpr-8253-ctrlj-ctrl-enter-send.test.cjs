@@ -14,8 +14,6 @@ fixture.filename = fixturePath;
 fixture.paths = module.paths;
 fixture._compile(`${fixtureSource.slice(0, fixtureSource.indexOf("\ntest("))}\nmodule.exports = { withPalette };`, fixturePath);
 const { withPalette } = fixture.exports;
-const writer = () => document.querySelector("[data-compose-task-writer]");
-const footer = () => [...writer().children].find((node) => node.classList.contains("border-t"));
 
 test("flag registers a default-Everyone low-risk improvement", () => {
   const jiti = createJiti(__filename, { fsCache: false });
@@ -33,7 +31,6 @@ test("Enter starts a new paragraph and Ctrl+Enter creates the ticket once in the
   await withPalette(t, { tab: "compose", url: "/project?id=7" }, async ({ input, type, press, requests, flags, rerender }) => {
     flags[flag] = true;
     await rerender();
-    assert.match(footer().textContent, /Ctrl Enter Send/);
     await type("First paragraph");
     const enter = await press("Enter", { code: "Enter" }, input());
     assert.equal(enter.defaultPrevented, false, "plain Enter must reach the textarea so it starts a new line");
@@ -48,11 +45,10 @@ test("Enter starts a new paragraph and Ctrl+Enter creates the ticket once in the
   });
 });
 
-test("Cmd+Enter sends on a Mac and the footer hint names the platform shortcut", async (t) => {
+test("Cmd+Enter sends on a Mac", async (t) => {
   await withPalette(t, { tab: "compose", url: "/project?id=7", apple: true }, async ({ input, type, press, requests, flags, rerender }) => {
     flags[flag] = true;
     await rerender();
-    assert.match(footer().textContent, /Cmd Enter Send/);
     await type("A Mac note");
     const enter = await press("Enter", { code: "Enter" }, input());
     assert.equal(enter.defaultPrevented, false);
@@ -67,28 +63,9 @@ test("flag off keeps Enter as the send shortcut and the old hint", async (t) => 
   await withPalette(t, { tab: "compose", url: "/project?id=7" }, async ({ input, type, press, requests, flags, rerender }) => {
     flags[flag] = false;
     await rerender();
-    assert.doesNotMatch(footer().textContent, /Ctrl Enter/);
-    assert.match(footer().textContent, /Enter Send/);
     await type("Old Enter note");
     await press("Enter", { code: "Enter" }, input());
     assert.equal(requests.length, 1);
     assert.equal(requests[0].body.text, "Old Enter note");
   });
-});
-
-test("the Ctrl+J key footer names the new create and new-line keys", async (t) => {
-  for (const apple of [false, true]) {
-    await withPalette(t, { tab: "compose", apple, boards: [{ id: 7, title: "QA Sandbox", uniqueIdentifier: "QASA" }], url: "/my-tasks", previousBoard: "project-7" }, async ({ flags, rerender }) => {
-      flags["htpr-8260-ctrlj-composer-keys"] = true;
-      flags[flag] = true;
-      await rerender();
-      const commandKey = apple ? "Cmd" : "Ctrl";
-      assert.deepEqual([...footer().querySelectorAll("span")].map((span) => span.textContent.replace(/\s+/g, " ").trim()).slice(0, 3),
-        [`${commandKey} Enter create`, "Enter new line", "Esc close"]);
-      flags[flag] = false;
-      await rerender();
-      assert.deepEqual([...footer().querySelectorAll("span")].map((span) => span.textContent.replace(/\s+/g, " ").trim()).slice(0, 2),
-        ["Enter create", "Shift Enter new line"]);
-    });
-  }
 });

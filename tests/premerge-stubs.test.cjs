@@ -32,6 +32,7 @@ function harness(env = local) {
     ai,
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     "./aiUsage": { logAiUsage: async () => {} },
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/ai/prompts/registry": { identifyPrompt: () => ({ promptId: "fixture", promptVersion: "1" }) },
     "@/lib/telemetry/aiChatObservability": { recordAiChatTurn: async () => {} },
     "@/lib/errors/reportError": { reportError: async () => {} },
@@ -47,6 +48,7 @@ function harness(env = local) {
     "@upstash/qstash": { Client: neverProvider },
     "@upstash/qstash/nextjs": { verifySignature: neverProvider },
   };
+  mocks["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(mocks);
   function module(file) {
     const filename = path.join(root, file);
     const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {

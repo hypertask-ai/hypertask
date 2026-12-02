@@ -66,6 +66,7 @@ const { signSession, verifySession, SESSION_COOKIE } = loadTs(
 );
 const { resolveActingAgent } = loadTs("src/lib/auth/resolveActingAgent.ts");
 const agentDoneLifecycle = loadTs("src/lib/mcp/tasks/agentDoneLifecycle.ts", {
+  "@/lib/api/refusal": require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
   "@/lib/mcp/boards/columnRole": loadTs("src/lib/mcp/boards/columnRole.ts"),
 });
 
@@ -119,6 +120,7 @@ function loadDeleteHandler({ sectionId = ACTIVE_SECTION_ID } = {}) {
   };
 
   const stubs = {
+    "@/lib/db/softDeleteReads": { anyStatus: { status: { in: ["Normal", "Archive", "Deleted"] } } },
     "@/lib/planLimits": { isPlanLimitsEnabled: async () => false, assertProjectTicketRoom: async () => {} },
     "@/lib/tasks/sameBoardRelations": loadTs("src/lib/tasks/sameBoardRelations.ts"),
     "date-fns": { subMinutes: (date) => date },

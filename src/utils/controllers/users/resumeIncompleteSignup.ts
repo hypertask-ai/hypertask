@@ -1,8 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { isGuestUser } from "@/lib/demo/guest";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7289_RESUME_SIGNUP_PROVISIONING_FLAG } from "@/lib/flags/definitions/htpr-7289-resume-signup-provisioning";
 import type { SignupAttribution } from "@/lib/telemetry/signupAnalytics";
 import { enqueueOutsideSaveAndProcessSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueSignupCompleted } from "@/lib/telemetry/signupCompleted";
@@ -33,7 +31,6 @@ export async function resumeIncompleteSignup(input: {
 }): Promise<boolean> {
   const { userId, signupAttribution, cookieHeader, ...provisioning } = input;
   if (!(await findRecoverableUser(prisma, userId))) return false;
-  if (!(await isFeatureEnabled(HTPR_7289_RESUME_SIGNUP_PROVISIONING_FLAG, userId))) return false;
   let provisioned = false;
   try {
     const user = await findRecoverableUser(prisma, userId);

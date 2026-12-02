@@ -2,7 +2,6 @@ const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { load } = require('./task-route-loader.cjs');
 const store = load('src/lib/webhooks/signingKeyStore.ts', {});
-const flagKey = 'htpr-7905-agent-webhook-auth-header';
 let original;
 beforeEach(() => {
   original = process.env.BYOK_CIPHER_SECRET;
@@ -13,7 +12,7 @@ afterEach(() => {
   else process.env.BYOK_CIPHER_SECRET = original;
 });
 
-function management(enabled) {
+function management() {
   let current = null;
   const writes = [];
   const base = {
@@ -39,7 +38,7 @@ function management(enabled) {
   const mocks = {
     '@/lib/prisma': { default: db },
     '@prisma/client': { Prisma: { sql: () => ({}) } },
-    '@/lib/flags': { isFeatureEnabled: async key => key === flagKey && enabled },
+    '@/lib/flags': { isFeatureEnabled: async () => false },
     '@/lib/mcp/webhooks/ssrfGuard': { assertSafeWebhookTarget: async () => ({ ok: true }) },
     '@/utils/controllers/agents/boardMembers': { isAgentOnBoard: async () => true },
     '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: () => ({}) },
@@ -50,23 +49,15 @@ function management(enabled) {
 
 const configure = (h, body) => h.service().upsertAgentWebhook({ userId: 42, agentId: 'agent', body: { url: h.base.url, ...body } });
 
-test('flag off refuses every header input and stores nothing', async () => {
-  for (const body of [{ bearerSecret: 'k' }, { authHeaderName: 'X-Api-Key', authHeaderValue: 'placeholder' }, { clearAuthHeader: true }]) {
-    const h = management(false);
-    await assert.rejects(configure(h, body), /not available yet/);
-    assert.deepEqual(h.writes, []);
-  }
-});
-
-test('flag off still lets a webhook save without any header input', async () => {
-  const h = management(false);
+test('a webhook saves without any header input', async () => {
+  const h = management();
   const result = await configure(h, {});
   assert.equal(result.subscription.authHeaderSet, false);
   assert.equal('authHeaderValue' in h.writes[0].create, false);
 });
 
 test('custom header is stored sealed and never returned', async () => {
-  const h = management(true);
+  const h = management();
   const result = await configure(h, { authHeaderName: 'X-Api-Key', authHeaderValue: 'placeholder-value' });
   const stored = h.current();
   assert.equal(stored.authHeaderName, 'X-Api-Key');
@@ -80,14 +71,14 @@ test('custom header is stored sealed and never returned', async () => {
 });
 
 test('bearerSecret becomes an Authorization Bearer header', async () => {
-  const h = management(true);
+  const h = management();
   await configure(h, { bearerSecret: ' abc ' });
   assert.equal(h.current().authHeaderName, 'Authorization');
   assert.equal(store.openWebhookSigningKey(h.current().authHeaderValue), 'Bearer abc');
 });
 
 test('unrelated updates keep the header and clearAuthHeader removes it', async () => {
-  const h = management(true);
+  const h = management();
   await configure(h, { bearerSecret: 'abc' });
   const sealed = h.current().authHeaderValue;
   const kept = await h.service().upsertAgentWebhook({ userId: 42, agentId: 'agent', body: { active: false } });
@@ -112,13 +103,13 @@ test('rejects reserved names, bad names, newlines and mixed inputs', async () =>
     [{ clearAuthHeader: true, bearerSecret: 'a' }, /cannot be combined/],
   ];
   for (const [body, message] of cases) {
-    const h = management(true);
+    const h = management();
     await assert.rejects(configure(h, body), message);
     assert.deepEqual(h.writes, []);
   }
 });
 
-function delivery({ enabled, header, corrupt }) {
+function delivery({ header, corrupt }) {
   const sent = [];
   const row = {
     id: 'd1', subscriptionId: 's1', status: 'pending', attemptCount: 0, processingAt: null, nextAttemptAt: new Date(0),
@@ -142,7 +133,6 @@ function delivery({ enabled, header, corrupt }) {
   };
   const mocks = {
     '@/lib/prisma': { default: db },
-    '@/lib/flags': { isFeatureEnabled: async key => key === flagKey && enabled },
     '@/lib/webhooks/credentialScope': { webhookCredentialAllows: async () => true },
     '@/lib/mcp/webhooks/delivery': { postSignedWebhook: async input => { sent.push(input); return { ok: true, statusCode: 204, error: null }; } },
     './queue': { queueAgentWebhookDelivery: async () => {} },
@@ -150,26 +140,24 @@ function delivery({ enabled, header, corrupt }) {
   return { sent, run: () => load('src/lib/agentWebhooks/delivery.ts', mocks).deliverAgentWebhook('d1') };
 }
 
-test('delivery sends the opened header when the flag is on', async () => {
-  const d = delivery({ enabled: true, header: true });
+test('delivery sends the opened header', async () => {
+  const d = delivery({ header: true });
   assert.equal((await d.run()).status, 'delivered');
   assert.deepEqual(d.sent[0].authHeader, { name: 'Authorization', value: 'Bearer live-key' });
 });
 
 test('an unreadable saved header fails the delivery instead of sending without it', async () => {
-  const d = delivery({ enabled: true, corrupt: true });
+  const d = delivery({ corrupt: true });
   const result = await d.run();
   assert.equal(result.status, 'retrying');
   assert.equal(d.sent.length, 0);
   assert.equal(result.error, 'Saved auth header could not be read');
 });
 
-test('delivery sends no header when the flag is off or none is saved', async () => {
-  for (const [enabled, header] of [[false, true], [true, false]]) {
-    const d = delivery({ enabled, header });
-    assert.equal((await d.run()).status, 'delivered');
-    assert.equal(d.sent[0].authHeader, null);
-  }
+test('delivery sends no header when none is saved', async () => {
+  const d = delivery({ header: false });
+  assert.equal((await d.run()).status, 'delivered');
+  assert.equal(d.sent[0].authHeader, null);
 });
 
 test('postSignedWebhook puts the header on the request and keeps it out of the result', async () => {

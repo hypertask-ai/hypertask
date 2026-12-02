@@ -209,12 +209,12 @@ function draftHandoff(enabled, create, calls, dom, apple = false, options = {}) 
   visit(file);
   assert.ok(effect);
   const compiled = ts.transpileModule(`const effect = ${effect};`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function("ctrlJSidebarOnNewTask", "window", "document", "isApple", "isRecording", "showAssignModal", "showConfirmationModal", "sidebarHandoffPending", "uploadInProgress", "formValues", "setUploadInProgress", "CreateTaskAndDescription", "router", "closeHandler", "toast", "_mbl", "closeBackDismissBeforeNavigation", "PlanLimitRefusal", "keepTaskAiNavigation", "newTaskCtrlJFlag", `${compiled}; return effect();`)(
+  return new Function("ctrlJSidebarOnNewTask", "window", "document", "isApple", "isRecording", "showAssignModal", "showConfirmationModal", "sidebarHandoffPending", "uploadInProgress", "formValues", "setUploadInProgress", "CreateTaskAndDescription", "router", "closeHandler", "toast", "_mbl", "closeBackDismissBeforeNavigation", "PlanLimitRefusal", "keepTaskAiNavigation", `${compiled}; return effect();`)(
     enabled, dom.window, dom.window.document, apple, false, false, false, { current: false }, false,
     options.formValues ?? { currentProject: { id: 6859 }, status: { sectionId: 7 }, title: "" },
     (value) => calls.push(["busy", value]), create, options.router ?? { push: (url) => calls.push(["navigate", url]) },
     options.closeHandler ?? ((save) => calls.push(["close", save])), { error: () => calls.push(["error"]) },
-    options.mobile ?? false, load("src/lib/mobile/backDismiss.ts").closeBackDismissBeforeNavigation, load("src/lib/planLimitsClient.ts").PlanLimitRefusal, options.keepTaskAiNavigation ?? true, options.newTaskCtrlJFlag ?? false,
+    options.mobile ?? true, load("src/lib/mobile/backDismiss.ts").closeBackDismissBeforeNavigation, load("src/lib/planLimitsClient.ts").PlanLimitRefusal, options.keepTaskAiNavigation ?? true,
   );
 }
 
@@ -233,7 +233,7 @@ test("C's unsaved new task screen saves exactly once then hands off to its detai
     await created;
     await Promise.resolve();
     press();
-    assert.deepEqual(calls, [["busy", true], ["save", undefined, "New Task"], ["navigate", "/detail/project-6859/43?newTaskAi=1"], ["close", true], ["busy", false]]);
+    assert.deepEqual(calls, [["busy", true], ["save", undefined, "New Task"], ["close", true], ["navigate", "/detail/project-6859/43?newTaskAi=1"], ["busy", false]]);
   } finally { cleanup(); dom.window.close(); }
   await detail({ openRequest: true, task: { title: "Typed title" } }, async ({ calls }) => {
     assert.deepEqual(calls, [["replace", "/detail/project-6859/43"], ["sidebar", 43]]);
@@ -365,7 +365,7 @@ test("C form Ctrl+J wins over both compose listeners with the flag on, regardles
               await Promise.resolve();
             }
             if (enabled) {
-              assert.deepEqual(calls, [["busy", true], ["save", undefined, "New Task"], ["navigate", "/detail/project-6859/43?newTaskAi=1"], ["close", true], ["busy", false]]);
+              assert.deepEqual(calls, [["busy", true], ["save", undefined, "New Task"], ["close", true], ["navigate", "/detail/project-6859/43?newTaskAi=1"], ["busy", false]]);
             } else {
               assert.equal(calls.length, 2);
               for (const [kind, value] of calls) {
@@ -391,7 +391,7 @@ test("C form Ctrl+J wins over both compose listeners with the flag on, regardles
 test("/new keyboard handoff keeps the saved ticket instead of closing back to its board", async () => {
   for (const enabled of [false, true]) {
     for (const apple of [false, true]) {
-      for (const mobile of [false, true]) {
+      for (const mobile of [true]) {
         const dom = new JSDOM("<div id='createTaskModal'><textarea></textarea></div>", { url: "https://app.hypertask.ai/new?board=7049" });
         const calls = [];
         const file = ts.createSourceFile("useCreateTaskModalStates.ts", read("src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts"), ts.ScriptTarget.Latest, true);

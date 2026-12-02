@@ -296,7 +296,8 @@
           "inboxSplitsOverflowHidden": null,
           "emojiFrequency": null,
           "calendarViews": null,
-          "cardParts": null
+          "cardParts": null,
+          "leftSidebarHidden": null
         }
       }
     },

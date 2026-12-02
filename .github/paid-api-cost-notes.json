@@ -1,4 +1,14 @@
 {
+  "src/components/AI_CHAT/AI_Chat_Sidebar.tsx:13d2fe8cc2f225da9c5fa0a911e078be8fed9a7f8c784240ed304a0e4211ce63": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9676 removes the agent sessions switch, so the existing same-origin /api/agent-sidebar-chats open request always sends the session fields. Same request count; no paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9676"
+  },
+  "src/lib/auth/boardAccountSwitch.ts:f9135a8c12d3fbd1ae60442668e01bb1f775423f6cd9b3a00956b5c366205ed8": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9819 posts a board ID to Hypertask's own same-origin /api/auth/ticket-account-switch route. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9819"
+  },
   "src/lib/tasks/saveLimit.ts:d44d22b4e94d8c5b09c9115bd9fbcfb1b92b2c7de0012e19257ad1c403c20d5d": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9106 moves the existing same-origin ticket save fetch into a helper with an eight-second deadline. No extra requests, retries or paid provider calls.",
@@ -217,5 +227,25 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9080 saves one boolean per person through Hypertask's own same-origin preferences API. No paid provider call, no retries, no token budget.",
     "source": "https://app.hypertask.ai/detail/project-15/9080"
+  },
+  "src/lib/ai/composeTask.ts:3beb5589bcd090e7c738319d85541484d52fef8d3046aa0e0d5a1fa47a6cd6aa": {
+    "maxUsdPerDay": 1,
+    "reason": "HTPR-9685 updates the existing task writer call in composeTask to send Auto instead of defaulting to openai when no saved model exists, reducing cost by burning free monthly Anthropic credit first on Haiku.",
+    "source": "https://app.hypertask.ai/detail/project-15/9685"
+  },
+  "src/lib/ai/newTaskWrite.ts:cb7135a416dd46bcacf8f645db60171a104c3207e9bcf49d03eacc85d4ee550b": {
+    "maxUsdPerDay": 1,
+    "reason": "HTPR-9685 updates the existing new-task Write call to send Auto instead of defaulting to openai when no saved model exists, reducing cost by burning free monthly Anthropic credit first on Haiku.",
+    "source": "https://app.hypertask.ai/detail/project-15/9685"
+  },
+  "src/hooks/General/useLeftSidebarHidden.ts:8d3cace571fb8df1180e36527cddeb9be8dfc7fa0c360996a66cf0d278bc8caa": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9686 saves one boolean per person to Hypertask's own same-origin preferences route when they hide or show the left sidebar. No provider, model or paid API call.",
+    "source": "https://app.hypertask.ai/detail/project-15/9686"
+  },
+  "src/app/agents/chat/useAgentChatSend.ts:d9f8dd2eeab57c11828c51486060f5915221a00d4a6426790f40b5ea2a214fc5": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9509 removes the expired htpr-7734-agent-chat-context safety switch around an existing same-origin agent chat request; no new provider or paid API call is added.",
+    "source": "https://app.hypertask.ai/detail/project-15/9509"
   }
 }

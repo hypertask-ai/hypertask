@@ -33,7 +33,7 @@ function moduleWithStubs(file, stubs) {
       if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
       if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false };
       if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html };
+      if (id === "@/lib/media/inlineAgentImages.server") return { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots };
       if (id === "@/lib/media/inlineAgentImages") return load(path.join(root, "src/lib/media/inlineAgentImages.ts"));
       if (id === "@/lib/ai/prompts/registry") return load(path.join(root, "src/lib/ai/prompts/registry.ts"));
       if (id.startsWith("@/") || id.startsWith("./")) throw new Error(`Unstubbed dependency ${id} in ${file}`);
@@ -126,10 +126,14 @@ function harness(options = {}) {
     "@/lib/ai/chatStream/errors": errors,
   });
   const create = moduleWithStubs("src/lib/ai/tools/createTask.ts", {
-    "@/lib/flags/definitions/htpr-7758-progressive-chat-create": { HTPR_7758_PROGRESSIVE_CHAT_CREATE_FLAG: "htpr-7758-progressive-chat-create" },
     "@/lib/ai/taskWriterDuplicateGuard": duplicateGuard,
     "@/utils/helperFunctions/escapeHtml": load(path.join(root, "src/utils/helperFunctions/escapeHtml.ts")),
-    "./updateOneTask": { createTaskUpdater: () => { throw new Error("Legacy creation must not update another ticket"); } },
+    "./updateOneTask": { createTaskUpdater: (_context, input) => async ({ task_id }) => {
+      const row = Object.assign(saved[task_id - 1], { title: input.title, description: input.description,
+        priorityIndex: constants.PriorityConstants.find((p) => p.Priority_Value === input.priority).priority_index, estimateIndex: input.estimate,
+        labels: [...(saved[task_id - 1].labels ?? []), ...(input.add_labels ?? [])] });
+      return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
+    } },
     "@/lib/flags/keys": keys,
     "@/lib/flags": { isFeatureEnabled: async () => false },
     ai,
@@ -165,15 +169,15 @@ function harness(options = {}) {
   });
   const context = {
     user: { id: 985 }, actingAgentId: options.agentId ?? null,
-    sendStatus() {}, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
+    sendStatus() {}, send: () => true, confirmationSessionId: "chat", bulkPreviewsIssued: new Set(),
     abortSignal: signal,
-    ...(options.enabled === undefined ? {} : { chatTaskWriterEnabled: options.enabled }),
   };
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) },
     "@/lib/errors/reportError": { reportError: async (record) => reports.push(record) },
+    "@/app/api/ai/_lib/aiErrorReport": { reportAiRequestError: async (record) => reports.push(record) },
     "next/server": { NextResponse: { json: Response.json } },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterRun": run,
@@ -187,38 +191,8 @@ function harness(options = {}) {
   };
 }
 
-function expectedLegacySchema() {
-  return schemas.createTaskItemSchema.partial().extend({
-    tasks: z.array(schemas.createTaskItemSchema).max(50).optional().describe("Tasks to create in one call. Prefer this over repeated tool calls."),
-    confirmed: z.boolean().optional().describe("Set true ONLY after the user has explicitly approved creating 4 or more tasks in their own message. Never set it to confirm your own proposal."),
-  });
-}
-
-test("flag off: exact legacy schema, description, single and bulk saved payloads; zero writer calls", async () => {
-  const h = harness();
-  assert.deepEqual(z.toJSONSchema(h.tool.inputSchema), z.toJSONSchema(expectedLegacySchema()));
-  assert.equal(h.tool.description, "Create one or many tasks, up to 50 per call. For multiple tasks, pass tasks with each task's project_id and fields in one call instead of looping. Returns created tasks and per-task failures.");
-  const input = { project_id: 15, title: "Supplied title", description: "Supplied **body**", priority: "High", assignee_ids: [42], labels: ["bug"], due_date: "2026-10-20", parent_task_id: 9 };
-  const one = await h.execute(input);
-  assert.deepEqual(one, { success: true, task: { id: 1, projectId: 15, uniqueIndex: 1, title: input.title }, url: "/detail/project-15/1" });
-  assert.deepEqual(h.saved[0], {
-    creationChannel: "agent", projectId: 15, title: input.title, description: toStoredHtml(input.description),
-    sectionId: 7, sectionTitle: "Inbox", userId: 985, priorityIndex: 2, estimateIndex: 0,
-    dueDate: "2026-10-20T00:00:00.000Z", projectUniqueIdentifier: "HTPR", teamId: "team",
-    labels: ["bug"], assigneeIds: [42], parentTaskId: 9, agentId: null,
-  });
-  const bulk = await h.execute({ tasks: [{ project_id: 15, title: "A", priority: "Urgent" }, { project_id: 15, title: "B", priority: "Low" }] });
-  assert.equal(bulk.success, true);
-  assert.deepEqual(bulk.failures, []);
-  for (const [index, title, priorityIndex] of [[1, "A", 1], [2, "B", 4]]) {
-    assert.deepEqual(h.saved[index], { creationChannel: "agent", projectId: 15, title, description: "", sectionId: 7, sectionTitle: "Inbox", userId: 985, priorityIndex, estimateIndex: 0, projectUniqueIdentifier: "HTPR", teamId: "team", labels: [], agentId: null });
-  }
-  assert.equal(h.calls.length, 0);
-  assert.equal(h.selections.length, 0);
-});
-
-test("flag on: real chat tool and CLI handler have identical writer title, body, priority, size and usage", async () => {
-  const h = harness({ enabled: true, agentId: "agent" });
+test("real chat tool and CLI handler have identical writer title, body, priority, size and usage", async () => {
+  const h = harness({ agentId: "agent" });
   const brief = "  Keep every detail.\nAnd this refinement.  ";
   const schema = z.toJSONSchema(h.tool.inputSchema);
   for (const key of ["title", "description", "priority", "estimate"]) {
@@ -249,10 +223,10 @@ test("flag on: real chat tool and CLI handler have identical writer title, body,
 });
 
 test("access pair: board member still saves; non-member target board refused before writer spend", async () => {
-  const allowed = harness({ enabled: true });
+  const allowed = harness();
   assert.equal((await allowed.execute({ project_id: 15, brief: "Create it" })).success, true);
   assert.equal(allowed.saved.length, 1);
-  const refused = harness({ enabled: true, denied: true });
+  const refused = harness({ denied: true });
   const result = await refused.execute({ project_id: 15, brief: "Create it" });
   assert.equal(result.success, false);
   assert.match(result.error, /Not a board member/);
@@ -267,7 +241,7 @@ test("placement, date, parent, assignee and agent checks all precede writer call
     [{}, { due_date: "bad date" }], [{}, { assignee_ids: [999] }],
     [{ agentId: "agent", badAgent: true }, {}], [{ agentId: "agent", agentNotMember: true }, {}],
   ]) {
-    const h = harness({ enabled: true, ...options });
+    const h = harness({ ...options });
     assert.equal((await h.execute({ project_id: 15, brief: "Create it", ...input })).success, false);
     assert.equal(h.selections.length, 0);
     assert.equal(h.calls.length, 0);
@@ -275,16 +249,20 @@ test("placement, date, parent, assignee and agent checks all precede writer call
   }
 });
 
-test("writer failure, disabled writer, empty title and empty body never save or fall back", async () => {
-  for (const options of [{ fail: true }, { featureDisabled: true }, { output: "<p>No title</p>" }, { output: '<h1 id="ai-generated-task-title">Only title</h1>' }, { output: "" }]) {
-    const h = harness({ enabled: true, ...options });
-    assert.equal((await h.execute({ project_id: 15, brief: "Full user brief", title: "Never save this", description: "Never save this" })).success, false);
-    assert.equal(h.saved.length, 0);
+test("writer failure, empty title and empty body keep only the title-only ticket; a disabled writer saves nothing", async () => {
+  for (const options of [{ fail: true }, { output: "<p>No title</p>" }, { output: '<h1 id="ai-generated-task-title">Only title</h1>' }, { output: "" }]) {
+    const h = harness({ ...options });
+    const result = await h.execute({ project_id: 15, brief: "Full user brief", title: "Never save this", description: "Never save this" });
+    assert.match(result.warning, /description unfinished/);
+    assert.deepEqual(h.saved.map(({ title, description }) => ({ title, description })), [{ title: "Full user brief", description: "" }]);
   }
+  const disabled = harness({ featureDisabled: true });
+  assert.equal((await disabled.execute({ project_id: 15, brief: "Full user brief" })).success, false);
+  assert.equal(disabled.saved.length, 0);
 });
 
 test("4+ tasks require cross-message confirmation keyed by target board and full brief before spend", async () => {
-  const h = harness({ enabled: true });
+  const h = harness();
   const tasks = Array.from({ length: 4 }, (_, index) => ({ project_id: 15, brief: `Brief ${index}` }));
   for (const confirmed of [false, true]) {
     const result = await h.execute({ tasks, confirmed });
@@ -298,7 +276,7 @@ test("4+ tasks require cross-message confirmation keyed by target board and full
 });
 
 test("confirmed bulk: at most three simultaneous writer calls; exactly one call and save per task", async () => {
-  const h = harness({ enabled: true, confirmed: true });
+  const h = harness({ confirmed: true });
   const result = await h.execute({ tasks: Array.from({ length: 8 }, (_, index) => ({ project_id: 15, brief: `Brief ${index}` })), confirmed: true });
   assert.equal(result.tasks.length, 8);
   assert.deepEqual(result.failures, []);
@@ -307,14 +285,16 @@ test("confirmed bulk: at most three simultaneous writer calls; exactly one call 
   assert.equal(h.maxActive, 3);
 });
 
-test("cancellation during generation and save-time access revocation never report a saved task", async () => {
+test("cancellation during generation keeps the title-only ticket; save-time access revocation saves nothing and spends nothing", async () => {
   const controller = new AbortController();
-  for (const options of [{ controller, onGenerate: () => controller.abort() }, { saveDenied: true }]) {
-    const h = harness({ enabled: true, ...options });
-    assert.equal((await h.execute({ project_id: 15, brief: "Create it" })).success, false);
-    assert.equal(h.calls.length, 1);
-    assert.equal(h.saved.length, 0);
-  }
+  const cancelled = harness({ controller, onGenerate: () => controller.abort() });
+  assert.match((await cancelled.execute({ project_id: 15, brief: "Create it" })).warning, /description unfinished/);
+  assert.equal(cancelled.calls.length, 1);
+  assert.equal(cancelled.saved.length, 1);
+  const denied = harness({ saveDenied: true });
+  assert.equal((await denied.execute({ project_id: 15, brief: "Create it" })).success, false);
+  assert.equal(denied.calls.length, 0);
+  assert.equal(denied.saved.length, 0);
 });
 
 test("CLI validation, empty-draft failure, typed permission errors and provider errors keep status and JSON", async () => {
@@ -335,25 +315,7 @@ test("CLI validation, empty-draft failure, typed permission errors and provider 
   }
 });
 
-test("new feature flag ships to Everyone; ordinary tool contexts default off", () => {
-  const definition = load(path.join(root, "src/lib/flags/definitions/htpr-7363-chat-task-writer.ts"));
-  assert.equal(definition.default.key, keys.HTPR_7363_CHAT_TASK_WRITER_FLAG);
-  assert.equal(definition.default.kind, "feature");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  const { createToolContext } = moduleWithStubs("src/lib/ai/tools/context.ts", {
-    "next/server": {}, "@/lib/mcp/agents/create": {}, "@/lib/mcp/agents/revoke": {},
-    "@/lib/ai/bulkConfirmation": {}, "@/lib/ai/tools/metadata": {}, "@/lib/ai/tools/helpers": {},
-    "./taskAssignees": { createTaskAssigneeMutation: () => ({}) },
-  });
-  const controller = new AbortController();
-  const args = [{ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined];
-  assert.equal(createToolContext(...args).chatTaskWriterEnabled, false);
-  const enabled = createToolContext(...args, true, controller.signal);
-  assert.equal(enabled.chatTaskWriterEnabled, true);
-  assert.equal(enabled.abortSignal, controller.signal);
-});
-
-test("chat turn resolves the server flag once for the authenticated user and forwards cancellation", async () => {
+test("chat turn checks flags for the authenticated user and forwards cancellation", async () => {
   const checks = [], toolArgs = [];
   const { runModelTurn } = moduleWithStubs("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: "htpr-7683-ai-chat-ticket-rows" },
@@ -382,13 +344,11 @@ test("chat turn resolves the server flag once for the authenticated user and for
   });
   const providerAbort = new AbortController();
   await runModelTurn({ body: { user_context: { id: 999 } }, dbUser: { id: 985 }, selected: { model: "test-model" }, providerAbort, send() {} }, {}, {});
-  assert.deepEqual(plain(checks.filter(([key]) => key === keys.HTPR_7363_CHAT_TASK_WRITER_FLAG)), [[keys.HTPR_7363_CHAT_TASK_WRITER_FLAG, 985]]);
   assert.equal(checks.every(([, userId]) => userId === 985), true);
   assert.equal(toolArgs.length, 1);
-  assert.equal(toolArgs[0][7], true);
-  assert.equal(toolArgs[0][8], providerAbort.signal);
-  assert.equal(toolArgs[0][9], true);
-  assert.equal(toolArgs[0][11], true);
+  assert.equal(toolArgs[0][7], providerAbort.signal);
+  assert.equal(toolArgs[0][8], true);
+  assert.equal(toolArgs[0][10], true);
 });
 
 

@@ -2,7 +2,6 @@ import type { Prisma } from "@prisma/client";
 
 import { decryptSecret } from "@/lib/crypto/byokCipher";
 import prisma from "@/lib/prisma";
-import { HTPR_6817_SLACK_APP_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { getRedis } from "@/lib/redis";
 import { callSlackApi } from "@/lib/slack/api";
 
@@ -88,7 +87,6 @@ export async function resolveSlackActor(
     select: {
       encryptedBotToken: true,
       id: true,
-      installedByUserId: true,
       slackTeamId: true,
       teamId: true,
       team: { select: { aiProviderSettings: true } },
@@ -103,12 +101,7 @@ export async function resolveSlackActor(
 
   const botToken = decryptSecret(install.encryptedBotToken);
   let user: LinkedSlackUser | null = install.userLinks[0]?.user ?? null;
-  const disconnectedUserId = await getSlackAutoLinkDisabledUserId(install.id, slackUserId);
-  let slackAppEnabled = await isFeatureEnabled(
-    HTPR_6817_SLACK_APP_FLAG,
-    disconnectedUserId ?? user?.id ?? install.installedByUserId,
-  );
-  if (disconnectedUserId && slackAppEnabled) return null;
+  if (await getSlackAutoLinkDisabledUserId(install.id, slackUserId)) return null;
   if (user && !(await isSlackInstallTeamMember(install.id, user.id))) {
     await prisma.slackUserLink.deleteMany({
       where: { installId: install.id, slackUserId },
@@ -125,8 +118,7 @@ export async function resolveSlackActor(
     ]);
     const match = selectConfirmedUniqueTeamMember(slackResult?.user, teamMembers);
     if (match) {
-      slackAppEnabled = await isFeatureEnabled(HTPR_6817_SLACK_APP_FLAG, match.id);
-      if (slackAppEnabled && (slackResult?.user?.is_bot || slackResult?.user?.deleted)) return null;
+      if (slackResult?.user?.is_bot || slackResult?.user?.deleted) return null;
       try {
         const link = await prisma.slackUserLink.create({
           data: {
@@ -150,8 +142,7 @@ export async function resolveSlackActor(
     }
   }
 
-  if (user) slackAppEnabled = await isFeatureEnabled(HTPR_6817_SLACK_APP_FLAG, user.id);
-  if (slackAppEnabled && user && !(await isSlackInstallTeamMember(install.id, user.id))) {
+  if (user && !(await isSlackInstallTeamMember(install.id, user.id))) {
     return null;
   }
   return user

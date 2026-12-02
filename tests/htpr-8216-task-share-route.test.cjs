@@ -3,8 +3,8 @@ const test = require("node:test");
 const { NextRequest, NextResponse } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 
-function fixture(options = {}) {
-  const calls = [], flags = [];
+function fixture() {
+  const calls = [];
   const auth = { user: { id: 7 }, agentId: "agent-owner", agentRole: "write" };
   const mocks = {
     "@/lib/mcp/routeWrapper": {
@@ -17,12 +17,6 @@ function fixture(options = {}) {
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
     "@/lib/mcp/listParams": { findIdParamOutOfRange: () => null, idOutOfRangeMessage: () => "" },
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => auth.user },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      flags.push({ key, userId });
-      assert.equal(key, "htpr-8216-agent-task-share");
-      assert.equal(userId, auth.user.id);
-      return options.flagEnabled !== false;
-    } },
     "@/lib/prisma": { default: {} },
     "@/lib/tasks/taskSharing": {
       shareTaskWithLink: async ({ taskId }) => {
@@ -38,7 +32,6 @@ function fixture(options = {}) {
   const { GET, POST } = load("src/lib/mcp/operations/tasks/share/operation.ts", mocks);
   return {
     calls,
-    flags,
     get: (taskId) => GET(new NextRequest(`http://mcp.test/api/mcp/tasks/share?taskId=${taskId}`, { method: "GET" })),
     post: (body) => POST(new NextRequest("http://mcp.test/api/mcp/tasks/share", {
       method: "POST",
@@ -66,17 +59,6 @@ test("the read door says whether the ticket is public", async () => {
   assert.equal(body.share.isPublic, false);
   assert.equal(body.share.link, null);
   assert.deepEqual(f.calls, [{ door: "read", taskId: 42 }]);
-});
-
-test("flag off: both doors refuse before any share write or read", async () => {
-  const f = fixture({ flagEnabled: false });
-  const write = await f.post({ taskId: 42 });
-  assert.equal(write.status, 404);
-  assert.equal((await write.json()).error, "Ticket sharing is not enabled");
-  const read = await f.get(42);
-  assert.equal(read.status, 404);
-  assert.equal((await read.json()).error, "Ticket sharing is not enabled");
-  assert.deepEqual(f.calls, []);
 });
 
 test("a missing or non-integer taskId is refused", async () => {

@@ -13,6 +13,15 @@ class AttachmentBatchError extends Error {
   }
 }
 
+class AttachmentInputRefusalError extends Error {
+  constructor(message, failedFiles = []) {
+    super(message);
+    this.name = "AttachmentInputRefusalError";
+    this.refusal = { status: 400, reason: "invalid_field", field: "files", message };
+    this.failedFiles = failedFiles;
+  }
+}
+
 function setup() {
   const state = { failure: null, crashes: [], broadcasts: [] };
   const operation = load("src/lib/mcp/operations/tasks/attachments/operation.ts", {
@@ -28,7 +37,13 @@ function setup() {
     },
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/mcp/auth": { validateMcpAuth: async () => ({ user: { id: 985 }, teamScope: null }), checkMcpRateLimit: async () => null },
-    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler },
+    "@/lib/mcp/routeWrapper": {
+      wrapMcpRoute: (handler) => handler,
+      reportServerFault: (_request, error) => {
+        console.error('[MCP] operation failed', error);
+        state.crashes.push(error);
+      },
+    },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_request, error) => state.crashes.push(error) },
     "@/lib/prisma": {
       default: {
@@ -42,7 +57,7 @@ function setup() {
       findTaskByIdentifier: async () => ({ id: 1, projectId: 15 }),
       taskIdentifierErrorResponse: () => null,
     },
-    "@/lib/mcp/attachments/storeBatch": { AttachmentBatchError },
+    "@/lib/mcp/attachments/storeBatch": { AttachmentBatchError, AttachmentInputRefusalError },
     "@/lib/mcp/attachments/storeLockedBatch": {
       storeAttachmentBatchWithTargetLock: async () => {
         throw state.failure;
@@ -111,6 +126,24 @@ test("a URL that returns a web page is logged as a caller warning, never a produ
   assert.deepEqual(state.broadcasts, []);
 });
 
+test("a caller input refusal keeps the per-file detail without an error log (HTPR-9612)", async () => {
+  setup.failure = new AttachmentInputRefusalError(
+    "Unsupported Content-Type from URL: text/html",
+    [{ index: 0, filename: "page.png", error: "Unsupported Content-Type from URL: text/html" }]
+  );
+  const { state, response, warnings, errors } = await call();
+  assert.equal(response.status, 400);
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.error, "Unsupported Content-Type from URL: text/html");
+  assert.deepEqual(response.body.failed_files, [
+    { index: 0, filename: "page.png", error: "Unsupported Content-Type from URL: text/html" },
+  ]);
+  assert.deepEqual(errors, []);
+  assert.equal(warnings.length, 1);
+  assert.equal(warnings[0][1].status, 400);
+  assert.deepEqual(state.crashes, []);
+});
+
 test("every caller mistake stays out of the error stream", async () => {
   for (const status of [400, 404, 409]) {
     setup.failure = new AttachmentBatchError("Task not found or access denied", status, true);
@@ -127,7 +160,7 @@ test("a server failure still logs and reports as an error", async () => {
   assert.equal(response.status, 500);
   assert.deepEqual(warnings, []);
   assert.equal(errors.length, 1);
-  assert.equal(errors[0][0], "[MCP attachments]");
+  assert.equal(errors[0][0], "[MCP] operation failed");
   assert.equal(state.crashes.length, 1);
 });
 

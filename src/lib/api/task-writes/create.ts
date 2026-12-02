@@ -6,6 +6,7 @@ import create from "@/utils/controllers/tasks/create";
 import generateRank from "@/utils/generateRank";
 import prisma from "@/lib/prisma";
 import { broadcastBoardChange } from "@/lib/realtime/server";
+import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { createFullScreenTaskAndReturn } from "./create-fullscreen";
 import { taskWriteRoute } from "./route";
@@ -32,12 +33,16 @@ export const POST = taskWriteRoute({
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
       }
       const agentId = actingAgent.agentId ?? undefined;
+      const boardChanged = () => {
+        void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        void recordHumanBoardActivity(projectId, { agentId, source: session.source });
+      };
 
       if (fullScreenTask) {
         const newTask = await createFullScreenTaskAndReturn(projectId, userId, projectIdentifier, title, userObj, agentId);
         if (newTask.error && newTask.status) return NextResponse.json({ message: newTask.message }, { status: newTask.status });
         if (newTask.error) return NextResponse.json({ newTask }, { status: 406 });
-        void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        boardChanged();
         return NextResponse.json({ newTask }, { status: 200 });
       }
       const createResponseEnabled = await isFeatureEnabled(HTPR_7740_CREATE_RESPONSE_FLAG, session.userId);
@@ -62,7 +67,7 @@ export const POST = taskWriteRoute({
       }
       if (ranking && section) {
         const response = await create({ title, description: agentId ? await inlineAgentImagesForUser(description ?? "", session.userId, { inlineImages: body.inline_images }) : description, section, userId: createResponseEnabled ? userId ?? userObj.id : userId, ranking, projectId, sectionId, index, currentUser: userObj, agentId });
-        if (response.status === 200) void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+        if (response.status === 200) boardChanged();
         return NextResponse.json(response.json, { status: response.status });
       }
       const task = await prisma.task.findFirst({
@@ -72,7 +77,7 @@ export const POST = taskWriteRoute({
         const ranking = generateRank(createResponseEnabled ? task.ranking || undefined : task.ranking, undefined);
         if (ranking) {
           const response = await create({ title, description: "", section: createResponseEnabled ? section : task.section, userId: userObj.id, ranking, projectId, sectionId, currentUser: userObj, agentId });
-          if (response.status === 200) void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+          if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }
       } else {
@@ -80,7 +85,7 @@ export const POST = taskWriteRoute({
         if (section) {
           const taskRanking = createResponseEnabled ? ranking || generateRank(undefined, undefined) : ranking;
           const response = await create({ title, description: "", section: section.section_title, userId: userObj.id, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
-          if (response.status === 200) void broadcastBoardChange(projectId, { originUserId: userObj?.id });
+          if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }
       }

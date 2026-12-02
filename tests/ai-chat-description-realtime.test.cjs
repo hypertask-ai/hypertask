@@ -94,7 +94,7 @@ function fixture(overrides = {}) {
     user: { id: USER_ID },
     actingAgentId: null,
     bulkPreviewsIssued: new Set(),
-    context: { bulkScopeConfirmationEnabled: false },
+    context: { bulkScopePreviews: new Map() },
     body: {},
     inlineAgentImagesForUser: async (html) => html,
     sendStatus() {},

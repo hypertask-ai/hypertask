@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "eslint-plugin-tailwindcss";
 
 const rootDirectory = dirname(dirname(fileURLToPath(import.meta.url)));
+const radiusBaselineText = readFileSync(new URL("./radius-baseline.json", import.meta.url), "utf8");
+const radiusBaseline = JSON.parse(radiusBaselineText);
 const themeDirectory = join(rootDirectory, "src/styles/tailwindThemes");
 const colorTokenFiles = [
   join(rootDirectory, "tailwind.config.ts"),
@@ -137,7 +140,12 @@ const noUnapprovedColorLiterals = {
 
 function forbiddenUtility(token, filename) {
   const importantFree = token.replace(/(^|:)!/, "$1").replace(/!$/, "");
-  const base = importantFree.split(":").at(-1);
+  const base = importantFree.split(/:(?![^\[]*\])/).at(-1);
+  const radius = base.match(/^rounded(?:-(?:[trblse]|ss|se|ee|es|tl|tr|br|bl))?-\[(.+)\]$/)
+    || base.match(/^\[(?:--[\w-]*radius[\w-]*|border(?:-(?:top-left|top-right|bottom-left|bottom-right|start-start|start-end|end-start|end-end))?-radius):(.+)\]$/);
+  if (radius && !/^(?:0|0px|2px|4px|var\(--radius-[\w-]+\))$/.test(radius[1])) {
+    return "unapproved radius";
+  }
 
   if (/^border-white(?:\/.*)?$/.test(base)) return "white border";
   if (base === "border-white-black") {
@@ -160,26 +168,69 @@ const noForbiddenUtilities = {
   meta: {
     type: "problem",
     docs: { description: "Disallow Tailwind utilities forbidden by the Hypertask style guide" },
-    schema: [],
+    schema: [{
+      type: "object",
+      properties: { ignoreRadiusBaseline: { type: "boolean" } },
+      additionalProperties: false,
+    }],
     messages: {
       forbiddenUtility: "Remove forbidden {{kind}} utility '{{className}}' and use the style-guide pattern.",
+      forbiddenRadius: "Corners are 0, 2 or 4px only: use rounded-[2px] or rounded-[4px] instead of '{{className}}'.",
     },
   },
   create(context) {
     const filename = (context.filename || context.getFilename())
       .replaceAll("\\", "/")
       .replace(`${rootDirectory.replaceAll("\\", "/")}/`, "");
+    const radii = [];
     return {
       JSXAttribute(node) {
         for (const token of classTokens(node)) {
           const kind = forbiddenUtility(token, filename);
-          if (kind) {
-            context.report({
-              node,
-              messageId: "forbiddenUtility",
-              data: { kind, className: token },
-            });
-          }
+          if (!kind) continue;
+          const report = {
+            node,
+            messageId: kind === "unapproved radius" || kind === "oversized radius"
+              ? "forbiddenRadius"
+              : "forbiddenUtility",
+            data: { kind, className: token },
+          };
+          if (report.messageId === "forbiddenRadius") radii.push(report);
+          else context.report(report);
+        }
+      },
+      "Program:exit"() {
+        const allowance = context.options[0]?.ignoreRadiusBaseline ? 0 : radiusBaseline[filename] ?? 0;
+        for (const report of radii.sort((a, b) => a.node.range[0] - b.node.range[0]).slice(allowance)) {
+          context.report(report);
+        }
+      },
+    };
+  },
+};
+
+const noGoogleFonts = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      remoteFont: "Use next/font/local with a committed .woff2 file under src/lib/fonts/files/ instead of next/font/google.",
+    },
+  },
+  create(context) {
+    function check(node, source) {
+      if (source?.value === "next/font/google") {
+        context.report({ node, messageId: "remoteFont" });
+      }
+    }
+    return {
+      ImportDeclaration(node) { check(node, node.source); },
+      ExportNamedDeclaration(node) { check(node, node.source); },
+      ExportAllDeclaration(node) { check(node, node.source); },
+      ImportExpression(node) { check(node, node.source); },
+      CallExpression(node) {
+        if (node.callee.type === "Identifier" && node.callee.name === "require") {
+          check(node, node.arguments[0]);
         }
       },
     };
@@ -187,17 +238,34 @@ const noForbiddenUtilities = {
 };
 
 export const styleGuidePlugin = {
-  meta: { name: "hypertask-style-guide", version: "1.0.0" },
+  meta: {
+    name: "hypertask-style-guide",
+    version: createHash("sha256").update(readFileSync(new URL(import.meta.url))).update(radiusBaselineText).digest("hex"),
+  },
   rules: {
     "no-raw-tailwind-colors": noRawTailwindColors,
     "no-unapproved-color-literals": noUnapprovedColorLiterals,
     "no-forbidden-utilities": noForbiddenUtilities,
+    "no-google-fonts": noGoogleFonts,
   },
 };
 
 const plugins = {
   "hypertask-style": styleGuidePlugin,
-  tailwindcss,
+  tailwindcss: {
+    ...tailwindcss,
+    rules: {
+      ...tailwindcss.rules,
+      "no-custom-classname": {
+        ...tailwindcss.rules["no-custom-classname"],
+        create(context) {
+          return context.filename.endsWith(".tsx")
+            ? tailwindcss.rules["no-custom-classname"].create(context)
+            : {};
+        },
+      },
+    },
+  },
 };
 const settings = {
   tailwindcss: {
@@ -209,10 +277,11 @@ const enabledRules = {
   "hypertask-style/no-raw-tailwind-colors": "error",
   "hypertask-style/no-unapproved-color-literals": "error",
   "hypertask-style/no-forbidden-utilities": "error",
+  "hypertask-style/no-google-fonts": "error",
 };
 
 export const styleGuideLintConfig = {
-  files: ["src/**/*.tsx"],
+  files: ["src/**/*.{ts,tsx}"],
   languageOptions: {
     parserOptions: {
       ecmaVersion: "latest",

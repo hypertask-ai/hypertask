@@ -13,8 +13,6 @@ import {
   TFilterMatch,
   supportsMatchMode,
 } from "@/models/Filters/model";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8171_HIDE_TAGS_FLAG } from "@/lib/flags/definitions/htpr-8171-hide-tags";
 import { ModalBody } from "reactstrap";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { useRecoilValue } from "@/lib/state";
@@ -117,9 +115,8 @@ export const ToggleFilterType = ({
   handleFilterChange: (filter: TFilterMatch) => void;
   noun?: string;
 }) => {
-  const tagHideEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG);
   let label = `Match ${selectedOption === "ALL" ? "ALL" : "ANY"} ${noun}`;
-  if (tagHideEnabled && selectedOption === "HIDE") label = `Hide ${noun}`;
+  if (selectedOption === "HIDE") label = `Hide ${noun}`;
   return (
     <div
       className="text-meta cursor-pointer items-center text-white-black text-nowrap"
@@ -161,7 +158,6 @@ const RenderActiveFilters: FC<RenderActiveFiltersProps> = ({
   elKey,
 }) => {
   const currentUser = useRecoilValue(currentUserAtom);
-  const tagHideEnabled = useFlag(HTPR_8171_HIDE_TAGS_FLAG);
   const getPayloadToDisplay = (currentlyActive: IFilter) => {
     let payload: any[];
     switch (currentlyActive.type) {
@@ -216,7 +212,7 @@ const RenderActiveFilters: FC<RenderActiveFiltersProps> = ({
   return (
     <span className="text-micro font-medium">
       {displayText}
-      {tagHideEnabled && currentlyActive.type === "Labels" && currentlyActive.match === "HIDE" ? (
+      {currentlyActive.type === "Labels" && currentlyActive.match === "HIDE" ? (
         <span className="ml-1 text-text-light-gray">· Hide</span>
       ) : null}
       {supportsMatchMode(currentlyActive.type) && currentlyActive.match === "ALL" && (

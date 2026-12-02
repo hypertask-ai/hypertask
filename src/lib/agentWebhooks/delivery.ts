@@ -1,8 +1,6 @@
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
 import { openWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
-import { AGENT_WEBHOOK_AUTH_HEADER_FLAG } from "@/lib/flags/definitions/htpr-7905-agent-webhook-auth-header";
 import { postSignedWebhook } from "@/lib/mcp/webhooks/delivery";
 import { queueAgentWebhookDelivery } from "./queue";
 
@@ -20,12 +18,10 @@ export type AgentWebhookAttemptResult =
   | { status: "delivered"; statusCode: number }
   | { status: "retrying" | "failed"; statusCode: number | null; error: string | null };
 
-async function openAuthHeader(
+function openAuthHeader(
   subscription: { authHeaderName: string | null; authHeaderValue: string | null },
-  userId: number,
-): Promise<{ name: string; value: string } | null | "unreadable"> {
+): { name: string; value: string } | null | "unreadable" {
   if (!subscription.authHeaderName || !subscription.authHeaderValue) return null;
-  if (!(await isFeatureEnabled(AGENT_WEBHOOK_AUTH_HEADER_FLAG, userId))) return null;
   try {
     return {
       name: subscription.authHeaderName,
@@ -116,10 +112,7 @@ export async function deliverAgentWebhook(
     }
   }
 
-  const authHeader = await openAuthHeader(
-    delivery.subscription,
-    delivery.subscription.agent.userId,
-  );
+  const authHeader = openAuthHeader(delivery.subscription);
   const result =
     authHeader === "unreadable"
       ? { ok: false as const, statusCode: null, error: "Saved auth header could not be read" }

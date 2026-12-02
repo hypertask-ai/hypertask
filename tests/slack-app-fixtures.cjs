@@ -30,18 +30,18 @@ function loadTs(relativePath, mocks = {}) {
       "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} },
       "@/lib/planLimitNotifications": { notifyPlanLimitOwner: async () => {} },
       "@/utils/controllers/tasks/userCommentCounts": { userCommentCountsByTaskId: async () => new Map() },
-      "@/lib/flags": { HTPR_6817_SLACK_APP_FLAG: "htpr-6817-slack-app", isFeatureEnabled: async () => false },
-      "@/lib/slack/feature": { isSlackAppEnabled: async () => false },
+      "@/lib/flags": { isFeatureEnabled: async () => false },
       "@/lib/prisma": { __esModule: true, default: new Proxy({}, { get: () => { throw new Error("Unexpected database access in test"); } }) },
       "@/lib/redis": { getRedis: async () => { throw new Error("Unexpected Redis access in test"); } },
     };
-    new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-      if (request in mocks) return mocks[request];
-      if (Object.hasOwn(defaults, request)) return defaults[request];
-      if (request.startsWith("@/")) return load(path.join(root, "src", `${request.slice(2)}.ts`));
-      if (request.startsWith(".")) return load(path.resolve(path.dirname(filename), `${request}.ts`));
-      return require(request);
-    });
+    new Function("require", "module", "exports", javascript)((specifier) => {
+      if (specifier in mocks) return mocks[specifier];
+      if (Object.hasOwn(defaults, specifier)) return defaults[specifier];
+      if (specifier.startsWith("@/")) return load(path.join(root, "src", `${specifier.slice(2)}.ts`));
+      if (specifier.startsWith(".")) return load(path.resolve(path.dirname(filename), `${specifier}.ts`));
+      if (!specifier.startsWith(".") && !specifier.startsWith("@/") && !specifier.startsWith("src/") && !specifier.startsWith("scripts/") && !path.isAbsolute(specifier)) return require(specifier);
+      throw new Error(`Missing module: ${specifier} from ${filename}`);
+    }, mod, mod.exports);
     return mod.exports;
   }
   return load(path.join(root, relativePath));

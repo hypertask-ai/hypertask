@@ -112,6 +112,7 @@ test('authenticated HTTP requests evaluate the flag for the user and advertise t
     const calls = []
     const isolated = loader({
       './tools': { MCP_TOOLS: legacy },
+      './code-mode': { appendCodeModeTools: async (tools) => tools },
       '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
       '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools, queueAiFeedback: () => {} },
       '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },

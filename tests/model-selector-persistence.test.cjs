@@ -5,7 +5,7 @@ const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const { QueryClient, QueryClientProvider, useQueryClient } = require("@tanstack/react-query");
 const axios = require("axios");
 
 const root = path.resolve(__dirname, "..");
@@ -34,7 +34,7 @@ stubSource("src/hooks/General/useCurrentBoardBilling.ts", {
 });
 stubSource("src/hooks/General/useGetUserPreferences.tsx", {
   USER_PREFERENCES_QUERY_KEY: ["preferences"],
-  useGetUserPreferences: () => ({ data: { aiModelPreferences: { aiChat: "claude-haiku-5-5" } } }),
+  useGetUserPreferences: () => ({ data: useQueryClient().getQueryData(["preferences"]) ?? { aiModelPreferences: { aiChat: "claude-haiku-5-5" } } }),
 });
 stubSource("src/hooks/useTeamAiProviders.ts", {
   useTeamAiProviders: () => ({ enabledProviders, isLoading: providersLoading }),
@@ -60,7 +60,7 @@ for (const [filename, cached] of originalCache) require.cache[filename] = cached
 
 const flagValues = (haiku) => ({});
 
-async function withPicker(run, { preferenceHook = false, initialFlags, mobile = false, selectedId = "claude-haiku-5-5" } = {}) {
+async function withPicker(run, { preferenceHook = false, initialFlags, mobile = false, selectedId = "claude-haiku-5-5", surface = "aiChat" } = {}) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://fixture.invalid/chat" });
   const previous = {
     React: global.React, window: global.window, document: global.document,
@@ -78,8 +78,9 @@ async function withPicker(run, { preferenceHook = false, initialFlags, mobile = 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const reactRoot = createRoot(document.getElementById("root"));
   const chosen = [];
+  let preference;
   function PreferencePicker() {
-    const preference = useAiModelPreference("aiChat");
+    preference = useAiModelPreference(surface);
     return React.createElement(ModelSelectorDropdown, {
       aiSelected: preference.currentAiOption,
       optionCallback: preference.setAiOption,
@@ -102,7 +103,7 @@ async function withPicker(run, { preferenceHook = false, initialFlags, mobile = 
   };
   try {
     await update();
-    await run({ chosen, writes, update, client, container: document.getElementById("root") });
+    await run({ chosen, writes, update, client, getPreference: () => preference, container: document.getElementById("root") });
   } finally {
     await act(async () => reactRoot.unmount());
     client.clear();
@@ -199,29 +200,39 @@ test("explicit user selection still saves while model flags are unresolved", asy
 });
 
 for (const mobile of [false, true]) {
-  test(`saved Fast is retained until its flag loads (${mobile ? "mobile" : "desktop"})`, async () => {
+  test(`saved Fast is retained (${mobile ? "mobile" : "desktop"})`, async () => {
     await withPicker(async ({ chosen, update }) => {
       await update(flagValues(false));
       assert.deepEqual(chosen, []);
-      await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": true });
-      assert.deepEqual(chosen, []);
-      await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
-      assert.deepEqual(chosen, ["claude-haiku-5-5"]);
     }, { mobile, selectedId: "deepseek-v4.1-flash-fast" });
   });
 }
 
-test("the model picker lists Fast only while its ticket flag is On", async () => {
+test("the model picker lists Fast", async () => {
   await withPicker(async ({ container, update }) => {
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
+    await update(flagValues(false));
     await act(async () => container.querySelector("button").click());
     const modelMenu = [...container.querySelectorAll("button")].find((button) => button.textContent.startsWith("Model"));
     await act(async () => modelMenu.click());
-    const hasFast = () => [...container.querySelectorAll("button")].some((button) => button.textContent.includes("DeepSeek V4.1 Flash Fast"));
-    assert.equal(hasFast(), false);
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": true });
-    assert.equal(hasFast(), true);
-    await update({ ...flagValues(false), "htpr-7730-deepseek-flash-fast": false });
-    assert.equal(hasFast(), false);
+    assert.equal([...container.querySelectorAll("button")].some((button) => button.textContent.includes("DeepSeek V4.1 Flash Fast")), true);
   });
 });
+
+for (const surface of ["aiChat", "taskWriter", "writeWithAi", "improveWriting", "askAi"]) {
+  test(`migrated ${surface} replaces the browser's old choice once and later manual picks stick`, async () => {
+    await withPicker(async ({ writes, update, client, getPreference, container }) => {
+      await update();
+      assert.equal(getPreference().currentAiOption.id, surface === "taskWriter" ? "auto" : "claude-haiku-5-5");
+      await act(async () => client.setQueryData(["preferences"], { aiModelPreferences: { [surface]: "auto" } }));
+      await update({ "htpr-9019-saved-model-auto": true });
+      assert.equal(getPreference().currentAiOption.id, "auto");
+      assert.match(container.textContent, /Auto/);
+      assert.deepEqual(writes, [], "rendering saved Auto must not persist a concrete fallback");
+      await act(async () => getPreference().setAiOption(getAiModelOptionById("claude-haiku-5-5", true)));
+      await update();
+      assert.equal(getPreference().currentAiOption.id, "claude-haiku-5-5");
+      assert.equal(client.getQueryData(["preferences"]).aiModelPreferences.teams["fixture-team"][surface], "claude-haiku-5-5");
+      assert.deepEqual(writes, [{ aiModelPreferences: { [surface]: "claude-haiku-5-5" }, aiModelPreferencesTeamId: "fixture-team" }]);
+    }, { preferenceHook: true, surface, initialFlags: { "htpr-9019-saved-model-auto": true } });
+  });
+}

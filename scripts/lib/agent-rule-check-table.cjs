@@ -29,6 +29,7 @@ function cells(line) {
 
 function ruleChecks(markdown) {
   return markdown
+    .split(/^## /m)[0]
     .split(/\r?\n/)
     .filter((line) => line.trim().startsWith("|"))
     .map(cells)
@@ -81,4 +82,58 @@ function problems(rulesMarkdown, tableMarkdown, exists = (path) => fs.existsSync
   return found;
 }
 
-module.exports = { alwaysRules, ruleChecks, checkPaths, problems, NOTHING_YET, RULES_HEADING, TABLE_FILE };
+function codebaseGates(markdown) {
+  const lines = sectionLines(markdown, "## Codebase and CI gates") ?? [];
+  const start = lines.findIndex((line) => cells(line).join("|") === "Constraint|Gate file|Check or ESLint rule");
+  if (start === -1) return [];
+  const separator = cells(lines[start + 1] ?? "");
+  if (separator.length !== 3 || !separator.every((cell) => /^:?-+:?$/.test(cell))) return [];
+  return lines.slice(start + 2)
+    .filter((line) => line.trim().startsWith("|"))
+    .map(cells)
+    .map(([constraint, gate = "", check = ""]) => ({ constraint, gate, check }));
+}
+
+function registeredRuleIds() {
+  const config = fs.readFileSync(join(REPO_ROOT, "eslint.config.mjs"), "utf8");
+  const ids = new Set();
+  for (const [, binding, file] of config.matchAll(/import\s*\{\s*(\w+)\s*\}\s*from\s*["']\.\/(eslint-local-rules\/[^"']+\.mjs)["']/g)) {
+    if (!new RegExp(`\\b${binding}\\b`).test(config.slice(config.indexOf("export default")))) continue;
+    const source = fs.readFileSync(join(REPO_ROOT, file), "utf8");
+    const plugins = new Map([...source.matchAll(/(?:^|[,{])\s*["']?([a-z0-9-]+)["']?\s*:\s*(\w+Plugin)\b/gm)].map(([, prefix, name]) => [name, prefix]));
+    const blocks = [...source.matchAll(/export const (\w+Plugin)\s*=\s*\{[\s\S]*?\brules:\s*\{([^}]+)\}/g)]
+      .map(([, name, rules]) => [plugins.get(name), rules]);
+    for (const [, prefix, rules] of source.matchAll(/\bplugins:\s*\{\s*["']?([a-z0-9-]+)["']?\s*:\s*\{[\s\S]*?\brules:\s*\{([^}]+)\}/g)) blocks.push([prefix, rules]);
+    for (const [prefix, rules] of blocks) {
+      if (!prefix) continue;
+      for (const [, key] of rules.matchAll(/(?:^|,)\s*["']?([a-z0-9-]+)["']?\s*:/g)) ids.add(`${prefix}/${key}`);
+    }
+  }
+  return ids;
+}
+
+function gateProblems(tableMarkdown, { exists = (file) => fs.existsSync(join(REPO_ROOT, file)), knownRuleIds = registeredRuleIds() } = {}) {
+  const rows = codebaseGates(tableMarkdown);
+  if (rows.length === 0) return [`${TABLE_FILE} has no Codebase and CI gates table rows.`];
+  const found = [];
+  for (const { constraint, gate, check } of rows) {
+    if (!constraint) found.push("A codebase gate row has no constraint.");
+    const paths = checkPaths(gate);
+    const checks = checkPaths(check);
+    if (paths.length === 0) found.push(`No gate file: ${constraint}`);
+    if (checks.length === 0) found.push(`No check or ESLint rule: ${constraint}`);
+    for (const file of paths) {
+      if (!exists(file)) found.push(`Missing gate file (${file}): ${constraint}`);
+    }
+    for (const token of checks) {
+      if (/^(?:\.github|scripts|tests|src|e2e|eslint-local-rules)\//.test(token) || /\.(?:cjs|mjs|js|ts|yml|sh)$/.test(token)) {
+        if (!exists(token)) found.push(`Missing check file (${token}): ${constraint}`);
+      } else if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(token) || !knownRuleIds.has(token)) {
+        found.push(`Unknown ESLint rule ID (${token}): ${constraint}`);
+      }
+    }
+  }
+  return found;
+}
+
+module.exports = { alwaysRules, ruleChecks, checkPaths, problems, codebaseGates, gateProblems, NOTHING_YET, RULES_HEADING, TABLE_FILE };

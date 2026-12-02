@@ -2,10 +2,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const noop = () => {};
-const FLAG = "htpr-7764-chat-running";
 const { createSessionStreams } = loader()("src/lib/aiChat/sessionStreams.ts");
 
-function fixture({ enabled = true, mobile = false, parallel = true, sidebar = true, targetKind = "ai" } = {}) {
+function fixture({ mobile = false, parallel = true, sidebar = true, targetKind = "ai" } = {}) {
   const view = mount();
   HTMLElement.prototype.scrollIntoView = noop;
   const Chat = React.createContext(null);
@@ -15,10 +14,9 @@ function fixture({ enabled = true, mobile = false, parallel = true, sidebar = tr
   let streams, select, refresh, minimize, current = "A", minimized = false;
   const mocks = {
     "next/navigation": { usePathname: () => "/project", useSearchParams: () => parameters, useRouter: () => ({ push: noop }) },
-    "@/lib/flags/definitions/htpr-8261-chat-cleanup": { HTPR_8261_CHAT_CLEANUP_FLAG: "htpr-8261-chat-cleanup" },
-    "@/hooks/useFlag": { useFlag: key => key === FLAG ? enabled : key === "htpr-7765-parallel-chats" ? parallel : ["htpr-7688-past-chats-first", "htpr-7773-chat-header-name", "htpr-7708-chat-list-rows"].includes(key) },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-7765-parallel-chats" ? parallel : ["htpr-7688-past-chats-first", "htpr-7773-chat-header-name", "htpr-7708-chat-list-rows"].includes(key) },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
-    "@/lib/flags/keys": { HTPR_7764_CHAT_RUNNING_FLAG: FLAG, HTPR_7765_PARALLEL_CHATS_FLAG: "htpr-7765-parallel-chats" },
+    "@/lib/flags/keys": { HTPR_7765_PARALLEL_CHATS_FLAG: "htpr-7765-parallel-chats" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => React.useContext(Chat) },
     "@/lib/contexts/mobileContext": { MobileViewContext: Mobile },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -102,19 +100,6 @@ for (const mobile of [false, true]) {
   });
 }
 
-test("flag Off hides all indicators while concurrent replies and row selection stay available", () => {
-  const view = fixture({ enabled: false });
-  try {
-    view.update(() => { view.streams.get("A").setIsTyping(true); view.streams.get("B").setIsTyping(true); });
-    view.menu();
-    assert.equal(view.container.querySelector('[role="status"]'), null);
-    view.update(() => view.container.querySelector('[data-command-key="session:B"]').click());
-    assert.match(view.container.querySelector('[aria-label="Switch conversation"]').textContent, /Chat B/);
-    assert.equal(view.streams.get("A").isTyping, true);
-    assert.equal(view.streams.get("B").isTyping, true);
-  } finally { view.close(); }
-});
-
 test("legacy single-stream mode marks the streaming session after selecting an idle chat", () => {
   const view = fixture({ parallel: false, sidebar: false });
   try {
@@ -142,28 +127,18 @@ for (const targetKind of ["native-agent", "external-agent"]) {
   });
 }
 
-for (const enabled of [true, false]) {
-  test(`minimized floating chat ${enabled ? "shows the running indicator on its own pill and clears it" : "shows no running indicator while the flag is Off"}`, () => {
-    const view = fixture({ enabled, sidebar: false });
-    try {
-      view.minimize();
-      const pill = () => view.container.querySelector('[aria-label="Close AI chat"]').closest("button");
-      assert.match(pill().textContent, /Chat A/);
-      assert.equal(pill().querySelector('[role="status"]'), null);
-      view.update(() => view.streams.get("A").setIsTyping(true));
-      assert.equal(pill().querySelector('[aria-label="Chat running"]') !== null, enabled);
-      view.update(() => view.streams.get("B").setIsTyping(true));
-      assert.equal(pill().querySelectorAll('[role="status"]').length, enabled ? 1 : 0);
-      view.update(() => { view.streams.get("A").setIsTyping(false); view.streams.get("B").setIsTyping(false); });
-      assert.equal(pill().querySelector('[role="status"]'), null);
-    } finally { view.close(); }
-  });
-}
-
-test("indicator flag ships for Everyone with a low-risk rollback", () => {
-  const definition = loader()("src/lib/flags/definitions/htpr-7764-chat-running.ts").default;
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
+test("minimized floating chat shows its running indicator and clears it", () => {
+  const view = fixture({ sidebar: false });
+  try {
+    view.minimize();
+    const pill = () => view.container.querySelector('[aria-label="Close AI chat"]').closest("button");
+    assert.match(pill().textContent, /Chat A/);
+    assert.equal(pill().querySelector('[role="status"]'), null);
+    view.update(() => view.streams.get("A").setIsTyping(true));
+    assert.equal(pill().querySelector('[aria-label="Chat running"]') !== null, true);
+    view.update(() => view.streams.get("B").setIsTyping(true));
+    assert.equal(pill().querySelectorAll('[role="status"]').length, 1);
+    view.update(() => { view.streams.get("A").setIsTyping(false); view.streams.get("B").setIsTyping(false); });
+    assert.equal(pill().querySelector('[role="status"]'), null);
+  } finally { view.close(); }
 });

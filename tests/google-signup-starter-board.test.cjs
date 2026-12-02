@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '..')
 const flagKey = 'htpr-7030-google-signup-starter-board'
 const userId = 100
 const guestId = 900
-const connectTaskTitle = 'Connect Hypertask to Claude or ChatGPT'
+const connectTaskTitle = 'Connect your AI to Hypertask'
 
 function loadTs(relativePath, aliases) {
   aliases = withStubs({
@@ -73,7 +73,6 @@ function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, 
     $transaction: async (callback) => callback(prisma),
     featureFlag: {
       findUnique: async ({ where }) => {
-        if (where.key === 'htpr-7549-first-task-pointer') return { mode: 'OFF' }
         calls.flags.push(where.key)
         if (failFlag) throw new Error('test flag failure')
         return flagMode === null ? null : { mode: flagMode }

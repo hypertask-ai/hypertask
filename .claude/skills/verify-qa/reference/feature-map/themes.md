@@ -7,6 +7,7 @@
 - `rounded-theme` With `htpr-7328-rounded-theme` on, desktop Appearance and Ctrl+K include Material (follows device). It follows the device light or dark setting. The phone list hides it even when the flag is on. Off removes the choice, and a saved Material preference resolves to the system theme.
 - `appearance-heading-once` With `htpr-7870-appearance-heading-once` on, desktop Appearance shows the word Appearance once, at the top of the page, and not again on the card above the theme list. Phone still shows it on the card. Off restores the card label.
 - `amoled-toggle` With `htpr-9027-amoled-toggle` on, a settings switch that is on uses the AMOLED primary, hsl(222 9% 46%), instead of green. The off position and every other theme stay unchanged. Off restores the green on-state in AMOLED.
+- `steady-chrome` With `htpr-9830-tabular-chrome-stability` on, task row times, tab and split counts, phone board counts and AI chat times use same-width digits. `src/app/archived` reserves four digits for each archive tab count. `src/components/AI_CHAT` keeps the phone composer action row 44px tall while its controls load. `src/components/Common` gives the 52px chat attachment thumbnail fixed `width` and `height` and uses same-width digits in task rows and My Tasks tab counts. `src/components/notifications` uses same-width digits in inbox split counts. `src/components/Global` gives phone board picker counts a two-digit width so 9 to 10 does not shift the row. `src/components/PageComponents` reserves the ticket reactions row so the sub-task row and composer stay put. Off restores the current layout.
 
 ## How to get to it (user POV)
 
@@ -28,6 +29,7 @@
 8. On `/settings`, confirm the page title is Settings and the open section is General. Choose Appearance. On desktop, with `htpr-7328-rounded-theme` on, Material (follows device) is in the list and in Ctrl+K. At 390x844 it is absent. Do not need a new theme to prove the row exists; selecting it is the behavior check and must be restored afterward.
 9. With `htpr-7870-appearance-heading-once` on, desktop Appearance shows that word once. At 390x844 the card above the list still says Appearance.
 10. In AMOLED, with `htpr-9027-amoled-toggle` on, turn on an existing settings switch only if one is already on, or read a switch that is already on. The on track is the inner span of the switch: `[role=switch][aria-checked=true] > span`. The on track uses hsl(222 9% 46%), which computes to `rgb(107, 113, 128)`. Porcelain, Graphite, and Dia keep the green on track. Restore the theme cookie when finished.
+11. With `htpr-9830-tabular-chrome-stability` on, probe an inbox split count and a task row time for `font-variant-numeric: tabular-nums`. On a slow network at 390x844, load `/chat`, `/archived` and a ticket with reactions: the composer, the archive tabs and the sub-task row do not move once painted.
 
 Worked on production, 2026-11-20, QA 985. Live modes then:
 `htpr-8054-graphite-2` OWNER_AND_QA, `htpr-9027-amoled-toggle` OWNER_AND_QA,
@@ -58,6 +60,16 @@ are never written back to the state file, so there is nothing to restore there.
 Palette focus matters: press Escape and click a neutral label before Ctrl+K,
 or the settings page's own Search settings input keeps focus.
 
+### Hands-free drive on production
+
+```bash
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+```
+
+Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
+`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
+
 ## Gotchas
 
 - Client hydration replaces the server-selected theme before flags load.
@@ -70,6 +82,7 @@ or the settings page's own Search settings input keeps focus.
 - `ht-verify probe --cookie theme` straight after a pick has reported the cookie absent while `html[data-theme]` already changed; reload the page and probe again before calling the cookie wrong.
 - Desktop Appearance still shows Appearance on the card above the theme list while `htpr-7870-appearance-heading-once` is on.
 - An AMOLED settings switch that is on stays green while `htpr-9027-amoled-toggle` is on.
+- A count or time still changes width while `htpr-9830-tabular-chrome-stability` is on, or the archive tabs, phone chat composer or ticket sub-task row jump while loading.
 
 ### What proof to collect
 

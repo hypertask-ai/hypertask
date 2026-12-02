@@ -28,6 +28,14 @@ on:
   pull_request_target:
     types: [opened, reopened, synchronize, ready_for_review]
     branches: [production]
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - '.github/dependabot.yml'
+      - '.github/workflows/dependabot-lane.yml'
+      - '.github/scripts/dependabot-lane.cjs'
+      - 'tests/dependabot-lane.test.cjs'
+      - 'tests/workflow-path-filters.test.cjs'
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:

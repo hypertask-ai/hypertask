@@ -155,12 +155,10 @@ def design_tokens():
             sizes.add(float(raw))
     for path in (root / "src/lib/fonts").glob("*.ts"):
         text = path.read_text(errors="replace")
-        if "next/font/google" not in text:
+        if "next/font/local" not in text:
             continue
-        imported = re.search(r"import\s*\{([^}]+)\}\s*from\s*[\"']next/font/google", text)
-        if imported:
-            for name in imported.group(1).split(","):
-                fonts.add(name.strip().replace("_", " ").lower())
+        for name in re.findall(r"[\"']\./files/([^\"']+)-latin-[^\"']+\.woff2[\"']", text):
+            fonts.add(name.replace("-", " ").lower())
     if not colors or not sizes or not fonts:
         raise SystemExit("publish refused: the app design tokens read empty; check src/styles/tailwindThemes and tailwind.config.ts")
     return {"colors": sorted(colors), "sizes": sorted(sizes), "fonts": sorted(fonts)}

@@ -7,6 +7,7 @@ const { createHmac, createHash } = require("node:crypto");
 const { createJiti } = require("jiti");
 const ai = require("ai");
 
+const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
 const flagPath = "src/lib/flags/definitions/htpr-7689-prompt-caching.ts";
@@ -14,6 +15,9 @@ const flag = jiti(path.join(root, flagPath));
 const fixtureSecret = "offline-fixture-signing-secret";
 
 function load(file, stubs = {}, globals = {}) {
+  if (!stubs["@/app/api/ai/_lib/aiFunding"]) {
+    stubs = { ...stubs, "@/app/api/ai/_lib/aiFunding": createAiFundingStub(stubs) };
+  }
   const filename = path.join(root, file);
   const code = jiti.transform({ source: fs.readFileSync(filename, "utf8"), filename, ts: true });
   const mod = { exports: {} };
@@ -53,6 +57,7 @@ function harness({ enabled = true, flagError = false, secret = fixtureSecret } =
   };
   const modelApi = load("src/app/api/ai/_lib/modelProvider.ts", {
     "@/lib/net/fetchWithoutBrotli": {},
+    "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
     "@/lib/flags/definitions/htpr-7689-prompt-caching": flag,
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
@@ -341,8 +346,10 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
     const { model, transform } = h.resolve("openai/gpt-fixture");
     const lookups = [];
     const turn = load("src/lib/ai/chatStream/turnModel.ts", {
+      "@/app/api/ai/_lib/tokenPassOrder": {},
+      "@/lib/flags/definitions/htpr-9732-token-pass-order": { HTPR_9732_TOKEN_PASS_ORDER_FLAG: "htpr-9732-token-pass-order" },
       "@/lib/ai/htpr7038ModelReset": { ensureHtpr7038ModelReset: async () => {} },
-      "@/lib/flags/keys": { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG: "htpr-7730-deepseek-flash-fast" },
+      "@/lib/flags/keys": {},
       "@/app/api/ai/_lib/autoModel": { isAutoRequest: () => false },
       "next/server": {},
       "@/lib/prisma": { __esModule: true, default: {
@@ -353,7 +360,7 @@ test("only an ownership-checked chat session becomes a trusted cache scope", asy
       "@/lib/aiModelOptions": { getDefaultAiModelOptionForPlan: () => ({}), isLunaBlockedForPlan: () => false, isGrokGemini4ModelKey: () => false },
       "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: "htpr-7683-ai-chat-ticket-rows" },
       "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
-      "@/lib/flags/definitions/htpr-7681-agent-team-openai-default": { HTPR_7681_AGENT_TEAM_OPENAI_DEFAULT_FLAG: "htpr-7681-agent-team-openai-default" },
+      "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" },
       "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
       "./ticketGroups": {},
       "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "rows prompt" },

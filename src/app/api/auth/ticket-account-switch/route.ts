@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/ticketDetailLocator";
 import {
   resolveTicketAccountSwitch,
+  resolveBoardAccountSwitch,
   siblingSessions,
   type DeviceAccount,
 } from "@/lib/auth/ticketAccountSwitch";
@@ -20,6 +21,7 @@ import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
 import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,13 +62,15 @@ async function deviceAccounts(request: Request): Promise<DeviceAccount[]> {
   return accounts;
 }
 
-async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean }> {
+async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: number }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
     try {
       const body: unknown = await request.json();
-      const record = body && typeof body === "object" ? body as { projectSlug?: unknown; uniqueIndex?: unknown } : {};
-      return { locator: ticketDetailFields(record.projectSlug, record.uniqueIndex), page: false };
+      const record = body && typeof body === "object" ? body as { projectSlug?: unknown; uniqueIndex?: unknown; projectId?: unknown } : {};
+      const projectId = typeof record.projectId === "number" && Number.isSafeInteger(record.projectId) && record.projectId > 0
+        ? record.projectId : undefined;
+      return { locator: ticketDetailFields(record.projectSlug, record.uniqueIndex), page: false, projectId };
     } catch {
       return { locator: null, page: false };
     }
@@ -95,12 +99,15 @@ function finish(request: Request, page: boolean, action: "stay" | "choose" | "sw
 }
 
 export async function POST(request: Request) {
-  const { locator, page } = await readRequest(request);
+  const { locator, page, projectId } = await readRequest(request);
   if (!trustedMutationOrigin(request)) return finish(request, page, "stay", locator);
   const user = await getServerCookieUser();
   if (!user) return finish(request, page, "stay", locator);
-  const enabled = await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, user.id);
-  if (!enabled || !locator) return finish(request, page, "stay", locator);
+  if (projectId && !(await isFeatureEnabled(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG, user.id))) {
+    return finish(request, page, "stay", locator);
+  }
+  const enabled = projectId ? true : await isFeatureEnabled(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG, user.id);
+  if (!enabled || (!locator && !projectId)) return finish(request, page, "stay", locator);
 
   const clientIp = getTicketAccountSwitchClientIp(request);
   if (!clientIp) return finish(request, page, "stay", locator);
@@ -128,17 +135,24 @@ export async function POST(request: Request) {
 
   let decision: Awaited<ReturnType<typeof resolveTicketAccountSwitch>>;
   try {
-    decision = await resolveTicketAccountSwitch({
-      enabled,
-      currentUserId: user.id,
-      projectSlug: locator.projectSlug,
-      uniqueIndex: locator.uniqueIndex,
-      accounts: siblings,
-    });
+    if (projectId) {
+      decision = await resolveBoardAccountSwitch(user.id, projectId, siblings);
+    } else if (locator) {
+      decision = await resolveTicketAccountSwitch({
+        enabled,
+        currentUserId: user.id,
+        projectSlug: locator.projectSlug,
+        uniqueIndex: locator.uniqueIndex,
+        accounts: siblings,
+      });
+    } else {
+      return finish(request, page, "stay", locator);
+    }
   } catch {
     return finish(request, page, "stay", locator);
   }
   if (decision.action !== "switch") return finish(request, page, decision.action, locator);
+  if (projectId) return NextResponse.json(decision, { headers: { "cache-control": "private, no-store" } });
 
   try {
     const switched = await auth.api.setActiveSession({

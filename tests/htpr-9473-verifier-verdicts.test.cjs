@@ -5,7 +5,7 @@ const { traceImports } = require("../scripts/lib/pstack-journeys.cjs");
 const load = () => import("../scripts/pstack-verifier.mjs");
 const binding = { sha: "a".repeat(40), run: "9", attempt: "1" };
 const BASE = "b".repeat(40);
-const plan = (actions, extra = {}) => ({ ...binding, actions, expect: [], authorFamily: "grok", verifierModel: "deepseek/deepseek-v4.1-flash", ...extra });
+const plan = (actions, extra = {}) => ({ ...binding, actions, expect: [], authorFamilies: ["grok"], verifierModel: "deepseek/deepseek-v4.1-flash", ...extra });
 const model = { model: "deepseek/deepseek-v4.1-flash" };
 
 test("an api body placeholder that is the whole value becomes the seeded id number", async () => {
@@ -63,7 +63,7 @@ test("a change that reaches a screen but gets no planned path is not failed on t
 test("the revert that touches saveLimit is planned against the task save page", async () => {
   const { planFromRequest, decide } = await load();
   const request = {
-    ...binding, author: "claude", title: "HTPR-9450 [INFRA] Revert PR 3709: merged around its verifier by mistake", body: "Author-Model: claude", diff: "",
+    ...binding, authors: ["claude"], title: "HTPR-9450 [INFRA] Revert PR 3709: merged around its verifier by mistake", body: "Author-Model: claude", diff: "",
     files: ["src/lib/tasks/saveLimit.ts", "tests/feature-flag-reconcile-workflow.test.cjs", "tests/htpr-9106-save-limit.test.cjs"], filesTruncated: false, baseSha: BASE,
     boardPath: "/project?id={id}", taskPath: "/detail/project-{id}/1",
   };

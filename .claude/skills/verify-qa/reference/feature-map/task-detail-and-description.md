@@ -6,10 +6,10 @@
 - `background-smart-labels` Background smart labels.
 - `description-ai-draft-review` Description AI draft review.
 - `time-reports` Signed-in `/time` (`src/app/time/page.tsx`) is the Time reports screen. Scope by team, board, date range, and user when the report allows other people. Group by day, task, or user. Export CSV, add a time entry, and pause, resume, or stop a running timer.
-- `local-writing-assistance` With `htpr-5908-local-writing-assistance` on (Everyone), a lowercase letter typed at a paragraph start or after sentence punctuation is capitalized in an editable editor when the browser does not do it.
+- `local-writing-assistance` A lowercase letter typed at a paragraph start or after sentence punctuation is capitalized in an editable editor when the browser does not do it.
 - `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
-- `autocap-undo` With `htpr-6906-autocap-undo` on (Everyone) and local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
-- `unread-ticket-opens-top` With `htpr-7315-unread-ticket-opens-top` on (Owner + QA), a ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
+- `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
+- `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` With `htpr-7395-cached-static-first` on (Everyone), a cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path. Off mounts the editor immediately.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
@@ -18,9 +18,9 @@
 - `empty-field-labels` With `htpr-7868-empty-field-labels` on (Everyone), an empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window. Off shows a dash.
 - `new-subtask-button` With `htpr-8250-new-subtask-button` on (Everyone), the sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name. Off shows create only when the search matches nothing.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
-- `ctrl-j-write-with-ai` With `htpr-8975-ctrl-j-write-with-ai` on (Owner + QA), Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
-- `right-column` With `htpr-8991-right-column` on (Owner + QA), the ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
-- `sticky-title` With `htpr-8992-sticky-title` on (Owner + QA), the ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. Off leaves the header as it is.
+- `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
+- `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
+- `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
 
 ## How to get to it (user POV)
@@ -52,9 +52,7 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
 (Owner + QA). On 2026-11-20 these read EVERYONE while their rows here say
-Owner + QA: `htpr-8991-right-column`, `htpr-8992-sticky-title`,
-`htpr-9025-ai-box-outline`, `htpr-7315-unread-ticket-opens-top`,
-`htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
+Owner + QA: `htpr-9025-ai-box-outline`, `htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
 unreachable and the test named in that row is the off proof, not a flag switch.
 `htpr-6177-auto-task-descriptions` read OFF, so its on screen is the unreached
 state.
@@ -77,13 +75,10 @@ Group by, `Total 0:00:00`, the + Add time entry button and `No time entries.`
 
 ### Local writing assistance and undo
 
-In a disposable ticket description, with
-`htpr-5908-local-writing-assistance` on, type a lowercase letter at the start
+In a disposable ticket description, type a lowercase letter at the start
 of an empty paragraph and after a period and a space. The editor capitalizes
-it. With `htpr-6906-autocap-undo` also on, press Backspace once, or Ctrl+Z
-or Cmd+Z, before typing more. The lowercase letter returns, and the capital
-was underlined. Do not switch either flag Off. Off proof:
-`tests/editor-writing-assistance.test.ts`.
+it. Press Backspace once, or Ctrl+Z or Cmd+Z, before typing more. The
+lowercase letter returns, and the capital was underlined.
 
 ### Suggest descriptions from task titles
 
@@ -98,13 +93,12 @@ not the flag. Follow the Batch 3 proof rule for the flag's live mode.
 
 ### Where a ticket opens
 
-With `htpr-7315-unread-ticket-opens-top` on, open three disposable tickets
+Open three disposable tickets
 that have no hash deep link: never read, already read with no new comments,
 and one with a newer comment than last read. They land on the description,
 the newest comment, and the first unread comment. A comment hash still wins.
 From a board, a scroll setting other than Bottom stays at the top. From an
-inbox item, scroll setting None stays at the top. Do not switch
-`htpr-7315-unread-ticket-opens-top` Off. Off proof:
+inbox item, scroll setting None stays at the top. Test:
 `tests/htpr-7315-initial-ticket-position.test.cjs`.
 
 ### Ticket chat reminder
@@ -141,6 +135,11 @@ checkout and do not change a plan. Do not switch
 `tests/htpr-7848-summary-on-view.test.cjs`, including the test
 `a checkout marks in-scope tickets and asks for the backfill otherwise`.
 
+A signed-in person who opens a ticket directly (`src/app/detail/[...slug]/page.tsx`)
+marks that board active for `htpr-7925-free-auto-ai-cap` before the page
+asks for a summary. Guests, agents and CLI tokens do not. Proof:
+`tests/htpr-7925-free-auto-ai-cap.test.cjs`.
+
 ### Empty field labels and the right column
 
 With `htpr-7868-empty-field-labels` on, open a ticket and a new task with no
@@ -148,11 +147,9 @@ due date and no size. Both say No due date and No size. Set a date and a
 size and the real values show. Do not switch `htpr-7868-empty-field-labels`
 Off. Off proof: `tests/htpr-7868-empty-field-labels.test.cjs`.
 
-With `htpr-8991-right-column` on, Status and Project stay. Empty assignee,
-due date, priority, size, and tags are hidden. Add field opens the command
-list of those empty fields. The ticket ID beside the title copies on click.
-Do not switch `htpr-8991-right-column` Off. Follow the Batch 3 proof rule.
-No test covers this flag off.
+Status and Project stay in the side panel. Empty assignee, due date,
+priority, size, and tags are hidden. Add field opens the command list of
+those empty fields.
 
 ### Sub-task button
 
@@ -180,17 +177,14 @@ smart labels. A person editing the same ticket still does. Do not switch
 
 ### Sticky title and the Write with AI box
 
-With `htpr-8992-sticky-title` on, scroll a long ticket. The title bar stays
-and a 1px line appears under it. On a phone, check the line in a dark theme.
-Do not switch `htpr-8992-sticky-title` Off. Off proof:
-`tests/htpr-8992-sticky-title.test.cjs`.
+Scroll a long ticket. The title bar stays and a 1px line appears under it.
+On a phone, check the line in a dark theme.
 
-With `htpr-8975-ctrl-j-write-with-ai` on, focus an editable description or
+Focus an editable description or
 comment and press Ctrl+J or Cmd+J. The compose palette stays closed and the
 editor's Write with AI toggle runs. The inline box uses the comment well,
 the comment-row mic, and a text Rewrite button. Press Ctrl+J or Cmd+J again
-inside the box and it closes. Do not switch `htpr-8975-ctrl-j-write-with-ai`
-Off. Off proof: `tests/htpr-8975-ctrl-j-write-with-ai.test.cjs`.
+inside the box and it closes.
 
 With `htpr-9025-ai-box-outline` on, that same box has a 1px outline in the
 editor border colour. The corners and the controls do not move. Do not
@@ -234,7 +228,7 @@ ht-verify probe "#description-container" --text   # the saved text, read from th
 ht-verify shot --session --out description-after-reload.png
 ```
 
-Right column on the same ticket (`htpr-8991-right-column` on):
+Right column on the same ticket:
 `[data-task-property-label]` has 5 rows (ID, Status, Project, Time, Tags),
 an empty due date and size are absent, and `Add field` opens the command
 list of the empty fields. `[data-title-container="task-detail"]` had
@@ -267,8 +261,7 @@ never another board's private title or a raw ticket URL. External links and
 attachments keep their labels and destinations. Check after reload and at
 1440x900 and 390x844 across Porcelain, Graphite, AMOLED and Dia.
 
-The `htpr-8096-ctrl-o-ticket-titles` bugfix flag defaults to Everyone. Off
-preserves the old link labels; test Off only in an isolated route test.
+Ticket ID and title labels are always enabled and respect board read access.
 
 With `htpr-8804-visible-links-first` on (Everyone by default), open Ctrl+O on a ticket
 with visible and offscreen saved links, including in an embedded ticket panel.

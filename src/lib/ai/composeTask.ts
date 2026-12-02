@@ -18,6 +18,8 @@ import { getNewTaskViewDefaults } from "@/utils/helperFunctions/Views/NewTaskVie
 import { isBugsColumn, readTaskWriterTicketType, ticketTypeSection, TICKET_TYPE_HEADER, type TaskWriterTicketType } from "@/lib/ai/taskWriterTicketType";
 import { describeTaskWriterFailure, describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
 
+const AUTO_MODEL_OPTION_ID = "auto";
+
 export function composeTaskBoardId(
   url: string,
   previousBoard: string | undefined,
@@ -71,13 +73,12 @@ export type ComposeTaskTrace = {
 
 export async function createComposedTask({
   text, files, project, userId, existingTaskId, onProgress, viewProject, fields, explainWriterFailure, inlineAgentImages = false,
-  applyWriterProperties = false, invokeSkills = false, writerModel, guaranteeScreenshots = false, trace,
+  applyWriterProperties = false, invokeSkills = false, writerModel, trace,
 }: {
   text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
   invokeSkills?: boolean;
   inlineAgentImages?: boolean;
-  guaranteeScreenshots?: boolean;
   applyWriterProperties?: boolean;
   trace?: ComposeTaskTrace;
   onProgress?: (stage: ComposeTaskStage) => void;
@@ -120,6 +121,8 @@ export async function createComposedTask({
   let writerMs: number | null = null;
   try {
     onProgress?.("Reading past tickets");
+    const savedModelId = writerModel?.id ?? project.ai_custom_instructions?.[0]?.model_selected ?? undefined;
+    const savedSource = writerModel?.source ?? project.ai_custom_instructions?.[0]?.source_selected ?? undefined;
     const response = await fetch(taskWriterRoute, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -128,8 +131,8 @@ export async function createComposedTask({
         PROMPT: `Write a task title and description from this note in the board's style.\n\n${media.html}`,
         userRetrievalTexts: [text],
         customInstructions: project.ai_custom_instructions?.[0]?.customInstruction ?? "",
-        sourceSelected: writerModel?.source ?? project.ai_custom_instructions?.[0]?.source_selected ?? "openai",
-        modelSelected: writerModel?.id ?? project.ai_custom_instructions?.[0]?.model_selected ?? undefined,
+        ...(savedSource ? { sourceSelected: savedSource } : {}),
+        ...(savedModelId ? { modelSelected: savedModelId } : { modelOptionId: AUTO_MODEL_OPTION_ID }),
         aiMode: "AiTaskWriter",
         requestKind: "compose-task",
         ...(invokeSkills ? { invokeSkills } : {}),
@@ -247,7 +250,7 @@ export async function createComposedTask({
     }
   }
   if (!drafts.length) drafts = [{ title, description }];
-  if (guaranteeScreenshots && drafts.length === 1) {
+  if (drafts.length === 1) {
     drafts = [{
       ...drafts[0],
       description: guaranteeCreationScreenshots(drafts[0].description, {

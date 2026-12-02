@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 const { matches, hydrate } = require("./helpers/agent-board-scope.cjs");
 
-function fixture({ enabled = true, expanded = true, privateHistory = expanded, watch = false } = {}) {
+function fixture({ expanded = true, privateHistory = expanded, watch = false } = {}) {
   const ownerId = 42;
   const agent = { id: "cross-team-agent", userId: ownerId, revokedAt: null, archivedAt: null,
     credentialTeamId: null, credentialTeamAccessBinding: null, crossTeamHomeTeamId: privateHistory ? "home" : null, crossTeamAccessGranted: expanded };
@@ -24,7 +24,7 @@ function fixture({ enabled = true, expanded = true, privateHistory = expanded, w
   const mocks = {
     "@/lib/prisma": { default: db },
     "@/lib/auth/crossTeamContext": context,
-    "@/lib/flags": { isFeatureEnabled: async key => key === "htpr-8084-cross-team-agents" ? enabled : !watch },
+    "@/lib/flags": { isFeatureEnabled: async () => !watch },
     "@/lib/telemetry/signupAnalytics": { recordServerCapture() {} },
     "@/utils/controllers/projects/findPrefixAliasTasks": { findPrefixAliasTasks: async () => [] },
     "@/lib/auth/agentTeamScope": { resolveAgentTeamScope: async () => null },
@@ -58,19 +58,6 @@ test("real task identifier dispatch: explicit owner-team grants allowed; foreign
   });
 });
 
-test("rollback retains original home; removing home membership never promotes second-team access", async () => {
-  const f = fixture({ enabled: false });
-  await f.run(async () => {
-    assert.deepEqual(await f.resolve(1), { id: 10, projectId: 1 });
-    assert.equal(await f.resolve(2), null);
-  });
-  f.projects[0].members = [];
-  await f.run(async () => {
-    assert.equal(await f.resolve(1), null);
-    assert.equal(await f.resolve(2), null);
-  });
-});
-
 test("next request refuses removed owner-team access, pending grants and archived agents", async () => {
   const f = fixture();
   await f.run(async () => assert.equal((await f.resolve(2)).id, 20));
@@ -88,8 +75,8 @@ test("next request refuses removed owner-team access, pending grants and archive
   await f.run(async () => assert.equal(await f.resolve(1), null));
 });
 
-test("legacy flag-off single-team identities keep their existing grants", async () => {
-  const f = fixture({ expanded: false, enabled: false });
+test("legacy single-team identities keep their existing grants", async () => {
+  const f = fixture({ expanded: false });
   await f.run(async () => assert.equal((await f.resolve(1)).id, 10));
 });
 
@@ -102,12 +89,6 @@ test("queued webhook authorization rechecks unbound cross-team agent grants befo
   f.teams[1].googleAccount.userId = 99;
   assert.equal(await allowed(2), false);
   assert.equal(await allowed(1), true);
-});
-
-test("flag rollback denies queued second-team webhook while original-team delivery stays allowed", async () => {
-  const f = fixture({ enabled: false });
-  assert.equal(await f.webhooks.webhookCredentialAllows(f.agent.id, { event: "task.updated", taskId: 20, projectId: 2 }, { projectId: 2 }, f.db), false);
-  assert.equal(await f.webhooks.webhookCredentialAllows(f.agent.id, { event: "task.updated", taskId: 10, projectId: 1 }, { projectId: 1 }, f.db), true);
 });
 
 test("idempotency replay denies private cached task after owner-team removal without repeating a write", async () => {
@@ -148,26 +129,3 @@ for (const failure of ['database', 'flag']) {
     assert.equal(writes, 0);
   });
 }
-
-
-test("legacy Off transfer keeps real task dispatch usable while retaining permanent chat privacy provenance", async () => {
-  const f = fixture({ enabled: false, expanded: false, privateHistory: true });
-  f.projects[0].members = [];
-  f.projects[2].ownerId = 99;
-  await f.run(async () => {
-    assert.deepEqual(await f.resolve(2), { id: 20, projectId: 2 });
-    assert.equal(await f.resolve(1), null);
-    assert.equal(await f.resolve(3), null);
-    assert.equal(await f.resolve(4), null);
-  });
-  f.agent.crossTeamAccessGranted = true;
-  await f.run(async () => assert.equal(await f.resolve(2), null));
-  f.agent.crossTeamAccessGranted = false;
-  f.teams[1].googleAccount.userId = 99;
-  await f.run(async () => assert.deepEqual(await f.resolve(2), { id: 20, projectId: 2 }));
-  f.projects[1].ownerId = 99;
-  f.projects[1].members.push({ userId: 42, agentId: null, status: "Accepted" });
-  await f.run(async () => assert.deepEqual(await f.resolve(2), { id: 20, projectId: 2 }));
-  f.projects[1].members = f.projects[1].members.filter(row => row.agentId !== null);
-  await f.run(async () => assert.equal(await f.resolve(2), null));
-});

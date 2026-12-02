@@ -5,6 +5,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const ts = require("typescript");
 const { z } = require("zod");
+const refusal = require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
 
 const root = path.resolve(__dirname, "..");
 const selfRefusal = "Ask a member of board 15 to run: hypertask project invite 15 --user acting";
@@ -26,6 +27,7 @@ function load(relativePath, mocks = {}) {
   loaded.require = (specifier) => {
     if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
     if (specifier === "zod") return { z };
+    if (specifier === "@/lib/api/refusal") return refusal;
     if (specifier === "next/server") return nextServer;
     if (specifier === "@/lib/auth/crossTeamContext") return { crossTeamRequestFence: () => null };
     if (specifier === "@/lib/agents/crossTeam") return { crossTeamAgentsEnabled: async () => false };
@@ -235,7 +237,7 @@ function agent(id, overrides = {}) {
 }
 const membership = (teamId, id = 15) => ({ project: { id, teamId, name: "Board", title: null } });
 
-function candidates(rows, access = true, flagOn = true) {
+function candidates(rows, access = true) {
   let query;
   let selectedIds;
   const prisma = {
@@ -263,12 +265,8 @@ function candidates(rows, access = true, flagOn = true) {
     "@/lib/agents/visibility": visibility,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
     "@/lib/flags": {
-      isFeatureEnabled: async (key) => flagOn && key === "htpr-7574-owned-unattached-agents",
+      isFeatureEnabled: async () => false,
       isOwnerOrQaUserId: async () => false,
-    },
-    "@/lib/flags/keys": {
-      HTPR_7509_AGENT_ROLE_SCREEN_FLAG: "unused",
-      HTPR_7574_OWNED_UNATTACHED_AGENTS_FLAG: "htpr-7574-owned-unattached-agents",
     },
     "@/utils/controllers/agents/ensureDefaultTeamAgent": {},
   });
@@ -332,27 +330,6 @@ test("S3 still excluded: post-query team filter rejects a legacy agent attached 
   assert.equal(response.status, 200);
   assert.deepEqual(state.selectedIds(), ["mixed", "positive-control"]);
   assert.deepEqual((await response.json()).agents.map(({ id }) => id), ["positive-control"]);
-});
-
-test("S3 flag off: viewer-owned unattached agent stays hidden as before", async () => {
-  const state = candidates([
-    agent("owned-unattached"),
-    agent("owned", { members: [membership("team")] }),
-  ], true, false);
-  const response = await state.get();
-  assert.equal(response.status, 200);
-  assert.deepEqual(state.selectedIds(), ["owned"]);
-  assert.deepEqual((await response.json()).agents.map(({ id }) => id), ["owned"]);
-});
-
-test("S3 flag off: same-team owned and shared agents still listed", async () => {
-  const state = candidates([
-    agent("owned", { members: [membership("team")] }),
-    agent("shared", { userId: 9, visibility: "TEAM", members: [membership("team")] }),
-  ], true, false);
-  const response = await state.get();
-  assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).agents.map(({ id }) => id), ["owned", "shared"]);
 });
 
 test("S3 still refused: team access is required before listing owned unattached agents", async () => {

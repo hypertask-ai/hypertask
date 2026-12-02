@@ -11,8 +11,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { useRecoilState } from "@/lib/state";
-import { useFlag } from "@/hooks/useFlag";
-import { GOOGLE_CALENDAR_FLAG } from "@/lib/flags/keys";
 import {
   GOOGLE_CALENDAR_CONNECTION_PATH,
   GOOGLE_CALENDAR_OAUTH_START_PATH,
@@ -51,7 +49,6 @@ const CONNECT_URL = `${GOOGLE_CALENDAR_OAUTH_START_PATH}?returnTo=${encodeURICom
 
 const CalendarSection = () => {
   const [settings, setSettings] = useRecoilState(calendarSettingsAtom);
-  const enabled = useFlag(GOOGLE_CALENDAR_FLAG);
   const searchParams = useSearchParams();
   const [connection, setConnection] = useState<GoogleCalendarConnection | null>(
     null,
@@ -64,7 +61,7 @@ const CalendarSection = () => {
   const mutationSequence = useRef(0);
 
   const refreshConnection = useCallback(async () => {
-    if (!enabled || mutationPending.current) return;
+    if (mutationPending.current) return;
     const sequence = mutationSequence.current;
     refreshAbort.current?.abort();
     const controller = new AbortController();
@@ -96,7 +93,7 @@ const CalendarSection = () => {
         setLoading(false);
       }
     }
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     void refreshConnection();
@@ -155,7 +152,7 @@ const CalendarSection = () => {
     if (!connection?.lastSyncedAt) return "Waiting for first update";
     return new Date(connection.lastSyncedAt).toLocaleString();
   }, [connection?.lastSyncedAt]);
-  const visibleError = connectionError ?? (enabled ? oauthError : null);
+  const visibleError = connectionError ?? oauthError;
 
   const changeSync = async () => {
     if (!connection || pending) return;
@@ -363,11 +360,9 @@ const CalendarSection = () => {
         />
       </SettingsCard>
 
-      {enabled && (
-        <SettingsCard title="Google Calendar">
-          {googleCalendarContent}
-        </SettingsCard>
-      )}
+      <SettingsCard title="Google Calendar">
+        {googleCalendarContent}
+      </SettingsCard>
 
       {visibleError && (
         <p className="text-dense font-medium text-destructive" role="alert">

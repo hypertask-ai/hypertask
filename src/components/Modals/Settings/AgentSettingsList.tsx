@@ -1,7 +1,5 @@
 import { IAgent } from "@/models/model";
 import UserAvatar from "@/components/Common/UserAvatar";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7509_AGENT_ROLE_SCREEN_FLAG } from "@/lib/flags/keys";
 import { cn } from "@/utils/undoActions/helperFuncs";
 
 interface AgentSettingsListProps {
@@ -23,7 +21,6 @@ const AgentSettingsList: React.FC<AgentSettingsListProps> = ({
   onChangeRole,
   changingRole = false,
 }) => {
-  const agentRolesEnabled = useFlag(HTPR_7509_AGENT_ROLE_SCREEN_FLAG);
   if (isLoading) {
     return (
       <div className="rounded-[5px] px-2 py-2 text-dense font-medium text-text-light-gray">
@@ -83,7 +80,7 @@ const AgentSettingsList: React.FC<AgentSettingsListProps> = ({
                 </div>
               )}
             </div>
-            {agentRolesEnabled && showRoles && (
+            {showRoles && (
               <>
                 {agent.role && (
                   <span

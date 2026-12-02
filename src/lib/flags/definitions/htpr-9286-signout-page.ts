@@ -9,7 +9,6 @@ export default {
   shippedOn: "2026-11-22",
   description:
     "Adds a sign-out page at /signout. Opening it signs you out of Hypertask in this browser and offers Sign in again, which shows Google's account chooser.",
-  related: ["htpr-7799-project-entry"],
   releaseRisk: {
     risk: "small",
     reason:

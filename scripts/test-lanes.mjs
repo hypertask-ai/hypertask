@@ -18,9 +18,11 @@ const STATIC_HAZARDS = [
   /process\.(?:stdout|stderr)\.(?:on|once|addListener|prependListener)\s*\(/,
   /(?:delete\s+)?(?:globalThis|global)\s*(?:\[[^\]]+\]|\.[A-Za-z0-9_$]+)\s*=[^=]/,
   /delete\s+(?:globalThis|global)\s*(?:\[|\.)/,
-  /Object\.(?:assign|defineProperty)\s*\(\s*(?:globalThis|global|process)\b/,
-  /\b(?:Date|Array|String|Number|Boolean|Object|JSON|Math|Promise|RegExp|Function|Error|Buffer)\.(?:prototype\.)?[A-Za-z0-9_$]+\s*=[^=]/,
-  /\bconsole\.[A-Za-z0-9_$]+\s*=[^=]/,
+  /Object\.(?:assign|defineProperty|defineProperties)\s*\(\s*(?:globalThis|global|process|console|Date|Math|JSON|fetch)\b/,
+  /Reflect\.(?:set|defineProperty|deleteProperty)\s*\(\s*(?:globalThis|global|process|console|Date|Math|JSON|fetch)\b/,
+  /\b(?:Date|Array|String|Number|Boolean|Object|JSON|Math|Promise|RegExp|Function|Error|Buffer)(?:\.prototype)?\s*(?:\[[^\]]+\]|\.[A-Za-z0-9_$]+)\s*=[^=]/,
+  /\bconsole\s*(?:\[[^\]]+\]|\.[A-Za-z0-9_$]+)\s*=[^=]/,
+  /delete\s+console\s*(?:\[|\.)/,
   /\b(?:Module|require)\.(?:_load|_resolveFilename|_extensions)\s*=[^=]/,
   /\.(?:_load|_resolveFilename|_extensions)\s*=[^=]/,
   /\brequire\.cache/,
@@ -36,7 +38,12 @@ export function needsOwnProcess(file, source, hazardousHelpers = []) {
   if (isolatedCjsTests.has(file)) return true;
   if (typeof source !== "string") return false;
   if (STATIC_HAZARDS.some((pattern) => pattern.test(source))) return true;
-  return hazardousHelpers.some((helper) => source.includes(helper) || source.includes(helper.replace(/^tests\//, "")));
+  return hazardousHelpers.some((helper) => {
+    if (helper === "tests/helpers/loadModule.cjs") {
+      return /\bhelpers\/loadModule(?:\.cjs)?["']/.test(source) && /\b(?:stubModule|reloadModule)\b/.test(source);
+    }
+    return source.includes(helper) || source.includes(helper.replace(/^tests\//, ""));
+  });
 }
 
 export async function hazardousHelpers(root) {

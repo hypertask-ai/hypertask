@@ -49,32 +49,63 @@ MOCK
 title_tests
 
 fresh_tests() {
-  local PATH=$PATH BEHIND_FIXTURE
+  local PATH=$PATH BEHIND_FIXTURE FRESH_COMPARE_FILES FRESH_PR_FILES FRESH_COMPARE_STATUS FRESH_PR_STATUS
   mkdir -p "$E/fresh-bin"; PATH="$E/fresh-bin:$PATH"
   cat > "$E/fresh-bin/gh" <<'MOCK'
 #!/usr/bin/env bash
-if [[ $1 == api && $2 == repos/hypertask-ai/hypertask/pulls/4242 ]]; then echo 0123456789abcdef0123456789abcdef01234567; exit 0; fi
-if [[ $1 == api && $2 == repos/hypertask-ai/hypertask/compare/production...0123456789abcdef0123456789abcdef01234567 ]]; then echo "$BEHIND_FIXTURE"; exit 0; fi
+R=repos/hypertask-ai/hypertask
+SHA=0123456789abcdef0123456789abcdef01234567
+if [[ $1 == api && $2 == "$R/pulls/4242" ]]; then echo "$SHA"; exit 0; fi
+if [[ $1 == api && $2 == "$R/compare/production...$SHA" ]]; then printf '%s\n' "$BEHIND_FIXTURE"; exit 0; fi
+if [[ $1 == api && $2 == "$R/compare/$SHA...production" ]]; then
+  [ "${FRESH_COMPARE_STATUS:-ok}" = ok ] || exit 1
+  printf '%s\n' "${FRESH_COMPARE_FILES:-}"; exit 0
+fi
+if [[ $1 == api && $2 == "$R/pulls/4242/files" ]]; then
+  [ "${FRESH_PR_STATUS:-ok}" = ok ] || exit 1
+  printf '%s\n' "${FRESH_PR_FILES:-}"; exit 0
+fi
 exit 1
 MOCK
   chmod +x "$E/fresh-bin/gh"
-  F() {
-    local want=$1; shift; out=$(BEHIND_FIXTURE="$1" ./ship-check fresh 4242 2>&1); got=$?
-    [ "$got" = "$want" ] && ok "fresh: behind_by $1" || bad "fresh: want $want got $got <- behind_by $1 ($out)"
+  local base_notes='{"files":[{"filename":"src/app/notes.ts"}]}' base_page='{"files":[{"filename":"src/app/page.tsx"}]}'
+  local base_renamed='{"files":[{"filename":"src/app/b.ts","previous_filename":"src/app/a.ts"}]}'
+  local base_many; base_many=$(jq -cn '{files: [range(0; 300) | {filename: "src/gen/f\(.).ts"}]}')
+  upto() { SHIP_MERGE_PIN= BEHIND_FIXTURE="$1" ./ship-check fresh 4242 2>&1; }
+  hit() {
+    local want=$1 label=$2; shift 2
+    out=$(env "$@" ./ship-check fresh 4242 2>&1); got=$?
+    [ "$got" = "$want" ] && ok "fresh: $label" || bad "fresh: want $want got $got <- $label ($out)"
   }
-  F 0 0
-  F 1 3
-  F 1 ''
-  out=$(BEHIND_FIXTURE=3 ./ship-check fresh 4242 2>&1)
-  [[ $out == *'update the branch'* && $out == *'3 commit(s) behind production'* ]] \
-    && ok 'fresh: refusal names the update and the distance' || bad "fresh: refusal message <- $out"
+  out=$(upto 0); got=$?
+  [ "$got" = 0 ] && ok 'fresh: an up-to-date branch passes' || bad "fresh: up to date got $got <- $out"
+  out=$(upto ''); got=$?
+  [ "$got" = 1 ] && ok 'fresh: an unreadable behind_by refuses' || bad "fresh: empty behind_by got $got <- $out"
+  hit 0 'behind with no shared files passes' BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_notes" FRESH_PR_FILES='src/app/settings.ts'
+  [[ $out == *'3 commit(s) behind production, no shared files'* ]] \
+    && ok 'fresh: the no-overlap pass names the distance' || bad "fresh: no-overlap message <- $out"
+  hit 1 'a shared file refuses' BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_page" FRESH_PR_FILES='src/app/page.tsx'
+  [[ $out == *'src/app/page.tsx'* && $out == *'update the branch'* && $out == *'3 commit(s) behind production'* ]] \
+    && ok 'fresh: the overlap refusal names the file, the distance and the update' || bad "fresh: overlap message <- $out"
+  hit 1 'a file production renamed still overlaps the PR edit of its old path' BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_renamed" FRESH_PR_FILES='src/app/a.ts'
+  [[ $out == *'src/app/a.ts'* && $out == *'update the branch'* ]] \
+    && ok 'fresh: a rename on the production side still refuses' || bad "fresh: renamed overlap message <- $out"
+  hit 1 'a failed compare read refuses' BEHIND_FIXTURE=3 FRESH_COMPARE_STATUS=fail FRESH_PR_FILES='src/app/page.tsx'
+  hit 1 'a failed PR files read refuses' BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_notes" FRESH_PR_STATUS=fail
+  hit 1 'a comparison GitHub cuts short refuses' BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_many" FRESH_PR_FILES='src/gen/f7.ts'
+  [[ $out == *'cannot be checked'* ]] \
+    && ok 'fresh: the truncated refusal says the overlap cannot be checked' || bad "fresh: truncated message <- $out"
   local pin=$E/fresh-pin
+  : > "$pin"
   SHIP_MERGE_PIN=$pin BEHIND_FIXTURE=0 ./ship-check fresh 4242 >/dev/null 2>&1
   [ "$(cat "$pin" 2>/dev/null)" = 0123456789abcdef0123456789abcdef01234567 ] \
     && ok 'fresh: the checked head is recorded for the merge pin' || bad "fresh: pin not recorded <- $(cat "$pin" 2>/dev/null)"
   : > "$pin"
-  SHIP_MERGE_PIN=$pin BEHIND_FIXTURE=3 ./ship-check fresh 4242 >/dev/null 2>&1
-  [ -s "$pin" ] && bad 'fresh: a behind branch was pinned' || ok 'fresh: a behind branch is never pinned'
+  SHIP_MERGE_PIN=$pin BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_page" FRESH_PR_FILES='src/app/page.tsx' ./ship-check fresh 4242 >/dev/null 2>&1
+  [ -s "$pin" ] && bad 'fresh: a refused branch was pinned' || ok 'fresh: a refused branch is never pinned'
+  : > "$pin"
+  SHIP_MERGE_PIN=$pin BEHIND_FIXTURE=3 FRESH_COMPARE_FILES="$base_notes" FRESH_PR_FILES='src/app/settings.ts' ./ship-check fresh 4242 >/dev/null 2>&1
+  [ -s "$pin" ] && ok 'fresh: a stale branch with no shared files is pinned' || bad 'fresh: a no-overlap pass did not pin its head'
 }
 fresh_tests
 if [ "${1:-}" = --title-only ]; then
@@ -141,6 +172,8 @@ gh() {
     echo 0
   elif [[ ${1:-} == api && ${2:-} == */check-runs\?* ]]; then
     echo '{"check_runs":[{"id":1,"name":"ci-tests","status":"completed","conclusion":"success"}]}'
+  elif [[ ${1:-} == api && ${2:-} == */statuses\?* ]]; then
+    echo "[{\"context\":\"pstack-verifier\",\"state\":\"${VERIFIER_FIXTURE:-success}\",\"creator\":{\"login\":\"hypertask-runners[bot]\"}}]"
   else command gh "$@"; fi
 }
 export -f gh
@@ -156,6 +189,8 @@ for prefix in 'FOO=pre"fix"' "FOO='a'b\"c\""; do
 done
 SHIP_CHECK_PLAIN_QA_STATE=/nonexistent AGENT_TOKEN= HYPERTASKS_JWT_TOKEN= G 0 $M 838 -R hypertask-ai/hypertask # No live modes or click evidence needed.
 G 0 $M 838 -R hypertask-ai/hypertask # Skills-only PR, no product flag reads.
+VERIFIER_FIXTURE=failure G 2 $M 838 -R hypertask-ai/hypertask
+G 2 $M 838 -R hypertask-ai/hypertask --merge --admin
 G 2 $M 838 -R hypertask-ai/hypertask '&&' $M 822 -R hypertask-ai/hypertask
 G 0 grep "$M" notes.txt
 unset -f gh
@@ -973,6 +1008,8 @@ elif args[:1] == ['api'] and '/statuses/' in args[1]:
     sys.exit(1 if os.environ.get('FLAG_POST_ERROR') else 0)
 elif args[:1] == ['api'] and '/compare/' in args[1]:
     print('0')
+elif args[:1] == ['api'] and args[1].endswith('/statuses?per_page=100'):
+    print(json.dumps([{'context': 'pstack-verifier', 'state': 'success', 'creator': {'login': 'hypertask-runners[bot]'}}]))
 elif args[:1] == ['api'] and '/check-runs?' in args[1]:
     print(json.dumps({'check_runs': [{'id': 1, 'name': 'ci-tests', 'status': 'completed', 'conclusion': 'success'}]}))
 elif args[:1] == ['api'] and args[1].endswith('/pulls/999') and '--jq' in args:
@@ -1244,7 +1281,7 @@ SHIP_REPO=hypertask-ai/hypertask EL elsewhere YPER4-778 902 >/dev/null && bad "e
 EL bind YPER4-778 902 >/dev/null && [ ! -e "$E/YPER4-778/elsewhere" ] && ok "bind clears elsewhere" || bad "bind did not clear elsewhere"
 
 export CI_FIXTURE_DIR="$PWD/fixtures/yper4-312" CI_CALL_LOG="$E/ci-calls"
-export CI_HEAD CI_PR_RUNS CI_BASE_RUNS CI_LOG CI_BEHIND
+export CI_HEAD CI_PR_RUNS CI_BASE_RUNS CI_LOG CI_BEHIND CI_PR_FILES CI_COMPARE_FILES
 CI_HEAD=$(jq -r '.check_runs[0].head_sha' "$CI_FIXTURE_DIR/pr-1392-failure.check-runs.json")
 CI_PR_RUNS=$(cat "$CI_FIXTURE_DIR/pr-1392-failure.check-runs.json")
 CI_BASE_RUNS=$(jq '.check_runs[0].conclusion = "success"' "$CI_FIXTURE_DIR/production.check-runs.json")
@@ -1265,10 +1302,15 @@ gh() {
       printf '%s\n' "$CI_PR_RUNS" ;;
     api:*/actions/jobs/114565456089/logs) cat "$CI_FIXTURE_DIR/production.log" ;;
     api:*/actions/jobs/*/logs) printf '%s\n' "$CI_LOG" ;;
-    api:*/pulls/1392/files\?*) echo '[]' ;;
-    api:*/compare/*) printf '%s\n' "${CI_BEHIND:-0}" ;;
+    api:*/pulls/1392/files) printf '%s\n' "${CI_PR_FILES:-src/app/page.tsx}" ;;
+    api:*/pulls/1392/files\?*) printf '%s\n' "${CI_PR_FILES:-src/app/page.tsx}" ;;
+    api:*/compare/production...*) printf '%s\n' "${CI_BEHIND:-0}" ;;
+    api:*/compare/*)
+      if [ -n "${CI_COMPARE_FILES:-}" ]; then printf '%s\n' "$CI_COMPARE_FILES"
+      else echo '{"files":[{"filename":"src/app/page.tsx"}]}'; fi ;;
     api:*/pulls/1392\?*)
       jq -n --arg sha "$CI_HEAD" '{head:{sha:$sha},base:{sha:$sha},title:"HTPR-6971 [FEATURE] Fixture",changed_files:0}' ;;
+    api:*/statuses\?*) echo '[{"context":"pstack-verifier","state":"success","creator":{"login":"hypertask-runners[bot]"}}]' ;;
     api:*/statuses/*) return 0 ;;
     *) return 1 ;;
   esac
@@ -1424,6 +1466,91 @@ MOCK
   P 0 "a leftovers list passes"
 }
 leftovers_proof_tests
+
+ops_proof_tests() {
+  local bin=$E/ops-bin run=$E/HTPR-9789/2026-12-02-qa-run-1
+  local ops feature doctor runline left cases out got
+  mkdir -p "$bin" "$run"
+  printf 'png' > "$run/plan.png"
+  printf 'exit 0\n' > "$run/plan.txt"
+  : > "$run/empty.txt"
+  echo 4243 > "$E/HTPR-9789/pr"
+  cat > "$bin/gh" <<'MOCK'
+#!/usr/bin/env bash
+[[ $1 == pr && $2 == view && $3 == 4243 ]] || exit 1
+printf '%s\n' '{"number":4243,"title":"HTPR-9789 [INFRA] Operational proof","state":"MERGED","mergeCommit":{"oid":"0123456789abcdef0123456789abcdef01234567"},"baseRefName":"production"}'
+MOCK
+  chmod +x "$bin/gh"
+  ops='Ops map: .claude/skills/verify-qa/reference/ops-map/runner-dispatch.md'
+  feature='Feature map: .claude/skills/verify-qa/reference/feature-map/inbox.md'
+  doctor='Doctor: sha 012345678 deployment success; read-only plan'
+  runline='Run: 2026-12-02-qa-run-1'
+  left='Leftovers: none'
+  cases=$'## Cases\n- PASS: read-only plan -> plan.txt\n- PASS: plan rendered -> plan.png'
+  O() {
+    local want=$1 label=$2 msg=${3:-}
+    shift 3
+    printf '%s\n' "$@" > "$E/HTPR-9789/proof.md"
+    out=$(PATH="$bin:$PATH" ./ship-check proof HTPR-9789 2>&1); got=$?
+    if [ "$want" = 0 ]; then
+      [ "$got" = 0 ] && [ "$out" = "proof ok" ] && ok "$label" || bad "$label: got $got $out"
+    else
+      [ "$got" = 1 ] && [[ $out == *"$msg"* ]] && ok "$label" || bad "$label: got $got $out"
+    fi
+  }
+  O 0 "ops map proof with a real recipe passes" '' "$ops" "$doctor" "$runline" "$left" "$cases"
+  O 0 "ops map proof with trailing spaces passes" '' "$ops   " "$doctor" "$runline" "$left" "$cases"
+  O 0 "feature map proof still passes" '' "$feature" "$doctor" "$runline" "$left" "$cases"
+  O 0 "feature map proof keeps trailing notes" '' "$feature (unread list)" "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map naming a missing recipe fails" "Ops map:" \
+    "${ops%runner-dispatch.md}made-up.md" "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map naming the index fails" "Ops map:" \
+    'Ops map: .claude/skills/verify-qa/reference/ops-map/INDEX.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map climbing out of the ops map fails" "Ops map:" \
+    'Ops map: .claude/skills/verify-qa/reference/ops-map/../feature-map/inbox.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map with an absolute path fails" "Ops map:" \
+    "Ops map: $PWD/../../verify-qa/reference/ops-map/runner-dispatch.md" "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map outside verify-qa fails" "Ops map:" \
+    'Ops map: docs/ops-map/runner-dispatch.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops map with trailing text fails" "Ops map:" \
+    "$ops plus notes" "$doctor" "$runline" "$left" "$cases"
+  O 1 "an empty ops map line fails" "Ops map:" \
+    'Ops map:' "$doctor" "$runline" "$left" "$cases"
+  O 1 "a lowercase ops map label fails" "Ops map:" \
+    'ops map: .claude/skills/verify-qa/reference/ops-map/runner-dispatch.md' "$doctor" "$runline" "$left" "$cases"
+  O 1 "proof with no map line fails" "Feature map:" \
+    "$doctor" "$runline" "$left" "$cases"
+  O 1 "ops proof without a doctor line fails" "Doctor:" \
+    "$ops" "$runline" "$left" "$cases"
+  O 1 "ops proof with a stale doctor sha fails" "Doctor:" \
+    "$ops" 'Doctor: sha abcdef012 deployment success' "$runline" "$left" "$cases"
+  O 1 "ops proof without a run line fails" "Run:" \
+    "$ops" "$doctor" "$left" "$cases"
+  O 1 "ops proof naming a missing run folder fails" "Run:" \
+    "$ops" "$doctor" 'Run: 2026-12-02-qa-run-9' "$left" "$cases"
+  O 1 "ops proof without a leftovers line fails" "Leftovers:" \
+    "$ops" "$doctor" "$runline" "$cases"
+  O 1 "ops proof with an empty leftovers line fails" "Leftovers:" \
+    "$ops" "$doctor" "$runline" 'Leftovers:' "$cases"
+  O 1 "ops proof without a cases section fails" "## Cases" \
+    "$ops" "$doctor" "$runline" "$left" '- PASS: read-only plan -> plan.txt'
+  O 1 "ops proof without a pass line fails" "PASS: <case>" \
+    "$ops" "$doctor" "$runline" "$left" '## Cases'
+  O 1 "ops proof with a missing evidence file fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> gone.txt'
+  O 1 "ops proof with an empty evidence file fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> empty.txt'
+  O 1 "ops proof with evidence outside the run folder fails" "missing or empty" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> ../proof.md'
+  O 1 "ops proof with a pass line lacking evidence fails" "without a single evidence file" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan'
+  O 1 "ops proof with a fail case fails" "FAIL case" \
+    "$ops" "$doctor" "$runline" "$left" "$cases" '- FAIL: plan -> plan.txt'
+  rm "$run/plan.png"
+  O 1 "ops proof without a screenshot fails" "*.png" \
+    "$ops" "$doctor" "$runline" "$left" $'## Cases\n- PASS: read-only plan -> plan.txt'
+}
+ops_proof_tests
 
 if [ "${1:-}" = --premerge-only ]; then
   echo "$passes passed, $fails failed"

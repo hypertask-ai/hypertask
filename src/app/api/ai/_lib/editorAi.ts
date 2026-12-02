@@ -1,18 +1,21 @@
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 export { escapeHtml } from "./editorAiPrompts";
-
 export { NVC_STYLE_RULE, HOUSE_OUTPUT_STYLE, TASK_AUTHORING_STYLE, TASK_AUTHORING_WEB_STYLE, createTaskAuthoringStyle, createPromptForTiptapForwardSlash, createKanbanSystemPrompt, createTaskAndModelContext, createUploadedDocumentsContext, createTaskWriterPromptParts } from "./editorAiPrompts";
 import { cookies, headers } from "next/headers";
-
-import { createAnthropic } from "@ai-sdk/anthropic";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
-import { createOpenAI } from "@ai-sdk/openai";
 import { wrapLanguageModel, type FilePart, type LanguageModel, type ToolSet, type UserContent } from "ai";
+import {
+  createAnthropicWebSearchTool,
+  createOpenAiWebSearchTool,
+  isCustomerPaidCredential,
+  isPlatformAnthropicCredential,
+} from "@/app/api/ai/_lib/aiFunding";
 import { searchComments, searchTasks, type TurbopufferCommentRow, type TurbopufferTaskRow } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { retrieveCustomInstructionFileContext } from "@/app/api/ai/_lib/customInstructions";
 import { configureAiModelUsage, inheritAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getTeamGatewayFunding, isOurGatewayKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
+import { tokenPassModelsForSettings } from "@/app/api/ai/_lib/tokenPassOrder";
+import { resolveAutoFundingContext, resolveAiFallbackCredential, getAiDefaultModelContext, getByokOrTeamGatewayApiKeyForProvider, getByokOrTeamGatewayApiKeyForModelOption, getTeamGatewayApiKey, getTeamGatewayFunding, isOurGatewayKey, type ByokProviderFlag } from "@/app/api/ai/_lib/byokKeys";
 import { sharedAiAllowanceErrorMessage } from "@/app/api/ai/_lib/sharedAllowance";
 import { previousModelForFailedStream } from "@/app/api/ai/chat/stream/modelFallback";
 import { filterModelOptionForTeam, getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
@@ -21,19 +24,21 @@ import { defaultAiModelOption, getDefaultAiModelOptionForPlan, getAiModelOptionB
 import { taskWriterPickerOption } from "@/lib/taskWriterPickerAuto";
 import { resolveTeamProviderEnabled } from "@/lib/aiProviders";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7915_AUTO_MODEL_FLAG } from "@/lib/flags/definitions/htpr-7915-auto-model";
-import { HTPR_8995_PICKER_AUTO_FLAG } from "@/lib/flags/definitions/htpr-8995-picker-auto";
-import { autoForcedProvider, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
+import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
+import { autoForcedProvider, autoModelEnabled, isAutoRequest, pickAutoModelOption } from "@/app/api/ai/_lib/autoModel";
 import { getAiFeatureModelOverride, resolveUserFacingModelOption, type UserFacingModelFeature } from "@/lib/systemModelLadder";
 import { getAiModelPreferenceIds, type TAiModelPreferenceSurface, type TAiModelPreferences } from "@/lib/aiModelPreferences";
 import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { excludeLoadedTaskRows } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { mergeTaskWriterContextBudget } from "@/app/api/ai/_lib/taskWriterBoardResearch";
-
 import prisma from "@/lib/prisma";
-import { HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG } from "@/lib/flags/keys";
-
 async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
+  if (isPlatformAnthropicCredential(apiKey)) {
+    const team = typeof teamId === "string" ? teamId : "";
+    let on = false;
+    try { if (team) { const { remainingSpendPathEnabled } = await import("@/app/api/ai/_lib/planAllowancePolicy"); on = typeof remainingSpendPathEnabled === "function" && await remainingSpendPathEnabled(team); } } catch { on = false; }
+    return (provider === "claude" || provider === "openai") && !on;
+  }
   const key = typeof apiKey === "string" ? apiKey.trim() : "";
   const team = typeof teamId === "string" ? teamId : "";
   let on = false;
@@ -336,7 +341,6 @@ export function defaultModelSelection(
   customEndpointConfigured = true,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ) {
   const option = resolveUserFacingModelOption(
     feature,
@@ -345,7 +349,7 @@ export function defaultModelSelection(
     { customEndpointConfigured, defaultModelOption, haiku55Enabled }
   );
   if (!option) throw new Error("This AI feature is turned off for your team");
-  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled), settings, haiku55Enabled));
+  return selectionFromModelOption(filterModelOptionForTeam(resolveAiModelOption([option.id], defaultModelOption, haiku55Enabled), settings, haiku55Enabled));
 }
 
 function resolveTaskWriterSelection(
@@ -354,7 +358,6 @@ function resolveTaskWriterSelection(
   modelOptionId?: string | null,
   defaultModelOption = defaultAiModelOption,
   haiku55Enabled = defaultModelOption.modelKey === "claude-haiku-5-5",
-  deepseekFlashFastEnabled = false,
 ): { provider: ProviderId; model: string; modelOption?: TAiModelOption } {
   const provider = normalizeProvider(sourceSelected);
   const requestedModel = modelSelected?.trim();
@@ -369,14 +372,13 @@ function resolveTaskWriterSelection(
           true,
           defaultModelOption,
           haiku55Enabled,
-          deepseekFlashFastEnabled,
         );
   }
 
   const modelOption =
     getAiModelOptionById(modelOptionId, haiku55Enabled) ?? getAiModelOptionById(requestedModel, haiku55Enabled);
   if (modelOption) {
-    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled, deepseekFlashFastEnabled));
+    return selectionFromModelOption(resolveAiModelOption([modelOption.id], defaultModelOption, haiku55Enabled));
   }
 
   return defaultModelSelection(
@@ -386,7 +388,6 @@ function resolveTaskWriterSelection(
     true,
     defaultModelOption,
     haiku55Enabled,
-    deepseekFlashFastEnabled,
   );
 }
 
@@ -472,19 +473,18 @@ export function selectEditorModel(
         requestedModel && CLAUDE_MODELS.has(requestedModel)
           ? requestedModel
           : DEFAULT_CLAUDE_MODEL;
-      const directModel = typeof byokCredential === "string" &&
-        !isVercelAiGatewayKey(byokCredential)
+      const directModel = isPlatformAnthropicCredential(byokCredential) ||
+        (typeof byokCredential === "string" && !isVercelAiGatewayKey(byokCredential))
         ? options?.modelOption?.directModel ?? model
         : model;
-      const aiModel = resolveAiModel(provider, directModel, byokCredential);
-      const directApiKey = isVercelAiGatewayKey(byokCredential)
-        ? undefined
-        : typeof byokCredential === "string"
-          ? byokCredential
-          : undefined;
-      const anthropic = createAnthropic({
-        apiKey: directApiKey ?? "",
-      });
+      const aiModel = resolveAiModel(provider, directModel, byokCredential, options?.modelOption);
+      const directApiKey = isPlatformAnthropicCredential(byokCredential)
+        ? byokCredential.apiKey
+        : isVercelAiGatewayKey(byokCredential)
+          ? undefined
+          : typeof byokCredential === "string"
+            ? byokCredential
+            : undefined;
       return {
         provider,
         usageProvider,
@@ -502,7 +502,7 @@ export function selectEditorModel(
         },
         tools: options?.includeNativeWebSearch
           ? ({
-              web_search: anthropic.tools.webSearch_20250305({ maxUses: 5 }),
+              web_search: createAnthropicWebSearchTool(directApiKey),
             } as ToolSet)
           : undefined,
       };
@@ -578,9 +578,6 @@ export function selectEditorModel(
         : typeof byokCredential === "string"
           ? byokCredential
           : undefined;
-      const openai = createOpenAI({
-        apiKey: directApiKey ?? "",
-      });
       return {
         provider: "openai",
         usageProvider,
@@ -597,7 +594,7 @@ export function selectEditorModel(
           maxOutputTokens: 16000,
         },
         tools: options?.includeNativeWebSearch
-          ? ({ web_search: openai.tools.webSearch() } as ToolSet)
+          ? ({ web_search: createOpenAiWebSearchTool(directApiKey) } as ToolSet)
           : undefined,
       };
     }
@@ -680,15 +677,8 @@ export async function selectTaskWriterModel(args: {
       keyLookup,
     );
     const sharedKey = process.env.AI_GATEWAY_API_KEY?.trim();
-    hasEligibleByokCredential =
-      (typeof credential === "string" &&
-        credential.trim().length > 0 &&
-        credential.trim() !== sharedKey) ||
-      (credential !== null && typeof credential === "object");
+    hasEligibleByokCredential = isCustomerPaidCredential(credential, sharedKey);
   }
-  const deepseekFlashFastEnabled = await import("@/lib/flags")
-    .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7730_DEEPSEEK_FLASH_FAST_FLAG, args.userId ?? 0))
-    .catch(() => false);
   const grokGemini4Enabled = await import("@/lib/flags")
     .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7939_GROK_GEMINI4_MODELS_FLAG, args.userId ?? 0))
     .catch(() => false);
@@ -703,27 +693,30 @@ export async function selectTaskWriterModel(args: {
     defaultContext.haikuDefaultEnabled,
     defaultContext,
   );
-  const personalModelOptionId = args.aiFeature && !taskWriterSonnet
-    ? await getPersonalModelOptionId(
-        args.userId,
-        teamContext.teamId,
-        args.aiFeature
-      )
+  const savedModelAutoEnabled = Boolean(args.aiFeature && typeof args.userId === "number" &&
+    await isFeatureEnabled(HTPR_9019_SAVED_MODEL_AUTO_FLAG, args.userId));
+  const rawPersonalModelOptionId = args.aiFeature && (!taskWriterSonnet || savedModelAutoEnabled)
+    ? await getPersonalModelOptionId(args.userId, teamContext.teamId, args.aiFeature)
     : null;
-  let pickerSelection = null;
-  if (args.aiFeature === "taskWriter" && typeof args.userId === "number") {
-    if (await isFeatureEnabled(HTPR_8995_PICKER_AUTO_FLAG, args.userId)) {
-      pickerSelection = taskWriterPickerOption(args.modelOptionId, args.modelSelected, haiku55Enabled);
-    }
-  }
+  const personalAuto = typeof isAutoRequest === "function" && isAutoRequest(rawPersonalModelOptionId);
+  const personalModelOptionId = personalAuto ? null : rawPersonalModelOptionId;
+  const explicitAutoRequest =
+    typeof isAutoRequest === "function" &&
+    (isAutoRequest(args.modelOptionId) || isAutoRequest(args.modelSelected));
+  const pickerSelection = args.aiFeature === "taskWriter" && typeof args.userId === "number"
+    ? taskWriterPickerOption(args.modelOptionId, args.modelSelected, haiku55Enabled)
+    : null;
   const namedPickerOption = pickerSelection && pickerSelection !== "auto" ? pickerSelection : null;
-  const requestAuto = pickerSelection === "auto";
-  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !personalModelOptionId && await isFeatureEnabled(HTPR_7915_AUTO_MODEL_FLAG, args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
+  const explicitOption = savedModelAutoEnabled && args.aiFeature && !namedPickerOption && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled)
+    ? getAiModelOptionById(args.modelOptionId, haiku55Enabled)
+    : undefined;
+  const requestAuto = pickerSelection === "auto" || explicitAutoRequest || (personalAuto && !explicitOption);
+  const autoPick = requestAuto || (args.aiFeature && args.userId && !namedPickerOption && !explicitOption && !personalModelOptionId && await autoModelEnabled(args.userId) && !getAiFeatureModelOverride(args.aiFeature, teamContext.settings, haiku55Enabled))
     ? pickAutoModelOption({
         feature: args.aiFeature,
         settings: teamContext.settings,
         plan: storePlanId,
-        byokProviderFlags: args.byokProviderFlags,
+        ...await resolveAutoFundingContext(keyLookup, storePlanId, args.byokProviderFlags),
         grokGemini4Enabled,
         planDefault: requestDefaultModelOption,
         forcedProvider: await autoForcedProvider(keyLookup),
@@ -733,7 +726,9 @@ export async function selectTaskWriterModel(args: {
     ? selectionFromModelOption(namedPickerOption)
     : autoPick
     ? selectionFromModelOption(autoPick)
-    : taskWriterSonnet
+    : explicitOption
+    ? selectionFromModelOption(explicitOption)
+    : taskWriterSonnet && !savedModelAutoEnabled
     ? selectionFromModelOption(getAiModelOptionById("claude-sonnet-5-5-thinking")!)
     : args.aiFeature
     ? defaultModelSelection(
@@ -743,7 +738,6 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       )
     : resolveTaskWriterSelection(
         args.sourceSelected,
@@ -751,7 +745,6 @@ export async function selectTaskWriterModel(args: {
         args.modelOptionId,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
   if (selection.modelOption) {
     selection = selectionFromModelOption(
@@ -774,7 +767,6 @@ export async function selectTaskWriterModel(args: {
       filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled),
     );
   }
-
   const haikuByok = defaultContext.byok?.provider === "openrouter" &&
     !resolveTeamProviderEnabled(teamContext.settings, "openrouter")
     ? undefined : defaultContext.byok;
@@ -797,7 +789,6 @@ export async function selectTaskWriterModel(args: {
             keyLookup
           );
   let byokApiKey = await getSelectionApiKey(selection);
-
   if (selection.provider === "custom" && !isCustomEndpointConfig(byokApiKey)) {
     selection = defaultModelSelection(
       teamContext.settings,
@@ -806,13 +797,11 @@ export async function selectTaskWriterModel(args: {
       false,
       requestDefaultModelOption,
       haiku55Enabled,
-      deepseekFlashFastEnabled,
     );
     byokApiKey = await resolveAiFallbackCredential(
       () => getSelectionApiKey(selection), new Error("This team's custom AI key is unavailable."),
     );
   }
-
   if (selection.provider === "openrouter") {
     if (isVercelAiGatewayKey(byokApiKey)) {
       selection = defaultModelSelection(
@@ -822,7 +811,6 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
     } else if (!byokApiKey) {
       selection = defaultModelSelection(
@@ -832,25 +820,21 @@ export async function selectTaskWriterModel(args: {
         true,
         requestDefaultModelOption,
         haiku55Enabled,
-        deepseekFlashFastEnabled,
       );
       byokApiKey = await resolveAiFallbackCredential(
         () => getSelectionApiKey(selection), new Error("This team's OpenRouter key is unavailable."),
       );
     }
   }
-
   if (!grokGemini4Enabled && isGrokGemini4ModelKey(selection.modelOption?.modelKey)) {
     selection = selectionFromModelOption(
       filterModelOptionForTeam(requestDefaultModelOption, teamContext.settings, haiku55Enabled, grokGemini4Enabled),
     );
     byokApiKey = await getSelectionApiKey(selection);
   }
-
   if (selection.modelOption?.modelKey === "claude-haiku-5-5" && haikuByok?.provider === "openrouter") {
     selection = { ...selection, provider: "openrouter", model: "anthropic/claude-haiku-5.5" };
   }
-
   const sonnetSelection = taskWriterSonnet && !autoPick && selection.modelOption?.modelKey === "claude-sonnet-5-5";
   const pinnedSonnet = sonnetSelection && !namedPickerOption;
   if (pinnedSonnet && selection.modelOption) {
@@ -870,7 +854,6 @@ export async function selectTaskWriterModel(args: {
       byokApiKey,
     );
   }
-
   const tags = gatewayTagsForLookup({
     teamId: teamContext.teamId ?? args.teamId,
     projectId: args.projectId,
@@ -887,6 +870,11 @@ export async function selectTaskWriterModel(args: {
       includeNativeWebSearch: await nativeSearchForSelection(selection.provider, byokApiKey, teamContext.teamId ?? args.teamId),
     }
   );
+  try {
+    if (autoPick && args.userId && await isFeatureEnabled("htpr-9732-token-pass-order", args.userId)) {
+      configureAiModelUsage(selectedModel.model, { autoTokenPassModels: tokenPassModelsForSettings(teamContext.settings) });
+    }
+  } catch {}
   const selected = {
     ...selectedModel,
     modelId: resolveHaikuModelId(selectedModel.modelId, haiku55Enabled),

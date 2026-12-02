@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   clearOAuthAttemptCookie,
-  getGoogleCalendarConnectPrincipal,
+  getGoogleCalendarPrincipal,
   googleCalendarRedirectUri,
 } from "@/app/api/google-calendar/_lib";
 import {
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
     config.clientSecret,
   );
   if (!attempt) return fail(request, "invalid_state");
-  const principal = await getGoogleCalendarConnectPrincipal(request);
+  const principal = await getGoogleCalendarPrincipal(request);
   if (principal.status !== "allowed") {
     return fail(
       request,

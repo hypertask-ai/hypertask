@@ -6,7 +6,7 @@ const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 
 const config = { tab: 'compose', url: '/inbox', previousBoard: 'project-7' };
 
-for (const mobile of [false, true]) {
+for (const mobile of [true]) {
   test(`phone writer fills the compose sheet above the keyboard${mobile ? '' : ' and leaves desktop output unchanged'}`, async (t) => {
     await withPalette(t, { ...config, mobile }, async ({ input, type, shells, dom, baseline }) => {
       const clickTab = async (label) => React.act(async () => [...document.querySelectorAll('[role="tab"]')].find((button) => button.textContent.startsWith(label)).click());

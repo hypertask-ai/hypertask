@@ -4,7 +4,7 @@
 
 - `settings-button-accessible-name` Settings button accessible name.
 - `scheduled-tasks` `/scheduled` is Tasks with Due Dates. Rows group as Overdue, Today, Tomorrow, This Week and Later. Tabs start with All Due Dates, then My Due Dates when you have any, then one tab per board.
-- `my-tasks-priority-filter` With `htpr-6312-my-tasks-priority-filter` on or off, My Tasks does not show the old priority filter button, and that control does not narrow the list.
+- `my-tasks-priority-filter` My Tasks does not show the old priority filter button, and the list is not narrowed by priority.
 - `drop-board-tabs` With `htpr-6940-drop-board-tabs` on, My Tasks keeps its saved view tabs and hides the board tab row. Scope chooses All boards or one board. Group: Board shows a section per board. Off puts the board tab row back on desktop and on the phone footer.
 
 ## How to get to it (user POV)
@@ -20,8 +20,7 @@ The address is `https://app.hypertask.ai/scheduled`. A signed-out visit is sent 
 `phone-shot.sh` or `agent-browser`, headless, against production. Load the
 page, wait for the table, then look at what sits between the filter row and
 the first table row. Scopes are hardcoded on; the flags My Tasks actually read
-are `htpr-8144-phone-my-tasks`, `htpr-6940-drop-board-tabs`,
-`htpr-6312-my-tasks-priority-filter` and `htpr-8171-hide-tags`. Views, bulk
+are `htpr-8144-phone-my-tasks` and `htpr-6940-drop-board-tabs`. Views, bulk
 selection and snooze are not flag-gated, so running both storage states proves
 nothing extra for them. Pick a board tab only while `htpr-6940-drop-board-tabs`
 is off: it ships `EVERYONE`, so the tab row is gone for every account and the
@@ -41,9 +40,19 @@ row is absent. Assert on `[data-testid="my-tasks-splits-desktop"]` and
 `[data-testid="my-tasks-splits-phone"]` (both zero) and
 `[data-testid="my-tasks-list"]` (one). Scope and Group: Board still reach
 every board. With the flag off, the desktop row and the phone footer tabs
-return. With `htpr-6312-my-tasks-priority-filter` on, the old priority filter
-button is absent and the rows stay unfiltered by that control; the table's
+return. The old priority filter button is absent and the rows stay
+unfiltered by priority; the table's
 `PRIORITY` column header is a sort, not the removed filter button.
+
+### Hands-free drive on production
+
+```bash
+node .claude/skills/verify-qa/scripts/feature-map-drive.mjs {slug} --dir /tmp/feature-map-drive
+```
+
+Prints `PASS` or `FAIL` per step, writes `result.json` and screenshots into `--dir`, and ends with
+`{slug} ok`. It refuses any base except `https://app.hypertask.ai`, uses the `qa-login` identities,
+creates only fixtures its own cleanup removes, and never prints a cookie, token or email address.
 
 ## Gotchas
 
@@ -54,7 +63,7 @@ button is absent and the rows stay unfiltered by that control; the table's
 - Ctrl+E not archiving the focused row
   ([HTPR-6445](https://app.hypertask.ai/detail/project-15/6445)).
 - The board tab row still showing while `htpr-6940-drop-board-tabs` is on, or Scope and Group: Board failing to reach a board.
-- A priority filter button appearing for `htpr-6312-my-tasks-priority-filter`. That button stays hidden.
+- The old priority filter button appearing on My Tasks. That button stays hidden.
 
 Phone bulk selection keeps its hidden checkbox grid slot, so ticket IDs and
 titles stay in separate columns. Scroll to the final task and confirm it
@@ -68,8 +77,8 @@ accounts when a flag is involved. For a removal, also search the page text
 for the removed label (for example "Quick add") and record that it is
 absent. For scheduled tasks, shoot `/scheduled` with the due-date groups.
 For `htpr-6940-drop-board-tabs`, shoot My Tasks with the board tab row gone
-and again with it restored. For `htpr-6312-my-tasks-priority-filter`, record
-that the old priority button is absent and the rows are unchanged.
+and again with it restored. For the priority filter, record that the old
+priority button is absent and the rows are unchanged.
 
 ### Automated evidence
 

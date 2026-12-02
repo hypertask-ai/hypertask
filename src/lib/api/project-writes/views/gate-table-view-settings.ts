@@ -1,5 +1,4 @@
 import { Prisma } from "@prisma/client";
-import { isFeatureEnabled } from "@/lib/flags";
 import {
   sanitizeTableColumns,
   sanitizeTableSortStack,
@@ -45,15 +44,14 @@ export const tableViewCompareData = (settings: TableViewSettingsWrite) => ({
   table_columns: settings.table_columns,
 });
 
-export async function tableViewSettingsForWrite(
-  userId: number,
+export function tableViewSettingsForWrite(
   body: Record<string, unknown>,
   inherited: { table_sort_stack?: unknown; table_columns?: unknown } | null | undefined,
-): Promise<TableViewSettingsWrite> {
+): TableViewSettingsWrite {
   const primary = sanitizeTableSort(body.table_sort_column, body.table_sort_direction);
   const hasStack = Object.prototype.hasOwnProperty.call(body, "table_sort_stack");
   const hasColumns = Object.prototype.hasOwnProperty.call(body, "table_columns");
-  if ((hasStack || hasColumns) && await isFeatureEnabled("htpr-8973-table-sort-columns", userId)) {
+  if (hasStack || hasColumns) {
     const stack = hasStack
       ? sanitizeTableSortStack(body.table_sort_stack)
       : sanitizeTableSortStack(inherited?.table_sort_stack);

@@ -29,6 +29,7 @@ function load(relativePath, stubs) {
   const loaded = new Module(filename);
   loaded.filename = filename;
   loaded.require = (request) => {
+    if (request === "@/lib/api/refusal") return require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
     if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
     if (request === "@/lib/tasks/sameBoardRelations") return load("src/lib/tasks/sameBoardRelations.ts", {});
     if (request in stubs) return stubs[request];
@@ -188,6 +189,7 @@ function fixture({ tasks = [currentTask], visibleProjects = [20], agentId = null
     "@/lib/agentRuns/service": {},
     "@vercel/functions": {},
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
+    "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "../../unauthorized/page": { __esModule: true, default: "Unauthorized" },
   }).default;
   return {
@@ -271,7 +273,7 @@ test("CLI get returns the current ticket number for an old reference scoped to i
   const f = fixture();
   const response = await f.get({ ticket_number: "HTPR-6641", project_id: "15" });
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body.tasks, [{ id: 44769, projectId: 20, ticketNumber: "NEW-6814", skill_context: await require("./helpers/mcp-skill-context.cjs").getMcpSkillContext() }]);
+  assert.deepEqual(response.body.tasks, [{ id: 44769, projectId: 20, ticketNumber: "NEW-6814", ai_summary: null, skill_context: await require("./helpers/mcp-skill-context.cjs").getMcpSkillContext() }]);
   const byIndex = await f.get({ unique_index: "6641", project_id: "15" });
   assert.deepEqual(byIndex.body.tasks, response.body.tasks);
 });

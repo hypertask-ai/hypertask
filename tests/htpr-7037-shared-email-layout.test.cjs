@@ -5,14 +5,13 @@ const path = require("node:path");
 const { JSDOM } = require("jsdom");
 const { loadModule: load, root } = require("./helpers/loadModule.cjs");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-7037-shared-email-layout";
-const legacyTemplates = load("src/utils/controllers/notifications/emailTemplates.ts", {
+const notificationTemplates = load("src/utils/controllers/notifications/emailTemplates.ts", {
   "@/utils/htmlEscape": load("src/utils/htmlEscape.ts"),
   "./commentPreview": { commentPreview: () => "" },
   "./mentionText": { mentionQuoteHtml: () => "" },
 });
 const layout = load("src/lib/onboarding/emails/layout.ts", {
-  "@/utils/controllers/notifications/emailTemplates": legacyTemplates,
+  "@/utils/controllers/notifications/emailTemplates": notificationTemplates,
   "@/utils/htmlEscape": load("src/utils/htmlEscape.ts"),
 });
 const { renderOnboardingEmail } = layout;
@@ -90,38 +89,20 @@ test("connected email keeps its original app-home fallback", () => {
   }
 });
 
-test("shared email layout has its own feature flag restricted to Owner + QA", async () => {
-  const registry = load("src/lib/flags.ts", {
-    "@/lib/flags/keys": load("src/lib/flags/keys.ts"),
-    "@/lib/flags/definitions": load("src/lib/flags/definitions.ts", {
-      "@/lib/flags/keys": load("src/lib/flags/keys.ts"),
-      "@/lib/agentRuns/model": {},
-    }),
-    "@/lib/prisma": { __esModule: true, default: { featureFlag: { findMany: async () => [] } } },
-    "@/lib/auth/getSessionUser": {},
-    "@/lib/agentRuns/model": {},
-  });
-  const modes = await registry.listFeatureFlagModes();
-  assert.equal(registry.HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG, flag);
-  assert.equal(registry.defaultFeatureFlagMode(flag), "OWNER_AND_QA");
-  const entry = modes.find((entry) => entry.key === flag);
-  assert.equal(entry.kind, "feature");
-  assert.equal(entry.shippedOn, "2026-10-09");
-  assert.equal(entry.description.includes("\u2014"), false);
-});
+const senderCases = [
+  { name: "agentConnected", args: ["Claude Code", 42] },
+  { name: "agentFirstTask", args: [{ agentName: "Release agent", taskTitle: "Check the release notes", boardName: "Product team", projectId: 15, uniqueIndex: 7028 }] },
+];
 
-const legacyFixtures = JSON.parse(read("tests/fixtures/htpr-7037/legacy-agent-emails.json"));
-
-async function sendFixture({ name, args }, mode, recipientUserId) {
+async function send({ name, args }, recipientUserId) {
   const sent = [];
-  const flagReads = [];
   const scheduled = [];
   const email = "recipient@example.invalid";
   const input = args[0];
   const prisma = {
     user: { findUnique: async () => ({ email }) },
     logs: { findFirst: async () => name === "agentConnected"
-      ? { id: 1, log: "mcp_connected:fixture", createdAt: new Date(0) } : null },
+      ? { id: 1, log: "mcp_connected:claude-code", createdAt: new Date(0) } : null },
     project: {
       findFirst: async () => args[1] ? { id: args[1] } : null,
       findUnique: async () => ({ ownerId: recipientUserId, title: input.boardName, owner: { email } }),
@@ -137,35 +118,18 @@ async function sendFixture({ name, args }, mode, recipientUserId) {
       logs: { findFirst: async () => null, create: async () => {} },
     }),
   };
-  const flags = {
-    HTPR_7037_SHARED_EMAIL_LAYOUT_FLAG: flag,
-    isFeatureEnabled: async (key, userId) => {
-      flagReads.push({ key, userId });
-      if (key !== flag) return true;
-      assert.equal(userId, recipientUserId);
-      if (mode === "failure") throw new Error("Flag read unavailable");
-      return mode === "on";
-    },
-  };
   const mocks = {
     "@prisma/client": { LogType: {}, Status: { Normal: "Normal" } },
     "@vercel/functions": { waitUntil: (work) => scheduled.push(work) },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/flags": flags,
-    "@/lib/flags/keys": { HTPR_7549_FIRST_TASK_POINTER_FLAG: "htpr-7549-first-task-pointer", HTPR_7550_CONNECT_OVERLAY_FLAG: "htpr-7550-connect-overlay" },
     "@/lib/telemetry/activationAnalytics": { trackActivation: async () => {} },
     "@/lib/email/sendEmail": { sendEmail: async (mail) => sent.push(mail) },
     "@/lib/email/unsubscribe": { unsubscribeHeaders: () => ({ "List-Unsubscribe": "existing-header" }) },
     "@/lib/mcp/boards/columnRole": load("src/lib/mcp/boards/columnRole.ts"),
     "@/lib/onboarding/emails/agentConnected": sharedTemplates.agentConnected,
     "@/lib/onboarding/emails/agentFirstTask": sharedTemplates.agentFirstTask,
-    "@/utils/controllers/notifications/emailTemplates": legacyTemplates,
-    "./emailTemplates": legacyTemplates,
   };
   if (name === "agentConnected") {
-    const client = { "Claude Code": "claude-code", Cursor: "cursor", Codex: "codex" }[input];
-    assert.ok(client);
-    prisma.logs.findFirst = async () => ({ id: 1, log: `mcp_connected:${client}`, createdAt: new Date(0) });
     await load("src/lib/onboarding/agentConnection.ts", mocks).sendFirstAgentConnectedEmail(recipientUserId, 1);
   } else {
     const before = { id: 1, projectId: input.projectId, uniqueIndex: input.uniqueIndex, title: input.taskTitle, sectionId: 1, section: "Doing", status: "Normal" };
@@ -176,31 +140,15 @@ async function sendFixture({ name, args }, mode, recipientUserId) {
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, email);
   assert.equal(sent[0].from, "Hypertask <notifications@hypertask.ai>");
-  assert.deepEqual(flagReads.filter(({ key }) => key === flag), [{ key: flag, userId: recipientUserId }]);
-  if (name === "agentConnected") {
-    assert.deepEqual(flagReads, [{ key: flag, userId: recipientUserId }]);
-  } else {
-    assert.deepEqual(sent[0].headers, { "List-Unsubscribe": "existing-header" });
-  }
+  if (name === "agentFirstTask") assert.deepEqual(sent[0].headers, { "List-Unsubscribe": "existing-header" });
   return { subject: sent[0].subject, html: sent[0].html };
 }
 
-for (const [index, fixture] of legacyFixtures.cases.entries()) {
-  const rendererName = `render${fixture.name[0].toUpperCase()}${fixture.name.slice(1)}Email`;
-  test(`${fixture.name} legacy renderer matches captured production bytes, case ${index}`, () => {
-    assert.deepEqual(legacyTemplates[rendererName](...fixture.args), fixture.output);
+for (const senderCase of senderCases) {
+  test(`${senderCase.name} sender always uses the shared layout`, async () => {
+    const rendererName = `render${senderCase.name[0].toUpperCase()}${senderCase.name.slice(1)}Email`;
+    for (const userId of [6, 985, 2343]) {
+      assert.deepEqual(await send(senderCase, userId), sharedTemplates[senderCase.name][rendererName](...senderCase.args));
+    }
   });
-  for (const mode of ["off", "failure", "on"]) {
-    test(`${fixture.name} sender selects ${mode} rendering per recipient, case ${index}`, async () => {
-      for (const userId of [6, 985, 2343]) {
-        const output = await sendFixture(fixture, mode, userId);
-        if (mode === "on") {
-          assert.deepEqual(output, sharedTemplates[fixture.name][rendererName](...fixture.args));
-          assert.notEqual(output.html, fixture.output.html);
-        } else {
-          assert.deepEqual(output, fixture.output);
-        }
-      }
-    });
-  }
 }

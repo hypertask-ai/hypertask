@@ -2,22 +2,16 @@
 
 import LoadingSpinner1 from "@/components/LoadingSpinners/LoadingSpinner1";
 import { useAuth } from "@/hooks/General/useAuth";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9827-page-layout-stability";
 import { ibmPlexMono } from "@/lib/fonts/ibmPlexMono";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import Image from "next/image";
-import { Newsreader } from "next/font/google";
+import { loginNewsreader as newsreader } from "@/lib/fonts/newsreader";
 import { useSearchParams } from "next/navigation";
 import { MouseEvent } from "react";
 import LoginMinimal from "./Login-2-AB-test";
 import { LoginMiddle } from "./LoginMiddle";
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  style: ["normal", "italic"],
-  display: "swap",
-  adjustFontFallback: false,
-});
 
 const plans = [
   {
@@ -64,10 +58,40 @@ const plans = [
   },
 ] as const;
 
-const LoginComponent = ({ invite = false }: { invite?: boolean }) => {
+const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn = false }: { invite?: boolean; boatDevModel?: boolean; agentCodeSignIn?: boolean }) => {
   const searchParams = useSearchParams();
   const isMinimal = searchParams?.get("var") === "minimal";
   const { isAuthenticating } = useAuth();
+  const layoutStable = useFlag(HTPR_9827_PAGE_LAYOUT_STABILITY_FLAG);
+
+  if (boatDevModel) {
+    return (
+      <main className="flex min-h-[100svh] flex-col bg-pageBackground text-white-black lg:flex-row">
+        <header className="flex flex-col justify-between border-border-light-gray-thin p-6 lg:w-1/2 lg:border-r lg:p-16">
+          <a href="https://hypertask.ai" className={cn(ibmPlexMono.className, "flex w-fit items-center gap-3 text-heading font-semibold")}>
+            <Image src="/hypertask-glyph-white.png" alt="" width={32} height={32} className="h-8 w-8 invert dark:invert-0" priority />
+            Hypertask
+          </a>
+          <div className="hidden max-w-[400px] lg:block">
+            <p className="text-heading font-medium">One shared board.<br />People and agents, together.</p>
+            <p className="mt-4 text-content text-text-light-gray">Work with your team and your agents, from whichever AI product you already use.</p>
+          </div>
+        </header>
+        <section aria-label="Sign in" className="flex flex-1 items-center justify-center px-6 py-12 lg:min-h-[100svh] lg:px-12">
+          <div className={cn("flex w-full max-w-[400px] flex-col rounded-sm border border-border-light-gray-thin bg-cardBackground p-6 text-center sm:p-8", layoutStable && "min-h-[531px]")}>
+            {isAuthenticating ? (
+              <div className="flex items-center justify-center gap-3" aria-live="polite" aria-busy="true">
+                <LoadingSpinner1 size={20} thickness={2} />
+                <span className="text-content">Signing you in…</span>
+              </div>
+            ) : (
+              <LoginMiddle invite={invite} serifClassName={newsreader.className} boatDevModel agentCodeSignIn={agentCodeSignIn} />
+            )}
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   if (isMinimal) {
     return <LoginMinimal />;
@@ -108,7 +132,7 @@ const LoginComponent = ({ invite = false }: { invite?: boolean }) => {
           </div>
 
           <div className="flex flex-1 items-center justify-center">
-            <div className="login-modal flex w-full max-w-[400px] flex-col text-center">
+            <div className={cn("login-modal flex w-full max-w-[400px] flex-col text-center", layoutStable && "min-h-[531px]")}>
               {isAuthenticating ? (
                 <div
                   className="flex items-center justify-center gap-3 text-white"
@@ -199,6 +223,7 @@ const LoginComponent = ({ invite = false }: { invite?: boolean }) => {
                   className={cn(
                     newsreader.className,
                     "text-[42px] font-medium leading-none tracking-[-0.02em]",
+                    layoutStable && "tabular-nums",
                   )}
                 >
                   {plan.price}

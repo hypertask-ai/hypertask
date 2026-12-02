@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7549_FIRST_TASK_POINTER_FLAG } from "@/lib/flags/keys";
 import { getAgentConnectCardState } from "@/lib/onboarding/agentConnection";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -14,9 +12,6 @@ export async function GET(request: NextRequest) {
   const projectId = Number(request.nextUrl.searchParams.get("projectId"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0) {
     return NextResponse.json({ eligible: false }, { status: 400 });
-  }
-  if (!(await isFeatureEnabled(HTPR_7549_FIRST_TASK_POINTER_FLAG, session.userId))) {
-    return NextResponse.json({ eligible: false });
   }
   const project = await prisma.project.findFirst({
     where: { id: projectId, ownerId: session.userId, seeded: true, status: "Normal", AND: [projectContentAccessWhere(session.userId, session.agentId, session.teamScope)] },
@@ -35,7 +30,7 @@ export async function GET(request: NextRequest) {
   const eligible = !!section && realTaskCount === 0;
   if (request.nextUrl.searchParams.get("connectOverlay") === "1") {
     if (!eligible) return NextResponse.json({ eligible: false });
-    const connection = await getAgentConnectCardState(session.userId, true);
+    const connection = await getAgentConnectCardState(session.userId);
     return NextResponse.json({ eligible: connection.eligible && !connection.connected && !connection.dismissed && connection.boardId === projectId, sectionId });
   }
   return NextResponse.json({ eligible, starterTaskId, sectionId });
