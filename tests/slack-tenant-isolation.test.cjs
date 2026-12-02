@@ -292,9 +292,7 @@ function oauthFixture(boundWorkspaces) {
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => ORIGIN },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => ({ id: 42 }) },
     "@/lib/auth/safeReturnTo": { SLACK_SETTINGS_PATH: "/settings/slack" },
-    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/crypto/byokCipher": { encryptSecret: (value) => `enc:${value.length}` },
-    "@/lib/flags/keys": { HTPR_4857_ADD_TO_SLACK_FLAG: "flag" },
     "@/utils/controllers/teams/hasTeamMembershipAccess": { hasTeamMembershipAccess: async () => true },
   });
   async function connect(teamId, slackTeamId) {
