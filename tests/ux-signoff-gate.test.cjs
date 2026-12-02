@@ -1274,6 +1274,20 @@ test('HTPR-8998: a newer ask or a different wireframe needs a fresh yes', async 
   assert.equal((await decision(htpr8998({ note: { text: '<p>Wireframe: https://hypertask.app/wireframes/htpr-9000</p>' } }))).state, 'failure');
 });
 
+test('a newer question linking the design comment needs its own yes', async () => {
+  const design = wireframe({ reactions: [{ userId: 6, emoji: '👍', createdAt: '2026-10-10T12:01:00Z' }] });
+  const followUp = (reactions) => ({
+    id: 3, createdAt: '2026-10-10T12:05:00Z', creatorId: 6, agent: { id: 'agent' }, reactions,
+    text: '<p>Question: <strong>May revised slice ship with the new parts named here: ExamplePanel?</strong></p><p>Details: https://app.hypertask.ai/detail/project-15/7072#comment-1</p><p>Yes: it merges.</p>',
+  });
+  assert.equal((await decision({ comments: [design] })).state, 'success');
+  assert.equal((await decision({ comments: [design, followUp([])] })).state, 'failure');
+  const thumb = [{ userId: 6, emoji: '👍', createdAt: '2026-10-10T12:06:00Z' }];
+  assert.equal((await decision({ comments: [design, followUp(thumb)] })).state, 'success');
+  const loose = { ...followUp(thumb), text: '<p>Question: <strong>Should we keep this design blocked?</strong></p><p>Details: #comment-1</p><p>Yes: it stays blocked.</p>' };
+  assert.equal((await decision({ comments: [design, loose] })).state, 'failure');
+});
+
 test('edited wireframe rejects thumbs up before or at the edit and accepts it after', async () => {
   const editedAt = '2026-10-10T12:02:00Z';
   for (const [createdAt, expected] of [

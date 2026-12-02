@@ -557,8 +557,11 @@ function asksYesToShipElements(comment, wireframeLink, designIds, newElements) {
   const named = new Set(template[2].split(/, ?/));
   if (!newElements.length || !newElements.every((name) => named.has(name))) return false;
   if (/\b(?:no|not|block|blocked|reject|defer|postpone|hold|wait|stop|cancel|revert|undo|instead|another|different|change|review|later|tests?|only)\b|n't/i.test(template[1])) return false;
-  return evidenceLink(comment) === wireframeLink ||
-    designIds.some((id) => new RegExp(`#comment-${id}(?!\\d)`).test(comment.text));
+  return evidenceLink(comment) === wireframeLink || linksDesign(comment, designIds);
+}
+
+function linksDesign(comment, designIds) {
+  return designIds.some((id) => new RegExp(`#comment-${id}(?!\\d)`).test(comment.text));
 }
 
 function asksForSignoff(comment) {
@@ -615,11 +618,13 @@ export function evaluate({ title, author, files, comments = [], parentComments =
     !humanValentin(comment, 'creatorId') && evidenceLink(comment) === wireframeLink &&
     Date.parse(comment.editedAt ?? comment.updatedAt ?? comment.createdAt) < created);
   const sameWireframe = wireframe ? [wireframe, ...earlierSameWireframe] : [];
-  const currentAsk = newest(sameWireframe.filter(asksForSignoff));
+  const designIds = sameWireframe.map((comment) => comment.id).filter((id) => id != null);
+  const linkedAsks = comments.filter((comment) => !sameWireframe.includes(comment) &&
+    !humanValentin(comment, 'creatorId') && asksForSignoff(comment) && linksDesign(comment, designIds));
+  const currentAsk = newest([...sameWireframe, ...linkedAsks].filter(asksForSignoff));
   const currentDesign = currentAsk ? sameWireframe.filter((comment) => Date.parse(comment.createdAt) >= Date.parse(currentAsk.createdAt)) : sameWireframe;
   const reacted = currentDesign.some((comment) => valentinReaction(comment, approvalBefore) &&
     commentVerdict(verdictAfter(Date.parse(comment.createdAt)) ?? {}) !== 'reject');
-  const designIds = [wireframe, ...earlierSameWireframe].map((comment) => comment?.id).filter((id) => id != null);
   const newElements = [...new Set(ui.filter(({ filename, status }) =>
     (status === 'added' || status === 'copied') && filename.startsWith('src/components/') &&
     /\.(tsx|jsx)$/.test(filename)).map(({ filename }) => {
