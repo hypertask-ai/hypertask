@@ -17,7 +17,7 @@ const haiku = catalog.getAiModelOptionById("claude-haiku-5-5");
 const aliases = ["claude-haiku-4.5", "claude-haiku-4-5", "anthropic/claude-haiku-4.5", "anthropic/claude-haiku-4-5", "claude-haiku-4-5-20251001"];
 
 function stubbedModule(file, stubs) {
-  stubs = { "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7634-openai-only-default": { HTPR_7634_OPENAI_ONLY_DEFAULT_FLAG: "htpr-7634-openai-only-default" }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
@@ -197,6 +197,7 @@ test("server BYOK eligibility preserves Free-plan BYOK restrictions and skips un
           const api = stubbedModule("src/app/api/ai/_lib/byokKeys.ts", {
             "./planAllowancePolicy": { teamPlanAllowanceEnabled: async () => false },
             "@/lib/prisma": {
+              team: { findUnique: async () => ({ aiProviderSettings: {} }) },
               teamByokApiKey: { findUnique: async ({ where }) => {
                 const requested = where.teamId_provider.provider;
                 lookedUp.push(requested);
@@ -205,7 +206,7 @@ test("server BYOK eligibility preserves Free-plan BYOK restrictions and skips un
             },
             "@/lib/crypto/byokCipher": { decryptByokSecret: (value) => value },
             "@/utils/controllers/projects/getAllIncludes": {},
-            "@/app/api/ai/_lib/modelProvider": {},
+            "@/app/api/ai/_lib/modelProvider": { isVercelAiGatewayKey: () => false },
             "@/lib/aiModelOptions": catalog,
             "@/lib/aiProviders": load(path.join(root, "src/lib/aiProviders.ts")),
             "@/lib/ai/customEndpoint": {},
@@ -217,7 +218,8 @@ test("server BYOK eligibility preserves Free-plan BYOK restrictions and skips un
           const canUseByok = enabled && Boolean(plan) && plan !== "Free";
           const eligible = canUseByok && keyEnabled && ["claude", "gateway", "openrouter"].includes(provider);
           assert.equal(context.hasByok, eligible);
-          assert.equal(catalog.defaultModelKeyFor(context), haiku.id);
+          const openAiOnly = keyEnabled && provider === "openai" && (plan === "Pro" || plan === "AI");
+          assert.equal(catalog.defaultModelKeyFor(context), openAiOnly ? "gpt-6-luna" : haiku.id);
           assert.equal(context.byok?.provider, eligible ? provider : undefined);
           assert.equal(lookedUp.length > 0, canUseByok);
         }
