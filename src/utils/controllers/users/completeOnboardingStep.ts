@@ -12,6 +12,7 @@ import { createProvisionedTaskCore } from "../tasks/createTaskCore";
 import assigneesAssign from "../assignees/assign";
 import { stripeCustomerName } from "@/lib/stripeCustomerName";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
+import { HTPR_9530_ONBOARDING_CLI_BROWSER_LOGIN_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { isPlanLimitsEnabled, isPlanLimitReachedError } from "@/lib/planLimits";
 import { createBoardFromManifest } from "@/lib/mcp/boards/createBoardFromManifest";
 
@@ -131,16 +132,22 @@ export const CompleteOnboardingFirstStepProvisioning = (
 
 const SEED_STARTER_TASKS: boolean = false;
 
-const CONNECT_YOUR_AI_TASK = {
-  title: "Connect your AI to Hypertask",
+const CONNECT_YOUR_AI_TASK_TITLE = "Connect your AI to Hypertask";
+
+const CONNECT_YOUR_AI_CLI_STEP_TOKEN = "<p><strong>Terminal / CLI:</strong> install with <code>curl -fsSL https://hypertask.ai/install | sh</code>. Windows PowerShell: <code>irm https://hypertask.ai/install.ps1 | iex</code>. Create or open an agent at <code>https://app.hypertask.ai/agents</code>, copy its token, then run <code>hypertask login --token &lt;your-agent-token&gt;</code>. Bare <code>hypertask login</code> does not sign in today.</p>";
+
+const CONNECT_YOUR_AI_CLI_STEP_BROWSER = "<p><strong>Terminal / CLI:</strong> install with <code>curl -fsSL https://hypertask.ai/install | sh</code>. Windows PowerShell: <code>irm https://hypertask.ai/install.ps1 | iex</code>. Then run <code>hypertask login</code>: it opens your browser to authorize this Hypertask account.</p>";
+
+const CONNECT_YOUR_AI_TASK = (browserLoginEnabled: boolean) => ({
+  title: CONNECT_YOUR_AI_TASK_TITLE,
   description: [
     "<p>Use Claude, ChatGPT, Claude Code, Codex, Cursor or VS Code to read, create and update tasks on this board.</p>",
     "<p><strong>Claude or ChatGPT:</strong> add <code>https://mcp.hypertask.ai/mcp</code> as an MCP server, then use the Hypertask <strong>Approve and connect</strong> page. You do not need to generate a token for this sign-in flow.</p>",
     "<p><strong>Claude Code:</strong> <code>claude mcp add --transport http hypertask https://mcp.hypertask.ai/mcp</code> and approve the connection when prompted.</p>",
     "<p><strong>Codex, Cursor or VS Code:</strong> add the same remote HTTP MCP server in your client's MCP settings and approve if supported. For clients that require a config file/token instead, open the board's existing Connect/MCP instructions and use its client-specific configuration. Never post the token in a task or chat.</p>",
-    "<p><strong>Terminal / CLI:</strong> install with <code>curl -fsSL https://hypertask.ai/install | sh</code>. Windows PowerShell: <code>irm https://hypertask.ai/install.ps1 | iex</code>. Create or open an agent at <code>https://app.hypertask.ai/agents</code>, copy its token, then run <code>hypertask login --token &lt;your-agent-token&gt;</code>. Bare <code>hypertask login</code> does not sign in today.</p>",
+    browserLoginEnabled ? CONNECT_YOUR_AI_CLI_STEP_BROWSER : CONNECT_YOUR_AI_CLI_STEP_TOKEN,
   ].join(""),
-};
+});
 
 const STARTER_BOARD_SECTIONS: {
   section_title: string;
@@ -204,6 +211,7 @@ export const createOnboardingSampleBoardProject = async (
   if (!(await isPlanLimitsEnabled(exist_user.id))) {
     return createProvisionedOnboardingSampleBoardProject(params);
   }
+  const connectAiTask = CONNECT_YOUR_AI_TASK(await isFeatureEnabled(HTPR_9530_ONBOARDING_CLI_BROWSER_LOGIN_FLAG, exist_user.id));
   const starterTasks = SEED_STARTER_TASKS
     ? STARTER_BOARD_SECTIONS.flatMap((section, sectionIndex) => section.tasks.map((task) => ({ ...task, sectionIndex, labelNames: [], priority: 0, estimate: 0 })))
     : [];
@@ -216,7 +224,7 @@ export const createOnboardingSampleBoardProject = async (
       labels: [],
       tasks: [
         ...starterTasks,
-        { ...CONNECT_YOUR_AI_TASK, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
+        { ...connectAiTask, sectionIndex: 0, labelNames: [], priority: 0, estimate: 0 },
       ],
     },
     userId: exist_user.id,
@@ -317,10 +325,11 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
 
   if (firstSection) {
     try {
+      const connectAiTask = CONNECT_YOUR_AI_TASK(await isFeatureEnabled(HTPR_9530_ONBOARDING_CLI_BROWSER_LOGIN_FLAG, exist_user.id));
       const { task } = await createProvisionedTaskCore({
         creationChannel: "api",
-        title: CONNECT_YOUR_AI_TASK.title,
-        description: CONNECT_YOUR_AI_TASK.description,
+        title: connectAiTask.title,
+        description: connectAiTask.description,
         userId: generalConfig.hyperAiId,
         projectId: Project.id,
         sectionId: firstSection.id,
@@ -348,7 +357,7 @@ export const createProvisionedOnboardingSampleBoardProject = async ({
       }
     } catch (error) {
       console.error(
-        `Error creating onboarding task "${CONNECT_YOUR_AI_TASK.title}" (skipping):`,
+        `Error creating onboarding task "${CONNECT_YOUR_AI_TASK_TITLE}" (skipping):`,
         error
       );
     }
