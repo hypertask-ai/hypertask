@@ -18,7 +18,7 @@
 - `empty-field-labels` With `htpr-7868-empty-field-labels` on (Everyone), an empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window. Off shows a dash.
 - `new-subtask-button` With `htpr-8250-new-subtask-button` on (Everyone), the sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name. Off shows create only when the search matches nothing.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
-- `ctrl-j-write-with-ai` With `htpr-8975-ctrl-j-write-with-ai` on (Owner + QA), Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
+- `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
 - `right-column` With `htpr-8991-right-column` on (Owner + QA), the ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
@@ -182,12 +182,11 @@ smart labels. A person editing the same ticket still does. Do not switch
 Scroll a long ticket. The title bar stays and a 1px line appears under it.
 On a phone, check the line in a dark theme.
 
-With `htpr-8975-ctrl-j-write-with-ai` on, focus an editable description or
+Focus an editable description or
 comment and press Ctrl+J or Cmd+J. The compose palette stays closed and the
 editor's Write with AI toggle runs. The inline box uses the comment well,
 the comment-row mic, and a text Rewrite button. Press Ctrl+J or Cmd+J again
-inside the box and it closes. Do not switch `htpr-8975-ctrl-j-write-with-ai`
-Off. Off proof: `tests/htpr-8975-ctrl-j-write-with-ai.test.cjs`.
+inside the box and it closes.
 
 With `htpr-9025-ai-box-outline` on, that same box has a 1px outline in the
 editor border colour. The corners and the controls do not move. Do not

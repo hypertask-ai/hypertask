@@ -57,8 +57,6 @@ import {
   type InlineDraftAiSourceSnapshot,
 } from "./inlineDraftAi";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8975_CTRL_J_WRITE_WITH_AI_FLAG } from "@/lib/flags/definitions/htpr-8975-ctrl-j-write-with-ai";
 import type { NewTaskWriteChip, NewTaskWriter } from "@/lib/ai/newTaskWrite";
 
 const CHIP_LINK_CLASS =
@@ -264,8 +262,6 @@ const InlineDraftAiFloat = ({
   taskWriter?: NewTaskWriter;
 }) => {
   const isApple = useDeviceContext();
-  const ticketEditorCtrlJFlag = useFlag(HTPR_8975_CTRL_J_WRITE_WITH_AI_FLAG);
-  const ticketEditorCtrlJ = ticketEditorCtrlJFlag || Boolean(newTaskWriter);
   const [selectedWriteChipKey, setSelectedWriteChipKey] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [scope, setScope] = useState<InlineDraftAiRange | null>(null);
@@ -327,7 +323,7 @@ const InlineDraftAiFloat = ({
   const isRefineFullscreen = presentation === "refine-fullscreen";
   const isEditInline = presentation === "edit-inline";
   const isMobileAiSheet = isRefineFullscreen || isComposer;
-  boxShortcutsRef.current = ticketEditorCtrlJ && !isMobileAiSheet;
+  boxShortcutsRef.current = !isMobileAiSheet;
   const sheetViewport = useMobileVisualViewport(isMobileAiSheet);
   const sheetContainerStyle = getMobileOverlaySheetContainerStyle(sheetViewport);
 
@@ -455,7 +451,7 @@ const InlineDraftAiFloat = ({
   closeRef.current = close;
 
   useEffect(() => {
-    if (!ticketEditorCtrlJ || presentation !== "inline") return;
+    if (presentation !== "inline") return;
     const active = document.activeElement;
     const focusIsOurs =
       !active ||
@@ -465,7 +461,7 @@ const InlineDraftAiFloat = ({
     if (!focusIsOurs) return;
     const target = isLoading ? rootRef.current : promptInputRef.current;
     target?.focus({ preventScroll: true });
-  }, [editor, ticketEditorCtrlJ, presentation, isLoading]);
+  }, [editor, presentation, isLoading]);
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -975,7 +971,7 @@ const InlineDraftAiFloat = ({
 
   const handlePanelKeyDown = (event: ReactKeyboardEvent) => {
     if (event.key !== "Enter") return;
-    if (ticketEditorCtrlJ && !isMobileAiSheet && (isApple ? event.metaKey : event.ctrlKey)) {
+    if (!isMobileAiSheet && (isApple ? event.metaKey : event.ctrlKey)) {
       close();
       return;
     }
@@ -1474,7 +1470,7 @@ const InlineDraftAiFloat = ({
       role="dialog"
       aria-label="Write with AI"
       aria-modal="false"
-      tabIndex={ticketEditorCtrlJ ? -1 : undefined}
+      tabIndex={-1}
       className={
         matchCommentRowControls
           ? cn("my-2 flex outline-none w-full min-w-0 flex-col gap-2 rounded-[4px] bg-newcomment-well px-2 py-1.5 text-content", "border-thin border-border-light-gray-thin")
