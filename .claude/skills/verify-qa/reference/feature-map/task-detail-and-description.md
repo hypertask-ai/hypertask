@@ -19,7 +19,7 @@
 - `new-subtask-button` With `htpr-8250-new-subtask-button` on (Everyone), the sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name. Off shows create only when the search matches nothing.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
 - `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
-- `right-column` With `htpr-8991-right-column` on (Owner + QA), the ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
+- `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
 
@@ -52,8 +52,7 @@ Run hosted with `scripts/verify-qa <branch> hands-free-drives`.
 
 Read each flag's live mode with `ht-verify flags show <key>` before calling a row
 (Owner + QA). On 2026-11-20 these read EVERYONE while their rows here say
-Owner + QA: `htpr-8991-right-column`,
-`htpr-9025-ai-box-outline`, `htpr-7315-unread-ticket-opens-top`,
+Owner + QA: `htpr-9025-ai-box-outline`, `htpr-7315-unread-ticket-opens-top`,
 `htpr-7627-ticket-first-screen`. For an EVERYONE flag the live off state is
 unreachable and the test named in that row is the off proof, not a flag switch.
 `htpr-6177-auto-task-descriptions` read OFF, so its on screen is the unreached
@@ -147,11 +146,9 @@ due date and no size. Both say No due date and No size. Set a date and a
 size and the real values show. Do not switch `htpr-7868-empty-field-labels`
 Off. Off proof: `tests/htpr-7868-empty-field-labels.test.cjs`.
 
-With `htpr-8991-right-column` on, Status and Project stay. Empty assignee,
-due date, priority, size, and tags are hidden. Add field opens the command
-list of those empty fields. The ticket ID beside the title copies on click.
-Do not switch `htpr-8991-right-column` Off. Follow the Batch 3 proof rule.
-No test covers this flag off.
+Status and Project stay in the side panel. Empty assignee, due date,
+priority, size, and tags are hidden. Add field opens the command list of
+those empty fields.
 
 ### Sub-task button
 
@@ -230,7 +227,7 @@ ht-verify probe "#description-container" --text   # the saved text, read from th
 ht-verify shot --session --out description-after-reload.png
 ```
 
-Right column on the same ticket (`htpr-8991-right-column` on):
+Right column on the same ticket:
 `[data-task-property-label]` has 5 rows (ID, Status, Project, Time, Tags),
 an empty due date and size are absent, and `Add field` opens the command
 list of the empty fields. `[data-title-container="task-detail"]` had
