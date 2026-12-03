@@ -34,19 +34,37 @@ test('a missing DIRECT_URL secret fails before the build starts', () => {
   assert.ok(stepIndex('Require migration database URL') < stepIndex('Pull production settings'));
 });
 
-test('git auto-builds are disconnected on every production run, before any build decision', () => {
+test('the git link check reports whether the project still auto-builds on git pushes', () => {
+  const gitlinkIndex = job.steps.findIndex(s => s.id === 'gitlink');
+  const gitlink = job.steps[gitlinkIndex];
+  assert.ok(gitlink);
+  assert.equal(gitlink.env.VERCEL_TOKEN, '${{ secrets.VERCEL_TOKEN }}');
+  assert.ok(gitlinkIndex < stepIndex('Decide whether app inputs changed since the live deploy'));
+  assert.match(gitlink.run, /v9\/projects\/\$VERCEL_PROJECT_ID\?teamId=\$VERCEL_ORG_ID/);
+  assert.match(gitlink.run, /\.link\.type \/\/ empty/);
+  assert.match(gitlink.run, /linked=true/);
+  assert.match(gitlink.run, /linked=false/);
+});
+
+test('git auto-builds are disconnected with the official Vercel CLI, after node is set up', () => {
   const disconnect = step('Disconnect Vercel git auto-builds');
+  const setupNodeIndex = job.steps.findIndex(s => s.uses && s.uses.startsWith('actions/setup-node@'));
   assert.ok(disconnect);
-  assert.equal(disconnect.if, undefined);
+  assert.equal(disconnect.if, "steps.gitlink.outputs.linked == 'true'");
   assert.equal(disconnect.env.VERCEL_TOKEN, '${{ secrets.VERCEL_TOKEN }}');
-  assert.ok(stepIndex('Disconnect Vercel git auto-builds') < stepIndex('Decide whether app inputs changed since the live deploy'));
+  assert.equal(job.steps[setupNodeIndex].if, "steps.scope.outputs.build == 'true' || steps.gitlink.outputs.linked == 'true'");
+  assert.match(job.steps[setupNodeIndex].uses, /@49933ea5288caeca8642d1e84afbd3f7d6820020$/);
+  assert.ok(setupNodeIndex < stepIndex('Disconnect Vercel git auto-builds'));
+  assert.ok(stepIndex('Disconnect Vercel git auto-builds') < stepIndex('Build production'));
+  assert.match(disconnect.run, /jq -n --arg projectId "\$VERCEL_PROJECT_ID" --arg orgId "\$VERCEL_ORG_ID"/);
+  assert.match(disconnect.run, /\{projectId: \$projectId, orgId: \$orgId\}' > \.vercel\/project\.json/);
+  assert.match(disconnect.run, /npx --yes vercel@latest git disconnect --yes --token="\$VERCEL_TOKEN"/);
   assert.match(disconnect.run, /v9\/projects\/\$VERCEL_PROJECT_ID\?teamId=\$VERCEL_ORG_ID/);
   assert.match(disconnect.run, /\.link\.type \/\/ empty/);
-  assert.match(disconnect.run, /-X PATCH/);
-  assert.match(disconnect.run, /-d '\{"gitRepository":null\}'/);
-  assert.match(disconnect.run, /Vercel git auto-builds already disconnected\./);
-  assert.match(disconnect.run, /exit 0/);
-  assert.match(disconnect.run, /::error::Failed to disconnect Vercel git auto-builds/);
+  assert.match(disconnect.run, /::error::Vercel git auto-builds are still linked to git/);
+  assert.match(disconnect.run, /Vercel git auto-builds disconnected\. Vercel will no longer build on git pushes\./);
+  assert.doesNotMatch(disconnect.run, /gitRepository/);
+  assert.doesNotMatch(disconnect.run, /-X PATCH/);
 });
 
 test('the build sees the production ref, built SHA and migration URL', () => {
