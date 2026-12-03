@@ -69,6 +69,7 @@ import {
   type CustomEndpointConfig,
 } from "@/lib/ai/customEndpoint";
 import type { ReasoningEffort } from "@/app/api/ai/_lib/reasoningEffort";
+import type { AiModelRoute } from "@/app/api/ai/_lib/teamProviderGuard";
 
 export class AiGatewayKeyRequiredError extends Error {
   constructor(message: string) {
@@ -619,18 +620,7 @@ export function isAiGatewayEnabled() {
 }
 
 function gatewayProviderSlug(provider: ModelProviderId) {
-  switch (provider) {
-    case "claude":
-      return "anthropic";
-    case "openai":
-      return "openai";
-    case "openrouter":
-      return null;
-    case "gateway":
-      return null;
-    case "custom":
-      return null;
-  }
+  return provider === "claude" ? "anthropic" : provider === "openai" ? "openai" : null;
 }
 
 function resolveUntracedAiModel(
@@ -1093,9 +1083,19 @@ export function createUsageTracingMiddleware(
   };
 }
 
+function teamProviderGuard(context: ModelUsageContext, route: AiModelRoute): LanguageModelMiddleware {
+  try {
+    return (require("@/app/api/ai/_lib/teamProviderGuard") as typeof import("@/app/api/ai/_lib/teamProviderGuard")).createTeamProviderGuardMiddleware(context, route);
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") throw error;
+    return { specificationVersion: "v4" };
+  }
+}
+
 function traceLanguageModel(
   model: LanguageModel,
   provider: string,
+  route: AiModelRoute,
   replacement?: () => LanguageModel,
 ): LanguageModel {
   if (typeof model === "string") throw new Error("A resolved AI model is required");
@@ -1103,6 +1103,7 @@ function traceLanguageModel(
   let traced = wrapLanguageModel({
     model,
     middleware: [
+      teamProviderGuard(context, route),
       createUsageTracingMiddleware(
         context,
         model.modelId,
@@ -1155,6 +1156,7 @@ export function resolveAiModel(
   return traceLanguageModel(
     resolveUntracedAiModel(provider, modelId, byokCredential, modelOption, directProvider),
     aiUsageProviderForCredential(provider, byokCredential, modelOption, directProvider),
+    { provider, modelId, credential: byokCredential, modelOption, directProvider },
     isHaiku45Model(persistedModelId)
       ? () => resolveAiModel(
           provider,
@@ -1175,6 +1177,7 @@ export function resolveGatewayModel(modelSlug: string, gatewayApiKey?: string): 
   return traceLanguageModel(
     resolveUntracedGatewayModel(modelSlug, gatewayApiKey),
     "gateway",
+    { provider: "gateway", modelId: modelSlug },
     isHaiku45Model(modelSlug)
       ? () => resolveGatewayModel(resolveHaikuModelId(modelSlug, true), gatewayApiKey)
       : undefined,

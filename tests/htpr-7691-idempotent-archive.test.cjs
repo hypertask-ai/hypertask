@@ -76,7 +76,7 @@ function makeNotificationStub(row) {
   return { notification, calls };
 }
 
-async function loadMarkAsDone({ row, flagOn = true }) {
+async function loadMarkAsDone({ row }) {
   const stub = makeNotificationStub(row);
   const broadcasts = [];
   resetModules([
@@ -89,7 +89,7 @@ async function loadMarkAsDone({ row, flagOn = true }) {
     "src/lib/flags.ts",
   ]);
   stubModule("src/lib/flags.ts", {
-    isFeatureEnabled: async (key, userId) => key === "htpr-7691-idempotent-archive" && userId === 6 && flagOn,
+    isFeatureEnabled: async () => false,
   });
   stubModule("src/lib/auth/getSessionUser.ts", {
     getSessionUser: async () => ({ userId: 6 }),
@@ -132,18 +132,4 @@ test("archive intent still archives a message that is in the Inbox", async () =>
   assert.equal(res.statusCode, 200);
   assert.equal(res.payload.status, "Archive");
   assert.equal(calls.update[0].data.status, "Archive");
-});
-
-test("with the flag off a second archive keeps the old toggle", async () => {
-  const { handler } = await loadMarkAsDone({ row: archivedRow, flagOn: false });
-  const res = makeRes();
-  await handler(makeReq({ query: { id: "5", taskId: "77", intent: "archive" } }), res);
-  assert.equal(res.payload.status, "Normal");
-});
-
-test("the bugfix flag is on for everyone by default", () => {
-  const flag = loadTs("src/lib/flags/definitions/htpr-7691-idempotent-archive.ts");
-  assert.equal(flag.key, "htpr-7691-idempotent-archive");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
 });

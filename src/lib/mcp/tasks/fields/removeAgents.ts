@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { agentIdSchema, userIdSchema, type AgentId } from '@/lib/identity';
 import { boardAgentVisibilityWhere } from '@/lib/agents/visibility';
 import { forwardedRefusal } from '@/lib/api/refusal';
 import { removeMatchingAssignees } from '@/utils/controllers/assignees/assign';
@@ -9,7 +10,7 @@ import type { IUser } from '@/models/model';
 import { taskBaseUri } from '@/utils';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
-export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<string[]> {
+export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, task: TaskUpdateTarget): Promise<AgentId[]> {
     const { removeAgentRefs, userObj, requestBody, sectionInfo } = context;
     if (!removeAgentRefs?.length) return [];
     if (requestBody.parent_task_id != null) {
@@ -32,8 +33,8 @@ export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, ta
         select: { agentId: true, agent: { select: { displayName: true } } },
     });
     const agents = rows.flatMap((row) => row.agentId && row.agent
-        ? [{ agentId: row.agentId, displayName: row.agent.displayName ?? '' }] : []);
-    const resolved = new Set<string>();
+        ? [{ agentId: agentIdSchema.parse(row.agentId), displayName: row.agent.displayName ?? '' }] : []);
+    const resolved = new Set<AgentId>();
     for (const ref of removeAgentRefs) {
         const byId = agents.find((agent) => agent.agentId === ref);
         const byName = agents.filter((agent) => agent.displayName.toLowerCase() === ref.toLowerCase());
@@ -48,7 +49,7 @@ export async function resolveRemovalAgentIds(context: TaskUpdateFieldContext, ta
     return [...resolved];
 }
 
-export async function removeTaskAgents(context: TaskUpdateFieldContext, task: TaskUpdateTarget, agentIds: string[]) {
+export async function removeTaskAgents(context: TaskUpdateFieldContext, task: TaskUpdateTarget, agentIds: AgentId[]) {
     const { userObj, ctx } = context;
     if (!agentIds.length) return;
     const currentTask = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
@@ -57,8 +58,8 @@ export async function removeTaskAgents(context: TaskUpdateFieldContext, task: Ta
         uid: '', stripe_customer_id: '', joinedAt: new Date(), UserSettingId: '', UserSetting: {} as IUser['UserSetting'],
     };
     const result = await removeMatchingAssignees({
-        taskId: task.id, task: currentTask, currentUser, userId: userObj.id,
-        agentAssignerId: ctx.agentId ?? undefined, teamScope: ctx.teamScope,
+        taskId: task.id, task: currentTask, currentUser, userId: userIdSchema.parse(userObj.id),
+        agentAssignerId: ctx.agentId == null ? undefined : agentIdSchema.parse(ctx.agentId), teamScope: ctx.teamScope,
         agentIds, assigns: [], devices: [], afterAppDomain: `${taskBaseUri}project-${task.projectId}/${currentTask.uniqueIndex}`, assigneeIntent: 'Unassigned',
         expectedProjectId: task.projectId, expectedSectionId: task.sectionId,
         allowHumanOverride: !ctx.agentId,

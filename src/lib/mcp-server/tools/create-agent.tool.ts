@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7118_MCP_AGENT_CREATE_FLAG } from "@/lib/flags/keys";
 import { getMcpExecutionContext } from "@/lib/mcp/operationContext";
 import { TOOL_METADATA } from "../config/tool-metadata";
 import { ManagementService } from "../lib/services/management.service";
@@ -14,9 +12,7 @@ export const createAgentTool = {
     executeWithService(context, ManagementService, async (service, input) => {
       const userId =
         typeof context === "string" ? getMcpExecutionContext(context)?.user.id : undefined;
-      const useBearerRoute = userId
-        ? await isFeatureEnabled(HTPR_7118_MCP_AGENT_CREATE_FLAG, userId).catch(() => false)
-        : false;
+      const useBearerRoute = Boolean(userId);
       if (!CreateAgentInputSchema.parse(input).ensure) return service.createAgent(input, { useBearerRoute });
       return service.ensureAgent(input, { useBearerRoute });
     }, args),

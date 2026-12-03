@@ -55,3 +55,68 @@ export async function canReachPage(
     clearTimeout(timer);
   }
 }
+
+export type ChunkRecoveryEnvironment = {
+  href: string;
+  currentHref: () => string;
+  previousAttempt: string | null;
+  canReach: (url: string) => Promise<boolean>;
+  claimRecovery: (href: string) => boolean;
+  releaseRecovery: (href: string) => void;
+  recover: (url: string, attempt: number) => void;
+};
+
+export async function recoverChunkLoad(
+  environment: ChunkRecoveryEnvironment
+): Promise<boolean> {
+  const attempt = nextChunkRecoveryAttempt(environment.previousAttempt);
+  if (attempt === null) return false;
+  if (!environment.claimRecovery(environment.href)) return true;
+  try {
+    const recoveryUrl = buildChunkRecoveryUrl(environment.href, attempt);
+    if (await environment.canReach(recoveryUrl)) {
+      if (environment.currentHref() === environment.href) {
+        environment.recover(recoveryUrl, attempt);
+      } else {
+        environment.releaseRecovery(environment.href);
+      }
+      return true;
+    }
+  } catch {
+  }
+  environment.releaseRecovery(environment.href);
+  return false;
+}
+
+export function readChunkRecoveryAttempt(
+  getStorage: () => Pick<Storage, "getItem">
+): string | null {
+  try {
+    return getStorage().getItem(CHUNK_RELOAD_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+const recoveriesInFlight = new Set<string>();
+
+export function browserChunkRecovery(): ChunkRecoveryEnvironment {
+  return {
+    href: window.location.href,
+    currentHref: () => window.location.href,
+    previousAttempt: readChunkRecoveryAttempt(() => window.sessionStorage),
+    canReach: canReachPage,
+    claimRecovery: (href) => {
+      if (recoveriesInFlight.has(href)) return false;
+      recoveriesInFlight.add(href);
+      return true;
+    },
+    releaseRecovery: (href) => {
+      recoveriesInFlight.delete(href);
+    },
+    recover: (url, attempt) => {
+      window.sessionStorage.setItem(CHUNK_RELOAD_STORAGE_KEY, String(attempt));
+      window.location.replace(url);
+    },
+  };
+}

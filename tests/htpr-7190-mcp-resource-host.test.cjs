@@ -57,7 +57,7 @@ for (const host of ['app.hypertask.ai', 'mcp.hypertask.ai']) {
       resource: `https://${host}/mcp`, authorization_servers: ['https://app.hypertask.ai'],
       scopes_supported: ['mcp:full'], bearer_methods_supported: ['header'],
     })
-    assert.ok(f.calls.length > 0, 'anonymous requests evaluate the real flag implementation')
+    assert.equal(f.calls.length, 0, 'anonymous discovery no longer reads the retired flag')
   })
 }
 
@@ -91,29 +91,16 @@ test('unknown, deceptive and malformed hosts cannot replace the configured defau
   assert.equal((await metadata(f, `https://unknown.invalid${metadataPath}`)).resource, 'https://mcp.hypertask.ai/mcp')
 })
 
-test('flag off and failed flag reads preserve legacy metadata and challenge exactly', async () => {
+test('stale flag rows and unavailable storage cannot change metadata or its challenge', async () => {
   for (const mode of ['OFF', 'error']) {
     const f = fixture(mode)
     const request = new Request('https://app.hypertask.ai/mcp', {
       headers: { 'x-forwarded-host': 'mcp.hypertask.ai', 'x-forwarded-proto': 'https' },
     })
-    assert.equal((await metadata(f, `https://app.hypertask.ai${metadataPath}`)).resource, 'https://mcp.hypertask.ai/mcp')
+    assert.equal((await metadata(f, `https://app.hypertask.ai${metadataPath}`)).resource, 'https://app.hypertask.ai/mcp')
     const response = await f.load('src/lib/mcp-server/stateless-http.ts').mcpUnauthorizedResponse(request)
-    assert.equal(response.headers.get('WWW-Authenticate'), `Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="https://app.hypertask.ai${metadataPath}"`)
+    assert.equal(response.headers.get('WWW-Authenticate'), `Bearer realm="hypertask-mcp", error="invalid_token", resource_metadata="https://mcp.hypertask.ai${metadataPath}"`)
   }
-})
-
-test('bugfix flag defaults Everyone and evaluates anonymously without identity lookup', async () => {
-  const f = fixture()
-  const definition = f.load('src/lib/flags/definitions/htpr-7190-mcp-resource-host.ts').default
-  assert.equal(definition.key, key)
-  assert.equal(definition.kind, 'bugfix')
-  assert.ok(definition.releaseRisk.reason)
-  const flags = f.load('src/lib/flags.ts')
-  assert.equal(flags.defaultFeatureFlagMode(key), 'EVERYONE')
-  assert.equal(await flags.isFeatureEnabled(key, 0), true)
-  assert.equal(await fixture('OFF').load('src/lib/flags.ts').isFeatureEnabled(key, 0), false)
-  assert.equal(await fixture('OWNER_AND_QA').load('src/lib/flags.ts').isFeatureEnabled(key, 0), false)
 })
 
 test('path-suffixed route reuses GET/OPTIONS and proxy permits anonymous discovery even with stale cookies', async () => {
@@ -173,6 +160,6 @@ for (const host of ['app.hypertask.ai', 'mcp.hypertask.ai']) {
 }
 
 test('official SDK negative control rejects legacy cross-host metadata', async () => {
-  const body = await metadata(fixture('OFF'), `https://app.hypertask.ai${metadataPath}`)
+  const body = { resource: 'https://mcp.hypertask.ai/mcp' }
   await assert.rejects(selectResourceURL(new URL('https://app.hypertask.ai/mcp'), {}, body), /Protected resource .* does not match expected/)
 })

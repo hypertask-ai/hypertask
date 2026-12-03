@@ -338,7 +338,7 @@ export function resolveSystemModel(
   return (
     ladder.find(({ provider }) =>
       resolveTeamProviderEnabled(aiProviderSettings, provider),
-    ) ?? (context.ownModelsOnly ? null : ladder[0])
+    ) ?? null
   );
 }
 

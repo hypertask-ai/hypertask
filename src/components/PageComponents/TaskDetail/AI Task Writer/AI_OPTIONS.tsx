@@ -183,7 +183,7 @@ const AI_Options = ({
           <button
             type="button"
             onClick={() => callback(primaryOption.action, primaryOption.loadingText)}
-            className={`min-h-[44px] min-w-0 rounded-lg border-thin border-hypertasks-ai-purple/70 bg-hypertasks-ai-purple/25 py-2.5 px-3 text-center text-content font-semibold text-white-black active:opacity-90 ${
+            className={`min-h-[44px] min-w-0 rounded-lg [.ht-square-corners_&]:rounded-[4px] border-thin border-hypertasks-ai-purple/70 bg-hypertasks-ai-purple/25 py-2.5 px-3 text-center text-content font-semibold text-white-black active:opacity-90 ${
               secondaryOptions.length > 0 ? "flex-1 truncate" : "w-full py-3"
             }`}
           >
@@ -196,7 +196,7 @@ const AI_Options = ({
               disabled={isResendDisabled}
               aria-label="Resend with current prompt"
               title={isResendDisabled ? "Write a prompt before resending" : "Resend with current prompt"}
-              className="min-h-[44px] min-w-0 flex-1 rounded-lg border-thin border-hypertasks-ai-purple/70 bg-hypertasks-ai-purple/25 py-2.5 px-3 text-center text-content font-semibold text-white-black active:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+              className="min-h-[44px] min-w-0 flex-1 rounded-lg [.ht-square-corners_&]:rounded-[4px] border-thin border-hypertasks-ai-purple/70 bg-hypertasks-ai-purple/25 py-2.5 px-3 text-center text-content font-semibold text-white-black active:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               Resend
             </button>
@@ -206,7 +206,7 @@ const AI_Options = ({
               type="button"
               onClick={() => setActionSheetOpen(true)}
               title="Other apply and refine options"
-              className="min-h-[44px] w-full rounded-lg border-thin border-border-light-gray-thin bg-comment-description px-3 py-2.5 text-center text-content font-medium text-text-light-gray"
+              className="min-h-[44px] w-full rounded-lg [.ht-square-corners_&]:rounded-[4px] border-thin border-border-light-gray-thin bg-comment-description px-3 py-2.5 text-center text-content font-medium text-text-light-gray"
             >
               More
             </button>

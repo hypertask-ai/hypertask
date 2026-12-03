@@ -10,14 +10,6 @@ const report = "<h1>QA report</h1><table><thead><tr><th>Case</th><th>Result</th>
   "<tbody><tr><td>Clear the marker</td><td>PASS</td></tr><tr><td>Cell | pipe</td><td>PASS</td></tr></tbody></table>" +
   "<pre><code>hypertask pages get 1</code></pre>";
 
-test("HTPR-8435 page export tables is a reversible bugfix for everyone", () => {
-  const { default: flag } = loadModule("src/lib/flags/definitions/htpr-8435-page-export-tables.ts");
-  assert.equal(flag.key, "htpr-8435-page-export-tables");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});
-
 test("a markdown read of an HTML page keeps its table and code block", () => {
   const { htmlToMarkdownWithTables } = loadModule("src/utils/controllers/pages/htmlToMarkdown.ts");
   const markdown = htmlToMarkdownWithTables(report);
@@ -52,17 +44,47 @@ test("a table caption and a nested table keep their text without extra columns",
   assert.equal((rows[2].match(/(?<!\\)\|/g) ?? []).length, 3);
 });
 
-test("the old export still flattens tables so the flag can revert it", () => {
+test("the legacy markdown converter keeps table text", () => {
   const { htmlToMarkdown } = loadModule("src/utils/controllers/pages/htmlToMarkdown.ts");
   const markdown = htmlToMarkdown(report);
   assert.doesNotMatch(markdown, /\| Case/);
   assert.match(markdown, /Clear the marker/);
 });
 
-test("the page read picks the table export only while the flag is on", () => {
-  const source = read("src/lib/mcp/operations/pages/get/operation.ts");
-  assert.match(source, /await isFeatureEnabled\('htpr-8435-page-export-tables', ctx\.user\.id\)/);
-  assert.match(source, /keepTables[\s\S]{0,160}htmlToMarkdownWithTables\(page\.contentHtml\)[\s\S]{0,120}htmlToMarkdown\(page\.contentHtml\)/);
+test("page reads preserve markdown tables, raw HTML, and HTML canvases", async () => {
+  const { wrapHtmlCanvas } = loadModule("src/utils/controllers/pages/htmlCanvas.ts");
+  let contentHtml = report;
+  const { GET } = loadModule("src/lib/mcp/operations/pages/get/operation.ts", {
+    "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
+    "@/utils/controllers/pages/standalonePagesEnabled": { standalonePagesEnabled: async () => true },
+    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (run) => run },
+    "@/lib/mcp/auth": {
+      validateMcpAuth: async () => ({ user: { id: 6 } }),
+      checkMcpRateLimit: async () => null,
+    },
+    "@/utils/controllers/pages/pageService": { getPage: async () => ({ publicId: "report", projectId: 15, contentHtml }) },
+    "@/lib/mcp/operations/pages/helpers": {
+      canAccessProject: async () => true,
+      resolvePageIdentifierAlias: () => ({ identifier: { publicId: "report" }, field: "id" }),
+    },
+  });
+  for (const format of ["markdown", "html"]) {
+    const response = await GET({ nextUrl: new URL(`https://fixture.invalid/?id=report&format=${format}`) });
+    assert.equal(response.status, 200);
+    const { page } = await response.json();
+    assert.equal(page.content_type, format);
+    if (format === "html") assert.equal(page.content, report);
+    else {
+      assert.match(page.content, /^\| Clear the marker \| PASS \|$/m);
+      assert.match(page.content, /```\nhypertask pages get 1\n```/);
+    }
+  }
+  contentHtml = wrapHtmlCanvas(report);
+  const response = await GET({ nextUrl: new URL("https://fixture.invalid/?id=report") });
+  assert.equal(response.status, 200);
+  const { page } = await response.json();
+  assert.equal(page.content_type, "html_canvas");
+  assert.equal(page.content, report);
 });
 
 test("create names the page type it stored", () => {
