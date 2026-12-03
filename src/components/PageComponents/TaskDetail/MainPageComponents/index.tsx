@@ -156,17 +156,18 @@ export const QuietAddLink = ({
   className?: string;
   children?: React.ReactNode;
 }) => (
-  <span
+  <button
+    type="button"
     onClick={onClick}
     className={cn(
-      "w-fit inline-flex items-center text-meta text-text-light-gray hover:text-white-black group cursor-pointer relative",
+      "appearance-none bg-transparent border-0 p-0 text-left w-fit inline-flex items-center text-meta text-text-light-gray hover:text-white-black group cursor-pointer relative",
       className,
     )}
   >
     <Plus size={8} className="mr-1" strokeWidth={1.75} />
     {label}
     {children}
-  </span>
+  </button>
 );
 
 export const RightSideInfoTitle = (
