@@ -2,8 +2,17 @@ import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
 import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
 
-const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST"]);
+const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
+const GUARDED_TAGS = new Set(["SPEED", "COST", "POLISH", "CLEANUP"]);
+const WIDENING_CHECKED_TAGS = new Set(["BUGFIX", "INFRA", "SPEED", "COST", "POLISH", "CLEANUP"]);
 const CROSS_CHECK_LINE_BUDGET = 150;
+const FLAG_CEILING_PATH = ".github/scripts/feature-flag-ceiling.json";
+const HIGH_RISK_TOKENS = new Set([
+  "billing", "stripe", "subscription", "subscriptions", "checkout", "payment", "payments", "invoice", "invoices",
+  "auth", "oauth", "rbac", "permission", "permissions", "access",
+  "delete", "deleted", "deletion", "erase", "purge",
+  "email", "emails", "mail", "mailer", "mailers", "smtp",
+]);
 const FLAG_KEY_MODULES = new Set(["@/lib/flags", "@/lib/flags/keys"]);
 const UI_INCLUDE = [
   /^src\/components\//,
@@ -40,6 +49,11 @@ function isUiFile(path) {
   return isLayoutHydrationFile(path) ||
     (!UI_EXCLUDE.some((pattern) => pattern.test(path)) &&
       UI_INCLUDE.some((pattern) => pattern.test(path)));
+}
+
+function isHighRiskPath(path) {
+  const tokens = path.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
+  return tokens.some((token) => HIGH_RISK_TOKENS.has(token));
 }
 
 function isServerFile(path) {
@@ -1939,7 +1953,7 @@ function labelNames(labels) {
 function isExemptTitleTag(tag, touchesLayoutHydration = false) {
   const token = normalizePolicyToken(tag);
   return Boolean(token) && EXEMPT_TAGS.has(token) &&
-    !(token === "SPEED" && touchesLayoutHydration);
+    !(GUARDED_TAGS.has(token) && touchesLayoutHydration);
 }
 
 function hasAiChatLabel(labels) {
@@ -1966,6 +1980,39 @@ const FLAG_DEFINITION_PATHS = new Set([
 
 export function touchesFlagDefinitions(changedFiles) {
   return changedFiles.some((path) => FLAG_DEFINITION_PATHS.has(path) || path.startsWith("src/lib/flags/definitions/"));
+}
+
+function readFlagCeiling(ref) {
+  let raw;
+  try {
+    raw = git(["show", `${ref}:${FLAG_CEILING_PATH}`]);
+  } catch {
+    return null;
+  }
+  const maxFlags = JSON.parse(raw)?.maxFlags;
+  if (!Number.isSafeInteger(maxFlags) || maxFlags < 0) {
+    throw new Error(`${FLAG_CEILING_PATH} must hold a non-negative integer maxFlags`);
+  }
+  return maxFlags;
+}
+
+export function validateFlagCeiling({ baseSha, headSha, changedFiles }) {
+  const files = changedFiles ?? git(["diff", "--name-only", `${diffBaseSha(baseSha, headSha)}...${headSha}`]).split("\n").filter(Boolean);
+  if (!touchesFlagDefinitions(files) && !files.includes(FLAG_CEILING_PATH)) return;
+  const headCeiling = readFlagCeiling(headSha);
+  const baseCeiling = readFlagCeiling(baseSha);
+  if (headCeiling === null) {
+    if (baseCeiling === null) return;
+    throw new Error(`${FLAG_CEILING_PATH} cannot be deleted; it holds the flag ceiling`);
+  }
+  if (baseCeiling !== null && headCeiling > baseCeiling) {
+    throw new Error(`feature-flag ceiling cannot increase (${baseCeiling} -> ${headCeiling})`);
+  }
+  const headCount = flagDefinitionPaths(headSha).filter((path) => path.endsWith(".ts")).length;
+  if (headCount > headCeiling) {
+    const excess = headCount - headCeiling;
+    throw new Error(`src/lib/flags/definitions/ holds ${headCount} definitions, above the ceiling of ${headCeiling}; retire ${excess} expired flag${excess === 1 ? "" : "s"} first`);
+  }
 }
 
 function runtimeFilesFrom(changedFiles) {
@@ -2516,6 +2563,13 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const uiFiles = changedFiles.filter(isUiFile);
   const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
+  if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
+    try {
+      validateFlagCeiling({ baseSha, headSha, changedFiles });
+    } catch (error) {
+      return failure(`Feature flag ceiling check failed: ${error.message}`);
+    }
+  }
   if (touchesFlagDefinitions(changedFiles)) {
     try {
       validateFlagDefinitionChanges({ baseSha, headSha, diffBase, changedFiles, uiFiles, runtimeFiles });
@@ -2545,6 +2599,15 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const titleMatch = title.match(/^(?:HTPR|HYFA|HYCI)-(\d+) \[([^\]]+)\] \S/);
   const autoRevert = isVerifiedAutoRevert(title, baseSha, headSha);
   const tag = titleMatch?.[2] ?? null;
+  if (GUARDED_TAGS.has(normalizePolicyToken(tag)) && !autoRevert && !hasAiChatLabel(labels)) {
+    const highRiskFiles = runtimeFiles.filter(isHighRiskPath);
+    if (highRiskFiles.length > 0) {
+      return failure(
+        `[${tag}] touches money, access, permanent deletion or customer email code (${highRiskFiles.slice(0, 5).join(", ")}), ` +
+        `so [${tag}] cannot exempt it. Define a ticket-specific flag and gate the change.`,
+      );
+    }
+  }
   if (tag === "REFACTOR") {
     const { uiAdded, moved, newLines, riskyNew } = refactorUiLineCounts(diffBase, headSha);
     if (riskyNew > CROSS_CHECK_LINE_BUDGET) {
@@ -2583,7 +2646,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         `(over the ${CROSS_CHECK_LINE_BUDGET}-line budget). Retitle it as [FEATURE] and add a feature flag.`,
       );
     }
-    if (titleExempt && ["BUGFIX", "INFRA", "SPEED", "COST"].includes(normalizePolicyToken(tag)) && !autoRevert && !aiChatLabel) {
+    if (titleExempt && WIDENING_CHECKED_TAGS.has(normalizePolicyToken(tag)) && !autoRevert && !aiChatLabel) {
       try {
         widened = widenedUiExposure(diffBase, headSha, uiFiles);
       } catch (error) {
