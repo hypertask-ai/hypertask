@@ -17,8 +17,6 @@ import {
   parseSkillMarkdown,
   slugifySkill,
 } from "@/app/api/ai/_lib/skillMarkdown";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7781_SKILL_VALIDATION_FLAG } from "@/lib/flags/definitions/htpr-7781-skill-validation";
 import prisma from "@/lib/prisma";
 import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMembershipAccess";
 
@@ -109,8 +107,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ skill }, { status: 201 });
   } catch (error) {
     if (
-      (error instanceof SkillValidationError || error instanceof z.ZodError) &&
-      (await isFeatureEnabled(HTPR_7781_SKILL_VALIDATION_FLAG, user.id).catch(() => false))
+      (error instanceof SkillValidationError || error instanceof z.ZodError)
     ) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

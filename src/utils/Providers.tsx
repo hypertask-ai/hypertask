@@ -32,7 +32,6 @@ import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
 import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
-import { HTPR_7555_PERSIST_SIZE_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7555-persist-size-once";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -73,8 +72,6 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
 const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
   const display = snapshot.display as BoardDisplay;
-  if (display.defaulted === true) return [[currentUserAtom, snapshot.data.user],
-    [currentProjectAtom, snapshot.data.projects.updatedProjects[0]], [boardLayoutAtom, snapshot.selection.surface]];
   const values: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user], [currentProjectAtom, snapshot.data.projects.updatedProjects[0]],
     [boardLayoutAtom, snapshot.selection.surface], [boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
@@ -90,16 +87,13 @@ const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues 
 
 const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
   const display = snapshot.display as BoardDisplay;
-  if (display.defaulted === true) return [[currentUserAtom, snapshot.data.user],
-    [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
   return [[currentUserAtom, snapshot.data.user], [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
     [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
     [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
 };
 
-const shellInitialValues = (display: BoardDisplay): StateInitialValues | undefined => {
-  if (display.defaulted === true) return undefined;
+const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
   const values: StateInitialValues[number][] = [[boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
     [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
@@ -204,12 +198,7 @@ export default function Provider({
           buster: REACT_QUERY_PERSIST_BUSTER,
           maxAge: 1000 * 60 * 30,
           dehydrateOptions: {
-            shouldDehydrateQuery: (query) => shouldDehydratePersistedQuery(
-              query,
-              queryBoundary.client.getQueryData<Record<string, boolean>>(
-                featureFlagsQueryKey(authenticatedUserId ?? 0),
-              )?.[HTPR_7555_PERSIST_SIZE_ONCE_FLAG] === true,
-            ),
+            shouldDehydrateQuery: (query) => shouldDehydratePersistedQuery(query, true),
           },
         }}
       >

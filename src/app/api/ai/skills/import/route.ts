@@ -9,8 +9,6 @@ import {
 } from "@/app/api/ai/_lib/skillAccess";
 import { importSkillsFromGitHub } from "@/app/api/ai/_lib/skillImport";
 import { SkillValidationError } from "@/app/api/ai/_lib/skillMarkdown";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7781_SKILL_VALIDATION_FLAG } from "@/lib/flags/definitions/htpr-7781-skill-validation";
 import prisma from "@/lib/prisma";
 import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMembershipAccess";
 
@@ -76,8 +74,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ skills });
   } catch (error) {
     if (
-      (error instanceof SkillValidationError || error instanceof z.ZodError) &&
-      (await isFeatureEnabled(HTPR_7781_SKILL_VALIDATION_FLAG, user.id).catch(() => false))
+      (error instanceof SkillValidationError || error instanceof z.ZodError)
     ) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

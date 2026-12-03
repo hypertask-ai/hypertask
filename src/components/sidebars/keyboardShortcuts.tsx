@@ -1,4 +1,4 @@
-import { HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
 import { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts";
 import { shortcutsPanelRight } from "@/lib/keyboard/sidebarChatTyping";
 import { useContext, useEffect, useState } from "react";
@@ -18,7 +18,6 @@ import { useFlag } from "@/hooks/useFlag";
 
 const KeyboardShortcuts = () => {
   const shortcutsHelpPhone = useFlag(HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG);
-  const phoneShortcutsHeader = useFlag(HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG);
   const keepChatBesideShortcuts = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
   const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const panelClassName = "fixed bg-sidebar text-white-black top-0  right-0 w-[26vw] lg:w-min-[30vw] md:w-min-[32vw] overflow-y-auto h-SVH-full z-menu pt-[env(safe-area-inset-top)]";
@@ -131,7 +130,7 @@ const KeyboardShortcuts = () => {
   }, [keyPressHandler, keyword]);
 
   return (
-    <BackDropContainer className={phoneShortcutsHeader ? "max-sm:!z-toast" : undefined}>
+    <BackDropContainer className={"max-sm:!z-toast"}>
       <div
         id={DIV_ID_CONSTANTS.keyboardShortcuts}
         style={keepChatBesideShortcuts ? { fontSize: 14, right: shortcutsPanelRight(true) } : { fontSize: 14 }}

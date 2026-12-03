@@ -5,7 +5,6 @@ const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
 let loads = 0;
-const FLAG = "htpr-7095-reaction-webhook";
 
 function stubModule(relativePath, exports) {
   const filename = path.join(root, relativePath);
@@ -19,12 +18,6 @@ function load(state) {
     default: {
       comment: { findUnique: async () => state.comment },
       $transaction: async (fn) => fn({}),
-    },
-  });
-  stubModule("src/lib/flags.ts", {
-    isFeatureEnabled: async (key, userId) => {
-      state.flagCalls.push([key, userId]);
-      return state.flagOn;
     },
   });
   stubModule("src/lib/agentWebhooks/outbox.ts", {
@@ -45,8 +38,6 @@ function load(state) {
 
 function freshState(overrides = {}) {
   return {
-    flagOn: true,
-    flagCalls: [],
     comment: {
       id: 55,
       text: "<p>Ready to <strong>start</strong>. Shall I go ahead?</p>",
@@ -117,7 +108,6 @@ test("a person's added reaction is delivered only to the comment's agent", async
   assert.equal(persisted[0].event, "comment.reaction");
   assert.equal(persisted[0].commentExcerpt, "Ready to start. Shall I go ahead?");
   assert.deepEqual(ids, ["delivery-1"]);
-  assert.deepEqual(state.flagCalls, [[FLAG, 6]]);
 });
 
 test("removing a reaction, an agent reacting, or a human comment fires nothing", async () => {
@@ -138,12 +128,6 @@ test("an agent owner reacting as a person fires; an agent call does not", async 
   const agent = load(freshState());
   await deliver(agent.mod, { commentId: 55, reactorUserId: 6, reactorIsAgent: true, emoji: "\u{1F44D}", added: true });
   assert.equal(agent.persisted.length, 0);
-});
-
-test("flag OFF for the reacting user fires nothing", async () => {
-  const { mod, persisted } = load(freshState({ flagOn: false }));
-  await deliver(mod, { commentId: 55, reactorUserId: 6, reactorIsAgent: false, emoji: "\u{1F44D}", added: true });
-  assert.equal(persisted.length, 0);
 });
 
 test("a comment that no longer exists fires nothing", async () => {

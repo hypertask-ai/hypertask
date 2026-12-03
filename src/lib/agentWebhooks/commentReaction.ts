@@ -1,6 +1,5 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { HTPR_7095_REACTION_WEBHOOK_FLAG } from "@/lib/flags/definitions/htpr-7095-reaction-webhook";
 import type { AgentWebhookEventInput } from "./events";
 import { persistAgentWebhookEvents, resolveAgentWebhookActor } from "./outbox";
 
@@ -69,8 +68,6 @@ export async function prepareCommentReactionWebhook(
   input: CommentReactionWebhookInput,
 ): Promise<PreparedCommentReactionWebhook | null> {
   if (!input.added) return null;
-  const { isFeatureEnabled } = await import("@/lib/flags");
-  if (!(await isFeatureEnabled(HTPR_7095_REACTION_WEBHOOK_FLAG, input.reactorUserId))) return null;
   const comment = await prisma.comment.findUnique({
     where: { id: input.commentId },
     select: {
