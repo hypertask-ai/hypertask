@@ -39,6 +39,11 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7074-phone-workspace-width",
+  "htpr-8435-page-export-tables",
+  "htpr-8977-indexed-ticket-lookup",
+  "htpr-8977-materialized-ticket-lookup",
+  "htpr-9015-search-lookups",
   "htpr-9063-comment-audience",
   "htpr-8971-card-settings",
   "htpr-8970-calm-cards",
@@ -179,6 +184,11 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8171-hide-tags",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-7074-phone-workspace-width": true,
+  "htpr-8435-page-export-tables": true,
+  "htpr-8977-indexed-ticket-lookup": true,
+  "htpr-8977-materialized-ticket-lookup": true,
+  "htpr-9015-search-lookups": true,
   "htpr-8971-card-settings": true,
   "htpr-8970-calm-cards": true,
   "htpr-3533-google-calendar": true,
