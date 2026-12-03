@@ -197,6 +197,16 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7734-agent-chat-context",
   "htpr-7289-resume-signup-provisioning",
   "htpr-8171-hide-tags",
+  "htpr-7748-model-canary-state",
+  "htpr-7843-sections-role",
+  "htpr-8047-inbox-zero-agent-actions",
+  "htpr-8909-abandoned-work",
+  "htpr-7838-conflict-no-feedback",
+  "htpr-7858-comment-summary-reuse",
+  "htpr-7988-allowance-error-report",
+  "htpr-8197-no-evidence-feedback",
+  "htpr-8218-comment-pin-star",
+  "htpr-9048-jev-auto-model-shadow",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",

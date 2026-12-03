@@ -462,7 +462,6 @@
   "tests/feature-flags-htpr-7983.test.cjs": 210,
   "tests/feature-flags-htpr-8141.test.cjs": 205,
   "tests/feature-flags-htpr-8199.test.cjs": 207,
-  "tests/feature-flags-htpr-8218.test.cjs": 165,
   "tests/feature-flags-htpr-8241.test.cjs": 212,
   "tests/feature-flags-htpr-8243.test.cjs": 188,
   "tests/feature-flags-htpr-8260.test.cjs": 193,

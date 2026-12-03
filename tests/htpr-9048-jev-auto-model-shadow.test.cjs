@@ -38,9 +38,7 @@ loaded.restore();
 const turn = (extra = {}) => ({ userId: 985, teamId: "team-1", projectId: 15, chatSessionId: "s1", feature: "aiChat", message: "Where is the export button?", history: [], autoModelKey: "claude-haiku-5-5", ...extra });
 const row = (index, overrides = {}) => ({ createdAt: new Date(Date.UTC(2026, 10, 11, 0, index)).toISOString(), chatSessionId: `u-${index}`, autoTier: 1, jevLevel: "standard", jevTier: 2, jevConfidence: 0.85, jevLatencyMs: 90, resent: false, error: null, ...overrides });
 
-test("the flag, the prompt, Jev's answer and Auto's step-up signals", () => {
-  const definition = loadModule("src/lib/flags/definitions/htpr-9048-jev-auto-model-shadow.ts").default;
-  assert.deepEqual([definition.key, definition.kind, definition.defaultMode], ["htpr-9048-jev-auto-model-shadow", "feature", "EVERYONE"]);
+test("the prompt, Jev's answer and Auto's step-up signals", () => {
   const prompt = shadow.buildJevAutoModelPrompt("  Fix   the\n export button  ");
   assert.match(prompt, /level <light\|standard\|high>/);
   assert.match(prompt, /REQUEST: Fix the export button$/);
@@ -92,10 +90,9 @@ for (const [answer, error] of [["no idea", "no-level"], [null, "no-answer"]]) {
   });
 }
 
-test("the shadow flag gate reads the ticket flag and refuses a turn with no user", async () => {
-  const on = loadModule("src/app/api/ai/_lib/autoModelShadow.ts", { "@/lib/flags": { isFeatureEnabled: async () => true } });
-  const off = loadModule("src/app/api/ai/_lib/autoModelShadow.ts", { "@/lib/flags": { isFeatureEnabled: async () => false } });
-  assert.deepEqual([await on.autoModelShadowEnabled(985), await on.autoModelShadowEnabled(null), await off.autoModelShadowEnabled(985)], [true, false, false]);
+test("the shadow gate refuses a turn with no user", async () => {
+  const gate = loadModule("src/app/api/ai/_lib/autoModelShadow.ts");
+  assert.deepEqual([await gate.autoModelShadowEnabled(985), await gate.autoModelShadowEnabled(null)], [true, false]);
 });
 
 test("a resend marks the earlier turn retried and the four bars decide keep or drop", () => {

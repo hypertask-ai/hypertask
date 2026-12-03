@@ -3,10 +3,9 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const flag = "htpr-7858-comment-summary-reuse";
 const digest = (text) => createHash("sha256").update(text).digest("hex");
 
-function fixture({ enabled = true, finishReason = "stop", output = "Saved summary", duringGeneration } = {}) {
+function fixture({ finishReason = "stop", output = "Saved summary", duringGeneration } = {}) {
   const stored = {
     id: 44, text: "word ".repeat(240), summary: null, summaryTextHash: null,
     activity: null, creatorId: 985, agentId: null,
@@ -44,10 +43,7 @@ function fixture({ enabled = true, finishReason = "stop", output = "Saved summar
         return { count: 1 };
       },
     } } },
-    "@/lib/flags": {
-      HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG: flag,
-      isFeatureEnabled: async (key) => key === flag && enabled,
-    },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
   });
   const { default: handler } = load("src/pages/api/queues/FAST/generateCommentSummaryQueue.ts", {
     "@/lib/qstash": { withQstashSignature: (handler) => handler },
@@ -90,17 +86,6 @@ test("edited text and a cleared or legacy summary are generated again", async ()
   await f.run();
   assert.equal(f.stored.summaryTextHash, digest(f.stored.text));
   assert.equal(f.calls, 4);
-});
-
-test("flag Off retains regeneration, even for an existing matching fingerprint", async () => {
-  const f = fixture({ enabled: false });
-  f.stored.summary = "Previous summary";
-  f.stored.summaryTextHash = digest(f.stored.text);
-  await f.run();
-  assert.deepEqual(await f.run(), { status: 200, body: { ok: true } });
-  assert.equal(f.calls, 2);
-  assert.equal(f.stored.summary, "Saved summary");
-  assert.deepEqual(f.writes[0].data, { summary: "Saved summary", summaryTextHash: digest(f.stored.text) });
 });
 
 test("short and activity comments clear old summaries before checking reuse", async () => {

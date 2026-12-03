@@ -18,7 +18,6 @@ import {
   DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE,
   SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE,
 } from "@/lib/aiAllowancePolicy";
-import { HTPR_7988_ALLOWANCE_ERROR_REPORT_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 export type ErrorReport = {
   title?: string;
@@ -247,9 +246,8 @@ export function isInjectedWalletExceptionMessage(message: unknown) {
 export async function reportError(unredactedReport: ErrorReport) {
   if (isInjectedWalletExceptionMessage(unredactedReport.message)) return;
   if (
-    (unredactedReport.message === SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE ||
-      unredactedReport.message === DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE) &&
-    await isFeatureEnabled(HTPR_7988_ALLOWANCE_ERROR_REPORT_FLAG, 0)
+    unredactedReport.message === SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE ||
+    unredactedReport.message === DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE
   ) return;
 
   const report: ErrorReport = {
