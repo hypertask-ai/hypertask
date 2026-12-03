@@ -30,6 +30,7 @@ const flags = load('src/hooks/useFlag.tsx', {
   '@/hooks/General/useHydrated': hydration,
   '@/lib/realtime/client': { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle() {} },
   '@/lib/realtime/shared': { FEATURE_FLAGS_EVENT: 'flags', featureFlagsChannel: () => 'flags' },
+  '@/lib/flags/keys': { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: 'htpr-9931-stop-startup-refetches' },
 });
 let pathname = '/detail/project-15/7627';
 const navigation = { usePathname: () => pathname, useSearchParams: () => new URLSearchParams() };

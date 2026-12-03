@@ -8,6 +8,7 @@ import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8144_PHONE_MY_TASKS_FLAG } from "@/lib/flags/definitions/htpr-8144-phone-my-tasks";
 import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -133,6 +134,7 @@ const MyTasks = ({
   const router = useRouter();
   const searchParams = useSearchParams();
   const boardTabsHidden = useFlag(HTPR_6940_DROP_BOARD_TABS_FLAG);
+  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -272,7 +274,14 @@ const MyTasks = ({
       window.removeEventListener("my-tasks-snooze-changed", bumpOverdueCounts);
   }, []);
 
+  const prevShowSnoozedRef = useRef<boolean | null>(null);
+
   useEffect(() => {
+    if (stopStartupRefetches) {
+      const previous = prevShowSnoozedRef.current;
+      prevShowSnoozedRef.current = showSnoozed;
+      if (previous === null || previous === showSnoozed) return;
+    }
     reconcileRunner.request();
   }, [reconcileRunner, showSnoozed]);
 

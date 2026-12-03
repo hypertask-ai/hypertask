@@ -4,6 +4,8 @@ import {
   releaseRealtimeClientIfIdle,
 } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 
 export const MY_TASKS_RECONCILE_INTERVAL_MS = 10_000;
 
@@ -23,6 +25,7 @@ export function useMyTasksRealtime(
 ): void {
   const wasConnected = useRef(false);
   const reconcileRef = useRef(onReconcile);
+  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
 
   useEffect(() => {
     reconcileRef.current = onReconcile;
@@ -105,7 +108,7 @@ export function useMyTasksRealtime(
 
         const onConnected = () => {
           if (wasConnected.current) refresh("reconnect");
-          else refresh("initial");
+          else if (!stopStartupRefetches) refresh("initial");
           wasConnected.current = true;
         };
         const onConnectionStateChange = ({ current }: { current?: string }) => {

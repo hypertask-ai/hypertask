@@ -20,6 +20,7 @@ import {
   featureFlagsChannel,
 } from "@/lib/realtime/shared";
 import { useHydrated } from "@/hooks/General/useHydrated";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
 
@@ -113,21 +114,25 @@ export function FeatureFlagProvider({
   subscribeByKey?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const [mountedAt] = useState(() => Date.now());
   const [initialSeed] = useState(() => {
     const key = featureFlagsQueryKey(userId ?? 0), updatedAt = Date.parse(initialFlags?.evaluatedAt ?? "");
     if (userId === null || initialFlags?.accountId !== userId || !Number.isFinite(updatedAt)) return undefined;
+    const seededAt = initialFlags.values[HTPR_9931_STOP_STARTUP_REFETCHES_FLAG] === true ? mountedAt : updatedAt;
     if ((queryClient.getQueryState(key)?.dataUpdatedAt ?? 0) <= updatedAt) {
-      queryClient.setQueryData<Record<string, boolean>>(key, (current) => ({ ...current, ...initialFlags.values }), { updatedAt });
+      queryClient.setQueryData<Record<string, boolean>>(key, (current) => ({ ...current, ...initialFlags.values }), { updatedAt: seededAt });
     }
     return initialFlags;
   });
   const seed = initialSeed?.accountId === userId ? initialSeed : undefined;
+  const stopStartupRefetches = seed?.values[HTPR_9931_STOP_STARTUP_REFETCHES_FLAG] === true;
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const query = useQuery({
     queryKey: featureFlagsQueryKey(userId ?? 0),
     queryFn: fetchFeatureFlags,
     initialData: seed?.values,
-    initialDataUpdatedAt: seed ? Date.parse(seed.evaluatedAt) : undefined,
+    initialDataUpdatedAt: seed && stopStartupRefetches ? mountedAt : seed ? Date.parse(seed.evaluatedAt) : undefined,
+    ...(stopStartupRefetches ? { staleTime: FLAGS_REFRESH_MS } : {}),
     enabled: userId !== null,
     refetchInterval: realtimeConnected ? false : FLAGS_REFRESH_MS,
     refetchIntervalInBackground: !realtimeConnected,
@@ -142,6 +147,12 @@ export function FeatureFlagProvider({
     const refresh = () => {
       void queryClient.invalidateQueries({ queryKey: featureFlagsQueryKey(userId) });
       void queryClient.invalidateQueries({ queryKey: ADMIN_FEATURE_FLAGS_QUERY_KEY });
+    };
+    let connectedOnce = false;
+    const onConnected = () => {
+      const startup = stopStartupRefetches && !connectedOnce;
+      connectedOnce = true;
+      if (!startup) refresh();
     };
 
     void (async () => {
@@ -162,7 +173,7 @@ export function FeatureFlagProvider({
         channel.unbind(FEATURE_FLAGS_EVENT, refresh);
         channel.unbind("pusher:subscription_succeeded", realtimeUp);
         channel.unbind("pusher:subscription_error", realtimeDown);
-        client.connection.unbind("connected", refresh);
+        client.connection.unbind("connected", onConnected);
         client.connection.unbind("disconnected", realtimeDown);
         client.connection.unbind("unavailable", realtimeDown);
         client.connection.unbind("failed", realtimeDown);
@@ -172,7 +183,7 @@ export function FeatureFlagProvider({
       channel.bind(FEATURE_FLAGS_EVENT, refresh);
       channel.bind("pusher:subscription_succeeded", realtimeUp);
       channel.bind("pusher:subscription_error", realtimeDown);
-      client.connection.bind("connected", refresh);
+      client.connection.bind("connected", onConnected);
       client.connection.bind("disconnected", realtimeDown);
       client.connection.bind("unavailable", realtimeDown);
       client.connection.bind("failed", realtimeDown);

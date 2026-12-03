@@ -15,6 +15,8 @@ import { runRealtimeReconciliation } from "@/lib/realtime/latencyCanary";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getBoardDocument } from "@/lib/firstScreen/boardDocument";
 import { createBoardRealtimeEventHandler } from "@/lib/realtime/boardRealtimeEventHandler";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 
 export { createBoardRealtimeEventHandler } from "@/lib/realtime/boardRealtimeEventHandler";
 
@@ -36,6 +38,8 @@ export function useBoardRealtime(
   const queryClient = useQueryClient();
   const seeded = Boolean(getBoardDocument(useFirstScreenSurface(options?.accountId), options?.accountId ?? 0, projectId));
   const wasConnected = useRef(false);
+  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
+  const hasSubscribedOnce = useRef(false);
 
   useEffect(() => {
     if (projectId == null) return;
@@ -168,6 +172,11 @@ export function useBoardRealtime(
         stopFallback();
         if (initialCatchUpComplete) return;
         initialCatchUpComplete = true;
+        if (stopStartupRefetches && !hasSubscribedOnce.current) {
+          hasSubscribedOnce.current = true;
+          return;
+        }
+        hasSubscribedOnce.current = true;
         void (seeded && options?.accountId !== undefined
           ? reconcileActiveBoardTasks(queryClient, projectId, options.accountId, { background: true })
           : reconcileActiveBoardQuery(queryClient, projectId)).catch(() => undefined);
