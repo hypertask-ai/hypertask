@@ -84,10 +84,12 @@ export const blockedViewRule = (viewId: string | undefined) => {
 };
 
 export const blockedPredicate: BuiltinView["predicate"] = (task, context) =>
+  task.status === "Normal" &&
   (task.waitingOnUserId != null || (task.blockingTasks?.length ?? 0) > 0) &&
   !inFinishedColumn(task, context);
 
 export const blockedByMePredicate: BuiltinView["predicate"] = (task, context) =>
+  task.status === "Normal" &&
   context.currentUserId != null &&
   task.waitingOnUserId === context.currentUserId &&
   !inFinishedColumn(task, context);

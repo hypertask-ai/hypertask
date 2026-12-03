@@ -282,6 +282,7 @@ export const blockedByRelationsInclude = (
   where: {
     relationType: "BlockedBy" as const,
     targetTask: {
+      status: "Normal" as const,
       project: { is: getProjectWhere(userId, agentId, teamScope) },
     },
   },
