@@ -300,6 +300,7 @@ export const Section = ({
     if (
       !progressiveRendering ||
       !taskModuleReady ||
+      !cardsCanDraw ||
       renderAllTasks ||
       !shouldWarmInitialTasks
     ) return;
@@ -357,6 +358,7 @@ export const Section = ({
       }
     };
   }, [
+    cardsCanDraw,
     index,
     isMbl,
     progressiveRendering,
@@ -487,7 +489,7 @@ export const Section = ({
             style={{ scrollBehavior: "unset" }}
             ref={provided.innerRef}
             data-title={section.section_title}
-            data-board-scroll-ready={taskModuleReady || taskModuleFailed}
+            data-board-scroll-ready={cardsCanDraw && (taskModuleReady || taskModuleFailed)}
             className={`
               ${isMbl ? "" : cardOverflowClamp ? "overflow-x-hidden overflow-y-auto " : "overflow-y-auto "}
               w-full sm:pb-20 h-full  max-h-inherit 
