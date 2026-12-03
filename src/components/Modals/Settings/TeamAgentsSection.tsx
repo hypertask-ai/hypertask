@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useAgents } from "@/hooks/MultiPages/useAgents";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
@@ -64,7 +65,10 @@ const TeamAgentsSection = () => {
               { id: agent.id, role: option.id as NonNullable<IAgent["role"]> },
               {
                 onSuccess: () => toast.success(`${agent.displayName} is now ${option.id === "read" ? "Read" : option.id === "admin" ? "Admin" : "Write"}`),
-                onError: (error) => toast.error(error.message),
+                onError: (error) => notifyError(error, {
+                  action: "change-agent-role",
+                  fallback: error instanceof Error ? error.message : "Could not change the agent role",
+                }),
               },
             );
           }}

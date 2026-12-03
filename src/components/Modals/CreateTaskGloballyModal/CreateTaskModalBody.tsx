@@ -11,6 +11,7 @@ import { useDeviceContext } from '@/lib/contexts/deviceContext'
 import { ArrowLeft, ChevronDown, X } from "lucide-react";
 import dynamic from 'next/dynamic'
 import toast from 'react-hot-toast'
+import { notifyError } from '@/lib/errors/userError'
 import { useContextCreateTaskInfoColumn } from '@/lib/contexts/Multipages/CreateTaskGloballyContexts/useContextCreateTaskGloballyInfoColumn'
 import TaskInfoColumnGloballyCreate from './TaskInfoColumnGloballyCreate'
 import { TaskInfoColumnContainer } from '@/components/PageComponents/TaskDetail/MainPageComponents'
@@ -66,7 +67,10 @@ const CreateTaskModalBody: React.FC<IProps> = ({ }) => {
                 if (!closeBeforeNavigation && (!keepTaskAiNavigation || !newTaskPage)) closeHandler(true)
             } catch (error) {
                 sidebarHandoffPending.current = false
-                toast.error(error instanceof PlanLimitRefusal ? error.message : "Could not open AI chat. Your task draft is still here.")
+                notifyError(error, {
+                    action: "open-new-task-ai-chat",
+                    fallback: error instanceof PlanLimitRefusal ? error.message : "Could not open AI chat. Your task draft is still here.",
+                })
             } finally {
                 setUploadInProgress(false)
             }

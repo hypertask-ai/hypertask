@@ -6,7 +6,7 @@ import 'react-circular-progressbar/dist/styles.css';
 import { useEffect, useRef, useState } from "react";
 import { useFlag } from "@/hooks/useFlag";
 import { Paperclip, X } from "lucide-react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi";
 import { settledPreviewFor } from "@/lib/media/heicToJpeg";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
@@ -125,12 +125,18 @@ interface ISingleFile {
 
       void uploadFile().catch((error: unknown) => {
         if (!active) return;
-        const planMessage = showPlanLimitToast ? planLimitRefusalMessage(error) : null;
+        const refusalMessage = planLimitRefusalMessage(error);
+        const planMessage = showPlanLimitToast ? refusalMessage : null;
+        const tooLarge = error instanceof UploadTooLargeError;
         const message = planMessage ?? (
-          error instanceof UploadTooLargeError
+          tooLarge
             ? error.message
             : `Could not upload "${file.name}". Please try again.`);
-        toast.error(message);
+        notifyError(refusalMessage ? undefined : error, {
+          action: "upload-attachment",
+          fallback: message,
+          ...(refusalMessage || tooLarge ? { bucket: "user" as const } : {}),
+        });
         const reservedForSave =
           backgroundTaskUpload &&
           backgroundUploadIdRef.current &&

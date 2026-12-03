@@ -282,6 +282,7 @@ async function withPicker({ agents, addError } = {}, run) {
       useQueryClient: () => ({ invalidateQueries: async (options) => invalidations.push(options) }),
     });
     stub("react-hot-toast", { default: { success: (message) => successes.push(message), error: (message) => errors.push(message) } });
+    stub("src/lib/errors/userError.ts", { notifyError: (_error, { fallback }) => errors.push(fallback) });
     stub("next/link", { default: ({ href, children, className }) => React.createElement("a", { href, className }, children) });
     stub("next/navigation", { useRouter: () => ({ push: () => {} }) });
     stub("src/components/Common/UserAvatar.tsx", { default: () => null });

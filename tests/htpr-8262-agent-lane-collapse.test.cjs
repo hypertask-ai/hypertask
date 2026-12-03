@@ -30,6 +30,7 @@ function loadRow(fold) {
       "@/lib/agentRuns/model": {},
       "@/lib/agentRuns/taskActivityFeed": { safeAgentRunActivityLink: () => null },
       "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
+      "@/lib/errors/userError": { notifyError: () => {} },
       "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
     },
   ).default;

@@ -2,6 +2,7 @@
 import UpdateKanban from '@/hooks/MultiPages/useUpdateTaskInBoards';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { notifyError } from '@/lib/errors/userError';
 import { useRecoilState } from '@/lib/state';
 import { currentProjectAtom } from '@/store';
 import { useCustomAiInstructions } from '@/lib/contexts/Multipages/customAiInstructionContext';
@@ -39,7 +40,10 @@ const ActionRow = () => {
             }
         } catch (error) {
             console.log("🚀 ~ confirmHandler ~ error:", error)
-            toast.error("Unable to update custom instructions")
+            notifyError(error, {
+                action: "update-custom-instructions",
+                fallback: "Unable to update custom instructions",
+            })
 
         } finally {
             setLoading(false)

@@ -121,6 +121,7 @@ test("AI-chat handoff keeps a plan refusal readable without a second toast", () 
     const toasts = [];
     evaluate(`(error) => ${caught.block.getText()}`, {
       PlanLimitRefusal, sidebarHandoffPending: { current: true }, toast: { error: text => toasts.push(text) },
+      notifyError: notifyInto(toasts),
     })(error);
     assert.deepEqual(toasts, [error instanceof PlanLimitRefusal ? message : "Could not open AI chat. Your task draft is still here."]);
   }
@@ -165,15 +166,19 @@ function previewFailure(enabled, error, reportUploadFailure = () => {}) {
   evaluate(caught.arguments[0].getText(), {
     active: true, file, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage,
     UploadTooLargeError: class UploadTooLargeError extends Error {},
-    toast: { error: text => toasts.push(text) }, backgroundTaskUpload: false,
+    toast: { error: text => toasts.push(text) }, notifyError: notifyInto(toasts), backgroundTaskUpload: false,
     latestHandlersRef: { current: { handleRemove() {}, reportUploadFailure } },
   })(error);
   return toasts;
 }
 
 test("description and create attachment catches show exact server messages only with the flag On", () => {
-  for (const enabled of [false, true]) for (const error of [fileRefusal(), refusal(500), refusal(402, "OTHER_ERROR"), new Error("offline")]) {
-    assert.deepEqual(previewFailure(enabled, error), [enabled && isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`]);
+  const generic = `Could not upload "${file.name}". Please try again.`;
+  for (const enabled of [false, true]) {
+    assert.deepEqual(previewFailure(enabled, fileRefusal()), [enabled ? fileMessage : generic]);
+    assert.deepEqual(previewFailure(enabled, refusal(500, "SERVER_ERROR", "Something broke")), [generic]);
+    assert.deepEqual(previewFailure(enabled, refusal(402, "OTHER_ERROR", "Upload not allowed")), ["Upload not allowed"]);
+    assert.deepEqual(previewFailure(enabled, new Error("offline")), [generic]);
   }
 });
 
