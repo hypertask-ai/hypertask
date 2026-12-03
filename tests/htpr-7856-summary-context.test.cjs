@@ -91,17 +91,6 @@ test("chat model-turn boundary sends stored summary and precisely the latest 20 
   assert.deepEqual(h.queries[0].where, { id: { in: [42] }, project: { ...access, id: 15 } });
 });
 
-test("flag off preserves full description HTML and 200-comment chat history", async () => {
-  const h = contextLoader({ enabled: false });
-  const prompt = await modelTurn(h);
-  assert.match(prompt, /Description HTML .*<h2>Original requirement<\/h2>/);
-  assert.equal((prompt.match(/- Reader: Comment /g) || []).length, 200);
-  assert.match(prompt, /Comment 1\n- Reader: Comment 2/);
-  assert.doesNotMatch(prompt, /Earlier decision/);
-  assert.equal(h.queries[0].select.comments.take, 200);
-  assert.equal(h.queries[0].select.Task_Summary, undefined);
-});
-
 test("Task Writer keeps full context even when the flag is on and a summary exists", async () => {
   const h = contextLoader({ enabled: true });
   const context = await h.loadCurrentTaskContext([42], 985, undefined, { role: "primary", projectId: 15, fullTicketContext: true });
@@ -137,16 +126,8 @@ test("compact formatting bounds raw fixtures and keeps empty tickets readable", 
   assert.match(context, /\(no comments\)/);
 });
 
-test("summary context flag is reversible and live for Everyone by default", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7856-summary-context.ts", {}).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-});
-
-for (const enabled of [true, false]) {
-  test(`HyperAI POST assembles the real authorized ticket context; compact=${enabled}`, async () => {
-    const h = contextLoader({ enabled });
+test("HyperAI POST assembles the real authorized ticket context", async () => {
+  const h = contextLoader();
     const requests = [];
     const user = { id: 985, email: "qa@example.test", displayName: "QA" };
     const { POST } = load("src/app/api/ai/hyper-mentioned/route.ts", {
@@ -181,12 +162,6 @@ for (const enabled of [true, false]) {
     });
     const response = await POST({ headers: new Headers(), cookies: { get: () => undefined }, signal: new AbortController().signal, json: async () => ({ projectId: 15, taskId: 42, text: "Summarize this" }) });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { success: true });
-    const context = requests[0].messages[0].content;
-    if (enabled) assertCompact(context);
-    else {
-      assert.match(context, /<h2>Original requirement<\/h2>/);
-      assert.equal((context.match(/- Reader: Comment /g) || []).length, 200);
-    }
-  });
-}
+  assert.deepEqual(await response.json(), { success: true });
+  assertCompact(requests[0].messages[0].content);
+});

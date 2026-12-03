@@ -1,0 +1,1 @@
+DELETE FROM "FeatureFlag" WHERE "key" IN ('htpr-7046-tldr-open-questions', 'htpr-7127-slack-summary-query', 'htpr-7326-slim-mcp-inbox', 'htpr-7741-byok-enables-provider', 'htpr-7752-chat-alert-diagnostics', 'htpr-7856-summary-context', 'htpr-8135-view-label-error', 'htpr-8276-feedback-slack-line');

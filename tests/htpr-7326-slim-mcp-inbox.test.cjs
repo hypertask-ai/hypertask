@@ -2,9 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
-const flagFiles = require("./helpers/flag-files.cjs");
-
-const slimFlag = "htpr-7326-slim-mcp-inbox";
 
 function inboxController() {
   const calls = { flags: [], queries: [] };
@@ -60,52 +57,29 @@ test("notificationGetAll forwards the cached-description option to the real inbo
 });
 
 for (const agentId of [null, "agent-1"]) {
-  for (const state of [true, false, "error"]) {
-    test(`MCP ${agentId ? "agent" : "user"} inbox uses one slim flag lookup and preserves fallback: ${state}`, async () => {
-      const flagCalls = [];
-      const inboxCalls = [];
-      const { GET } = load("src/lib/mcp/operations/inbox/list/operation.ts", {
-        "@/lib/mcp/routeWrapper": {
-          wrapMcpRoute: (handler) => handler,
-          checkMcpRouteRateLimit: async () => null,
-          validateMcpRouteAuth: async () => ({ user: { id: 985, email: "qa@example.test" }, agentId, teamScope: null }),
-        },
-        "@/lib/mcp/auth": { createUnauthorizedResponse: () => { throw new Error("unexpected unauthorized request"); } },
-        "@/lib/mcp/agents": {},
-        "@/lib/prisma": { default: {} },
-        "@/lib/flags": {
-          HTPR_7326_SLIM_MCP_INBOX_FLAG: slimFlag,
-          isFeatureEnabled: async (key, userId) => {
-            flagCalls.push([key, userId]);
-            if (state === "error") throw new Error("flag unavailable");
-            return state;
-          },
-        },
-        "@/utils/controllers/notifications/getAll": { default: async (...args) => {
-          inboxCalls.push(args);
-          return { status: 200, json: { structuredData: {}, notifications: [] } };
-        } },
-        "@/utils/controllers/notifications/getStructuredInboxForAgent": {
-          getStructuredInboxForAgent: async () => ({ ok: true, structuredData: {}, notifications: [] }),
-        },
-      });
-      const response = await GET(new NextRequest("https://app.hypertask.ai/api/mcp/inbox/list"));
-      assert.equal(response.status, 200);
-      assert.equal((await response.json()).success, true);
-      assert.deepEqual(flagCalls, [[slimFlag, 985]]);
-      assert.deepEqual(inboxCalls, [["985", { withCachedDescription: state !== true }, agentId, null]]);
+  test(`MCP ${agentId ? "agent" : "user"} inbox leaves full descriptions out of the list`, async () => {
+    const inboxCalls = [];
+    const { GET } = load("src/lib/mcp/operations/inbox/list/operation.ts", {
+      "@/lib/mcp/routeWrapper": {
+        wrapMcpRoute: (handler) => handler,
+        checkMcpRouteRateLimit: async () => null,
+        validateMcpRouteAuth: async () => ({ user: { id: 985, email: "qa@example.test" }, agentId, teamScope: null }),
+      },
+      "@/lib/mcp/auth": { createUnauthorizedResponse: () => { throw new Error("unexpected unauthorized request"); } },
+      "@/lib/mcp/agents": {},
+      "@/lib/prisma": { default: {} },
+      "@/utils/controllers/notifications/getAll": { default: async (...args) => {
+        inboxCalls.push(args);
+        return { status: 200, json: { structuredData: {}, notifications: [] } };
+      } },
+      "@/utils/controllers/notifications/getStructuredInboxForAgent": {
+        getStructuredInboxForAgent: async () => ({ ok: true, structuredData: {}, notifications: [] }),
+      },
     });
-  }
+    const response = await GET(new NextRequest("https://app.hypertask.ai/api/mcp/inbox/list"));
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).success, true);
+    assert.deepEqual(inboxCalls, [["985", { withCachedDescription: false }, agentId, null]]);
+  });
 }
 
-test("slim inbox flag is a registered small-risk Everyone bugfix", () => {
-  const definition = flagFiles.definitions().find((entry) => entry.key === slimFlag);
-  assert.ok(definition);
-  assert.equal(flagFiles.load("src/lib/flags/keys.ts").HTPR_7326_SLIM_MCP_INBOX_FLAG, slimFlag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-18");
-  assert.equal(definition.description, "Leaves full task descriptions out of the CLI and MCP inbox list so it downloads about a third less.");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-});
