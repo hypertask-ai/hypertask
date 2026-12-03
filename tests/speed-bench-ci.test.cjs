@@ -44,6 +44,13 @@ test('comparison exposes a seeded regression, not a mismatched or missing result
   const invalid = structuredClone(after);
   delete invalid.results['desktop/board'].jsDecodedKB;
   assert.throws(() => formatComparisonMarkdown(before, invalid));
+  const cpuWarning = /Warning: CPU mismatch/;
+  const on = (report, cpu) => ({ ...report, environment: { cpu, cores: 4 } });
+  assert.doesNotMatch(formatComparisonMarkdown(on(before, 'AMD EPYC 7763'), on(after, 'AMD EPYC 7763')), cpuWarning);
+  const mismatched = formatComparisonMarkdown(on(before, 'AMD EPYC 9V45'), on(after, 'AMD EPYC 7763'));
+  assert.match(mismatched, /CPU before: AMD EPYC 9V45 \/ 4 cores · after: AMD EPYC 7763 \/ 4 cores/);
+  assert.match(mismatched, /Warning: CPU mismatch.*AMD EPYC 9V45.*AMD EPYC 7763/);
+  assert.match(formatComparisonMarkdown(before, after), cpuWarning);
   for (const script of ['bench-ci', 'bench-ci-report']) {
     const cli = spawnSync(process.execPath, [`scripts/speed/${script}.mjs`, '--compare', 'missing.json'], { encoding: 'utf8' });
     assert.equal(cli.status, 1);
@@ -60,4 +67,19 @@ test('workflow is manual-only on free hosted runners with bounded jobs', () => {
   const timeouts = [...workflow.matchAll(/timeout-minutes: (\d+)/g)].map(m => Number(m[1]));
   assert.equal(timeouts.length, runners.length);
   assert.ok(timeouts.every(n => n > 0 && n <= 20));
+});
+test('workflow builds in parallel, then measures base and candidate on one machine with optional switches on', () => {
+  const workflow = readFileSync('.github/workflows/speed-bench.yml', 'utf8');
+  assert.match(workflow, /\n      all_flags_on:\n(?:        .+\n)*?        type: boolean\n        default: false\n/);
+  const jobs = workflow.split('\njobs:\n')[1];
+  assert.deepEqual([...jobs.matchAll(/^  (\w+):/gm)].map(m => m[1]), ['build', 'measure']);
+  const measure = jobs.split('\n  measure:\n')[1];
+  assert.match(measure, /^    needs: build$/m);
+  assert.doesNotMatch(measure, /strategy:|matrix/);
+  const timeout = Number(/timeout-minutes: (\d+)/.exec(measure)?.[1]);
+  assert.ok(timeout > 0 && timeout <= 20);
+  assert.equal(measure.match(/seed-browser-smoke\.mjs/g)?.length, 1);
+  assert.match(measure, /ALL_FLAGS_ON: '\$\{\{ inputs\.all_flags_on \}\}'/);
+  assert.match(measure, /seed_args\+=\(--all-flags-on\)/);
+  assert.match(measure, /measure base; fi\n\s+measure candidate/);
 });

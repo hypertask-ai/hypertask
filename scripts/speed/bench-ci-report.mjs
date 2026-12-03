@@ -34,9 +34,11 @@ export function formatComparisonMarkdown(base, candidate) {
     }
   }
   if (base.profile !== candidate.profile || base.samples !== candidate.samples) throw new Error('Benchmark profiles and sample counts must match');
-  const hardware = report => `${report.environment?.cpu ?? 'unknown CPU'} / ${report.environment?.cores ?? '?'} cores`;
+  const cpu = report => report.environment?.cpu ?? 'unknown CPU', sameCpu = Boolean(base.environment?.cpu) && base.environment.cpu === candidate.environment?.cpu;
+  const hardware = report => `${cpu(report)} / ${report.environment?.cores ?? '?'} cores`;
   const rows = ['# No-cache speed comparison', '', `Before: ${base.revision ?? 'base'} · After: ${candidate.revision ?? 'candidate'}`,
-    `Hardware before: ${hardware(base)} · after: ${hardware(candidate)}. Hosted VMs may differ.`,
+    `CPU before: ${hardware(base)} · after: ${hardware(candidate)}.`,
+    ...(sameCpu ? [] : [`> **Warning: CPU mismatch.** Before ran on ${cpu(base)}, after on ${cpu(candidate)}. Timing deltas are not comparable; only sizes and counts are.`]),
     'Resources and long tasks cover navigation/click through content ready + 1 second. Task clicks follow an idle board.', '',
     '| Profile / surface | Metric | Before | After | Delta |', '| --- | --- | ---: | ---: | ---: |'];
   for (const key of expected(base)) for (const metric of metrics) for (const stat of metric === 'contentMs' ? ['median', 'p90'] : ['median']) {
