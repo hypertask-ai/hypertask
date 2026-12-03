@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 type State = {
   added: boolean;
   interval: false | ReturnType<typeof setInterval>;
@@ -13,7 +15,7 @@ type EnrichedHTMLIFrameElement = HTMLIFrameElement & {
 
 type SetFocusedCallback = (focused?: boolean) => void;
 
-export const usePreventFigmaReload = () => {
+export const usePreventFigmaReload = () => useMemo(() => {
   const state: State = {
     added: false,
     interval: false,
@@ -32,6 +34,7 @@ export const usePreventFigmaReload = () => {
     };
   };
 
+  const frames = new Map<EnrichedHTMLIFrameElement, () => void>();
   const runIFrameCheck = () => {
     const iframes = Array.from(document.getElementsByTagName("iframe"));
     console.debug("Polling iframes... found: ", iframes.length);
@@ -42,17 +45,20 @@ export const usePreventFigmaReload = () => {
           return;
         }
         iframe.___onWindowFocusHandled = true;
-        iframe.addEventListener("touchend", () => {
-          state.inFrame = true;
-        });
-        iframe.addEventListener("mouseup", () => {
-          state.inFrame = true;
-        });
-        iframe.addEventListener("focus", () => {
-          state.inFrame = true;
-        });
+        const listener = () => { state.inFrame = true; };
+        frames.set(iframe, listener);
+        for (const event of ["touchend", "mouseup", "focus"]) iframe.addEventListener(event, listener);
       });
     }
+  };
+
+  const windowListener = () => {
+          if (state.inFrame) {
+            state.inFrame = false;
+            return;
+          } else {
+            state.callbacks.forEach((callback) => callback(true));
+          }
   };
 
   const start = () => {
@@ -63,14 +69,7 @@ export const usePreventFigmaReload = () => {
     if (typeof window !== "undefined") {
       if (!state.added) {
         state.added = true;
-        window.addEventListener("focus", () => {
-          if (state.inFrame) {
-            state.inFrame = false;
-            return;
-          } else {
-            state.callbacks.forEach((callback) => callback(true));
-          }
-        });
+        window.addEventListener("focus", windowListener);
       }
       state.interval = setInterval(runIFrameCheck, 500);
     }
@@ -79,8 +78,16 @@ export const usePreventFigmaReload = () => {
   const stop = () => {
     if (!state.callbacks.length && state.interval) {
       clearInterval(state.interval);
+      state.interval = false;
+      window.removeEventListener("focus", windowListener);
+      state.added = false;
+      for (const [frame, listener] of frames) {
+        frame.___onWindowFocusHandled = false;
+        for (const event of ["touchend", "mouseup", "focus"]) frame.removeEventListener(event, listener);
+      }
+      frames.clear();
     }
   };
 
   return { onWindowFocus };
-};
+}, []);

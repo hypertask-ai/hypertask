@@ -314,7 +314,8 @@ function preferenceHarness({ legacy = {}, local = {}, server, fail = false } = {
   const api = load("src/hooks/General/useAiChatOpenPreferences.ts", {
     react: h.react, window: { localStorage: { getItem: () => JSON.stringify(legacy) } },
     "@/lib/state": s.state, "@/store": atoms,
-    "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true },
+    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9921-dedupe-api-storms", useFlagReady: () => true },
+    "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" },
     "./useHydrated": { useHydrated: () => true },
     "@tanstack/react-query": { useQueryClient: () => client },
     axios: { __esModule: true, default: { post: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } } },
