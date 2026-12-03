@@ -21,7 +21,7 @@ const friendlyAxiosError = (error: unknown, fallback: string): Error => {
       (typeof error.response?.data?.error === "string" &&
         error.response.data.error) ||
       fallback;
-    return new Error(message);
+    return Object.assign(new Error(message), { status: error.response?.status, code: error.code });
   }
   if (error instanceof Error) return error;
   return new Error(fallback);

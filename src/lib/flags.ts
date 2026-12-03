@@ -207,6 +207,13 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8197-no-evidence-feedback",
   "htpr-8218-comment-pin-star",
   "htpr-9048-jev-auto-model-shadow",
+  "htpr-8219-status-update-door",
+  "htpr-8219-velocity-report",
+  "htpr-8349-standalone-html-page",
+  "htpr-8777-activity-board-number",
+  "htpr-8839-evidence-board-number",
+  "htpr-9530-onboarding-cli-browser-login",
+  "htpr-9533-probe-synthetic",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",

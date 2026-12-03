@@ -47,6 +47,7 @@ import {
 } from "@/lib/calendarSessionDraft";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { ViewVisibility } from "@prisma/client";
 import { materializeCalendarViewProjectIds } from "@/models/Calendar/visibility";
 import { isTaskAssignedToMe } from "@/utils/helperFunctions/calendar.functions";
@@ -591,12 +592,7 @@ function useCalendarSync({
         return true;
       } catch (error) {
         console.error("Could not save calendar view preference:", error);
-        toast.error(
-          axios.isAxiosError(error) &&
-            typeof error.response?.data?.error === "string"
-            ? error.response.data.error
-            : "Could not save calendar views",
-        );
+        notifyError(error, { action: "save-calendar-views", fallback: "Could not save calendar views" });
         return false;
       }
     },
@@ -782,12 +778,7 @@ function useCalendarSavedViews({
         );
         return applied;
       } catch (error) {
-        toast.error(
-          axios.isAxiosError(error) &&
-            typeof error.response?.data?.error === "string"
-            ? error.response.data.error
-            : "Could not save calendar view",
-        );
+        notifyError(error, { action: "create-calendar-view", fallback: "Could not save calendar view" });
         return false;
       }
     },
@@ -824,12 +815,7 @@ function useCalendarSavedViews({
         await queryClient.invalidateQueries({ queryKey: calendarViewsQueryKey });
         return true;
       } catch (error) {
-        toast.error(
-          axios.isAxiosError(error) &&
-            typeof error.response?.data?.error === "string"
-            ? error.response.data.error
-            : "Could not rename calendar view",
-        );
+        notifyError(error, { action: "rename-calendar-view", fallback: "Could not rename calendar view" });
         return false;
       }
     },
@@ -871,12 +857,7 @@ function useCalendarSavedViews({
           { ...calendarViewsPreference, appliedViewId: null },
         );
       } catch (error) {
-        toast.error(
-          axios.isAxiosError(error) &&
-            typeof error.response?.data?.error === "string"
-            ? error.response.data.error
-            : "Could not delete calendar view",
-        );
+        notifyError(error, { action: "delete-calendar-view", fallback: "Could not delete calendar view" });
         return false;
       }
     },

@@ -5,7 +5,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/keys";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import AssignModal from "@/components/Modals/AssignToUser/AssignToUser";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import {
@@ -69,9 +69,7 @@ const BoardTicketPrefixSetting = ({ project }: { project: IProject }) => {
     },
     onError: (error) => {
       setPrefix(project.uniqueIdentifier ?? "");
-      toast.error(axios.isAxiosError(error)
-        ? error.response?.data?.message ?? "Unable to update ticket prefix"
-        : "Unable to update ticket prefix");
+      notifyError(error, { action: "update-ticket-prefix", fallback: "Unable to update ticket prefix" });
     },
   });
   const savePrefix = () => {
@@ -132,9 +130,9 @@ const BoardNotificationSetting = ({ project }: { project: IProject }) => {
       queryClient.setQueryData(queryKey, { muted });
       return { previous };
     },
-    onError: (_error, _muted, context) => {
+    onError: (error, _muted, context) => {
       queryClient.setQueryData(queryKey, context?.previous);
-      toast.error("Unable to update board notifications");
+      notifyError(error, { action: "update-board-notifications", fallback: "Unable to update board notifications" });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
@@ -212,14 +210,14 @@ const BoardTimeTrackingSetting = ({ project }: { project: IProject }) => {
 
       return { previousMinimal, previousProject, previousProjects };
     },
-    onError: (_error, _enabled, context) => {
+    onError: (error, _enabled, context) => {
       if (context?.previousProject) setCurrentProject(context.previousProject);
       queryClient.setQueryData(["projectsAll"], context?.previousProjects);
       queryClient.setQueryData(
         ["projectsAllMinimal"],
         context?.previousMinimal,
       );
-      toast.error("Unable to update time tracking");
+      notifyError(error, { action: "update-time-tracking", fallback: "Unable to update time tracking" });
     },
     onSettled: async () => {
       await Promise.all([
@@ -362,14 +360,14 @@ const BoardAutoAssignSetting = ({ project }: { project: IProject }) => {
 
       return { previousMinimal, previousProject, previousProjects };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
       if (context?.previousProject) setCurrentProject(context.previousProject);
       queryClient.setQueryData(["projectsAll"], context?.previousProjects);
       queryClient.setQueryData(
         ["projectsAllMinimal"],
         context?.previousMinimal,
       );
-      toast.error("Unable to update column auto-assign");
+      notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     },
     onSettled: async () => {
       await Promise.all([

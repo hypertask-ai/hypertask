@@ -75,8 +75,8 @@ const isPlan = error => planLimitRefusalMessage(error) !== null;
 const noChange = () => assert.fail("failure must preserve the draft");
 
 test("all modal save modes and phone Save show exactly one server refusal and keep the draft", async () => {
-  const [saveCatch] = nodes(modal, node => ts.isCatchClause(node) && node.block.getText().includes('toast.error(error instanceof PlanLimitRefusal'));
-  const promiseErrors = nodes(modal, node => ts.isPropertyAssignment(node) && node.name.getText() === "error" && node.initializer.getText().includes('"error when creating"'));
+  const [saveCatch] = nodes(modal, node => ts.isCatchClause(node) && node.block.getText().includes('action: "create-task"'));
+  const promiseErrors = nodes(modal, node => ts.isCallExpression(node) && node.expression.getText().endsWith(".catch") && node.arguments[0]?.getText().includes('action: "create-task"'));
   assert.equal(promiseErrors.length, 2);
   for (const enabled of [false, true]) for (const error of errors) {
     const formValues = { title: "Keep my typed title", description: "Keep my description", currentProject: { id: 15 }, assignees: [], attachments: [] };
@@ -102,15 +102,14 @@ test("all modal save modes and phone Save show exactly one server refusal and ke
     const handlers = {
       PlanLimitRefusal, console: quietConsole, traceScope: null,
       completeTaskCreatePerformanceTrace() {}, setUploadInProgress() {}, releaseSubmission() {},
-      toast: context.toast,
+      toast: context.toast, notifyError: notifyInto(toasts), toastId: "creating",
     };
     const showSaveError = evaluate(`(error) => ${saveCatch.block.getText()}`, handlers);
     showSaveError(caught);
     assert.deepEqual(toasts.splice(0), [enabled && isPlan(error) ? message : "Error when creating"]);
     for (const callback of promiseErrors) {
-      const display = evaluate(callback.initializer.getText(), handlers)(caught);
-      assert.deepEqual(toasts, []);
-      assert.equal(display, enabled && isPlan(error) ? message : "error when creating");
+      evaluate(callback.arguments[0].getText(), handlers)(caught);
+      assert.deepEqual(toasts.splice(0), [enabled && isPlan(error) ? message : "error when creating"]);
     }
     assert.deepEqual(formValues, before);
   }
@@ -190,7 +189,7 @@ test("a pending create save does not duplicate the attachment refusal already to
     assert.ok(error instanceof PlanLimitRefusal);
     evaluate(`(error) => ${caught.block.getText()}`, {
       pendingAttachmentUploadsRef, setUploadInProgress() {}, createSubmissionRef: { current: true },
-      PlanLimitRefusal, toast: { error: text => toasts.push(text) },
+      PlanLimitRefusal, notifyError: notifyInto(toasts),
     })(error);
   }
   assert.deepEqual(toasts, [fileMessage]);

@@ -79,10 +79,7 @@ const useInboxZeroActions = () => {
         }
       }
       if (!response.ok) {
-        throw new Error(
-          (body as InboxZeroErrorResponse | null)?.message ??
-            "Unable to clear the inbox"
-        );
+        throw Object.assign(new Error((body as InboxZeroErrorResponse | null)?.message ?? "Unable to clear the inbox"), { status: response.status, response: { status: response.status, data: body } });
       }
 
       const result = body as InboxZeroExecuteResponse;

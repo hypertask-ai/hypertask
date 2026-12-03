@@ -22,7 +22,7 @@ const sendHook = load("src/app/agents/chat/useAgentChatSend.ts", {
   "@/lib/state": { useRecoilValue: () => null },
   "@/store": {},
   "next/navigation": { usePathname: () => "/project" },
-  "react-hot-toast": { default: { error: assert.fail } },
+  "@/lib/errors/userError": { notifyError: assert.fail },
 }).useAgentChatSend;
 const sessionHook = load("src/app/agents/chat/useAgentChatSession.ts", {
   react: hooks,

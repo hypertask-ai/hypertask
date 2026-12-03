@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { ModalContainerCustom } from "@/components/Common/CommonModalComponents";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
@@ -114,15 +114,13 @@ export const InboxZeroSheetContent = ({
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error("Unable to preview Inbox Zero");
+        if (!response.ok) throw Object.assign(new Error("Unable to preview Inbox Zero"), { status: response.status, response: { status: response.status, data: await response.json().catch(() => null) } });
         setPreview((await response.json()) as InboxZeroPreview);
       } catch (error) {
         if (controller.signal.aborted) return;
-        const message =
-          error instanceof Error ? error.message : "Unable to preview Inbox Zero";
+        const { userMessage } = notifyError(error, { action: "preview-inbox-zero", fallback: "Unable to preview Inbox Zero" });
         setPreview(emptyPreview);
-        setPreviewError(message);
-        toast.error(message);
+        setPreviewError(userMessage);
       } finally {
         if (!controller.signal.aborted) setPreviewLoading(false);
       }
@@ -164,13 +162,11 @@ export const InboxZeroSheetContent = ({
     } catch (error) {
       if (error instanceof InboxZeroPreviewChangedError) {
         setPreview(error.preview);
-        toast.error(error.message);
+        notifyError(error, { action: "execute-inbox-zero", fallback: "Inbox changed. Review the updated preview and confirm again.", bucket: "user" });
         setExecuting(false);
         return;
       }
-      toast.error(
-        error instanceof Error ? error.message : "Unable to clear the inbox"
-      );
+      notifyError(error, { action: "execute-inbox-zero", fallback: "Unable to clear the inbox" });
       setExecuting(false);
     }
   };

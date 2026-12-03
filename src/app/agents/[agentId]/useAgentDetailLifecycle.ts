@@ -1,6 +1,7 @@
 "use client";
 
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { useAgentDetailState } from "./useAgentDetailState";
 
 type Props = Pick<
@@ -81,11 +82,11 @@ export function useAgentDetailLifecycle({
         error?: string;
       };
       if (!res.ok || !data.success || !data.session) {
-        throw new Error(data.error ?? "Could not open agent chat");
+        throw Object.assign(new Error(data.error ?? "Could not open agent chat"), { status: res.status, response: { status: res.status, data } });
       }
       router.push(`/chat/${data.session.id}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not open agent chat");
+      notifyError(e, { action: "open-agent-chat", fallback: "Could not open agent chat" });
       setOpeningChat(false);
     }
   };
@@ -103,14 +104,14 @@ export function useAgentDetailLifecycle({
         error?: string;
       };
       if (!res.ok || !data.success || !data.token) {
-        throw new Error(data.error ?? "Failed to generate token");
+        throw Object.assign(new Error(data.error ?? "Failed to generate token"), { status: res.status, response: { status: res.status, data } });
       }
       setAgent((prev) =>
         prev ? { ...prev, mcpToken: data.token, hasMcpToken: true, revokedAt: null } : prev,
       );
       toast.success("Token generated");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not generate token");
+      notifyError(e, { action: "generate-agent-mcp-token", fallback: "Could not generate token" });
     } finally {
       setTokenBusy(false);
     }
@@ -132,14 +133,14 @@ export function useAgentDetailLifecycle({
       });
       const data = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || !data.success) {
-        throw new Error(data.error ?? "Failed to revoke token");
+        throw Object.assign(new Error(data.error ?? "Failed to revoke token"), { status: res.status, response: { status: res.status, data } });
       }
       setAgent((prev) =>
         prev ? { ...prev, mcpToken: null, hasMcpToken: false } : prev,
       );
       toast.success("Key revoked");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not revoke key");
+      notifyError(e, { action: "revoke-agent-mcp-token", fallback: "Could not revoke key" });
     } finally {
       setTokenBusy(false);
     }

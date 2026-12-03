@@ -3,7 +3,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { IProject, IProjectsAll } from "@/models/model";
 import { currentProjectAtom } from "@/store";
 import { useSetRecoilState } from "@/lib/state";
@@ -82,14 +82,14 @@ const BoardStalenessSetting = ({ project }: { project: IProject }) => {
 
       return { previousMinimal, previousProject, previousProjects };
     },
-    onError: (_error, _update, context) => {
+    onError: (error, _update, context) => {
       if (context?.previousProject) setCurrentProject(context.previousProject);
       queryClient.setQueryData(["projectsAll"], context?.previousProjects);
       queryClient.setQueryData(
         ["projectsAllMinimal"],
         context?.previousMinimal,
       );
-      toast.error("Unable to update staleness");
+      notifyError(error, { action: "update-staleness", fallback: "Unable to update staleness" });
     },
     onSettled: async () => {
       await Promise.all([
@@ -114,13 +114,13 @@ const BoardStalenessSetting = ({ project }: { project: IProject }) => {
     if (!Number.isInteger(value) || value <= 0) {
       if (field === "warn") setWarnDraft(String(warnDays));
       else setHotDraft(String(hotDays));
-      toast.error("Days must be a positive whole number");
+      notifyError(null, { action: "update-staleness", fallback: "Days must be a positive whole number", bucket: "user" });
       return;
     }
     if (nextWarnDays >= nextHotDays) {
       if (field === "warn") setWarnDraft(String(warnDays));
       else setHotDraft(String(hotDays));
-      toast.error("Warn days must be less than hot days");
+      notifyError(null, { action: "update-staleness", fallback: "Warn days must be less than hot days", bucket: "user" });
       return;
     }
     if (value === (field === "warn" ? warnDays : hotDays)) return;
@@ -268,14 +268,14 @@ const BoardAutoArchiveSetting = ({ project }: { project: IProject }) => {
 
       return { previousMinimal, previousProject, previousProjects };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
       if (context?.previousProject) setCurrentProject(context.previousProject);
       queryClient.setQueryData(["projectsAll"], context?.previousProjects);
       queryClient.setQueryData(
         ["projectsAllMinimal"],
         context?.previousMinimal,
       );
-      toast.error("Unable to update auto-archive");
+      notifyError(error, { action: "update-auto-archive", fallback: "Unable to update auto-archive" });
     },
     onSettled: async () => {
       await Promise.all([
@@ -298,7 +298,7 @@ const BoardAutoArchiveSetting = ({ project }: { project: IProject }) => {
       setDaysDraft(
         String(project.autoArchiveAfterDays ?? AUTO_ARCHIVE_DEFAULT_DAYS),
       );
-      toast.error("Days must be a positive whole number");
+      notifyError(null, { action: "update-auto-archive", fallback: "Days must be a positive whole number", bucket: "user" });
       return;
     }
     if (days === project.autoArchiveAfterDays) return;

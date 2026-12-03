@@ -92,7 +92,7 @@ function externalSender({ embedded = true, scope = "ticket", ticketScopeEnabled 
     dismissMention: noop, focusComposer: noop,
   };
   const { useAgentChatSend } = load("src/app/agents/chat/useAgentChatSend.ts", {
-    react: hooks, "react-hot-toast": { default: { error: assert.fail } },
+    react: hooks, "@/lib/errors/userError": { notifyError: assert.fail },
     "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/hooks/MultiPages/AIChat/useDockedChatScope": { useDockedChatScope: () => [scope, noop] },

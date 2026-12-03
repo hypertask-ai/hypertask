@@ -22,6 +22,7 @@ const mocks = {
   "next/navigation": { useRouter: () => router },
   "next/dynamic": { default: () => () => null },
   "react-hot-toast": { default: { error: noop } },
+  "@/lib/errors/userError": { notifyError: noop },
   "@/hooks/useFlag": { useFlag: () => false },
   "@/hooks/General/useContentZoom": { useContentZoom: () => ({ zoom: 1, showIndicator: false }) },
   "@/hooks/General/useDebounceWithCancel": { default: () => [noop, noop, () => { flushes += 1; }] },
