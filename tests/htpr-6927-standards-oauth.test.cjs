@@ -40,23 +40,23 @@ test('name validation rejects duplicates, missing prefixes, invalid characters a
   validateCatalog(['hypertask_good.name-1', `hypertask_${'a'.repeat(118)}`])
 })
 
-test('protected-resource metadata advertises the canonical MCP resource and OAuth server with the host fix off', async () => {
+test('protected-resource metadata advertises the allowed request origin and OAuth server', async () => {
   const original = process.env.NEXT_PUBLIC_MCP_SERVER_URL
   delete process.env.NEXT_PUBLIC_MCP_SERVER_URL
   try {
-    const route = loader(flagOff)('src/app/.well-known/oauth-protected-resource/route.ts')
+    const route = loader()('src/app/.well-known/oauth-protected-resource/route.ts')
     const response = await route.GET(new Request('https://app.hypertask.ai/.well-known/oauth-protected-resource'))
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*')
     assert.deepEqual(await response.json(), {
-      resource: 'https://mcp.hypertask.ai/mcp', authorization_servers: ['https://app.hypertask.ai'],
+      resource: 'https://app.hypertask.ai/mcp', authorization_servers: ['https://app.hypertask.ai'],
       scopes_supported: ['mcp:full'], bearer_methods_supported: ['header'],
     })
     const options = route.OPTIONS()
     assert.equal(options.status, 204)
     assert.equal(options.headers.get('Access-Control-Allow-Methods'), 'GET, OPTIONS')
     process.env.NEXT_PUBLIC_MCP_SERVER_URL = 'https://mcp.fixture.invalid/mcp'
-    assert.equal((await (await loader(flagOff)('src/app/.well-known/oauth-protected-resource/route.ts').GET(new Request('https://app.hypertask.ai/.well-known/oauth-protected-resource'))).json()).resource, process.env.NEXT_PUBLIC_MCP_SERVER_URL)
+    assert.equal((await (await loader()('src/app/.well-known/oauth-protected-resource/route.ts').GET(new Request('https://unknown.invalid/.well-known/oauth-protected-resource'))).json()).resource, process.env.NEXT_PUBLIC_MCP_SERVER_URL)
   } finally {
     if (original === undefined) delete process.env.NEXT_PUBLIC_MCP_SERVER_URL
     else process.env.NEXT_PUBLIC_MCP_SERVER_URL = original

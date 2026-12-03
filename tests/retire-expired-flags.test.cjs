@@ -10,7 +10,7 @@ const DEFAULT_BUGFIX_FLAG_MODE = "EVERYONE";
 export const FEATURE_FLAG_KEYS = FEATURE_FLAG_DEFINITIONS.map(({ key }) => key);
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n${keys.map((key) => `  "${key}",\n`).join("")}]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {\n${keys.map((key) => `  "${key}": true,\n`).join("")}} as const;\n`;
-async function fixture(t, count = 3, bad = "", direct = false) {
+async function fixture(t, count = 3, bad = "", direct = false, runtimeSource = runtime) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "retire-flags-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   let committedAt = "2026-10-01T00:00:00Z";
@@ -22,7 +22,7 @@ async function fixture(t, count = 3, bad = "", direct = false) {
   write("src/lib/flags/keys.ts", 'export * from "./definitions/index.generated";\n');
   write("src/lib/flags/definitions.ts", 'import { FLAG_DEFINITIONS } from "./definitions/index.generated";\nexport const FEATURE_FLAG_DEFINITIONS = FLAG_DEFINITIONS;\n');
   write("src/lib/flags/releaseRisk.ts", 'export const RELEASE_RISK_REQUIRED_FROM = "2026-01-01";\nexport const FEATURE_FLAG_RELEASE_RISKS = {};\n');
-  write("src/lib/flags.ts", runtime([]));
+  write("src/lib/flags.ts", runtimeSource([]));
   const keys = Array.from({ length: count }, (_, i) => `htpr-${100 + i}-fixture`), flagStates = {}, modes = { capturedAt: now.toISOString(), modes: {} };
   for (const [i, key] of [...keys, "htpr-1-other"].entries()) {
     const extra = i === 0 && bad === "risk" ? ', releaseRisk: { risk: "new", reason: "Fixture", highRisk: "access" }' : "";
@@ -45,7 +45,7 @@ async function fixture(t, count = 3, bad = "", direct = false) {
       if (bad !== "missing-mode") fs.unlinkSync(path.join(root, `e2e/smoke/flag-modes/${key}.json`));
       delete modes.modes[key];
     }
-    write("src/lib/flags.ts", runtime(keys));
+    write("src/lib/flags.ts", runtimeSource(keys));
     write("e2e/smoke/production-flag-modes.json", JSON.stringify(modes));
     const { forceFlagOn } = await gate;
     write("src/components/View.tsx", keys.reduce((source, _, i) => forceFlagOn("src/components/View.tsx", source, `FLAG_${i}`), ui) + (bad === "source" ? "export const unrelated = 1;\n" : ""));
@@ -60,23 +60,33 @@ async function fixture(t, count = 3, bad = "", direct = false) {
   };
   return { root, git, write, commit, keys, flagStates, remove, evaluate };
 }
-for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
+for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [25, ""], [26, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
   test(`exact retirement of ${count} flags: ${bad || "valid"}`, async (t) => {
     const f = await fixture(t, count, bad); await f.remove();
     const result = await f.evaluate();
-    assert.equal(result.pass, count <= 5 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
+    assert.equal(result.pass, count <= 25 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
     if (result.pass) assert.match(result.reason, /already on for everyone/);
   });
 }
-test("codemod dry-run is read-only and its deterministic five-flag batch passes the gate", async (t) => {
-  const f = await fixture(t, 5), { retireExpiredFlags } = await codemod, args = { ...f, now }, before = f.git("status", "--porcelain");
-  const summary = await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "5"] });
-  assert.deepEqual(summary, { eligible: 5, selected: f.keys });
-  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "5"] }), summary);
+test("codemod dry-run is read-only and its deterministic 25-flag batch passes the gate", async (t) => {
+  const f = await fixture(t, 25), { retireExpiredFlags } = await codemod, args = { ...f, now }, before = f.git("status", "--porcelain");
+  const summary = await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "25"] });
+  assert.deepEqual(summary, { eligible: 25, selected: f.keys });
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--count", "25"] }), summary);
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--dry-run", "--keys", f.keys.join(",")] }), summary);
   assert.equal(fs.existsSync(path.join(f.root, "src/lib/flags/definitions/index.generated.ts")), false);
   assert.equal(f.git("status", "--porcelain"), before);
-  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--count", "5"] }), summary);
+  assert.deepEqual(await retireExpiredFlags({ ...args, argv: ["--count", "25"] }), summary);
   const result = await f.evaluate(); assert.equal(result.pass, true, result.reason);
+});
+test("codemod retires a batch with a derived client registry and passes the gate", async (t) => {
+  const derived = (keys) => runtime(keys).replace(/const RETIRED_CLIENT_FEATURE_FLAGS = \{[\s\S]*?\} as const;/,
+    'const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([]);\nconst RETIRED_CLIENT_FEATURE_FLAGS: Record<string, true> = Object.fromEntries([...RETIRED_FEATURE_FLAG_KEYS].filter((key) => !RETIRED_SERVER_ONLY_OR_OFF_KEYS.has(key)).map((key) => [key, true]));');
+  const f = await fixture(t, 3, "", false, derived), { retireExpiredFlags } = await codemod;
+  assert.deepEqual(await retireExpiredFlags({ ...f, now, argv: [] }), { eligible: 3, selected: f.keys });
+  assert.equal(fs.readFileSync(path.join(f.root, "src/lib/flags.ts"), "utf8"), derived([...f.keys].reverse()));
+  const result = await f.evaluate();
+  assert.equal(result.pass, true, result.reason);
 });
 test("direct server checks retire as a read-only dry-run and an exact five-flag cleanup", async (t) => {
   const f = await fixture(t, 5, "", true), { retireExpiredFlags } = await codemod, args = { ...f, now };
@@ -140,12 +150,15 @@ test("persisted keep state is required, loaded from JSON or authenticated API, a
     f.write("docs/admin-flags.json", JSON.stringify(flagStates));
     assert.equal((await retireExpiredFlags({ ...args, argv: [...args.argv, "--flag-states", "docs/admin-flags.json"] })).eligible, Number(!keep));
   }
-  const fetchImpl = async (url, options) => {
-    assert.equal(url, "https://app.hypertask.ai/api/admin/flags"); assert.equal(options.headers.Authorization, "Bearer tok");
-    assert.equal(options.redirect, "error"); assert.ok(options.signal instanceof AbortSignal);
-    return { ok: true, json: async () => ({ flags }) };
-  };
-  for (const token of ["AGENT_TOKEN", "HYPERTASKS_JWT_TOKEN"]) assert.equal((await retireExpiredFlags({ ...args, env: { [token]: "tok" }, fetchImpl })).eligible, 1);
+  const agentJwt = `h.${Buffer.from(JSON.stringify({ agentId: "agent-1" })).toString("base64url")}.s`, humanJwt = `h.${Buffer.from(JSON.stringify({ userId: "user-1" })).toString("base64url")}.s`;
+  for (const [env, endpoint] of [[{ AGENT_TOKEN: "tok" }, "mcp"], [{ AGENT_TOKEN: "tok", HYPERTASKS_JWT_TOKEN: humanJwt }, "mcp"], [{ HYPERTASKS_JWT_TOKEN: agentJwt }, "mcp"], [{ HYPERTASKS_JWT_TOKEN: "tok" }, "admin"], [{ HYPERTASKS_JWT_TOKEN: humanJwt }, "admin"]]) {
+    const fetchImpl = async (url, options) => {
+      assert.equal(url, `https://app.hypertask.ai/api/${endpoint}/flags`); assert.equal(options.headers.Authorization, `Bearer ${env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN}`);
+      assert.equal(options.redirect, "error"); assert.ok(options.signal instanceof AbortSignal);
+      return { ok: true, json: async () => ({ flags }) };
+    };
+    assert.equal((await retireExpiredFlags({ ...args, env, fetchImpl })).eligible, 1);
+  }
   await assert.rejects(retireExpiredFlags({ ...args, env: { AGENT_TOKEN: "tok" }, fetchImpl: async () => ({ ok: false, status: 403 }) }), /403/);
   for (const state of [undefined, {}, { keep: null }, { keep: "false" }, { keep: false }, { keep: false, mode: null }, { keep: false, mode: "OFF" }, { keep: false, mode: "OWNER_ONLY" }, { keep: false, mode: "EVERYONE" }]) {
     const flagStates = state === undefined ? {} : { [f.keys[0]]: state }, expected = Number(state?.keep === false && state.mode === "EVERYONE");
@@ -187,5 +200,6 @@ test("explicit release dates override persisted dates and are accepted from JSON
 test("codemod uses an inclusive fourteen-day release window and rejects oversized batches", async (t) => {
   const f = await fixture(t, 3), { retireExpiredFlags } = await codemod;
   for (const [date, eligible] of [["2026-10-14T23:59:59.999Z", 0], ["2026-10-15T00:00:00Z", 3]]) assert.equal((await retireExpiredFlags({ ...f, now: new Date(date), argv: ["--dry-run"] })).eligible, eligible);
-  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--count", "6"] }), /1\.\.5/);
+  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--count", "26"] }), /1\.\.25/);
+  await assert.rejects(retireExpiredFlags({ ...f, now, argv: ["--dry-run", "--keys", Array.from({ length: 26 }, (_, i) => `htpr-${100 + i}-fixture`).join(",")] }), /1\.\.25/);
 });

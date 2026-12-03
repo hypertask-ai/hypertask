@@ -10,6 +10,12 @@ process.env.FEATURE_FLAG_TYPESCRIPT_PATH ||= createRequire(import.meta.url).reso
 const { forceFlagOn } = await import("../.github/scripts/feature-flag-gate.mjs");
 const { parseFlagFile } = await import("../.github/scripts/feature-flag-registry.mjs");
 
+function flagStatesUrl(env) {
+  let agent = Boolean(env.AGENT_TOKEN);
+  try { agent ||= Boolean(JSON.parse(Buffer.from(env.HYPERTASKS_JWT_TOKEN.split(".")[1], "base64url").toString("utf8"))?.agentId); } catch {}
+  return `https://app.hypertask.ai/api/${agent ? "mcp" : "admin"}/flags`;
+}
+
 export async function retireExpiredFlags({ root = process.cwd(), argv = process.argv.slice(2), now = new Date(), releasedAtByKey, flagStates, env = process.env, fetchImpl = fetch } = {}) {
   const { values } = parseArgs({ args: argv, options: {
     count: { type: "string", default: "5" }, keys: { type: "string" }, "released-at": { type: "string" },
@@ -17,15 +23,15 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     "dry-run": { type: "boolean" }, "migration-name": { type: "string", default: "retire_expired_flags_batch" },
   } });
   const count = Number(values.count), requested = values.keys?.split(",");
-  if (!Number.isInteger(count) || count < 1 || count > 5 || (requested &&
-      (!requested.length || requested.length > 5 || new Set(requested).size !== requested.length)) ||
-      !/^[a-z][a-z0-9_]*$/.test(values["migration-name"])) throw new Error("Use 1..5 unique keys, --count 1..5 and a lowercase migration name");
+  if (!Number.isInteger(count) || count < 1 || count > 25 || (requested &&
+      (!requested.length || requested.length > 25 || new Set(requested).size !== requested.length)) ||
+      !/^[a-z][a-z0-9_]*$/.test(values["migration-name"])) throw new Error("Use 1..25 unique keys, --count 1..25 and a lowercase migration name");
   const read = (file) => readFileSync(path.join(root, file), "utf8");
   if (flagStates === undefined && values["flag-states"]) flagStates = JSON.parse(readFileSync(path.resolve(root, values["flag-states"]), "utf8"));
   else if (flagStates === undefined) {
     const token = env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN;
     if (!token) throw new Error("Provide --flag-states <admin-flags.json> or AGENT_TOKEN/HYPERTASKS_JWT_TOKEN to verify persisted FeatureFlag.keep state");
-    const res = await fetchImpl("https://app.hypertask.ai/api/admin/flags", { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const res = await fetchImpl(flagStatesUrl(env), { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (!res.ok) throw new Error(`Failed to load persisted feature flag state: ${res.status}`);
     flagStates = (await res.json()).flags;
   }
@@ -58,19 +64,22 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     }
     if (!selectDueFlags([{ key: d.key, mode: modes.modes[d.key], keep: persisted.keep, kind: d.kind, highRisk: d.releaseRisk?.highRisk, releasedAt }], now).length) continue;
     const edits = new Map();
+    const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const identRe = new RegExp(`(?<![A-Za-z0-9_$])${esc(identifier)}(?![A-Za-z0-9_$])`);
+    const keyRe = new RegExp(`(?<![A-Za-z0-9_-])${esc(d.key)}(?![A-Za-z0-9_-])`);
     let clean = true;
     for (const [file, source] of sources) {
-      if (file === flag.path || file === modeFile || (!source.includes(d.key) && !source.includes(identifier))) continue;
+      if (file === flag.path || file === modeFile || (!keyRe.test(source) && !identRe.test(source))) continue;
       if (!file.startsWith("src/")) {
         if (!requested?.includes(d.key) || !values["allow-manual-consumers"]) clean = false;
         continue;
       }
       if (/^src\/prisma\/migrations\/[^/]+\/migration\.sql$/.test(file)) {
-        if (source.includes(identifier)) clean = false;
+        if (identRe.test(source)) clean = false;
         continue;
       }
       const folded = forceFlagOn(file, source, identifier);
-      if (folded == null || folded.includes(identifier) || folded.includes(d.key)) clean = false;
+      if (folded == null || identRe.test(folded) || keyRe.test(folded)) clean = false;
       else if (folded !== source) edits.set(file, folded);
     }
     if (clean) eligible.push({ ...flag, edits, modeFile });
@@ -89,12 +98,13 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     writes.set(file, folded);
   }
   let runtime = writes.get("src/lib/flags.ts") ?? read("src/lib/flags.ts");
-  if (!runtime.includes("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n") ||
-      !runtime.includes("const RETIRED_CLIENT_FEATURE_FLAGS = {\n")) throw new Error("Missing retired flag registries");
+  if (!runtime.includes("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n")) throw new Error("Missing retired flag registries");
   for (const key of summary.selected) {
     if (runtime.includes(`"${key}"`)) throw new Error(`Already retired: ${key}`);
-    runtime = runtime.replace("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n", `$&  "${key}",\n`)
-      .replace("const RETIRED_CLIENT_FEATURE_FLAGS = {\n", `$&  "${key}": true,\n`);
+    runtime = runtime.replace("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n", `$&  "${key}",\n`);
+    if (runtime.includes("const RETIRED_CLIENT_FEATURE_FLAGS = {\n")) {
+      runtime = runtime.replace("const RETIRED_CLIENT_FEATURE_FLAGS = {\n", `$&  "${key}": true,\n`);
+    }
   }
   writes.set("src/lib/flags.ts", runtime);
   for (const key of summary.selected) delete modes.modes[key];

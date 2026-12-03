@@ -1,6 +1,6 @@
-let sent = 0
+import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
 
-const CHUNK_LOAD_TIMEOUT_MS = 120_000
+let sent = 0
 
 export type ClientErrorPayload = {
   source: string
@@ -61,11 +61,7 @@ export function reportClientError(payload: ClientErrorPayload) {
   ) return
   if (/\bRequest failed with status code 401\b/.test(payload.message || '')) return
   if (navigator.webdriver === true || /HeadlessChrome/i.test(navigator.userAgent)) return
-  if (
-    /^Loading chunk \S+ failed\.\n\(timeout: /.test(payload.message || '') &&
-    typeof performance !== 'undefined' &&
-    performance.now() < CHUNK_LOAD_TIMEOUT_MS
-  ) return
+  if (isChunkLoadError({ message: payload.message })) return
   if (/(?:chrome|moz|safari|ms-browser)-extension:\/\//i.test(diagnostic)) return
   if (sent >= 3) return
   sent++

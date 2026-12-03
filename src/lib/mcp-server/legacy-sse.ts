@@ -26,7 +26,6 @@ import { HTPR_7894_TASK_ID_TICKET_REFERENCE_FLAG } from '@/lib/flags/definitions
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
-import { HTPR_7220_LEGACY_SSE_KEEPALIVE_FLAG } from '@/lib/flags/definitions/htpr-7220-legacy-sse-keepalive'
 import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
 
 export { publishLegacySse } from './legacySseBus'
@@ -212,8 +211,7 @@ export async function handleLegacySseRequest(
     try {
       await server.connect(transport)
       timer = setTimeout(() => stream.end(), LEGACY_SSE_LIFETIME_MS)
-      const keepAliveOn = await isFeatureEnabled(HTPR_7220_LEGACY_SSE_KEEPALIVE_FLAG, Number(authInfo.clientId)).catch(() => true)
-      if (keepAliveOn && !closed) {
+      if (!closed) {
         keepAlive = setInterval(() => {
           if (closed || stream.writableEnded) return
           stream.write(': keepalive\n\n')
