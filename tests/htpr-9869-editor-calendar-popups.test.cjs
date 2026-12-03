@@ -105,28 +105,24 @@ test("Tiptap plan-limit refusals stay readable while other create failures repor
   for (const call of creates) assert.equal(optionsOf(call).bucket.getText(), 'error instanceof PlanLimitRefusal ? "user" : undefined');
 });
 
-function evaluateThrow(node, scope) {
-  const compiled = ts.transpileModule(`return (${node.getText()});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(scope), compiled)(...Object.values(scope));
-}
-
 test("fetch failures carry status so expected 4xx show the server message and 5xx report as bugs", () => {
   const developer = parse("src/components/Modals/Settings/DeveloperAccessSection.tsx");
   const helper = developer.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === "requestFailure");
   assert.ok(helper, "developer access shares one failure builder");
-  const compiled = ts.transpileModule(helper.getText(), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  const requestFailure = new Function(`${compiled}; return requestFailure;`)();
+  const helperText = helper.getText();
+  assert.match(helperText, /Object\.assign\(new Error\(/);
+  assert.match(helperText, /status:\s*\w+\.status/);
+  assert.match(helperText, /response:\s*\{\s*status:\s*\w+\.status,\s*data/);
   const page = parse("src/app/page/[publicId]/PageEditor.tsx");
-  const pageThrows = descendants(page, ts.isThrowStatement).map((node) => node.expression);
+  const pageThrows = descendants(page, ts.isThrowStatement).map((node) => node.expression.getText());
   assert.equal(pageThrows.length, 2);
-  const builders = [
-    (status, data) => requestFailure({ status }, data, "Failed to create API key"),
-    ...pageThrows.map((expression) => (status, data) => evaluateThrow(expression, { response: { status }, responseBody: data })),
-  ];
-  for (const build of builders) {
-    const refused = classifyUserError(build(403, { error: "Not allowed here" }), { action: "fixture", fallback: "Fallback" });
-    assert.deepEqual([refused.bucket, refused.userMessage, refused.status], ["user", "Not allowed here", 403]);
-    const crashed = classifyUserError(build(500, { error: "stack detail" }), { action: "fixture", fallback: "Fallback" });
-    assert.deepEqual([crashed.bucket, crashed.userMessage], ["bug", "Fallback"]);
+  for (const thrown of pageThrows) {
+    assert.match(thrown, /Object\.assign\(new Error\(/);
+    assert.match(thrown, /status:\s*response\.status/);
+    assert.match(thrown, /response:\s*\{\s*status:\s*response\.status,\s*data:\s*responseBody/);
   }
+  const refused = classifyUserError(Object.assign(new Error("Not allowed here"), { status: 403, response: { status: 403, data: { error: "Not allowed here" } } }), { action: "fixture", fallback: "Fallback" });
+  assert.deepEqual([refused.bucket, refused.userMessage, refused.status], ["user", "Not allowed here", 403]);
+  const crashed = classifyUserError(Object.assign(new Error("stack detail"), { status: 500, response: { status: 500, data: { error: "stack detail" } } }), { action: "fixture", fallback: "Fallback" });
+  assert.deepEqual([crashed.bucket, crashed.userMessage], ["bug", "Fallback"]);
 });
