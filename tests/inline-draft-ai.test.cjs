@@ -55,6 +55,9 @@ stubModule(require.resolve("react-hot-toast"), {
     promise: async (promise) => promise,
   },
 });
+stubSourceModule("src/lib/errors/userError.ts", {
+  notifyError: () => {},
+});
 stubSourceModule("src/components/Common/SendArrow.tsx", {
   SendArrow: () => React.createElement("span"),
 });

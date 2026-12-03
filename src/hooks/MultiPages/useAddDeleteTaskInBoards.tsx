@@ -2,7 +2,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_9006_QUICK_ADD_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-9006-quick-add-column";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { aiChatNewTicketPathAtom, currentProjectAtom, activeSectionAtom, currentUserAtom } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -154,7 +154,7 @@ const useAddDeleteTaskInBoards = () => {
           if (showPlanLimitToast) {
             const message = planLimitRefusalMessage(result?.ErrorMessage);
             if (message) {
-              toast.error(message);
+              notifyError(message, { action: "create-task-plan-limit", fallback: message, bucket: "user" });
               return "plan-limit";
             }
           }
@@ -217,7 +217,7 @@ const useAddDeleteTaskInBoards = () => {
       if (showPlanLimitToast) {
         const message = planLimitRefusalMessage(error);
         if (message) {
-          toast.error(message);
+          notifyError(error, { action: "create-task-plan-limit", fallback: message, bucket: "user" });
           return "plan-limit";
         }
       }

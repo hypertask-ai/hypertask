@@ -6,6 +6,7 @@ import axios from "axios";
 import { ALL_UTM_COOKIE_NAMES } from "@/lib/constants/utm";
 import { showAIChatInterfaceAtom } from "@/store";
 import { signOutAllAccounts } from "@/lib/auth/accounts";
+import { notifyError } from "@/lib/errors/userError";
 
 export const useSignout = (
   _appHandler?: any,
@@ -26,7 +27,7 @@ export const useSignout = (
 
     const signedOut = await signOutAllAccounts();
     if (!signedOut) {
-      toast.error("Could not sign out. Please try again.");
+      notifyError(new Error("Could not sign out. Please try again."), { action: "sign-out", fallback: "Could not sign out. Please try again.", bucket: "user" });
       return false;
     }
     queryClient.clear();
@@ -48,10 +49,7 @@ export const useSignout = (
       }
 
       if (!localReadModelsCleared) {
-        toast.error(
-          "Signing out. Close other Hypertask tabs to finish removing local app data.",
-          { duration: 8_000 },
-        );
+        notifyError(new Error("Signing out. Close other Hypertask tabs to finish removing local app data."), { action: "sign-out-local-data", fallback: "Signing out. Close other Hypertask tabs to finish removing local app data.", bucket: "user" });
       }
     }
 

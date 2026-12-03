@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ModalBody } from "reactstrap";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ModalContainerCustom,
@@ -60,12 +60,12 @@ const ManageSplitsModal = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ inboxSplitsOverflowHidden: !previous }),
       });
-      if (!response.ok) throw new Error("Unable to save split layout");
-    } catch {
+      if (!response.ok) throw Object.assign(new Error("Unable to save split layout"), { status: response.status });
+    } catch (error) {
       queryClient.setQueryData<IUserPreferences>(USER_PREFERENCES_QUERY_KEY, (old) =>
         old ? { ...old, inboxSplitsOverflowHidden: previous } : old,
       );
-      toast.error("Unable to save split layout");
+      notifyError(error, { action: "save-split-layout", fallback: "Unable to save split layout" });
     } finally {
       setSavingLayout(false);
       await queryClient.invalidateQueries({ queryKey: USER_PREFERENCES_QUERY_KEY });
@@ -116,7 +116,7 @@ const ManageSplitsModal = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ splitsNoImportant: nextKeys }),
       });
-      if (!response.ok) throw new Error("Unable to save split settings");
+      if (!response.ok) throw Object.assign(new Error("Unable to save split settings"), { status: response.status });
 
       await queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
     } catch (error) {
@@ -132,11 +132,7 @@ const ManageSplitsModal = ({
           },
         });
       }
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to save split settings",
-      );
+      notifyError(error, { action: "save-split-settings", fallback: "Unable to save split settings" });
       await queryClient.invalidateQueries({
         queryKey: inboxQueryKey,
         exact: true,
