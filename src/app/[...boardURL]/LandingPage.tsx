@@ -1314,11 +1314,10 @@ return (
             />
           )}
 
-          <div className={appShellRailOn ? 'ml-[var(--app-shell-rail-w,48px)] pl-[calc(1.5%+9px)] pr-[1.5%]' : undefined}>
-            <BlockedViewRule
-              activeViewId={_currentProject && getActiveBoardViewId(_currentProject, activeBuiltinViews)}
-            />
-          </div>
+          <BlockedViewRule
+            activeViewId={_currentProject && getActiveBoardViewId(_currentProject, activeBuiltinViews)}
+            appShellRailOn={appShellRailOn}
+          />
 
           <div
             ref={kanbanContainerRef}
