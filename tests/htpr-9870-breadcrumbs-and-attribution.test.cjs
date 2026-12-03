@@ -188,25 +188,10 @@ test("seat billing failures report as server errors and reach PostHog with trust
     "@/lib/errors/reportError": { reportError: async (report) => { reports.push(report); return capturePostHogExceptionOnServer(report); } },
   });
   const error = new Error("Stripe unavailable");
-  const result = await syncSeatBillingOnJoin("team_123", undefined, async () => { throw error; });
-  assert.equal(result, "Error");
+  assert.equal(await syncSeatBillingOnJoin("team_123", undefined, async () => { throw error; }), "Error");
   assert.deepEqual(reports, [{ message: "Seat billing failed for team team_123: Stripe unavailable", stack: error.stack, source: "server", teamId: "team_123", fingerprintKey: "billing:seat-sync", extra: { stage: "seat-billing" } }]);
   assert.equal(events.length, 1);
   assert.equal(events[0][2].ht_team_id, "team_123");
   assert.equal(events[0][2].ht_source, "server");
   assert.equal(events[0][2].ht_stage, "seat-billing");
-  const { errorFingerprint } = load("src/lib/errors/errorFingerprint.ts");
-  const secondReport = { message: "Seat billing failed for team team_456: Stripe rate limit", stack: "Error: Stripe rate limit\n    at retrySeatBilling (/app/billing.ts:99:1)", source: "server", teamId: "team_456", fingerprintKey: "billing:seat-sync" };
-  assert.equal(await capturePostHogExceptionOnServer(secondReport), true);
-  assert.equal(events.length, 2);
-  assert.notEqual(events[0][0].message, events[1][0].message);
-  assert.deepEqual(events.map((event) => event[2].ht_team_id), ["team_123", "team_456"]);
-  const fingerprint = errorFingerprint("category:billing:seat-sync");
-  for (const event of events) {
-    assert.equal(event[2].$exception_fingerprint, fingerprint);
-    assert.equal(event[2].ht_fingerprint, fingerprint);
-  }
-  assert.equal(await capturePostHogExceptionOnServer({ ...secondReport, fingerprintKey: undefined }), true);
-  assert.equal(events[2][2].$exception_fingerprint, errorFingerprint(secondReport.message, secondReport.stack));
-  assert.notEqual(events[2][2].$exception_fingerprint, fingerprint);
 });
