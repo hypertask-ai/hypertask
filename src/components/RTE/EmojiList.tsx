@@ -15,6 +15,7 @@ const fallbackImageAttributes = (item: EmojiItem) => ({
   alt: item.name,
   src: item.fallbackImage,
   align: "absmiddle",
+  className: "h-[1em] w-[1em]",
 });
 
 export const EmojiList = forwardRef<EmojiListRef, EmojiListProps>(
@@ -75,7 +76,7 @@ export const EmojiList = forwardRef<EmojiListRef, EmojiListProps>(
           className={`relative px-[9px] rounded-[4px] bg-containerBackground border-[1px] border-light-black-border-1  py-[15px] text-content`}>
           {props.items.map((item, index) => (
             <button
-              className={`text-white-black item ${index === selectedIndex ? 'bg-[#363A40] text-white' : ''}`}
+              className={`flex w-full items-center gap-[5px] rounded-[4px] border border-transparent px-[6px] py-[3px] text-left text-white-black ${index === selectedIndex ? 'bg-active-mentionList text-white' : ''}`}
               key={index}
               onClick={() => selectItem(index)}
             >

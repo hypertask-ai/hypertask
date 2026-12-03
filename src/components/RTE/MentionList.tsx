@@ -110,10 +110,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
       gesture.moved = true;
     }
   };
-  const touchSelectHandler = (
-    event: React.TouchEvent<HTMLButtonElement>,
-    index: number,
-  ): void => {
+  const touchSelectHandler = (event: React.TouchEvent<HTMLButtonElement>, index: number): void => {
     event.preventDefault();
     event.stopPropagation();
     const isTap = touchGestureRef.current?.moved === false;
@@ -195,14 +192,14 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
 
   return (
     <div
-      style={{ color: "#777C85", WebkitOverflowScrolling: "touch" }}
-      className="mention_container bg-mentionList items w-[280px] text-content sm:w-[500px] border-border-self-comment no-scrollbar scrollbar-none max-h-[min(18rem,calc(100dvh_-_24px))] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation"
+      style={{ WebkitOverflowScrolling: "touch" }}
+      className="relative max-h-[min(18rem,calc(100dvh_-_24px))] w-[280px] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation rounded-[4px] border-border-self-comment bg-mentionList p-[3px] text-content text-text-light-gray shadow-customshadow-1 scrollbar-none sm:w-[500px]"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={touchMoveHandler}
     >
       {isLoading ? (
-        <div className="item flex items-center gap-2 p-3">
-          <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 border-t-blue-600"></div>
+        <div className="flex items-center gap-2 p-3">
+          <div className="animate-spin rounded-full h-4 w-4 border-2 border-current border-t-transparent"></div>
           <span>Loading mentions...</span>
         </div>
       ) : hasItems && !noResults ? (
@@ -210,7 +207,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
           <React.Fragment key={index}>
             {ignoreItems.includes(item?.type ?? "") && (item.count ?? 0) > 0 ? (
               <h1
-                className="text-white-black mention_heading"
+                className="text-white-black"
                 id={`mention-button-${index}`}
               >
                 {item.name}
@@ -219,7 +216,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
               !ignoreItems.includes(item.type ?? "") && (
                 <button
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`item ${
+                  className={`flex w-full items-center gap-[5px] rounded-[4px] border border-transparent px-[6px] py-[3px] text-left ${
                     index === selectedIndex
                       ? "bg-[var(--bg-editor-mention-selected)]"
                       : ""
@@ -272,7 +269,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
           </React.Fragment>
         ))
       ) : (
-        <div className="item p-3 text-gray-500">No results found</div>
+        <div className="p-3 text-text-light-gray">No results found</div>
       )}
     </div>
   );
