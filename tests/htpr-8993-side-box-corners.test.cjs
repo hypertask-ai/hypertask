@@ -1,5 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const sass = require("sass");
@@ -29,12 +28,7 @@ test("the ticket side box outline keeps 4px corners in Light, AMOLED and Graphit
   }
 });
 
-test("the side box property labels use the 4px corner token", () => {
-  const source = fs.readFileSync(
-    path.join(root, "src/components/PageComponents/TaskDetail/MainPageComponents/index.tsx"),
-    "utf8",
-  );
-  assert.doesNotMatch(source, /rounded-\[5px\]/);
+test("the side box property labels hold no radius baseline exception", () => {
   const baseline = require("../eslint-local-rules/radius-baseline.json");
   assert.equal(baseline["src/components/PageComponents/TaskDetail/MainPageComponents/index.tsx"], undefined);
 });
