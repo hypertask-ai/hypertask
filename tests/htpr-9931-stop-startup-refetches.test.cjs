@@ -25,14 +25,14 @@ function showDom(t) {
   Object.defineProperty(global, "document", { configurable: true, writable: true, value: dom.window.document });
   Object.defineProperty(global, "navigator", { configurable: true, writable: true, value: { onLine: true, userAgent: "" } });
   global.IS_REACT_ACT_ENVIRONMENT = true;
-  t.after(() => {
+  const cleanup = () => {
     dom.window.close();
     for (const [name, descriptor] of previous) {
       if (descriptor) Object.defineProperty(global, name, descriptor);
       else delete global[name];
     }
-  });
-  return dom;
+  };
+  return { dom, cleanup };
 }
 
 function bindings(properties) {
@@ -58,7 +58,15 @@ const settle = async () => {
 };
 
 async function mountBoardRealtime(t, { stopStartupRefetches }) {
-  showDom(t);
+  const { cleanup } = showDom(t);
+  let instance = null;
+  t.after(async () => {
+    try {
+      if (instance) await React.act(async () => instance.unmount());
+    } finally {
+      cleanup();
+    }
+  });
   const channel = bindings({ subscribed: false });
   const connection = bindings({ state: "connected" });
   const client = { connection, subscribe: () => channel, unsubscribe() {} };
@@ -99,14 +107,11 @@ async function mountBoardRealtime(t, { stopStartupRefetches }) {
     useBoardRealtime(projectId, { accountId: 8 });
     return null;
   };
-  const instance = createRoot(document.getElementById("root"));
+  instance = createRoot(document.getElementById("root"));
   const render = async (projectId) => {
     await React.act(async () => instance.render(React.createElement(Board, { projectId })));
   };
   await render(15);
-  t.after(async () => {
-    await React.act(async () => instance.unmount());
-  });
   return {
     channel,
     connection,
@@ -138,7 +143,7 @@ function installGlobalDom(t) {
   let nextIntervalId = 1;
   global.document = target("document", { visibilityState: "visible" });
   global.window = target("window");
-  Object.defineProperty(global, "navigator", { configurable: true, value: { onLine: true } });
+  Object.defineProperty(global, "navigator", { configurable: true, value: { onLine: true, userAgent: "" } });
   global.setInterval = (callback) => {
     const id = nextIntervalId++;
     intervals.set(id, callback);
