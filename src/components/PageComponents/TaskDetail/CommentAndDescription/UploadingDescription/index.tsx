@@ -4,7 +4,7 @@ import useSaveContent from '@/hooks/Task Detail/CommentAndDescriptionHooks/useSa
 import { useDescriptionAndCommentsContext } from '@/lib/contexts/TaskDetail/DescriptionProvider';
 import { modifiedHtml } from '@/models/model';
 import React, { useState, useEffect, useRef } from 'react'
-import toast from 'react-hot-toast';
+import { notifyError } from '@/lib/errors/userError';
 
 type UploadedFile = File & { source?: string };
 interface UploadFileItem {
@@ -51,7 +51,7 @@ const UploadingDescription: React.FC<IProps> = ({ id, content, attachments, tota
     } catch (error) {
       console.error("Could not process description content", error);
       setUploadingDescription(undefined);
-      toast.error("Could not save description. Your changes are still here.");
+      notifyError(error, { action: "process-description-content", fallback: "Could not save description. Your changes are still here." });
       complete(false);
     }
   }
@@ -74,7 +74,7 @@ const UploadingDescription: React.FC<IProps> = ({ id, content, attachments, tota
     } catch (error) {
       console.error("Could not finish description upload", error);
       setUploadingDescription(undefined);
-      toast.error("Could not save description. Your changes are still here.");
+      notifyError(error, { action: "finish-description-upload", fallback: "Could not save description. Your changes are still here." });
       complete(false);
     }
   }

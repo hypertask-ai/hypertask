@@ -16,7 +16,7 @@ test("custom field rail editor surfaces save failures via toast", () => {
   const catchBlock = source.slice(saveStart, source.indexOf("}", source.indexOf("catch (err)", saveStart)));
   assert.match(
     catchBlock,
-    /toast\.error\(/,
-    "save() must surface the failure via toast, not just console.error + silent rollback",
+    /notifyError\(/,
+    "save() must surface the failure via notifyError, not just console.error + silent rollback",
   );
 });

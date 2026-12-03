@@ -173,6 +173,7 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
   "@/lib/api/typedClient": { getTaskCycle: noop },
   axios: { default: {} },
   "react-hot-toast": { default: {} },
+  "@/lib/errors/userError": { notifyError: () => {} },
   "@tanstack/react-query": { useQueryClient: () => ({}) },
   "@/lib/state": { useRecoilState: () => [{}, noop] },
   "@/components/PageComponents/TaskDetail/MainPageComponents": {
