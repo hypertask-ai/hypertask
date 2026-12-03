@@ -45,10 +45,17 @@ function fakeBoard() {
       },
     },
     project: {
-      async findFirst() {
+      async findFirst({ select }) {
+        const sections = [
+          { id: 4389, section_title: "Backlog", deleted: false, visibility: true },
+          { id: 4390, section_title: "Todo", deleted: false, visibility: true },
+        ];
         return {
           uniqueIdentifier: "HTPR",
-          section: [{ id: 4389, section_title: "Bugs" }],
+          section: sections
+            .filter((section) => Object.entries(select.section.where).every(([key, value]) => section[key] === value))
+            .slice(0, select.section.take)
+            .map(({ id, section_title }) => ({ id, section_title })),
           labels: [{ id: "label-infra" }],
         };
       },

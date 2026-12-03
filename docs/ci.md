@@ -75,23 +75,25 @@ Small guards share scanner work and trusted metadata:
 - Node guard stays separate: the Vercel secret must never share a runner with candidate scripts. Parity stays read-only and separate because it checks out candidate data; it cannot share the trusted job's write token.
 - `feature-flag-gate.yml` evaluates only the changed PR on pull-request events. All-open reconciliation runs every 15 minutes, not on PR events or production pushes. A newer pull request event cancels the older run of that same pull request. The group is `feature-flag-gate-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: true`. A scheduled sweep uses the ref, so it does not cancel a pull request run. HYCI-298 replaces the legacy `feature-flag-gate-production` queue, whose orphaned run no longer responds to cancellation. The replacement no longer uses `queue: max`, because GitHub rejects that next to cancellation (HYCI-182). Gate jobs retain five-minute and ten-minute timeouts. The existing stuck-job sweep cancels flag gate runs that are queued, pending, requested, waiting or in progress for thirty minutes or more, and tries the force-cancel endpoint when GitHub refuses the plain cancel, names each run GitHub still refuses once per chained link and counts those refused runs on every tick line; cancellation publishes no verdict, so scheduled reconciliation must repair the missing status. A future scheduler-level orphan may still require GitHub intervention; job timeouts do not bound time awaiting a runner.
   The gate's `ghApi` retries HTTP 500, 502, 503, and 504 up to twice, after one and two seconds, including status posts. `GH_API_NO_WAIT` still skips rate-limit waits but does not disable these server-error retries. Read-token fallback remains separate and happens first.
-- `ux-signoff-gate.yml` runs only as the hourly chain's `workflow_dispatch` sweep of all open PRs (HTPR-9450); a pull request event pays nothing for it. Per pull request the group is the ref, so one dispatch never cancels another.
 - Feature-flag reconciliation batches status reads by GraphQL page. Failed batches fall back to per-commit reads. Rate limits skip the pass.
 - Push secret scans and manual outside-PR dry runs keep their workflows. Per-PR smoke guards and most workflows cancel superseded runs. CI Tests and the trusted guard publish a required status and cancel a superseded run of the same pull request. `queue: max` is not set, because GitHub rejects it next to cancellation (HYCI-29, HYCI-182). The Dependabot lane cancels a superseded run of the same pull request. A sweep uses its own group key, so it does not cancel a pull request that is filing a ticket, and the shared auto-merge sweeper stays non-cancelling. App Smoke cancels superseded production-cache work; workflow_run validation and reporting use a per-run group, and only validated current-head builds enter the cancellable head-repository/branch group, so old request reruns cannot cancel the current smoke.
-- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `ux-signoff-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
+- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
 
 Static gates inside `ci-checks` share one job and run as concurrent lanes (HYCI-8):
 agent board scope, TypeScript, Oxlint, ESLint, the lint overlap guard, board
 registration boundaries, the board-filter/Ctrl+K/source-text contracts, changed
-style tokens and paid API cost notes.
+style tokens, paid API cost notes and the skip metadata guard.
 None reads another's output, so the job costs its slowest lane instead of their sum.
 A lane that fails is named in its own log group and the step fails once every lane
 has finished. Keeping them in one job holds the budget below unchanged.
 
-Static normal non-draft app PR budget after HTPR-9450: **12 jobs** per synchronize
-and opening event: `ci-tests` 7 (prepare, checks, 4 test lanes, summary), the
-verifier and its request shim, `secret-scan`, `pr-guards-trusted` and
-`feature-flag-gate`. The historical count was **24 jobs** per synchronize and opening event
+Static normal non-draft app PR budget after HTPR-9845: **18 jobs** per synchronize
+and opening event: `ci-tests` 13 (prepare, checks, 8 test lanes, production-build,
+the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
+request shim, `secret-scan`, `pr-guards-trusted`
+and `feature-flag-gate`. The production build is the one job this budget added
+before merge, and it is path-filtered: a docs-only, skill-only or test-only PR
+runs the job but skips the build (`docs/ci/47-production-build-on-pull-requests.md`). The historical count was **24 jobs** per synchronize and opening event
 (YPER4-721 adds one tiny native scanner summary job; HYCI-42 adds two test lanes;
 HYCI-45 adds a second serial lane; HYCI-32 adds the second browser half and its
 required summary job; HYCI-57 takes the page tests to four shards). The browser
@@ -114,12 +116,13 @@ which this change does not introduce.
 ### PR checks follow pstack (HTPR-9450)
 
 Counted workflow jobs for a ready internal app PR.
-Assumptions include four test lanes on a pull request (six pool plus two serial
-on a production push) and no reruns.
+Assumptions include eight test lanes on both a pull request and a production
+push (six pool plus two serial) and no reruns.
 Fixtures stay off, and one verifier journey runs.
 Repository jobs fall from 39 to 31.
 Including CodeQL's three analysis jobs, 42 becomes 34.
-CI Tests falls from 18 to 12 jobs.
+CI Tests lists 23 jobs and starts 13 of them: the eight test lanes (HTPR-9848),
+prepare, checks, the two summaries, and the production build (HTPR-9845).
 App Smoke falls from four to two jobs.
 Skipped jobs and synthetic check contexts are excluded.
 Path-specific gates can add jobs on both sides.
@@ -273,7 +276,7 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - Every CI Tests job that installs root dependencies restores the shared production-seeded `node_modules` cache and installs only on a miss. browser-smoke was the last job outside it, rebuilding dependencies on every pull request; a restored `node_modules` skips the npm postinstall, so both browser halves regenerate the feature-flag index before they seed the smoke database.
 - CI Tests uses the committed `package-lock.json` with `npm ci --prefer-offline` and GitHub-hosted caches. PR and production ESLint both cover the full repository through `npm run lint`, including unchanged files (HYCI-261). Before restoring dependencies or lint caches, PR static checks fetch and merge the current `production` tip into the checked-out PR merge result; conflicts fail the job. Unchanged file results are restored through the content-validated cache; a cache miss performs a complete lint. The workflow relocates ESLint's absolute cache paths when GitHub schedules a run on a different hosted runner. PRs consume the trusted base-branch cache read-only. Every new `production` commit runs the full suite, and a failure warns without changing the live site. Only the current Production Health probe can trigger a rollback.
 - CI Tests uses the committed `package-lock.json` with `npm ci --prefer-offline` and GitHub-hosted caches. The lint stage is split (HTPR-8233): Oxlint lints the whole repository in under a second for the rule ids listed in `.oxlintrc.json`, and ESLint runs only the rules Oxlint lacks. `eslint.config.mjs` reads that same rule list and switches each id off, so no rule runs twice, and `tests/oxlint-overlap.test.cjs` fails when the two files drift or when Oxlint stops reporting a handed-over rule. Both pull requests and `production` pushes lint the full repository with the content-validated cache; `lint:changed` remains a developer command, not a merge gate. The workflow relocates ESLint's absolute cache paths when GitHub schedules a run on a different hosted runner. PRs consume the trusted base-branch cache read-only. Every new `production` commit runs the full suite, and a failure warns without changing the live site. Only the current Production Health probe can trigger a rollback.
-- TypeScript and the selected PR tests (full suite on production pushes) remain correctness checks on every non-docs CI Tests run. The Test step is `CI_TEST_SHARDS` pool lanes plus `CI_SERIAL_SHARDS` serial lanes, and they split that same file list by measured run time (see the shard balance note below). Shard count, not only balance, sets the wall: CI waits on the slowest lane, and a hosted runner's throughput moves up to a third between VMs. One aggregate job is still named `ci-tests`, and it is green only after every lane succeeds and the uploaded file lists union to the full set with no duplicate. Dependency installation and test selection stay in `ci-prepare`. `ci-checks` restores dependencies and runs the board-scope guard, typecheck and lint beside the test lanes, not before them. The required `ci-tests` aggregate waits for successful preparation, static checks, every lane and the exact-file execution proof. Docs-only runs require both heavy jobs to be skipped explicitly. Only production pushes save caches; each job uses its own workspace. The pool-lane count is the workflow env `CI_TEST_SHARDS`; the plan adds two serial lanes on top of it for both pull requests and production pushes, giving five PR test lanes and eight production test lanes.
+- TypeScript and the selected PR tests (full suite on production pushes) remain correctness checks on every non-docs CI Tests run. The Test step is `CI_TEST_SHARDS` pool lanes plus `CI_SERIAL_SHARDS` serial lanes, and they split that same file list by measured run time (see the shard balance note below). Shard count, not only balance, sets the wall: CI waits on the slowest lane, and a hosted runner's throughput moves up to a third between VMs. One aggregate job is still named `ci-tests`, and it is green only after every lane succeeds and the uploaded file lists union to the full set with no duplicate. Dependency installation and test selection stay in `ci-prepare`. `ci-checks` restores dependencies and runs the board-scope guard, typecheck and lint beside the test lanes, not before them. The required `ci-tests` aggregate waits for successful preparation, static checks, every lane and the exact-file execution proof. Docs-only runs require both heavy jobs to be skipped explicitly. Only production pushes save caches; each job uses its own workspace. The pool-lane count is the workflow env `CI_TEST_SHARDS`; the plan adds two serial lanes on top of it, giving eight test lanes for both pull requests and production pushes.
 - Typecheck cache ([HTPR-8234](https://app.hypertask.ai/detail/project-15/8234)): the `ci-checks` Typecheck step keeps one cache holding the incremental `tsbuildinfo` and the generated route types (`.next/types`, `next-env.d.ts`). Pull requests restore their `tsc-pr-<number>` namespace. Only production pushes publish TypeScript caches; `production` restores only `tsc-prod-` keys and can never read a pull-request cache, the same trust rule the ESLint cache follows. The cache fingerprint also includes `src/prisma/schema.prisma` and `prisma.config.ts`, and `ci-checks` runs `npx prisma generate` before restoring that cache, so a Prisma schema change never pairs fresh source with stale generated client types (HYCI-179). The shared `node_modules` cache key includes the same Prisma inputs, and `ci-prepare` regenerates the client before it saves a production cache. `next typegen` reruns unless the restored types came from an identical digest of the route inputs (tracked App and Pages router files, `next.config.js`, middleware, `package-lock.json`), computed by `.github/scripts/ts-route-surface.mjs`; a missing digest, a missing types directory or any git error regenerates. Because `next typegen` also writes the feature-flag index through `next.config.js`, the step builds that index with `scripts/generate-flag-index.mjs` first, so no check depends on the Next generator running. The `tsc --noEmit --incremental` command is unchanged, so the same diagnostics still fail the step.
 - Shard list download (HYCI-129): each test shard retries a failed artifact download once for reliability. A failed retry fails the job; test execution is not retried.
 - Test lanes (HYCI-7): `scripts/run-tests.mjs` sizes the pooled lane count from the machine (`os.availableParallelism()`), so a shard runs one lane per core - four on `ubuntu-latest` - and never oversubscribes a smaller runner. The shared VPS keeps a two-lane cap, `TEST_CONCURRENCY` overrides both, and a non-positive or non-integer override fails the run instead of guessing. Each shard prints `Test lanes: N of M cores.` and records `cores` in `test-durations.json`.
@@ -285,7 +288,7 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - PR and production-push CI Tests runs do not collect or publish V8 coverage. The separate non-required [`Coverage Nightly`](../.github/workflows/coverage-nightly.yml) workflow runs the full suite with coverage at **02:17 UTC daily**, or via `workflow_dispatch` on `production` only. It checks out the event's exact production SHA and reports as `coverage-nightly`, never `ci-tests`, so diagnostics cannot supersede a required correctness result. HYCI-53 splits that suite into lanes: `coverage-plan` writes one file list per lane from the measured duration weights, four pool lanes and one serial lane run side by side, and `coverage-nightly` proves every file ran once, merges each lane's V8 coverage into one `coverage/raw` and reports. The suite that spent 41m18s inside a single `npm test` step for a 42m53s run on 2026-10-30 now has five lane timeouts of 45 minutes against the 55-minute target, so a hung file can no longer truncate the whole nightly.
 - Coverage remains report-only (`continue-on-error` on reporting). The nightly keeps `npm run coverage:report`, the report job summary, `automated-test-coverage-<commit>`, the report/critical-domain paths, and 30-day retention; each lane uploads its `coverage/raw` dumps as `coverage-lane-<n>` for that merge. Download coverage from **Coverage Nightly**, not CI Tests. No required check or runtime script consumes the uploaded coverage; `scripts/coverage-summary.mjs` reads the nightly `coverage/report/coverage-summary.json` within that job. See [testing](testing.md#coverage-baseline).
 - Dependabot still applies informational `full-ci` and lane labels; neither starts nor changes CI Tests or test selection. `dependabot-lane.yml` writes both the lane label and, for a major bump, its board-15 ticket in the same run (HYCI-107), so no `labeled` event has to fire before a ticket can exist; until 2026-10-29 a second workflow waited on that event, and the labeller was disabled by hand for a month, which left two upgrades unlabelled and unticketed. The workflow only starts for a Dependabot pull request, so a human pull request pays no extra job, and its fifteen-minute sweep is a heal path: a cron on this repository is a best-effort tick. No job-level label skip is added: normal PR events continue reporting both `ci-tests` and `browser-smoke`, including the existing docs-only scope path. Adding approval text after a failed agent-scope approval guard now requires a new commit to produce a fresh PR event; editing the body alone does not rerun that guard, and rerunning the old event retains its old body.
-- CI Tests runs the launch-admission fixtures (`session-policy-guard.test.py`), runner dispatcher Python fixtures (`runner-dispatch.test.py`, `runner-dispatch.cache.test.py` and `runner-snapshot.test.py`) and `runner-selfupdate.test.sh` from `.claude/skills/ship/scripts/` on GitHub-hosted runners, even for `.claude/`-only PRs. These offline fixtures need no installed runner scripts or credentials.
+- CI Tests runs the launch-admission fixtures (`session-policy-guard.test.py`), runner dispatcher Python fixtures (`runner-dispatch.test.py`, `runner-dispatch.cache.test.py` and `runner-snapshot.test.py`) and `runner-selfupdate.test.sh` from `.claude/skills/ship/scripts/` on GitHub-hosted runners on every production push, and on a pull request only when it changes `.claude/skills/ship/` or `.github/workflows/ci-tests.yml` or its changed-file list is unknown. These offline fixtures need no installed runner scripts or credentials.
 - No application or review workflow uses a self-hosted runner. The former `contabo-1` review runner is retired with the self-hosted reviewer.
 - The repository default branch is `production`. GitHub loads `workflow_run` files from the default branch, so this setting lets the protected App Smoke workflow react to every App Smoke Request run. Frozen `main` remains the legacy EC2 rollback branch.
 - App Smoke validation quietly skips skipped request workflows and successful requests whose exact open production PR is still a draft (HYCI-316), including requests without a PR number in the event payload. It publishes no status and starts no build; `ready_for_review` requests validation again. Failed request workflows, ambiguous PR matches and invalid bases still fail.
@@ -1872,22 +1875,9 @@ lock sits on the `verify` job, not on the workflow, so the chain can hold the re
 of the hour without ever blocking a manual dispatch (and a queued manual run can
 never be read as a live link and break the chain).
 
-`ux-signoff-chain.yml` does the same for the hourly UX signoff reconciliation
-(YPER4-985): the gate's cron delivered 12 of the 168 runs it asked for in the same
-seven days (7%, median gap 266 minutes), so a wireframe question could wait most of
-a day for its verdict. The chain cannot be a job inside `ux-signoff-gate.yml`,
-because that workflow serialises its whole run in the `ux-signoff-gate` group and a
-job waiting out the hour there would put every pull-request reconciliation behind
-an idle timer. So the chain is its own workflow with its own group: a link
-dispatches the hour's reconciliation when it starts, then starts the next link
-sixty minutes after it began. The gate keeps its group, its `queue: max` and its
-pull-request triggers, and the hour still goes through that group.
-
-The chain counts only `schedule` and `workflow_dispatch` runs of the gate as
-another link (`--chain-events`), because a pull-request run of the gate neither
-waits out the hour nor dispatches a successor: reading it as a link would skip the
-hour rather than start it. `prod-health.yml` keeps the unfiltered read, where a
-deploy push is exactly the run its drift check must not overlap.
+The hourly UX signoff chain and the gate it dispatched are retired (HTPR-9864):
+visible UI ships behind a private Owner + QA flag with live proof instead of waiting
+on a pre-build wireframe sign-off.
 
 Cost is one of the twenty parallel jobs for each monitor and free hosted minutes
 only, because the repository is public. The number this ticket tracks is the share
@@ -1905,9 +1895,8 @@ node scripts/watch-delivery.mjs --days 7 --baseline # plus the window before it
 node scripts/watch-delivery.mjs --only pushes       # the push trigger alone
 ```
 
-It reads four sources: `production-watch.yml` (asked: 48 links a day, six five-minute
-passes inside each link), `required-check-settings.yml` (24 runs a day),
-`ux-signoff-chain.yml` (24 links a day, the hourly design check) and the legacy
+It reads three sources: `production-watch.yml` (asked: 48 links a day, six five-minute
+passes inside each link), `required-check-settings.yml` (24 runs a day) and the legacy
 `prod-health.yml` cron schedules (336 runs a day) so the before and the after of the
 fix sit in one table. The push half counts `prod-health.yml` push runs against the
 pushes that landed on `origin/production`. A push is one tip on the first-parent
@@ -1916,16 +1905,8 @@ commit, so the extra commits a push carries are never counted as pushes of their
 counting every commit read a healthy week as 81% of pushes, when each of its 448
 pushes had started its run.
 
-The design check is counted on `ux-signoff-chain.yml`, never on `ux-signoff-gate.yml`:
-the gate also runs on every pull request, and such a run neither waits out the hour nor
-starts a successor, so reading it as a link would skip the hour instead of counting it.
-The chain's run list is the only record of the hourly ticks, which is why that is the
-one that is read.
-
 A rate alone hides what a person waits through, so each watch also reports the median
-and the worst gap between its links. The pre-fix design check delivered 12 links in a
-week with a 266-minute median and a 424-minute worst gap: seven runs in a hundred, and
-a wireframe question that could sit most of a day for its verdict.
+and the worst gap between its links.
 
 Each day of the window is read to its last page, because the run list returns a
 hundred records at a time and a busy day holds more: reading page one only dropped 14
@@ -2026,14 +2007,12 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
-[`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
+The `ux-signoff` lane is gone (HTPR-9864). Its hourly chain stopped dispatching it
+first, then the gate, its script and its tests were deleted. Visible UI no longer
+waits on a pre-build wireframe sign-off: it ships behind a ticket-specific Owner + QA
+flag, `feature-flag-gate` still checks that flag, and live proof plus clear review
+notes go on the ticket before the flag widens to Everyone. See
+[`.claude/reference/flags.md`](../../.claude/reference/flags.md).
 
 ### Feature-map coverage
 
@@ -2073,8 +2052,55 @@ steps a build away buys nothing a red check on the head does not already say.
 
 ### Test lanes on a pull request
 
-A production push still runs the full suite in six pool lanes plus two serial
-lanes. A pull request runs the selector's scoped pick in three pool lanes plus one
-serial lane, so a head pays four test jobs instead of eight. The lane plan is the
-same `shard-tests.mjs` partition; only its lane count changes, and `--check`,
-`--prove` and the shard matrix all read the same two numbers.
+A production push runs the full suite in six pool lanes plus two serial lanes.
+Since HTPR-9848 a pull request runs the selector's pick in the same six pool
+lanes plus two serial lanes, so a full-suite pull request waits about half as
+long on its slowest lane as it did on three. The lane plan is the same
+`shard-tests.mjs` partition, and `--check`, `--prove` and the shard matrix all
+read the same two numbers.
+
+## The production build runs on every app pull request (HTPR-9845)
+
+Before this check, no pull request built what production ships. HTPR-9450 moved
+`browser-build` and the four page shards off the pull request; the smoke build
+then ran only on a production push and nightly, and it ran `npx next build` with
+no heap cap. The only build with the production command was Vercel's, after merge.
+Every release that outgrew the build machine was therefore first seen on
+`production`: HYCI-230, HYCI-244, HYCI-252 and HTPR-8459 each arrived as a red
+deployment after the merge, not a red check before it.
+
+`production-build` in `.github/workflows/ci-tests.yml` closes that hole. On a
+non-draft pull request whose diff touches app code it runs the exact production
+command, `npm run build`, which carries `NODE_OPTIONS=--max-old-space-size=3840`,
+`NEXT_WEBPACK_PARALLELISM=1` and `next build --webpack` from `package.json`. The
+command is the same one a developer runs locally, so a failing check is
+reproducible on a laptop with `npm run build`.
+
+The V8 cap alone does not describe the production failure: the HYCI-230,
+HYCI-244, HYCI-252 and HTPR-8459 builds were OOM-killed by the 8 GB container
+while V8 stayed inside its cap. The job therefore runs the command in a container
+bounded like the build machine, `--memory 8g --memory-swap 8g --cpus 4`, so the
+process tree meets the same ceiling Vercel applies. A container kill and a V8
+`Reached heap limit` both fail the job, which is what production saw.
+
+The job is path-filtered by the existing `.github/scripts/ci-change-scope.cjs`
+answer: a docs-only, skill-only or test-only PR runs the job's scope step and
+skips the build, like `browser-build` does. `ci-tests` needs it, so a red or
+missing build on a pull request is a red required check. On a production push the
+job is skipped, because Vercel builds that commit itself.
+
+The cost is one job on an app-code PR and up to forty minutes of its wall clock,
+the production build timeout Vercel enforces. It does not run beside another app
+compile on the pull request lane: `browser-build` no longer runs there.
+
+The check catches each past production-only build failure by construction,
+because it builds the same tree with the same command under the same limits:
+
+- HYCI-230 (`bbfd33eeea`, HTPR-7788 plus the 3584 MB cap)
+- HYCI-244 (`32e64396f1`, the New Task Auto picker)
+- HYCI-252 (`385a43bd02`, the section-columns work)
+- HTPR-8459 (`e5265efa65`, the webpack cache flush that peaked at 7 GB)
+
+`tests/build-memory-config.test.cjs` fails if the job stops running on pull
+requests, stops using `npm run build`, raises the heap cap, loses the 8 GB
+container bound, or leaves `ci-tests` without it.

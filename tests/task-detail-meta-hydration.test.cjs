@@ -51,7 +51,7 @@ test("ticket labels hydrate from the server copy even when the saved browser cac
   delete global.document;
   const serverClient = new QueryClient();
   const serverHtml = renderToString(React.createElement(QueryClientProvider, { client: serverClient }, React.createElement(Labels)));
-  assert.equal(serverHtml, "<ul></ul>");
+  assert.equal(serverHtml, "<ul><li>Bug</li></ul>");
 
   const dom = new JSDOM(`<div id="root">${serverHtml}</div>`, { url: "https://app.hypertask.ai/detail/project-15/7382" });
   t.after(() => dom.window.close());

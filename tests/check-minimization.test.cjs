@@ -24,11 +24,9 @@ test("a bug fix's proof runs inside the tests it proves, not in its own workflow
   );
 });
 
-test("the UX sign-off gate is a sweep, so a pull request event pays no job for it", () => {
-  const gate = read("ux-signoff-gate");
-  assert.deepEqual(Object.keys(gate.on), ["workflow_dispatch"]);
-  const chain = read("ux-signoff-chain");
-  assert.match(JSON.stringify(chain), /ux-signoff-gate\.yml/);
+test("UI changes ship behind a private flag, so no wireframe sign-off workflow remains", () => {
+  assert.equal(exists("ux-signoff-gate"), false);
+  assert.equal(exists("ux-signoff-chain"), false);
 });
 
 test("the feature map gate covers new features only, never coverage growth", () => {

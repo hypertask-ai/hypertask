@@ -28,5 +28,11 @@
     "tag": "1.6-16-alpine",
     "source": "quay.io/soketi/soketi",
     "digest": "sha256:5e45fe1adbf2d4ef8022d0126a3c7e4371b7b08f35784b76a2dc353954ee885c"
+  },
+  {
+    "image": "node",
+    "tag": "24-bookworm",
+    "source": "docker.io/library/node",
+    "digest": "sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f"
   }
 ]

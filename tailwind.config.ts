@@ -65,6 +65,7 @@ const config: Config = {
           "4":"rgb(0,0,0,0.40)",
         },
         "hypertasks-ai-purple":"#C668FF",
+        "unsaved-view":"#E28C28",
         "label-component":"var(--color-text-labelComponent)",
         'shadcn-primary': 'hsl(var(--shadcn-primary)) ',
         'primary-foreground': 'hsl(var(--primary-foreground))',
