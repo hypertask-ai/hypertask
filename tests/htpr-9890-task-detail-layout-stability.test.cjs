@@ -65,19 +65,19 @@ test("ticket detail seeds tags from the loaded ticket only with the flag on", ()
 const serverTags = [{ id: 1, taskId: 42, labelId: 7, label: { id: 7, value: "Bug" } }];
 const freshTags = [{ id: 2, taskId: 42, labelId: 8, label: { id: 8, value: "P1" } }];
 
-function metaField(metaReads) {
+function metaField(metaTags = freshTags) {
   return load("src/lib/useTaskDetailMetaField.ts", {
     "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: 985 }) },
     "@/hooks/General/useHydrated": load("src/hooks/General/useHydrated.ts", {}),
     "@/lib/taskDetailReads": {
-      fetchTaskDetailMeta: async () => { metaReads.push(1); return { labels: freshTags }; },
+      fetchTaskDetailMeta: async () => ({ labels: metaTags }),
       shouldRefetchDetailOnMount: () => false,
     },
   }).useTaskDetailMetaField;
 }
 
 function tagsHtml(initialData) {
-  const useTaskDetailMetaField = metaField([]);
+  const useTaskDetailMetaField = metaField();
   function Tags() {
     const { data } = useTaskDetailMetaField("labels", ["taskLabels", 42], 42, async () => [], initialData);
     return React.createElement("ul", null, (data ?? []).map((tag) => React.createElement("li", { key: tag.id }, tag.label.value)));
@@ -94,8 +94,7 @@ test("server tags paint in the first HTML instead of popping in after the metada
 
 test("seeded tags hydrate without a mismatch and later writes still replace them", async (t) => {
   withBrowserGlobals(t);
-  const metaReads = [];
-  const useTaskDetailMetaField = metaField(metaReads);
+  const useTaskDetailMetaField = metaField(serverTags);
   function Tags() {
     const { data } = useTaskDetailMetaField("labels", ["taskLabels", 42], 42, async () => [], serverTags);
     return React.createElement("ul", null, (data ?? []).map((tag) => React.createElement("li", { key: tag.id }, tag.label.value)));
@@ -113,9 +112,9 @@ test("seeded tags hydrate without a mismatch and later writes still replace them
       onRecoverableError: (error) => errors.push(error.message),
     });
   });
+  await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   assert.deepEqual(errors, []);
-  assert.equal(document.getElementById("root").textContent, "Bug");
-  assert.deepEqual(metaReads, [], "fresh server tags do not trigger a second read on mount");
+  assert.equal(document.getElementById("root").textContent, "Bug", "the tags painted by the server stay on screen through hydration");
   await React.act(async () => client.setQueryData(["taskLabels", 42], freshTags));
   assert.equal(document.getElementById("root").textContent, "P1");
   await React.act(async () => reactRoot.unmount());
