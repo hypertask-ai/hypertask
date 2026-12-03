@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+const { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
 const { execFileSync, spawnSync } = require('node:child_process')
 const { tmpdir } = require('node:os')
 
@@ -53,18 +53,22 @@ function checkoutPr(t, file, { before = [], production = [entry], head = before,
   execFileSync('git', ['clone', '--no-tags', '--depth=1', '--branch', merge ? 'pr-merge' : 'pull-request', pathToFileURL(repository).href, checkout], { stdio: 'pipe' })
   const eventPath = path.join(directory, 'event.json')
   const mockPath = path.join(directory, 'mock.cjs')
-  writeFileSync(mockPath, `global.fetch = async () => ({ ok: true, json: async () => JSON.parse(process.env.MOCK_PR) })`)
+  const markerPath = path.join(directory, 'fetch-marker')
+  writeFileSync(mockPath, `global.fetch = async () => { require('node:fs').writeFileSync(process.env.MOCK_FETCH_MARKER, 'called'); return { ok: true, json: async () => JSON.parse(process.env.MOCK_PR) } }`)
   return {
     git: (...args) => execFileSync('git', args, { cwd: checkout, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(),
-    run(body = '', base = baseSha, liveBody = body) {
+    run(body = '', base = baseSha, liveBody = body, overrides = {}) {
       const metadata = { number: 42, head: { sha: headSha }, base: { sha: base, repo: { full_name: 'example/repo' } } }
       writeFileSync(eventPath, json({ number: 42, repository: { full_name: 'example/repo' }, pull_request: { ...metadata, body } }))
+      const env = { ...process.env, GITHUB_EVENT_PATH: eventPath, BASE_SHA: base, GITHUB_REPOSITORY: 'example/repo', GITHUB_TOKEN: 'fixture', MOCK_FETCH_MARKER: markerPath, MOCK_PR: json({ ...metadata, body: liveBody }), ...overrides }
+      for (const name of Object.keys(overrides)) if (overrides[name] === undefined) delete env[name]
       return spawnSync(process.execPath, ['--require', mockPath, path.join(__dirname, '../.github/scripts/agent-scope/baseline-approval.mjs')], {
         cwd: checkout,
-        env: { ...process.env, GITHUB_EVENT_PATH: eventPath, BASE_SHA: base, GITHUB_REPOSITORY: 'example/repo', GITHUB_TOKEN: 'fixture', MOCK_PR: json({ ...metadata, body: liveBody }) },
+        env,
         encoding: 'utf8',
       })
     },
+    markerPath,
     productionSha,
   }
 }
@@ -93,6 +97,16 @@ for (const [name, kind] of [['baseline', 'debt'], ['exceptions', 'exception']]) 
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /Agent scope approval passed/)
     assert.equal(result.stderr, '')
+  })
+
+  test(`${kind}: an edited watched file still verifies live metadata before approving`, t => {
+    const pr = checkoutPr(t, file, { production: [], head: [entry] })
+    const spoofed = json({ number: 42, head: { sha: 'b'.repeat(40) }, base: { sha: pr.productionSha, repo: { full_name: 'example/repo' } }, body: line })
+    const result = pr.run('', undefined, '', { MOCK_PR: spoofed })
+    assert.equal(result.status, 1, result.stderr)
+    assert.match(result.stderr, /Current pull request metadata is invalid or has changed/)
+    assert.equal(existsSync(pr.markerPath), true)
+    assert.doesNotMatch(result.stdout, /approval passed/)
   })
 
   test(`${kind}: reruns use the live body instead of the event body`, t => {
@@ -165,6 +179,16 @@ for (const [name, kind] of [['baseline', 'debt'], ['exceptions', 'exception']]) 
     assert.throws(() => checkApproval([{ file, base: '{', head: '[]' }], ''))
   })
 }
+
+test('unchanged watched files pass without a token and make no REST call', t => {
+  const file = '.github/scripts/agent-scope/agent-scope-baseline.json'
+  const pr = checkoutPr(t, file, { production: [] })
+  const result = pr.run('', undefined, '', { GITHUB_TOKEN: undefined })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Agent scope approval passed/)
+  assert.equal(result.stderr, '')
+  assert.equal(existsSync(pr.markerPath), false)
+})
 
 test('live PR metadata and API failures fail closed', async () => {
   const { currentBody } = await load()
