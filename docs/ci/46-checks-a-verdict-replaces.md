@@ -8,14 +8,12 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
-[`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
+The `ux-signoff` lane is gone (HTPR-9864). Its hourly chain stopped dispatching it
+first, then the gate, its script and its tests were deleted. Visible UI no longer
+waits on a pre-build wireframe sign-off: it ships behind a ticket-specific Owner + QA
+flag, `feature-flag-gate` still checks that flag, and live proof plus clear review
+notes go on the ticket before the flag widens to Everyone. See
+[`.claude/reference/flags.md`](../../.claude/reference/flags.md).
 
 ### Feature-map coverage
 
