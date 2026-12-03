@@ -1,21 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-function load(file, mocks) {
-  const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  const module_ = { exports: {} };
-  const importModule = (name) => {
-    if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
-    if (!name.startsWith("@/") && !name.startsWith(".")) return require(name);
-    assert.fail(`Unmocked import ${name}`);
-  };
-  new Function("require", "module", "exports", javascript)(importModule, module_, module_.exports);
-  return module_.exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 function matches(reminder, where) {
   for (const [key, condition] of Object.entries(where)) {
     if (key === "status" && reminder.status !== condition) return false;
@@ -60,7 +45,7 @@ async function sweepOnce(reminders, { skipDeleted = true } = {}) {
     "@/lib/googleCalendar/sync": { sweepGoogleCalendarConnections: noop },
   };
   let summary;
-  const handler = load("src/pages/api/queues/sweep.ts", mocks).default;
+  const handler = loadModule("src/pages/api/queues/sweep.ts", mocks).default;
   await handler({}, { status: () => ({ json: (body) => { summary = body; } }) });
   return { invoked, writes, summary, queries };
 }
