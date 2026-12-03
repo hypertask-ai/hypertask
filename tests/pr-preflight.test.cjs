@@ -9,22 +9,29 @@ const script = path.resolve(__dirname, '../.github/scripts/pr-preflight.cjs');
 const { preflight, titleProblem, countHandWritten, parseNumstat } = require(script);
 const GOOD = 'HTPR-8935 [INFRA] Stop oversized pull requests';
 
-function gitRepo(t, files) {
+function gitRepo(t, files, baseFiles = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-preflight-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const git = (...args) => spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', ...args], {
     cwd: root, encoding: 'utf8',
   });
+  const writeFiles = (files) => {
+    for (const [name, lines] of Object.entries(files)) {
+      const file = path.join(root, name);
+      if (lines === null) fs.rmSync(file);
+      else {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, Array.from({ length: lines }, (_, index) => `line ${index}\n`).join(''));
+      }
+    }
+  };
   assert.equal(git('init', '-q', '-b', 'production').status, 0);
   fs.writeFileSync(path.join(root, 'base.txt'), 'base\n');
+  writeFiles(baseFiles);
   assert.equal(git('add', '-A').status, 0);
   assert.equal(git('commit', '-q', '-m', 'base').status, 0);
   assert.equal(git('checkout', '-q', '-b', 'feature').status, 0);
-  for (const [name, lines] of Object.entries(files)) {
-    const file = path.join(root, name);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, Array.from({ length: lines }, (_, index) => `line ${index}\n`).join(''));
-  }
+  writeFiles(files);
   git('add', '-A');
   assert.equal(git('commit', '-q', '-m', 'feature').status, 0);
   return root;
@@ -76,6 +83,60 @@ test('generated and fixture lines are skipped, like the GitHub guard skips them'
   assert.deepEqual(size, { counted: 1256, ignored: 980, cap: 400, overCap: true });
 });
 
+test('deleted flag definitions do not count toward the cap', () => {
+  const size = countHandWritten([
+    { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500, status: 'removed' },
+  ]);
+  assert.deepEqual(size, { counted: 0, ignored: 500, cap: 400, overCap: false });
+});
+
+for (const status of ['added', 'modified', undefined, 'renamed']) {
+  test(`flag definitions with status ${status} still count toward the cap`, () => {
+    const change = { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500 };
+    if (status) change.status = status;
+    assert.deepEqual(countHandWritten([change]), { counted: 500, ignored: 0, cap: 400, overCap: true });
+  });
+}
+
+test('only single-path deletions inside the flag definitions directory are exempt', () => {
+  const changes = [
+    { filenames: ['src/lib/flags/other.ts'], lines: 500, status: 'removed' },
+    { filenames: ['src/lib/flags/definitions-other/a.ts'], lines: 500, status: 'removed' },
+    { filenames: ['src/lib/flags/definitions/a.ts', 'src/lib/flags/definitions/b.ts'], lines: 500, status: 'removed' },
+  ];
+  assert.deepEqual(countHandWritten(changes), { counted: 1500, ignored: 0, cap: 400, overCap: true });
+});
+
+test('preflight accepts over-cap deletions of flag definitions', (t) => {
+  const filename = 'src/lib/flags/definitions/retired flag.ts';
+  const root = gitRepo(t, { [filename]: null }, { [filename]: 500 });
+  const result = preflight({ title: GOOD, base: 'production', cwd: root });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /0 hand-written lines \(cap 400, 500 .* skipped\)/);
+});
+
+for (const [status, baseFiles] of [
+  ['added', {}],
+  ['modified', { 'src/lib/flags/definitions/a.ts': 1 }],
+]) {
+  test(`preflight rejects over-cap ${status} flag definitions`, (t) => {
+    const root = gitRepo(t, { 'src/lib/flags/definitions/a.ts': 501 }, baseFiles);
+    const result = preflight({ title: GOOD, base: 'production', cwd: root });
+    assert.equal(result.ok, false, result.output);
+    assert.match(result.output, /PR size: 50[01] hand-written lines is over the 400-line cap/);
+  });
+}
+
+test('preflight counts renamed definitions with spaces alongside exempt deletions', (t) => {
+  const old = 'src/lib/flags/definitions/old flag.ts';
+  const renamed = 'src/lib/flags/definitions/new flag.ts';
+  const removed = 'src/lib/flags/definitions/retired flag.ts';
+  const root = gitRepo(t, { [old]: null, [renamed]: 1500, [removed]: null }, { [old]: 1000, [removed]: 500 });
+  const result = preflight({ title: GOOD, base: 'production', cwd: root });
+  assert.equal(result.ok, false, result.output);
+  assert.match(result.output, /PR size: 500 hand-written lines is over the 400-line cap/);
+});
+
 test('a rename counts once, braced or plain, and checks both names against the exclusions', () => {
   const changes = parseNumstat([
     '10\t2\tsrc/{old.ts => new.ts}',
@@ -85,6 +146,30 @@ test('a rename counts once, braced or plain, and checks both names against the e
   assert.equal(changes[0].filenames.join(','), 'src/old.ts,src/new.ts');
   assert.equal(changes[2].filenames.join(','), 'a.ts,b.ts');
   assert.deepEqual(countHandWritten(changes), { counted: 17, ignored: 30, cap: 400, overCap: false });
+});
+
+test('NUL-delimited counts and statuses preserve unusual paths and renames', () => {
+  const numstat = [
+    '1\t0\tadded path.ts', '0\t500\tremoved path.ts', '2\t3\tmodified\tpath\n.ts',
+    '10\t2\t', 'old => file.ts', 'new\tfile.ts', '',
+  ].join('\0');
+  const statuses = [
+    'A', 'added path.ts', 'D', 'removed path.ts', 'M', 'modified\tpath\n.ts',
+    'R090', 'old => file.ts', 'new\tfile.ts', '',
+  ].join('\0');
+  assert.deepEqual(parseNumstat(numstat, statuses), [
+    { filenames: ['added path.ts'], lines: 1, status: 'added' },
+    { filenames: ['removed path.ts'], lines: 500, status: 'removed' },
+    { filenames: ['modified\tpath\n.ts'], lines: 5, status: 'modified' },
+    { filenames: ['old => file.ts', 'new\tfile.ts'], lines: 12, status: 'renamed' },
+  ]);
+});
+
+test('mismatched status paths or lengths are refused instead of guessed', () => {
+  assert.throws(() => parseNumstat('0\t500\ta.ts\0', 'D\0b.ts\0'), /paths do not match/);
+  assert.throws(() => parseNumstat('0\t500\ta.ts\0', 'D\0a.ts\0D\0b.ts\0'), /lengths do not match/);
+  assert.throws(() => parseNumstat('0\t500\ta.ts\0', 'D\0'), /paths do not match/);
+  assert.throws(() => parseNumstat('0\t500\ta.ts\0', 'R100\0a.ts\0b.ts\0'), /paths do not match/);
 });
 
 test('an unreadable line count is refused instead of guessed', () => {

@@ -21,5 +21,6 @@
     "config/test-duration-weights.json"
   ],
   "excludedDirectories": ["src/generated/", "tests/fixtures/", ".claude/skills/ship/scripts/fixtures/", "e2e/smoke/__snapshots__/", "e2e/smoke/flag-modes/"],
+  "removedExcludedDirectories": ["src/lib/flags/definitions/"],
   "excludedSuffixes": [".snap", ".generated.ts", ".generated.tsx"]
 }

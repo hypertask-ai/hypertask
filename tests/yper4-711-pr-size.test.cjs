@@ -201,6 +201,38 @@ test('narrow config excludes generated, lock, snapshot and listed fixtures only'
   });
 });
 
+test('deleted flag definitions are ignored for a 25-flag retirement wave', () => {
+  const files = Array.from({ length: 25 }, (_, n) =>
+    file(`src/lib/flags/definitions/expired-${n}.ts`, 0, 100, { status: 'removed' }));
+  assert.deepEqual(reportSize.countChangedFiles(files), { counted: 0, ignored: 2500, overCap: false });
+  assert.deepEqual(reportSize.countChangedFiles([
+    ...files,
+    file('src/lib/flags/definitions-other/active.ts', 0, 401, { status: 'removed' }),
+  ]), { counted: 401, ignored: 2500, overCap: true });
+});
+
+test('added and modified flag definitions still count toward the cap', () => {
+  for (const status of ['added', 'modified']) {
+    assert.deepEqual(reportSize.countChangedFiles([
+      file('src/lib/flags/definitions/active.ts', 401, 0, { status }),
+    ]), { counted: 401, ignored: 0, overCap: true });
+  }
+});
+
+test('flag definition renames still count within and across the directory', () => {
+  for (const [filename, previous_filename] of [
+    ['src/lib/flags/definitions/new.ts', 'src/lib/flags/definitions/old.ts'],
+    ['src/lib/flags/definitions/new.ts', 'src/old.ts'],
+    ['src/new.ts', 'src/lib/flags/definitions/old.ts'],
+    ['src/lib/flags/definitions/new.ts', 'tests/fixtures/old.ts'],
+    ['tests/fixtures/new.ts', 'src/lib/flags/definitions/old.ts'],
+  ]) {
+    assert.deepEqual(reportSize.countChangedFiles([
+      file(filename, 210, 191, { status: 'renamed', previous_filename }),
+    ]), { counted: 401, ignored: 0, overCap: true });
+  }
+});
+
 test('renames crossing an exclusion boundary still count', async () => {
   await run([
     file('tests/fixtures/a.json', 210, 10, { status: 'renamed', previous_filename: 'src/a.ts' }),
