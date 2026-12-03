@@ -757,6 +757,7 @@ test("flag-off retains BYOK shared-key fallback and the legacy $1/$40 and 10x po
 });
 
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 function moduleWithStubs(file, stubs) {
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) {
     stubs = { ...stubs, "@/app/api/ai/_lib/aiFunding": createAiFundingStub(stubs) };
@@ -765,9 +766,10 @@ function moduleWithStubs(file, stubs) {
   const filename = path.join(root, file);
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loaded = { exports: {} };
+  const requireModule = withModelProviderModules((id) => id in stubs ? stubs[id] : id.startsWith("@/") || id.startsWith("./") ? {} : require(id), { process, Error, Response, Request, URL, URLSearchParams, AbortController, console, Date, performance, setTimeout, clearTimeout });
   require("node:vm").runInNewContext(code, {
     module: loaded, exports: loaded.exports,
-    require: (id) => id in stubs ? stubs[id] : id.startsWith("@/") || id.startsWith("./") ? {} : require(id),
+    require: requireModule,
     Error, Response, Request, URL, URLSearchParams, AbortController, console, Date, performance, setTimeout, clearTimeout, process,
     fetch: (...args) => global.fetch(...args),
   }, { filename });

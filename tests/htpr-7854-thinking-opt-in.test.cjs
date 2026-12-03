@@ -1,4 +1,5 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -203,10 +204,11 @@ function loadProvider({ reasoningModule } = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const loadedModule = { exports: {} };
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, console });
   vm.runInNewContext(code, {
     module: loadedModule,
     exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? require(id),
+    require: requireModule,
     process, performance, console,
   }, { filename });
   return loadedModule.exports;
