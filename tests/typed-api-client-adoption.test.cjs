@@ -41,6 +41,7 @@ function harness(name, options = {}) {
       useMutation: (config) => { mutations.push(config); return { mutate: () => undefined, isPending: false }; },
     },
     "react-hot-toast": { default: { error: () => undefined } },
+    "@/lib/errors/userError": { notifyError: () => undefined },
     "./useSettingsTeam": { useSettingsTeam: () => ({ project: options.noProject ? undefined : { id: 15, title: "Board" } }) },
   };
   const filename = path.join(root, "src/components/Modals/Settings", `${name}.tsx`);
