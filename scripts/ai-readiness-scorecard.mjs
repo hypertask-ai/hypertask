@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { SKIP_DIRECTORIES } from "./lib/skip-metadata.mjs";
 
 const CODE_EXT = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 const JS_EXT = /\.(js|jsx)$/;
@@ -29,10 +30,14 @@ const HATCH_PATTERNS = {
 const AXIOS_IMPORT = /from\s+['"]axios['"]|require\(['"]axios['"]\)/;
 const NOOKIES_IMPORT = /from\s+['"]nookies['"]|require\(['"]nookies['"]\)/;
 const SCHEMA_LIB_IMPORT = /from\s+['"](?:zod|valibot|yup|@\/lib\/validation[^'"]*)['"]|require\(['"](?:zod|valibot|yup)['"]\)/;
-const SCHEMA_PARSE_CALL = /\.(?:safeParse|safeParseAsync|parseAsync)\s*\(|\b(?<!JSON\.)(?<!Date\.)(?<!URL\.)[A-Za-z_$][\w$]*Schema\.parse\s*\(|\bz\.[a-zA-Z]+\s*\(/;
+const SCHEMA_PARSE_CALL = /\.(?:safeParse|safeParseAsync|parseAsync)\s*\(|\b(?<!JSON\.)(?<!Date\.)(?<!URL\.)[A-Za-z_$][\w$]*Schema\.parse\s*\(/;
+const INCOMING_JSON_READ = /\b(?:req|request)\.json\s*\(/;
 const FRAMEWORK_TYPES = /\b(NextRequest|NextApiRequest|NextApiResponse|NextResponse)\b/;
-const RULE_SKIP_DIR = /^(?:eslint-local-rules|\.github|scripts)\//;
+const RULE_SKIP_DIR = new RegExp(
+  `^(?:${SKIP_DIRECTORIES.map((dir) => dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+);
 const BASELINE_FILE_NAME = /(?:^|\/)[^/]*(?:baseline|suppressions)[^/]*\.json$/i;
+const NON_RULE_SKIP_FILES = new Set(["config/app-project-performance-baseline.json"]);
 const PATH_TOKEN = /`([^`\s]+\.(?:mjs|cjs|js|ts|sh|yml|yaml|json))`/g;
 
 function countLines(text) {
@@ -94,22 +99,18 @@ function extractStaticDataAndLegacyCount(fileSizeScript) {
   return { staticData, legacyMaxLinesEntries };
 }
 
-function findTsNamedDirectories(root) {
-  const srcRoot = path.join(root, "src");
-  if (!existsSync(srcRoot)) return [];
-  const found = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const full = path.join(dir, entry.name);
-      if (/\.(ts|tsx)$/.test(entry.name)) {
-        found.push(path.relative(root, full).replace(/\\/g, "/"));
-      }
-      walk(full);
+function findTsNamedDirectories(allTracked) {
+  const found = new Set();
+  for (const rel of allTracked) {
+    if (!rel.startsWith("src/")) continue;
+    const segments = rel.split("/");
+    segments.pop();
+    for (let i = 1; i <= segments.length; i += 1) {
+      const dir = segments.slice(0, i).join("/");
+      if (/\.(ts|tsx)$/.test(dir)) found.add(dir);
     }
-  };
-  walk(srcRoot);
-  return found.sort();
+  }
+  return [...found].sort();
 }
 
 function stripComments(text) {
@@ -147,6 +148,7 @@ export function measureRepo(root) {
       (rel) =>
         RULE_SKIP_DIR.test(rel) &&
         BASELINE_FILE_NAME.test(rel) &&
+        !NON_RULE_SKIP_FILES.has(rel) &&
         !registeredSkipPaths.has(rel),
     )
     .sort();
@@ -213,7 +215,7 @@ export function measureRepo(root) {
     if (NOOKIES_IMPORT.test(text)) nookiesFiles += 1;
 
     if (rel.startsWith("src/app/api/") && APP_ROUTE_EXT.test(rel)) {
-      if (text.includes(".json()") && !hasRealSchemaValidation(text)) {
+      if (INCOMING_JSON_READ.test(text) && !hasRealSchemaValidation(text)) {
         unvalidatedAppJsonRoutes += 1;
       }
     }
@@ -240,7 +242,7 @@ export function measureRepo(root) {
     (rel) => rel.startsWith("src/app/api/") && APP_ROUTE_EXT.test(rel),
   ).length;
   const mcpServerFiles = trackedSrc.filter((rel) => rel.startsWith("src/lib/mcp-server/")).length;
-  const tsNamedDirectories = findTsNamedDirectories(root);
+  const tsNamedDirectories = findTsNamedDirectories(allTracked);
 
   let unenforcedRules = 0;
   let brokenRuleGatePaths = 0;

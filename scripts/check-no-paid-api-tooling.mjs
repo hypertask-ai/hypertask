@@ -19,9 +19,12 @@ export const PROVIDER_PATTERNS = [
   ["api.anthropic.com", "the pay-per-use Anthropic endpoint"],
   ["api.openai.com", "the pay-per-use OpenAI endpoint"],
   ["generativelanguage.googleapis.com", "the pay-per-use Google endpoint"],
+  ["openrouter.ai", "the pay-per-use OpenRouter endpoint"],
   ["OPENAI_API_KEY", "a pay-per-use OpenAI key"],
   ["ANTHROPIC_API_KEY", "a pay-per-use Anthropic key"],
   ["GOOGLE_GENERATIVE_AI_API_KEY", "a pay-per-use Google key"],
+  ["OPENROUTER_API_KEY", "a pay-per-use OpenRouter key"],
+  ["OPENROUTER_EVAL_KEY", "a pay-per-use OpenRouter eval key"],
 ];
 
 export const FIX = "Agent, eval and CI tooling runs on subscriptions through `plan-pick --run`; delete the pay-per-use call, or get Valentin's yes and record the exemption in scripts/check-no-paid-api-tooling.mjs with an owner, reason and expiry.";
@@ -32,10 +35,21 @@ export const EXEMPTIONS = {
   ".claude/skills/verify-qa/reference/feature-map/ai-usage.md": { max: 1, reason: "feature map of the app's own AI funding" },
   ".github/workflows/ai-model-watch.yml": { max: 2, reason: "passes keys to free model-list discovery only, with no inference call" },
   "scripts/ai-eval.cjs": { max: 3, reason: "manual live eval gated on AI_EVAL_LIVE=1 plus an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
-  "scripts/brain-tag-eval.cjs": { max: 3, reason: "manual tag-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/brain-tag-eval.cjs": { max: 6, reason: "manual tag-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/brain-tag-grok-eval.cjs": { max: 3, reason: "manual tag-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/jev-inbox-eval.cjs": { max: 3, reason: "manual inbox-triage eval run by hand against the approved capped OpenRouter key, with no CI path", owner: "@valentinyeo", expires: "2027-06-30" },
   "scripts/model-diff": { max: 5, reason: "free provider model-list discovery for the daily catalog audit" },
-  "scripts/pstack-verifier.mjs": { max: 1, reason: "refuses gateway and router hosts, so it names the hosts it blocks" },
-  "scripts/task-writer-label-eval.cjs": { max: 3, reason: "manual label-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/pstack-verifier-eval.mjs": { max: 1, reason: "verifier evaluation harness that reads the approved capped OpenRouter key by hand" },
+  "scripts/pstack-verifier-job.sh": { max: 1, reason: "runs the approved cross-model verifier with the capped OpenRouter key" },
+  "scripts/pstack-verifier.mjs": { max: 6, reason: "the approved cross-model verifier; it refuses gateway and router hosts, so it names the hosts it blocks" },
+  "scripts/task-writer-eval-pinned.cjs": { max: 2, reason: "manual pinned-model eval run by hand against the approved capped OpenRouter key, with no CI path", owner: "@valentinyeo", expires: "2027-06-30" },
+  "scripts/task-writer-label-eval.cjs": { max: 6, reason: "manual label-quality eval run by hand against an operator key, with no CI or agent path", owner: "@valentinyeo", expires: "2027-06-30" },
+  ".github/scripts/break-it-review.mjs": { max: 4, reason: "break-it review worker that reads the approved capped OpenRouter key in CI" },
+  ".github/workflows/jev-inbox-eval.yml": { max: 1, reason: "passes the approved capped OpenRouter key to the manual inbox eval only" },
+  ".github/workflows/pstack-verifier-eval.yml": { max: 2, reason: "passes the approved capped OpenRouter key to the verifier eval only" },
+  ".github/workflows/pstack-verifier.yml": { max: 6, reason: "passes the approved capped OpenRouter key to the cross-model verifier only" },
+  ".github/workflows/task-writer-eval.yml": { max: 1, reason: "passes the approved capped OpenRouter key to the manual task-writer eval only" },
+  ".claude/skills/verify-qa/reference/verification-fleet.md": { max: 1, reason: "documents the dedicated OpenRouter key the production verification fleet bills to" },
 };
 
 const root = join(import.meta.dirname, "..");

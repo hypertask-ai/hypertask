@@ -131,3 +131,59 @@ test("an unknown category fails", async () => {
   assert.match(violations[0], /^INVALID CATEGORY: src\/pages\/api\/live\.ts/);
   assert.match(violations[0], /external-webhook-or-queue, active-internal, unreferenced-candidate/);
 });
+
+test("an unreferenced-candidate that gains an internal caller fails", async () => {
+  const { validateInventory } = await loadChecker();
+  const root = makeRoot({
+    files: {
+      "src/pages/api/dead.ts": "export default handler;",
+      "src/lib/client.ts": 'export const url = "/api/dead";\n',
+    },
+    routes: { "src/pages/api/dead.ts": "unreferenced-candidate" },
+  });
+
+  const violations = validateInventory(root);
+
+  assert.equal(violations.length, 1);
+  assert.match(violations[0], /^REFERENCED: src\/pages\/api\/dead\.ts/);
+  assert.match(violations[0], /src\/lib\/client\.ts/);
+  assert.match(violations[0], /active-internal/);
+
+  const nearMiss = makeRoot({
+    files: {
+      "src/pages/api/dead.ts": "export default handler;",
+      "src/lib/client.ts": 'export const url = "/api/deadline";\n',
+    },
+    routes: { "src/pages/api/dead.ts": "unreferenced-candidate" },
+  });
+  assert.deepEqual(validateInventory(nearMiss), []);
+});
+
+test("deleting an external webhook row without a cutover record fails", async () => {
+  const { validateInventory, validateProtectedRemovals } = await loadChecker();
+  const routes = { "src/pages/api/stripe/webhook.ts": "external-webhook-or-queue" };
+  const head = { routes: {} };
+
+  const violations = validateProtectedRemovals({ routes }, head);
+
+  assert.equal(violations.length, 1);
+  assert.match(violations[0], /^PROTECTED REMOVAL: src\/pages\/api\/stripe\/webhook\.ts/);
+  assert.match(violations[0], /cutover record/);
+
+  const recorded = {
+    routes: {},
+    cutovers: { "src/pages/api/stripe/webhook.ts": "Stripe endpoint disabled by HTPR-1000 on 2026-05-01" },
+  };
+  assert.deepEqual(validateProtectedRemovals({ routes }, recorded), []);
+  assert.deepEqual(
+    validateProtectedRemovals({ routes: { "src/pages/api/live.ts": "active-internal" } }, { routes: {} }),
+    [],
+  );
+
+  const root = makeRoot({
+    files: { "src/pages/api/live.ts": "export default 1;" },
+    routes: { "src/pages/api/live.ts": "active-internal" },
+  });
+  const wired = validateInventory(root, { routes });
+  assert.ok(wired.some((violation) => violation.startsWith("PROTECTED REMOVAL:")), wired.join("\n"));
+});
