@@ -161,7 +161,7 @@ test("chat context includes full ticket description and comments and resolves th
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/mcp/webhooks/ssrfGuard": {},
   })("src/app/api/ai/_lib/currentTaskContext.ts");
-  const context = await loadCurrentTaskContext([123], 985, undefined, { projectId: 15 });
+  const context = await loadCurrentTaskContext([123], 985, undefined, { projectId: 15, fullTicketContext: true });
   assert.ok(context.includes(description));
   assert.match(context, /Title: Ticket title/);
   assert.match(context, /Author: Existing comment/);

@@ -1,4 +1,9 @@
 {
+  "src/app/api/ai/_lib/commentSummaries.ts:2d2aaf23102a669a580c2fb83c410e67e06d94dece33bd45792d19bd9550c0ca": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9933 retires the expired Everyone switch htpr-7046-tldr-open-questions, keeping the existing comment summary generateText call unchanged with open-question rules always on. Same call count and model; no added paid provider cost.",
+    "source": "https://app.hypertask.ai/detail/project-15/9933"
+  },
   "src/components/AI_CHAT/AI_Chat_Sidebar.tsx:13d2fe8cc2f225da9c5fa0a911e078be8fed9a7f8c784240ed304a0e4211ce63": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9676 removes the agent sessions switch, so the existing same-origin /api/agent-sidebar-chats open request always sends the session fields. Same request count; no paid provider, model or third-party API is called.",
