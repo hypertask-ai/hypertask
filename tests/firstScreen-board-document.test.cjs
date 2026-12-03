@@ -22,7 +22,7 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, 'htpr-9889-board-card-stability': cardStability, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -209,4 +209,19 @@ test('flag on, a display cookie without card parts gets the saved card parts fro
   const withParts = await readBoardDocument('/project?id=15', JSON.stringify({ ...display, cardParts: ['tags'] }));
   assert.deepEqual(withParts.display.cardParts, ['tags']);
   assert.deepEqual(preferenceReads, [985, 985]);
+});
+
+test('flag on, a slow saved card parts read never costs the server first paint', async () => {
+  reset();
+  cardStability = true;
+  const slow = require.cache[path.join(root, 'src/utils/controllers/users/fetch_preferences.ts')].exports;
+  const original = slow.fetchUserPreferenceController;
+  slow.fetchUserPreferenceController = () => new Promise(() => {});
+  try {
+    const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display), performance.now() + 800);
+    assert.ok(snapshot);
+    assert.equal(snapshot.display.cardParts, undefined);
+  } finally {
+    slow.fetchUserPreferenceController = original;
+  }
 });

@@ -19,10 +19,18 @@ import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
 import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload } from "./boardPayload";
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
 
+const SAVED_CARD_PARTS_TIMEOUT_MS = 300;
+
 async function savedCardParts(userId: number) {
-  const { status, res } = await fetchUserPreferenceController(userId);
-  if (status === 500) return undefined;
-  return shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const read = fetchUserPreferenceController(userId).then(({ status, res }) => status === 500
+    ? undefined
+    : shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS));
+  try {
+    return await Promise.race([read, new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), SAVED_CARD_PARTS_TIMEOUT_MS); })]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function readBoardDocument(route: string, displayCookie: string | undefined, deadline = Infinity): Promise<BoardDocument | null> {
