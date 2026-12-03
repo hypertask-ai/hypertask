@@ -1,3 +1,5 @@
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
+import { getTaskShareLink } from "@/utils/api/Task Detail";
 import { IUser } from "@/models/model";
 import { currentProjectAtom, taskDetailNonEssentialReadyAtom } from "@/store";
 
@@ -159,8 +161,8 @@ export function useTaskDetailState({
   const {
     copyTaskURL,
     copyTaskFormattedURL,
-    copySharedTaskFormattedURL,
-    copySharedTaskURL,
+    copySharedTaskFormattedURL: copySharedFormatted,
+    copySharedTaskURL: copyShared,
     copyTitleAndTicketNumber,
     copyTicketNumber,
   } = useCopyURL();
@@ -184,13 +186,28 @@ export function useTaskDetailState({
     _parsedTask.id,
     _parsedTask?.estimate
   );
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const { data: sharedLink } = useGetTaskShareLinks(
     _parsedTask.id,
     _parsedTask.projectId,
     currentUser?.id!,
     undefined,
-    nonEssentialReady
+    nonEssentialReady && !dedupe
   );
+  const resolveShareId = async (sharedId: string) => {
+    if (!dedupe) return sharedId;
+    try {
+      const link = await queryClient.fetchQuery({
+        queryKey: ["task-share-links", _parsedTask.id, currentUser?.id, _parsedTask.projectId],
+        queryFn: () => getTaskShareLink(_parsedTask.id, _parsedTask.projectId, currentUser?.id!),
+        staleTime: 5 * 60 * 1000,
+      });
+      return link?.id ?? "";
+    } catch { return ""; }
+  };
+  const copySharedTaskURL = async (id: string) => copyShared(await resolveShareId(id));
+  const copySharedTaskFormattedURL = async (id: string, title: string, number: string) =>
+    copySharedFormatted(await resolveShareId(id), title, number);
 
   const labelsOnLoad = useFlag(HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG);
   const { data: labelsFromTQ, isRefetching } = useGetAllTaskLabels(

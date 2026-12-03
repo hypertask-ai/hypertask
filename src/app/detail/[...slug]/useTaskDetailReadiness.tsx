@@ -1,3 +1,5 @@
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
 
 import { useEffect, useLayoutEffect } from "react";
 import { focusManager } from "@tanstack/react-query";
@@ -137,6 +139,16 @@ export function useTaskDetailReadiness(context: useTaskDetailInitialScrollValue)
     console.log("🚀 ~ parsed task estimate:", _parsedTask.estimate);
   }, []);
 
-  focusManager.setEventListener(onWindowFocus);
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
+  useEffect(() => {
+    if (!dedupe) return;
+    focusManager.setEventListener(onWindowFocus);
+    return () => focusManager.setEventListener(handleFocus => {
+      const listener = () => handleFocus();
+      window.addEventListener("visibilitychange", listener);
+      return () => window.removeEventListener("visibilitychange", listener);
+    });
+  }, [dedupe, onWindowFocus]);
+  if (!dedupe) focusManager.setEventListener(onWindowFocus);
 
 }
