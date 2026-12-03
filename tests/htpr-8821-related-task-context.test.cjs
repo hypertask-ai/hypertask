@@ -132,7 +132,7 @@ for (const entry of ['route', 'tool']) {
         assert.deepEqual(first.agentActivities[0], related.agentActivities[0]);
         assert.deepEqual(second.agentActivities, []);
       }
-      assert.deepEqual(queries.map((query) => query.where.run.taskId), [43, 44]);
+      assert.deepEqual(queries.map((query) => query.where.run.taskId), [43, 44, 42]);
       assert.ok(queries.every((query) => query.take === 5));
     });
   }

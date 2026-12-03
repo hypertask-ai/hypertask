@@ -18,7 +18,7 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
   const definitions = [{ id: "existing", ai_prompt: "Old work" }, { id: "bug", ai_prompt: "Broken features" }];
   const rows = () => [...labels].map((labelId) => ({ taskId: 91, labelId, label: { id: labelId, value: labelId } }));
   const taskLabel = {
-    findMany: async ({ where }) => rows().filter((row) => !where.labelId?.in || where.labelId.in.includes(row.labelId)),
+    findMany: async ({ where }) => rows().filter((row) => typeof where.labelId === "string" ? row.labelId === where.labelId : (!where.labelId?.in || where.labelId.in.includes(row.labelId))),
     upsert: async ({ create }) => { labels.add(create.labelId); return { ...create, label: { id: create.labelId, value: create.labelId } }; },
     deleteMany: async ({ where }) => { labels.delete(where.labelId); },
   };
