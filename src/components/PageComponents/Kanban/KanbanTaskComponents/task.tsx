@@ -16,10 +16,8 @@ import dynamic from "next/dynamic";
 const AssignModal = dynamic(
   () => import("../../../Modals/AssignToUser/AssignToUser")
 );
-const RemoveSubtaskModal = dynamic(
-  () => import("@/components/Modals/SubtaskLinkingModal/RemoveSubtask")
-);
-import { Draggable, type DraggableProvided, type DraggableStateSnapshot } from "@hello-pangea/dnd";
+const RemoveSubtaskModal = dynamic(() => import("@/components/Modals/SubtaskLinkingModal/RemoveSubtask"));
+import { Draggable } from "@hello-pangea/dnd";
 import globalConstants from "@/lib/constants";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
@@ -49,6 +47,7 @@ import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionConte
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import { HTPR_7263_PHONE_HOLD_SELECT_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
+import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
 interface IProps {
   task: ITask;
