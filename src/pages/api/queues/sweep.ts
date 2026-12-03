@@ -22,8 +22,8 @@ import {
   HTPR_7042_NEON_WORK_AVOIDANCE_FLAG,
   HTPR_9896_SKIP_DELETED_REMINDERS_FLAG,
   isFeatureEnabled,
-  withFeatureFlagSnapshot,
 } from "@/lib/flags";
+import { withFeatureFlagSnapshot } from "@/lib/flags/modeCache";
 import { sweepAgentWebhookDeliveries } from "@/lib/agentWebhooks/delivery";
 import { sweepPendingAgentTaskCreatedWebhooks } from "@/lib/agentWebhooks/taskCreatedRecovery";
 import { sweepBoardWebhookDeliveries } from "@/lib/mcp/webhooks/outboxDelivery";

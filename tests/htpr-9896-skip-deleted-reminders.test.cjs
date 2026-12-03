@@ -39,9 +39,9 @@ async function sweepOnce(reminders, { skipDeleted = true } = {}) {
     "@/lib/flags": {
       HTPR_7042_NEON_WORK_AVOIDANCE_FLAG: "htpr-7042-neon-work-avoidance",
       HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders",
-      withFeatureFlagSnapshot: (run) => run(),
       isFeatureEnabled: async (key) => key === "htpr-9896-skip-deleted-reminders" && skipDeleted,
     },
+    "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() },
     "@/lib/redis": { getRedis: async () => ({ set: async () => "OK", del: async () => 1 }) },
     "@/lib/qstash": { withQstashSignature: (run) => run },
     "@/lib/prisma": { default: { reminder: reminderModel, chatSession: { findMany: async () => [] }, $queryRaw: async () => [] } },
