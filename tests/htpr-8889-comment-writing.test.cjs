@@ -7,25 +7,10 @@ const agent = "85b985ac-afe8-41a3-a1ac-d9549a9310c7";
 const keptStatus = "<p>Next: old status.</p><p>Saved.</p>";
 const keptStatusEdit = "<p>Next: old status.</p><p>Saved now.</p>";
 
-const definition = load("src/lib/flags/definitions/htpr-8889-people-comment-writing.ts", {});
-
-test("people comment writing ships for everyone as a small bugfix", () => {
-  assert.equal(definition.HTPR_8889_PEOPLE_COMMENT_WRITING_FLAG, "htpr-8889-people-comment-writing");
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  assert.equal(definition.default.releaseRisk.risk, "small");
-  assert.equal(definition.default.releaseRisk.highRisk, undefined);
-  assert.match(definition.default.shippedOn, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(definition.default.description.trim());
-  assert.ok(definition.default.releaseRisk.reason.trim());
-});
-
 function flags(modes = {}) {
   return {
     isFeatureEnabled: async (key) => {
-      if (modes.throwWhole && key === "htpr-8889-people-comment-writing") throw new Error("flag store unavailable");
       if (key === "yper4-910-agent-writing") return modes.writing !== false;
-      if (key === "htpr-8889-people-comment-writing") return modes.whole !== false;
       return false;
     },
   };
@@ -106,35 +91,11 @@ test("a short agent edit still saves, and a human edit of a status line still sa
   assert.equal(human.writes.length, 1);
 });
 
-test("turning the comment check off keeps today's edit, and a new status line is still refused", async () => {
-  const stored = { id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } };
-  const off = loadUpdate(stored, { whole: false });
-  const updated = await off.updateCommentService({
-    commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent,
-  });
-  assert.match(updated.text, /Saved now/);
-  assert.equal(off.writes.length, 1);
-
-  const fresh = loadUpdate({ id: 44, taskId: 91, text: "<p>Saved.</p>", task: { projectId: 15 } }, { whole: false });
-  await assert.rejects(
-    fresh.updateCommentService({ commentId: 44, text: "<p>Next: wait.</p>", userId: 6, agentId: agent }),
-    isPeopleWritingRefusal,
-  );
-  assert.equal(fresh.writes.length, 0);
-});
-
-test("the writing switch off still accepts the same edit, and a broken read refuses it", async () => {
+test("the writing switch off still accepts the same edit", async () => {
   const stored = { id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } };
   const policyOff = loadUpdate(stored, { writing: false });
   await policyOff.updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent });
   assert.equal(policyOff.writes.length, 1);
-
-  const broken = loadUpdate(stored, { throwWhole: true });
-  await assert.rejects(
-    broken.updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent }),
-    isPeopleWritingRefusal,
-  );
-  assert.equal(broken.writes.length, 0);
 });
 
 function pastWritingPrisma() {
@@ -237,8 +198,7 @@ test("an agent run reply that is a status line is refused before it is saved", a
   await assert.rejects(createCommentService(runReply("<p>Saved.</p>")), /past-writing/);
 });
 
-test("a run reply stays unchecked when the comment check or the writing switch is off", async () => {
-  await assert.rejects(loadCreate({ whole: false })(runReply("<p>Next: wait.</p>")), /past-writing/);
+test("a run reply stays unchecked when the writing switch is off", async () => {
   await assert.rejects(loadCreate({ writing: false })(runReply("<p>Next: wait.</p>")), /past-writing/);
 });
 

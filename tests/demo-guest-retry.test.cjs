@@ -8,7 +8,6 @@ const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
-const FLAG = "htpr-7141-demo-guest-retry";
 const FRIENDLY = "Could not reach Hypertask. Check your connection.";
 const drop = () => new TypeError("Failed to fetch");
 const success = () => Response.json({ boardUrl: "/project?id=123" });
@@ -76,7 +75,7 @@ async function withDemo(t, enabled, responses, run) {
   }
 }
 
-test("flag on: a network drop keeps the spinner until the 1s retry navigates", async t => {
+test("a network drop keeps the spinner until the 1s retry navigates", async t => {
   await withDemo(t, true, [drop(), success()], async ({ requests, navigations, advance, loading }) => {
     assert.equal(requests.length, 1);
     loading();
@@ -89,7 +88,7 @@ test("flag on: a network drop keeps the spinner until the 1s retry navigates", a
   });
 });
 
-test("flag on: a second network drop waits 2s before the last successful attempt", async t => {
+test("a second network drop waits 2s before the last successful attempt", async t => {
   await withDemo(t, true, [drop(), drop(), success()], async ({ requests, navigations, advance, loading }) => {
     await advance(1000);
     assert.equal(requests.length, 2);
@@ -104,7 +103,7 @@ test("flag on: a second network drop waits 2s before the last successful attempt
 });
 
 for (const status of [429, 500]) {
-  test(`flag on: HTTP ${status} is shown without retrying`, async t => {
+  test(`HTTP ${status} is shown without retrying`, async t => {
     await withDemo(t, true, [Response.json({ error: "Please try later" }, { status })], async ({ requests, navigations, advance, error }) => {
       error("Please try later");
       await advance(10000);
@@ -114,7 +113,7 @@ for (const status of [429, 500]) {
   });
 }
 
-test("flag on: three network failures show the friendly message; Try again can recover", async t => {
+test("three network failures show the friendly message; Try again can recover", async t => {
   await withDemo(t, true, [drop(), drop(), drop(), success()], async ({ requests, navigations, advance, loading, error }) => {
     loading();
     await advance(1000);
@@ -130,7 +129,7 @@ test("flag on: three network failures show the friendly message; Try again can r
   });
 });
 
-test("flag on: a JSON-body network failure after a response is not retried or relabeled", async t => {
+test("a JSON-body network failure after a response is not retried or relabeled", async t => {
   await withDemo(t, true, [{ ok: true, json: async () => { throw drop(); } }], async ({ requests, advance, error }) => {
     error("Failed to fetch");
     await advance(10000);
@@ -138,55 +137,9 @@ test("flag on: a JSON-body network failure after a response is not retried or re
   });
 });
 
-test("flag off: a network drop still shows the raw error without retrying", async t => {
-  await withDemo(t, false, [drop()], async ({ requests, navigations, advance, error }) => {
-    error("Failed to fetch");
-    await advance(10000);
+test("an immediate success navigates once even in StrictMode", async t => {
+  await withDemo(t, true, [success()], async ({ requests, navigations }) => {
     assert.equal(requests.length, 1);
-    assert.deepEqual(navigations, []);
+    assert.deepEqual(navigations, ["/project?id=123"]);
   });
 });
-
-for (const enabled of [false, true]) {
-  test(`flag ${enabled}: an immediate success navigates once even in StrictMode`, async t => {
-    await withDemo(t, enabled, [success()], async ({ requests, navigations }) => {
-      assert.equal(requests.length, 1);
-      assert.deepEqual(navigations, ["/project?id=123"]);
-    });
-  });
-}
-
-test("flag definition is registered as a bugfix enabled for anonymous visitors unless Off", async () => {
-  const { HTPR_7141_DEMO_GUEST_RETRY_FLAG } = load("src/lib/flags/keys.ts", {});
-  assert.equal(HTPR_7141_DEMO_GUEST_RETRY_FLAG, FLAG);
-  const { FEATURE_FLAG_DEFINITIONS } = load("src/lib/flags/definitions.ts", {});
-  const definition = FEATURE_FLAG_DEFINITIONS.find(({ key }) => key === FLAG);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-  const flags = load("src/lib/flags.ts", { "@/lib/prisma": { default: {} } });
-  assert.equal(flags.defaultFeatureFlagMode(FLAG), "EVERYONE");
-  for (const mode of [null, "OFF"]) {
-    const db = { featureFlag: { findUnique: async () => mode ? { mode } : null } };
-    assert.equal(await flags.isFeatureEnabled(FLAG, -1, db), mode === null);
-  }
-});
-
-for (const enabled of [false, true, "unavailable"]) {
-  test(`server page passes the anonymous flag decision (${enabled}) to the client`, async () => {
-    const Client = () => null;
-    const Page = loadPage(path.join(root, "src/app/(tutorial space)/demo/page.tsx"), {
-      "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-        assert.equal(key, FLAG);
-        assert.equal(userId, -1);
-        if (enabled === "unavailable") throw new Error("flags unavailable");
-        return enabled;
-      } },
-      "@/lib/flags/keys": { HTPR_7141_DEMO_GUEST_RETRY_FLAG: FLAG },
-      "./DemoBoardPage": { default: Client },
-    });
-    const result = await Page();
-    assert.equal(result.type, Client);
-    assert.equal(result.props.retryNetworkErrors, enabled === true);
-  });
-}

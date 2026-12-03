@@ -19,9 +19,6 @@ import {
 import useFollowerKanban from "@/hooks/General/useFollowerKanban";
 import { useRemoveParentTask } from "../Tasks";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7185_DELETE_TASK_UNDO_FLAG } from "@/lib/flags/definitions/htpr-7185-delete-task-undo";
-import { HTPR_7473_DELETE_CANCEL_CLOSES_FLAG } from "@/lib/flags/definitions/htpr-7473-delete-cancel-closes";
 
 interface IProps {
   callbackHandler?: (payload: any, mode: string) => void | Promise<void>;
@@ -46,8 +43,6 @@ const useHTCTaskAndComments = ({
   _activeItem,
   toggleCreateTaskGlobally,
 }: IProps) => {
-  const deleteTaskUndo = useFlag(HTPR_7185_DELETE_TASK_UNDO_FLAG);
-  const deleteCancelCloses = useFlag(HTPR_7473_DELETE_CANCEL_CLOSES_FLAG);
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const {
@@ -308,7 +303,7 @@ const useHTCTaskAndComments = ({
   };
 
   const confirmDelete = async (response: boolean) => {
-    if (deleteCancelCloses && !response) return boardCloseHandler();
+    if (!response) return boardCloseHandler();
     if (
       response &&
       inViewObject.taskId &&
@@ -324,7 +319,7 @@ const useHTCTaskAndComments = ({
     }
     boardCloseHandler();
     if (pathname?.startsWith("/detail") && callbackHandler) {
-      if (deleteTaskUndo && response && _currentProject && inViewObject.sectionId) {
+      if ((response) && _currentProject && inViewObject.sectionId) {
         navigate("Replace", `/project?id=${_currentProject.id}`);
       } else navigate("Back");
     }

@@ -12,8 +12,6 @@ import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, us
 import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG } from "@/lib/flags/definitions/htpr-7644-board-cards-first-draw";
-import { HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG } from "@/lib/flags/definitions/htpr-7695-column-reveal-ahead";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import { HTPR_9901_BOARD_CARD_BOUNCE_FLAG } from "@/lib/flags/definitions/htpr-9901-board-card-bounce";
@@ -139,7 +137,7 @@ export const Section = ({
   const [seeded] = useState(() => Boolean(snapshot));
   const hydrated = useHydrated();
   let firstDrawTask: ReturnType<typeof taskModule.loaded> = null;
-  if (useFlag(HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG)) firstDrawTask = taskModule.loaded();
+  firstDrawTask = taskModule.loaded();
   const [loadedTask] = useState(() => (seeded || !hydrated ? null : firstDrawTask));
   const TaskRenderer = seeded ? SeededTask : loadedTask?.default ?? Task;
   const currentProject = project;
@@ -180,7 +178,6 @@ export const Section = ({
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
-  const revealAheadInColumn = useFlag(HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG);
   const cardLayout = {
     parts: cardParts,
     subtaskSetting: cardBounceFix ? knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)) : currentSetting,
@@ -332,17 +329,13 @@ export const Section = ({
           });
         }, PROGRESSIVE_REVEAL_SETTLE_MS);
       },
-      revealAheadInColumn
-        ? {
+      {
             root: root.querySelector<HTMLElement>(
               isMbl
                 ? `#tasks-list-${index}`
                 : `#droppable-section-container-${section.sectionId}`,
             ),
             rootMargin: "100% 0px",
-          }
-        : {
-            rootMargin: "240px 160px",
           },
     );
 
@@ -363,7 +356,6 @@ export const Section = ({
     isMbl,
     progressiveRendering,
     renderAllTasks,
-    revealAheadInColumn,
     section.items,
     section.sectionId,
     sectionRef,

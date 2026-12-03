@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = load("src/lib/flags/definitions/htpr-7760-chat-surface.ts", {});
 const { chatRequestSchema } = load("src/lib/ai/chatStream/request.ts", {
   "@/models/Views/model": { SORTING_MODES: ["Manual", "Priority"] },
 });
@@ -60,16 +59,12 @@ async function send({ fullscreen = false, userAgent = "Browser", screenContext =
   }
 }
 
-async function modelInput(body, enabled = true) {
+async function modelInput(body) {
   let input;
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/ai/prompts/registry": {},
-    "@/lib/flags/keys": flag,
     "@/lib/prisma": {},
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      assert.equal(userId, 985);
-      return key === flag.HTPR_7760_CHAT_SURFACE_FLAG && enabled;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "Title: Sidebar chat identity\nTicket: HTPR-7760" },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
@@ -125,18 +120,8 @@ test("explicit MCP and CLI callers retain their own identity at the native chat 
   }
 });
 
-test("flag Off and older requests preserve the original system instructions without guessing a client", async () => {
-  const body = await send();
-  assert.match((await modelInput(body, false)).instructions, /^Base system prompt\n\nFor bulk task updates[^\n]*$/);
+test("older requests preserve the original system instructions without guessing a client", async () => {
   const legacy = chatRequestSchema.parse({ message: "Which chat are you?", default_context: screen });
   assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nFor bulk task updates[^\n]*$/);
   assert.throws(() => chatRequestSchema.parse({ message: "Which chat?", surface: "invented-client" }));
-});
-
-test("the ticket bugfix defaults to Everyone with a bounded release risk", () => {
-  assert.equal(flag.default.key, "htpr-7760-chat-surface");
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.match(flag.default.releaseRisk.reason, /tools and permissions are unchanged/);
 });

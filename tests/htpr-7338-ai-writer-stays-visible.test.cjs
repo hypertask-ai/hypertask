@@ -76,11 +76,6 @@ test("a retry that clears and refills the answer reveals the writer again", asyn
   assert.equal(scrolls.length, 2);
 });
 
-test("with the bugfix flag off, the writer keeps the old behaviour and never scrolls", async () => {
-  const scrolls = await streamAnswer({ flagOn: false, responses: streaming });
-  assert.deepEqual(scrolls, []);
-});
-
 test("still allowed: the phone writer sheet is left alone", async () => {
   const scrolls = await streamAnswer({ isMobile: true, responses: streaming });
   assert.deepEqual(scrolls, []);

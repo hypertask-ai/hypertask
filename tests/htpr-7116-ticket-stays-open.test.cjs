@@ -6,14 +6,6 @@ const { createJiti } = require("jiti");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false, interopDefault: true, alias: { "@": path.join(root, "src") } });
 
-test("flag is a bugfix, default Everyone, with release risk", () => {
-  const def = jiti(path.join(root, "src/lib/flags/definitions/htpr-7116-ticket-stays-open.ts"));
-  assert.equal(def.default.key, "htpr-7116-ticket-stays-open");
-  assert.equal(def.default.kind, "bugfix");
-  assert.equal(def.default.defaultMode, undefined);
-  assert.ok(def.default.releaseRisk);
-});
-
 test("react keeps a shown boundary for a suspending transition and hides it for an urgent update", async () => {
   const { JSDOM } = require("jsdom");
   const dom = new JSDOM("<!doctype html><div id=root></div>");
