@@ -7,7 +7,6 @@ const metrics = ['contentMs', 'jsTransferKB', 'jsDecodedKB', 'scriptCount', 'lon
 const sample = (surface, value) => ({ profile: 'desktop', surface, ...Object.fromEntries(metrics.map(m => [m, value])), largestJsChunks: [{ path: '/large.js', decodedKB: value }], slowestApiRequests: [{ path: '/api/tasks', durationMs: value }], duplicateApiPaths: { '/api/tasks': 2 } });
 const samples = value => ['board', 'inbox', 'my-tasks', 'task-from-board'].flatMap(s => [sample(s, value), sample(s, value + 20)]);
 const report = async value => ({ schemaVersion: 1, samples: 2, profile: 'desktop', results: (await helpers).summarizeSamples(samples(value)) });
-
 test('stats calculate median and nearest-rank p90 without mutating samples', async () => {
   const { computeStats } = await helpers, values = [50, 10, 30, 20, 40];
   assert.deepEqual(computeStats(values), { median: 30, p90: 50 });
@@ -45,9 +44,11 @@ test('comparison exposes a seeded regression, not a mismatched or missing result
   const invalid = structuredClone(after);
   delete invalid.results['desktop/board'].jsDecodedKB;
   assert.throws(() => formatComparisonMarkdown(before, invalid));
-  const cli = spawnSync(process.execPath, ['scripts/speed/bench-ci.mjs', '--compare', 'missing.json'], { encoding: 'utf8' });
-  assert.equal(cli.status, 1);
-  assert.match(cli.stderr, /--out/);
+  for (const script of ['bench-ci', 'bench-ci-report']) {
+    const cli = spawnSync(process.execPath, [`scripts/speed/${script}.mjs`, '--compare', 'missing.json'], { encoding: 'utf8' });
+    assert.equal(cli.status, 1);
+    assert.match(cli.stderr, /--out/);
+  }
 });
 test('workflow is manual-only on free hosted runners with bounded jobs', () => {
   const workflow = readFileSync('.github/workflows/speed-bench.yml', 'utf8');

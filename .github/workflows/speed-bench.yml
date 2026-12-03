@@ -21,13 +21,11 @@ jobs:
     name: bench-${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions: { contents: read, packages: read }
     strategy:
       fail-fast: false
       matrix:
         target: ${{ inputs.compare_base && fromJSON('["candidate","base"]') || fromJSON('["candidate"]') }}
-    defaults:
-      run:
-        working-directory: app
     env:
       DATABASE_URL: postgresql://browser_smoke:browser_smoke@127.0.0.1:5432/hypertask_smoke
       REDIS_URL: redis://127.0.0.1:6379
@@ -60,15 +58,18 @@ jobs:
       postgres:
         image: ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825
         env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12
       redis:
         image: ghcr.io/hypertask-ai/ci-redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 12
       soketi:
         image: ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine@sha256:5e45fe1adbf2d4ef8022d0126a3c7e4371b7b08f35784b76a2dc353954ee885c
         env: { SOKETI_DEFAULT_APP_ID: app-id, SOKETI_DEFAULT_APP_KEY: app-key, SOKETI_DEFAULT_APP_SECRET: app-secret }
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
         ports: ['6001:6001']
         options: --health-cmd "wget --no-verbose --tries=1 --spider http://127.0.0.1:6001" --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
@@ -94,16 +95,17 @@ jobs:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles('app/package-lock.json', 'app/package.json', 'app/.npmrc', 'app/src/prisma/schema.prisma', 'app/prisma.config.ts') }}
       - if: steps.modules.outputs.cache-hit == 'true'
-        run: mv ../node_modules node_modules
+        run: mv node_modules app/node_modules
       - if: steps.modules.outputs.cache-hit != 'true'
-        run: npm ci --prefer-offline --no-audit --no-fund
+        run: cd app && npm ci --prefer-offline --no-audit --no-fund
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: .next/cache
           key: nextjs-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/next.config.*') }}-${{ github.sha }}
           restore-keys: nextjs-${{ runner.os }}-${{ hashFiles('app/package-lock.json', 'app/next.config.*') }}-
-      - run: if [ -d ../.next/cache ]; then mkdir -p .next; mv ../.next/cache .next/cache; fi
+      - run: if [ -d .next/cache ]; then mkdir -p app/.next; mv .next/cache app/.next/cache; fi
       - name: Prepare isolated app
+        working-directory: app
         id: fixtures
         run: |
           npx prisma generate
@@ -112,8 +114,9 @@ jobs:
           node scripts/seed-browser-smoke.mjs --qa-journeys
           npx playwright install --with-deps chromium
       - name: Build
-        run: npx next build
+        run: cd app && npx next build
       - name: Measure without browser cache
+        working-directory: app
         env:
           SAMPLES: ${{ inputs.samples }}
           PROFILE: ${{ inputs.profile }}
@@ -121,7 +124,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir -p scripts/speed
-          cp ../harness/scripts/speed/bench-ci.mjs scripts/speed/bench-ci.mjs
+          cp ../harness/scripts/speed/bench-ci*.mjs scripts/speed/
           export BENCH_REVISION=$(git rev-parse HEAD)
           npx next start -H 127.0.0.1 -p 3100 > "$RUNNER_TEMP/server.log" 2>&1 &
           server=$!
@@ -135,9 +138,6 @@ jobs:
           node scripts/speed/bench-ci.mjs --samples "$SAMPLES" --profile "$PROFILE" --board-path "$BOARD_PATH" --out "$RUNNER_TEMP/$TARGET.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: 'speed-bench-${{ matrix.target }}', path: '${{ runner.temp }}/${{ matrix.target }}.json', if-no-files-found: error }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: failure()
-        with: { name: 'speed-bench-logs-${{ matrix.target }}', path: '${{ runner.temp }}/server.log' }
   compare:
     needs: bench
     runs-on: ubuntu-latest
@@ -146,12 +146,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: { node-version: '^24.22.1' }
+        with: { node-version: '^24.22.1', check-latest: true }
       - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
         with: { pattern: speed-bench-*, path: report, merge-multiple: true }
       - if: inputs.compare_base
         run: |
-          node scripts/speed/bench-ci.mjs --out report/candidate.json --compare report/base.json > report/comparison.md
+          node scripts/speed/bench-ci-report.mjs --out report/candidate.json --compare report/base.json > report/comparison.md
           cat report/comparison.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: speed-bench-report, path: report, if-no-files-found: error }
