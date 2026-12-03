@@ -21,6 +21,11 @@ const OPAQUE_PATH_SEGMENT =
   /^(?:[A-Za-z0-9_.=-]{24,}|[0-9a-f]{8}-[0-9a-f-]{27,35})$/i;
 
 const ALLOWED_EXTRA_KEYS = new Set([
+  "action",
+  "bucket",
+  "breadcrumbs",
+  "status",
+  "code",
   "axiosCode",
   "digest",
   "errorMessage",
@@ -112,6 +117,7 @@ export function safeErrorUrl(value?: string) {
 function safeExtraValue(key: string, value: Extra[string]) {
   if (typeof value !== "string") return value;
   if (key === "requestPath") return sanitizePathname(value).slice(0, 1000);
+  if (key === "breadcrumbs") return redactErrorText(value, 500);
   return redactErrorText(value, 1000);
 }
 
