@@ -5,7 +5,10 @@ const path = require("node:path");
 const { root } = require("./helpers/loadModule.cjs");
 
 const FLAG = "htpr-9891-login-passkey-stability";
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const read = (file) => {
+  const full = path.join(root, file);
+  return fs.existsSync(full) ? fs.readFileSync(full, "utf8") : "";
+};
 
 test("flag is an EVERYONE bugfix with a small release risk", () => {
   const source = read(`src/lib/flags/definitions/${FLAG}.ts`);

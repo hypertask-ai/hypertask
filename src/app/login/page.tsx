@@ -5,7 +5,6 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { isActivationEligible } from "@/lib/telemetry/activationAnalytics";
 import SignupPageViewed from "./SignupPageViewed";
-import { HTPR_9891_LOGIN_PASSKEY_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9891-login-passkey-stability";
 
 
 export const metadata: Metadata = {
@@ -39,7 +38,7 @@ const Login = async () => {
 	}
 	let passkeyFromFirstPaint = false;
 	try {
-		const { HTPR_9277_BOAT_DEV_MODEL_FLAG, HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } = await import("@/lib/flags");
+		const { HTPR_9277_BOAT_DEV_MODEL_FLAG, HTPR_7552_AGENT_CODE_SIGNIN_FLAG, HTPR_9891_LOGIN_PASSKEY_STABILITY_FLAG, isFeatureEnabled } = await import("@/lib/flags");
 		passkeyFromFirstPaint = await isFeatureEnabled(HTPR_9891_LOGIN_PASSKEY_STABILITY_FLAG, userId ?? 0);
 		const boatDevModel = await isFeatureEnabled(HTPR_9277_BOAT_DEV_MODEL_FLAG, userId ?? 0);
 		if (boatDevModel) {
