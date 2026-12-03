@@ -25,11 +25,11 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
   const aiLabelClassification = { findMany: async () => [], upsert: async () => {} };
   const prisma = {
     label: { findMany: async ({ where }) => definitions.filter((label) => !where.id?.in || where.id.in.includes(label.id)), findUnique: async () => ({ ...definitions[1], projectId: 7283 }) },
-    task: { findFirst: async () => task, findMany: async () => [task] },
+    task: { findFirst: async () => task, findMany: async () => [task], findUnique: async () => task },
     user: { findUnique: async () => ({ id: 100, displayName: "HyperAI" }) },
     taskLabel,
     aiLabelClassification,
-    $transaction: async (work) => work({ $queryRaw: async (parts) => parts.join("").includes('FROM "Label"') ? [{ ai_prompt: definitions[1].ai_prompt }] : [{ id: 91 }], taskLabel, aiLabelClassification }),
+    $transaction: async (work) => work({ $queryRaw: async (parts) => parts.join("").includes('FROM "Label"') ? [{ ai_prompt: definitions[1].ai_prompt }] : [{ id: 91 }], task: prisma.task, taskLabel, aiLabelClassification }),
   };
   const stubs = {
     "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
@@ -45,7 +45,7 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     "@/app/api/ai/_lib/sharedAllowance": {},
     "@/app/api/ai/_lib/allowanceError": allowanceError,
     "@/app/api/ai/_lib/taskContent": { convertHtmlToText: (value) => value },
-    "@/lib/ai/batch/batchJobs": {},
+    "@/lib/ai/batch/batchJobs": { labelTaskContentHash: (input) => JSON.stringify(input) },
     "@/lib/ai/labelClassifierBatch": {},
     "@/lib/configs/general.config": { generalConfig: { hyperAiId: 100 } },
     "@/lib/ai/labelClassifierOutput": output,
