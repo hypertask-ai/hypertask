@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   aiModelDefinitions,
   aiModelOptions,
@@ -247,7 +248,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
       .catch((error) => {
         if (!cancelled) {
           console.error(error);
-          toast.error("Could not load API keys");
+          notifyError(error, { action: "load-api-keys", fallback: "Could not load API keys" });
         }
       })
       .finally(() => {
@@ -287,10 +288,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
           }));
           invalidateTeamQueries();
         } catch (error) {
-          const message = axios.isAxiosError(error)
-            ? error.response?.data?.message
-            : null;
-          toast.error(message || "Could not save API key");
+          notifyError(error, { action: "save-api-key", fallback: "Could not save API key" });
         }
       }, SAVE_DEBOUNCE_MS);
     },
@@ -335,10 +333,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
           }));
           invalidateTeamQueries();
         } catch (error) {
-          const message = axios.isAxiosError(error)
-            ? error.response?.data?.message
-            : null;
-          toast.error(message || "Could not save custom endpoint");
+          notifyError(error, { action: "save-custom-endpoint", fallback: "Could not save custom endpoint" });
         }
       }, SAVE_DEBOUNCE_MS);
     },
@@ -363,10 +358,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
       await fetchKeys();
       invalidateTeamQueries();
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not update API key");
+      notifyError(error, { action: "update-api-key-always-use", fallback: "Could not update API key" });
     }
   };
 
@@ -383,10 +375,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
       invalidateTeamQueries();
     } catch (error) {
       console.error(error);
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not update API key");
+      notifyError(error, { action: "update-api-key-enabled", fallback: "Could not update API key" });
     }
   };
 
@@ -420,10 +409,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
       toast.success("API key removed");
     } catch (error) {
       console.error(error);
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not remove API key");
+      notifyError(error, { action: "remove-api-key", fallback: "Could not remove API key" });
     } finally {
       setClearingKey((previous) => ({ ...previous, [source]: false }));
     }
@@ -472,10 +458,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
           elapsedMs: 0,
         },
       }));
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not test API key");
+      notifyError(error, { action: "test-api-key", fallback: "Could not test API key" });
     }
   };
 
