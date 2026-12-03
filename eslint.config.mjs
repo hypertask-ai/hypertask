@@ -152,7 +152,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["**/*.{ts,tsx,mts,cts}"],
+    files: ["**/*.{ts,tsx}"],
     rules: {
       "no-redeclare": "off",
       "@typescript-eslint/no-redeclare": "error",
