@@ -282,7 +282,7 @@ test("agent snapshots preserve real flag dataflow and reject unused or fake read
     perFlagLayout(dir);
     const base = commit(git, "base");
     writeFile(dir, "src/lib/mcp/auth/rateLimit.ts", `${prelude}export async function execute() { ${body} }\n`);
-    const result = await evaluate(`HTPR-${ticket} [COST] snapshot behavior`, base, commit(git, name), dir);
+    const result = await evaluate(`HTPR-${ticket} [FEATURE] snapshot behavior`, base, commit(git, name), dir);
     assert.equal(result.pass, expected, `${name}: ${result.reason}`);
   }
 });
@@ -490,13 +490,27 @@ test("App Router route handlers and spec files do not need a flag", async (t) =>
   assert.equal((await evaluate("HTPR-2 [FEATURE] non-ui files", base, head, dir)).pass, true);
 });
 
-test("small BUGFIX and INFRA changes are exempt", async (t) => {
+test("small non-visual SPEED and COST changes skip the flag requirement", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/app/api/widget/route.ts", 'export function GET() { return "old"; }\n');
+  const base = commit(git, "base");
+  writeFile(dir, "src/app/api/widget/route.ts", 'export function GET() { return "new"; }\n');
+  const head = commit(git, "faster route");
+  assert.equal((await evaluate("HTPR-2 [FEATURE] faster route", base, head, dir)).pass, false);
+  for (const tag of ["SPEED", "COST"]) {
+    const result = await evaluate(`HTPR-2 [${tag}] faster route`, base, head, dir);
+    assert.equal(result.pass, true, result.reason);
+    assert.equal(result.ownerReview, "exempt-ui");
+  }
+});
+
+test("small BUGFIX, INFRA, SPEED and COST changes are exempt", async (t) => {
   const { dir, git } = makeRepo(t);
   writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => null;\n");
   const base = commit(git, "base");
   writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => <div />;\n");
   const head = commit(git, "fix");
-  for (const tag of ["BUGFIX", "INFRA"]) {
+  for (const tag of ["BUGFIX", "INFRA", "SPEED", "COST"]) {
     const result = await evaluate(`HTPR-2 [${tag}] fix widget`, base, head, dir);
     assert.equal(result.pass, true);
     assert.equal(result.ownerReview, "exempt-ui");
@@ -2133,7 +2147,7 @@ test("BUGFIX and INFRA cannot drop an existing banner condition (PR 1580)", asyn
   const base = commit(git, "guest banner");
   writeFile(dir, "src/components/Providers.tsx", 'import { Banner } from "./Global/Banner";\nexport const Providers = () => <Banner />;\n');
   const head = commit(git, "banner for everyone");
-  for (const tag of ["BUGFIX", "INFRA"]) {
+  for (const tag of ["BUGFIX", "INFRA", "SPEED", "COST"]) {
     const result = await evaluate(`HTPR-7274 [${tag}] consent`, base, head, dir);
     assert.equal(result.pass, false);
     assert.match(result.reason, /Providers.tsx:Banner condition removed\) without a flag/);
@@ -3243,9 +3257,10 @@ const galleryServerHead = `export async function load(userId: string, items: str
 }
 `;
 
-function retiredFlagsSource(key) {
-  const setLine = key ? `\n  "${key}",` : "";
-  const clientLine = key ? `\n  "${key}": true,` : "";
+function retiredFlagsSource(keys) {
+  const list = (Array.isArray(keys) ? keys : [keys]).filter(Boolean);
+  const setLine = list.map((key) => `\n  "${key}",`).join("");
+  const clientLine = list.map((key) => `\n  "${key}": true,`).join("");
   return `import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";
 const DEFAULT_FEATURE_FLAG_MODE = "OWNER_AND_QA";
 const DEFAULT_BUGFIX_FLAG_MODE = "EVERYONE";
@@ -3300,6 +3315,47 @@ test("a pull request that only removes one flag already on for everyone passes",
   assert.equal(result.pass, true, result.reason);
   assert.equal(result.ownerReview, "exempt-ui");
   assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
+});
+
+function batchRemovalRepo(t, keys) {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
+  const modes = { "htpr-1-other": "EVERYONE" };
+  const widget = (n, guarded) => guarded
+    ? `import { useCallback } from "react";\nimport { useFlag } from "@/hooks/useFlag";\nimport { RETIRED_${n}_FLAG } from "@/lib/flags/keys";\nexport function Retired${n}({ items, extra }) {\n  const retiredOn = useFlag(RETIRED_${n}_FLAG);\n  const show = useCallback(() => items, [items, retiredOn]);\n  if (!retiredOn) return;\n  if ((retiredOn && items) || extra) return items;\n  return retiredOn && items ? items : null;\n}\n`
+    : `import { useCallback } from "react";\nexport function Retired${n}({ items, extra }) {\n  const show = useCallback(() => items, [items]);\n  if (items || extra) return items;\n  return items ? items : null;\n}\n`;
+  keys.forEach((key, n) => {
+    writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const RETIRED_${n}_FLAG = "${key}";\nexport default { key: RETIRED_${n}_FLAG, description: "Retired", shippedOn: "2026-10-09" } as const;\n`);
+    writeFile(dir, `e2e/smoke/flag-modes/${key}.json`, '{"mode":"EVERYONE"}\n');
+    writeFile(dir, `src/components/Retired${n}.tsx`, widget(n, true));
+    modes[key] = "EVERYONE";
+  });
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`);
+  const base = commit(git, "base");
+  git(["update-ref", "refs/remotes/origin/production", base]);
+  keys.forEach((key, n) => {
+    fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+    fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${key}.json`));
+    writeFile(dir, `src/components/Retired${n}.tsx`, widget(n, false));
+    delete modes[key];
+  });
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(keys));
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`);
+  writeFile(dir, "src/prisma/migrations/20261116120000_drop_retired/migration.sql", keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`).join(""));
+  return { dir, git, base, head: commit(git, "retire expired switches") };
+}
+
+test("a retirement wave of 100 flags passes and 101 exceeds the batch cap", async (t) => {
+  const keys = (count) => Array.from({ length: count }, (_, n) => `htpr-2-retired-${n}`);
+  const hundred = batchRemovalRepo(t, keys(100));
+  const passed = await evaluate("HTPR-2 [FEATURE] retire expired switches", hundred.base, hundred.head, hundred.dir);
+  assert.equal(passed.pass, true, passed.reason);
+  assert.match(passed.reason, /only removes feature flag htpr-2-retired-0,/);
+  const hundredOne = batchRemovalRepo(t, keys(101));
+  const refused = await evaluate("HTPR-2 [FEATURE] retire expired switches", hundredOne.base, hundredOne.head, hundredOne.dir);
+  assert.equal(refused.pass, false);
+  assert.match(refused.reason, /removes existing feature flag definition htpr-2-retired-0\./);
 });
 
 for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {

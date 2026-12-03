@@ -90,6 +90,29 @@ test('deleted flag definitions do not count toward the cap', () => {
   assert.deepEqual(size, { counted: 0, ignored: 500, cap: 400, overCap: false });
 });
 
+test('a flag retirement ignores deleted lines in step with the GitHub guard', () => {
+  const changes = [
+    { filenames: ['src/lib/flags/definitions/expired.ts'], additions: 0, deletions: 600, lines: 600, status: 'removed' },
+    { filenames: ['tests/retired-flag.test.cjs'], additions: 40, deletions: 600, lines: 640, status: 'modified' },
+  ];
+  assert.deepEqual(countHandWritten(changes), { counted: 40, ignored: 1200, cap: 400, overCap: false });
+  assert.deepEqual(countHandWritten([changes[0], { ...changes[1], additions: 450, lines: 1050 }]),
+    { counted: 450, ignored: 1200, cap: 400, overCap: true });
+});
+
+test('preflight ignores deletions on a flag-retirement diff and still counts additions', (t) => {
+  const definition = 'src/lib/flags/definitions/retired.ts';
+  const baseFiles = { [definition]: 500, 'tests/retired-flag.test.cjs': 600 };
+  const small = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 40 }, baseFiles);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /40 hand-written lines \(cap 400, 1100 .* skipped\)/);
+  const large = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 450 }, baseFiles);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
+});
+
 for (const status of ['added', 'modified', undefined, 'renamed']) {
   test(`flag definitions with status ${status} still count toward the cap`, () => {
     const change = { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500 };
@@ -158,10 +181,10 @@ test('NUL-delimited counts and statuses preserve unusual paths and renames', () 
     'R090', 'old => file.ts', 'new\tfile.ts', '',
   ].join('\0');
   assert.deepEqual(parseNumstat(numstat, statuses), [
-    { filenames: ['added path.ts'], lines: 1, status: 'added' },
-    { filenames: ['removed path.ts'], lines: 500, status: 'removed' },
-    { filenames: ['modified\tpath\n.ts'], lines: 5, status: 'modified' },
-    { filenames: ['old => file.ts', 'new\tfile.ts'], lines: 12, status: 'renamed' },
+    { filenames: ['added path.ts'], additions: 1, deletions: 0, lines: 1, status: 'added' },
+    { filenames: ['removed path.ts'], additions: 0, deletions: 500, lines: 500, status: 'removed' },
+    { filenames: ['modified\tpath\n.ts'], additions: 2, deletions: 3, lines: 5, status: 'modified' },
+    { filenames: ['old => file.ts', 'new\tfile.ts'], additions: 10, deletions: 2, lines: 12, status: 'renamed' },
   ]);
 });
 
