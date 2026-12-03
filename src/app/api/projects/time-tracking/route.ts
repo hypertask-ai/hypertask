@@ -7,6 +7,16 @@ import {
 } from "@/lib/projectTimeTrackingSettings";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+const timeTrackingBodySchema = z.object({
+  projectId: z.union([z.number(), z.string()]).refine((value) => {
+    const projectId = Number(value);
+    return Number.isInteger(projectId) && projectId > 0;
+  }),
+  enabled: z.boolean().optional(),
+  showTimeTotals: z.boolean().optional(),
+});
 
 export async function POST(request: NextRequest) {
   const session = await getSessionUser(request.headers);
@@ -17,14 +27,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
-  const projectId = Number(body?.projectId);
+  const parsed = timeTrackingBodySchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "projectId and a time-tracking setting are required",
+      },
+      { status: 400 }
+    );
+  }
+  const body = parsed.data;
+  const projectId = Number(body.projectId);
   const data = projectTimeTrackingUpdate(body);
-  if (
-    !Number.isInteger(projectId) ||
-    projectId <= 0 ||
-    !data
-  ) {
+  if (!data) {
     return NextResponse.json(
       {
         success: false,

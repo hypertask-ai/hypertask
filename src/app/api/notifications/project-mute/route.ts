@@ -2,6 +2,15 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+const projectMuteBodySchema = z.object({
+  projectId: z.union([z.number(), z.string()]).refine((value) => {
+    const projectId = Number(value);
+    return Number.isInteger(projectId) && projectId > 0;
+  }),
+  muted: z.boolean(),
+});
 
 const parseProjectId = (value: unknown): number | null => {
   const projectId = Number(value);
@@ -49,15 +58,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => null);
-  const projectId = parseProjectId(body?.projectId);
-  const muted = body?.muted;
-  if (!projectId || typeof muted !== "boolean") {
+  const parsed = projectMuteBodySchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid board mute preference" },
       { status: 400 },
     );
   }
+  const projectId = Number(parsed.data.projectId);
+  const muted = parsed.data.muted;
 
   if (!(await accessibleProject(session.userId, projectId))) {
     return NextResponse.json(
