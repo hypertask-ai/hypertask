@@ -8,9 +8,10 @@ import type { ITask } from "@/models/model";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
+import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
 import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
+import InstantTicketShell, { useTicketHydrated } from "./InstantTicketShell";
 
 let loadedTaskDetail: typeof import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").default | undefined;
 const loadTaskDetail = () => import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").then((module) => {
@@ -51,6 +52,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   const [historyDestination, setHistoryDestination] = useState<{ pathname: string } | null>(null);
   const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
+  const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
   const [boardShell, setBoardShell] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -118,7 +120,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     window.addEventListener("popstate", restoreSourceRoute, true);
     return () => window.removeEventListener("popstate", restoreSourceRoute, true);
   }, [location, accountId, router]);
-  useEffect(deferBoardWarming ? () => {
+  useEffect(deferBoardWarming || instantTicketOpen ? () => {
     if (accountId === null || currentUser?.id !== accountId ||
         !pathname || !["/project", "/my-tasks", "/inbox"].includes(pathname)) return;
     const connection = (window.navigator as Navigator & {
@@ -139,7 +141,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       warm();
     };
     const onReady = () => {
-      if (ready || warming) return;
+      if (ready || warming || instantTicketOpen) return;
       ready = true;
       const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
       if (deferPhoneWarm || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
@@ -189,7 +191,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [accountId, currentUser?.id, pathname, deferBoardWarming]);
+  }, [accountId, currentUser?.id, pathname, deferBoardWarming, instantTicketOpen]);
   const task = location && queryClient.getQueryData<ITask>(
     cachedTaskDetailKey(location.accountId, location.taskId),
   );
@@ -197,6 +199,8 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     if (location && !task) router.replace(window.location.pathname + window.location.search + window.location.hash);
   }, [location, task, router]);
   const showDetail = !!location && !!task && task.projectId === location.projectId && task.uniqueIndex === location.uniqueIndex;
+  const shell = instantTicketOpen && showDetail ? <InstantTicketShell task={task} /> : null;
+  const hydrated = useTicketHydrated(instantTicketOpen && showDetail ? `${location.accountId}:${location.taskId}` : null, loadTaskDetail);
   useEffect(() => {
     const nativeDetail = accountId !== null && currentUser?.id === accountId && pathname?.startsWith("/detail/project-");
     if ((!showDetail && !nativeDetail) || EmbeddedTaskDetail) return;
@@ -284,13 +288,9 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     );
   }
   if (boardCardFresh && boardShell && !showDetail) {
-    return (
-      <>
-        <div style={{ display: "contents" }} ref={setProtectedSource}><Suspense fallback={null}>{children}</Suspense></div>
-        {null}
-      </>
-    );
+    return <><div style={{ display: "contents" }} ref={setProtectedSource}><Suspense fallback={null}>{children}</Suspense></div>{null}</>;
   }
+  if (shell && (!hydrated || !EmbeddedTaskDetail)) return shell;
   if (suppressPreviousTask && showDetail && !EmbeddedTaskDetail) return null;
   if (!showDetail || !EmbeddedTaskDetail) return children;
   const detail = (
@@ -303,5 +303,5 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       embedded={false}
     />
   );
-  return <Suspense key={`${location.accountId}:${location.taskId}`} fallback={suppressPreviousTask ? null : children}>{detail}</Suspense>;
+  return <Suspense key={`${location.accountId}:${location.taskId}`} fallback={shell ?? (suppressPreviousTask ? null : children)}>{detail}</Suspense>;
 }
