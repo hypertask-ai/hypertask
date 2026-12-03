@@ -18,7 +18,7 @@ test('only the latest production push builds, and only after the cutover switch'
   assert.match(job.if, /vars\.VERCEL_PREBUILT_DEPLOY != 'false'/);
   assert.equal(job['runs-on'], 'ubuntu-latest');
   assert.equal(job['timeout-minutes'], 45);
-  assert.deepEqual(workflow.permissions, { actions: 'write', contents: 'read' });
+  assert.deepEqual(workflow.permissions, { actions: 'write', contents: 'read', deployments: 'write', statuses: 'write' });
 });
 
 test('every action is pinned to a full commit SHA', () => {
@@ -84,6 +84,46 @@ test('deploy carries the built commit as githubCommitSha so health and drift che
   assert.equal(deploy.env.SHA, '${{ steps.scope.outputs.sha }}');
   assert.match(deploy.run, /deploy --prebuilt --prod/);
   assert.match(deploy.run, /--meta githubCommitSha="\$SHA"/);
+});
+
+test('the deploy publishes the deployed URL as a step output', () => {
+  const deploy = step('Deploy prebuilt output to production');
+  assert.equal(deploy.id, 'deploy');
+  assert.match(deploy.run, /echo "url=\$url" >> "\$GITHUB_OUTPUT"/);
+});
+
+test('a real deploy records a successful GitHub Production deployment for the built SHA', () => {
+  const record = step('Record GitHub Production deployment');
+  assert.ok(record);
+  assert.equal(record.if, "steps.scope.outputs.build == 'true'");
+  assert.deepEqual(record.env, {
+    GH_TOKEN: '${{ github.token }}',
+    SHA: '${{ steps.scope.outputs.sha }}',
+    DEPLOY_URL: '${{ steps.deploy.outputs.url }}',
+  });
+  assert.match(record.run, /environment: "Production"/);
+  assert.match(record.run, /required_contexts: \[\]/);
+  assert.match(record.run, /"repos\/\$GITHUB_REPOSITORY\/deployments" --input -/);
+  assert.match(record.run, /deployments\/\$deploy_id\/statuses/);
+  assert.match(record.run, /state="success"/);
+  assert.match(record.run, /environment_url="\$DEPLOY_URL"/);
+  assert.ok(stepIndex('Record GitHub Production deployment') > stepIndex('Deploy prebuilt output to production'));
+  assert.ok(stepIndex('Record GitHub Production deployment') < stepIndex('Run production health check on the prebuilt deploy'));
+});
+
+test('a skipped build records the Vercel Ignored Build Step status that ship-check reads', () => {
+  const ignored = step('Record ignored build status');
+  assert.ok(ignored);
+  assert.equal(ignored.if, "steps.scope.outputs.build == 'false'");
+  assert.deepEqual(ignored.env, {
+    GH_TOKEN: '${{ github.token }}',
+    SHA: '${{ steps.scope.outputs.sha }}',
+  });
+  assert.match(ignored.run, /\/statuses\/\$SHA/);
+  assert.match(ignored.run, /state="success"/);
+  assert.match(ignored.run, /context="Vercel"/);
+  assert.match(ignored.run, /Ignored Build Step/);
+  assert.ok(stepIndex('Record ignored build status') < stepIndex('Run production health check on the prebuilt deploy'));
 });
 
 test('production health runs after the prebuilt deploy lands', () => {
