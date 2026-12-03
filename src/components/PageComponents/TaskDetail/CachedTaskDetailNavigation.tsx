@@ -8,8 +8,7 @@ import type { ITask } from "@/models/model";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
-import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";
+import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
 import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
 import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
 
@@ -129,7 +128,6 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     let timer: number | undefined;
     let warming = false;
     let ready = false;
-    let intent = false;
     const warm = () => {
       if (warming) return;
       warming = true;
@@ -138,13 +136,11 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     const onIntent = (event: Event) => {
       if (event.type !== "pointerdown" &&
           !(event.target instanceof Element && event.target.closest('[data-task-card], [id^="task-"][tabindex]'))) return;
-      intent = true;
-      if (ready) warm();
+      warm();
     };
     const onReady = () => {
-      if (ready) return;
+      if (ready || warming) return;
       ready = true;
-      if (intent) return warm();
       const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
       if (deferPhoneWarm || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
       timer = window.setTimeout(() => {

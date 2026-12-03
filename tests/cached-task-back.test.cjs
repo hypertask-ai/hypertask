@@ -82,6 +82,7 @@ function fixture(t, { cachedParent = true, coldViewer = false, stableChildren = 
       return true;
     } },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": coldViewer ? viewer : { __esModule: true, default: Detail },

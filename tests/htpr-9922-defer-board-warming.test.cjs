@@ -1,14 +1,16 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const navigation = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const card = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
 const keyboard = "src/hooks/Homepage/useHandleKeyDownOperations.ts";
-function expression(file, predicate, environment) {
+function expression(file, predicate, environment, modules = {}) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true);
   let match;
   function visit(node) {
@@ -19,8 +21,14 @@ function expression(file, predicate, environment) {
   assert.ok(match, `Missing runtime boundary in ${file}`);
   let node = ts.isVariableDeclaration(match) ? match.initializer : match.arguments[0];
   if (ts.isCallExpression(node)) node = node.arguments[0];
-  const js = ts.transpileModule(`return (${node.getText(source)});`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(environment), js)(...Object.values(environment));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-9922-"));
+  const subject = path.join(directory, "subject.ts");
+  try {
+    fs.writeFileSync(subject, `const { ${Object.keys(environment).join(", ")} } = require("test-env");\nexport const result = (${node.getText(source)});`);
+    return loadModule(subject, Object.assign(modules, { "test-env": environment })).result;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 const variable = name => node => ts.isVariableDeclaration(node) && node.name.getText() === name;
 const effect = (...dependencies) => node => ts.isCallExpression(node) && node.expression.getText() === "useEffect" &&
@@ -45,13 +53,16 @@ function fixture(t, enabled, options = {}) {
     accountId: 7, currentUser: { id: 7 }, pathname: options.pathname ?? "/project",
     deferBoardWarming: enabled, PRODUCT_PERFORMANCE_READY_EVENT: "ready",
     loadTaskDetail: () => { imports.push("shell"); return Promise.resolve({}); },
-    require: name => { imports.push(name); return { ensureEmojiData() {} }; },
     active: true, isActive: true, taskRef: { current: window.document.getElementById("task-1") },
     prefetchTaskDetail: () => { prefetches++; }, setHover() {},
     prefetchHoverTimeout: { current: null }, clearPrefetchHoverTimeout() {},
     setTimeout: schedule,
   };
-  environment.warmTaskDetail = expression(navigation, variable("warmTaskDetail"), environment);
+  const modules = {};
+  for (const [, specifier] of fs.readFileSync(path.join(__dirname, "..", navigation), "utf8").matchAll(/^\s+import\("([^"]+)"\)/gm)) {
+    Object.defineProperty(modules, specifier, { enumerable: true, get: () => { imports.push(specifier); return { ensureEmojiData() {} }; } });
+  }
+  environment.warmTaskDetail = expression(navigation, variable("warmTaskDetail"), environment, modules);
   return {
     environment, imports, get prefetches() { return prefetches; }, timers,
     step() { const pending = [...timers.values()]; timers.clear(); for (const callback of pending) callback(); },
@@ -68,7 +79,7 @@ for (const pathname of ["/project", "/inbox"]) {
     f.step(); f.step(); f.step();
     await Promise.resolve(); await Promise.resolve();
     assert.ok(f.imports.includes("shell"));
-    for (const module of ["@/lib/constants/emojiData", "@/firebase", "firebase/messaging", "@/components/RTE/Extensions/lazyEmojiData"]) assert.ok(f.imports.includes(module));
+    for (const specifier of ["@/lib/constants/emojiData", "@/firebase", "firebase/messaging", "@/components/RTE/Extensions/lazyEmojiData"]) assert.ok(f.imports.includes(specifier));
     expression(card, effect("prefetchTaskDetail"), f.environment)();
     assert.equal(f.prefetches, 1);
     cleanup();
@@ -91,12 +102,12 @@ for (const pathname of ["/project", "/inbox"]) {
 }
 
 for (const type of ["pointerover", "pointerdown"]) {
-  for (const early of [true, false]) test(`flag on: ${type} ${early ? "before" : "after"} ready warms only after ready`, t => {
-    const f = fixture(t, true, { width: 390, saveData: true });
+  for (const pathname of ["/project", "/my-tasks"]) test(`flag on: ${pathname} ${type} warms immediately without readiness`, t => {
+    const f = fixture(t, true, { width: 390, saveData: true, pathname });
     const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
-    if (early) { f.pointer(type); assert.deepEqual(f.imports, []); }
-    f.ready();
-    if (!early) { assert.deepEqual(f.imports, []); f.pointer(type); }
+    f.pointer(type);
+    assert.deepEqual(f.imports, ["shell"]);
+    f.ready(); f.step(); f.pointer(type);
     assert.deepEqual(f.imports, ["shell"]);
     cleanup();
   });
