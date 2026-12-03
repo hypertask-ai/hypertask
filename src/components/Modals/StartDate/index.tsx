@@ -72,10 +72,11 @@ const StartDateModal: React.FC<Props> = ({
     if (!selected) return;
     const date = selected.date ? new Date(selected.date) : undefined;
     if (mode === "Update" && inViewObject.taskId) {
+      let failure: unknown;
       try {
-        const result = await setStartDateApiHandler(date, inViewObject.taskId, setTaskStartDate);
+        const result = await setStartDateApiHandler(date, inViewObject.taskId, setTaskStartDate, (error) => { failure = error; });
         if (result === undefined) {
-          notifyError(new Error("Could not update the start date. Try again."), { action: "update-start-date", fallback: "Could not update the start date. Try again." });
+          notifyError(failure ?? new Error("Could not update the start date. Try again."), { action: "update-start-date", fallback: "Could not update the start date. Try again." });
           return;
         }
       } catch (error) {

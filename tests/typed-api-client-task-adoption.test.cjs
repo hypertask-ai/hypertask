@@ -24,6 +24,7 @@ function ui(file, data, error) {
     },
     axios: { default: { get: (...args) => read("legacy-versions", ...args), post: (...args) => read("restore", ...args), isCancel: (caught) => caught?.name === "CanceledError" } },
     "react-hot-toast": { default: { error: (value) => toasts.push(value), success() {} } },
+    "@/lib/errors/userError": { notifyError: (value) => toasts.push(value) },
     "@/lib/constants/APIRouteConstants": { taskDescriptionVersionsRoute: (id) => `/api/tasks/${id}/description-versions`, taskDescriptionRestoreRoute: (id) => `/api/tasks/${id}/description-restore` },
     "@/lib/cycles": { cycleDateRange: () => "date range" },
   };

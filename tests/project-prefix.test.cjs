@@ -565,6 +565,7 @@ test("UI create updates the automatic suggestion until edited and submits the ov
     "@/store": {},
     "@/lib/constants/keyboard-handler": { KeyCodes: { ENTER: 13, TAB: 9, J: 74, K: 75, ARROW_DOWN: 40, ARROW_UP: 38 } },
     "react-hot-toast": { error: message => { throw new Error(message); } },
+    "@/lib/errors/userError": { notifyError: () => {} },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/keys": { HTPR_6868_TICKET_PREFIX_FLAG: flagKey },
     "@/lib/projectPrefix": prefix,

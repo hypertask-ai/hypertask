@@ -236,7 +236,8 @@ export async function setDueDateApiHandler(
 export async function setStartDateApiHandler(
   startDate: Date | undefined,
   taskId: number,
-  typedWrite?: typeof setTaskStartDate
+  typedWrite?: typeof setTaskStartDate,
+  onError?: (error: unknown) => void
 ) {
   try {
     const result = typedWrite ? await typedWrite({ taskId, startDate: startDate ?? null }) : await axios.post("/api/tasks/setStartDate", {
@@ -246,6 +247,7 @@ export async function setStartDateApiHandler(
     return result.data;
   } catch (error) {
     console.log("🚀 ~ setStartDateApiHandler ~ error:", error);
+    onError?.(error);
   }
 }
 
