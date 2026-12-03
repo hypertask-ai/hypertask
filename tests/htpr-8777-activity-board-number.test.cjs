@@ -2,7 +2,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
 
-const flag = 'htpr-8777-activity-board-number'
 const report = {
   id: 88976,
   projectId: 15,
@@ -32,9 +31,8 @@ function matches(task, where) {
   return true
 }
 
-function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] } = {}) {
+function fixture({ rows = [report, hiddenId] } = {}) {
   const opened = []
-  const flagReads = []
   const db = {
     task: {
       findFirst: async ({ where }) => rows.find((row) => matches(row, where)) ?? null,
@@ -52,11 +50,7 @@ function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] 
   const route = load('src/lib/mcp/operations/agents/[agentId]/operation.ts', {
     '@/lib/flags': {
       HTPR_6868_TICKET_PREFIX_FLAG: 'htpr-6868-ticket-prefix',
-      isFeatureEnabled: async (key, userId) => {
-        flagReads.push({ key, userId })
-        if (flagError) throw new Error('flag store unavailable')
-        return key === flag && enabled
-      },
+      isFeatureEnabled: async () => false,
     },
     '@/lib/prisma': { default: db },
     '@/lib/auth/agentScope': { recordAgentBoardScopeMiss: () => {} },
@@ -90,7 +84,7 @@ function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] 
     { json: async () => body },
     { params: Promise.resolve({ agentId: 'runs' }) },
   )
-  return { post, opened, flagReads }
+  return { post, opened }
 }
 
 test('the board number from a feedback link opens activity on that ticket', async () => {
@@ -100,7 +94,6 @@ test('the board number from a feedback link opens activity on that ticket', asyn
   const body = await response.json()
   assert.equal(body.run.taskId, report.id)
   assert.deepEqual(f.opened, [{ taskId: report.id, title: null, source: 'runtime' }])
-  assert.deepEqual(f.flagReads, [{ key: flag, userId: 6 }])
 })
 
 test('the database id still opens that ticket, including with its project and board number', async () => {
@@ -130,25 +123,12 @@ test('a missed database id falls back to the named board number on that project'
   assert.deepEqual(f.opened, [{ taskId: report.id, title: null, source: 'runtime' }])
 })
 
-test('flag off keeps the database id and does not follow the board number', async () => {
-  const f = fixture({ enabled: false })
-  const opened = await f.post({ taskId: report.id, projectId: 15, boardNumber: 8777, source: 'runtime' })
-  assert.equal(opened.status, 201)
-  const missed = await f.post({ taskId: 999999, projectId: 15, boardNumber: 8777, source: 'runtime' })
-  assert.equal(missed.status, 404)
-  assert.deepEqual(f.opened, [
-    { taskId: report.id, title: null, source: 'runtime' },
-    { taskId: 999999, title: null, source: 'runtime' },
-  ])
-})
-
 test('a bare board number is not guessed onto another board', async () => {
   const f = fixture()
   const response = await f.post({ taskId: 8777, source: 'runtime' })
   assert.equal(response.status, 404)
   assert.equal((await response.json()).error, 'Task not found')
   assert.deepEqual(f.opened, [{ taskId: 8777, title: null, source: 'runtime' }])
-  assert.deepEqual(f.flagReads, [])
 })
 
 test('a number that is both a task id and a different board number is refused', async () => {
@@ -162,21 +142,6 @@ test('a number that is both a task id and a different board number is refused', 
   assert.equal(response.status, 400)
   assert.match((await response.json()).error, /board number/)
   assert.deepEqual(f.opened, [])
-})
-
-test('flag off keeps the board number as a missing task id', async () => {
-  const f = fixture({ enabled: false })
-  const response = await f.post({ taskId: 8777, projectId: 15, source: 'runtime' })
-  assert.equal(response.status, 404)
-  assert.equal((await response.json()).error, 'Task not found')
-  assert.deepEqual(f.opened, [{ taskId: 8777, title: null, source: 'runtime' }])
-})
-
-test('a flag lookup failure keeps the old lookup', async () => {
-  const f = fixture({ flagError: true })
-  const response = await f.post({ taskId: 8777, projectId: 15, source: 'runtime' })
-  assert.equal(response.status, 404)
-  assert.deepEqual(f.opened, [{ taskId: 8777, title: null, source: 'runtime' }])
 })
 
 test('projectId is accepted and any other extra field is still refused', async () => {
