@@ -119,7 +119,50 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     window.addEventListener("popstate", restoreSourceRoute, true);
     return () => window.removeEventListener("popstate", restoreSourceRoute, true);
   }, [location, accountId, router]);
-  useEffect(() => {
+  useEffect(deferBoardWarming ? () => {
+    if (accountId === null || currentUser?.id !== accountId ||
+        !pathname || !["/project", "/my-tasks", "/inbox"].includes(pathname)) return;
+    const connection = (window.navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    let idle: number | undefined;
+    let timer: number | undefined;
+    let warming = false;
+    let ready = false;
+    let intent = false;
+    const warm = () => {
+      if (warming) return;
+      warming = true;
+      void loadTaskDetail().catch(() => { warming = false; });
+    };
+    const onIntent = (event: Event) => {
+      if (event.type !== "pointerdown" &&
+          !(event.target instanceof Element && event.target.closest('[data-task-card], [id^="task-"][tabindex]'))) return;
+      intent = true;
+      if (ready) warm();
+    };
+    const onReady = () => {
+      if (ready) return;
+      ready = true;
+      if (intent) return warm();
+      const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
+      if (deferPhoneWarm || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
+      timer = window.setTimeout(() => {
+        if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
+        else warm();
+      }, 750);
+    };
+    window.addEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
+    document.addEventListener("pointerover", onIntent, { passive: true });
+    document.addEventListener("pointerdown", onIntent, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
+      document.removeEventListener("pointerover", onIntent);
+      document.removeEventListener("pointerdown", onIntent, true);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  } : () => {
     if (accountId === null || currentUser?.id !== accountId ||
         !pathname || !["/project", "/my-tasks", "/inbox"].includes(pathname)) return;
     const connection = (window.navigator as Navigator & {
@@ -132,40 +175,10 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     const warm = () => {
       if (warming) return;
       warming = true;
-      void (deferBoardWarming ? loadTaskDetail() : warmTaskDetail()).catch(() => { warming = false; });
+      void warmTaskDetail().catch(() => { warming = false; });
     };
-    const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
-    if (deferBoardWarming) {
-      let ready = false;
-      let intent = false;
-      const onIntent = (event: Event) => {
-        if (event.type !== "pointerdown" &&
-            !(event.target instanceof Element && event.target.closest('[data-task-card], [id^="task-"][tabindex]'))) return;
-        intent = true;
-        if (ready) warm();
-      };
-      const onReady = () => {
-        if (ready) return;
-        ready = true;
-        if (intent) return warm();
-        if (deferPhoneWarm || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
-        timer = window.setTimeout(() => {
-          if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
-          else warm();
-        }, 750);
-      };
-      window.addEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
-      document.addEventListener("pointerover", onIntent, { passive: true });
-      document.addEventListener("pointerdown", onIntent, { capture: true, passive: true });
-      return () => {
-        window.removeEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
-        document.removeEventListener("pointerover", onIntent);
-        document.removeEventListener("pointerdown", onIntent, true);
-        if (idle !== undefined) window.cancelIdleCallback(idle);
-        if (timer !== undefined) window.clearTimeout(timer);
-      };
-    }
     document.addEventListener("pointerdown", warm, { capture: true, passive: true });
+    const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
     if (!deferPhoneWarm && !connection?.saveData && !["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) {
       frame = window.requestAnimationFrame(() => {
         frame = window.requestAnimationFrame(() => {

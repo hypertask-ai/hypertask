@@ -147,7 +147,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     };
     useEffect(registerQuickAdd, [showCommands.show, filteredSections, store]);
 
-    const handleKeyDown = (e: any) => {
+    const handleKeyDown = (e: any, prefetchOnNavigation = false) => {
     let cmdControl = isApple&&e.metaKey || !isApple&&e.ctrlKey;
     e.preventDefault();
 
@@ -291,7 +291,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       const event = new CustomEvent('ADD_NEW_TASK_ON_NO_FOCUS');
       document.dispatchEvent(event);
     }
-    if (deferBoardWarming) {
+    if (prefetchOnNavigation) {
       if (!cmdControl && !e.altKey && !isAIChatElementFocused() &&
           (activeKeysSet.has(e.key) || e.key === 'Tab' || (appShellRailOn && e.key === ']'))) {
         document.activeElement?.closest('[id^="task-"][tabindex]')
@@ -341,7 +341,11 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       }, [filteredSections, initialSections, _currentProject]);
   
 
-        useEffect(() => {
+        useEffect(deferBoardWarming ? () => {
+            const debouncedKeyDown = throttle((e: any) => handleKeyDown(e, true), 20);
+            document.addEventListener("keydown", debouncedKeyDown);
+            return () => document.removeEventListener("keydown", debouncedKeyDown);
+        } : () => {
             const debouncedKeyDown = throttle(handleKeyDown, 20);
             
             document.addEventListener("keydown", debouncedKeyDown);
@@ -350,7 +354,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
             document.removeEventListener("keydown", debouncedKeyDown);
             };
 
-        }, [sections, undoData, showCommands, firstTask, _currentProject, handleKeyDown]);
+        }, [sections, undoData, showCommands, firstTask, _currentProject, handleKeyDown, deferBoardWarming]);
 
         useEffect(() => {
           const handleKeyDown = (e: any) => CTRL_F_handler(e)

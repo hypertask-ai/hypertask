@@ -169,7 +169,8 @@ for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: user 
     isAIChatElementFocused: () => false, _currentProject: {}, undoData: [], appShellRailOn: false,
     spaceship: { focus: { down() { env.document.getElementById("task-2").focus(); } } },
   });
-  down({ key: "ArrowDown", keyCode: 40, preventDefault() {} });
+  const cleanupKeyboard = expression(keyboard, effect("deferBoardWarming"), { ...env, handleKeyDown: down, throttle: handler => handler })();
+  env.document.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: "ArrowDown", keyCode: 40, bubbles: true, cancelable: true }));
   assert.equal(env.document.activeElement.id, "task-2");
   assert.equal(f.prefetches, baseline + 2 + Number(enabled));
   if (!enabled) {
@@ -177,6 +178,7 @@ for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: user 
     assert.equal(f.prefetches, baseline + 3, "legacy activation after keyboard focus");
   }
   cleanupDestination?.();
+  cleanupKeyboard();
   if (enabled) {
     f.pointer("pointerdown");
     assert.equal(f.prefetches, baseline + 4);
