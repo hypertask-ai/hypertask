@@ -380,7 +380,17 @@ function loadSubscriptionUpdated({
         return { count: 2 };
       },
     },
-    $transaction: async (callback) => callback(prisma),
+    $transaction: async (callback) => {
+      const previousActiveId = activeId;
+      const previousStatus = storedStatus;
+      try {
+        return await callback(prisma);
+      } catch (error) {
+        activeId = previousActiveId;
+        storedStatus = previousStatus;
+        throw error;
+      }
+    },
   };
 
   const controller = loadController(prisma, {
@@ -448,6 +458,43 @@ test("an old active update cannot replace a newer active subscription", async ()
   assert.equal(activeId(), "sub_replacement");
   assert.equal(calls.plans.length, 1);
   assert.equal(calls.teams.length, 1);
+  assert.equal(calls.users.length, 0);
+});
+
+test("a retired plan stays Expired when Stripe reports its scheduled cancellation", async () => {
+  const { controller, activeId, storedStatus, calls } = loadSubscriptionUpdated(
+    {
+      activeSubscriptionPlanId: "sub_replacement",
+      planSubscriptionId: "sub_old",
+      planStatus: "Expired",
+    },
+  );
+
+  await controller(
+    { ...stripeSubscription("sub_old", "active"), cancel_at_period_end: true },
+    stripePlan,
+  );
+
+  assert.equal(storedStatus(), "Expired");
+  assert.equal(activeId(), "sub_replacement");
+  assert.equal(calls.users.length, 0);
+});
+
+test("a superseded update rolls back its plan change", async () => {
+  const { controller, activeId, storedStatus, calls } = loadSubscriptionUpdated(
+    {
+      activeSubscriptionPlanId: "sub_replacement",
+      planSubscriptionId: "sub_old",
+      planStatus: "active",
+    },
+  );
+
+  await controller(stripeSubscription("sub_old", "past_due"), stripePlan);
+
+  assert.equal(calls.plans.length, 1);
+  assert.equal(calls.teams.length, 1);
+  assert.equal(storedStatus(), "active");
+  assert.equal(activeId(), "sub_replacement");
   assert.equal(calls.users.length, 0);
 });
 

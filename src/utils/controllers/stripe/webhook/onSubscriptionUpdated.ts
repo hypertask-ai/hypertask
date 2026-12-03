@@ -16,6 +16,13 @@ const accessRevokingPlanStatuses = [
   ...ACCESS_REVOKING_SUBSCRIPTION_STATUSES,
 ] as SubscriptionPlanStatus[];
 
+class SupersededSubscriptionUpdateError extends Error {}
+
+const falseWhenSuperseded = (error: unknown) => {
+  if (error instanceof SupersededSubscriptionUpdateError) return false;
+  throw error;
+};
+
 const teamForCustomer = (customerId: string, teamId: string) =>
   prisma.team.findFirst({
     where: {
@@ -137,10 +144,10 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
       },
     });
 
-    if (updatedTeam.count === 0) return false;
+    if (updatedTeam.count === 0) throw new SupersededSubscriptionUpdateError();
 
     return true;
-  });
+  }).catch(falseWhenSuperseded);
 
   if (!activated) return;
 
