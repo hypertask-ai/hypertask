@@ -15,6 +15,7 @@ const comment = { id: 123, taskId: 900, text: "QA pass: verified live", commentT
 const input = { flagKey: definition.key, projectId: 15, uniqueIndex: 9914, task, comment, commentWords: comment.text, laterComments: [], hasLaterFlagChange: false, ownerUserId: 6,
   shippedOn: definition.shippedOn, storedUpdatedAt: new Date("2026-12-02T00:00:00Z") };
 const regressions = ["Regression: the mobile flow is broken", "QA found a bug", "Crashes on reload"];
+const negated = ["Not a QA pass", "could not be verified live", "QA pass. Could not be verified live.", "Live check did not pass", "never passed live", "unable to verify live"];
 const later = (text, overrides = {}) => ({ ...comment, id: 124, text, ...overrides });
 for (const risk of ["none", "small"]) test(`eligible ${risk}`, () => {
   assert.equal(autoReleaseEligibilityError({ ...definition, releaseRisk: { risk } }, "OWNER_AND_QA", "EVERYONE"), null);
@@ -39,6 +40,13 @@ for (const words of [...deploymentOnly, "Question: ready? QA pass", "Switch rele
 for (const words of ["pending", "needed", "required", "scheduled", "waiting", "before", "until", "still", "not yet", "todo", "planned", "upcoming", "will check", "will verify", "will run", "will test", "needs qa", "needs check", "needs review", "must pass", "should pass", "scheduled tomorrow", "still needed"]) {
   test(`unfinished QA is not pass evidence: ${words}`, () => assert.equal(isQaPassEvidence(`QA pass ${words}`), false));
 }
+for (const words of negated) {
+  test(`negated pass ${words}`, () => { assert.equal(isQaFailureOrHold(words), true); assert.equal(isQaPassEvidence(words), false); });
+}
+test("verified live with a no-errors note stays pass evidence", () => {
+  const words = "Verified live on production. No errors observed.";
+  assert.equal(isQaFailureOrHold(words), false); assert.equal(isQaPassEvidence(words), true);
+});
 test("custom flags require their exact standalone key in the QA comment", () => {
   for (const flagKey of ["yper4-release-test", "custom.release-test"]) {
     assert.equal(autoReleaseCommentsError({ ...input, flagKey, commentWords: `QA pass: ${flagKey.toUpperCase()}` }), null);
@@ -136,6 +144,10 @@ test("PATCH releases low-risk flag and records QA source", async () => {
   assert.equal(state.writes.length, 1);
   assert.deepEqual(state.writes[0], { key: definition.key, mode: "EVERYONE", actor: { userId: 6, agentId: "runner", agentName: "Runner", reason: `ai-qa-pass:${url}`, source: "api" } });
 });
+test("PATCH releases on verified live with a no-errors note", async () => {
+  state.comment.text = "Verified live on production. No errors observed.";
+  assert.equal((await patch()).status, 200); assert.equal(state.writes.length, 1);
+});
 test("PATCH uses declared default when flag has no stored row", async () => {
   state.stored = null;
   assert.equal((await patch()).status, 200); assert.equal(state.writes.length, 1);
@@ -157,6 +169,8 @@ for (const [name, setup] of [
   ["unrelated ticket", () => { definition.key = "htpr-9000-release-test"; }],
   ["unmentioned non-htpr flag", () => { definition.key = "yper4-release-test"; }],
   ...["QA pass pending", "QA pass scheduled tomorrow", "QA pass still needed"].map((words) => [words, () => { state.comment.text = words; }]),
+  ...negated.slice(0, 3).map((words) => [`negated ${words}`, () => { state.comment.text = words; }]),
+  ["later could not be verified live", () => { state.laterComments = [later("Could not be verified live")]; }],
   ["waiting on agent", () => { state.comment.task.waitingOnAgentId = "agent-123"; }],
   ["no pass", () => { state.comment.text = "CI green"; }],
   ...deploymentOnly.map((words) => [`deployment-only ${words}`, () => { state.comment.text = words; }]),

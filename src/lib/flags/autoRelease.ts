@@ -14,16 +14,21 @@ export function autoReleaseEligibilityError(definition: FeatureFlagDefinition | 
   return null;
 }
 
+const PASS_PHRASE = /qa pass\b|qa \(pass\)|pass: live|passed live|verified live|live check.*pass|live checks? passed|live qa passed|live verification passed/i;
+const NEGATION = /\b(?:no|not|never|don't|dont|didn't|didnt|can't|cant|cannot|couldn't|couldnt|won't|wont|unable|without|unverified|untested)\b/i;
+const NEGATED_QA = /\b(?:no|not|never|don't|dont|didn't|didnt|can't|cant|cannot|couldn't|couldnt|won't|wont|unable|without)\b[^.!?\n;]{0,40}\b(?:qa|pass(?:ed)?|verif(?:y|ied)|live\s+check)/i;
+
 export function isQaFailureOrHold(words: string): boolean {
   return /qa failed|independent .* failed|\bfail(?:ed)?\b|\breopened\b|needs changes|not ready|blocked:|stays? (?:restricted|held|owner \+ qa)|not correct/i.test(words)
     || /\b(?:regression|broken|breaks|bug|crash(?:es|ed|ing)?|revert(?:ed|ing)?|rollback|rolled back)\b/i.test(words)
     || /\b(?:pending|needed|required|scheduled|waiting|before|until|still|not yet|todo|planned|upcoming|will\s+(?:check|verify|run|test)|needs\s+(?:qa|check|review)|must\s+pass|should\s+pass)\b/i.test(words)
+    || NEGATED_QA.test(words)
     || classifyAnswer(words) === "no";
 }
 
 export function isQaPassEvidence(words: string): boolean {
   if (isQaFailureOrHold(words) || /\bquestion\s*:/i.test(words) || parseSwitchQuestion(words, true)) return false;
-  return /qa pass\b|qa \(pass\)|pass: live|passed live|verified live|live check.*pass|live checks? passed|live qa passed|live verification passed/i.test(words);
+  return words.split(/[.!?\n;]+/).some((clause) => PASS_PHRASE.test(clause) && !NEGATION.test(clause));
 }
 
 type ReleaseComment = {
