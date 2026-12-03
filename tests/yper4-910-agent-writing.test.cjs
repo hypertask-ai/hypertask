@@ -214,12 +214,14 @@ test('failed logging releases the idempotency claim so the same request can reco
 })
 
 
-test('untyped embedded images require a people kind instead of losing their source', async () => {
-  const h = setup({ imageNoteLinks: false, formattedText: '<p>Evidence</p><img src="https://example.com/proof.png">' })
+test('untyped embedded images stay in the hidden agent log without losing their source', async () => {
+  const h = setup({ formattedText: '<p>Evidence</p><img src="https://example.com/proof.png">' })
   const response = await h.post()
-  assert.equal(response.status, 400)
-  assert.equal(response.body.field, 'kind')
-  assert.equal(h.calls.comments.length + h.calls.activities.length, 0)
+  assert.equal(response.status, 202)
+  assert.equal(response.body.routedTo, 'log')
+  assert.equal(response.body.visibleToPeople, false)
+  assert.equal(h.calls.comments.length, 0)
+  assert.equal(h.calls.activities.length, 1)
 })
 
 test('legacy comment edit passes the authenticated agent identity to the shared writer', async () => {

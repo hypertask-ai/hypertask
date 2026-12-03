@@ -79,7 +79,6 @@ const routes = {
 async function call(endpoint, method = 'GET') {
   captures.length = 0
   scheduled.length = 0
-  flagChecks.length = 0
   const request = new Request(`https://app.hypertask.ai${endpoint}?sessionId=private-session`, {
     method,
     headers: { Authorization: 'Bearer private-token', 'User-Agent': 'legacy-client/1.0' },
