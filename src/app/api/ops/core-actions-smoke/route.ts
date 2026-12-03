@@ -163,6 +163,17 @@ export async function POST(request: NextRequest) {
     `nookies_user=${encodeURIComponent(JSON.stringify(user))}`,
   ].join("; ");
 
+  const executeSmoke = (signal: AbortSignal) =>
+    runCoreActionsSmoke({
+      baseUrl: PRODUCTION_ORIGIN,
+      cookieHeader,
+      signal,
+      fixture: { projectId, taskId, baseSectionId, altSectionId, userId: user.id,
+        userDisplayName: user.displayName?.trim() || "Core smoke user",
+        agentId: agent.id, agentDisplayName: agent.displayName },
+      runId,
+    });
+
   let result;
   try {
     await silenceCoreSmokeEmail(user.id, prisma);
@@ -171,40 +182,19 @@ export async function POST(request: NextRequest) {
         HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
         user.id,
       );
+      if (!shouldPrune) return withCoreSmokeLock(`${projectId}:${taskId}`, executeSmoke);
       return withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {
-            await pruneCoreSmokeFixture(
-              { taskId, userId: user.id, agentId: agent.id },
-              prisma,
-            );
+            await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id }, prisma);
           } catch (error) {
             console.error("[core-actions-smoke] Fixture prune failed:", {
               error: error instanceof Error ? error.message : "unknown error",
             });
           }
         };
-        if (shouldPrune) await runPrune();
-        try {
-          return await runCoreActionsSmoke({
-            baseUrl: PRODUCTION_ORIGIN,
-            cookieHeader,
-            signal,
-            fixture: {
-              projectId,
-              taskId,
-              baseSectionId,
-              altSectionId,
-              userId: user.id,
-              userDisplayName: user.displayName?.trim() || "Core smoke user",
-              agentId: agent.id,
-              agentDisplayName: agent.displayName,
-            },
-            runId,
-          });
-        } finally {
-          if (shouldPrune) await runPrune();
-        }
+        await runPrune();
+        try { return await executeSmoke(signal); } finally { await runPrune(); }
       });
     });
   } catch (error) {

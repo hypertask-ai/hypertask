@@ -1,7 +1,5 @@
 import type { FeatureFlagDefinition } from "../definitions";
-
 export const HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG = "htpr-9897-prune-smoke-fixture";
-
 export default {
   key: HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
   kind: "bugfix",
