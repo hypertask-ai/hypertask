@@ -19,10 +19,18 @@ import {
   type TaskWithBlockingRelations,
 } from "@/utils/controllers/tasks/attachOpenBlockingTasks";
 
+type AgentStatusRead = ReturnType<typeof attachAgentStatus>;
+
+const withAgentStatus = <T extends { id: number }>(tasks: T[], rows: Awaited<AgentStatusRead>) => {
+  const agentStatusById = new Map(rows.map((row) => [row.id, row.agentStatus]));
+  return tasks.map((task) => ({ ...task, agentStatus: agentStatusById.get(task.id) ?? null }));
+};
+
 const getBoardTasks = async (
   project_id: any,
   user_id: any,
-  currentUserId?: number
+  currentUserId?: number,
+  options: { parallel?: boolean } = {}
 ) => {
   const projectId = parseInt(project_id?.toString());
   const userId = parseInt(user_id?.toString());
@@ -61,6 +69,9 @@ const getBoardTasks = async (
       return { status: 403, json: { message: "No access to this board" } };
     }
 
+    const showsSubtasksRead: Promise<boolean | undefined> = options.parallel
+      ? boardDefaultShowsSubtasks(currentUserId ?? userId)
+      : Promise.resolve(undefined);
     const tasks = await prisma.task.findMany({
       where: { projectId, ...getTaskWhere() },
       omit: taskBoardOmit,
@@ -71,6 +82,11 @@ const getBoardTasks = async (
         },
       },
     });
+    const showsSubtasks = await showsSubtasksRead;
+    const agentStatusRead: AgentStatusRead | undefined = options.parallel
+      ? attachAgentStatus(tasks, Date.now(), { userId, projectId })
+      : undefined;
+
     const tasksWithOpenBlockers = await attachOpenBlockingTasks(
       tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
     );
@@ -79,13 +95,15 @@ const getBoardTasks = async (
       currentUserId ?? userId,
     );
 
-    const tasksWithAgentStatus = await attachAgentStatus(tasksWithWaitingOnUsers, Date.now(), {
-      userId,
-      projectId,
-    });
+    const tasksWithAgentStatus = agentStatusRead
+      ? withAgentStatus(tasksWithWaitingOnUsers, await agentStatusRead)
+      : await attachAgentStatus(tasksWithWaitingOnUsers, Date.now(), {
+        userId,
+        projectId,
+      });
 
-    const showsSubtasks = await boardDefaultShowsSubtasks(currentUserId ?? userId);
-    const sanitizedProject = sanitizeProjectBoardFilters(project, currentUserId ?? userId, false, showsSubtasks);
+    const scopedShowsSubtasks = showsSubtasks ?? await boardDefaultShowsSubtasks(currentUserId ?? userId);
+    const sanitizedProject = sanitizeProjectBoardFilters(project, currentUserId ?? userId, false, scopedShowsSubtasks);
     const { allViews = [], ...projectView } =
       sanitizedProject.project_view ?? {};
     const projectPayload = sanitizedProject.project_view
