@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { CommandMode } from "@/models/enums";
 import { IAgent, ILabel, ISection, ITask, IUser } from "@/models/model";
@@ -218,7 +219,7 @@ const MyTasksBulkSelectionProviderInner = ({
   const requireSameBoard = useCallback(() => {
     const projectId = sharedProjectId(selectedTasksSnapshot());
     if (projectId == null) {
-      toast.error(MIXED_BOARD_MESSAGE);
+      notifyError(new Error(MIXED_BOARD_MESSAGE), { action: "validate-bulk-same-board", fallback: MIXED_BOARD_MESSAGE, bucket: "user" });
       return null;
     }
     return projectId;
@@ -313,9 +314,8 @@ const MyTasksBulkSelectionProviderInner = ({
               onAfterMutation();
             }
             if (undoFailures.length > 0) {
-              toast.error(
-                `${undoFailures.length} of ${data.taskIds.length} tasks could not be restored`,
-              );
+              const message = `${undoFailures.length} of ${data.taskIds.length} tasks could not be restored`;
+              notifyError(new Error(message), { action: "bulk-undo-archive-tasks", fallback: message, bucket: "user" });
               throw new Error("Partial My Tasks bulk undo failure");
             }
           },
@@ -325,9 +325,8 @@ const MyTasksBulkSelectionProviderInner = ({
       setSelectedIds(new Set(failures));
       setFailedIds(new Set(failures));
       if (failures.length > 0) {
-        toast.error(
-          `${failures.length} of ${snapshot.length} tasks could not be archived`,
-        );
+        const message = `${failures.length} of ${snapshot.length} tasks could not be archived`;
+        notifyError(new Error(message), { action: "bulk-archive-tasks", fallback: message, bucket: "user" });
       }
       onAfterMutation();
     } finally {
@@ -351,7 +350,7 @@ const MyTasksBulkSelectionProviderInner = ({
       const snapshot = selectedTasksSnapshot();
       if (snapshot.length === 0) return;
       if (sharedProjectId(snapshot) == null) {
-        toast.error(MIXED_BOARD_MESSAGE);
+        notifyError(new Error(MIXED_BOARD_MESSAGE), { action: "validate-bulk-same-board", fallback: MIXED_BOARD_MESSAGE, bucket: "user" });
         return;
       }
 
@@ -376,9 +375,8 @@ const MyTasksBulkSelectionProviderInner = ({
         setSelectedIds(nextFailedIds);
         setFailedIds(nextFailedIds);
         if (failures.length > 0) {
-          toast.error(
-            `${failures.length} of ${snapshot.length} tasks could not be updated`,
-          );
+          const message = `${failures.length} of ${snapshot.length} tasks could not be updated`;
+          notifyError(new Error(message), { action: "bulk-update-tasks", fallback: message, bucket: "user" });
         } else {
           toast.success(successText);
         }

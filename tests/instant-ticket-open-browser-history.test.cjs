@@ -167,6 +167,7 @@ test("pending AI header is quiet on ticket routes; resolved titles and other rou
     "@/lib/aiModelOptions": { getMobileAiChatModelLabel: noop },
     "@/lib/state": { useRecoilState: () => [false, noop] },
     "react-hot-toast": { __esModule: true, default: noop },
+    "@/lib/errors/userError": { notifyError: noop },
     "@/store": {},
   }).ChatHeader;
   const render = () => renderToString(React.createElement(Header));

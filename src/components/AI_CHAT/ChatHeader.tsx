@@ -47,6 +47,7 @@ import { IChatSession } from "@/models/model";
 import { getMobileAiChatModelLabel } from "@/lib/aiModelOptions";
 import { useRecoilState } from "@/lib/state";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   aiChatAutoOpenSuppressedAtom,
   aiChatExplicitOpenAtAtom,
@@ -325,8 +326,8 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         } catch {
         }
       }, 0);
-    } catch {
-      toast.error("Couldn't start a new chat. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "start-ai-chat", fallback: "Couldn't start a new chat. Please try again." });
     } finally {
       isStartingNewSessionRef.current = false;
       setIsStartingNewSession(false);
@@ -802,13 +803,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                       onClick={async () => {
                         setIsOverflowOpen(false);
                         if (!resolvedSessionId) {
-                          toast.error("No chat selected yet. Please try again in a moment.");
+                          notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
                           return;
                         }
                         try {
                           await deleteSession(resolvedSessionId);
-                        } catch {
-                          toast.error("Couldn't delete this chat. Please try again.");
+                        } catch (error) {
+                          notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
                         }
                       }}
                     />
@@ -920,13 +921,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 onClick={async () => {
                   setIsOverflowOpen(false);
                   if (!resolvedSessionId) {
-                    toast.error("No chat selected yet. Please try again in a moment.");
+                    notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
                     return;
                   }
                   try {
                     await deleteSession(resolvedSessionId);
-                  } catch {
-                    toast.error("Couldn't delete this chat. Please try again.");
+                  } catch (error) {
+                    notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
                   }
                 }}
               >
