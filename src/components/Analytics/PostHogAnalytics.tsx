@@ -410,8 +410,7 @@ export default function PostHogAnalytics({
           disable_session_recording: !recordsSessions(identity, persistenceRef.current),
           capture_performance: false,
           before_send: (event) => {
-            event = waitForPostHogIdentity(event, identityReadyRef.current);
-            if (!event) return null;
+            if (!waitForPostHogIdentity(event, identityReadyRef.current)) return null;
             if (
               event?.event === "$identify" &&
               latestIdentityRef.current.userId !== null &&
