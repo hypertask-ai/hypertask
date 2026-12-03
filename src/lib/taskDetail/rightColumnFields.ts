@@ -74,6 +74,34 @@ export function isCustomFieldFilled(
   return Boolean(values?.find((entry) => String(entry.fieldId) === id)?.value);
 }
 
+export interface RailCustomField extends CustomFieldEntry {
+  showInRail?: boolean | null;
+}
+
+export function customFieldRailRows<Field extends RailCustomField>(
+  fields: ReadonlyArray<Field>,
+  values: ReadonlyArray<CustomFieldValueEntry> | undefined,
+  edits: CustomFieldValueEdits,
+  revealedFieldId: string | null,
+): { shown: Field[]; hidden: Field[] } {
+  const isRevealed = (field: Field) => String(field.id) === revealedFieldId;
+  const visible = fields.filter(
+    (field) => isRevealed(field) || isCustomFieldFilled(field.id, values, edits),
+  );
+  return {
+    shown: visible.filter((field) => field.showInRail !== false || isRevealed(field)),
+    hidden: visible.filter((field) => field.showInRail === false && !isRevealed(field)),
+  };
+}
+
+export function revealAfterEditEnds<Revealed extends { fieldId: string }>(
+  revealed: Revealed | null,
+  fieldId: CustomFieldId,
+  savedValue: string,
+): Revealed | null {
+  return revealed?.fieldId === String(fieldId) && !savedValue ? null : revealed;
+}
+
 export interface AddFieldOption {
   key: string;
   label: string;

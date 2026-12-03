@@ -4,7 +4,9 @@ import {
   addFieldOptions,
   customFieldIdFromOptionKey,
   customFieldOptionKey,
+  customFieldRailRows,
   filledRightColumnFields,
+  revealAfterEditEnds,
   type RightColumnFieldValues,
 } from "../src/lib/taskDetail/rightColumnFields";
 
@@ -114,4 +116,28 @@ test("a value saved in the column updates Add field without a reload", () => {
   assert.deepEqual(labels({}), ["ICE"]);
   assert.deepEqual(labels({ "cf-ice": "8" }), []);
   assert.deepEqual(labels({ "cf-team": "" }), ["ICE", "Owner team"]);
+});
+
+test("a field opened from Add field hides again after its edit is cancelled", () => {
+  const fields = [
+    { id: "cf-ice", name: "ICE" },
+    { id: "cf-team", name: "Owner team", showInRail: false },
+  ];
+  const shownIds = (revealed: { taskId: number; fieldId: string } | null, edits: Record<string, string> = {}) =>
+    customFieldRailRows(fields, [], edits, revealed?.fieldId ?? null).shown.map((field) => field.id);
+  const opened = { taskId: 7, fieldId: "cf-team" };
+
+  assert.deepEqual(shownIds(null), []);
+  assert.deepEqual(shownIds(opened), ["cf-team"]);
+  assert.deepEqual(shownIds(revealAfterEditEnds(opened, "cf-team", "")), []);
+  assert.equal(revealAfterEditEnds(opened, "cf-ice", ""), opened);
+  assert.equal(revealAfterEditEnds(opened, "cf-team", "Growth"), opened);
+  assert.deepEqual(shownIds(opened, { "cf-team": "Growth" }), ["cf-team"]);
+});
+
+test("a saved field hidden from the rail moves behind More fields once its reveal ends", () => {
+  const fields = [{ id: "cf-team", name: "Owner team", showInRail: false }];
+  const rows = customFieldRailRows(fields, [{ fieldId: "cf-team", value: "Growth" }], {}, null);
+  assert.deepEqual(rows.shown, []);
+  assert.deepEqual(rows.hidden.map((field) => field.id), ["cf-team"]);
 });

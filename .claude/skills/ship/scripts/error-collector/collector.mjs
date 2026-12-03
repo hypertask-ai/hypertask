@@ -683,6 +683,7 @@ async function install(env) {
   for (const suffix of ['service', 'timer']) {
     const name = `error-collector.${suffix}`;
     if (HERE !== target) await fs.copyFile(join(HERE, '..', name), join(target, name));
+    await fs.rm(join(units, name), { force: true });
     await fs.copyFile(join(target, name), join(units, name));
   }
   command(env.USER_UNIT_CHECK || join(target, 'user-unit-check'), [join(units, 'error-collector.service'), join(units, 'error-collector.timer')], env);

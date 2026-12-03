@@ -1,7 +1,7 @@
 import { isPlanLimitReachedError } from "@/lib/planLimits";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
-import { Prisma, type Task } from "@prisma/client";
+import { Prisma, type Status, type Task } from "@prisma/client";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
 import generateRank from "@/utils/generateRank";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
@@ -77,6 +77,7 @@ async function moveTaskWithDestinationIdentity({
   currentUser,
   agentId,
   teamScope,
+  expectedStatus,
 }: {
   taskId: number;
   projectId: number;
@@ -87,6 +88,7 @@ async function moveTaskWithDestinationIdentity({
   currentUser: IUser;
   agentId?: string | null;
   teamScope?: AgentTokenTeamScope | null;
+  expectedStatus?: Status;
 }) {
   for (let attempt = 0; ; attempt++) {
     const [nextUniqueIndex, ranking] = await Promise.all([
@@ -113,6 +115,7 @@ async function moveTaskWithDestinationIdentity({
       {
         allowProjectChange: true,
         teamScope,
+        expectedStatus,
         onProjectChangedInTx: async (tx, before, after) => {
           movedPageIds = await syncTaskPagesInTx(tx, before, after);
         },
@@ -425,6 +428,7 @@ export interface MoveTaskToDifferentBoardParams {
   currentUser: IUser;
   agentId?: string | null;
   teamScope?: AgentTokenTeamScope | null;
+  expectedStatus?: Status;
 }
 
 export interface MoveTaskToDifferentBoardResult {
@@ -444,6 +448,7 @@ export async function moveTaskToDifferentBoard(
     currentUser,
     agentId,
     teamScope,
+    expectedStatus,
   } = params;
 
   const taskToMove = await getTaskWithNestedSubtasks(taskId);
@@ -486,7 +491,7 @@ export async function moveTaskToDifferentBoard(
       },
       currentUser,
       agentId,
-      { teamScope }
+      { teamScope, expectedStatus }
     );
     if (result.status !== 200) {
       if (isPlanLimitReachedError(result.json)) throw result.json;
@@ -534,6 +539,7 @@ export async function moveTaskToDifferentBoard(
     currentUser,
     agentId,
     teamScope,
+    expectedStatus,
   });
   if (result.status !== 200) {
     if (isPlanLimitReachedError(result.json)) throw result.json;
