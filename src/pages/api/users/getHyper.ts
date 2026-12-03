@@ -11,7 +11,7 @@ const handler: NextApiHandler = async (req, res) => {
 
   try {
     const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
-    const dedupe = !!session && await isFeatureEnabled(HTPR_9921_DEDUPE_API_STORMS_FLAG, session.userId);
+    const dedupe = await isFeatureEnabled(HTPR_9921_DEDUPE_API_STORMS_FLAG, session?.userId ?? 0);
     const user = await getHyperUser(dedupe);
     if (!user) {
       return res.status(400).json({ message: "Unable to find HyperAI from DB" });
