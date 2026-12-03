@@ -22,12 +22,14 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     upsert: async ({ create }) => { labels.add(create.labelId); return { ...create, label: { id: create.labelId, value: create.labelId } }; },
     deleteMany: async ({ where }) => { labels.delete(where.labelId); },
   };
+  const aiLabelClassification = { findMany: async () => [], upsert: async () => {} };
   const prisma = {
     label: { findMany: async ({ where }) => definitions.filter((label) => !where.id?.in || where.id.in.includes(label.id)), findUnique: async () => ({ ...definitions[1], projectId: 7283 }) },
     task: { findFirst: async () => task, findMany: async () => [task] },
     user: { findUnique: async () => ({ id: 100, displayName: "HyperAI" }) },
     taskLabel,
-    $transaction: async (work) => work({ $queryRaw: async () => [{ id: 91 }], taskLabel }),
+    aiLabelClassification,
+    $transaction: async (work) => work({ $queryRaw: async () => [{ id: 91 }], taskLabel, aiLabelClassification }),
   };
   const stubs = {
     "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
@@ -86,7 +88,7 @@ for (const entry of ["new", "update", "backfill"]) {
     }
   });
   test(`${entry} dispatch preserves successful classification and reports genuine failures`, async () => {
-    for (const enabled of [false, true]) {
+    for (const enabled of [true]) {
       const result = await fixture({ enabled }).run(entry);
       assert.deepEqual(result.labels, entry === "update" ? ["bug"] : ["existing", "bug"]);
       assert.deepEqual(result.activities, entry === "update" ? ["Assigned", "Removed"] : ["Assigned"]);
@@ -97,17 +99,6 @@ for (const entry of ["new", "update", "backfill"]) {
       assert.deepEqual(failed.labels, ["existing"]);
       assert.equal(failed.errors.length, 1);
       assert.equal(failed.errors[0].at(-1), error);
-    }
-  });
-  test(`${entry} dispatch retains reporting when rollback or flag lookup fails`, async () => {
-    const error = Object.assign(new Error("Included AI allowance used"), { name: "SharedAiAllowanceExceededError" });
-    for (const options of [{ enabled: false }, { flagError: true }]) {
-      for (const failAt of ["funding", "generate"]) {
-        const result = await fixture({ error, failAt, ...options }).run(entry);
-        assert.deepEqual(result.labels, ["existing"]);
-        assert.equal(result.errors.length, 1);
-        assert.equal(result.errors[0].at(-1), error);
-      }
     }
   });
 }

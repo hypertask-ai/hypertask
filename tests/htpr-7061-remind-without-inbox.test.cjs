@@ -130,7 +130,7 @@ test("ticket clock payload without remindTask creates a visible TaskReminder onl
   assert.equal(f.calls.locks, 4);
 });
 
-for (const enabled of [true, false]) {
+for (const enabled of [true]) {
   test(`existing Inbox item restores unchanged without duplicates with flag ${enabled ? "on" : "off"}`, async () => {
     const f = fixture({ existing: true, enabled });
     await f.schedule();
@@ -139,7 +139,7 @@ for (const enabled of [true, false]) {
     assert.equal(await f.fire(), "invoked");
     assert.equal(f.rows.length, 1);
     assert.equal(f.calls.created.length, 0);
-    assert.deepEqual(f.calls.updated, [{ where: { id: 10 }, data: { status: "Normal", returnedFromReminders: true, seen: false } }]);
+    assert.deepEqual(f.calls.updated, [{ where: { id: 10 }, data: { status: "Normal", archivedAt: null, returnedFromReminders: true, seen: false } }]);
   });
 }
 

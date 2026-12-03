@@ -51,7 +51,7 @@ function loadRoute(comments) {
     },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/mcp/tasks/extractPrLinks": { extractPrLinks: () => [] },
-    "@/lib/mcp/tasks/relatedTaskContext": { relatedTaskContextSelect: () => ({}) },
+    "@/lib/mcp/tasks/relatedTaskContext": { relatedTaskContextSelect: () => ({}), loadTaskAgentActivities: async () => [] },
     "@/lib/pullRequests/githubPullRequests": {
       derivePullRequestDisplayState: () => "open",
       parseGithubPullRequestUrl: () => null,
