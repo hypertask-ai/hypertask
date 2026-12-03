@@ -17,7 +17,9 @@
 | Clean only your own finished worktree and branch. | nothing yet |
 | No explanatory code comments. Express intent in code. | `eslint-local-rules/no-comments.mjs` |
 | Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`. | `eslint-local-rules/ai-funding-provider-clients.mjs`, `tests/ai-funding-provider-clients-rule.test.cjs` |
+| Agent and person ids stay distinct in assign, mention and lifecycle code. | `src/lib/identity.ts`, `tests/identity-brands.check.ts`, `tests/identity-brands.test.cjs` |
 | Trashed rows never show in a read; only trash and restore reads spread `anyStatus`. | `eslint-local-rules/soft-delete-reads.mjs`, `tests/htpr-9718-deleted-reads.test.cjs` |
+| A ticket number never changes after creation. | Only getNextUniqueTaskIndex mints it, and a create, board read, move response, manifest seed or update never derives, caps or drops it: `eslint-local-rules/ticket-number-writes.mjs`, `tests/htpr-9842-ticket-number-writes.test.cjs` |
 | Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off. | `.github/workflows/feature-flag-gate.yml`, `tests/feature-flag-gate.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
@@ -38,3 +40,4 @@
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
+| Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |

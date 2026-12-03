@@ -22,10 +22,13 @@ None reads another's output, so the job costs its slowest lane instead of their 
 A lane that fails is named in its own log group and the step fails once every lane
 has finished. Keeping them in one job holds the budget below unchanged.
 
-Static normal non-draft app PR budget after HTPR-9450: **12 jobs** per synchronize
-and opening event: `ci-tests` 7 (prepare, checks, 4 test lanes, summary), the
-verifier and its request shim, `secret-scan`, `pr-guards-trusted` and
-`feature-flag-gate`. The historical count was **24 jobs** per synchronize and opening event
+Static normal non-draft app PR budget after HTPR-9845: **18 jobs** per synchronize
+and opening event: `ci-tests` 13 (prepare, checks, 8 test lanes, production-build,
+the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
+request shim, `secret-scan`, `pr-guards-trusted`
+and `feature-flag-gate`. The production build is the one job this budget added
+before merge, and it is path-filtered: a docs-only, skill-only or test-only PR
+runs the job but skips the build (`docs/ci/47-production-build-on-pull-requests.md`). The historical count was **24 jobs** per synchronize and opening event
 (YPER4-721 adds one tiny native scanner summary job; HYCI-42 adds two test lanes;
 HYCI-45 adds a second serial lane; HYCI-32 adds the second browser half and its
 required summary job; HYCI-57 takes the page tests to four shards). The browser
@@ -48,12 +51,13 @@ which this change does not introduce.
 ### PR checks follow pstack (HTPR-9450)
 
 Counted workflow jobs for a ready internal app PR.
-Assumptions include four test lanes on a pull request (six pool plus two serial
-on a production push) and no reruns.
+Assumptions include eight test lanes on both a pull request and a production
+push (six pool plus two serial) and no reruns.
 Fixtures stay off, and one verifier journey runs.
 Repository jobs fall from 39 to 31.
 Including CodeQL's three analysis jobs, 42 becomes 34.
-CI Tests falls from 18 to 12 jobs.
+CI Tests lists 23 jobs and starts 13 of them: the eight test lanes (HTPR-9848),
+prepare, checks, the two summaries, and the production build (HTPR-9845).
 App Smoke falls from four to two jobs.
 Skipped jobs and synthetic check contexts are excluded.
 Path-specific gates can add jobs on both sides.

@@ -2,7 +2,6 @@ import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { isQuestionComment, toLines } from '@/lib/inboxDecisions'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8200_BLOCKER_LIST_FLAG } from '@/lib/flags/definitions/htpr-8200-blocker-list'
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from '@/lib/flags/definitions/htpr-8917-agent-waiting-person'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
@@ -18,9 +17,6 @@ function positiveId(value: string): number | null {
 
 export async function getBlockers(request: NextRequest, ctx: McpAuthContext) {
   if (ctx.management) return NextResponse.json({ success: false, error: 'Management tokens cannot list blockers.' }, { status: 403 })
-  if (!await isFeatureEnabled(HTPR_8200_BLOCKER_LIST_FLAG, ctx.user.id)) {
-    return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-  }
 
   const params = request.nextUrl.searchParams
   const users = params.getAll('waiting_on')
