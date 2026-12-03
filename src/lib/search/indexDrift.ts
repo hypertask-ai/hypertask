@@ -8,12 +8,12 @@ export type DriftTask = {
   id: number; title: string; status: string; ticketNumber: string | null;
   uniqueIndex: number | null; projectId: number; updatedAt: string; commentCount: number;
 };
-export type IndexedTaskTime = { updatedAt: string };
+export type IndexedTaskTime = { updatedAt: string; keywordOnly?: boolean };
 export type CommentCopyLabels = {
   taskTitle: string; taskStatus: string; taskTicketNumber: string;
   taskUniqueIndex: string; taskProjectId: string;
 };
-export type IndexedCommentCopy = CommentCopyLabels & { taskUpdatedAt: string };
+export type IndexedCommentCopy = CommentCopyLabels & { taskUpdatedAt: string; keywordOnly?: boolean };
 export const COMMENT_COPY_LABELS = ["taskTitle", "taskStatus", "taskTicketNumber", "taskUniqueIndex", "taskProjectId"] as const;
 function label(value: unknown): string {
   return value == null ? "" : String(value);
@@ -38,17 +38,17 @@ function laterEdit(editedAt: string, indexedAt: string | null): boolean {
   return edited > indexed;
 }
 export function taskRowDrifted(task: { updatedAt: string }, indexed: IndexedTaskTime | null): boolean {
-  return !indexed || laterEdit(task.updatedAt, indexed.updatedAt);
+  return !indexed || indexed.keywordOnly === true || laterEdit(task.updatedAt, indexed.updatedAt);
 }
 export function commentCopyDrifted(task: DriftTask, indexed: IndexedCommentCopy | null): boolean {
   if (task.commentCount === 0) return false;
-  if (!indexed) return true;
+  if (!indexed || indexed.keywordOnly === true) return true;
   const copied = commentCopyLabels(task);
   return COMMENT_COPY_LABELS.some((key) => copied[key] !== label(indexed[key]));
 }
 export function commentCopyDriftedByEditClock(task: DriftTask, indexed: IndexedCommentCopy | null): boolean {
   if (task.commentCount === 0) return false;
-  if (!indexed || label(indexed.taskTitle) !== label(task.title)) return true;
+  if (!indexed || indexed.keywordOnly === true || label(indexed.taskTitle) !== label(task.title)) return true;
   return laterEdit(task.updatedAt, indexed.taskUpdatedAt);
 }
 export function commentsFollowTaskEdit(args: {

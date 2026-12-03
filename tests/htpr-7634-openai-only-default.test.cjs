@@ -610,7 +610,7 @@ test("provider settings stays available with a failing key read", async () => {
       "@/lib/aiProviders": providers,
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId }) },
       "@/lib/prisma": { __esModule: true, default: { user: { findUnique: async () => ({ id: userId }) } } },
-      "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {} }) },
+      "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {}, canManage: true, ownerUserId: userId }) },
       "@/app/api/ai/_lib/byokKeys": { getOpenAiOnlyDefaultContext: context },
     });
     let status, body;
@@ -638,7 +638,7 @@ test("provider settings exposes route booleans but never sends credentials to th
     "@/lib/aiProviders": providers,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId }) },
     "@/lib/prisma": { __esModule: true, default: { user: { findUnique: async () => ({ id: userId }) } } },
-    "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {} }) },
+    "@/utils/controllers/teams/getTeamAiSettingsForViewer": { getTeamAiSettingsForViewer: async () => ({ ok: true, settings: {}, canManage: true, ownerUserId: userId }) },
     "@/app/api/ai/_lib/byokKeys": { getOpenAiOnlyDefaultContext: async (lookup) => {
       assert.equal(lookup.trustedTeamId, teamId);
       assert.equal(lookup.userId, userId);
