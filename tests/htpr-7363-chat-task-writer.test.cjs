@@ -174,7 +174,7 @@ function harness(options = {}) {
   };
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
-    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
+    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, reportServerFault() {}, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) },
     "@/lib/errors/reportError": { reportError: async (record) => reports.push(record) },
     "@/app/api/ai/_lib/aiErrorReport": { reportAiRequestError: async (record) => reports.push(record) },

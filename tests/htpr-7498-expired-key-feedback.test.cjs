@@ -185,13 +185,13 @@ test('pending classification does not delay the unchanged 401 response', async (
 })
 
 for (const handshakeMode of [null, 'OFF', new Error('Handshake flag unavailable')]) {
-  test(`keyless behavior stays unchanged when handshake flag is ${handshakeMode === null ? 'Everyone' : handshakeMode instanceof Error ? 'unavailable' : handshakeMode}`, async () => {
+  test(`keyless requests stay quiet with stale handshake mode ${handshakeMode}`, async () => {
     const fixture = setup({ handshakeMode })
     await assertUnauthorized(fixture)
     await fixture.flush()
     assert.deepEqual(fixture.classifications, [])
-    assert.deepEqual(fixture.flagLookups.filter((flag) => flag === key || flag === handshakeKey), [handshakeKey])
-    assert.deepEqual(fixture.feedback, handshakeMode === null ? [] : [unauthorized])
+    assert.deepEqual(fixture.flagLookups.filter((flag) => flag === key || flag === handshakeKey), [])
+    assert.deepEqual(fixture.feedback, [])
   })
 }
 

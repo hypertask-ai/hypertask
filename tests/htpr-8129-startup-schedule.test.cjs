@@ -1,8 +1,9 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { fakeExpiringRedis } = require("./helpers/fake-expiring-redis.cjs");
 
-function startup(t, create, overrides = {}) {
+function startup(t, create, overrides = {}, redis = fakeExpiringRedis()) {
   const values = {
     NEXT_RUNTIME: "nodejs",
     NODE_ENV: "production",
@@ -28,6 +29,7 @@ function startup(t, create, overrides = {}) {
       qstashCallbackBase: () => "https://app.example.test",
       getQstashClient: () => ({ schedules: { create } }),
     },
+    "@/lib/redis": { getRedis: async () => redis },
   });
   return { register, errors };
 }
@@ -36,14 +38,16 @@ test("QStash 503 is reported without failing Next startup; a later startup still
   const unavailable = new Error("QStash schedule request failed with status 503");
   const schedules = [];
   let healthy = false;
+  const redis = fakeExpiringRedis();
   const { register, errors } = startup(t, async (schedule) => {
     if (!healthy) throw unavailable;
     schedules.push(schedule);
     return { scheduleId: schedule.scheduleId };
-  });
+  }, {}, redis);
   await register();
   assert.deepEqual(errors, [["[instrumentation] sweep schedule registration failed", unavailable]]);
   healthy = true;
+  redis.advance(60);
   await register();
   assert.deepEqual(schedules, [{
     scheduleId: "hypertask-sweep-v1",

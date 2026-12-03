@@ -130,7 +130,7 @@ export function FileUploader({ onUpload, existingFiles }: FileUploaderProps) {
   };
   return (
     <div
-      className={`border-2 border-dashed rounded-lg p-4 transition-colors ${"border-muted-foreground/20"
+      className={`border-2 border-dashed rounded-lg [.ht-square-corners_&]:rounded-[4px] p-4 transition-colors ${"border-muted-foreground/20"
         }`}
     >
       <input
@@ -155,7 +155,7 @@ export function FileUploader({ onUpload, existingFiles }: FileUploaderProps) {
       />
 
       <div className="flex flex-col items-center justify-center gap-3 py-2">
-        <div className="rounded-full bg-primary/10 p-2">
+        <div className="rounded-full [.ht-square-corners_&]:rounded-[4px] bg-primary/10 p-2">
           <Upload strokeWidth={1.75} className="h-5 w-5 text-primary" />
         </div>
 

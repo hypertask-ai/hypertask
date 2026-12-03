@@ -1,5 +1,5 @@
 version: 15
-last_updated: 2026-11-18
+last_updated: 2026-12-02
 purpose: "Fixed-cost CI with fast releases and a provider-neutral AI review gate. App CI runs on GitHub-hosted runners; the repo is public, so hosted minutes are free. The canonical reader-facing contract is docs/ci.md; this file is the machine-readable companion."
 
 topology:
@@ -48,19 +48,20 @@ pr_job_budget:
   # mcp-cli-api-contract tail job and asserts the contract inside that summary:
   # 22 -> 21 jobs, and one queue turn after the real work instead of two. The
   # count is measured per push with scripts/ci-jobs-per-push.sh.
-  # HTPR-9450 moves the UI-driving jobs to nightly production runs. CI Tests
-  # still lists 21 jobs on a pull request, but the six browser jobs skip there
-  # and start on the nightly production run instead, so a pull request starts
-  # 15 of them. App Smoke and the two pilot workflows stop running on a pull
-  # request altogether, and the screen comparison lives in its own workflow.
-  # The second pass removes the report-only bugfix replay and the pre-push hook
-  # lane, not a UI or scanner job: a pull request starts 15 of the 21 listed, as
-  # after the first pass. A [BUGFIX] pull request starts one fewer, because its
-  # replay is repro_first inside ci-tests.yml.
+  # HTPR-9450 moves the UI-driving jobs to nightly production runs, so the six
+  # browser jobs skip on a pull request. HTPR-9848 then gives a pull request the
+  # same eight test lanes a production push runs (six pool plus two serial), and
+  # HTPR-9845 adds the pull-request production build, so CI Tests lists 23 jobs
+  # on a pull request and starts 13 of them (measured on PR 4055 with
+  # scripts/ci-jobs-per-push.sh): the eight test lanes, prepare, checks,
+  # production-build, the ci-tests summary and the browser-smoke summary.
+  # Production previously received the first production build, and a [BUGFIX]
+  # pull request starts one fewer, because its replay is repro_first inside
+  # ci-tests.yml.
   normal_synchronize_before: 21
-  normal_synchronize_after: 15
+  normal_synchronize_after: 13
   opened_before: 21
-  opened_after: 15
+  opened_after: 13
   excludes: [path_specific_jobs, previews, external_review]
   measurement: scripts/ci-jobs-per-push.sh
   pull_request_guards:
@@ -93,13 +94,6 @@ pr_job_budget:
       jobs: 2
       published_statuses: [feature-flag-gate, reconcile-feature-flag-gate]
       concurrency_group: "feature-flag-gate-${{ github.event.pull_request.number || github.ref }}"
-      queue: none
-      cancel_in_progress: true
-    - workflow: .github/workflows/ux-signoff-gate.yml
-      jobs: 1
-      published_statuses: [ux-signoff-gate, ux-signoff]
-      triggers: [workflow_dispatch]
-      concurrency_group: "ux-signoff-gate-${{ github.ref }}"
       queue: none
       cancel_in_progress: true
   context_publication: native_scanner_checks_and_combined_trusted_commit_status
@@ -301,27 +295,6 @@ required_check_settings_monitor:
     user_login_fallback: false
     interval_seconds: 120
 
-ux_signoff_chain:
-  ticket: https://app.hypertask.ai/detail/project-4060/985
-  workflow: .github/workflows/ux-signoff-chain.yml
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "29 * * * *"
-  cron_role: restart a chain that died
-  chain:
-    script: .github/scripts/schedule-chain.cjs
-    work: dispatches ux-signoff-gate.yml when the link starts, so a takeover mid-wait costs a duplicate, never a skipped hour
-    hand_off: sixty minutes after the run that just dispatched the hour began
-    dispatch: workflow_dispatch on production
-    guard: a run counts as a live link only when its event is schedule or workflow_dispatch, so a pull-request run of the gate never skips the hour
-    concurrency_group: ux-signoff-chain
-    gate_lock: ux-signoff-gate stays on the gate workflow, so the waiting link never queues a pull-request reconciliation behind it
-    reason: the gate's own cron delivered 12 of 168 runs in the seven days to 2026-11-02T04:17Z (7%, median gap 266 minutes)
-  moved_out_of: .github/workflows/ux-signoff-gate.yml
-  gate_keeps: [pull_request_target, workflow_dispatch, concurrency_group ux-signoff-gate, queue max]
-  mutates_production: false
-  never: [self_hosted_runners, paid_services]
-
 premerge_evidence:
   context: premerge-evidence
   publisher: .claude/skills/ship/scripts/ship-check
@@ -510,19 +483,6 @@ ai_model_watch:
   premium_waits_for: HTPR-7746
   automatic_model_changes: false
 
-ux_signoff:
-  context: ux-signoff
-  workflow: .github/workflows/ux-signoff-gate.yml
-  script: .github/scripts/ux-signoff-gate.mjs
-  # HTPR-9450: a person's sign-off is not a check a machine produces. The gate
-  # runs on the hourly chain's dispatch and sweeps every open production PR
-  # instead of paying a job on every pull request event.
-  triggers: [workflow_dispatch]
-  dispatched_by: .github/workflows/ux-signoff-chain.yml
-  latency: hourly
-  # HT Product Lead flips this after statuses are seeded on all open PRs.
-  required: false
-
 light_gate_dependencies:
   workflow: .github/workflows/node-version-guard.yml
   job: node-version-guard
@@ -592,7 +552,7 @@ policies:
     non_cancelling_reconciliation: []
     required_status_gates_never_cancel: []
     ticket_filing_gates_never_cancel: []
-    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, ux-signoff-gate, codex-review-gate, dependabot-lane]
+    cancelling_pull_request_workflows: [ci-tests, pr-guards-trusted, feature-flag-gate, codex-review-gate, dependabot-lane]
     exception_contract: none
     exception_guard: .github/scripts/pr-run-concurrency-guard.cjs
     exception_guard_test: tests/pr-run-concurrency.test.cjs
@@ -666,7 +626,6 @@ ci_app_api_pool:
   scopes:
     app_smoke_validation_recheck: [actions_write, pull_requests_read]
     feature_flag_evaluation_and_reconciliation: [contents_read, pull_requests_read, statuses_read]
-    ux_signoff_reconciliation: [contents_read, pull_requests_read, statuses_read]
   fallback: github_token_on_missing_secret_failed_mint_or_app_request
   fallback_is_pool_migration_proof: false
   ci_tests_reads_review_statuses: false
@@ -700,8 +659,25 @@ ci_tests:
     shard_target_seconds: 360
     job_budget_cost: 5
     coverage_guard: tests/browser-smoke-workflow.test.cjs
+  production_build:
+    ticket: https://app.hypertask.ai/detail/project-15/9845
+    job: production-build
+    triggers: [pull_request]
+    draft: excluded
+    scope: heavy_needed
+    scope_detector: .github/scripts/ci-change-scope.cjs
+    command: npm run build
+    command_source: package.json build script
+    heap_cap_mb: 3840
+    container_memory: 8g
+    container_memory_swap: 8g
+    container_cpus: 4
+    required_by: ci-tests
+    failed_cancelled_or_missing_fails_ci_tests: true
+    job_budget_cost: 1
+    coverage_guard: tests/build-memory-config.test.cjs
   docs_only:
-    jobs: [ci-tests, browser-smoke]
+    jobs: [ci-tests, production-build, browser-smoke]
     heavy_jobs: [app-smoke, browser-smoke]
     heavy_output: heavy_needed
     heavy_paths: ["docs/**", ".claude/**", "skills/**", ".agents/skills/**", "tests/**", "**/*.md"]
