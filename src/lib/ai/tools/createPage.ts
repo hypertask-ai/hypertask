@@ -45,7 +45,6 @@ export function createCreatePageTool(context: ToolContext) {
           contentType: await storedPageContentType({
             content: input.content,
             contentType: input.content_type ?? "markdown",
-            userId: user.id,
           }),
           parentPageId: input.parent_page_id,
           userId: user.id,

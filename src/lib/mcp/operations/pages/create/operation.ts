@@ -241,7 +241,6 @@ export async function POST(request: NextRequest) {
         const storedContentType = await storedPageContentType({
           content: body.content as string,
           contentType: contentType as PageContentType,
-          userId: ctx.user.id,
         })
         const page = await createPage({
           taskId: task.id,
