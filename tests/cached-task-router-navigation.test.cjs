@@ -52,6 +52,7 @@ function fixture(t, sourcePath = "/inbox") {
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
     "@/store": { currentUserAtom: {} },
     "@/hooks/useFlag": { useFlag: key => {
+      if (key === flags.HTPR_9922_DEFER_BOARD_WARMING_FLAG) return false;
       assert.equal(key, flags.HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
       return true;
     } },

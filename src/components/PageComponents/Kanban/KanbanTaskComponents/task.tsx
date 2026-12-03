@@ -38,6 +38,7 @@ import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
 import { getTaskShortcutAction } from "@/lib/keyboard/taskShortcuts";
 import { usePrefetchTaskDetail } from "@/hooks/Task Detail/usePrefetchTaskDetail";
+import { useCardTaskPrefetch } from "./useCardTaskPrefetch";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
@@ -47,7 +48,7 @@ import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
-import { HTPR_7263_PHONE_HOLD_SELECT_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
+import { HTPR_7263_PHONE_HOLD_SELECT_FLAG } from "@/lib/flags/keys";
 import type {
   DraggableProvided,
   DraggableStateSnapshot,
@@ -74,7 +75,7 @@ interface IProps {
   dragSnapshot?: DraggableStateSnapshot;
 }
 
-type TaskContentProps = IProps & { phoneHoldSelect: boolean; hasDraft: boolean; deferBoardWarming?: boolean };
+type TaskContentProps = IProps & { phoneHoldSelect: boolean; hasDraft: boolean };
 
 const TaskContent = ({
   task,
@@ -97,7 +98,6 @@ const TaskContent = ({
   dragSnapshot,
   phoneHoldSelect,
   hasDraft,
-  deferBoardWarming = false,
 }: TaskContentProps) => {
   const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
   const isApple = useDeviceContext();
@@ -830,19 +830,7 @@ const TaskContent = ({
       setActive(false);
   }, [isActive, task.id, sectionIndex, showAssignModal, showSearchTasks, showCommands.show, setActiveSection]);
 
-  useEffect(() => {
-    if (deferBoardWarming) {
-      const card = taskRef.current;
-      if (!card) return;
-      card.addEventListener("htpr-9922-task-prefetch-intent", prefetchTaskDetail);
-      card.addEventListener("pointerdown", prefetchTaskDetail, { passive: true });
-      return () => {
-        card.removeEventListener("htpr-9922-task-prefetch-intent", prefetchTaskDetail);
-        card.removeEventListener("pointerdown", prefetchTaskDetail);
-      };
-    }
-    if (active || isActive) prefetchTaskDetail();
-  }, [active, isActive, prefetchTaskDetail, deferBoardWarming]);
+  useCardTaskPrefetch(taskRef, active || isActive, prefetchTaskDetail);
 
   useEffect(() => {
     return () => clearPrefetchHoverTimeout();
@@ -991,18 +979,10 @@ const TaskContentWithOwnDrafts = React.memo(function TaskContentWithOwnDrafts(pr
 });
 
 export default function Task(props: IProps) {
-  const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const phoneHoldSelect = useFlag(HTPR_7263_PHONE_HOLD_SELECT_FLAG);
   const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const boardCardData = useBoardCardData(props.task.projectId);
   const contentProps = { ...props, phoneHoldSelect: Boolean(phoneHoldSelect) };
-  if (deferBoardWarming) {
-    return boardCardDataOnce && boardCardData ? (
-      <MemoizedTaskContent {...contentProps} deferBoardWarming hasDraft={boardCardData.draftTaskIds.has(props.task.id)} />
-    ) : (
-      <TaskContentWithOwnDrafts {...contentProps} deferBoardWarming />
-    );
-  }
   return boardCardDataOnce && boardCardData ? (
     <MemoizedTaskContent {...contentProps} hasDraft={boardCardData.draftTaskIds.has(props.task.id)} />
   ) : (
