@@ -7,7 +7,6 @@ import {
 } from "@tiptap/suggestion";
 import tippy from "tippy.js";
 import MentionList from "../../Components/AI_Chat/MentionList";
-import axios from "axios";
 import { stableClientRect } from "../../suggestionAnchor";
 import { mentionCommand } from "../../mentionCommand";
 import type { MentionItem } from "@/models/model";
@@ -43,8 +42,12 @@ const createMentionData = (
         const url = `/api/ai/chat/mention?param=${encodeURIComponent(
           query || "all"
         )}${projectId ? `&projectId=${projectId}` : ""}`;
-        const res = await axios.get(url);
-        if (res?.data?.length > 0) return res.data;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Mention search failed with ${response.status}`);
+        }
+        const results = (await response.json()) as MentionSearchResult[] | null;
+        if (results && results.length > 0) return results;
         return [{ type: "no-results", name: "No results found" }];
       } catch {
         return [{ type: "error", name: "Error loading results" }];

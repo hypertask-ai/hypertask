@@ -1,6 +1,5 @@
 import { ReactRenderer } from "@tiptap/react";
 import tippy from "tippy.js";
-import axios from "axios";
 import MentionList, {
   type MentionListRef,
   type MentionSearchItem,
@@ -25,14 +24,17 @@ export const createMentionData = (
           mentionProjectId,
           localStorage.getItem("MENTION_PROJECT_ID"),
         );
-        let url = `/api/tasks/searchByParam?param=${data}&projectId=${projectId}`;
-        const result = await axios.get(url);
-        if (result && result.data) {
-          return result.data;
-        } else {
-          console.log("🤔 ~ @Mention: No results found");
-          return [];
+        const url = `/api/tasks/searchByParam?param=${data}&projectId=${projectId}`;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Mention search failed with ${response.status}`);
         }
+        const result = (await response.json()) as MentionSearchItem[] | null;
+        if (result) {
+          return result;
+        }
+        console.log("🤔 ~ @Mention: No results found");
+        return [];
       } catch (error) {
         console.error("Error fetching tasks:", error);
         return [];
