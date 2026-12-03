@@ -226,15 +226,13 @@ const helperMocks = {
 
 test("inert plain-text helpers preserve normal HTML and entity output", t => {
   withDom(t);
-  const js = load("src/utils/htmlToString.js").default;
-  const tsHelper = load("src/utils/helperFunctions/helperFunctions.ts", helperMocks).convertToPlain;
+  const convertToPlain = load("src/utils/helperFunctions/helperFunctions.ts", helperMocks).convertToPlain;
   for (const html of ["", "Plain", "<html><head></head><body><p>Saved description</p></body></html>", "<p>Hello <strong>world</strong> &amp; friends</p>",
     "<p>First</p><p>Second<br>line</p>", '<p>&lt;b&gt; &amp;quot; &#39;</p>',
     '<p>A<img src="https://example.com/image.png" alt="image">B</p>']) {
     const before = document.createElement("div");
     before.innerHTML = html;
-    assert.equal(js(html), before.textContent || "");
-    assert.equal(tsHelper(html), before.textContent || "");
+    assert.equal(convertToPlain(html), before.textContent || "");
   }
 });
 
@@ -248,7 +246,7 @@ test("inert notification parsers preserve previews, quote removal and mention hi
   const { renderCommentPreview, renderCommentMentionSimple } = load("src/components/notifications/NotificationRow.tsx", {
     ...mocks, "next/dynamic": renderMocks["next/dynamic"],
     "@/utils/undoActions/helperFuncs": renderMocks["@/utils/undoActions/helperFuncs"],
-    "@/utils/helperFunctions/helperFunctions": { convertToPlain: load("src/utils/htmlToString.js").default },
+    "@/utils/helperFunctions/helperFunctions": { convertToPlain: load("src/utils/helperFunctions/helperFunctions.ts", helperMocks).convertToPlain },
   }, "\nexport { renderCommentPreview };\n");
   assert.equal(renderCommentPreview('<p>Hello <strong>world</strong> &amp; friends</p>'), "Hello world & friends");
   const quote = '<p><span data-type="mention">Alice</span> said:</p><blockquote><p>Old text</p></blockquote>';
