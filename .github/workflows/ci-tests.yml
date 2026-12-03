@@ -1008,6 +1008,10 @@ jobs:
             ghcr.io/hypertask-ai/ci-node:24-bookworm@sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f \
             timeout --signal=KILL 40m npm run build
 
+      - name: Check startup bundle size ceilings
+        if: steps.scope.outputs.heavy_needed == 'true' && steps.build.outcome == 'success'
+        run: node scripts/speed/check-bundle-budget.mjs --print-json
+
       - name: Prove the production build ran
         if: always()
         env:

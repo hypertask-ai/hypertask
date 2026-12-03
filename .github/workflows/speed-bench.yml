@@ -19,6 +19,10 @@ on:
         description: Turn every Owner + QA switch on for both builds
         type: boolean
         default: false
+      enforce:
+        description: Fail the comparison when the candidate regresses past a speed ceiling
+        type: boolean
+        default: false
 permissions: { contents: read }
 env:
   DATABASE_URL: postgresql://browser_smoke:browser_smoke@127.0.0.1:5432/hypertask_smoke
@@ -204,9 +208,14 @@ jobs:
           measure candidate
       - if: inputs.compare_base
         working-directory: app-candidate
+        env: { ENFORCE: '${{ inputs.enforce }}' }
         run: |
-          node scripts/speed/bench-ci-report.mjs --out ../report/candidate.json --compare ../report/base.json > ../report/comparison.md
+          args=(--out ../report/candidate.json --compare ../report/base.json)
+          if [ "$ENFORCE" = 'true' ]; then args+=(--enforce); fi
+          status=0
+          node scripts/speed/bench-ci-report.mjs "${args[@]}" > ../report/comparison.md || status=$?
           cat ../report/comparison.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: speed-bench-report, path: report, if-no-files-found: warn }
