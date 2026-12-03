@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   BOARD_WEBHOOK_MAX_ATTEMPTS,
   BOARD_WEBHOOK_RETRY_WINDOW_MINUTES,
@@ -234,7 +235,7 @@ export default function WebhooksSection() {
       });
       const data = (await response.json()) as WebhooksResponse;
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? "Could not load webhooks");
+        throw Object.assign(new Error(data.error ?? "Could not load webhooks"), { status: response.status, response: { status: response.status, data } });
       }
       if (signal?.aborted) return;
       const nextEndpoints = data.endpoints ?? [];
@@ -249,7 +250,7 @@ export default function WebhooksSection() {
       if (signal?.aborted) return;
       setEndpoints([]);
       setDeliveries([]);
-      toast.error(error instanceof Error ? error.message : "Could not load webhooks");
+      notifyError(error, { action: "load-webhooks", fallback: "Could not load webhooks" });
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -312,7 +313,7 @@ export default function WebhooksSection() {
       };
       if (!actionRequestIsCurrent(requestToken, requestTeamId)) return;
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? `Could not ${action} webhook`);
+        throw Object.assign(new Error(data.error ?? `Could not ${action} webhook`), { status: response.status, response: { status: response.status, data } });
       }
       if (data.secret) {
         setRevealedSecret({
@@ -325,7 +326,7 @@ export default function WebhooksSection() {
       setRefreshVersion((current) => current + 1);
     } catch (error) {
       if (actionRequestIsCurrent(requestToken, requestTeamId)) {
-        toast.error(error instanceof Error ? error.message : "Webhook action failed");
+        notifyError(error, { action: "run-webhook-action", fallback: "Webhook action failed" });
       }
     } finally {
       finishActionRequest(requestToken);
@@ -360,7 +361,7 @@ export default function WebhooksSection() {
       };
       if (!actionRequestIsCurrent(requestToken, requestTeamId)) return;
       if (!response.ok || !data.success || !data.endpoint || !data.secret) {
-        throw new Error(data.error ?? "Could not add endpoint");
+        throw Object.assign(new Error(data.error ?? "Could not add endpoint"), { status: response.status, response: { status: response.status, data } });
       }
       setRevealedSecret({
         endpointId: data.endpoint.id,
@@ -372,7 +373,7 @@ export default function WebhooksSection() {
       toast.success("Webhook endpoint added");
     } catch (error) {
       if (actionRequestIsCurrent(requestToken, requestTeamId)) {
-        toast.error(error instanceof Error ? error.message : "Could not add endpoint");
+        notifyError(error, { action: "add-webhook-endpoint", fallback: "Could not add endpoint" });
       }
     } finally {
       finishActionRequest(requestToken);
@@ -395,13 +396,13 @@ export default function WebhooksSection() {
       const data = (await response.json()) as { success?: boolean; error?: string };
       if (!actionRequestIsCurrent(requestToken, requestTeamId)) return;
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? "Could not update endpoint");
+        throw Object.assign(new Error(data.error ?? "Could not update endpoint"), { status: response.status, response: { status: response.status, data } });
       }
       setRefreshVersion((current) => current + 1);
       toast.success(active ? "Webhook enabled" : "Webhook paused");
     } catch (error) {
       if (actionRequestIsCurrent(requestToken, requestTeamId)) {
-        toast.error(error instanceof Error ? error.message : "Could not update endpoint");
+        notifyError(error, { action: "update-webhook-endpoint", fallback: "Could not update endpoint" });
       }
     } finally {
       finishActionRequest(requestToken);
@@ -430,7 +431,7 @@ export default function WebhooksSection() {
       const data = (await response.json()) as { success?: boolean; error?: string };
       if (!actionRequestIsCurrent(requestToken, requestTeamId)) return;
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? "Could not delete endpoint");
+        throw Object.assign(new Error(data.error ?? "Could not delete endpoint"), { status: response.status, response: { status: response.status, data } });
       }
       setEndpoints((current) => current.filter(({ id }) => id !== endpoint.id));
       if (selectedId === endpoint.id) setSelectedId(null);
@@ -440,7 +441,7 @@ export default function WebhooksSection() {
       toast.success("Webhook endpoint deleted");
     } catch (error) {
       if (actionRequestIsCurrent(requestToken, requestTeamId)) {
-        toast.error(error instanceof Error ? error.message : "Could not delete endpoint");
+        notifyError(error, { action: "delete-webhook-endpoint", fallback: "Could not delete endpoint" });
       }
     } finally {
       finishActionRequest(requestToken);

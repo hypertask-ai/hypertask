@@ -9,6 +9,7 @@ import {
 } from "@/components/Common/CommonModalComponents";
 import { ModalBody } from "reactstrap";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { Trash2 } from "lucide-react";
 import { base64ToFile } from "@/utils/api/Task Detail";
 import {
@@ -117,11 +118,11 @@ const AgentModal: React.FC<AgentModalProps> = ({ closeHandler }) => {
     event.target.value = "";
 
     if (file.size > MAX_PHOTO_BYTES) {
-      toast.error("Image must be 2MB or smaller");
+      notifyError(null, { action: "upload-agent-photo", fallback: "Image must be 2MB or smaller", bucket: "user" });
       return;
     }
     if (!file.type.startsWith("image/")) {
-      toast.error("Please choose a PNG or JPG image");
+      notifyError(null, { action: "upload-agent-photo", fallback: "Please choose a PNG or JPG image", bucket: "user" });
       return;
     }
 
@@ -178,11 +179,11 @@ const AgentModal: React.FC<AgentModalProps> = ({ closeHandler }) => {
 
     const name = displayName.trim();
     if (!name) {
-      toast.error("Display name is required");
+      notifyError(null, { action: "save-agent", fallback: "Display name is required", bucket: "user" });
       return;
     }
     if (!isEditMode && runtimeType === "NATIVE" && !prompt.trim()) {
-      toast.error("Add instructions for this agent");
+      notifyError(null, { action: "save-agent", fallback: "Add instructions for this agent", bucket: "user" });
       return;
     }
     setSaving(true);
@@ -207,14 +208,8 @@ const AgentModal: React.FC<AgentModalProps> = ({ closeHandler }) => {
         toast.success("Agent created");
         closeHandler(newAgent);
       }
-    } catch (e) {
-      toast.error(
-        e instanceof Error
-          ? e.message
-          : isEditMode
-            ? "Failed to update agent"
-            : "Failed to create agent",
-      );
+    } catch (error) {
+      notifyError(error, { action: "save-agent", fallback: isEditMode ? "Failed to update agent" : "Failed to create agent" });
     } finally {
       setSaving(false);
     }
