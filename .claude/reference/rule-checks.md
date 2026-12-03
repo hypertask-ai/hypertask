@@ -18,10 +18,10 @@
 | No explanatory code comments. Express intent in code. | `eslint-local-rules/no-comments.mjs` |
 | Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`. | `eslint-local-rules/ai-funding-provider-clients.mjs`, `tests/ai-funding-provider-clients-rule.test.cjs` |
 | Trashed rows never show in a read; only trash and restore reads spread `anyStatus`. | `eslint-local-rules/soft-delete-reads.mjs`, `tests/htpr-9718-deleted-reads.test.cjs` |
-| Visible UI ships behind a private Owner + QA flag with live proof and review notes; no pre-build wireframe sign-off. | `.github/workflows/feature-flag-gate.yml`, `tests/feature-flag-gate.test.cjs` |
+| Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off. | `.github/workflows/feature-flag-gate.yml`, `tests/feature-flag-gate.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
-| Coding and agent work runs on subscriptions; pay-per-use AI APIs are forbidden unless Valentin approves; monthly Anthropic and Google free API gifts are client-only. | nothing yet |
+| Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only. | nothing yet |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |

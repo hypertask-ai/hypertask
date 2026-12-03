@@ -32,6 +32,7 @@
   ".github/scripts/shard-containers.mjs": 6,
   ".github/scripts/shard-tests.mjs": 14,
   ".github/scripts/ts-route-surface.mjs": 4,
+  ".github/scripts/ux-signoff-gate.mjs": 14,
   ".github/scripts/visual-baseline-guard.mjs": 21,
   ".github/scripts/visual-change-scope.cjs": 10,
   ".github/workflows/ai-review-mirror.yml": 20,
@@ -57,6 +58,7 @@
   ".github/workflows/schema-drift.yml": 1,
   ".github/workflows/speed-live.yml": 1,
   ".github/workflows/stuck-job-recovery.yml": 41,
+  ".github/workflows/ux-signoff-gate.yml": 8,
   ".github/workflows/vercel-deploy-log.yml": 7,
   ".github/workflows/visual-regression.yml": 16,
   ".github/workflows/watch-delivery-report.yml": 9

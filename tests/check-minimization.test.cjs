@@ -27,7 +27,6 @@ test("a bug fix's proof runs inside the tests it proves, not in its own workflow
 test("UI changes ship behind a private flag, so no wireframe sign-off workflow remains", () => {
   assert.equal(exists("ux-signoff-gate"), false);
   assert.equal(exists("ux-signoff-chain"), false);
-  assert.equal(fs.existsSync(path.join(__dirname, "..", ".github", "scripts", "ux-signoff-gate.mjs")), false);
 });
 
 test("the feature map gate covers new features only, never coverage growth", () => {

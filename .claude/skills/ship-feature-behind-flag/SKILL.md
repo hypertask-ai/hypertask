@@ -36,4 +36,4 @@ Use with `verify-hypertask` (before the PR), `simplify-before-pr` and `design-co
 ## Notes
 
 - Features stay behind their ticket flag in its declared mode. They do not get the "bug fixes may deploy directly to production" exception that `fix-bug` has.
-- Visible UI needs no pre-build wireframe sign-off: build it behind the ticket's `OWNER_AND_QA` flag. When it is live for Owner + QA, comment the flag link, live verification screenshots, what changed, what Valentin should look at, and any new component it adds (Valentin, 2026-12-02).
+- New or changed visible UI needs his yes on the ticket's clickable wireframe before code: load `wireframe` and move to **UX Sign-off**. UX decisions inside an approved wireframe are yours (Valentin, 2026-10-10).

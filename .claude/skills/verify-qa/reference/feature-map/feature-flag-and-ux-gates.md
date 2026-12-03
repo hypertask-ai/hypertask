@@ -1,4 +1,4 @@
-# Feature-flag gate
+# Feature-flag and UX sign-off gates
 
 ## Sub-features
 
@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-The feature-flag-gate check uses trusted production code and posts commit statuses. Pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. The ux-signoff gate is retired (HTPR-9864): visible UI ships behind its Owner + QA flag with no pre-build wireframe sign-off. This is infrastructure, with no app UI or account writes.
+The feature-flag-gate and ux-signoff checks use trusted production code and post commit statuses. Feature-flag pull request events evaluate only their target; fleet reconciliation runs on a fifteen-minute schedule. The ux-signoff gate runs only on that hourly dispatch and on manual dispatch, not on pull request events (HTPR-9450). This is infrastructure, with no app UI or account writes.
 
 ## Driving it with agent-browser
 
@@ -25,14 +25,19 @@ No browser. Drive it with `gh`. Verified 2026-11-20:
    'evaluated [0-9]+, skipped [0-9]+|skip #[0-9]+'` prints lines such as
    `skip #3718: unchanged since its last status under 30 minutes ago` and
    `evaluated 108, skipped 3`.
-4. Read the live per-PR status, not a stamp:
+4. UX sign-off only runs on dispatch:
+   `gh run list --workflow=ux-signoff-gate.yml --limit 3` shows
+   `workflow_dispatch` events; the log reconciles PRs with verdicts such as
+   `No visible UI change` and `No new component file; reused UI ships behind
+   its flag without a wireframe`.
+5. Read the live per-PR status, not a stamp:
    `gh api repos/hypertask-ai/hypertask/commits/<head>/statuses --jq
    '.[]|select(.context=="feature-flag-gate")|{state,description}'`.
-5. Count cancellations before calling the fleet healthy:
+6. Count cancellations before calling the fleet healthy:
    `gh run list --workflow=feature-flag-gate.yml --event schedule --limit 5`.
    Three of the five runs on 2026-11-20 were `cancelled` at about ten minutes;
    record that as a gap.
-6. Do not generate PR events or dispatch to force a sweep.
+7. Do not generate PR events or dispatch to force a sweep.
 
 - The first run after a change keeps skipping PRs already stamped `success`/`failure` with unchanged head, base, title and labels; the status description/format is not part of the fingerprint, so a format change alone never forces a full judge.
 - A later run within 30 minutes skips PRs whose head, base, title and labels are unchanged (`skip #N: unchanged since its last status under 30 minutes ago`, then `evaluated N, skipped M`).
@@ -55,6 +60,7 @@ Save a post-merge PR run showing target success and fleet skip, plus two schedul
 ### Automated evidence
 
 `node --test tests/feature-flag-reconcile-workflow.test.cjs` exercises unchanged-PR skipping, metadata invalidation, rate-limit handling and genuine API failures with workflow fixtures.
+`node --test tests/ux-signoff-gate.test.cjs` exercises UX verdicts and reconciliation, including rate-limit skips without stale approval and refusal of ordinary API failures.
 
 ### Imported formatter gates
 

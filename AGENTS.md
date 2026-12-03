@@ -3,7 +3,6 @@
 Ship lane: protected
 
 Start with `/ship` and [.claude/skills/INDEX.md](.claude/skills/INDEX.md).
-House rules live in the shared source.
 Load each skill at its step.
 Read references before acting.
 Command paths are repo-relative.
@@ -27,16 +26,14 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - No explanatory code comments. Express intent in code.
 - Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
-- Visible UI ships behind a private Owner + QA flag with live proof and review notes; no pre-build wireframe sign-off.
+- Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off.
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
-- Coding and agent work runs on subscriptions; pay-per-use AI APIs are forbidden unless Valentin approves; monthly Anthropic and Google free API gifts are client-only.
+- Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.
 
 Enforcement: [rule checks](.claude/reference/rule-checks.md).
 
 ## Read X when Y
-
-Read linked sections on demand.
 
 | When | Read |
 |---|---|

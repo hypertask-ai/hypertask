@@ -2115,6 +2115,8 @@
   "tests/utils/aiChat/extractPastedImageFiles.test.ts": 216,
   "tests/utils/controllers/notifications/mentionText.test.ts": 200,
   "tests/utils/controllers/pages/pageService.test.ts": 1090,
+  "tests/ux-signoff-chain.test.cjs": 10,
+  "tests/ux-signoff-gate.test.cjs": 13722,
   "tests/velocity.test.cjs": 12,
   "tests/vercel-ignore-build.test.cjs": 7595,
   "tests/vercel-log-read-paths.test.cjs": 59,
