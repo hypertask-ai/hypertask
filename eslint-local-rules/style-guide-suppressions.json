@@ -273,7 +273,7 @@
   },
   "src/app/login/EmailAuth/EmailAuthComponents.tsx": {
     "hypertask-style/no-raw-tailwind-colors": {
-      "count": 15
+      "count": 3
     }
   },
   "src/app/login/Login-2-AB-test/index.tsx": {

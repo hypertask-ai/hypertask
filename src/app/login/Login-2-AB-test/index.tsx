@@ -13,6 +13,9 @@ const LoginMinimal = () => {
 
     const emailAuthStyleConfig: EmailAuthStyleConfig = {
         container: "w-full",
+        card: "border-2 border-gray-600 p-6 rounded-lg",
+        iconWrapper: "w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4",
+        icon: "w-8 h-8 text-white",
         input: "w-full px-3 text-dense h-12 py-3 bg-transparent border-2 border-gray-600 rounded text-white placeholder-gray-400 outline-none focus:border-gray-500 transition-colors",
         button: "w-full py-3 px-6 rounded-md font-medium transition-all shadow-sm",
         buttonPrimary: "text-white bg-[#18181b] text-content hover:bg-opacity-10",
@@ -20,7 +23,9 @@ const LoginMinimal = () => {
         error: "p-3 bg-red-900/20 border border-red-500/20 rounded-lg text-red-400 text-content",
         text: "text-gray-400",
         textSecondary: "text-gray-400 hover:text-white text-content",
-        heading: "text-white font-semibold"
+        heading: "text-white font-semibold",
+        emphasis: "text-white",
+        link: "inline-flex items-center gap-1.5 text-content text-gray-400 hover:text-white transition-colors"
     }
 
     return (
