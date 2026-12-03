@@ -23,6 +23,8 @@ import { HTPR_8339_TEMPLATE_SWITCH_QUESTION_FLAG } from "@/lib/flags/definitions
 import { YPER4_801_MANAGER_LEASE_FLAG_SWITCH_FLAG } from "@/lib/flags/definitions/yper4-801-manager-lease-flag-switch";
 import { isManagerClassAgentName, MANAGER_GRANT_HEADER, requireCurrentManagerGrant } from "@/lib/flags/managerLease";
 import { undoesAgentOff } from "@/lib/flags/agentOffUndo";
+import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";
+import { autoReleaseCommentsError, autoReleaseEligibilityError } from "@/lib/flags/autoRelease";
 import { authorize } from "@/lib/flags/agentAuthorization";
 import { lockCommentReactions } from "@/lib/mcp/comments/reactionLock";
 import prisma from "@/lib/prisma";
@@ -78,17 +80,18 @@ export async function PATCH(request: NextRequest) {
     }
     const text = await request.text();
     if (text.length > 4096) return noStore({ error: "Request is too large" }, 413);
-    const body = JSON.parse(text) as { key?: unknown; mode?: unknown; reason?: unknown; review?: unknown; failure?: unknown; ownerRequest?: unknown } | null;
+    const body = JSON.parse(text) as { key?: unknown; mode?: unknown; reason?: unknown; review?: unknown; failure?: unknown; ownerRequest?: unknown; qaPass?: unknown } | null;
     if (!body || Array.isArray(body) || typeof body.key !== "string"
       || typeof body.mode !== "string" || !FEATURE_FLAG_MODES.includes(body.mode as FeatureFlagMode)) {
       return noStore({ error: "Invalid feature flag" }, 400);
     }
-    const evidenceKinds = ["reason", "review", "failure", "ownerRequest"].filter((field) => Object.hasOwn(body, field));
+    const evidenceKinds = ["reason", "review", "failure", "ownerRequest", "qaPass"].filter((field) => Object.hasOwn(body, field));
     if (evidenceKinds.length > 1) {
       return noStore({ error: "Provide only one evidence type" }, 400);
     }
     const usesReview = evidenceKinds[0] === "review";
     const usesFailure = evidenceKinds[0] === "failure";
+    const usesQaPass = evidenceKinds[0] === "qaPass";
     if (usesReview) throw new FeatureFlagApprovalError("Review receipts cannot authorize a flag switch");
     const parsedAttestation = body.ownerRequest === undefined ? undefined : ownerRequestSchema.safeParse(body.ownerRequest);
     if (parsedAttestation && !parsedAttestation.success) {
@@ -103,7 +106,7 @@ export async function PATCH(request: NextRequest) {
         throw new FeatureFlagApprovalError("A failure record can only hold a flag at Owner + QA");
       }
     }
-    const source = attestation ? attestation.source : body.reason;
+    const source = usesQaPass ? body.qaPass : attestation ? attestation.source : body.reason;
     const link = typeof source === "string" && source.length <= 500
       ? /^https:\/\/app\.hypertask\.ai\/detail\/project-([1-9]\d{0,8})\/([1-9]\d{0,8})#comment-([1-9]\d{0,8})$/.exec(source)
       : null;
@@ -121,11 +124,52 @@ export async function PATCH(request: NextRequest) {
       userId: ctx.user.id,
       agentId: ctx.agentId as string,
       agentName: agent.displayName,
-      reason: usesFailure ? `live-qa-failed:${body.failure}` : source as string,
+      reason: usesQaPass ? `ai-qa-pass:${body.qaPass}` : usesFailure ? `live-qa-failed:${body.failure}` : source as string,
       source: "api",
     }, async (tx) => {
       if (requiresManagerGrant) {
         await requireCurrentManagerGrant(tx, { agentId: ctx.agentId as string, grant: managerGrant });
+      }
+      if (usesQaPass) {
+        const definition = FEATURE_FLAG_DEFINITIONS.find((flag) => flag.key === body.key);
+        const stored = await tx.featureFlag.findUnique({ where: { key: body.key as string }, select: { mode: true, updatedAt: true } });
+        const eligibilityError = autoReleaseEligibilityError(definition, stored?.mode ?? defaultFeatureFlagMode(body.key as string), body.mode as FeatureFlagMode);
+        if (eligibilityError !== null) throw new FeatureFlagApprovalError(eligibilityError);
+        if (!link) throw new FeatureFlagApprovalError("QA pass must link to a ticket comment");
+        const commentId = Number(link[3]);
+        const taskWhere = { projectId: Number(link[1]), uniqueIndex: Number(link[2]), status: { not: "Deleted" as const }, project: projectContentAccessWhere(ctx.user.id, ctx.agentId, ctx.teamScope) };
+        const approval = await tx.comment.findFirst({ where: { id: commentId, task: taskWhere }, select: { taskId: true } });
+        if (!approval) throw new FeatureFlagApprovalError("QA pass comment is missing or inaccessible");
+        recordAgentBoardScopeMiss(Number(link[1]), "write");
+        await lockCommentReactions(tx, commentId);
+        const locked = await tx.$queryRaw<Array<{ id: number }>>`SELECT c.id FROM "Comment" c JOIN "Task" t ON t.id = c."taskId" WHERE c.id = ${commentId} AND t.id = ${approval.taskId} AND t."projectId" = ${Number(link[1])} FOR UPDATE`;
+        if (!locked.length) throw new FeatureFlagApprovalError("QA pass comment is missing");
+        const commentSelect = {
+          id: true, text: true, commentText: true, creatorId: true, agentId: true, agentDisplayName: true,
+          editedAt: true, editedByUserId: true, editedByAgentId: true, createdAt: true, taskId: true,
+        } as const;
+        const comment = await tx.comment.findFirst({
+          where: { id: commentId, editedAt: null, task: taskWhere },
+          select: { ...commentSelect, task: { select: { id: true, section: true, blockerCommentId: true, waitingOnUserId: true, waitingOnAgentId: true } } },
+        });
+        if (!comment) throw new FeatureFlagApprovalError("Link an unedited QA pass comment");
+        const laterComments = await tx.comment.findMany({
+          where: { taskId: comment.taskId, OR: [
+            { createdAt: { gt: comment.createdAt } },
+            { createdAt: comment.createdAt, id: { gt: comment.id } },
+          ] },
+          select: commentSelect,
+        });
+        const laterChange = await tx.featureFlagChange.findFirst({
+          where: { key: body.key as string, createdAt: { gt: comment.createdAt } }, select: { id: true },
+        });
+        const commentsError = autoReleaseCommentsError({ flagKey: body.key as string, projectId: Number(link[1]), uniqueIndex: Number(link[2]),
+          task: comment.task, comment, commentWords: normalizeVisibleText(comment.text || comment.commentText || ""),
+          laterComments, hasLaterFlagChange: !!laterChange, ownerUserId: FEATURE_FLAG_OWNER_USER_ID,
+          shippedOn: definition?.shippedOn, storedUpdatedAt: stored?.updatedAt ?? null });
+        if (commentsError !== null) throw new FeatureFlagApprovalError(commentsError);
+        console.info("[feature-flags] approval", JSON.stringify({ key: body.key, mode: body.mode, kind: "ai-qa-pass", approvalCommentId: comment.id }));
+        return;
       }
       if (usesFailure) {
         const stored = await tx.featureFlag.findUnique({ where: { key: body.key as string }, select: { mode: true } });
