@@ -518,6 +518,14 @@ jobs:
             node scripts/check-no-comments.mjs
           }
 
+          lane_no_archived_repo() {
+            node scripts/check-no-archived-repo.mjs
+          }
+
+          lane_paid_api_tooling() {
+            node scripts/check-no-paid-api-tooling.mjs
+          }
+
           lane_skip_metadata() {
             node scripts/check-skip-metadata.mjs
           }
@@ -561,6 +569,8 @@ jobs:
 
           run_lane board-registration-boundaries
           run_lane github-comments
+          run_lane no-archived-repo
+          run_lane paid-api-tooling
           if [ "$RUN_TESTS" = "true" ]; then
             # Lanes that diff against the base share one fetch here, so no two
             # lanes write to .git at the same time.
