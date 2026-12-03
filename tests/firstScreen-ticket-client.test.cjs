@@ -15,7 +15,6 @@ const { QueryClientProvider } = require('@tanstack/react-query');
 const ts = require('typescript');
 require('tsx/cjs');
 const root = path.resolve(__dirname, '..');
-const { defaultBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 function load(relative, mocks = {}) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relative), 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -66,7 +65,6 @@ const Provider = load('src/utils/Providers.tsx', {
   '@/lib/contexts/deviceContext': { DeviceProvider: pass }, '@/lib/contexts/ThemeListener': { default: empty },
   '@/lib/contexts/mobileBlockingContext': { MobileBlockingProvider: pass }, '@/lib/contexts/TourContext': { TourProvider: pass },
   '@/utils/queryPersistence': { shouldDehydratePersistedQuery: () => true }, '@/hooks/useFlag': flags,
-  '@/lib/flags/definitions/htpr-7555-persist-size-once': { HTPR_7555_PERSIST_SIZE_ONCE_FLAG: 'persist-size' },
   '@/utils/queryIndexedDbPersister': { createQueryPersister: () => ({ dispose() {} }) },
   '@/utils/helperFunctions/chunkLoadRecovery': { CHUNK_RELOAD_STORAGE_KEY: 'recovery', stripChunkRecoveryParam: () => null },
 }).default;
@@ -201,36 +199,4 @@ test('matching shell markup hydrates in place with either flag reader, without r
       }
     }
   }
-});
-
-test('HTPR-9950: a cold server fallback seeds server data only so saved sidebar preferences survive the reload', () => {
-  try {
-    const now = new Date().toISOString();
-    const boardDocument = display => ({ schemaVersion: 1, scope: { accountId: 985, route: '/project', generation: 'cold' },
-      fetchedAt: now, now, completeness: 'complete', authorization: { outcome: 'authorized' },
-      flags: { accountId: 985, evaluatedAt: now, values }, display, selection: { surface: 'table' },
-      data: { user: { id: 985 }, projectId: 15, payload: { project: { id: 15 } },
-        projects: { accountId: 985, updatedProjects: [{ id: 15 }] } } });
-    function Sidebar() {
-      return React.createElement('output', null, JSON.stringify({
-        expanded: state.useRecoilValue(atoms.appShellRailExpandedAtom),
-        keepClosed: state.useRecoilValue(atoms.keepAiChatClosedAtom),
-        openByDefault: state.useRecoilValue(atoms.openAiChatByDefaultAtom),
-        user: state.useRecoilValue(atoms.currentUserAtom),
-      }));
-    }
-    const observe = firstScreen => {
-      const dom = new JSDOM(renderToString(React.createElement(Provider, {
-        initialIsMobile: false, initialIsApple: false, authenticatedUserId: 985, firstScreen, shellSeed: null,
-        flagSeed: null, flagProvider: flags.FeatureFlagProvider,
-      }, React.createElement(Sidebar))));
-      const observed = JSON.parse(dom.window.document.querySelector('output').textContent);
-      dom.window.close();
-      return observed;
-    };
-    const fallback = defaultBoardDisplay(985);
-    const saved = { ...fallback, defaulted: undefined, railCollapsed: false, board: { ...fallback.board, openChat: true } };
-    assert.deepEqual(observe(boardDocument(saved)), { expanded: true, keepClosed: true, openByDefault: true, user: { id: 985 } });
-    assert.deepEqual(observe(boardDocument(fallback)), { expanded: null, keepClosed: null, openByDefault: null, user: { id: 985 } });
-  } finally { clearClients(); }
 });

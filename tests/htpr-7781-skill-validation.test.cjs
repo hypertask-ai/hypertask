@@ -3,11 +3,10 @@ const test = require("node:test");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 
-const flagKey = "htpr-7781-skill-validation";
 const skill = { id: 1, slug: "review", name: "Review", body: "Review changes" };
 const importUrl = "https://raw.githubusercontent.com/example/skills/main/review/SKILL.md";
 
-function harness(t, { flag = true, flagFailure, failure, markdown = "---\nname: Review\n---\nReview changes" } = {}) {
+function harness(t, { failure, markdown = "---\nname: Review\n---\nReview changes" } = {}) {
   const reports = [];
   const writes = [];
   const flagChecks = [];
@@ -32,8 +31,7 @@ function harness(t, { flag = true, flagFailure, failure, markdown = "---\nname: 
     "@/lib/errors/reportError": { reportError: async (report) => reports.push(report) },
     "@/lib/flags": { isFeatureEnabled: async (...args) => {
       flagChecks.push(args);
-      if (flagFailure) throw flagFailure;
-      return flag;
+      return true;
     } },
     "@/app/api/ai/_lib/editorAi": { getCurrentUserFromCookies: async () => ({ id: 2343 }) },
     "@/app/api/ai/_lib/customInstructions": access,
@@ -79,7 +77,7 @@ for (const operation of ["create", "update", "import"]) {
       assert.deepEqual(await response.json(), { error: message });
       assert.deepEqual(h.writes, []);
       assert.deepEqual(h.reports, []);
-      assert.deepEqual(h.flagChecks, [[flagKey, 2343]]);
+      assert.deepEqual(h.flagChecks, []);
     });
   }
 
@@ -123,29 +121,6 @@ for (const operation of ["create", "update", "import"]) {
     assert.deepEqual(h.reports, []);
   });
 
-  test(`${operation}: flag off retains validation reporting`, async (t) => {
-    const [input, markdown, message] = cases[0];
-    const h = harness(t, { flag: false, markdown });
-    const response = await h.invoke(operation, input);
-    assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: message });
-    assert.deepEqual(h.writes, []);
-    assert.equal(h.reports.length, 1);
-    assert.equal(h.reports[0].message, message);
-    assert.deepEqual(h.flagChecks, [[flagKey, 2343]]);
-  });
-
-  test(`${operation}: a flag lookup failure keeps the 400 and legacy reporting`, async (t) => {
-    const [input, markdown, message] = cases[0];
-    const h = harness(t, { flagFailure: new Error("Flag lookup unavailable"), markdown });
-    const response = await h.invoke(operation, input);
-    assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: message });
-    assert.equal(h.reports.length, 1);
-    assert.equal(h.reports[0].message, message);
-    assert.deepEqual(h.writes, []);
-  });
-
   test(`${operation}: a generic error with matching text is still reported`, async (t) => {
     const failure = new Error("Skill name is required");
     const h = harness(t, { failure });
@@ -159,16 +134,3 @@ for (const operation of ["create", "update", "import"]) {
     assert.deepEqual(h.flagChecks, []);
   });
 }
-
-test("the bugfix is enabled for an ordinary user by default and can be switched off", async () => {
-  const definition = load("src/lib/flags/definitions/htpr-7781-skill-validation.ts", {}).default;
-  const { isFeatureEnabled } = load("src/lib/flags.ts", {
-    "@/lib/prisma": { default: {} },
-    "@/lib/flags/keys": {},
-    "@/lib/flags/definitions": { FEATURE_FLAG_DEFINITIONS: [definition] },
-  });
-  const db = { featureFlag: { findUnique: async () => null } };
-  assert.equal(await isFeatureEnabled(flagKey, 2343, db), true);
-  db.featureFlag.findUnique = async () => ({ mode: "OFF" });
-  assert.equal(await isFeatureEnabled(flagKey, 2343, db), false);
-});
