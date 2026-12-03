@@ -8,6 +8,7 @@ const { createJiti } = require("jiti");
 const ai = require("ai");
 
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
 const flagPath = "src/lib/flags/definitions/htpr-7689-prompt-caching.ts";
@@ -21,18 +22,20 @@ function load(file, stubs = {}, globals = {}) {
   const filename = path.join(root, file);
   const code = jiti.transform({ source: fs.readFileSync(filename, "utf8"), filename, ts: true });
   const mod = { exports: {} };
+  const processStub = { env: {} };
+  const requireModule = withModelProviderModules((id) => {
+    if (Object.hasOwn(stubs, id)) return stubs[id];
+    if (id === "node:crypto") return require(id);
+    throw new Error(`Unexpected import: ${id}`);
+  }, { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, URL, Buffer });
   vm.runInNewContext(code, {
     module: mod, exports: mod.exports,
     jitiImport: async (id) => {
       if (Object.hasOwn(stubs, id)) return stubs[id];
       throw new Error(`Unexpected dynamic import: ${id}`);
     },
-    require: (id) => {
-      if (Object.hasOwn(stubs, id)) return stubs[id];
-      if (id === "node:crypto") return require(id);
-      throw new Error(`Unexpected import: ${id}`);
-    },
-    process: { env: {} },
+    require: requireModule,
+    process: processStub,
     performance, setTimeout, clearTimeout, ReadableStream, URL, Buffer,
     ...globals,
   }, { filename });
