@@ -28,6 +28,7 @@ const sessionHook = load("src/app/agents/chat/useAgentChatSession.ts", {
   react: hooks,
   "react-dom": { flushSync: (callback) => callback() },
   "react-hot-toast": { default: { error: assert.fail } },
+  "@/lib/errors/userError": { notifyError: assert.fail },
   "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
   "@/lib/agents/chatViewerState": { markChatRead: noop, saveDraftToServer: noop },
 }).useAgentChatSession;
@@ -447,6 +448,7 @@ test("native switching snapshots the latest draft and attachments after open, tr
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     react: { ...react, default: react },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && key !== "htpr-7800-skill-runs-in-sidebar" && sidebarFlag },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
@@ -649,6 +651,7 @@ test("late history loads read current activity rather than the activity captured
     react: { ...hooks, useRef: () => activity },
     "react-dom": { flushSync: (callback) => callback() },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
     "@/lib/agents/chatViewerState": { markChatRead: (...args) => reads.push(args), saveDraftToServer: noop },
   }).useAgentChatSession;
@@ -858,6 +861,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/lib/constants/APIRouteConstants": { audioTranscriptRoute: "/api/audio-transcript" },
     "@/store": {}, "@/lib/state": { useRecoilValue: () => ({ id: 15 }) },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/lib/utils/deliberateTap": load("src/lib/utils/deliberateTap.ts", {}),
     "@/lib/dictationLimits": load("src/lib/dictationLimits.ts", {}),
     "@/lib/dictationSse": load("src/lib/dictationSse.ts", {}),
@@ -870,7 +874,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/hooks/MultiPages/useGetAllTeamsMinimal", "@/utils/aiChat/sortBoardsByRecent",
     "@/utils/aiChat/extractPastedImageFiles", "./AiChatComposerActionRow", "./AttachmentButton",
     "./AiComposerTextarea", "@/lib/flags/keys", "./ChatScopeChip", "./SendMessageButton",
-    "@/components/Common/QueuedMessagesStrip", "react-hot-toast", "@/utils/aiChat/focusRequestWindow",
+    "@/components/Common/QueuedMessagesStrip", "react-hot-toast", "@/lib/errors/userError", "@/utils/aiChat/focusRequestWindow",
     "@/hooks/MultiPages/AIChat/useDockedChatScope",
   ].map((specifier) => [specifier, {}]));
   const chat = {

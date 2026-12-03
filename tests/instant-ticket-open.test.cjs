@@ -18,6 +18,7 @@ const mocks = {
   "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
   "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   "@/lib/flags/keys": {},
+  "@/lib/errors/userError": { notifyError: () => {} },
   "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
   "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
   "@/lib/flags/definitions/htpr-8994-clear-waiting-agent": { HTPR_8994_CLEAR_WAITING_AGENT_FLAG: "htpr-8994-clear-waiting-agent" },

@@ -3,6 +3,7 @@
 import type { TAgentBoardAccess } from "@/lib/agents/boardAccess";
 import { isWorking } from "@/lib/agents/registerView";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { healthDotClass, healthLabel } from "./AgentDetailParts";
 import { runtimeStateKey } from "./runtimeStateKey";
 import type { useAgentDetailRefresh } from "./useAgentDetailRefresh";
@@ -103,7 +104,7 @@ export function useAgentBoardAccess({
       toast.success(archiving_ ? "Agent archived" : "Agent restored");
       if (archiving_) router.push("/agents?active=archived");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not archive agent");
+      notifyError(e, { action: "toggle-agent-archive", fallback: e instanceof Error ? e.message : "Could not archive agent" });
     } finally {
       setArchiving(false);
     }
@@ -122,12 +123,12 @@ export function useAgentBoardAccess({
       const res = await fetch(`/api/agents/${agentId}`, { method: "DELETE" });
       const data = (await res.json()) as { success?: boolean; error?: string };
       if (!res.ok || !data.success) {
-        throw new Error(data.error ?? "Failed to delete agent");
+        throw Object.assign(new Error(data.error ?? "Failed to delete agent"), { status: res.status, response: { status: res.status, data } });
       }
       toast.success("Agent deleted");
       router.push("/agents");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not delete agent");
+      notifyError(e, { action: "delete-agent", fallback: e instanceof Error ? e.message : "Could not delete agent" });
       setDeleting(false);
     }
   };

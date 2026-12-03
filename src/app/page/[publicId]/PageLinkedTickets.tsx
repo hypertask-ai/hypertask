@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/keys";
@@ -37,8 +38,8 @@ export default function PageLinkedTickets({
       setPicking(false);
       router.refresh();
       toast.success("Ticket linked");
-    } catch {
-      toast.error("Could not link ticket");
+    } catch (error) {
+      notifyError(error, { action: "link-page-ticket", fallback: "Could not link ticket" });
     }
   };
 
@@ -49,8 +50,8 @@ export default function PageLinkedTickets({
       await changePageLink({ publicId, taskId, remove: true });
       router.refresh();
       toast.success("Ticket unlinked");
-    } catch {
-      toast.error("Could not unlink ticket");
+    } catch (error) {
+      notifyError(error, { action: "unlink-page-ticket", fallback: "Could not unlink ticket" });
     } finally {
       setChanging(false);
     }

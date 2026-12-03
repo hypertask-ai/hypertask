@@ -34,6 +34,7 @@ function fixture({ enabled = true, failed = false, activity = false } = {}) {
       return { data: { id: 42, blockerCommentId: body.blockerCommentId, waitingOnUserId: 8 } };
     } } },
     "react-hot-toast": { default: { error: (message) => errors.push(message) } },
+    "@/lib/errors/userError": { notifyError: (_error, options) => errors.push(options.fallback) },
     "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
     "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: (...args) => cache.push(args) },
     "@/lib/configs/taskDetail.config": { default: {} },
@@ -142,6 +143,7 @@ for (const enabled of [false, true]) {
       react: { useCallback: (fn) => fn },
       axios: { default: {} },
       "react-hot-toast": { default: {} },
+      "@/lib/errors/userError": { notifyError: () => {} },
       "@/hooks/useFlag": { useFlag: (key) => {
         if (key === "htpr-8994-clear-waiting-agent") return true;
         assert.equal(key, FLAG);
@@ -175,6 +177,7 @@ test("links dispatcher snapshots before opening only when the flag is on", () =>
       "@/components/Modals/LinksModal/visibleLinks": { snapshotVisibleLinks: path => { calls.push(path); return new Set(["https://example.com/"]); } },
       "@/hooks/useFlag": { useFlag: key => key === "htpr-8804-visible-links-first" && enabled },
       "react-hot-toast": { default: {} }, "axios": { default: {} }, "@prisma/client": {},
+      "@/lib/errors/userError": { notifyError: () => {} },
       "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": { default: {} },
       "@/utils/helperFunctions/hasFigmaEmbed": {}, "@/lib/taskDetailReads": {},
     });

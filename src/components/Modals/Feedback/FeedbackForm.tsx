@@ -10,6 +10,7 @@ import {
   type KeyboardEventHandler,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useTiptap from "@/components/RTE/Tiptap";
 import AudioButton from "@/components/RTE/Components/AudioButton";
 import tiptapStyles from "@/styles/tiptap.module.scss";
@@ -68,8 +69,8 @@ export const useFeedbackDraft = ({
         setScreenshot(null);
       }
       onSuccess?.();
-    } catch {
-      toast.error("Unable to send feedback. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "send-feedback", fallback: "Unable to send feedback. Please try again." });
     } finally {
       setIsSubmitting(false);
     }
@@ -225,7 +226,7 @@ export const FeedbackFields = ({
             return;
           }
           if (file.size > MAX_SCREENSHOT_BYTES) {
-            toast.error("That image is over 10 MB. Please attach a smaller one.");
+            notifyError(undefined, { action: "feedback-screenshot-too-large", fallback: "That image is over 10 MB. Please attach a smaller one.", bucket: "user" });
             restoreEditorFocus();
             return;
           }

@@ -74,6 +74,7 @@ async function withPage(query, check, { agentCodeSignIn = false, theme = 'light'
         return agentCodeSignIn;
       } },
       zod: require('zod'),
+      '@/lib/errors/userError': { notifyError: (_error, options) => errors.push(options.fallback) },
     };
     const mod = { exports: {} };
     const browser = { location: { set href(url) { navigated.push(url); } } };

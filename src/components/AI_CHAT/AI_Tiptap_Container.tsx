@@ -63,7 +63,7 @@ import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
 export { SendMessageButton } from "./SendMessageButton";
 import { QueuedMessagesStrip } from "@/components/Common/QueuedMessagesStrip";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   FOCUS_REQUEST_WINDOW_MS,
   isEditableElement,
@@ -168,14 +168,14 @@ export function AI_Tiptap_Container({
     const input = event.currentTarget;
     const files = Array.from(input.files ?? []);
     if (files.some((file) => !SCREENSHOT_MIME_TYPES.has(file.type))) {
-      toast.error("Choose a PNG, JPEG, or WebP screenshot.");
+      notifyError(undefined, { action: "screenshot-wrong-type", fallback: "Choose a PNG, JPEG, or WebP screenshot.", bucket: "user" });
       input.value = "";
       return;
     }
     try {
       await handleFileUpload(event);
-    } catch {
-      toast.error("Couldn't attach that screenshot. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "attach-chat-screenshot", fallback: "Couldn't attach that screenshot. Please try again." });
     } finally {
       input.value = "";
     }

@@ -7,6 +7,7 @@ import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-772
 import { HTPR_8994_CLEAR_WAITING_AGENT_FLAG } from "@/lib/flags/definitions/htpr-8994-clear-waiting-agent";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import { wrapBlockQuote } from "@/utils/helperFunctions/TaskDetail";
@@ -96,7 +97,7 @@ function createTaskDetailCommandActions(getContext: () => TaskDetailContext, blo
         queryClient.invalidateQueries({ queryKey: ["time", "running"] }),
       ]);
     } catch (error: any) {
-      toast.error(error?.response?.data?.error ?? "Unable to update timer");
+      notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
     }
   };
 

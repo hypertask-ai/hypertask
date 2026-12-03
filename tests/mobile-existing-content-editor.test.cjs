@@ -180,7 +180,7 @@ test("late dictation, AI, and upload completion cannot mutate a closed edit", ()
   assert.match(tiptap, /setShouldShowAITaskWriter\(false\)[\s\S]*?await handleSave/);
   assert.match(ai, /requestIdRef\.current \+= 1/);
   assert.match(actions, /audioTiptapCallback && toggleRecording && !hideComposerDictation/);
-  assert.match(actions, /if \(result === false\)[\s\S]*?toast\.error/);
+  assert.match(actions, /if \(result === false\)[\s\S]*?notifyError/);
   assert.match(actions, /catch \(error\)[\s\S]*?handleMobileAttachmentBridgeFailure/);
   assert.match(actions, /handleMobileAttachmentBridgeFailure[\s\S]*?rejectedIds/);
   assert.match(actions, /\.map\(\(\{ id \}\) => id\)/);

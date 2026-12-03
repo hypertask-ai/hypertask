@@ -167,6 +167,7 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
   };
   const { AI_Chat_Sidebar } = load("src/components/AI_CHAT/AI_Chat_Sidebar.tsx", {
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     react: { ...state.react, default: state.react },
     "@/hooks/useFlag": { useFlag: key => !["htpr-7800-skill-runs-in-sidebar", "htpr-9021-no-empty-chats"].includes(key) }, "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "sidebar" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
