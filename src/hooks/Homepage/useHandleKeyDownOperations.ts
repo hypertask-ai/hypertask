@@ -1,5 +1,6 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
+import { HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/definitions/htpr-9922-defer-board-warming";
 
 import { ISection, ITask } from '@/models/model'
 import  { useContext, useEffect, useRef, useState } from 'react'
@@ -45,6 +46,7 @@ interface IHandleKeyDownOperations {
 const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const {initialSections , handleBoardChange, filteredSections} = props
     const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG)
+    const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG)
     const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
     const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG)
     const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
@@ -288,6 +290,13 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     if (!activeItem && activeElementIndex === -1 && (e.key === 'c') && !e.shiftKey) {
       const event = new CustomEvent('ADD_NEW_TASK_ON_NO_FOCUS');
       document.dispatchEvent(event);
+    }
+    if (deferBoardWarming) {
+      if (!cmdControl && !e.altKey && !isAIChatElementFocused() &&
+          (activeKeysSet.has(e.key) || e.key === 'Tab' || (appShellRailOn && e.key === ']'))) {
+        document.activeElement?.closest('[id^="task-"][tabindex]')
+          ?.dispatchEvent(new Event('htpr-9922-task-prefetch-intent'));
+      }
     }
   };
 
