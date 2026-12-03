@@ -173,9 +173,8 @@ jobs:
           done
           cd app-candidate
           npx prisma migrate deploy
-          seed_args=(--qa-journeys)
-          if [ "$ALL_FLAGS_ON" = true ]; then seed_args+=(--all-flags-on); fi
-          node scripts/seed-browser-smoke.mjs "${seed_args[@]}"
+          node scripts/seed-browser-smoke.mjs --qa-journeys
+          if [ "$ALL_FLAGS_ON" = true ]; then node scripts/seed-browser-smoke.mjs --all-flags-on; fi
           npx playwright install --with-deps chromium
       - name: Measure base then candidate on this one machine
         env:

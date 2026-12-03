@@ -78,8 +78,10 @@ test('workflow builds in parallel, then measures base and candidate on one machi
   assert.doesNotMatch(measure, /strategy:|matrix/);
   const timeout = Number(/timeout-minutes: (\d+)/.exec(measure)?.[1]);
   assert.ok(timeout > 0 && timeout <= 20);
-  assert.equal(measure.match(/seed-browser-smoke\.mjs/g)?.length, 1);
   assert.match(measure, /ALL_FLAGS_ON: '\$\{\{ inputs\.all_flags_on \}\}'/);
-  assert.match(measure, /seed_args\+=\(--all-flags-on\)/);
+  assert.deepEqual(measure.match(/^.*seed-browser-smoke\.mjs.*$/gm).map(line => line.trim()), [
+    'node scripts/seed-browser-smoke.mjs --qa-journeys',
+    'if [ "$ALL_FLAGS_ON" = true ]; then node scripts/seed-browser-smoke.mjs --all-flags-on; fi',
+  ]);
   assert.match(measure, /measure base; fi\n\s+measure candidate/);
 });
