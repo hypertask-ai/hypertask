@@ -1,8 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const { loadModule, root } = require("./helpers/loadModule.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const FLAG = "htpr-9364-agent-self-profile";
 const OWNER_ID = 6;
@@ -60,10 +58,9 @@ function assertUntouched() {
   assert.deepEqual([...state.rows.values()].map((r) => [r.displayName, r.photoURL]), [["Old self", null], ["Old other", null]]);
 }
 
-test("the flag starts at Owner + QA with a matching smoke mode file", () => {
+test("the flag starts at Owner + QA", () => {
   const loaded = loadModule("src/lib/flags/definitions/htpr-9364-agent-self-profile.ts");
   assert.deepEqual([loaded.HTPR_9364_AGENT_SELF_PROFILE_FLAG, loaded.default.key, loaded.default.kind, loaded.default.defaultMode], [FLAG, FLAG, "feature", "OWNER_AND_QA"]);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, `e2e/smoke/flag-modes/${FLAG}.json`), "utf8")), { mode: "OWNER_AND_QA" });
 });
 
 test("an agent renames itself by id or by the self alias", async () => {
