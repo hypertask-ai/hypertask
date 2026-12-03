@@ -39,6 +39,12 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7786-quiet-personal-logs",
+  "htpr-7825-whole-help-articles",
+  "htpr-9013-rag-comments",
+  "htpr-7728-comment-summary-refusal",
+  "htpr-7796-disabled-provider-pick",
+  "htpr-7819-not-found-no-feedback",
   "htpr-7190-mcp-resource-host",
   "htpr-7390-mcp-handshake-feedback",
   "htpr-8200-blocker-list",

@@ -18,7 +18,6 @@ import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
 import prisma from "@/lib/prisma";
 import {
   HTPR_7046_TLDR_OPEN_QUESTIONS_FLAG,
-  HTPR_7728_COMMENT_SUMMARY_REFUSAL_FLAG,
   HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG,
   isFeatureEnabled,
 } from "@/lib/flags";
@@ -145,7 +144,7 @@ TL;DR:`,
     return stored.count > 0 ? summary : null;
   } catch (error) {
     if (allowanceFallbacksEnabled && warnIfAllowanceRefused(error, "commentSummaries")) return null;
-    if (findSharedAiAllowanceError(error) && await isFeatureEnabled(HTPR_7728_COMMENT_SUMMARY_REFUSAL_FLAG, 0).catch(() => false)) {
+    if (findSharedAiAllowanceError(error)) {
       return null;
     }
     console.error("[commentSummaries] failed to generate summary:", error);
