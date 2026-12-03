@@ -7,24 +7,11 @@ const { hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const FLAG = "htpr-9890-task-detail-layout-stability";
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(read(relativePath), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name in mocks) return { __esModule: true, ...mocks[name] };
-    assert.ok(["react", "react/jsx-runtime", "@tanstack/react-query"].includes(name), `Unexpected dependency: ${name}`);
-    return require(name);
-  }, exports);
-  return exports;
-}
+const flushQueryNotifications = () => React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 function withBrowserGlobals(t) {
   const previous = new Map(["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
@@ -40,7 +27,9 @@ function withBrowserGlobals(t) {
 }
 
 test("flag is an EVERYONE bugfix with a small release risk", () => {
-  const source = read(`src/lib/flags/definitions/${FLAG}.ts`);
+  const file = `src/lib/flags/definitions/${FLAG}.ts`;
+  assert.ok(fs.existsSync(path.join(root, file)), `${file} defines the flag`);
+  const source = read(file);
   assert.match(source, new RegExp(`"${FLAG}"`));
   assert.match(source, /kind: "bugfix"/);
   assert.match(source, /defaultMode: "EVERYONE"/);
@@ -66,9 +55,8 @@ const serverTags = [{ id: 1, taskId: 42, labelId: 7, label: { id: 7, value: "Bug
 const freshTags = [{ id: 2, taskId: 42, labelId: 8, label: { id: 8, value: "P1" } }];
 
 function metaField(metaTags = freshTags) {
-  return load("src/lib/useTaskDetailMetaField.ts", {
+  return loadModule("src/lib/useTaskDetailMetaField.ts", {
     "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: 985 }) },
-    "@/hooks/General/useHydrated": load("src/hooks/General/useHydrated.ts", {}),
     "@/lib/taskDetailReads": {
       fetchTaskDetailMeta: async () => ({ labels: metaTags }),
       shouldRefetchDetailOnMount: () => false,
@@ -112,10 +100,11 @@ test("seeded tags hydrate without a mismatch and later writes still replace them
       onRecoverableError: (error) => errors.push(error.message),
     });
   });
-  await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  await flushQueryNotifications();
   assert.deepEqual(errors, []);
   assert.equal(document.getElementById("root").textContent, "Bug", "the tags painted by the server stay on screen through hydration");
-  await React.act(async () => client.setQueryData(["taskLabels", 42], freshTags));
+  client.setQueryData(["taskLabels", 42], freshTags);
+  await flushQueryNotifications();
   assert.equal(document.getElementById("root").textContent, "P1");
   await React.act(async () => reactRoot.unmount());
 });
@@ -126,9 +115,8 @@ const noop = () => null;
 const childrenOnly = ({ children }) => children;
 let steadyInfoCard = false;
 
-const Thread = load("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", {
+const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", {
   "@/hooks/useFlag": { useFlag: (key) => key === FLAG && steadyInfoCard },
-  "@/hooks/General/useHydrated": load("src/hooks/General/useHydrated.ts", {}),
   "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef: () => {} }) },
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
