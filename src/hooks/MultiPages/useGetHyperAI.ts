@@ -1,4 +1,4 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { useFlag } from "@/hooks/useFlag";
 import { getHyperRoute } from "@/lib/constants/APIRouteConstants";
 import { useQuery } from "@tanstack/react-query";
@@ -14,8 +14,8 @@ export const useGetHyperAI = (
     queryKey: ["hyper-ai"],
     queryFn: () => getHyperObject(),
     enabled: options?.enabled ?? true,
-    initialData: dedupe ? initialData : initialData ?? [],
-    staleTime: dedupe ? 60 * 60 * 1000 : 0,
+    initialData: initialData ?? [],
+    ...(dedupe ? { initialData, staleTime: 60 * 60 * 1000 } : {}),
   });
 };
 

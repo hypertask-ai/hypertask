@@ -1,22 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const react = { useState: value => [value, () => {}], useEffect() {}, useMemo: fn => fn(), useRef: current => ({ current }), useCallback: fn => fn };
-function load(file, mocks = {}) {
-  const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)(name => {
-    if (name in mocks) return mocks[name];
-    if (name === "react") return react;
-    if (name === "@/hooks/useFlag") return { useFlag: () => true, useFlagReady: () => true };
-    if (name.startsWith("@/lib/flags/definitions/")) return {};
-    return require(name);
-  }, exports);
-  return exports;
-}
+const base = { react, "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true }, "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" } };
+const load = (file, stubs = {}) => loadModule(file, { ...base, ...stubs });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 test("simultaneous token mounts and ensures share one GET and POST; warm ensures reuse the token", async t => {
   const queryClient = client(), observers = [], counts = { GET: 0, POST: 0 };
@@ -58,13 +46,14 @@ test("chat switches read and update the shared full preferences cache without lo
   const queryClient = client(), key = ["user-preferences"], reads = [];
   queryClient.setQueryData(key, { playGifs: true, aiChatOpenTickets: false });
   const prefs = load("src/hooks/General/useAiChatOpenPreferences.ts", {
-    "@tanstack/react-query": { useQueryClient: () => queryClient, useQuery: options => { assert.deepEqual(options.queryKey, key); assert.deepEqual(options.select(queryClient.getQueryData(key)), { aiChatOpenTickets: false }); return {}; } },
+    "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: 985 }), useRecoilState: () => [{}, () => {}] }, "@/store": {},
     "./useHydrated": { useHydrated: () => true }, "./useGetUserPreferences": { USER_PREFERENCES_QUERY_KEY: key, useGetUserPreferences: queryKey => { reads.push(queryKey); return {}; } },
     "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_DEFAULTS: {}, AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenTickets"], readLocalAiChatAutoOpenPreferences: () => ({}) }, axios: { post: async () => {} },
   });
   prefs.useAiChatOpenPreferences().setPreference("aiChatOpenTickets", true); prefs.useSyncAiChatOpenPreferences();
-  assert.ok(reads.every(value => value === key)); assert.deepEqual(queryClient.getQueryData(key), { playGifs: true, aiChatOpenTickets: true }); queryClient.clear();
+  assert.equal(reads.length, 3); assert.ok(reads.every(value => value === key));
+  assert.deepEqual(queryClient.getQueryData(key), { playGifs: true, aiChatOpenTickets: true }); queryClient.clear();
 });
 test("team provider remounts reuse settings while invalidation still fetches changes", async t => {
   const queryClient = client(), observers = []; let calls = 0;

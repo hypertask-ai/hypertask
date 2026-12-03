@@ -1,5 +1,5 @@
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { NextApiHandler } from "next";
 import { getHyperUser } from "@/utils/controllers/users/getHyper";

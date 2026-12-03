@@ -1,4 +1,4 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { useFlag } from "@/hooks/useFlag";
 import axios from "axios";
 import type { AiDefaultModelContext } from "@/lib/aiModelOptions";
@@ -49,8 +49,7 @@ export function useTeamAiProviders(teamId: string | null | undefined) {
   const query = useQuery<TeamAiProvidersResponse>({
     queryKey: teamAiProvidersQueryKey(teamId),
     enabled: Boolean(teamId),
-    staleTime: dedupe ? 5 * 60 * 1000 : 0,
-    refetchOnWindowFocus: !dedupe,
+    ...(dedupe ? { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } : {}),
     queryFn: async () => {
       const { data } = await axios.get<TeamAiProvidersResponse>(
         "/api/teams/aiProviderSettings",

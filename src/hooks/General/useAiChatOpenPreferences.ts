@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { aiChatAutoOpenPreferencesAtom, currentUserAtom } from "@/store";
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
@@ -10,8 +10,8 @@ import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/ht
 import { HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-9245-chat-waits-for-saved-switches";
 import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS, readLocalAiChatAutoOpenPreferences, type AiChatAutoOpenKey, type AiChatAutoOpenPreferences } from "@/lib/aiChat/autoOpenPreferences";
 import { useHydrated } from "./useHydrated";
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
-import { USER_PREFERENCES_QUERY_KEY, fetchUserPreference, useGetUserPreferences, type IUserPreferences } from "./useGetUserPreferences";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import { USER_PREFERENCES_QUERY_KEY, useGetUserPreferences, type IUserPreferences } from "./useGetUserPreferences";
 
 let preferenceWrites: Promise<unknown> = Promise.resolve();
 
@@ -52,9 +52,9 @@ export function useSyncAiChatOpenPreferences() {
   const user = useRecoilValue(currentUserAtom);
   const [saved, setSaved] = useRecoilState(aiChatAutoOpenPreferencesAtom);
   const queryKey = useMemo(() => dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user?.id), [dedupe, user?.id]);
-  const { data, dataUpdatedAt, isSuccess } = useQuery({ queryKey, queryFn: () => fetchUserPreference(false), enabled: enabled && ready && !!user?.id, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false, select: (data: IUserPreferences) => Object.fromEntries(AI_CHAT_AUTO_OPEN_KEYS.map(key => [key, data[key]])) as Pick<IUserPreferences, AiChatAutoOpenKey> });
+  const { data, dataUpdatedAt, isSuccess } = useGetUserPreferences(queryKey, undefined, { enabled: enabled && ready && !!user?.id });
   const attempted = useRef(new Set<string>());
-  const applied = useRef<{ userId: number; data: Pick<IUserPreferences, AiChatAutoOpenKey> } | null>(null);
+  const applied = useRef<{ userId: number; data: IUserPreferences } | null>(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {

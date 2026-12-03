@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useFlag } from "@/hooks/useFlag"
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms"
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys"
 import toast from "react-hot-toast"
 import { usePathname } from "next/navigation"
 import {
@@ -93,7 +93,8 @@ export function useMcpToken(autoGenerate = true, enabled = true) {
   }, [enabled, dedupe, query.data])
 
   useEffect(() => {
-    if (!enabled || !autoGenerate) return
+    if (!enabled) return
+    if (!autoGenerate) return
     const check =
     pathname?.startsWith("/login") ||
     pathname?.startsWith("/interactive-onboarding") ||

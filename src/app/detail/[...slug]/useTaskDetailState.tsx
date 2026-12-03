@@ -1,5 +1,3 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/definitions/htpr-9921-dedupe-api-storms";
-import { getTaskShareLink } from "@/utils/api/Task Detail";
 import { IUser } from "@/models/model";
 import { currentProjectAtom, taskDetailNonEssentialReadyAtom } from "@/store";
 
@@ -13,7 +11,7 @@ import { useGetPriorityForTask } from "@/hooks/MultiPages/useGetPriorityForTask"
 import { useGetEstimateForTask } from "@/hooks/MultiPages/useGetEstimateForTask";
 import { useGetAllTaskLabels } from "@/hooks/MultiPages/useGetAllTaskLabels";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG } from "@/lib/flags/keys";
+import { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG, HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -26,7 +24,7 @@ import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import useUpdateSubtask from "@/hooks/Task Detail/useUpdateSubtask";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import { usePreventFigmaReload } from "@/hooks/Task Detail/usePreventEmbedReload";
-import { useGetTaskShareLinks } from "@/hooks/Task Detail/useGetShareLinks";
+import { taskShareLinkQuery, useGetTaskShareLinks } from "@/hooks/Task Detail/useGetShareLinks";
 import { useTaskRelations } from "@/hooks/Task Detail/useTaskRelations";
 import { useGetSectionsMoveTask } from "@/hooks/MultiPages/useGetSectionsMoveTask";
 import { createTaskDetailInitialScrollGuard } from "@/lib/taskDetailInitialScroll";
@@ -198,8 +196,7 @@ export function useTaskDetailState({
     if (!dedupe) return sharedId;
     try {
       const link = await queryClient.fetchQuery({
-        queryKey: ["task-share-links", _parsedTask.id, currentUser?.id, _parsedTask.projectId],
-        queryFn: () => getTaskShareLink(_parsedTask.id, _parsedTask.projectId, currentUser?.id!),
+        ...taskShareLinkQuery(_parsedTask.id, _parsedTask.projectId, currentUser?.id!),
         staleTime: 5 * 60 * 1000,
       });
       return link?.id ?? "";
