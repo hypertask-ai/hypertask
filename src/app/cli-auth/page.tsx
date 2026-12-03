@@ -222,16 +222,7 @@ function CliAuthContent() {
   if (agentCodeSignInEnabled && searchParams?.get('agent') === '1') return <AgentSignIn />;
   const agentRequestId = searchParams?.get('request');
   if (agentRequestId && headlessLoginEnabled) return <AgentRequestApproval id={agentRequestId} />;
-  if (agentRequestId && !headlessLoginReady) {
-    return (
-      <CliAuthShell>
-        <div
-          className="h-10 w-10 rounded-full border-2 border-border-light-gray-thin border-t-white-black animate-spin"
-          aria-label="Loading"
-        />
-      </CliAuthShell>
-    );
-  }
+  if (agentRequestId && !headlessLoginReady) return null;
 
   if (!currentUser) {
     return (
@@ -557,147 +548,60 @@ function AgentSignIn() {
   );
 }
 
-const requestStatusSchema = resultSchema.extend({
-  boards: z.array(z.object({ id: z.number().int(), title: z.string() })),
-});
-type RequestFlow = z.infer<typeof requestStatusSchema>;
-type RequestBoard = RequestFlow["boards"][number];
-const NEW_BOARD_LABEL = "Create a new board for this agent";
-const FIELD = "w-full border border-border-light-gray-thin rounded-[4px] bg-comment-description px-3 py-2.5 text-content text-white-black text-left";
+const requestStatusSchema = resultSchema.extend({ boards: z.array(z.object({ id: z.number().int(), title: z.string() })) });
+const NEW_BOARD = { id: null, title: "Create a new board for this agent" };
+const FIELD = "w-full mb-4 border border-border-light-gray-thin rounded-[4px] bg-comment-description px-3 py-2.5 text-content text-white-black text-left";
 
 function AgentRequestApproval({ id }: { id: string }) {
-  const { effectiveTheme } = useDarkMode();
-  const paintedDark = usePaintedDark();
-  const [flow, setFlow] = useState<RequestFlow | null>(null);
+  const [flow, setFlow] = useState<z.infer<typeof requestStatusSchema> | null>(null);
   const [agentName, setAgentName] = useState("");
-  const [board, setBoard] = useState<RequestBoard | null>(null);
+  const [board, setBoard] = useState<{ id: number | null; title: string }>(NEW_BOARD);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [remaining, setRemaining] = useState(0);
-  const expiresAt = flow?.expiresAt;
-  const finishing = flow?.state === "APPROVED" || flow?.state === "DELIVERED";
 
   useEffect(() => {
-    let disposed = false;
     request("request-status", { id }).then(raw => {
-      if (disposed) return;
       const next = requestStatusSchema.parse(raw);
       setFlow(next);
       setAgentName(next.clientName ?? "");
-    }).catch(() => {
-      if (!disposed) setError("This link is not valid. Run hypertask login again.");
-    });
-    return () => { disposed = true; };
+    }).catch(() => setError("This link is not valid or expired. Run hypertask login again."));
   }, [id]);
 
-  useEffect(() => {
-    if (!finishing) return;
-    let disposed = false;
-    const timeout = setTimeout(async () => {
-      try {
-        const next = requestStatusSchema.parse(await request("request-status", { id }));
-        if (!disposed) setFlow(next);
-      } catch {
-        if (!disposed) setError("Connection check failed. Refresh to check again.");
-      }
-    }, 5000);
-    return () => { disposed = true; clearTimeout(timeout); };
-  }, [id, finishing, flow]);
-
-  useEffect(() => {
-    if (!expiresAt) return;
-    const update = () => setRemaining(Math.max(0, Math.ceil((Date.parse(expiresAt) - Date.now()) / 1000)));
-    update();
-    const interval = setInterval(update, 1000);
-    return () => clearInterval(interval);
-  }, [expiresAt]);
-
-  async function approve() {
+  async function decide(action: "request-approve" | "request-deny") {
     if (!flow) return;
     setBusy(true); setError(null);
     try {
-      const next = resultSchema.parse(await request("request-approve", {
-        id, agentName: agentName.trim(), ...(board ? { projectId: board.id } : {}),
-      }));
-      setFlow({ ...flow, ...next });
+      const choice = action === "request-approve" ? { agentName: agentName.trim(), ...(board.id ? { projectId: board.id } : {}) } : {};
+      setFlow({ ...flow, ...resultSchema.pick({ state: true }).parse(await request(action, { id, ...choice })) });
     } catch {
-      setError("Could not approve this agent. Try again.");
+      setError("Could not complete agent sign-in. Try again.");
     } finally { setBusy(false); }
   }
 
-  async function decline() {
-    if (!flow) return;
-    setBusy(true); setError(null);
-    try {
-      await request("request-deny", { id });
-      setFlow({ ...flow, state: "DENIED" });
-    } catch {
-      setError("Could not decline this agent. Try again.");
-    } finally { setBusy(false); }
-  }
-
-  const waiting = flow?.state === "PENDING" || flow?.state === "CLAIMED";
-  const expired = flow !== null && (flow.state === "EXPIRED" || waiting && remaining === 0);
-  const boardOptions = flow ? [
-    { id: null, label: NEW_BOARD_LABEL, checked: board === null },
-    ...flow.boards.map(option => ({ id: option.id, label: option.title, checked: board?.id === option.id })),
-  ] : [];
-  const chosenMark = paintedDark || effectiveTheme === 'dark' ? '/loginLogoMain.png' : darkMark;
-  const markSrc = typeof chosenMark === 'string' ? chosenMark : chosenMark.src;
   return (
     <CliAuthShell>
       <CliAuthCard agentSignIn>
         <div className="flex flex-col items-center text-center">
-          <img key={markSrc} src={markSrc} alt="Hypertask logo" width={47} height={59} className="object-contain mb-3" />
           <h1 className="text-heading font-semibold mb-2">Connect an agent</h1>
           {error && <p role="alert" className="text-content text-text-light-gray mb-4">{error}</p>}
-          {!flow ? (
-            !error && <p className="text-content text-text-light-gray mb-4">Checking this link…</p>
-          ) : expired ? (
-            <p className="text-content text-text-light-gray mb-4">This link expired. Run hypertask login again for a new one.</p>
-          ) : flow.state === "DENIED" ? (
-            <p className="text-content text-text-light-gray mb-4">Connection declined.</p>
-          ) : waiting ? (
+          {flow?.state === "CLAIMED" ? (
             <>
               <p className="text-content text-text-light-gray mb-6">Approve only an agent you just started. It can read and change only the board you pick.</p>
-              <div className="w-full space-y-1.5 text-left mb-4">
-                <label htmlFor="agent-request-name" className="block text-meta font-semibold text-white-black">Agent name</label>
-                <input
-                  id="agent-request-name"
-                  value={agentName}
-                  maxLength={60}
-                  onChange={event => setAgentName(event.target.value)}
-                  className={cn(FIELD, "focus:outline-none")}
-                />
-              </div>
-              <div className="w-full space-y-1.5 text-left mb-4">
-                <label htmlFor="agent-request-board" className="block text-meta font-semibold text-white-black">Board</label>
-                <button id="agent-request-board" type="button" className={cn(FIELD, "hover:bg-hover-active transition-colors")} onClick={() => setPicking(true)}>
-                  {board?.title ?? NEW_BOARD_LABEL}
-                </button>
-              </div>
-              <p className="text-meta text-text-light-gray mb-4" role="status">Expires in {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</p>
-              <button type="button" className={PRIMARY} disabled={busy || !agentName.trim()} onClick={approve}>{busy ? "Connecting…" : "Approve"}</button>
-              <button type="button" className={SECONDARY} disabled={busy} onClick={decline}>Decline</button>
+              <input aria-label="Agent name" value={agentName} maxLength={60} onChange={event => setAgentName(event.target.value)} className={FIELD} />
+              <button type="button" aria-label="Board" className={FIELD} onClick={() => setPicking(true)}>{board.title}</button>
+              <button type="button" className={PRIMARY} disabled={busy || !agentName.trim()} onClick={() => decide("request-approve")}>{busy ? "Connecting…" : "Approve"}</button>
+              <button type="button" className={SECONDARY} disabled={busy} onClick={() => decide("request-deny")}>Decline</button>
               {picking && (
                 <OptionPickerModal
                   header="Board for this agent"
-                  options={boardOptions}
+                  options={[NEW_BOARD, ...flow.boards].map(option => ({ id: option.id, label: option.title, checked: option.id === board.id }))}
                   onClose={() => setPicking(false)}
-                  onSelect={option => {
-                    setBoard(flow.boards.find(candidate => candidate.id === option.id) ?? null);
-                    setPicking(false);
-                  }}
+                  onSelect={option => { setBoard([NEW_BOARD, ...flow.boards].find(item => item.id === option.id) ?? NEW_BOARD); setPicking(false); }}
                 />
               )}
             </>
-          ) : (
-            <>
-              <p role="status" className="text-content mb-4">{flow.state === "CONNECTED" ? "Your agent is connected." : "Approved. Your agent is finishing sign-in."}</p>
-              {flow.boardUrl && <Link href={flow.boardUrl} className={PRIMARY}>Open its board</Link>}
-            </>
-          )}
+          ) : flow && <p role="status" className="text-content mb-4">{flow.state === "DENIED" ? "Connection declined." : flow.state === "EXPIRED" ? "This link expired. Run hypertask login again." : "Approved. Your agent can now use its board."}</p>}
           <Link href="/" className={SECONDARY}>Return to Hypertask</Link>
         </div>
       </CliAuthCard>

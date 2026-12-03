@@ -7,10 +7,11 @@ import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } from "@/lib/flags"
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
 import { getRedis } from "@/lib/redis";
 import {
-  approveDevicePairing, approveRequestedDevicePairing, claimDevicePairing, denyDevicePairing, denyRequestedDevicePairing,
-  deliverDeviceCredential, DEVICE_DELIVERY_RETRY_MS, DEVICE_PAIRING_COOKIE, DEVICE_PAIRING_SECONDS, DevicePairingError,
-  deviceClientNameSchema, deviceCodeSchema, deviceHash, devicePairingStatus, deviceSecretSchema, deviceVerifierSchema,
-  ownedDevicePairing, requestDevicePairing, requestedDevicePairingStatus, startDevicePairing,
+  approveDevicePairing, claimDevicePairing, denyDevicePairing, deliverDeviceCredential,
+  DEVICE_DELIVERY_RETRY_MS, DEVICE_PAIRING_COOKIE, DEVICE_PAIRING_SECONDS, DevicePairingError,
+  deviceClientNameSchema, deviceCodeSchema, deviceHash, devicePairingStatus,
+  deviceSecretSchema, deviceVerifierSchema, ownedDevicePairing, startDevicePairing,
+  requestDevicePairing, requestedDevicePairingStatus,
 } from "@/lib/auth/devicePairing";
 
 export const runtime = "nodejs";
@@ -18,17 +19,12 @@ export const dynamic = "force-dynamic";
 const HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const flowInput = z.object({ id: z.string().uuid() }).strict();
 const claimantInput = flowInput.extend({ claimant: deviceSecretSchema, verifier: deviceVerifierSchema }).strict();
-const requestInput = z.object({
-  claimant: deviceSecretSchema, challenge: deviceSecretSchema, clientName: deviceClientNameSchema,
-}).strict();
-const requestApproveInput = flowInput.extend({
-  projectId: z.number().int().positive().optional(), agentName: deviceClientNameSchema.optional(),
-}).strict();
-const ACTIONS = ["start", "status", "approve", "deny", "claim", "token", "request", "request-status", "request-approve", "request-deny"];
 const claimInput = z.object({
   code: deviceCodeSchema, claimant: deviceSecretSchema, challenge: deviceSecretSchema,
   clientName: deviceClientNameSchema, verifier: deviceVerifierSchema.optional(),
 }).strict();
+const requestInput = claimInput.omit({ code: true, verifier: true }).strict();
+const requestApproveInput = flowInput.extend({ projectId: z.number().int().positive().optional(), agentName: deviceClientNameSchema.optional() }).strict();
 const RATE_LIMIT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
@@ -74,11 +70,12 @@ async function readBody(request: NextRequest): Promise<unknown> {
 export async function POST(request: NextRequest, context: { params: Promise<{ action: string }> }) {
   try {
     const { action } = await context.params;
-    if (!ACTIONS.includes(action)) {
+    if (!["start", "status", "approve", "deny", "claim", "token", "request", "request-status", "request-approve", "request-deny"].includes(action)) {
       return NextResponse.json({ error: "not_found" }, { status: 404, headers: HEADERS });
     }
     const clientIp = deviceHash(ipAddress(request) ?? "unknown");
     if (!await throttle(`ip:${clientIp}`, action === "claim" || action === "request" ? 10 : 30, 60) ||
+      (action === "request" && !await throttle("request-global", 300, 60)) ||
       !await throttle("global", 1000, 60)) {
       return NextResponse.json({ error: "slow_down" }, { status: 429, headers: { ...HEADERS, "Retry-After": "10" } });
     }
@@ -91,13 +88,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
       return NextResponse.json(await claimDevicePairing(input), { headers: HEADERS });
     }
     if (action === "request") {
-      const input = requestInput.parse(body);
-      if (!await throttle("request-global", 300, 60)) {
-        return NextResponse.json({ error: "slow_down" }, { status: 429, headers: { ...HEADERS, "Retry-After": "10" } });
-      }
-      const flow = await requestDevicePairing(input);
-      const approvalUrl = `${request.nextUrl.origin}/cli-auth?request=${flow.id}`;
-      return NextResponse.json({ id: flow.id, approvalUrl, expiresAt: flow.expiresAt, interval: flow.interval }, { headers: HEADERS });
+      const flow = await requestDevicePairing(requestInput.parse(body));
+      return NextResponse.json({ ...flow, approvalUrl: `${request.nextUrl.origin}/cli-auth?request=${flow.id}` }, { headers: HEADERS });
     }
     if (action === "token") {
       const input = claimantInput.parse(body);
@@ -108,18 +100,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     }
     const user = await loadCurrentUser(request.headers);
     if (!user || user.agentId || user.source === "cli-bearer") throw new DevicePairingError("access_denied", 403);
-    if (action.startsWith("request-") && !await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, user.userId)) {
-      throw new DevicePairingError("access_denied", 403);
-    }
-    if (action === "request-approve") {
+    if (action.startsWith("request-")) {
+      if (!await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, user.userId)) throw new DevicePairingError("access_denied", 403);
       const { id, projectId, agentName } = requestApproveInput.parse(body);
-      return NextResponse.json(await approveRequestedDevicePairing(user.userId, id, { projectId, agentName }), { headers: HEADERS });
-    }
-    if (action === "request-status") {
-      return NextResponse.json(await requestedDevicePairingStatus(user.userId, flowInput.parse(body).id), { headers: HEADERS });
-    }
-    if (action === "request-deny") {
-      return NextResponse.json(await denyRequestedDevicePairing(user.userId, flowInput.parse(body).id), { headers: HEADERS });
+      const result = action === "request-status" ? await requestedDevicePairingStatus(user.userId, id)
+        : action === "request-deny" ? await denyDevicePairing(user.userId, null, id)
+          : await approveDevicePairing(user.userId, null, id, { projectId, agentName });
+      return NextResponse.json(result, { headers: HEADERS });
     }
     if (!await isFeatureEnabled(HTPR_7552_AGENT_CODE_SIGNIN_FLAG, user.userId)) {
       throw new DevicePairingError("access_denied", 403);
