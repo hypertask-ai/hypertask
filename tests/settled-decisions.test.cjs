@@ -33,6 +33,7 @@ const reasks = [
   ["reply yes to exempt deleted flag definition files from the 400 line pull request size cap", "flag-deletion-size-exemption"],
   ["Can you give wireframe sign-off before we code this modal?", "no-wireframe-signoff"],
   ["Please turn on the Owner + QA flag for yourself so we can test", "no-ask-owner-qa-toggle"],
+  ["Can you enable the Owner + QA switch?", "no-ask-owner-qa-toggle"],
 ];
 
 test("the live decisions file validates", async () => {
@@ -79,6 +80,22 @@ test("legitimate new questions and status updates pass", async () => {
     "The wireframe sign-off step is retired; visible UI ships behind its Owner + QA flag.",
   ]) {
     assert.deepEqual(findSettledQuestionViolations(text, decisions), [], text);
+  }
+});
+
+test("negated and declarative toggle mentions are not re-asks", async () => {
+  const { findSettledQuestionViolations, loadSettledDecisions } = await load();
+  const { decisions } = loadSettledDecisions(root);
+  for (const text of [
+    "Do not turn on the Owner + QA flag; it already defaults there.",
+    "Never ask Valentin to enable Owner + QA.",
+    "Please do not turn on the Owner + QA flag.",
+    "Do not ask Valentin to enable Owner + QA.",
+  ]) {
+    assert.deepEqual(findSettledQuestionViolations(text, decisions), [], text);
+  }
+  for (const text of ["Please turn on the Owner + QA flag for yourself so we can test", "Can you enable the Owner + QA switch?"]) {
+    assert.deepEqual(findSettledQuestionViolations(text, decisions).map((violation) => violation.id), ["no-ask-owner-qa-toggle"], text);
   }
 });
 

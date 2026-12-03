@@ -25,9 +25,9 @@
     {
       "id": "no-ask-owner-qa-toggle",
       "decidedDate": "2026-12-02",
-      "decision": "A new flag merges live in its declared default mode; never ask Valentin to switch an Owner + QA flag on for himself or for QA.",
+      "decision": "A new flag merges live in its declared default mode; never ask Valentin to switch an Owner + QA flag on for himself or for QA. Only a request to Valentin counts, never a negated or declarative mention.",
       "liveEvidence": [".claude/reference/flags.md", "AGENTS.md"],
-      "reaskPatterns": ["\\b(?:turn|switch|enable|flip)\\s+on\\b[^.\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b", "\\bowner\\s*\\+\\s*qa\\b[^.\\n]{0,40}\\b(?:turn|switch|enable|flip)\\s+on\\b"]
+      "reaskPatterns": ["\\b(?:please|kindly|can you|could you|would you|will you|need you to|are you able to|i(?:'d| would) like you to)\\b(?![^.?!\\n]{0,40}(?:not|never|n't)\\b)[^.?!\\n]{0,60}?\\b(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b", "(?:^|[.?!;\\n]\\s*)(?![^.?!\\n]{0,80}(?:not|never|n't)\\b)(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b[^.?!\\n]{0,60}\\?", "(?<!never\\s)(?<!not\\s)\\bask(?:ing)?\\s+(?:valentin|him|you)\\s+to\\b(?![^.?!\\n]{0,40}(?:not|never|n't)\\b)[^.?!\\n]{0,40}\\b(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b"]
     },
     {
       "id": "no-test-click",
