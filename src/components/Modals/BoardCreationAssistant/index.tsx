@@ -150,7 +150,7 @@ const BoardCreationAssistant = ({ onClose }: { onClose: () => void }) => {
                 type="button"
                 disabled={generating}
                 onClick={() => void submit(prompt)}
-                className="rounded-full [.ht-square-corners_&]:rounded-[4px] bg-label-span px-3 py-1.5 text-[12px] font-medium text-white-black transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-50"
+                className="rounded-full [.ht-square-corners_&]:rounded-[4px] bg-label-span px-3 py-1.5 text-meta font-medium text-white-black transition-colors hover:bg-white/10 disabled:cursor-wait disabled:opacity-50"
               >
                 {prompt}
               </button>

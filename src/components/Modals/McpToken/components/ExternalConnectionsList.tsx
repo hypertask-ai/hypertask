@@ -52,10 +52,10 @@ export function ExternalConnectionsList({
       {connections.map((conn) => (
         <div
           key={conn.client_id}
-          className="flex items-center justify-between p-3 bg-[#2F343C] hover:bg-[#3F444C] rounded-lg [.ht-square-corners_&]:rounded-[4px] transition-colors"
+          className="flex items-center justify-between p-3 bg-hover-active hover:bg-active-modal-element rounded-lg [.ht-square-corners_&]:rounded-[4px] transition-colors"
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <div className="w-10 h-10 bg-[#4F545C] rounded-lg [.ht-square-corners_&]:rounded-[4px] flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 bg-active-modal-element rounded-lg [.ht-square-corners_&]:rounded-[4px] flex items-center justify-center flex-shrink-0">
               <span className="text-content font-semibold text-white">
                 {conn.client_name?.[0]?.toUpperCase() || "?"}
               </span>
@@ -89,7 +89,7 @@ export function ExternalConnectionsList({
               type="button"
               onClick={() => onRevoke(conn.client_id)}
               disabled={revokingClientId === conn.client_id}
-              className="p-1.5 text-text-light-gray hover:text-white-black hover:bg-[#4F545C] rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors disabled:opacity-50"
+              className="p-1.5 text-text-light-gray hover:text-white-black hover:bg-active-modal-element rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors disabled:opacity-50"
               title="Disconnect"
             >
               {revokingClientId === conn.client_id ? (

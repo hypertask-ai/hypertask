@@ -96,7 +96,7 @@ const BoardStrip = ({ project }: { project: IProject }) => {
         <button
           type="button"
           onClick={() => setShowSaveModal(true)}
-          className="h-8 shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-2 text-dense font-medium text-[#E28C28]"
+          className="h-8 shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-2 text-dense font-medium text-unsaved-view"
         >
           Save view
         </button>

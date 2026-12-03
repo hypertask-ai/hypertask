@@ -423,7 +423,7 @@ const NewTrialBody = ({
 
         <div className="text-center mt-12">
           <button
-            className="bg-white hover:bg-gray-100 text-black px-8 py-3 text-subheading font-bold rounded-xl [.ht-square-corners_&]:rounded-[4px] flex items-center gap-3 mx-auto transition-colors duration-200"
+            className="bg-white hover:opacity-90 text-black px-8 py-3 text-subheading font-bold rounded-xl [.ht-square-corners_&]:rounded-[4px] flex items-center gap-3 mx-auto transition-colors duration-200"
             disabled={openingCheckout}
             onClick={createCheckout}
           >
@@ -464,7 +464,7 @@ const NewTrialCard = ({
     >
       {save && (
         <div className="absolute -top-3 right-6">
-          <span className="bg-purple-700 text-white px-3 py-1 rounded-full [.ht-square-corners_&]:rounded-[4px] text-content font-medium">YEARLY</span>
+          <span className="bg-hypertasks-purple text-white px-3 py-1 rounded-full [.ht-square-corners_&]:rounded-[4px] text-content font-medium">YEARLY</span>
         </div>
       )}
       

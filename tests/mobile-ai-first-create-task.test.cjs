@@ -103,7 +103,7 @@ test("mobile create writer matches the approved stripped-down hierarchy", () => 
     /isMobileCreateFlow[\s\S]*?"rounded-t-\[5px\] bg-modalBackground shadow-md"/,
   );
   assert.match(composer, /data-mobile-task-writer-field/);
-  assert.match(composer, /rounded-lg bg-newcomment-well/);
+  assert.match(composer, /rounded-lg (?:\[\.ht-square-corners_&\]:rounded-\[4px\] )?bg-newcomment-well/);
   assert.doesNotMatch(composer, /data-mobile-task-writer-field[\s\S]{0,180}?\bborder\b/);
   assert.match(composer, /Skip AI, use the classic form/);
   assert.match(composer, /onClick=\{mobileCreateTask!\.onClassicForm\}/);

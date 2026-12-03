@@ -796,7 +796,7 @@ const AITaskWriterContainer: React.FC<
         </button>
       </div>
       {mobileCreateTask.formSummary && (
-        <div className="mt-4 rounded-[5px] bg-cardBackground px-3 py-3 text-content leading-5 text-white-black">
+        <div className="mt-4 rounded-[5px] [.ht-square-corners_&]:rounded-[4px] bg-cardBackground px-3 py-3 text-content leading-5 text-white-black">
           <p className="text-micro font-semibold uppercase tracking-wider text-text-light-gray">
             Already in the form · the writer keeps this and fills in the rest
           </p>
@@ -854,7 +854,7 @@ const AITaskWriterContainer: React.FC<
             Draft from your title
           </span>
         </div>
-        <div className="rounded-[5px] border-l border-l-hypertasks-ai-purple bg-comment-description px-4 py-3 shadow-md">
+        <div className="rounded-[5px] [.ht-square-corners_&]:rounded-[4px] border-l border-l-hypertasks-ai-purple bg-comment-description px-4 py-3 shadow-md">
           {currentDisplayResponse ? responseBodyEl : inputAndToolbarEl}
         </div>
         {currentDisplayResponse && !isLoading && !hasError ? (

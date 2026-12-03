@@ -120,7 +120,7 @@ const CliInstallModal: React.FC<IProps> = ({ closeHandler, onOpenMcp }) => {
         <button
           type="button"
           onClick={closeHandler}
-          className="px-4 py-2 bg-[#5F646C] hover:bg-[#6B7280] text-white rounded-lg [.ht-square-corners_&]:rounded-[4px] transition-colors text-content font-medium"
+          className="px-4 py-2 bg-hover-active hover:bg-active-modal-element text-white-black rounded-lg [.ht-square-corners_&]:rounded-[4px] transition-colors text-content font-medium"
         >
           Close
         </button>
