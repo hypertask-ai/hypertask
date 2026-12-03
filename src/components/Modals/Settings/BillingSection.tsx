@@ -3,6 +3,7 @@
 import axios from "axios";
 import { ReactNode, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useRouter } from "next/navigation";
 import { convertTimestampToFormattedDate } from "@/utils/helperFunctions/helperFunctions";
 import {
@@ -214,10 +215,7 @@ const BillingSection = () => {
       toast.success("Invoicing email updated");
     } catch (error) {
       console.error(error);
-      const message = axios.isAxiosError<{ message?: string }>(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message ?? "Could not update invoicing email");
+      notifyError(error, { action: "update-invoicing-email", fallback: "Could not update invoicing email" });
     } finally {
       setSavingBillingEmail(false);
     }
@@ -229,7 +227,7 @@ const BillingSection = () => {
 
   const openBillingPortal = async () => {
     if (!team?.id) {
-      toast.error("No billing account");
+      notifyError(new Error("No billing account"), { action: "open-billing-portal", fallback: "No billing account", bucket: "user" });
       return;
     }
 
@@ -242,11 +240,8 @@ const BillingSection = () => {
       window.location.assign(response.data.url);
     } catch (error) {
       console.error(error);
-      const message = axios.isAxiosError<{ message?: string }>(error)
-        ? error.response?.data?.message
-        : null;
       setPortalAvailable(false);
-      toast.error(message === "No billing account" ? message : "Could not open billing portal");
+      notifyError(error, { action: "open-billing-portal", fallback: "Could not open billing portal" });
     } finally {
       setOpeningPortal(false);
     }
@@ -259,7 +254,7 @@ const BillingSection = () => {
     try {
       const selectedTeam = await refetchTeam();
       if (!selectedTeam || !settingsBillingSummary(selectedTeam).canUpgrade) {
-        toast.error("This team already has a plan. Use Manage billing.");
+        notifyError(new Error("This team already has a plan. Use Manage billing."), { action: "open-checkout", fallback: "This team already has a plan. Use Manage billing.", bucket: "user" });
         return;
       }
       if (!selectedTeam.stripe_customer_id) {
@@ -275,8 +270,8 @@ const BillingSection = () => {
         cancelUrl: new URL(getSettingsPath("billing"), window.location.origin).href,
       });
       window.location.assign(response.data.url);
-    } catch {
-      toast.error("Could not open checkout");
+    } catch (error) {
+      notifyError(error, { action: "open-checkout", fallback: "Could not open checkout" });
     } finally {
       setOpeningCheckout(false);
     }
@@ -296,7 +291,7 @@ const BillingSection = () => {
       if (response.status === 200) toast("Successfully switched to Free Plan");
     } catch (error) {
       console.error(error);
-      toast.error("Could not cancel subscription");
+      notifyError(error, { action: "cancel-subscription", fallback: "Could not cancel subscription" });
     } finally {
       setConfirmingCancel(false);
     }

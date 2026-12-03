@@ -3,6 +3,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { UserPlus, X } from "lucide-react";
 import { CommandMode } from "@/models/enums";
 import { IProject, IUser } from "@/models/model";
@@ -125,10 +126,8 @@ const MembersSection = () => {
       });
       await refetchTeam();
       setDomainInput("");
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message ?? "Could not update domains"
-      );
+    } catch (error) {
+      notifyError(error, { action: "update-allowed-domains", fallback: "Could not update domains" });
     } finally {
       setIsSavingDomains(false);
     }
@@ -137,7 +136,7 @@ const MembersSection = () => {
   const addDomain = () => {
     const result = normalizeDomain(domainInput);
     if (!result.ok) {
-      toast.error(result.reason);
+      notifyError(new Error(result.reason), { action: "add-allowed-domain", fallback: result.reason, bucket: "user" });
       return;
     }
     if (domains.includes(result.domain)) {
@@ -163,7 +162,7 @@ const MembersSection = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error("Could not rename team");
+      notifyError(error, { action: "rename-team", fallback: "Could not rename team" });
     } finally {
       setIsSavingName(false);
     }
@@ -171,7 +170,7 @@ const MembersSection = () => {
 
   const openInviteFlow = () => {
     if (!project?.id || !project.teamId) {
-      toast.error("Open a board before inviting members");
+      notifyError(new Error("Open a board before inviting members"), { action: "invite-member", fallback: "Open a board before inviting members", bucket: "user" });
       return;
     }
 
@@ -197,7 +196,7 @@ const MembersSection = () => {
       }
     } catch (error) {
       console.error(error);
-      toast.error("Could not remove member");
+      notifyError(error, { action: "remove-team-member", fallback: "Could not remove member" });
     } finally {
       setRemovingMemberId(null);
     }
@@ -216,7 +215,7 @@ const MembersSection = () => {
       await refetchProjectMemberRoles();
     } catch (error) {
       console.error(error);
-      toast.error("Could not change member role");
+      notifyError(error, { action: "change-member-role", fallback: "Could not change member role" });
     } finally {
       setChangingRoleUserId(null);
     }
