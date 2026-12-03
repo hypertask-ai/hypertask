@@ -1,33 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const magicBytes = load(path.join(root, "src/lib/mcp/attachments/magicBytes.ts"));
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function loadEditorAi() {
-  const filename = path.join(root, "src/app/api/ai/_lib/editorAi.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => {
-      if (id === "@/lib/mcp/attachments/magicBytes") return magicBytes;
-      if (id.startsWith("@/") || id.startsWith("./")) return {};
-      return require(id);
-    },
-    Buffer, URL, TextDecoder, TextEncoder, Error, ReadableStream, Response, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-  }, { filename });
-  return loadedModule.exports;
-}
-
-const { createTaskWriterUserContent } = loadEditorAi();
+const magicBytes = loadModule("src/lib/mcp/attachments/magicBytes.ts");
+const stubs = new Proxy({}, {
+  has: (_target, id) => id.startsWith("@/") || id.startsWith("./"),
+  get: (_target, id) => (id === "@/lib/mcp/attachments/magicBytes" ? magicBytes : {}),
+});
+const { createTaskWriterUserContent } = loadModule("src/app/api/ai/_lib/editorAi.ts", stubs);
 
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(120)]);
 const heic = Buffer.concat([Buffer.from([0x00, 0x00, 0x00, 0x18]), Buffer.from("ftypheic"), Buffer.alloc(120)]);
