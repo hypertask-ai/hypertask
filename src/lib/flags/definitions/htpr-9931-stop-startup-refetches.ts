@@ -7,7 +7,7 @@ export default {
   kind: "improvement",
   defaultMode: "OWNER_AND_QA",
   shippedOn: "2026-12-03",
-  description: "Loads the board, My Tasks, and feature flags once on a cold visit instead of repeating the same requests when realtime connects.",
+  description: "Loads the board and My Tasks once on a cold visit instead of repeating the same requests when realtime connects.",
   releaseRisk: {
     risk: "small",
     reason: "Skips only the duplicate startup refetches; reconnects, realtime events, and every later refresh stay. Off restores the duplicate requests.",

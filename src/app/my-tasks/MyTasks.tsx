@@ -276,14 +276,16 @@ const MyTasks = ({
 
   const prevShowSnoozedRef = useRef<boolean | null>(null);
 
-  useEffect(() => {
-    if (stopStartupRefetches) {
-      const previous = prevShowSnoozedRef.current;
-      prevShowSnoozedRef.current = showSnoozed;
-      if (previous === null || previous === showSnoozed) return;
-    }
-    reconcileRunner.request();
-  }, [reconcileRunner, showSnoozed]);
+  useEffect(
+    stopStartupRefetches
+      ? () => {
+          const previous = prevShowSnoozedRef.current;
+          prevShowSnoozedRef.current = showSnoozed;
+          if (previous !== null && previous !== showSnoozed) reconcileRunner.request();
+        }
+      : () => reconcileRunner.request(),
+    [reconcileRunner, showSnoozed, stopStartupRefetches],
+  );
 
   useEffect(() => {
     if (!nearestSnoozeUntil) return;

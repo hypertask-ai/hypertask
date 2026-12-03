@@ -40,6 +40,21 @@ export function useBoardRealtime(
   const wasConnected = useRef(false);
   const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
   const hasSubscribedOnce = useRef(false);
+  const skipFirstSubscription = () => {
+    if (hasSubscribedOnce.current) return false;
+    hasSubscribedOnce.current = true;
+    return true;
+  };
+  const markSubscribed = () => {
+    hasSubscribedOnce.current = true;
+    return false;
+  };
+  const skipInitialCatchUpRef = useRef(
+    stopStartupRefetches ? skipFirstSubscription : markSubscribed,
+  );
+  skipInitialCatchUpRef.current = stopStartupRefetches
+    ? skipFirstSubscription
+    : markSubscribed;
 
   useEffect(() => {
     if (projectId == null) return;
@@ -172,11 +187,7 @@ export function useBoardRealtime(
         stopFallback();
         if (initialCatchUpComplete) return;
         initialCatchUpComplete = true;
-        if (stopStartupRefetches && !hasSubscribedOnce.current) {
-          hasSubscribedOnce.current = true;
-          return;
-        }
-        hasSubscribedOnce.current = true;
+        if (skipInitialCatchUpRef.current()) return;
         void (seeded && options?.accountId !== undefined
           ? reconcileActiveBoardTasks(queryClient, projectId, options.accountId, { background: true })
           : reconcileActiveBoardQuery(queryClient, projectId)).catch(() => undefined);
