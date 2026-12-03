@@ -1,11 +1,9 @@
-
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import nookies from "nookies";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG } from "@/lib/flags/keys";
 
-interface HUser {
-  id: number;
-}
-
+interface HUser { id: number; }
 import { useRouter, useSearchParams } from "next/navigation";
 import { IProject, ITaskShare, IUser } from "@/models/model";
 import axios from "axios";
@@ -18,7 +16,6 @@ import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFun
 import { addUserToTeamFromShareRoute } from "@/lib/constants/APIRouteConstants";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import authConfig from "@/lib/configs/auth.config";
-import { authClient } from "@/lib/auth/betterAuthClient";
 import { clearAddAccountFlag } from "@/lib/auth/accounts";
 import { useMobileBlocking } from "@/lib/contexts/mobileBlockingContext";
 import { isValidUser } from "@/utils/edgeHelpers";
@@ -33,7 +30,6 @@ import {
   consumeEarlyAppShellBootstrapSlice,
   waitForEarlyAppShellBootstrap,
 } from "@/lib/appShellBootstrap/client";
-
 type TLoginWithEmail = {
   shouldSkipInteractive?: boolean;
   skipOnboarding?: boolean;
@@ -92,6 +88,10 @@ export const AuthProvider = ({
   const isMbl = useContext(MobileViewContext);
   const queryClient = useQueryClient();
   const { showMobileOverlay } = useMobileBlocking();
+  const cutStartupScripts = useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG);
+  const loadAuthClient = () => cutStartupScripts
+    ? import("@/lib/auth/betterAuthClient").then((module) => module.authClient)
+    : import("@/lib/auth/betterAuthClient").then((module) => module.authClient);
   const hasBridgedBetterAuthSession = useRef(false);
   const hasReverseBridgedLegacySession = useRef(false);
   const authenticatedAccountId = authenticatedUserId ?? currentUserCookie?.id;
@@ -107,7 +107,7 @@ export const AuthProvider = ({
   const signupWithGoogle = async () => {
     try {
       setIsAuthenticating(true);
-      const { error } = await authClient.signIn.social({
+      const { error } = await (await loadAuthClient()).signIn.social({
         provider: "google",
         callbackURL: authConfig.redirect.afterLogin,
         errorCallbackURL: "/login?authError=google_signup_disabled",
@@ -129,7 +129,7 @@ export const AuthProvider = ({
   ) => {
     try {
       setIsAuthenticating(true);
-      const { error } = await authClient.signIn.social({
+      const { error } = await (await loadAuthClient()).signIn.social({
         provider: "google",
         callbackURL: authConfig.redirect.afterLogin,
         errorCallbackURL: "/login?authError=google_signup_disabled",

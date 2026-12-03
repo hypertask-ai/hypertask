@@ -1,7 +1,6 @@
-
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG , HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG , HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG , HTPR_7406_DESKTOP_SERVER_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG , HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG , HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG , HTPR_7406_DESKTOP_SERVER_BOARD_FLAG, HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -349,6 +348,7 @@ export default function GlobalProvider({
   const myTasksSingleCommandCenter = useFlag(HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG);
   const keepSidebarChatTyping = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
   const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
+  const cutStartupScripts = useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG);
   useAccountSwitchShortcut(accountSwitchShortcut && authenticatedUserId !== null);
   const isApple = useDeviceContext();
   const mbl = useContext(MobileViewContext);
@@ -1344,7 +1344,7 @@ export default function GlobalProvider({
         !pathname?.startsWith("/inbox") &&
         !pathname?.startsWith("/calendar") && <GuestAuthLinks floating />}
       {(straightBoardSignupOn || enrolledStraightBoard) && <StraightBoardConfirmStrip pathname={pathname} currentUser={currentUser} />}
-      {!mbl && <NotificationPromoteBanner />}
+      {!mbl && !cutStartupScripts && <NotificationPromoteBanner />}
       {!currentUser && <CookieConsentBanner />}
       {showShortcuts && <KeyboardShortcuts />}
       {showGuestLogin === true && (

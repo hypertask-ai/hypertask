@@ -1,11 +1,12 @@
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
+import { HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG } from "@/lib/flags/keys";
 import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
 import { HTPR_8427_KANBAN_ARCHIVE_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-8427-kanban-archive-shortcut";
 import { useFlag } from "@/hooks/useFlag";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
 import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7677-board-card-data-once";
+import dynamic from "next/dynamic";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
 import { useRecoilValue } from "@/lib/state";
 import { useStore } from "jotai";
@@ -19,7 +20,6 @@ import {
   kanbanRunningOnlyAtom,
   boardSearchAtom,
 } from "../../../../store";
-
 import { IAgent, ILabel, IProject, ISection, IUser, IPriority, IEstimate, ITaskLabel, ITask, IStatus, IAllCommands } from "@/models/model";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import { useQueryClient } from "@tanstack/react-query";
@@ -43,12 +43,9 @@ import useHandleKeyDownOperations from "@/hooks/Homepage/useHandleKeyDownOperati
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useSubTask from "@/hooks/SubTask/useSubTask";
-import ConfirmTaskDelete from "@/components/Modals/confirmDeleteModals/confirmtTaskDelete";
 import { TBoardSortingViewMode } from "@/models/Views/model";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import BoardEmptyState from "./BoardEmptyState";
 import { useConnectAgentOverlay } from "@/hooks/useConnectAgentOverlay";
-import { ConnectAgentOverlay } from "@/components/PageComponents/Onboarding/ConnectAgentOverlay";
 import FirstTaskPointer from "../KanbanSectionComponents/FirstTaskPointer";
 import { detectEmptyBoardState } from "@/utils/helperFunctions/Views/BoardEmptyStateHelper";
 import { getAppliedSearchedTasks } from "@/utils/helperFunctions/Views/SearchFilterHelperFunction";
@@ -73,16 +70,18 @@ import { useBoardStartup } from "@/lib/contexts/boardStartupContext";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
 import { useAssignTaskUser } from "@/hooks/Task Detail/useAssignTaskUser";
 import axiosClient from "@/utils/axiosClient";
-import {
-  KanbanBulkSelectionProvider,
-} from "@/lib/contexts/Kanban/BulkSelectionContext";
-import KanbanBulkActionBar from "./KanbanBulkActionBar";
+import { KanbanBulkSelectionProvider, useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
 import { useBoardEdgeAutoScroll } from "@/hooks/Kanban/useBoardEdgeAutoScroll";
 import { useBoardScrollRestore } from "@/hooks/Kanban/useBoardScrollRestore";
 import { useMobileBoardZoom } from "@/hooks/Kanban/useMobileBoardZoom";
 import { useLongPressTouchSensor } from "@/hooks/Kanban/useLongPressTouchSensor";
 import { BOARD_OVERVIEW_SCALE } from "@/hooks/Kanban/mobileBoardGestures";
 
+const ConfirmTaskDelete = dynamic(() => import("@/components/Modals/confirmDeleteModals/confirmtTaskDelete"), { ssr: false });
+const BoardEmptyState = dynamic(() => import("./BoardEmptyState"), { ssr: false });
+const ConnectAgentOverlay = dynamic(() => import("@/components/PageComponents/Onboarding/ConnectAgentOverlay").then((module) => module.ConnectAgentOverlay), { ssr: false });
+const KanbanBulkActionBar = dynamic(() => import("./KanbanBulkActionBar"), { ssr: false });
+const BoardBulkActionBar = () => useKanbanBulkSelection().selectedCount > 0 ? <KanbanBulkActionBar /> : null;
 const BOARD_SENSORS = [
   useMouseSensor,
   useKeyboardSensor,
@@ -900,6 +899,7 @@ const HomePage = ({
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
   const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
+  const cutStartupScripts = useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG);
   const pointerTaskIds = useMemo(() => {
     if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
@@ -1039,7 +1039,7 @@ const HomePage = ({
           </Droppable>
         )}
       </DragDropContext>
-      <KanbanBulkActionBar />
+      {cutStartupScripts ? <BoardBulkActionBar /> : <KanbanBulkActionBar />}
       {showCommands.show && (
         <React.Suspense fallback={null}>
           <HypertasksCommands contextOptions={createContextOptionsForHTC()} />

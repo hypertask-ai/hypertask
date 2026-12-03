@@ -7,6 +7,7 @@ const keys = {
   phoneZoom: 'htpr-8145-phone-zoom',
   ticketShellEnabled: 'htpr-7627-ticket-first-screen',
   chipEventsFlag: 'htpr-7978-ai-chip-events',
+  cutStartupScripts: 'htpr-9936-cut-startup-scripts',
   sidebarFirstPaint: 'htpr-7615-sidebar-first-paint',
   keepAiChatClosed: 'htpr-7530-keep-ai-chat-closed',
   manualChat: 'htpr-8088-manual-chat',

@@ -5,6 +5,7 @@ import {
   HTPR_7328_ROUNDED_THEME_FLAG,
   HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG,
   HTPR_7627_TICKET_FIRST_SCREEN_FLAG,
+  HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG,
   HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG,
   HTPR_7615_SIDEBAR_FIRST_PAINT_FLAG,
 } from "@/lib/flags/keys";
@@ -28,6 +29,7 @@ const layoutFlagKeys = {
   graphite2Enabled: HTPR_8054_GRAPHITE_2_FLAG,
   flagReaderSubscribe: HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG,
   firstVisitFlagSeedFlag: HTPR_7718_FIRST_VISIT_FLAG_SEED_FLAG,
+  cutStartupScripts: HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG,
   restore: HTPR_8710_RESTORE_THEMES_FLAG,
   ...themeFlagKeys,
 };
@@ -49,6 +51,7 @@ export async function resolveLayoutFlags(
     phoneZoom: isMobile && enabled(layoutFlagKeys.phoneZoom),
     ticketShellEnabled: enabled(layoutFlagKeys.ticketShellEnabled),
     chipEventsFlag: enabled(layoutFlagKeys.chipEventsFlag),
+    cutStartupScripts: enabled(layoutFlagKeys.cutStartupScripts),
     sidebarFirstPaint,
     keepAiChatClosed: sidebarFirstPaint && enabled(layoutFlagKeys.keepAiChatClosed),
     manualChat: sidebarFirstPaint && enabled(layoutFlagKeys.manualChat),

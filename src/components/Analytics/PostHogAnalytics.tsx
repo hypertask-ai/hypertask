@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG } from "@/lib/flags/keys";
 import type { CaptureResult } from "posthog-js";
 import type { PostHogInterface } from "posthog-js/dist/module.slim";
 
@@ -104,12 +106,16 @@ export default function PostHogAnalytics({
   authenticatedIsGuest,
   identifyEventIds = false,
   trackingPersistence,
+  cutStartupScripts: layoutCutStartupScripts = false,
 }: {
   authenticatedUserId: number | null;
   authenticatedIsGuest: boolean;
   identifyEventIds?: boolean;
   trackingPersistence: TrackingPersistence;
+  cutStartupScripts?: boolean;
 }) {
+  const cutStartupScripts =
+    useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG) || layoutCutStartupScripts;
   const persistenceRef = useRef(trackingPersistence);
   const currentPathname = usePathname();
   const identifyEventIdsRef = useRef(identifyEventIds);
@@ -379,19 +385,12 @@ export default function PostHogAnalytics({
       try {
         if (getCookieConsent() === "essential") return;
 
-        const [
-          { default: posthog },
-          {
-            AnalyticsExtensions,
-            ErrorTrackingExtensions,
-            SessionReplayExtensions,
-          },
-        ] = await Promise.all([
-          import("posthog-js/dist/module.slim"),
-          import("posthog-js/dist/extension-bundles"),
-        ]);
+        const { default: posthog } = await import("posthog-js/dist/module.slim");
         if (cancelled) return;
         const identity = latestIdentityRef.current;
+        const extensions = cutStartupScripts && !recordsSessions(identity, persistenceRef.current)
+          ? null
+          : await import("posthog-js/dist/extension-bundles");
         const startupExceptions = createStartupExceptionBuffer();
         posthog.init(key, {
           api_host:
@@ -402,11 +401,9 @@ export default function PostHogAnalytics({
           persistence_name: "posthog_hypertask",
           cross_subdomain_cookie: true,
           autocapture: true,
-          __extensionClasses: {
-            ...ErrorTrackingExtensions,
-            ...AnalyticsExtensions,
-            ...SessionReplayExtensions,
-          },
+          __extensionClasses: extensions
+            ? { ...extensions.ErrorTrackingExtensions, ...extensions.AnalyticsExtensions, ...extensions.SessionReplayExtensions }
+            : {},
           capture_exceptions: true,
           disable_session_recording: !recordsSessions(identity, persistenceRef.current),
           capture_performance: false,

@@ -156,6 +156,7 @@ async function browserConfig(t, authenticatedUserId = 123) {
     "@/lib/analytics/productPerformance": { installProductPerformanceSink: () => () => {} },
     "@/lib/analytics/appWebVitals": { shouldInstallAuthenticatedProjectWebVitals: () => false },
     "@/lib/analytics/browserCapture": { installBrowserCaptureSink: () => () => {} },
+    "@/hooks/useFlag": { useFlag: () => false },
     "posthog-js/dist/module.slim": { default: posthog }, "posthog-js/dist/extension-bundles": {},
   });
   Analytics({ authenticatedUserId, authenticatedIsGuest: false, trackingPersistence: "localStorage+cookie" });
