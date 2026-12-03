@@ -12,7 +12,7 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { getFilteredEmptySections } from "@/utils/helperFunctions/Views/EmptySectionsHelperFunction";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import { useBoardRunningTimers, useTimerNow } from "@/hooks/Task Detail/useTimeTracking";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
@@ -190,7 +190,7 @@ export function useTableState(context: Context) {
     if (!assignTask || assignProjectLoading) return;
     if (assignProjectError || !assignProject?.name) {
       setAssignTask(null);
-      toast.error("Unable to open assign for this task's board");
+      notifyError(new Error("Task board unavailable"), { action: "open-task-board-assign", fallback: "Unable to open assign for this task's board" });
     }
   }, [assignProject?.name, assignProjectError, assignProjectLoading, assignTask]);
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
