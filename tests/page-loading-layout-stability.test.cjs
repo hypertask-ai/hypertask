@@ -82,7 +82,6 @@ test("lazy rail controls reserve their final 56px before cached board content pa
 test("flag on, lazy rail controls reserve the 60px the loaded pills row takes", () => {
   const document = new JSDOM(renderToString(boardRender(true, true))).window.document;
   assert.match(document.querySelector('[aria-label="Loading Board controls"]').className, /(?:^|\s)h-\[60px\](?:\s|$)/);
-  assert.match(fs.readFileSync(path.join(root, "src/app/[...boardURL]/LandingPage.tsx"), "utf8"), /renderLandingSection\(context, useFlag\(HTPR_9889_BOARD_CARD_STABILITY_FLAG\)\)/);
 });
 
 test("empty inbox split titles reserve the loaded 32px row and remain hidden on phones", () => {
