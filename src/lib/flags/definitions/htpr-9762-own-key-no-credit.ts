@@ -8,10 +8,10 @@ export default {
   defaultMode: "EVERYONE",
   shippedOn: "2026-12-02",
   description:
-    "When a team's own AI key has no credit left, the agent and CLI task writer answer 402 with a top-up message, and no AI error alert is raised. Off answers 500 with the provider's text and reports errors.",
+    "When a team's own AI key has no credit left, the agent and CLI task writer answer 402 with a top-up message, and no AI error alert is raised. Off answers 502 with the provider's text and reports errors.",
   releaseRisk: {
     risk: "small",
     reason:
-      "Only changes own-key credit failures: the agent and CLI task writer status and message, and the server error reports. Off restores the 500 and the reports.",
+      "Only changes own-key credit failures: the agent and CLI task writer status and message, and the server error reports. Off restores the 502 and the reports.",
   },
 } as const satisfies FeatureFlagDefinition;
