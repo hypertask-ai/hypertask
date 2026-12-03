@@ -35,7 +35,9 @@ function harness({ userId = 42, ownerId = 99, members = [], status = "Normal", t
     if (failure) throw new Error("synthetic database failure");
     if (!matches(project, query.where)) return null;
     calls.protectedReads++;
-    const selectedTasks = empty ? [] : [...tasks];
+    const taskWhere = query.include.tasks.where;
+    const selectedTasks = empty ? [] : tasks.filter(task =>
+      !taskWhere?.deletedAt || task.deletedAt !== taskWhere.deletedAt.not);
     if (query.include.tasks.orderBy.deletedAt === "desc") selectedTasks.sort((a, b) => b.deletedAt - a.deletedAt);
     return { ...project, tasks: selectedTasks };
   };
@@ -105,6 +107,7 @@ for (const [name, options] of [
     assert.deepEqual(rendered.project, res.body);
     assert.deepEqual(h.calls.queries[0].where, { id: 17, ...projectContentAccessWhere(42), ...anyStatus });
     assert.deepEqual(h.calls.queries[0].include.tasks.include, { priority: true, estimate: true, user: true });
+    assert.deepEqual(h.calls.queries[0].include.tasks.where, { deletedAt: { not: null } });
   });
 }
 

@@ -14,6 +14,9 @@ const getTrashByProjectId = async ({ projectId, userId }: { projectId: number; u
         },
         include: {
             tasks: {
+                where: {
+                    deletedAt: { not: null },
+                },
                 include: {
                     priority: true,
                     estimate: true,
