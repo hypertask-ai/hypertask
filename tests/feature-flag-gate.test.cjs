@@ -517,6 +517,61 @@ test("small BUGFIX, INFRA, SPEED and COST changes are exempt", async (t) => {
   }
 });
 
+test("unflagged SPEED changes to first-screen snapshots or the root provider fail the gate", async (t) => {
+  for (const [file, before, after] of [
+    ["src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n", 'export const columns = () => ["saved"];\n'],
+    ["src/utils/Providers.tsx", "export const Providers = () => null;\n", "export const Providers = () => <div />;\n"],
+  ]) {
+    const { dir, git } = makeRepo(t);
+    writeFile(dir, file, before);
+    const base = commit(git, "base");
+    writeFile(dir, file, after);
+    const head = commit(git, "layout snapshot");
+    const result = await evaluate("HTPR-9938 [SPEED] hydrate saved sidebar", base, head, dir);
+    assert.equal(result.pass, false, file);
+    assert.match(result.reason, /OWNER_AND_QA feature flag even on \[SPEED\] pull requests/);
+    assert.match(result.reason, /src\/lib\/firstScreen\/\* and src\/utils\/Providers\.tsx/);
+  }
+});
+
+test("a gated OWNER_AND_QA flag lets a SPEED first-screen change pass", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, defaultMode: "OWNER_AND_QA", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "small", reason: "Changes the hydrated board layout." } } as const;\n`);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9970_FIRST_SCREEN } from "@/lib/flags/keys";\nexport async function columns(userId) { return await isFeatureEnabled(HTPR_9970_FIRST_SCREEN, userId) ? ["saved"] : []; }\n');
+  const head = commit(git, "gate first screen snapshot");
+  const result = await evaluate("HTPR-9970 [SPEED] hydrate saved sidebar", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "feature-gated-ui");
+});
+
+test("BUGFIX changes to first-screen snapshots and the root provider stay exempt", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  writeFile(dir, "src/utils/Providers.tsx", "export const Providers = () => null;\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'export const columns = () => ["inbox"];\n');
+  writeFile(dir, "src/utils/Providers.tsx", "export const Providers = () => <div />;\n");
+  const head = commit(git, "repair saved sidebar");
+  const result = await evaluate("HTPR-9950 [BUGFIX] restore saved sidebar", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+});
+
+test("pure backend SPEED changes stay exempt", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/lib/cache.ts", "export const cache = () => 1;\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/cache.ts", "export const cache = () => 2;\n");
+  writeFile(dir, "src/app/api/tasks/route.ts", 'export function GET() { return "new"; }\n');
+  const head = commit(git, "faster cache");
+  const result = await evaluate("HTPR-9971 [SPEED] faster cache reads", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+});
+
 test("REFACTOR moves over 400 JSX lines without using the new UI budget", async (t) => {
   const { dir, git } = makeRepo(t);
   const source = `export const Widget = () => (\n  <>\n${Array.from({ length: 420 }, (_, i) => `    <div>Row ${i}</div>`).join("\n")}\n  </>\n);\n`;

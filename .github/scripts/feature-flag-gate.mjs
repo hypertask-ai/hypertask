@@ -26,9 +26,20 @@ const UI_EXCLUDE = [
   /\.md$/,
 ];
 
+const LAYOUT_HYDRATION = [
+  /^src\/lib\/firstScreen\//,
+  /^src\/utils\/Providers\.tsx$/,
+];
+
+function isLayoutHydrationFile(path) {
+  return LAYOUT_HYDRATION.some((pattern) => pattern.test(path)) &&
+    !/(^|\/)tests?\//.test(path) && !/\.(test|spec|stories)\.[jt]sx?$/.test(path) && !/\.md$/.test(path);
+}
+
 function isUiFile(path) {
-  return !UI_EXCLUDE.some((pattern) => pattern.test(path)) &&
-    UI_INCLUDE.some((pattern) => pattern.test(path));
+  return isLayoutHydrationFile(path) ||
+    (!UI_EXCLUDE.some((pattern) => pattern.test(path)) &&
+      UI_INCLUDE.some((pattern) => pattern.test(path)));
 }
 
 function isServerFile(path) {
@@ -1925,8 +1936,10 @@ function labelNames(labels) {
   }).filter(Boolean);
 }
 
-function isExemptTitleTag(tag) {
-  return Boolean(tag) && EXEMPT_TAGS.has(normalizePolicyToken(tag));
+function isExemptTitleTag(tag, touchesLayoutHydration = false) {
+  const token = normalizePolicyToken(tag);
+  return Boolean(token) && EXEMPT_TAGS.has(token) &&
+    !(token === "SPEED" && touchesLayoutHydration);
 }
 
 function hasAiChatLabel(labels) {
@@ -2501,6 +2514,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const changedFiles = git(["diff", "--name-only", `${diffBase}...${headSha}`])
     .split("\n").filter(Boolean);
   const uiFiles = changedFiles.filter(isUiFile);
+  const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
   if (touchesFlagDefinitions(changedFiles)) {
     try {
@@ -2545,7 +2559,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
       reason: `[REFACTOR] is exempt (${uiAdded} UI lines added, ${moved} moved, ${newLines} new, ${riskyNew} risky new).`,
     };
   }
-  const titleExempt = isExemptTitleTag(tag);
+  const titleExempt = isExemptTitleTag(tag, layoutHydrationFiles.length > 0);
   const aiChatLabel = hasAiChatLabel(labels);
   const exempt = autoRevert || titleExempt || aiChatLabel;
   let widened = null;
@@ -2671,6 +2685,15 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     );
   }
   const shownFiles = `${uiFiles.slice(0, 5).join(", ")}${uiFiles.length > 5 ? ", ..." : ""}`;
+  if (layoutHydrationFiles.length > 0) {
+    return failure(
+      `[${tag}] changes server screen snapshots or the root provider that drive client layout (${shownFiles}). ` +
+      "src/lib/firstScreen/* and src/utils/Providers.tsx shape the hydrated board and sidebar for every user, " +
+      `so they need an OWNER_AND_QA feature flag even on [SPEED] pull requests. Define ` +
+      `src/lib/flags/definitions/${title.slice(0, 4).toLowerCase()}-${titleMatch[1]}-<name>.ts and gate the ` +
+      "change with useFlag/isFeatureEnabled.",
+    );
+  }
   return failure(
     `[${tag}] touches UI files (${shownFiles}) without a feature flag. Define a ticket-specific key in ` +
     "FEATURE_FLAG_DEFINITIONS and call useFlag/isFeatureEnabled with that key on an added or modified source line.",
