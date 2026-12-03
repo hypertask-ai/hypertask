@@ -9,6 +9,7 @@ import {
 import { ModalBody } from "reactstrap"
 import { IoCheckmark, IoCopyOutline } from "react-icons/io5"
 import toast from "react-hot-toast"
+import { notifyError } from "@/lib/errors/userError"
 import { cn } from "@/utils/undoActions/helperFuncs"
 
 const API_KEYS_URL = "/api/users/api-keys"
@@ -66,8 +67,8 @@ function CopyButton({
       setCopied(true)
       toast.success(successMessage)
       setTimeout(() => setCopied(false), 2000)
-    } catch {
-      toast.error("Failed to copy")
+    } catch (error) {
+      notifyError(error, { action: "copy-api-snippet", fallback: "Failed to copy", bucket: "user" })
     }
   }
 
@@ -122,11 +123,11 @@ const RestApiModal: React.FC<IProps> = ({
       if (response.ok && data.success) {
         setApiKeys(data.apiKeys || [])
       } else {
-        toast.error(data.error || "Failed to load API keys")
+        notifyError(new Error(data.error || "Failed to load API keys"), { action: "load-api-keys", fallback: "Failed to load API keys", status: response.status })
       }
     } catch (error) {
       console.error("Error loading API keys:", error)
-      toast.error("Failed to load API keys")
+      notifyError(error, { action: "load-api-keys", fallback: "Failed to load API keys" })
     } finally {
       setIsLoading(false)
     }
@@ -139,7 +140,7 @@ const RestApiModal: React.FC<IProps> = ({
   const handleCreate = async () => {
     const trimmedName = name.trim()
     if (!trimmedName) {
-      toast.error("Enter a key name")
+      notifyError(new Error("Enter a key name"), { action: "validate-api-key-name", fallback: "Enter a key name", bucket: "user" })
       return
     }
 
@@ -158,11 +159,11 @@ const RestApiModal: React.FC<IProps> = ({
         toast.success("API key created")
         await fetchApiKeys()
       } else {
-        toast.error(data.error || "Failed to create API key")
+        notifyError(new Error(data.error || "Failed to create API key"), { action: "create-api-key", fallback: "Failed to create API key", status: response.status })
       }
     } catch (error) {
       console.error("Error creating API key:", error)
-      toast.error("Failed to create API key")
+      notifyError(error, { action: "create-api-key", fallback: "Failed to create API key" })
     } finally {
       setIsCreating(false)
     }
@@ -189,11 +190,11 @@ const RestApiModal: React.FC<IProps> = ({
         toast.success("API key revoked")
         await fetchApiKeys()
       } else {
-        toast.error(data.error || "Failed to revoke API key")
+        notifyError(new Error(data.error || "Failed to revoke API key"), { action: "revoke-api-key", fallback: "Failed to revoke API key", status: response.status })
       }
     } catch (error) {
       console.error("Error revoking API key:", error)
-      toast.error("Failed to revoke API key")
+      notifyError(error, { action: "revoke-api-key", fallback: "Failed to revoke API key" })
     } finally {
       setRevokingKeyId(null)
     }

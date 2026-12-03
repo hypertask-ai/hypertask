@@ -513,6 +513,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     '@/lib/aiChatDisplayMode': { buildFullScreenChatPath: () => '/chat' },
     '@/lib/aiModelOptions': { getMobileAiChatModelLabel: () => 'AI' },
     '@/lib/state': { useRecoilState: () => [false, () => {}] }, '@/store': {},
+    '@/lib/errors/userError': { notifyError() {} },
   };
   const filename = path.join(__dirname, '../src/components/AI_CHAT/ChatHeader.tsx');
   const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;

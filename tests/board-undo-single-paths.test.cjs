@@ -189,7 +189,7 @@ test(`bulk partial failure keeps its error beside undo`, async (t) => {
   const f = await fixture(t);
   const { runTaskOperation } = load("src/lib/contexts/Kanban/BulkSelectionContext.tsx", ["runTaskOperation"], {
     useCallback: (fn) => fn, isProcessing: false, selectedTasks: [{ id: 1 }, { id: 2 }],
-    toast: hotToast.toast,
+    toast: hotToast.toast, notifyError: (_error, { fallback }) => hotToast.toast.error(fallback),
     setIsProcessing() {}, setSelectedIds() {}, setFailedIds() {},
   });
   await f.run(async () => runTaskOperation(async (task) => {

@@ -15,7 +15,7 @@ import { ArrowRight, X } from "lucide-react";
 import commandImageDark from "@/assets/rightSidebarHTCLogoDarkMode.svg";
 import logo from "@/assets/RightSidebarLogo.webp";
 import useDarkMode from "@/hooks/MultiPages/HTC/useDarkMode";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { checkFreemiumDuration } from "@/utils/helperFunctions/helperFunctions";
 
 
@@ -41,7 +41,7 @@ type TeamLookupResult =
   | { kind: "owned"; team: ITeam }
   | { kind: "member"; ownerName: string | null }
   | { kind: "none" }
-  | { kind: "error" };
+  | { kind: "error"; error?: unknown };
 
 const proPlanDef = storeSubscriptionPlans.find((p) => p.id === "Pro")!;
 const byokPlanDef = storeSubscriptionPlans.find((p) => p.id === "BYOK")!;
@@ -87,7 +87,7 @@ const PaywallAccountSwitcher = () => {
     if (switched) return;
 
     setSwitchingToken(null);
-    toast.error("Could not switch accounts. Please sign in again.");
+    notifyError(new Error("Could not switch accounts. Please sign in again."), { action: "switch-account", fallback: "Could not switch accounts. Please sign in again.", bucket: "user" });
   };
 
   return (
@@ -175,7 +175,7 @@ const PurchasePlanModal: React.FC<ITrialModal> = ({
       return { kind: "member", ownerName };
     } catch (error) {
       console.error("Could not resolve the paywall team:", error);
-      return { kind: "error" };
+      return { kind: "error", error };
     }
   };
 
@@ -201,7 +201,7 @@ const PurchasePlanModal: React.FC<ITrialModal> = ({
   const provisionTeam = async (): Promise<ITeam | null> => {
     if (provisioningRef.current) return provisioningRef.current;
     if (!currentUser?.id) {
-      toast.error("Could not find your account. Please sign in again.");
+      notifyError(new Error("Could not find your account. Please sign in again."), { action: "find-paywall-account", fallback: "Could not find your account. Please sign in again.", bucket: "user" });
       return null;
     }
 
@@ -223,7 +223,7 @@ const PurchasePlanModal: React.FC<ITrialModal> = ({
         return await ensureBillingCustomer(response.data);
       } catch (error) {
         console.error("Could not create a team from the paywall:", error);
-        toast.error("Could not create your team. Please try again.");
+        notifyError(error, { action: "create-paywall-team", fallback: "Could not create your team. Please try again." });
         return null;
       } finally {
         provisioningRef.current = null;
@@ -244,20 +244,19 @@ const PurchasePlanModal: React.FC<ITrialModal> = ({
       }
       if (lookup.kind === "member") {
         const owner = lookup.ownerName ?? "your team owner";
-        toast.error(
-          `Only your team's owner can manage the plan — switch account or ask ${owner}.`,
-        );
+        const message = `Only your team's owner can manage the plan — switch account or ask ${owner}.`;
+        notifyError(new Error(message), { action: "manage-plan-as-member", fallback: message, bucket: "user" });
         return null;
       }
       if (lookup.kind === "error") {
-        toast.error("Could not check your team. Please try again.");
+        notifyError(lookup.error ?? new Error("Team lookup unavailable"), { action: "check-paywall-team", fallback: "Could not check your team. Please try again." });
         return null;
       }
 
       return await provisionTeam();
     } catch (error) {
       console.error("Could not prepare checkout:", error);
-      toast.error("Could not prepare checkout. Please try again.");
+      notifyError(error, { action: "prepare-checkout", fallback: "Could not prepare checkout. Please try again." });
       return null;
     }
   };
@@ -355,7 +354,7 @@ const NewTrialBody = ({
       callback();
     } catch (error) {
       console.error("Could not open checkout:", error);
-      toast.error("Could not open checkout. Please try again.");
+      notifyError(error, { action: "open-paywall-checkout", fallback: "Could not open checkout. Please try again." });
     } finally {
       setOpeningCheckout(false);
     }

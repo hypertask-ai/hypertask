@@ -46,3 +46,48 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
     })
   }
 }
+
+export type TaskWriteProbeProvisionHandlerDeps = {
+  checkRateLimit: (request: NextRequest) => Promise<NextResponseOrNull>
+  validateAuth: (request: NextRequest) => Promise<McpAuthContext | null>
+  ensureFixture: (userId: number) => Promise<{ id: number }>
+  projectName?: (userId: number) => string
+}
+
+const noStore = { 'Cache-Control': 'private, no-store' }
+const defaultProjectName = (userId: number) => `ht-task-write-probe-u${userId}`
+
+export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisionHandlerDeps) {
+  const resolveProjectName = deps.projectName ?? defaultProjectName
+  return async function POST(request: NextRequest): Promise<NextResponse> {
+    const rateLimited = await deps.checkRateLimit(request)
+    if (rateLimited) return rateLimited
+
+    const ctx = await deps.validateAuth(request)
+    if (!ctx?.user?.id) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Invalid or missing authentication token.' },
+        { status: 401, headers: noStore },
+      )
+    }
+    if (ctx.agentId !== null || ctx.teamScope != null) {
+      return NextResponse.json(
+        { success: false, error: 'Provisioning the task-write probe fixture requires a user token.' },
+        { status: 403, headers: noStore },
+      )
+    }
+
+    try {
+      const fixture = await deps.ensureFixture(ctx.user.id)
+      return NextResponse.json(
+        { success: true, fixture: { taskId: fixture.id, projectName: resolveProjectName(ctx.user.id) } },
+        { status: 200, headers: noStore },
+      )
+    } catch (err) {
+      return NextResponse.json(
+        { success: false, error: err instanceof Error ? err.message : 'Could not provision probe fixture' },
+        { status: 409, headers: noStore },
+      )
+    }
+  }
+}

@@ -66,6 +66,7 @@ for (const mobile of [false, true]) {
       "@/lib/state": { useRecoilState: () => [false, noop] },
       "@/store": {},
       "react-hot-toast": { __esModule: true, default: { error: noop } },
+      "@/lib/errors/userError": { notifyError: noop },
       "../Common/Tooltip": { __esModule: true, default: () => null },
       "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
     });

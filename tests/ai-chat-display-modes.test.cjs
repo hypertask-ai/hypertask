@@ -93,7 +93,7 @@ test("mobile chat uses the approved header controls and guarded new-chat action"
     newSessionHandler[0],
     /setIsStartingNewSession\(true\);[\s\S]*?await startNewSession\(\);/
   );
-  assert.match(newSessionHandler[0], /catch \{[\s\S]*?toast\.error\(/);
+  assert.match(newSessionHandler[0], /catch \(error\) \{[\s\S]*?notifyError\(error, /);
   assert.match(newSessionHandler[0], /finally \{[\s\S]*?setIsStartingNewSession\(false\)/);
 });
 

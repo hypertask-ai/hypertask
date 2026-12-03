@@ -10,7 +10,6 @@ import {
   broadcastInboxChange,
   socketIdFromHeader,
 } from "@/lib/realtime/server";
-import { HTPR_8047_INBOX_ZERO_AGENT_ACTIONS_FLAG } from "@/lib/flags/definitions/htpr-8047-inbox-zero-agent-actions";
 import {
   evaluateInboxZero,
   loadActiveInboxZeroNotifications, // trufflehog:ignore
@@ -40,7 +39,7 @@ const loadPreview = async (
     jevOn ? rules : withoutJevTriage(rules),
     now,
     doneTitlesByProject,
-    await isFeatureEnabled(HTPR_8047_INBOX_ZERO_AGENT_ACTIONS_FLAG, userId)
+    true
   );
 };
 

@@ -2,6 +2,7 @@ import { CommandMode } from "@/models/enums";
 import { dispatchAgentChatCommand } from "@/lib/agents/chatPaletteCommands";
 import { toggleProjectBoardZoom } from "@/hooks/Kanban/mobileBoardGestures";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import globalConstants from "@/lib/constants";
 import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -291,7 +292,7 @@ function dispatchCommandGroup1(context: Context, mode?: CommandMode, action?: st
       case CommandMode.ArchiveBoard:
       case CommandMode.DeleteBoard:
         if (!_currentProject || currentUser.id.toString() !== _currentProject.ownerId.toString()) {
-          toast.error("Only board owner can manage this board");
+          notifyError(new Error("Only board owner can manage this board"), { action: "manage-board", fallback: "Only board owner can manage this board", bucket: "user" });
           boardCloseHandler();
           return;
         }
@@ -591,7 +592,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
         if (Number.isInteger(velocityProjectId) && velocityProjectId > 0) {
           GoToHandler(`/report/project-${velocityProjectId}/velocity`);
         } else {
-          toast.error("Open a board first to see its velocity report");
+          notifyError(new Error("Open a board first to see its velocity report"), { action: "open-board-velocity-report", fallback: "Open a board first to see its velocity report", bucket: "user" });
         }
         break;
       }
@@ -657,7 +658,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
       case CommandMode.UseSnippet:
         boardCloseHandler();
         if (!openSnippetPicker()) {
-          toast.error("Focus an editor before using a snippet");
+          notifyError(new Error("Focus an editor before using a snippet"), { action: "use-snippet", fallback: "Focus an editor before using a snippet", bucket: "user" });
         }
         return;
       case CommandMode.CreateSnippet:
@@ -930,7 +931,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
         return;
       case CommandMode.SuggestReply:
         if (!inViewObject.taskId) {
-          toast.error("Open a task first to suggest a reply");
+          notifyError(new Error("Open a task first to suggest a reply"), { action: "suggest-reply", fallback: "Open a task first to suggest a reply", bucket: "user" });
           boardCloseHandler();
           break;
         }
@@ -1005,9 +1006,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
           }, 150);
           boardCloseHandler();
         } else {
-          toast.error(
-            "Please navigate to a kanban board to start the tutorial"
-          );
+          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), { action: "start-kanban-tutorial", fallback: "Please navigate to a kanban board to start the tutorial", bucket: "user" });
           boardCloseHandler();
         }
         break;
@@ -1020,9 +1019,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
           }, 150);
           boardCloseHandler();
         } else {
-          toast.error(
-            "Please navigate to a kanban board to start the tutorial"
-          );
+          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), { action: "start-task-writer-tutorial", fallback: "Please navigate to a kanban board to start the tutorial", bucket: "user" });
           boardCloseHandler();
         }
         break;

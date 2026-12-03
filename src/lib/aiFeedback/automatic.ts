@@ -6,22 +6,9 @@ import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import type { PortableTool } from '@/lib/mcp-server/stateless-http'
 import { callerCanFixRefusal, quietFixableReports } from './callerFixable'
 import { deferFailure, failureKey, noteSuccess } from './retryQuiet'
-import { HTPR_7838_CONFLICT_NO_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7838-conflict-no-feedback'
 
-const EXPECTED_ANSWER_FLAGS: Record<number, string> = {
-  409: HTPR_7838_CONFLICT_NO_FEEDBACK_FLAG,
-}
-
-async function answerIsExpected(status: number, userId: number): Promise<boolean> {
-  if (status === 404) return true
-  const flag = EXPECTED_ANSWER_FLAGS[status]
-  if (!flag) return false
-  try {
-    const { isFeatureEnabled } = await import('@/lib/flags')
-    return await isFeatureEnabled(flag, userId)
-  } catch {
-    return false
-  }
+function answerIsExpected(status: number): boolean {
+  return status === 404 || status === 409
 }
 
 function fileAutomaticFeedback(input: AutomaticFeedbackInput, userId?: number) {
@@ -159,7 +146,7 @@ export function observeFeedbackTools(tools: readonly PortableTool[], userId: num
         return text
       } catch (error) {
         const status = error instanceof ZodError ? 400 : feedbackStatus(error) ?? 500
-        if (status !== 403 && !await answerIsExpected(status, userId)) {
+        if (status !== 403 && !answerIsExpected(status)) {
           const details = feedbackErrorDetails(error)
           const input: AutomaticFeedbackInput = { surface: 'mcp', tool: tool.name, status, errorCode: 'tool-exception', ...details }
           const quiet = await quietFixableReports(userId)

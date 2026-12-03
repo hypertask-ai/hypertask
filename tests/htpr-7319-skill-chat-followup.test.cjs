@@ -624,7 +624,7 @@ async function sendAfterIntro(session, question) {
     "nookies": { parseCookies: () => ({}) },
     "./aiChatStream": { consumeAiChatStream: async () => {} },
     "@/lib/ai/ticketRowsHistory": { historyContent: (message) => message.content },
-    "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/lib/mcp/bearerAuth": { mcpAuthorizationHeaders: () => ({}) },
     "@/lib/aiChat/streamRefusal": {},
     "@/lib/demo/guestBoardBuild": { isGuestBoardBuild: () => false },

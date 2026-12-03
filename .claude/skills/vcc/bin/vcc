@@ -106,13 +106,13 @@ question_check() {
     ] | unique | join("; ")
   '
 }
-TICKET_LINT=${VCC_TICKET_LINT:-$HOME/.local/share/house-rules/skills/tickets/scripts/ticket-lint}
+TICKET_LINT=${VCC_TICKET_LINT:-$HOME/.agents/skills/hypertask/scripts/ticket-lint}
 house_lint() {
   local what=$1 text=$2 out
   shift 2
-  [ -x "$TICKET_LINT" ] || { printf 'vcc: %s refused: ticket-lint missing at %s; run house-rules-sync\n' "$what" "$TICKET_LINT" >&2; exit 5; }
+  [ -x "$TICKET_LINT" ] || { printf 'vcc: %s refused: ticket-lint missing at %s; run the vstack install\n' "$what" "$TICKET_LINT" >&2; exit 5; }
   out=$(printf '%s' "$text" | "$TICKET_LINT" "$@" - 2>&1) && return 0
-  printf 'vcc: %s refused by the house ticket rules (skills/tickets).\n%s\n' "$what" "$out" >&2
+  printf 'vcc: %s refused by the house ticket rules (skills/hypertask).\n%s\n' "$what" "$out" >&2
   exit 5
 }
 question_refuse() {

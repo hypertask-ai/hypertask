@@ -1,4 +1,5 @@
 import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
+import { formatErrorBreadcrumbs } from './errorBreadcrumbs'
 
 const sent = { client: 0, handled: 0 }
 
@@ -74,9 +75,10 @@ export function reportClientError(payload: ClientErrorPayload) {
         ? `Component stack:\n${payload.componentStack}`
         : undefined,
     ].filter(Boolean).join('\n\n')
+    const breadcrumbs = formatErrorBreadcrumbs()
     const extra = Object.fromEntries(
       Object.entries(payload.extra || {})
-        .slice(0, 7)
+        .slice(0, 6)
         .map(([key, value]) => [
           key.slice(0, 64),
           typeof value === 'string' ? value.slice(0, 4000) : value,
@@ -92,6 +94,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         origin: payload.source,
         userAgent: navigator.userAgent.slice(0, 200),
         ...(payload.digest ? { digest: payload.digest } : {}),
+        ...(breadcrumbs ? { breadcrumbs } : {}),
       },
     })
     if (navigator.sendBeacon) {
@@ -105,7 +108,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         body,
         keepalive: true,
         headers: { 'content-type': 'application/json' },
-      })
+      }).catch(() => {})
     }
   } catch {
   }

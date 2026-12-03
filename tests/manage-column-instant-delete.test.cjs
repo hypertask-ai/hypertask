@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const source = fs.readFileSync(
   path.join(__dirname, "../src/components/Modals/commands/manageColumn.tsx"),
@@ -69,7 +70,7 @@ function setup(t, { updating = false, pending = true } = {}) {
     savesRef: { current: pending ? queue.promise : Promise.resolve() },
     updateCache: (value) => queryClient.setQueryData(keys[3], value),
     setEditSection: () => {}, title: "Renamed column", ticketsFinished: false,
-    toast: { error: (text) => state.errors.push(text) }, console: { log: () => {} },
+    notifyError: notifyInto(state.errors), console: { log: () => {} },
   };
   const actions = new Function(...Object.keys(bindings), `${javascript}\nreturn {
     confirm: confirmDelete,

@@ -145,7 +145,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
   const scope = visibleUserInboxWhere(7);
   return {
     rows, calls, assignment, remindAt,
-    visible: () => rows.filter((row) => matchesWhere({ ...row, task: { status: taskStatus, Reminders: saved ? [saved] : [], project: { ownerId: 1, members: [{ userId: 7, agentId: null }] } } }, scope)),
+    visible: () => rows.filter((row) => matchesWhere({ ...row, task: { status: taskStatus, Reminders: saved ? [saved] : [], project: { ownerId: 1, members: [{ userId: 7, agentId: null }], status: "Normal" } } }, scope)),
     async schedule() {
       const response = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
       await handler({ headers: {}, body: { taskId: 99, userId: 7, projectId: 15, remindAt: remindAt.toISOString() } }, response);

@@ -24,7 +24,7 @@ export const agentInboxVisibilityWhere = (
           },
         }
       : {}),
-    OR: [{ task: { status: "Normal" } }, { taskId: null }],
+    OR: [{ task: { status: "Normal", project: { status: "Normal" } } }, { taskId: null }],
   }) satisfies Prisma.NotificationWhereInput;
 
 export type GetStructuredInboxForAgentResult =

@@ -124,6 +124,7 @@ const visibleInboxSql = (userId: number) => {
       SELECT 1
       FROM "Project" AS p
       WHERE p.id = t."projectId"
+        AND p."status" = 'Normal'::"Status"
         AND (
           p."ownerId" = ${userId}
           OR EXISTS (
@@ -266,7 +267,7 @@ const notificationGetAll = async (
             ? { OR: [{ waitingOnUserId: parsedUserId }, { waitingOnAgentId: agentId }] }
             : { waitingOnUserId: parsedUserId }),
           status: "Normal",
-          project: projectContentAccessWhere(parsedUserId, agentId, teamScope),
+          project: { AND: [{ status: "Normal" }, projectContentAccessWhere(parsedUserId, agentId, teamScope)] },
         },
         orderBy: { waitingOnSetAt: "asc" },
         select: {
