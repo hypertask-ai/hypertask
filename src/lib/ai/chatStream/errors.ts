@@ -100,8 +100,12 @@ const OWN_KEY_PROVIDER_NAMES: Record<string, string> = {
   "byok:baseten": "Baseten",
 };
 
+export function ownKeyProviderName(provider: string | null | undefined) {
+  return provider ? OWN_KEY_PROVIDER_NAMES[provider] ?? null : null;
+}
+
 export function ownKeyRejectedMessage(provider: string | null | undefined) {
-  const name = provider ? OWN_KEY_PROVIDER_NAMES[provider] : undefined;
+  const name = ownKeyProviderName(provider);
   if (!name) return null;
   return `Your ${name} key was rejected. Update it in Settings, AI, Bring your own key.`;
 }
@@ -133,6 +137,17 @@ function providerAuthStatus(error: unknown): 401 | 403 | null {
 
 export function isOwnKeyAuthFailure(provider: string | null | undefined, error: unknown) {
   return providerAuthStatus(error) !== null && ownKeyRejectedMessage(provider) !== null;
+}
+
+export function ownKeyRefusal(provider: string | null | undefined, error: unknown) {
+  const name = provider ? OWN_KEY_PROVIDER_NAMES[provider] : undefined;
+  const rejected = ownKeyRejectedMessage(provider);
+  if (!name || !rejected) return null;
+  if (providerAuthStatus(error) !== null) return { status: 403, message: rejected } as const;
+  if (classifySafeProviderError(error) === "credit_exhausted") {
+    return { status: 402, message: `Your ${name} key has run out of credit. Top it up, or change it in Settings, AI, Bring your own key.` } as const;
+  }
+  return null;
 }
 
 export function userFacingErrorMessage(

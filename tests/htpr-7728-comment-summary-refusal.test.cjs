@@ -5,7 +5,6 @@ const path = require("node:path");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7728-comment-summary-refusal";
 
 function load(file, modules, console) {
   const filename = path.join(root, file);
@@ -20,7 +19,7 @@ function load(file, modules, console) {
   return loadedModule.exports;
 }
 
-function fixture({ error, enabled = true, failAt = "generate", flagError = false } = {}) {
+function fixture({ error, failAt = "generate" } = {}) {
   const errors = [];
   const writes = [];
   const stored = { id: 44, text: "word ".repeat(240), summary: "Previous summary", activity: null,
@@ -29,11 +28,7 @@ function fixture({ error, enabled = true, failAt = "generate", flagError = false
   const console = { log() {}, error: (...args) => errors.push(args) };
   const flags = {
     HTPR_7046_TLDR_OPEN_QUESTIONS_FLAG: "open-questions",
-    HTPR_7728_COMMENT_SUMMARY_REFUSAL_FLAG: flag,
-    isFeatureEnabled: async (key) => {
-      if (key === flag && flagError) throw new Error("Flag store unavailable");
-      return key === flag ? enabled : false;
-    },
+    isFeatureEnabled: async () => false,
   };
   const summary = load("src/app/api/ai/_lib/commentSummaries.ts", {
     "node:crypto": require("node:crypto"),
@@ -83,27 +78,17 @@ for (const reason of ["month", "day"]) {
   });
 }
 
-test("switch Off restores logging; genuine errors always remain visible", async () => {
-  for (const enabled of [false, true]) {
-    const error = new Error("Database unavailable");
-    const f = fixture({ error, enabled });
-    assert.deepEqual(await f.run(), { status: 200, body: { skipped: true } });
-    assert.deepEqual(f.errors, [["[commentSummaries] failed to generate summary:", error]]);
-    assert.deepEqual(f.writes, []);
-  }
-  const error = Object.assign(new Error("Included AI allowance used"), { name: "SharedAiAllowanceExceededError" });
-  for (const options of [{ enabled: false }, { flagError: true }]) {
-    const f = fixture({ error, ...options });
-    assert.deepEqual(await f.run(), { status: 200, body: { skipped: true } });
-    assert.deepEqual(f.errors, [["[commentSummaries] failed to generate summary:", error]]);
-  }
+test("genuine errors always remain visible", async () => {
+  const error = new Error("Database unavailable");
+  const f = fixture({ error });
+  assert.deepEqual(await f.run(), { status: 200, body: { skipped: true } });
+  assert.deepEqual(f.errors, [["[commentSummaries] failed to generate summary:", error]]);
+  assert.deepEqual(f.writes, []);
 });
 
 test("successful queue jobs still store and acknowledge the generated summary", async () => {
-  for (const enabled of [false, true]) {
-    const f = fixture({ enabled });
-    assert.deepEqual(await f.run(), { status: 200, body: { ok: true } });
-    assert.deepEqual(f.writes, [{ where: { id: 44, text: f.stored.text }, data: { summary: "- First point\n- Second point", summaryTextHash: require("node:crypto").createHash("sha256").update(f.stored.text).digest("hex") } }]);
-    assert.deepEqual(f.errors, []);
-  }
+  const f = fixture();
+  assert.deepEqual(await f.run(), { status: 200, body: { ok: true } });
+  assert.deepEqual(f.writes, [{ where: { id: 44, text: f.stored.text }, data: { summary: "- First point\n- Second point", summaryTextHash: require("node:crypto").createHash("sha256").update(f.stored.text).digest("hex") } }]);
+  assert.deepEqual(f.errors, []);
 });

@@ -1,9 +1,10 @@
-let sent = 0
+import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
 
-const CHUNK_LOAD_TIMEOUT_MS = 120_000
+const sent = { client: 0, handled: 0 }
 
 export type ClientErrorPayload = {
   source: string
+  reportSource?: 'client' | 'handled'
   message?: string
   stack?: string
   componentStack?: string
@@ -61,14 +62,11 @@ export function reportClientError(payload: ClientErrorPayload) {
   ) return
   if (/\bRequest failed with status code 401\b/.test(payload.message || '')) return
   if (navigator.webdriver === true || /HeadlessChrome/i.test(navigator.userAgent)) return
-  if (
-    /^Loading chunk \S+ failed\.\n\(timeout: /.test(payload.message || '') &&
-    typeof performance !== 'undefined' &&
-    performance.now() < CHUNK_LOAD_TIMEOUT_MS
-  ) return
+  if (isChunkLoadError({ message: payload.message })) return
   if (/(?:chrome|moz|safari|ms-browser)-extension:\/\//i.test(diagnostic)) return
-  if (sent >= 3) return
-  sent++
+  const reportSource = payload.reportSource ?? 'client'
+  if (sent[reportSource] >= 3) return
+  sent[reportSource]++
   try {
     const stack = [
       payload.stack,
@@ -85,7 +83,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         ])
     )
     const body = JSON.stringify({
-      source: 'client',
+      source: reportSource,
       message: payload.message || 'Unknown client error',
       stack: stack || undefined,
       url: window.location.href,

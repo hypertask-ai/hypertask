@@ -33,7 +33,7 @@ export const CommentOptions = ({
   const [currentUser] = useRecoilState(currentUserAtom);
   const className = useMemo(
     () =>
-      "cursor-pointer relative group transition-opacity ease-in-out duration-100 rounded-lg xs:mb-[5px] sm:mb-0",
+      "cursor-pointer relative group transition-opacity ease-in-out duration-100 rounded-lg [.ht-square-corners_&]:rounded-[4px] xs:mb-[5px] sm:mb-0",
     []
   );
 

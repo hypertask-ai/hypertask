@@ -218,7 +218,7 @@ test('all REST handlers adopt the shared failure boundary or are constant 404/no
 })
 
 
-test('automatic observers preserve thrown HTTP status and hostile error identity, but do not report returned 4xx', async () => {
+test('automatic observers skip not-found reports and preserve hostile error identity', async () => {
   const missing = Object.assign(new Error('private resource'), { httpStatus: 404 })
   const hostile = new Error('original')
   Object.defineProperty(hostile, 'status', { get() { throw new Error('getter failed') } })
@@ -231,9 +231,8 @@ test('automatic observers preserve thrown HTTP status and hostile error identity
   await assert.rejects(tools[1].execute({}, 'fixture'), (error) => error === missing)
   await assert.rejects(tools[2].execute({}, 'fixture'), (error) => error === hostile)
   await drain()
-  assert.equal(files.length, 2)
-  assert.match(files[0].description, /HTTP status: 404/)
-  assert.match(files[1].description, /HTTP status: 500/)
+  assert.equal(files.length, 1)
+  assert.match(files[0].description, /HTTP status: 500/)
 })
 
 test('thrown MCP caller errors keep their HTTP meaning instead of filing as 500 (HTPR-7202)', async () => {
@@ -245,9 +244,8 @@ test('thrown MCP caller errors keep their HTTP meaning instead of filing as 500 
   await assert.rejects(tools[0].execute({}, 'fixture'), NotFoundError)
   await assert.rejects(tools[1].execute({}, 'fixture'), ValidationError)
   await drain()
-  assert.equal(files.length, 2)
-  assert.match(files[0].description, /HTTP status: 404/)
-  assert.match(files[1].description, /HTTP status: 400/)
+  assert.equal(files.length, 1)
+  assert.match(files[0].description, /HTTP status: 400/)
 })
 
 test('deliberate thrown 403 refusals are rethrown unchanged without AI feedback (HTPR-7251)', async () => {
@@ -269,8 +267,8 @@ test('deliberate thrown 403 refusals are rethrown unchanged without AI feedback 
   }
 })
 
-test('thrown 400, 404 and 500 errors still file AI feedback and are rethrown unchanged (HTPR-7251)', async () => {
-  for (const status of [400, 404, 500]) {
+test('thrown 400 and 500 errors still file AI feedback and are rethrown unchanged (HTPR-7251)', async () => {
+  for (const status of [400, 500]) {
     const original = Object.assign(new Error('Tool failed'), { httpStatus: status })
     const [tool] = observeFeedbackTools([
       { name: 'hypertask_update_task', description: 'tool failure', parameters: z.object({}), execute: async () => { throw original } },

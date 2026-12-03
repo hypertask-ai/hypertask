@@ -1,3 +1,4 @@
+import { agentIdSchema, userIdSchema } from "@/lib/identity"
 import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
@@ -33,6 +34,7 @@ import {
   type AgentLifecycleDatabase,
   type AgentLifecycleDeps,
   type AgentLifecycleRow,
+  type AgentLifecycleRecord,
 } from './lifecycle'
 import { deleteAgentPicture, parseAgentPicture, storeAgentPicture } from './agentPicture'
 
@@ -131,9 +133,9 @@ export async function handleArchiveAgentRequest(
 
   try {
     const archived = await archiveOwnedAgent(
-      prisma as unknown as AgentLifecycleDatabase,
-      ctx.user.id,
-      agentId,
+      prisma,
+      userIdSchema.parse(ctx.user.id),
+      agentIdSchema.parse(agentId),
       true,
       agentScope
     )
@@ -258,12 +260,14 @@ export async function handlePatchAgentRequest(
     }
     try {
       const input = parseAgentBoardUpdateBody({ ...body, agent_id: agentId })
-      const delegationError = await checkAgentBoardDelegation(ctx, agentId, {
+      const selfJoin = ctx.agentId === agentId &&
+        input.addProjectIds.length > 0 &&
+        input.removeProjectIds.length === 0
+      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId, {
         addProjectIds: input.addProjectIds,
         removeProjectIds: input.removeProjectIds,
       })
       if (delegationError) return delegationError
-      const selfJoin = ctx.agentId === agentId
       const result = await updateOwnedAgentBoards(
         prisma as unknown as AgentBoardUpdateDatabase,
         (id, userId, db) => getAccessibleAgentBoard(id, userId, selfJoin ? null : ctx.agentId, ctx.teamScope, db),
@@ -302,6 +306,7 @@ export async function handlePatchAgentRequest(
           {
             success: false,
             error: error.message,
+            ...(error.status === 403 ? { code: error.refusal.reason } : {}),
             ...(error.field ? { field: error.field } : {}),
           },
           { status: error.status }
@@ -391,7 +396,7 @@ export async function handlePatchAgentRequest(
     displayName = parsed
   }
 
-  const database = prisma as unknown as AgentLifecycleDatabase
+  const database: AgentLifecycleDatabase = prisma
   let currentAgent: AgentLifecycleRow | undefined
   let alreadyRunning = false
   let token: string | null = null
@@ -399,8 +404,8 @@ export async function handlePatchAgentRequest(
   if (wantsArchive) {
     const archived = await archiveOwnedAgent(
       database,
-      ctx.user.id,
-      agentId,
+      userIdSchema.parse(ctx.user.id),
+      agentIdSchema.parse(agentId),
       body.archived as boolean,
       agentScope
     )
@@ -412,8 +417,8 @@ export async function handlePatchAgentRequest(
     const result = await launchOwnedAgent(
       database,
       agentLifecycleDeps,
-      ctx.user.id,
-      agentId,
+      userIdSchema.parse(ctx.user.id),
+      agentIdSchema.parse(agentId),
       agentScope,
       managementAgentTokenScope(ctx.management)
     )
@@ -441,8 +446,8 @@ export async function handlePatchAgentRequest(
   if (wantsRename) {
     const renamed = await renameOwnedAgent(
       database,
-      ctx.user.id,
-      agentId,
+      userIdSchema.parse(ctx.user.id),
+      agentIdSchema.parse(agentId),
       displayName!,
       agentScope
     )
@@ -460,7 +465,7 @@ export async function handlePatchAgentRequest(
   })
 }
 
-function describe(agent: AgentLifecycleRow) {
+function describe(agent: AgentLifecycleRecord) {
   return {
     id: agent.id,
     display_name: agent.displayName,

@@ -61,7 +61,7 @@ test("a forced team key limits Auto to that provider", () => {
 
 test("the background ladder returns nothing instead of another provider when Auto is on", () => {
   assert.equal(ladder.resolveSystemModel("summaries", only(), true, { ownModelsOnly: true }), null);
-  assert.ok(ladder.resolveSystemModel("summaries", only(), true, {}));
+  assert.equal(ladder.resolveSystemModel("summaries", only(), true, {}), null);
   assert.equal(ladder.resolveSystemModel("summaries", only("anthropic"), true, { ownModelsOnly: true }).provider, "anthropic");
 });
 

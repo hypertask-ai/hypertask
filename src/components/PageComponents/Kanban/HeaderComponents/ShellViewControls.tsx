@@ -211,7 +211,7 @@ const ShellViewControls = ({ project }: { project: IProject }) => {
         >
           <Timer size={18} strokeWidth={1.75} />
           {runningTimers.size > 0 && (
-            <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full bg-[#6FB6FF] px-1 text-center text-[9px] font-semibold leading-[14px] text-black">
+            <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full [.ht-square-corners_&]:rounded-[4px] bg-view-control-active px-1 text-center text-micro font-semibold leading-3.5 text-black">
               {runningTimers.size}
             </span>
           )}

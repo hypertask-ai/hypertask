@@ -32,6 +32,7 @@ import { assertModelAllowedForPlan, haiku55ModelEnabled, storePlanIdForProject }
 import { excludeLoadedTaskRows } from "@/app/api/ai/_lib/taskWriterPrompt";
 import { mergeTaskWriterContextBudget } from "@/app/api/ai/_lib/taskWriterBoardResearch";
 import prisma from "@/lib/prisma";
+import { bufferMatchesDeclaredMime } from "@/lib/mcp/attachments/magicBytes";
 async function nativeSearchForSelection(provider: string, apiKey: unknown, teamId?: unknown) {
   if (isPlatformAnthropicCredential(apiKey)) {
     const team = typeof teamId === "string" ? teamId : "";
@@ -1054,18 +1055,25 @@ export async function selectTaskWriterModel(args: {
   return selected;
 }
 
-function dataUrlToFilePart(
-  value: string,
+const MODEL_IMAGE_MEDIA_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+
+function modelImageMediaType(base64: string): string | null {
+  const head = Buffer.from(base64.slice(0, 24), "base64");
+  return MODEL_IMAGE_MEDIA_TYPES.find((mediaType) => bufferMatchesDeclaredMime(head, mediaType)) ?? null;
+}
+
+function inlineFilePart(
+  data: string,
   mediaType: string,
   filename?: string | null
 ): FilePart | null {
-  const match = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(value);
-  if (!match) return null;
+  const readableMediaType = mediaType.startsWith("image/") ? modelImageMediaType(data) : mediaType;
+  if (!readableMediaType) return null;
   return {
     type: "file",
-    mediaType: mediaType || match[1] || "application/octet-stream",
+    mediaType: readableMediaType,
     filename: filename ?? undefined,
-    data: { type: "data", data: match[3] || "" },
+    data: { type: "data", data },
   };
 }
 
@@ -1075,18 +1083,13 @@ export function filePartFromTaskWriterFile(
   const raw = file.url || file.base64 || file.data;
   if (!raw) return null;
   const mediaType = file.mimeType || file.type || "application/octet-stream";
-  const dataUrl = dataUrlToFilePart(raw, mediaType, file.fileName);
-  if (dataUrl) return dataUrl;
+  const dataUrl = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(raw);
+  if (dataUrl) return inlineFilePart(dataUrl[3] || "", mediaType, file.fileName);
 
   const looksBase64 =
     /^[A-Za-z0-9+/=\s]+$/.test(raw) && raw.replace(/\s/g, "").length > 100;
   if (looksBase64 && !raw.startsWith("http")) {
-    return {
-      type: "file",
-      mediaType,
-      filename: file.fileName ?? undefined,
-      data: { type: "data", data: raw.replace(/\s/g, "") },
-    };
+    return inlineFilePart(raw.replace(/\s/g, ""), mediaType, file.fileName);
   }
 
   try {

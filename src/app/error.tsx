@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useSignout } from '@/hooks/MultiPages/HTC/useSignout'
+import { useChunkLoadRecovery } from '@/hooks/useChunkLoadRecovery'
 
 export default function Error({
   error,
@@ -11,6 +12,7 @@ export default function Error({
   reset: () => void
 }) {
   const { handleHardReset } = useSignout()
+  useChunkLoadRecovery(error)
 
   useEffect(() => {
     console.error('Root page error:', error)

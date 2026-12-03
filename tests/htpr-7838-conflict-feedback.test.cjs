@@ -51,7 +51,7 @@ test('flag lookup failure keeps filing a 409 report', async () => {
   assert.equal(filed.length, 1)
 })
 
-test('a 404 tool failure still files feedback', async () => {
+test('a 404 tool failure no longer files feedback', async () => {
   const filed = await fail({}, withStatus(404))
-  assert.equal(filed.length, 1)
+  assert.deepEqual(filed, [])
 })

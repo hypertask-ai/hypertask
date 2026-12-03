@@ -55,7 +55,7 @@ function PendingAttachment({ upload }: { upload: CreateTaskUploadSnapshot }) {
         <>
           <CircleAlert
             size={24}
-            className="absolute right-[-5px] top-[-5px] rounded-full bg-cardBackground p-1 text-destructive"
+            className="absolute right-[-5px] top-[-5px] rounded-full [.ht-square-corners_&]:rounded-[4px] bg-cardBackground p-1 text-destructive"
             aria-label="Upload failed"
           />
           <button
@@ -68,7 +68,7 @@ function PendingAttachment({ upload }: { upload: CreateTaskUploadSnapshot }) {
           </button>
         </>
       ) : (
-        <div className="absolute right-[-5px] top-[-5px] h-[26px] w-[26px] rounded-full bg-cardBackground p-1" aria-label="Uploading">
+        <div className="absolute right-[-5px] top-[-5px] h-[26px] w-[26px] rounded-full [.ht-square-corners_&]:rounded-[4px] bg-cardBackground p-1" aria-label="Uploading">
           <CircularProgressbar
             strokeWidth={14}
             value={upload.status === "linking" ? 100 : upload.progress}

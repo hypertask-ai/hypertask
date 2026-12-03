@@ -13,13 +13,25 @@ const TRIALS = "vck_synthetic_canary_trials_credential";
 const BYOK = "sk_synthetic_canary_direct_credential";
 const NativeDate = Date;
 let now, redis, alerts, calls, usage, keys, settings, behavior, authenticated, rateLimited, lookups, flagEnabled;
-let forcedUsageProvider, replacementModel, selectedCredentials;
+let forcedUsageProvider, replacementModel, selectedCredentials, qaTeams;
 
 stub("src/lib/redis.ts", { getRedis: async () => redis });
-stub("src/lib/prisma.ts", { default: { team: { findMany: async (query) => {
+const ownedTeams = (query) => {
   assert.equal(query.where.googleAccount.userId, 985);
-  return [{ id: TEAM, aiProviderSettings: settings }];
-} } } });
+  const ordered = [...qaTeams].sort((left, right) => {
+    for (const order of query.orderBy ?? []) {
+      const [field, direction] = Object.entries(order)[0];
+      const compared = left[field] < right[field] ? -1 : left[field] > right[field] ? 1 : 0;
+      if (compared) return direction === "desc" ? -compared : compared;
+    }
+    return 0;
+  });
+  return ordered.map(({ id }) => ({ id, aiProviderSettings: settings }));
+};
+stub("src/lib/prisma.ts", { default: { team: {
+  findMany: async (query) => ownedTeams(query).slice(0, query.take),
+  findFirst: async (query) => ownedTeams(query)[0] ?? null,
+} } });
 stub("src/lib/errors/reportError.ts", { reportError: async (report) => alerts.push(report) });
 stub("src/app/api/ai/_lib/byokKeys.ts", { resolveTeamByokApiKey: async (provider, lookup) => {
   assert.equal(lookup.trustedTeamId, TEAM);
@@ -121,6 +133,7 @@ test.beforeEach(() => {
   redis = fakeRedis(); alerts = []; calls = []; usage = []; keys = new Map(); settings = {};
   lookups = []; behavior = async () => text(); authenticated = true; rateLimited = false; flagEnabled = true;
   forcedUsageProvider = undefined; replacementModel = undefined; selectedCredentials = [];
+  qaTeams = [{ id: TEAM, createdAt: new NativeDate("2026-08-02T12:56:25Z") }];
   process.env.AI_GATEWAY_API_KEY = TRIALS;
   process.env.MODEL_CANARY_AI_GATEWAY_API_KEY = ` ${KEY} `;
   process.env.NODE_ENV = "production"; process.env.VERCEL_ENV = "production";
@@ -293,6 +306,27 @@ test("wrong model id deepseek/does-not-exist fails instead of selecting a workin
   assert.equal(calls[0].model.modelId, option.model);
   assert.equal((await probe()).outcome, "pass");
   assert.equal((await probe({ ...catalog.aiModelOptions[0], model: "invalid-openai-id" })).outcome, "fail");
+});
+
+test("QA account owning many teams still runs the canary on its oldest team", async () => {
+  qaTeams = [
+    { id: "qa-test-team-newer", createdAt: new NativeDate("2026-11-08T11:21:04Z") },
+    { id: TEAM, createdAt: new NativeDate("2026-08-02T12:56:25Z") },
+    { id: "qa-test-team-newest", createdAt: new NativeDate("2026-11-11T15:00:42Z") },
+  ];
+  keys.set("openai", BYOK);
+  const result = await canary.runModelCanary();
+  assert.ok(result.pass > 0);
+  assert.ok(usage.length > 0);
+  assert.ok(usage.every((context) => context.teamId === TEAM));
+  assert.equal(alerts.length, 0);
+});
+
+test("canary with no QA-owned team reports and probes nothing", async () => {
+  qaTeams = [];
+  const response = await cron.GET(request("Bearer synthetic-cron-authority"));
+  assert.equal(response.status, 503);
+  assert.equal(calls.length, 0);
 });
 
 test("BYOK runs only saved enabled QA-team keys; missing, gateway and mismatched lanes are skipped", async () => {

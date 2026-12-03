@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { load } = require('./task-route-loader.cjs');
 
-function harness({ enabled = true, settings = {}, pin = null } = {}) {
+function harness({ settings = {}, pin = null } = {}) {
   const calls = [];
   const { loadTurnModel } = load('src/lib/ai/chatStream/turnModel.ts', {
     '@/lib/prisma': { default: {
@@ -10,7 +10,7 @@ function harness({ enabled = true, settings = {}, pin = null } = {}) {
       userSetting: { findUnique: async () => null },
     } },
     '@/lib/ai/htpr7038ModelReset': { ensureHtpr7038ModelReset: async () => {} },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'htpr-7796-disabled-provider-pick' ? enabled : true },
+    '@/lib/flags': { isFeatureEnabled: async () => true },
     '@/app/api/ai/_lib/modelProvider': {
       isCustomEndpointConfig: () => false,
       isVercelAiGatewayKey: () => false,
@@ -90,13 +90,6 @@ test('an inherited agent pin still falls back instead of refusing', async () => 
   assert.equal(h.calls.length, 1);
 });
 
-test('flag off preserves the existing explicit-pick fallback', async () => {
-  const h = harness({ enabled: false });
-  const result = await h.turn({ modelOptionId: 'deepseek-v4.1-flash-fast', modelFromDefault: false });
-  assert.equal(result.streamModelOption.modelKey, 'claude-haiku-5-5');
-  assert.equal(h.calls.length, 1);
-});
-
 test('GDPR safe mode still refuses an explicitly enabled China provider', async () => {
   const h = harness({ settings: { gdprSafeMode: true, providers: { deepseek: true } } });
   const result = await h.turn({ modelOptionId: 'deepseek-v4.1-flash-fast', modelFromDefault: false });
@@ -111,11 +104,4 @@ test('raw OpenRouter picks name the disabled provider without running a model', 
   assert.equal(result.status, 403);
   assert.match(await result.text(), /OpenRouter is off/);
   assert.deepEqual(h.calls, []);
-});
-
-test('the rollback flag ships as an Everyone bugfix', () => {
-  const flag = load('src/lib/flags/definitions/htpr-7796-disabled-provider-pick.ts', {}).default;
-  assert.equal(flag.key, 'htpr-7796-disabled-provider-pick');
-  assert.equal(flag.defaultMode, 'EVERYONE');
-  assert.equal(flag.kind, 'bugfix');
 });
