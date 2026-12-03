@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable tailwindcss/no-custom-classname -- these are the task detail page's own app-defined class names */
 
 import { startTransition, useContext, useEffect, useState, type CSSProperties } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -90,7 +91,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           type="button"
           aria-label="Back"
           onClick={() => window.history.back()}
-          className="fixed left-3 top-10 z-[51] flex size-10 items-center justify-center text-text-light-gray hover:text-white-black xl:left-10"
+          className="fixed left-3 top-10 z-sticky flex size-10 items-center justify-center text-text-light-gray hover:text-white-black xl:left-10"
         >
           <ArrowLeft size={18} strokeWidth={1.75} />
         </button>
