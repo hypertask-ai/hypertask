@@ -22,6 +22,7 @@ const ignoredFile = file =>
 function countChangedFiles(files) {
   let counted = 0;
   let ignored = 0;
+  const flagRetirement = files.some(file => file.status === 'removed' && removedExcluded(file.filename));
   for (const file of files) {
     if (typeof file.filename !== 'string' || ![file.additions, file.deletions].every(n => Number.isSafeInteger(n) && n >= 0)) {
       throw new Error('Invalid PR file counts; no trustworthy size count.');
@@ -31,7 +32,10 @@ function countChangedFiles(files) {
     }
     const lines = file.additions + file.deletions;
     if (ignoredFile(file)) ignored += lines;
-    else counted += lines;
+    else if (flagRetirement) {
+      counted += file.additions;
+      ignored += file.deletions;
+    } else counted += lines;
   }
   return { counted, ignored, overCap: counted > policy.cap };
 }

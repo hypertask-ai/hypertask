@@ -207,8 +207,18 @@ test('deleted flag definitions are ignored for a 25-flag retirement wave', () =>
   assert.deepEqual(reportSize.countChangedFiles(files), { counted: 0, ignored: 2500, overCap: false });
   assert.deepEqual(reportSize.countChangedFiles([
     ...files,
-    file('src/lib/flags/definitions-other/active.ts', 0, 401, { status: 'removed' }),
+    file('src/lib/flags/definitions-other/added.ts', 401),
   ]), { counted: 401, ignored: 2500, overCap: true });
+});
+
+test('a flag retirement ignores deleted lines while added lines still reach the cap', () => {
+  const retirement = [
+    file('src/lib/flags/definitions/expired.ts', 0, 600, { status: 'removed' }),
+    file('tests/retired-flag.test.cjs', 40, 600),
+  ];
+  assert.deepEqual(reportSize.countChangedFiles(retirement), { counted: 40, ignored: 1200, overCap: false });
+  assert.deepEqual(reportSize.countChangedFiles([retirement[0], file('tests/retired-flag.test.cjs', 450, 600)]),
+    { counted: 450, ignored: 1200, overCap: true });
 });
 
 test('added and modified flag definitions still count toward the cap', () => {

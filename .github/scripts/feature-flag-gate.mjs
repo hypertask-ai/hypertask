@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
 import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
 
-const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT"]);
+const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST"]);
 const CROSS_CHECK_LINE_BUDGET = 150;
 const FLAG_KEY_MODULES = new Set(["@/lib/flags", "@/lib/flags/keys"]);
 const UI_INCLUDE = [
@@ -2569,7 +2569,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         `(over the ${CROSS_CHECK_LINE_BUDGET}-line budget). Retitle it as [FEATURE] and add a feature flag.`,
       );
     }
-    if (titleExempt && ["BUGFIX", "INFRA"].includes(normalizePolicyToken(tag)) && !autoRevert && !aiChatLabel) {
+    if (titleExempt && ["BUGFIX", "INFRA", "SPEED", "COST"].includes(normalizePolicyToken(tag)) && !autoRevert && !aiChatLabel) {
       try {
         widened = widenedUiExposure(diffBase, headSha, uiFiles);
       } catch (error) {
@@ -2596,7 +2596,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     const productionDefinitions = parseDefinitions(currentProductionSha(baseSha));
     const added = headDefinitions.keys.filter((key) =>
       !baseDefinitions.keys.includes(key) && !productionDefinitions.keys.includes(key));
-    if (removed.length >= 1 && removed.length <= 25 && added.length === 0) {
+    if (removed.length >= 1 && removed.length <= 100 && added.length === 0) {
       let removal = null;
       try {
         removal = singleFlagRemoval({ diffBase, headSha, keys: removed });

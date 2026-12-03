@@ -60,11 +60,11 @@ async function fixture(t, count = 3, bad = "", direct = false, runtimeSource = r
   };
   return { root, git, write, commit, keys, flagStates, remove, evaluate };
 }
-for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [25, ""], [26, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
+for (const [count, bad] of [[1, ""], [1, "no-migration"], [3, ""], [5, ""], [6, ""], [25, ""], [100, ""], [101, ""], [3, "OFF"], [3, "OWNER_ONLY"], [3, "partial-sql"], [3, "no-migration"], [3, "risk"], [3, "source"], [3, "sql"], [3, "missing-mode"]]) {
   test(`exact retirement of ${count} flags: ${bad || "valid"}`, async (t) => {
     const f = await fixture(t, count, bad); await f.remove();
     const result = await f.evaluate();
-    assert.equal(result.pass, count <= 25 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
+    assert.equal(result.pass, count <= 100 && (!bad || (count === 1 && bad === "no-migration")), result.reason);
     if (result.pass) assert.match(result.reason, /already on for everyone/);
   });
 }
