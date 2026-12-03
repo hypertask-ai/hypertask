@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
@@ -274,9 +275,8 @@ export const KanbanBulkSelectionProvider = ({
         setFailedIds(nextFailedIds);
 
         if (failures.length > 0) {
-          toast.error(
-            `${failures.length} of ${snapshot.length} tasks could not be updated`,
-          );
+          const message = `${failures.length} of ${snapshot.length} tasks could not be updated`;
+          notifyError(new Error(message), { action: "bulk-update-tasks", fallback: message, bucket: "user" });
         } else if (!hasUndo) {
           toast.success(successText);
         }
@@ -304,13 +304,12 @@ export const KanbanBulkSelectionProvider = ({
           const nextFailedIds = new Set(failures.map((task) => task.id));
           setSelectedIds(nextFailedIds);
           setFailedIds(nextFailedIds);
-          toast.error(
-            `${failures.length} of ${snapshot.length} tasks could not be archived: ${failures.map((task) => task.title).join(", ")}`,
-          );
+          const message = `${failures.length} of ${snapshot.length} tasks could not be archived: ${failures.map((task) => task.title).join(", ")}`;
+          notifyError(new Error(message), { action: "bulk-archive-tasks", fallback: message, bucket: "user" });
         })
         .catch((error) => {
           console.error("Kanban bulk archive failed", error);
-          toast.error("Bulk archive could not be completed");
+          notifyError(error, { action: "bulk-archive-tasks", fallback: "Bulk archive could not be completed" });
           const projectId = snapshot[0]?.projectId;
           if (projectId) void reconcileActiveBoardQuery(queryClient, projectId);
         });
@@ -356,7 +355,8 @@ export const KanbanBulkSelectionProvider = ({
     if (isProcessing || selectedTasks.length === 0) return;
     const snapshot = selectedTasks;
     if (snapshot.length > BULK_MOVE_BOARD_LIMIT) {
-      toast.error(`Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`);
+      const message = `Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`;
+      notifyError(new Error(message), { action: "validate-bulk-move-board", fallback: message, bucket: "user" });
       return;
     }
     const sourceProjectId = snapshot[0]?.projectId;
@@ -370,7 +370,8 @@ export const KanbanBulkSelectionProvider = ({
       setSelectedIds(failed);
       setFailedIds(failed);
       if (data.issues.length) {
-        toast.error(data.issues.map(({ id, message }) => `${snapshot.find((task) => task.id === id)?.ticketNumber || id}: ${message}`).join("\n"));
+        const summary = data.issues.map(({ id, message }) => `${snapshot.find((task) => task.id === id)?.ticketNumber || id}: ${message}`).join("\n");
+        notifyError(new Error(summary), { action: "bulk-move-board", fallback: summary, bucket: "user" });
       } else {
         toast.success(`${data.movedIds.length} tasks moved`);
       }
@@ -378,8 +379,7 @@ export const KanbanBulkSelectionProvider = ({
       const failed = new Set(snapshot.map((task) => task.id));
       setSelectedIds(failed);
       setFailedIds(failed);
-      const message = axios.isAxiosError(error) && typeof error.response?.data?.message === "string" ? error.response.data.message : "Could not confirm move. Check both boards before retrying.";
-      toast.error(message);
+      notifyError(error, { action: "bulk-move-board", fallback: "Could not confirm move. Check both boards before retrying." });
     } finally {
       try {
         await Promise.all([

@@ -52,6 +52,7 @@ function fixture(enabled = true, { archiveFailure, restoreFailure, subtasks = fa
     refreshTaskDetailReadAfterWrite,
     _currentProject: project, _currentUser: { id: 985 },
     toast: Object.assign(() => {}, { dismiss() {}, success: text => messages.push(text), error: text => messages.push(text) }),
+    notifyError: (_error, { fallback }) => messages.push(fallback),
     queryClient: new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } }),
     getProjectIdxAndAllData: async () => ({ allData: { updatedProjects: [project] }, projectToUpdateIndex: 0 }),
     returnSortedItems: items => items, reAdjustFocusFromCurrContext() {},

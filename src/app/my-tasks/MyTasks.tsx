@@ -73,7 +73,7 @@ import {
   useRef,
   useState,
 } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import MyTasksKanbanFilterModal from "./MyTasksKanbanFilterModal";
 import {
   DEFAULT_MY_TASKS_TABLE_COLUMNS,
@@ -111,9 +111,9 @@ const EMPTY_ACCESSIBLE_PROJECT_IDS: number[] = [];
 const EMPTY_MY_TASKS_BOARDS: MyTasksBoardMetadata[] = [];
 const EMPTY_MY_TASKS_VIEWS: MyTasksSavedView[] = [];
 
-const readError = async (response: Response, fallback: string): Promise<string> => {
-  const body = await response.json().catch(() => null);
-  return typeof body?.error === "string" ? body.error : fallback;
+const responseError = async (response: Response, fallback: string): Promise<Error> => {
+  const data = await response.json().catch(() => null);
+  return Object.assign(new Error(typeof data?.error === "string" ? data.error : fallback), { status: response.status, response: { status: response.status, data } });
 };
 
 const MyTasks = ({
@@ -222,11 +222,7 @@ const MyTasks = ({
             cache: "no-store",
             credentials: "same-origin",
           });
-          if (!response.ok) {
-            throw new Error(
-              await readError(response, "Unable to refresh My Tasks"),
-            );
-          }
+          if (!response.ok) throw await responseError(response, "Unable to refresh My Tasks");
           const payload = parseMyTasksListPayload(await response.json());
           if (!payload) throw new Error("Invalid My Tasks payload");
           return payload;
@@ -241,8 +237,8 @@ const MyTasks = ({
           }
           setOverdueCountsVersion((version) => version + 1);
         },
-        onError: () => {
-          toast.error("Unable to refresh My Tasks");
+        onError: (error) => {
+          notifyError(error, { action: "refresh-my-tasks", fallback: "Unable to refresh My Tasks" });
         },
       }),
     [],
@@ -704,7 +700,7 @@ const MyTasks = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, config: viewConfig }),
       });
-      if (!response.ok) throw new Error(await readError(response, "Unable to create view"));
+      if (!response.ok) throw await responseError(response, "Unable to create view");
       const body = (await response.json()) as { view: MyTasksSavedView };
       const created = { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
       setViews((current) => [...current, created]);
@@ -714,7 +710,7 @@ const MyTasks = ({
       updateViewConfig(created.config);
       replaceParams({ viewId: created.id });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to create view");
+      notifyError(error, { action: "create-my-tasks-view", fallback: "Unable to create view" });
     } finally {
       setViewBusy(false);
     }
@@ -729,7 +725,7 @@ const MyTasks = ({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(update),
     });
-    if (!response.ok) throw new Error(await readError(response, "Unable to update view"));
+    if (!response.ok) throw await responseError(response, "Unable to update view");
     const body = (await response.json()) as { view: MyTasksSavedView };
     return { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
   };
@@ -747,7 +743,7 @@ const MyTasks = ({
       setViewConfig(saved.config);
     } catch (error) {
       if (requestToken === saveRequestToken.current) {
-        toast.error(error instanceof Error ? error.message : "Unable to save view");
+        notifyError(error, { action: "save-my-tasks-view", fallback: "Unable to save view" });
       }
     } finally {
       setViewBusy(false);
@@ -762,7 +758,7 @@ const MyTasks = ({
         current.map((view) => (view.id === saved.id ? saved : view)),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to rename view");
+      notifyError(error, { action: "rename-my-tasks-view", fallback: "Unable to rename view" });
     } finally {
       setViewBusy(false);
     }
@@ -780,7 +776,7 @@ const MyTasks = ({
         })),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to set default view");
+      notifyError(error, { action: "set-default-my-tasks-view", fallback: "Unable to set default view" });
     } finally {
       setViewBusy(false);
     }
@@ -792,7 +788,7 @@ const MyTasks = ({
       const response = await fetch(myTasksViewAPIRoute(viewId), {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error(await readError(response, "Unable to delete view"));
+      if (!response.ok) throw await responseError(response, "Unable to delete view");
       setViews((current) => current.filter((view) => view.id !== viewId));
       if (activeViewId === viewId) {
         setActiveViewId(null);
@@ -800,7 +796,7 @@ const MyTasks = ({
         replaceParams({ viewId: null });
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to delete view");
+      notifyError(error, { action: "delete-my-tasks-view", fallback: "Unable to delete view" });
     } finally {
       setViewBusy(false);
     }
