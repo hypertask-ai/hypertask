@@ -1,0 +1,1 @@
+DELETE FROM "FeatureFlag" WHERE "key" IN ('htpr-8219-status-update-door', 'htpr-8219-velocity-report', 'htpr-8349-standalone-html-page', 'htpr-8777-activity-board-number', 'htpr-8839-evidence-board-number', 'htpr-9533-probe-synthetic');

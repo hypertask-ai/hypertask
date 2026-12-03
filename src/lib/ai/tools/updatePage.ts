@@ -54,7 +54,6 @@ export function createUpdatePageTool(context: ToolContext) {
             contentType: await storedPageContentType({
               content: input.content,
               contentType: input.content_type ?? "markdown",
-              userId: user.id,
             }),
             mode: input.mode,
             ifVersion: input.if_version,

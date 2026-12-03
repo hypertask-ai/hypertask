@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-8219-status-update-door";
 const RESULT = { url: "/report/15/status-update", headline: "Board is moving", title: "Status update — 2026-10-30" };
 
 function request(body) {
@@ -18,8 +17,7 @@ class GenerationFailed extends Error {
   }
 }
 
-function world({ enabled = true, authed = true, result = RESULT, throwError = null, args = [] } = {}) {
-  const flags = [];
+function world({ authed = true, result = RESULT, throwError = null, args = [] } = {}) {
   const crashes = [];
   const { POST } = load("src/lib/mcp/operations/reports/status-update/operation.ts", {
     "next/server": { NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
@@ -29,12 +27,6 @@ function world({ enabled = true, authed = true, result = RESULT, throwError = nu
       checkMcpRateLimit: async () => null,
     },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (_request, error) => crashes.push(error) },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, userId) => {
-        flags.push({ key, userId });
-        return enabled;
-      },
-    },
     "@/utils/controllers/reports/statusUpdate": {
       generateStatusUpdateReport: async (input) => {
         args.push(input);
@@ -48,23 +40,10 @@ function world({ enabled = true, authed = true, result = RESULT, throwError = nu
       StatusUpdateGenerationError: GenerationFailed,
     },
   });
-  return { POST, flags, args, crashes };
+  return { POST, args, crashes };
 }
 
-test("flag is an Everyone-default improvement with a release risk", () => {
-  const { default: definition, HTPR_8219_STATUS_UPDATE_DOOR_FLAG } = load(
-    "src/lib/flags/definitions/htpr-8219-status-update-door.ts",
-    {},
-  );
-  assert.equal(HTPR_8219_STATUS_UPDATE_DOOR_FLAG, FLAG);
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.ok(definition.releaseRisk.reason);
-  assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[FLAG], "EVERYONE");
-});
-
-test("with the flag on the agent door drafts the status update and saves it", async () => {
+test("the agent door drafts the status update and saves it", async () => {
   const { POST, args } = world();
   const response = await POST(request({ project_id: 15, range: "7d" }));
   assert.equal(response.status, 200);
@@ -84,20 +63,10 @@ test("a status update request without a range lets the report pick its own windo
   assert.equal(args[0].range, null);
 });
 
-test("with the flag off the door is absent and nothing is generated", async () => {
-  const { POST, flags, args } = world({ enabled: false });
-  const response = await POST(request({ project_id: 15 }));
-  assert.equal(response.status, 404);
-  assert.deepEqual(response.body, { success: false, error: "Not found" });
-  assert.deepEqual(args, []);
-  assert.deepEqual(flags, [{ key: FLAG, userId: 6 }]);
-});
-
-test("an unsigned request is refused before the flag is read", async () => {
-  const { POST, flags } = world({ authed: false });
+test("an unsigned request is refused", async () => {
+  const { POST } = world({ authed: false });
   const response = await POST(request({ project_id: 15 }));
   assert.equal(response.status, 401);
-  assert.deepEqual(flags, []);
 });
 
 test("a missing project_id is a field error, not a draft", async () => {
