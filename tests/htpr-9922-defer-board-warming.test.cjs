@@ -9,7 +9,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const navigation = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const card = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
-const keyboard = "src/hooks/Homepage/useHandleKeyDownOperations.ts";
 const cardPrefetch = "src/hooks/Task Detail/usePrefetchTaskDetail.ts";
 function expression(file, predicate, environment, modules = {}) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true);
@@ -35,8 +34,20 @@ const variable = name => node => ts.isVariableDeclaration(node) && node.name.get
 const effect = (...dependencies) => node => ts.isCallExpression(node) && node.expression.getText() === "useEffect" &&
   node.arguments[1] && dependencies.every(dependency => node.arguments[1].elements.some(element => element.getText() === dependency));
 
+const cardPrefetchStubs = {
+  react: { useCallback: callback => callback },
+  "@tanstack/react-query": { useQueryClient: () => ({}) },
+  "@/lib/constants": { default: {} },
+  "@/lib/configs/taskDetail.config": { default: { queryKeys: {} } },
+  "@/models/model": {},
+  "@/hooks/MultiPages/Tasks/useGetTask": { fetchSingleTask: async () => ({}) },
+  "@/utils/api/global": { default: {} },
+  "@/utils/api/Task Detail": { fetchCommentsHelper: async () => ({}), getAllFollowers: async () => [], getDraftsHelper: async () => ({}) },
+  "@/lib/taskDetailReads": { fetchScopedTaskDetail: async () => ({}), fetchTaskDetailMeta: async () => undefined, taskDetailReadKey: () => [], TASK_DETAIL_READ_FRESH_MS: 0 },
+};
+
 function fixture(t, enabled, options = {}) {
-  const dom = new JSDOM('<div id="sectionsContainer"></div><div id="task-1" tabindex="0"><span>Card</span></div><div id="task-2" tabindex="0"></div>');
+  const dom = new JSDOM('<div id="sectionsContainer"></div><div id="task-1" tabindex="0"><span>Card</span></div>');
   t.after(() => dom.window.close());
   const { window } = dom;
   const timers = new Map();
@@ -48,15 +59,11 @@ function fixture(t, enabled, options = {}) {
   Object.defineProperty(window.navigator, "connection", { value: { saveData: options.saveData } });
   if (options.noIdle) delete window.requestIdleCallback;
   const imports = [];
-  let prefetches = 0;
   const environment = {
     window, document: window.document, Element: window.Element, Event: window.Event,
     accountId: 7, currentUser: { id: 7 }, pathname: options.pathname ?? "/project",
     deferBoardWarming: enabled, PRODUCT_PERFORMANCE_READY_EVENT: "ready",
     loadTaskDetail: () => { imports.push("shell"); return Promise.resolve({}); },
-    active: true, isActive: true, taskRef: { current: window.document.getElementById("task-1") },
-    prefetchTaskDetail: () => { prefetches++; }, setHover() {},
-    prefetchHoverTimeout: { current: null }, clearPrefetchHoverTimeout() {},
     setTimeout: schedule,
   };
   const modules = {};
@@ -64,17 +71,16 @@ function fixture(t, enabled, options = {}) {
     Object.defineProperty(modules, specifier, { enumerable: true, get: () => { imports.push(specifier); return { ensureEmojiData() {} }; } });
   }
   environment.warmTaskDetail = expression(navigation, variable("warmTaskDetail"), environment, modules);
-  environment.listenForCardIntent = expression(cardPrefetch, variable("listenForCardIntent"), environment);
   return {
-    environment, imports, get prefetches() { return prefetches; }, timers,
+    environment, imports, timers,
     step() { const pending = [...timers.values()]; timers.clear(); for (const callback of pending) callback(); },
     ready() { window.dispatchEvent(new window.Event("ready")); },
-    pointer(type, target = environment.taskRef.current.firstChild) { target.dispatchEvent(new window.Event(type, { bubbles: true })); },
+    pointer(type, target = environment.document.getElementById("task-1").firstChild) { target.dispatchEvent(new window.Event(type, { bubbles: true })); },
   };
 }
 
 for (const pathname of ["/project", "/inbox"]) {
-  test(`flag off: ${pathname} retains two-frame full-editor warming and initial-focus prefetch`, async t => {
+  test(`flag off: ${pathname} retains two-frame full-editor warming and pointer warming`, async t => {
     const f = fixture(t, false, { pathname });
     const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
     assert.deepEqual(f.imports, []);
@@ -82,8 +88,6 @@ for (const pathname of ["/project", "/inbox"]) {
     await Promise.resolve(); await Promise.resolve();
     assert.ok(f.imports.includes("shell"));
     for (const specifier of ["@/lib/constants/emojiData", "@/firebase", "firebase/messaging", "@/components/RTE/Extensions/lazyEmojiData"]) assert.ok(f.imports.includes(specifier));
-    expression(card, effect("prefetchTaskDetail"), f.environment)();
-    assert.equal(f.prefetches, 1);
     cleanup();
   });
   test(`flag on: ${pathname} waits for readiness, settle, then idle and loads only the shell`, t => {
@@ -165,37 +169,88 @@ test("flag on: unmount cancels a pending idle callback", t => {
   assert.deepEqual(f.imports, []);
 });
 
-for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: user pointer and keyboard prefetch remain immediate`, t => {
-  const f = fixture(t, enabled);
-  const env = f.environment;
-  const cleanup = expression(card, effect("prefetchTaskDetail"), env)();
-  assert.equal(f.prefetches, enabled ? 0 : 1, "programmatic initial activation");
-  const baseline = f.prefetches;
-  expression(card, variable("handleMouseEnter"), env)(); f.step();
-  expression(card, variable("handleTouchStart"), env)();
-  assert.equal(f.prefetches, baseline + 2);
-  const destination = { ...env, active: false, isActive: false, taskRef: { current: env.document.getElementById("task-2") } };
-  const cleanupDestination = expression(card, effect("prefetchTaskDetail"), destination)();
-  const down = expression(keyboard, variable("handleKeyDown"), {
-    ...env, isApple: false, resetShowCommands() {}, isFavoriteBoardShortcut: () => false,
-    returnIfModalOrInputActive: () => false, filteredSections: [{}], getActiveItem: () => 1,
-    isAIChatElementFocused: () => false, _currentProject: {}, undoData: [], appShellRailOn: false,
-    spaceship: { focus: { down() { env.document.getElementById("task-2").focus(); } } },
-  });
-  const cleanupKeyboard = expression(keyboard, effect("deferBoardWarming"), { ...env, handleKeyDown: down, throttle: handler => handler })();
-  env.document.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: "ArrowDown", keyCode: 40, bubbles: true, cancelable: true }));
-  assert.equal(env.document.activeElement.id, "task-2");
-  assert.equal(f.prefetches, baseline + 2 + Number(enabled));
-  if (!enabled) {
-    expression(card, effect("prefetchTaskDetail"), { ...destination, active: true, isActive: true })();
-    assert.equal(f.prefetches, baseline + 3, "legacy activation after keyboard focus");
-  }
-  cleanupDestination?.();
-  cleanupKeyboard();
-  if (enabled) {
-    f.pointer("pointerdown");
-    assert.equal(f.prefetches, baseline + 4);
-    cleanup(); f.pointer("pointerdown");
-    assert.equal(f.prefetches, baseline + 4);
-  }
+function cardHarness(t, enabled) {
+  const dom = new JSDOM('<div id="task-1" tabindex="0"><span>Card</span></div>');
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  const document = window.document;
+  const documentKeyDowns = new Set();
+  const addListener = document.addEventListener.bind(document);
+  const removeListener = document.removeEventListener.bind(document);
+  document.addEventListener = (type, listener, options) => {
+    if (type === "keydown") documentKeyDowns.add(listener);
+    return addListener(type, listener, options);
+  };
+  document.removeEventListener = (type, listener, options) => {
+    if (type === "keydown") documentKeyDowns.delete(listener);
+    return removeListener(type, listener, options);
+  };
+  const timers = new Map();
+  let sequence = 0;
+  let prefetches = 0;
+  const environment = {
+    window, document, Event: window.Event, KeyboardEvent: window.KeyboardEvent,
+    listenForCardIntent: loadModule(path.join(__dirname, "..", cardPrefetch), cardPrefetchStubs).listenForCardIntent,
+    prefetchTaskDetail: () => { prefetches += 1; },
+    taskRef: { current: document.getElementById("task-1") },
+    useCallback: callback => callback,
+    setHover() {}, prefetchHoverTimeout: { current: null }, clearPrefetchHoverTimeout() {},
+    setTimeout: callback => { timers.set(++sequence, callback); return sequence; },
+  };
+  const mount = (active, isActive) => expression(
+    card,
+    effect("active", "isActive", "prefetchTaskDetail", "deferBoardWarming"),
+    { ...environment, active, isActive, deferBoardWarming: enabled },
+  )();
+  return {
+    window, document, environment, mount,
+    get prefetches() { return prefetches; },
+    get documentKeyDowns() { return documentKeyDowns.size; },
+    step() { const pending = [...timers.values()]; timers.clear(); for (const callback of pending) callback(); },
+    keydown(key = "ArrowDown") { document.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); },
+    pointerDown() { document.getElementById("task-1").dispatchEvent(new window.Event("pointerdown", { bubbles: true })); },
+  };
+}
+
+for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: programmatic mount activation`, t => {
+  const h = cardHarness(t, enabled);
+  const cleanup = h.mount(true, true);
+  assert.equal(h.prefetches, enabled ? 0 : 1, "programmatic mount focus");
+  if (cleanup) cleanup();
+});
+
+test("flag on: hover and touch still prefetch", t => {
+  const h = cardHarness(t, true);
+  h.mount(true, true);
+  assert.equal(h.prefetches, 0);
+  expression(card, variable("handleMouseEnter"), h.environment)();
+  h.step();
+  assert.equal(h.prefetches, 1, "hover timeout");
+  expression(card, variable("handleTouchStart"), h.environment)();
+  assert.equal(h.prefetches, 2, "touch start");
+});
+
+test("flag on: keydown followed by card activation prefetches immediately", t => {
+  const h = cardHarness(t, true);
+  const cleanupIdle = h.mount(false, false);
+  assert.equal(h.prefetches, 0);
+  h.keydown();
+  assert.equal(h.prefetches, 0, "keydown alone is not intent");
+  const cleanupActive = h.mount(true, true);
+  assert.equal(h.prefetches, 1, "recent keyboard navigation prefetches");
+  cleanupActive();
+  cleanupIdle();
+});
+
+test("flag on: pointerdown prefetches immediately and cleanup removes listeners", t => {
+  const h = cardHarness(t, true);
+  const cleanup = h.mount(true, true);
+  assert.equal(h.documentKeyDowns, 1);
+  h.pointerDown();
+  assert.equal(h.prefetches, 1, "pointerdown prefetches immediately");
+  cleanup();
+  assert.equal(h.documentKeyDowns, 0);
+  h.pointerDown();
+  h.keydown();
+  assert.equal(h.prefetches, 1, "listeners removed on cleanup");
 });

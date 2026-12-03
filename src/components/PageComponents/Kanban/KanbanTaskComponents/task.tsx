@@ -48,7 +48,10 @@ import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionConte
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import { HTPR_7263_PHONE_HOLD_SELECT_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
-import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
+import type {
+  DraggableProvided,
+  DraggableStateSnapshot,
+} from "@hello-pangea/dnd";
 
 interface IProps {
   task: ITask;
@@ -827,8 +830,7 @@ const TaskContent = ({
       setActive(false);
   }, [isActive, task.id, sectionIndex, showAssignModal, showSearchTasks, showCommands.show, setActiveSection]);
 
-  useEffect(() => {
-    if (deferBoardWarming) return listenForCardIntent(taskRef.current, prefetchTaskDetail);
+  useEffect(deferBoardWarming ? () => listenForCardIntent(taskRef.current, prefetchTaskDetail, active || isActive) : () => {
     if (active || isActive) prefetchTaskDetail();
   }, [active, isActive, prefetchTaskDetail, deferBoardWarming]);
 
