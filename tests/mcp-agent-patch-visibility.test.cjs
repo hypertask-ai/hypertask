@@ -40,6 +40,8 @@ function loadReal(relativePath) {
       });
     }
     if (request === "@/lib/prisma") return { __esModule: true, default: {} };
+    if (request === "@/lib/db/guardedWrite") return loadReal("src/lib/db/guardedWrite.ts");
+    if (request === "@/lib/mcp/agents/selfJoin") return { allowAgentSelfJoin: async () => ({ ok: false, projectId: 0 }) };
     if (request === "@/lib/agents/crossTeam") return require("./task-route-loader.cjs").load("src/lib/agents/crossTeam.ts", {
       "@/lib/prisma": { default: {} },
     });

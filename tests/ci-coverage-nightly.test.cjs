@@ -25,7 +25,7 @@ function assertNormalTriggers(ci, request) {
     ci.jobs["ci-tests"].if,
     "always() && (github.event_name == 'push' || github.event.pull_request.draft == false)",
   );
-  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures"]);
+  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures", "production-build"]);
   assert.deepEqual(request.on.pull_request.types, prTypes);
   assert.equal(request.jobs.request.if, undefined);
 }

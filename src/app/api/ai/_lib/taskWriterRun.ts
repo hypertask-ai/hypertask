@@ -300,8 +300,7 @@ export async function prepareTaskWriterRun(
       description: body.taskDescription || effectivePrompt,
     },
   };
-  const reuseLookups = await isFeatureEnabled("htpr-9015-search-lookups", userId);
-  const ticketSearch = reuseLookups && boardResearchEnabled
+  const ticketSearch = boardResearchEnabled
     ? searchTasks({
         searchQuery: retrievalQuery,
         projectIds: [body.projectId],
@@ -336,19 +335,9 @@ export async function prepareTaskWriterRun(
       reserveCommentBudget: boardResearchEnabled,
       taskSearch: ticketSearch ?? undefined,
     }),
-    reuseLookups && ticketSearch
+    ticketSearch
       ? relatedTicketCandidates(ticketSearch, userId, agentId, teamScope, body.taskIds, jevDuplicate)
-      : boardResearchEnabled
-        ? relatedTicketCandidates(searchTasks({
-            searchQuery: retrievalQuery,
-            projectIds: [body.projectId],
-            excludeStatuses: ["Deleted", "Archive"],
-            topK: Math.min(
-              TASK_WRITER_RELATED_CANDIDATE_LIMIT + 8,
-              TASK_WRITER_RELATED_CANDIDATE_LIMIT + Math.min(body.taskIds.length, 8) + 5,
-            ),
-          }), userId, agentId, teamScope, body.taskIds, jevDuplicate)
-        : Promise.resolve(""),
+      : Promise.resolve(""),
     boardResearchEnabled
       ? loadTaskWriterStyleExamples(body.projectId, { userId, agentId, teamScope }).catch((error) => {
           console.error("[ai/task-writer] style examples failed", error);

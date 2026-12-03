@@ -5,6 +5,7 @@ import { Prisma, type Task } from "@prisma/client";
 import getMemberAndOwner from "@/utils/controllers/getMemberAndOwnerForBoard";
 import generateRank from "@/utils/generateRank";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
+import type { TicketNumber } from "@/lib/tasks/ticketNumber";
 import {
   cancelDueDateJob,
   scheduleDueDateJob,
@@ -57,6 +58,15 @@ async function getNewTaskRanking(sectionId: number, projectId: number) {
   return generateRank(undefined, lastTask?.ranking);
 }
 
+type DestinationIdentityWrite = {
+  id: number;
+  projectId: number;
+  uniqueIndex: TicketNumber;
+  ticketNumber: string;
+  updatedAt: Date;
+  [field: string]: unknown;
+};
+
 async function moveTaskWithDestinationIdentity({
   taskId,
   projectId,
@@ -84,19 +94,20 @@ async function moveTaskWithDestinationIdentity({
       getNewTaskRanking(sectionId, projectId),
     ]);
     let movedPageIds: number[] = [];
+    const destinationIdentity: DestinationIdentityWrite = {
+      id: taskId,
+      projectId,
+      cycleId: null,
+      sectionId,
+      ranking,
+      section: sectionTitle,
+      uniqueIndex: nextUniqueIndex,
+      ticketNumber: `${projectIdentifier}-${nextUniqueIndex}`,
+      updatedAt: new Date(),
+      parentTaskId,
+    };
     const result = await updateTaskSingle(
-      {
-        id: taskId,
-        projectId,
-        cycleId: null,
-        sectionId,
-        ranking,
-        section: sectionTitle,
-        uniqueIndex: nextUniqueIndex,
-        ticketNumber: `${projectIdentifier}-${nextUniqueIndex}`,
-        updatedAt: new Date(),
-        parentTaskId,
-      },
+      destinationIdentity,
       currentUser,
       agentId,
       {

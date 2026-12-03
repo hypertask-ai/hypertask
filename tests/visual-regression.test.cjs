@@ -140,15 +140,20 @@ test("workflow is informational, read-only, path-scoped and uses the smoke servi
     assert.deepEqual(job.services[service], yaml.load(smoke).jobs["browser-smoke-desktop"].services[service]);
     assert.deepEqual(job.services[service], yaml.load(smoke).jobs["browser-smoke-mobile"].services[service]);
   }
-  const credentials = text => text.slice(text.indexOf("      - name: Prepare disposable local credentials"), text.indexOf('          } >> "$GITHUB_ENV"') + '          } >> "$GITHUB_ENV"'.length)
-    .split("\n").filter(line => !/^        if: /.test(line)).join("\n");
-  assert.equal(credentials(workflow), credentials(smoke));
+  const credentialSteps = text => text.split("      - name: Prepare disposable local credentials").slice(1)
+    .map(block => { const end = block.search(/\n {6}- /); return end === -1 ? block : block.slice(0, end); })
+    .map(block => block.split("\n").filter(line => !/^        if: /.test(line)).join("\n"));
+  const sharedEnvironment = steps => steps.filter(step => step.includes('          } >> "$GITHUB_ENV"'));
+  const buildEnvironment = steps => steps.filter(step => step.includes('          } > "$RUNNER_TEMP/production-build.env"'));
+  const visualSteps = credentialSteps(workflow);
+  const smokeSteps = credentialSteps(smoke);
+  const smokeEnvironments = [...sharedEnvironment(visualSteps), ...sharedEnvironment(smokeSteps)];
+  assert.equal(buildEnvironment(smokeSteps).length, 1, "the production build hands its environment to docker as a file");
+  assert.equal(smokeEnvironments.length, visualSteps.length + smokeSteps.length - 1, "every credentials step but the production build exports the shared environment");
+  assert.equal(new Set(smokeEnvironments).size, 1, "every smoke consumer must share one environment");
   const compareJob = yaml.load(smoke).jobs["visual-compare"];
   assert.deepEqual(compareJob.permissions, { contents: "read", packages: "read", actions: "read" });
   for (const service of ["postgres", "redis"]) assert.deepEqual(compareJob.services[service], job.services[service]);
-  const smokeBlocks = smoke.split("      - name: Prepare disposable local credentials").slice(1)
-    .map(block => block.slice(0, block.indexOf('          } >> "$GITHUB_ENV"')).split("\n").filter(line => !/^        if: /.test(line)).join("\n"));
-  assert.equal(new Set(smokeBlocks).size, 1, "every smoke consumer must share one environment");
   assert.deepEqual(compareJob.steps.find(step => step.name === "Upload visual differences").with.path.trim().split("\n"), ["test-results/**/*.png", "test-results/**/error-context.md", "test-results/**/trace.zip"]);
   assert.match(workflow, /retention-days: 7/);
   assert.equal(job.steps.find(step => step.name === "Summarize failed screens").if, "always() && hashFiles('head/scripts/visual-regression-ci.mjs') != ''");
