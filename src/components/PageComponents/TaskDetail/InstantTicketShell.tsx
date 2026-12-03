@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable tailwindcss/no-custom-classname -- these are the task detail page's own app-defined class names */
 
 import { startTransition, useContext, useEffect, useState, type CSSProperties } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -61,7 +60,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           : "mx-auto flex min-h-screen w-full min-w-0 max-w-[71rem] flex-col items-start space-y-4 bg-taskDetal-container"}>
           <div className={isMbl
             ? "flex w-full items-center gap-2 border-b border-border-light-gray-thin px-4 pb-3 pt-2 text-white-black"
-            : "task-detail-horizontal-title-container flex w-full items-center gap-2 pb-3 pt-9 text-white-black"}>
+            : "flex w-full items-center gap-2 pb-3 pt-9 text-white-black @xs:px-[18px] @sm:pl-[5.125rem] @sm:pr-16 @xl:pl-[5.125rem] @xl:pr-16"}>
             <textarea
               id="title-input"
               data-testid="task-detail-title"
@@ -77,7 +76,7 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
               </span>
             )}
           </div>
-          <div className={isMbl ? "flex w-full flex-col gap-3 px-4" : "task-detail-horizontal-padding mt-0 flex w-full flex-1 gap-6 pl-1"}>
+          <div className={isMbl ? "flex w-full flex-col gap-3 px-4" : "mt-0 flex w-full flex-1 gap-6 pl-1 @xs:px-[18px] @sm:px-16 @xl:px-16"}>
             {isMbl && pills.length > 0 && <div className="flex flex-wrap gap-2">{pills}</div>}
             <div className="min-w-0 flex-1">
               <StaticDescriptionBody html={task.description_?.content ?? ""} isMbl={!!isMbl} />
