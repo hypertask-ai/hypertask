@@ -5,13 +5,14 @@ import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import { featureFlagsForUser } from "@/lib/flags";
+import { HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 import notificationGetAll from "@/utils/controllers/notifications/getAllWithDecisions";
 import { getInboxAccessibleProjectIds } from "@/utils/controllers/notifications/getAccessibleProjectIds";
 import getUserDrafts from "@/utils/controllers/drafts/getUserDrafts";
 import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_preferences";
 import type { INotification } from "@/models/model";
 import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
-import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from "./boardDisplay";
+import { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay, requestShowsMobile } from "./boardDisplay";
 import { projectBoardDocumentUser } from "./boardDocument";
 import { activeInboxDrafts, INBOX_DOCUMENT_ROUTE_HEADER, INBOX_DOCUMENT_TIMEOUT_MS, type InboxDocument } from "./inboxDocument";
 import { projectInboxFirstScreen } from "./inbox";
@@ -22,15 +23,20 @@ export async function readInboxDocument(route: string, displayCookie: string | u
   if (url.pathname !== "/inbox" || url.searchParams.has("tutorial")) return null;
   const user = await getServerCookieUser();
   if (!user || performance.now() > deadline) return null;
-  const principal = await getSessionUser(await headers());
+  const requestHeaders = await headers();
+  const principal = await getSessionUser(requestHeaders);
   if (!principal || principal.userId !== user.id) return null;
-  const display = parseBoardDisplay(displayCookie, user.id);
-  if (!display?.inbox || typeof display.inbox.nudgeDismissed !== "boolean" || typeof display.inbox.pushEnabled !== "boolean" ||
-      !["default", "granted", "denied"].includes(display.inbox.pushPermission)) return null;
   const flags = await featureFlagsForUser(user.id);
   if (performance.now() > deadline) return null;
+  const cookieDisplay = parseBoardDisplay(displayCookie, user.id);
+  if (!cookieDisplay && displayCookie !== undefined) return null;
+  const display = cookieDisplay ??
+    (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(requestHeaders) }) : null);
+  if (!display?.inbox || typeof display.inbox.nudgeDismissed !== "boolean" || typeof display.inbox.pushEnabled !== "boolean" ||
+      !["default", "granted", "denied"].includes(display.inbox.pushPermission)) return null;
   const [response, projectIds, drafts, preferences] = await Promise.all([
-    notificationGetAll(String(user.id), principal), getInboxAccessibleProjectIds(user.id),
+    notificationGetAll(String(user.id), principal, { parallel: flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true }),
+    getInboxAccessibleProjectIds(user.id),
     getUserDrafts(user.id), fetchUserPreferenceController(user.id),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("notifications" in response.json) ||
@@ -80,7 +86,6 @@ export const getServerInboxDocument = cache(async (): Promise<InboxDocument | nu
   if (!route || requestHeaders.get("rsc") === "1") return null;
   const cookieStore = await cookies();
   const displayCookie = cookieStore.get(BOARD_DISPLAY_COOKIE)?.value;
-  if (!displayCookie) return null;
   const deadline = performance.now() + INBOX_DOCUMENT_TIMEOUT_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

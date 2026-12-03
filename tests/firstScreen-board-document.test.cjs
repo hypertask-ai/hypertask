@@ -8,21 +8,21 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, desktopChat = false, response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
+let cookieValues = {}, desktopChat = false, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
 mock('next/headers', { cookies: async () => ({ get: key => cookieValues[key] ? { value: cookieValues[key] } : undefined }),
-  headers: async () => new Headers({ 'x-ht-board-document-route': '/project?id=15&view=default' }) });
+  headers: async () => new Headers({ 'x-ht-board-document-route': '/project?id=15&view=default', ...(requestUserAgent ? { 'user-agent': requestUserAgent } : {}) }) });
 mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
   const user = await require('../src/lib/auth/serverUser.ts').getServerCookieUser();
   return user ? { userId: user.id, source: 'better-auth' } : null;
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -49,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  desktopChat = false; assigneeFix = undefined; cardStability = false; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  desktopChat = false; assigneeFix = undefined; cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -57,7 +57,7 @@ test('matching signed user uses the exact controller arguments and complete live
   reset();
   const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display));
   assert.ok(snapshot);
-  assert.deepEqual(calls, [[15, 985, 985]]);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   assert.equal(snapshot.scope.accountId, 985);
   assert.equal(snapshot.completeness, 'complete');
   assert.equal(snapshot.projectsCompleteness, 'active-board-only');
@@ -109,7 +109,7 @@ test('guest document contains only the tasks, sections and private views returne
   assert.deepEqual(snapshot.data.payload.tasks, response.json.tasks);
   assert.deepEqual(snapshot.data.payload.allViews, response.json.allViews);
   assert.deepEqual(snapshot.data.payload.project.section, response.json.project.section);
-  assert.deepEqual(calls, [[15, 985, 985]]);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   user.email = 'qa@example.invalid';
 });
 
@@ -150,7 +150,7 @@ test('desktop default-open and pinned chat board documents require the desktop s
     assert.ok(snapshot);
     assert.equal(snapshot.display.board.chatWidth, 517);
     assert.equal(snapshot.display.board.chatSidebarMode, true);
-    assert.deepEqual(calls, [[15, 985, 985]]);
+    assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   }
 });
 
@@ -224,4 +224,38 @@ test('flag on, a slow saved card parts read never costs the server first paint',
   } finally {
     slow.fetchUserPreferenceController = original;
   }
+});
+
+test('flag on, a cold visit without display preferences renders the board from the browser first-visit defaults', async () => {
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; desktopChat = true;
+  assert.equal(await readBoardDocument('/project?id=15', undefined), null);
+  assert.deepEqual(calls, []);
+  coldSsr = true;
+  const snapshot = await readBoardDocument('/project?id=15', undefined);
+  assert.ok(snapshot);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: true }]]);
+  assert.equal(snapshot.scope.accountId, 985);
+  assert.equal(snapshot.display.boardLayout, 'board');
+  assert.equal(snapshot.display.theme, 'porcelain');
+  assert.equal(snapshot.display.railCollapsed, false);
+  assert.equal(snapshot.display.quickTips, true);
+  assert.equal(snapshot.display.isMobile, false);
+  assert.deepEqual(snapshot.display.board.tableColumns, DEFAULT_TABLE_COLUMNS);
+  assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
+  assert.equal(snapshot.display.board.railOn, true);
+  assert.equal(snapshot.display.board.openChat, true);
+  assert.equal(snapshot.display.board.chatPinned, false);
+  assert.equal(snapshot.display.board.chatSuppressed, false);
+  assert.equal(snapshot.data.projects.updatedProjects[0].tasks[0].title, 'Authorized card');
+});
+
+test('flag on, a cold phone visit renders the board without the desktop chat flag or column', async () => {
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; desktopChat = false; requestUserAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
+  assert.equal(await readBoardDocument('/project?id=15', undefined), null);
+  coldSsr = true;
+  const snapshot = await readBoardDocument('/project?id=15', undefined);
+  assert.ok(snapshot);
+  assert.equal(snapshot.display.isMobile, true);
+  assert.equal(snapshot.display.board.chatWidth, undefined);
+  assert.equal(snapshot.display.board.chatSidebarMode, undefined);
 });
