@@ -20,9 +20,46 @@ test("routes mask identifiers and discard query strings and fragments", () => {
   assert.equal(maskRoutePath("/teams/123/550e8400-e29b-41d4-a716-446655440000/HTPR-9870/abcdefghijklmnopqrst?email=private@example.test#secret"), "/teams/:id/:id/:id/:id");
   assert.equal(maskRoutePath("/htpr-9870/A2-42/0123/opaque_token.value=123456"), "/:id/:id/:id/:id");
   assert.equal(maskRoutePath("/project/settings#fragment?query=secret"), "/project/settings");
-  assert.equal(maskRoutePath("/settings/abc123"), "/settings/abc123");
+  assert.equal(maskRoutePath("/settings/abc123"), "/settings/:id");
+  assert.equal(maskRoutePath("/agents/alice-smith"), "/agents/:id");
+  assert.equal(maskRoutePath("/project/john-doe-board/settings"), "/project/:id/settings");
+  assert.equal(maskRoutePath("/settings/billing"), "/settings/billing");
+  assert.equal(maskRoutePath("/Settings/BILLING"), "/settings/billing");
+  assert.equal(maskRoutePath("/boards/a"), "/boards/:id");
+  assert.equal(maskRoutePath("/agents/alice%20smith"), "/agents/:id");
   assert.equal(maskRoutePath(""), "");
-  assert.equal(maskRoutePath("/route".repeat(30)).length, 120);
+  assert.equal(maskRoutePath("/route".repeat(50)).length, 120);
+});
+
+test("ClientErrorReporter records masked Next.js pathname transitions without popstate", (t) => {
+  const b = load(breadcrumbFile);
+  const dependencies = [], cleanups = [];
+  let pathname = null, hookIndex = 0;
+  globals(t, { window: { addEventListener() {}, removeEventListener() {} } });
+  const { default: ClientErrorReporter } = load("src/components/ErrorBoundary/ClientErrorReporter.tsx", {
+    react: { useEffect: (effect, deps) => {
+      const previous = dependencies[hookIndex];
+      dependencies[hookIndex++] = deps;
+      if (!previous || deps.some((value, index) => !Object.is(value, previous[index]))) {
+        const cleanup = effect();
+        if (cleanup) cleanups.push(cleanup);
+      }
+    } },
+    "next/navigation": { usePathname: () => pathname },
+    "@/lib/telemetry/errorBreadcrumbs": { ...b, installErrorBreadcrumbs: () => () => {} },
+  });
+  for (const [nextPathname, expected] of [
+    [null, []],
+    ["/agents/alice-smith", ["route:/agents/:id"]],
+    ["/project/john-doe-board/settings", ["route:/agents/:id", "route:/project/:id/settings"]],
+    ["/settings/billing", ["route:/agents/:id", "route:/project/:id/settings", "route:/settings/billing"]],
+  ]) {
+    pathname = nextPathname;
+    hookIndex = 0;
+    assert.equal(ClientErrorReporter(), null);
+    assert.deepEqual(b.getErrorBreadcrumbs(), expected);
+  }
+  cleanups.forEach((cleanup) => cleanup());
 });
 
 test("interactive descriptors read only structural attributes and bounded ancestors", () => {
@@ -158,4 +195,18 @@ test("seat billing failures report as server errors and reach PostHog with trust
   assert.equal(events[0][2].ht_team_id, "team_123");
   assert.equal(events[0][2].ht_source, "server");
   assert.equal(events[0][2].ht_stage, "seat-billing");
+  const { errorFingerprint } = load("src/lib/errors/errorFingerprint.ts");
+  const secondReport = { message: "Seat billing failed for team team_456: Stripe rate limit", stack: "Error: Stripe rate limit\n    at retrySeatBilling (/app/billing.ts:99:1)", source: "server", teamId: "team_456", fingerprintKey: "billing:seat-sync" };
+  assert.equal(await capturePostHogExceptionOnServer(secondReport), true);
+  assert.equal(events.length, 2);
+  assert.notEqual(events[0][0].message, events[1][0].message);
+  assert.deepEqual(events.map((event) => event[2].ht_team_id), ["team_123", "team_456"]);
+  const fingerprint = errorFingerprint("category:billing:seat-sync");
+  for (const event of events) {
+    assert.equal(event[2].$exception_fingerprint, fingerprint);
+    assert.equal(event[2].ht_fingerprint, fingerprint);
+  }
+  assert.equal(await capturePostHogExceptionOnServer({ ...secondReport, fingerprintKey: undefined }), true);
+  assert.equal(events[2][2].$exception_fingerprint, errorFingerprint(secondReport.message, secondReport.stack));
+  assert.notEqual(events[2][2].$exception_fingerprint, fingerprint);
 });

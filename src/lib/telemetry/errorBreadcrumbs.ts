@@ -4,13 +4,21 @@ const breadcrumbs: string[] = [];
 const INTERACTIVE_TAGS = new Set(["button", "a", "form", "input", "select", "textarea"]);
 const INTERACTIVE_ROLES = new Set(["button", "link", "menuitem", "tab", "switch", "checkbox"]);
 
+const STATIC_ROUTE_SEGMENTS = new Set([
+  "account", "admin", "agent", "agents", "api", "archive", "auth",
+  "automations", "billing", "board", "boards", "calendar", "chat",
+  "create", "detail", "docs", "edit", "flags", "help", "home",
+  "inbox", "integrations", "invite", "kanban", "list", "login",
+  "members", "my-tasks", "new", "notifications", "onboarding",
+  "pricing", "profile", "project", "projects", "reports",
+  "reset-password", "search", "security", "settings", "share",
+  "signup", "skills", "table", "task", "tasks", "team", "teams",
+  "time", "trash", "verify", "wiki", "workspace",
+]);
+
 export function maskRoutePath(pathname: string): string {
   return pathname.split(/[?#]/, 1)[0].split("/").map((segment) =>
-    /^\d+$/.test(segment) ||
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
-    /^[A-Z][A-Z0-9]*-\d+$/i.test(segment) ||
-    /^[A-Za-z0-9_.=-]{20,}$/.test(segment)
-      ? ":id" : segment,
+    !segment || STATIC_ROUTE_SEGMENTS.has(segment.toLowerCase()) ? segment.toLowerCase() : ":id",
   ).join("/").slice(0, 120);
 }
 

@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import { installErrorBreadcrumbs } from '@/lib/telemetry/errorBreadcrumbs'
+import { usePathname } from 'next/navigation'
+import { installErrorBreadcrumbs, maskRoutePath, recordErrorBreadcrumb } from '@/lib/telemetry/errorBreadcrumbs'
 import {
   reportClientError,
   type ClientErrorPayload,
@@ -67,6 +68,10 @@ export async function handleClientRejection(
 }
 
 export default function ClientErrorReporter() {
+  const pathname = usePathname()
+  useEffect(() => {
+    if (pathname) recordErrorBreadcrumb(`route:${maskRoutePath(pathname)}`)
+  }, [pathname])
   useEffect(() => {
     const uninstallBreadcrumbs = installErrorBreadcrumbs()
     const environment = (): ClientFailureEnvironment => ({
