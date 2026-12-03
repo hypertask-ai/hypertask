@@ -3302,6 +3302,26 @@ test("a pull request that only removes one flag already on for everyone passes",
   assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
 });
 
+for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {
+  test(`single-list retirement with derived client flags: ${change}`, async (t) => {
+    const derived = (key) => retiredFlagsSource(key).replace(/const RETIRED_CLIENT_FEATURE_FLAGS = \{[\s\S]*?\} as const;/,
+      'const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([]);\nconst RETIRED_CLIENT_FEATURE_FLAGS: Record<string, true> = Object.fromEntries([...RETIRED_FEATURE_FLAG_KEYS].filter((key) => !RETIRED_SERVER_ONLY_OR_OFF_KEYS.has(key)).map((key) => [key, true]));');
+    const { dir, git } = galleryRemovalRepo(t);
+    writeFile(dir, "src/lib/flags.ts", derived(""));
+    const base = commit(git, "derived registry");
+    git(["update-ref", "refs/remotes/origin/production", base]);
+    commitGalleryRemoval(dir, git);
+    let source = derived(GALLERY_KEY), line = `\n  "${GALLERY_KEY}",\n`;
+    if (change === "outside") source = derived("") + `const unrelated = [${line}];\n`;
+    if (change === "derived") source = source.replace("[key, true]", "[key, false]");
+    if (change === "excluded") source = source.replace("new Set([])", `new Set(["${GALLERY_KEY}"])`);
+    if (change === "duplicate") source = source.replace(line, `${line}  "${GALLERY_KEY}",\n`);
+    writeFile(dir, "src/lib/flags.ts", source);
+    const result = await evaluate("HTPR-2 [FEATURE] remove the gallery switch", base, commit(git, change), dir);
+    assert.equal(result.pass, change === "valid", result.reason);
+  });
+}
+
 test("a normal UI change still fails the flag check", async (t) => {
   const { dir, git } = makeRepo(t);
   const base = commit(git, "base");
