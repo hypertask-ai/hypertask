@@ -288,6 +288,10 @@ test("an event missed during initial connection is recovered after subscription"
         },
       },
       "@tanstack/react-query": { useQueryClient: () => queryClient },
+      "@/hooks/useFlag": { useFlag: () => false },
+      "@/lib/flags/keys": {
+        HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches",
+      },
       "@/lib/realtime/client": {
         connectRealtimeClient: () => clientPromise,
         localRealtimeOptedIn: () => false,
@@ -388,6 +392,10 @@ function mountFallbackHook(t, { connect, queryClient, accountId = USER_ID, hostn
         useRef: (initialValue) => ({ current: initialValue }),
       },
       "@tanstack/react-query": { useQueryClient: () => queryClient },
+      "@/hooks/useFlag": { useFlag: () => false },
+      "@/lib/flags/keys": {
+        HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches",
+      },
       "@/lib/realtime/client": {
         connectRealtimeClient: connect ?? (async () => null),
         localRealtimeOptedIn: (name) => name === "127.0.0.1" || name === "localhost",

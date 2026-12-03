@@ -4,6 +4,8 @@ import {
   releaseRealtimeClientIfIdle,
 } from "@/lib/realtime/client";
 import { BOARD_EVENT, boardChannel } from "@/lib/realtime/shared";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 
 export const MY_TASKS_RECONCILE_INTERVAL_MS = 10_000;
 
@@ -23,6 +25,16 @@ export function useMyTasksRealtime(
 ): void {
   const wasConnected = useRef(false);
   const reconcileRef = useRef(onReconcile);
+  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
+  const refreshRef = useRef<(trigger: "initial") => void>(() => undefined);
+  const refreshInitial = () => refreshRef.current("initial");
+  const skipInitialRefresh = () => undefined;
+  const refreshOnInitialConnectRef = useRef(
+    stopStartupRefetches ? skipInitialRefresh : refreshInitial,
+  );
+  refreshOnInitialConnectRef.current = stopStartupRefetches
+    ? skipInitialRefresh
+    : refreshInitial;
 
   useEffect(() => {
     reconcileRef.current = onReconcile;
@@ -43,6 +55,7 @@ export function useMyTasksRealtime(
     };
     const canReconcile = () =>
       document.visibilityState === "visible" && navigator.onLine !== false;
+    refreshRef.current = refresh;
     const runFallback = () => {
       if (fallbackTimer !== null && canReconcile()) refresh();
     };
@@ -105,7 +118,7 @@ export function useMyTasksRealtime(
 
         const onConnected = () => {
           if (wasConnected.current) refresh("reconnect");
-          else refresh("initial");
+          else refreshOnInitialConnectRef.current();
           wasConnected.current = true;
         };
         const onConnectionStateChange = ({ current }: { current?: string }) => {
@@ -151,6 +164,7 @@ export function useMyTasksRealtime(
 
     return () => {
       cancelled = true;
+      refreshRef.current = () => undefined;
       stopFallback();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("online", onOnline);
