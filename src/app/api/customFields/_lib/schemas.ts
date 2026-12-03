@@ -3,7 +3,7 @@ import { z } from "zod";
 export const positiveIntegerIdSchema = z
   .union([z.number(), z.string()])
   .transform((value) => Number(value))
-  .refine((value) => Number.isInteger(value) && value > 0);
+  .refine((value) => Number.isInteger(value) && value > 0 && value <= 2147483647);
 
 export const customFieldIdSchema = z
   .union([z.string(), z.number()], { error: "fieldId required" })
