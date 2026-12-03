@@ -145,10 +145,8 @@ export async function findTaskByIdentifier(
   let matches: { id: number; projectId: number }[] = [];
   let indexedMiss = false;
   const scope = { status: { not: 'Deleted' as const }, project: projectFilter };
-  if (ticket_number && await isFeatureEnabled("htpr-8977-indexed-ticket-lookup", user.id)) {
-    const candidates = await isFeatureEnabled("htpr-8977-materialized-ticket-lookup", user.id)
-      ? await materializedTicketNumberCandidates(ticket_number)
-      : await caseInsensitiveTicketNumberCandidates(ticket_number);
+  if (ticket_number) {
+    const candidates = await materializedTicketNumberCandidates(ticket_number);
     indexedMiss = candidates != null && candidates.length === 0;
     matches = indexedMiss
       ? []

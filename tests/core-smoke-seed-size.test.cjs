@@ -52,3 +52,28 @@ test("smoke seed plan is real-team size and a one-ticket seed fails", async () =
   assert.equal(ignored.code, 1);
   assert.match(ignored.lines.join("\n"), /seed missing buildCoreSmokeSeedPlan/);
 });
+
+test("smoke boards persist the ticket prefixes required by MCP task creation", async () => {
+  const { buildCoreSmokeSeedPlan, boardRecords } = await import("../scripts/lib/core-smoke-seed-plan.mjs");
+  const plan = buildCoreSmokeSeedPlan({ runKey: "prefixes" });
+  const source = readFileSync(path.join(root, "scripts/seed-core-actions-smoke.mjs"), "utf8");
+  const start = source.indexOf("  const projects = new Map();");
+  const end = source.indexOf("  const archived =", start);
+  assert.ok(start >= 0 && end > start);
+  const created = [];
+  const prisma = { project: { create: async ({ data }) => {
+    const row = { ...data, id: created.length + 1 };
+    created.push(row);
+    return row;
+  } } };
+  const seedBoards = new (Object.getPrototypeOf(async function () {}).constructor)(
+    "prisma", "plan", "boardRecords", "googleAccount", "user", "team",
+    `${source.slice(start, end)}\nreturn projects;`,
+  );
+  const projects = await seedBoards(prisma, plan, boardRecords, { id: "account" }, { id: 1 }, { id: "team" });
+
+  assert.deepEqual(created.map((board) => board.uniqueIdentifier), ["SMOKE", "SMK2", "SMK3"]);
+  for (const task of plan.tasks) {
+    assert.equal(task.ticketNumber, `${projects.get(task.boardKey).uniqueIdentifier}-${task.uniqueIndex}`);
+  }
+});

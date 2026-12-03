@@ -25,6 +25,11 @@ export const resolvedThemeDomMetadata: Record<
   "rounded-dark": { classes: ["dark", "rounded", "rounded-dark"], themeColor: "#000000" },
 };
 
+export const SQUARE_CORNERS_CLASS = "ht-square-corners";
+
+export const usesSquareCorners = (enabled: boolean, theme: ResolvedTheme) =>
+  enabled && !resolvedThemeDomMetadata[theme].classes.includes("rounded");
+
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = "system";
 
 export type LegacyTheme = "system" | "porcelain" | "graphite" | "amoled" | "dia";

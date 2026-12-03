@@ -13,7 +13,7 @@ import {
 } from "./vercelBudgetAlert";
 
 const BOARD_PROJECT_ID = 15;
-const BOARD_SECTION_TITLE = "Bugs";
+const BOARD_SECTION_ID = 4389;
 const BOARD_LABEL_VALUE = "Infra";
 const OPS_USER_ID = 332;
 const OWNER_EMAIL = "valentin.yeo@gmail.com";
@@ -70,7 +70,7 @@ async function createTicket(alert: VercelBudgetAlert) {
     select: {
       uniqueIdentifier: true,
       section: {
-        where: { deleted: false, visibility: true, section_title: BOARD_SECTION_TITLE },
+        where: { deleted: false, visibility: true, id: BOARD_SECTION_ID },
         select: { id: true, section_title: true },
         take: 1,
       },

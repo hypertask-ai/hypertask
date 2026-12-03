@@ -37,7 +37,7 @@ const ShareTaskButton = () => {
     <div
       tabIndex={0}
       id="share-task-button"
-      className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full group"
+      className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full [.ht-square-corners_&]:rounded-[4px] group"
     >
       <button
         tabIndex={-1}

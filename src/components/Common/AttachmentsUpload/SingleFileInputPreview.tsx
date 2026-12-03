@@ -217,7 +217,7 @@ interface ISingleFile {
                   handleRemove(file.name);
                 }
               }}
-              className="absolute z-10 top-0 right-0 text-white-black rounded-full cursor-pointer xs:text-subheading sm:text-emphasis bg-red-600"
+              className="absolute z-10 top-0 right-0 text-white-black rounded-full [.ht-square-corners_&]:rounded-[4px] cursor-pointer xs:text-subheading sm:text-emphasis bg-destructive"
               onClick={() => handleRemove(file.name)}
               strokeWidth={1.75}
             />
@@ -226,7 +226,7 @@ interface ISingleFile {
         } 
         {
           shouldUpload&& progressPercentage<100&&
-          <div className="absolute z-10 top-[-5px] right-[-5px] h-[26px] w-[26px] bg-[#27292D] rounded-full p-1" >
+          <div className="absolute z-10 top-[-5px] right-[-5px] h-[26px] w-[26px] bg-cardBackground rounded-full [.ht-square-corners_&]:rounded-[4px] p-1" >
 
             <CircularProgressbar
               strokeWidth={14}
