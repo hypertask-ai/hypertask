@@ -1987,18 +1987,6 @@ test('item 8: re-read immediately before posting and evaluate changed heads with
   }
 });
 
-test('CI policy records ux-signoff without making it required', () => {
-  const policy = readFileSync(path.join(root, 'docs/ci-policy.yml'), 'utf8');
-  const section = policy.match(/^ux_signoff:\n(?:[ \t].*\n|\n)+/m)?.[0];
-  assert.ok(section);
-  assert.match(section, /context: ux-signoff/);
-  assert.match(section, /workflow: \.github\/workflows\/ux-signoff-gate\.yml/);
-  assert.match(section, /script: \.github\/scripts\/ux-signoff-gate\.mjs/);
-  assert.match(section, /required: false/);
-  assert.match(section, /HT Product Lead.*statuses.*seeded.*all open PRs/);
-  for (const line of policy.split('\n').filter((line) => /contexts:|required_status_checks:/.test(line))) assert.ok(!line.includes('ux-signoff'));
-});
-
 test('status cursor: every PR is read within ceil(reads / budget) sweeps and statuses per head stay bounded', async () => {
   const { run } = await gate;
   for (const pages of [1, 13]) {
