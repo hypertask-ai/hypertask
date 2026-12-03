@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -22,11 +23,14 @@ test("store UI types never become runtime component imports", () => {
     assert.equal(declaration.importClause.isTypeOnly, true, symbol);
     assert.ok(declaration.importClause.namedBindings.elements.some((entry) => entry.name.text === symbol), symbol);
   }
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },
-  }).outputText;
-  assert.doesNotMatch(compiled, /RemindMeComponent|leftSidebar|HTCTypes/);
-  assert.match(compiled, /import \{ CommandMode \}/);
+  const runtimeModules = parsed.statements
+    .filter((entry) => (ts.isImportDeclaration(entry) || ts.isExportDeclaration(entry)) && entry.moduleSpecifier)
+    .filter((entry) => !(ts.isImportDeclaration(entry) ? entry.importClause?.isTypeOnly : entry.isTypeOnly))
+    .map((entry) => entry.moduleSpecifier.text);
+  assert.equal(runtimeModules.some((module) => /RemindMeComponent|leftSidebar|HTCTypes/.test(module)), false);
+  const enums = imports.find((entry) => entry.moduleSpecifier.text === "@/models/enums");
+  assert.equal(enums.importClause.isTypeOnly, false);
+  assert.ok(enums.importClause.namedBindings.elements.some((entry) => entry.name.text === "CommandMode" && !entry.isTypeOnly));
 });
 
 test("generated client keys are complete string literals without definition imports", async () => {
@@ -45,12 +49,7 @@ test("generated client keys are complete string literals without definition impo
   assert.doesNotMatch(source, /\bimport\b/);
   assert.deepEqual(source.trimEnd().split("\n"), rows.map(({ identifier, definition }) =>
     `export const ${identifier} = ${JSON.stringify(definition.key)} as const;`));
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("exports", compiled)(exports);
-  assert.deepEqual(exports, Object.fromEntries(rows.map(({ identifier, definition }) => [identifier, definition.key])));
+  assert.deepEqual({ ...loadModule("src/lib/flags/keys.generated.ts") }, Object.fromEntries(rows.map(({ identifier, definition }) => [identifier, definition.key])));
   const output = path.join(root, "src/lib/flags/keys.generated.ts");
   const before = fs.statSync(output).mtimeMs;
   generateFlagIndex(root);
