@@ -199,9 +199,10 @@ jobs:
           if [ "$COMPARE_BASE" = true ]; then measure base; fi
           measure candidate
       - if: inputs.compare_base
+        working-directory: app-candidate
         run: |
-          node app-candidate/scripts/speed/bench-ci-report.mjs --out report/candidate.json --compare report/base.json > report/comparison.md
-          cat report/comparison.md >> "$GITHUB_STEP_SUMMARY"
+          node scripts/speed/bench-ci-report.mjs --out ../report/candidate.json --compare ../report/base.json > ../report/comparison.md
+          cat ../report/comparison.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: speed-bench-report, path: report, if-no-files-found: warn }
