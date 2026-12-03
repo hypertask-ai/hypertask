@@ -257,5 +257,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9266 retries a failed GitHub pull request read once with the ticket board's own GitHub App token. GitHub's REST API is free for these reads; no paid provider, model or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/9266"
+  },
+  "src/lib/realtime/batchAuthorizer.ts:ba4734a9f3996f6af375373b79df808099c497403f4e58db76b7e87f8b8e5d1a": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9937 posts channel names to Hypertask's own same-origin /api/pusher/auth route, and one batched request replaces the per-channel requests the client already sent. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9937"
   }
 }
