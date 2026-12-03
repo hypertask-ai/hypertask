@@ -139,7 +139,7 @@ test("default pruning work is capped at ten notification and five comment batche
 });
 async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https://app.hypertask.ai/api/ops/core-actions-smoke" } = {}) {
   const events = [], logged = [];
-  let locked = false, snapshot = false;
+  let locked = false;
   const signal = new AbortController().signal;
   const core = loadModule("src/lib/productionSmoke/coreActions.ts", { "@/lib/productionSmoke/lock": {} });
   const db = {
@@ -158,12 +158,8 @@ async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https
       validateMcpAuth: async () => ({ user: { id: fixture.userId }, agentId: null }) },
     "@/lib/auth/session": { SESSION_COOKIE: "session", signSession: () => "signed" },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      assert.deepEqual([snapshot, locked, key, userId], [true, false, "htpr-9897-prune-smoke-fixture", fixture.userId]);
+      assert.deepEqual([locked, key, userId], [false, "htpr-9897-prune-smoke-fixture", fixture.userId]);
       return enabled;
-    } },
-    "@/lib/flags/modeCache": { withFeatureFlagSnapshot: async (run) => {
-      snapshot = true;
-      try { return await run(); } finally { snapshot = false; }
     } },
     "@/lib/productionSmoke/lock": { CoreSmokeLockUnavailableError: class extends Error {},
       withCoreSmokeLock: async (key, run) => {

@@ -3,7 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { checkMcpRateLimit, validateMcpAuth } from "@/lib/mcp/auth";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { withFeatureFlagSnapshot } from "@/lib/flags/modeCache";
 import { HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG } from "@/lib/flags/definitions/htpr-9897-prune-smoke-fixture";
 import { pruneCoreSmokeFixture } from "@/lib/productionSmoke/pruneFixture";
 import {
@@ -177,13 +176,12 @@ export async function POST(request: NextRequest) {
   let result;
   try {
     await silenceCoreSmokeEmail(user.id, prisma);
-    result = await withFeatureFlagSnapshot(async () => {
-      const shouldPrune = await isFeatureEnabled(
-        HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
-        user.id,
-      );
-      if (!shouldPrune) return withCoreSmokeLock(`${projectId}:${taskId}`, executeSmoke);
-      return withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
+    const shouldPrune = await isFeatureEnabled(
+      HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
+      user.id,
+    );
+    if (shouldPrune) {
+      result = await withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
         const runPrune = async () => {
           try {
             await pruneCoreSmokeFixture({ taskId, userId: user.id, agentId: agent.id }, prisma);
@@ -196,7 +194,9 @@ export async function POST(request: NextRequest) {
         await runPrune();
         try { return await executeSmoke(signal); } finally { await runPrune(); }
       });
-    });
+    } else {
+      result = await withCoreSmokeLock(`${projectId}:${taskId}`, executeSmoke);
+    }
   } catch (error) {
     const lockUnavailable = error instanceof CoreSmokeLockUnavailableError;
     if (!lockUnavailable) {
