@@ -74,6 +74,8 @@ test("real task detail reads the provider snapshot without duplicate props and r
     },
     "@/hooks/MultiPages/useGetEstimateForTask": { useGetEstimateForTask: emptyHook },
     "@/hooks/MultiPages/useGetAllTaskLabels": { useGetAllTaskLabels: emptyHook },
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/keys": { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability" },
     "@/hooks/General/useUndo": { useUndoContext: emptyHook },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: emptyHook },
     "@/lib/contexts/TaskDetail/TaskProvider": provider,

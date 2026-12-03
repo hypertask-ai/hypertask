@@ -28,14 +28,15 @@ const TaskContext = React.createContext(null);
 const noop = () => null;
 const childrenOnly = ({ children }) => children;
 let layoutFlagsEnabled;
+const STEADY_INFO_CARD_FLAG = "htpr-9890-task-detail-layout-stability";
 let pendingLiveBody = null;
 const mocks = {
-  "@/hooks/useFlag": { useFlag: () => layoutFlagsEnabled },
+  "@/hooks/useFlag": { useFlag: (key) => key !== STEADY_INFO_CARD_FLAG && layoutFlagsEnabled },
   "@/hooks/General/useHydrated": hydrated,
   "@/hooks/Task Detail/useThreadSettled": { useThreadSettled: () => ({ settled: true, slotRef: () => {} }) },
   "./SettledComposerSlot": { SettledComposerSlot: ({ children }) => children },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: ({ children }) => children },
-  "@/lib/flags/keys": {},
+  "@/lib/flags/keys": { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: STEADY_INFO_CARD_FLAG },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
   "./DescriptionContainer": { default: childrenOnly },
