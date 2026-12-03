@@ -103,11 +103,19 @@ test('a flag retirement ignores deleted lines in step with the GitHub guard', ()
 test('preflight ignores deletions on a flag-retirement diff and still counts additions', (t) => {
   const definition = 'src/lib/flags/definitions/retired.ts';
   const baseFiles = { [definition]: 500, 'tests/retired-flag.test.cjs': 600 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/next.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new test line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
   const small = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 40 }, baseFiles);
+  distinctNext(small, 40);
   const result = preflight({ title: GOOD, base: 'production', cwd: small });
   assert.equal(result.ok, true, result.output);
   assert.match(result.output, /40 hand-written lines \(cap 400, 1100 .* skipped\)/);
   const large = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 450 }, baseFiles);
+  distinctNext(large, 450);
   const refused = preflight({ title: GOOD, base: 'production', cwd: large });
   assert.equal(refused.ok, false, refused.output);
   assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
