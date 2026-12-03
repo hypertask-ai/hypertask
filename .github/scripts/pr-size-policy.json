@@ -7,10 +7,6 @@
     "endsAt": "2026-11-07T22:54:58Z",
     "ticket": "HYCI-29"
   },
-  "dayOne": {
-    "ticket": "HYCI-51",
-    "guardWorkflow": "pr-guards-trusted.yml"
-  },
   "excludedFiles": [
     "package-lock.json",
     "yarn.lock",
