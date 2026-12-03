@@ -7,7 +7,7 @@ import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDoc
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
+import { isSavedCookieDisplay, type BoardDisplay, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import BoardDisplayMirror from "@/lib/firstScreen/BoardDisplayMirror";
 import FathomSignupCompleted from "@/lib/analytics/FathomSignupCompleted";
 import MobileViewFlagBridge from "@/lib/contexts/MobileViewFlagBridge";
@@ -69,31 +69,7 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
   } };
 };
 
-const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
-  if (!snapshot) return undefined;
-  const display = snapshot.display as BoardDisplay;
-  const values: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user], [currentProjectAtom, snapshot.data.projects.updatedProjects[0]],
-    [boardLayoutAtom, snapshot.selection.surface], [boardLayoutPreferenceAtom, display.boardLayout],
-    [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
-    [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
-    [viewTabsOrderAtom, display.board.viewTabsOrder], [tableVisibleColumnsAtom, display.board.tableColumns],
-    [tableColumnWidthsAtom, display.board.tableWidths], [tableTitleWrapAtom, display.board.tableTitleWrap],
-    [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-  if (display.board.chatWidth !== undefined && display.board.chatSidebarMode !== undefined) {
-    values.push([aiChatSidebarWidthPxAtom, display.board.chatWidth], [isAiChatSidebarModeAtom, display.board.chatSidebarMode]);
-  }
-  return values;
-};
-
-const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
-  const display = snapshot.display as BoardDisplay;
-  return [[currentUserAtom, snapshot.data.user], [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }],
-    [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
-    [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
-    [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-};
-
-const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
+const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateInitialValues[number][] => {
   const values: StateInitialValues[number][] = [[boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
     [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
@@ -106,6 +82,30 @@ const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
   }
   return values;
 };
+
+const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
+  [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
+  [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
+  [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
+  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
+
+const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
+  if (!snapshot) return undefined;
+  const display = snapshot.display as BoardDisplay;
+  const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
+    [currentProjectAtom, snapshot.data.projects.updatedProjects[0]], [boardLayoutAtom, snapshot.selection.surface]];
+  return isSavedCookieDisplay(display) ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
+};
+
+const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
+  const display = snapshot.display as BoardDisplay;
+  const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
+    [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
+  return isSavedCookieDisplay(display) ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
+};
+
+const shellInitialValues = (display: BoardDisplay): StateInitialValues | undefined =>
+  isSavedCookieDisplay(display) ? savedPreferenceInitialValues(display) : undefined;
 
 function isPublicSharePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;

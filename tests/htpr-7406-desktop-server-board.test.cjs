@@ -7,12 +7,12 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 require('tsx/cjs');
-const { parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
+const { parseBoardDisplay, isSavedCookieDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
 const { AI_CHAT_SIDEBAR_MIN_PX } = require('../src/lib/configs/style.config.ts');
 const root = path.resolve(__dirname, '..');
 const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'board', theme: 'porcelain',
-  railCollapsed: true, quickTips: true, draftsFirst: false, isMobile: false,
+  railCollapsed: true, quickTips: true, draftsFirst: false, isMobile: false, displaySource: 'cookie',
   board: { railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {}, tableColumns: DEFAULT_TABLE_COLUMNS,
     tableWidths: {}, tableTitleWrap: true, openChat: true, chatSuppressed: false, chatPinned: false,
     chatWidth: 517, chatSidebarMode: true } };
@@ -92,9 +92,9 @@ test('board reservation uses actual desktop sidebar width, never mobile or float
 
 test('board snapshot seeds width and sidebar mode before server render while legacy cookies keep atom defaults', () => {
   const source = read('src/utils/Providers.tsx');
-  const body = source.slice(source.indexOf('const boardInitialValues ='), source.indexOf('const inboxInitialValues ='));
+  const body = source.slice(source.indexOf('const savedPreferenceInitialValues ='), source.indexOf('const inboxInitialValues ='));
   const names = [...new Set(body.match(/\b\w+Atom\b/g))];
-  const initial = new Function(...names, transpile(body) + '\nreturn boardInitialValues;')(...names);
+  const initial = new Function(...names, 'isSavedCookieDisplay', transpile(body) + '\nreturn boardInitialValues;')(...names, isSavedCookieDisplay);
   const snapshot = board => ({ display: { ...display, board }, data: { user: { id: 985 }, projects: { updatedProjects: [{ id: 15 }] } },
     selection: { surface: 'board' } });
   for (const chatSidebarMode of [true, false]) {
@@ -179,12 +179,12 @@ test('keep-chat-closed cookie is optional for old clients and validates new pers
 test('board and inbox snapshots carry keep-chat-closed before hydration without changing default-open preference', () => {
   const source = read('src/utils/Providers.tsx');
   for (const [start, end, name] of [
-    ['const boardInitialValues =', 'const inboxInitialValues =', 'boardInitialValues'],
-    ['const inboxInitialValues =', 'function isPublicSharePath', 'inboxInitialValues'],
+    ['const savedPreferenceInitialValues =', 'const inboxInitialValues =', 'boardInitialValues'],
+    ['const savedPreferenceInitialValues =', 'function isPublicSharePath', 'inboxInitialValues'],
   ]) {
     const body = source.slice(source.indexOf(start), source.indexOf(end));
     const names = [...new Set(body.match(/\b\w+Atom\b/g))];
-    const initial = new Function(...names, transpile(body) + `\nreturn ${name};`)(...names);
+    const initial = new Function(...names, 'isSavedCookieDisplay', transpile(body) + `\nreturn ${name};`)(...names, isSavedCookieDisplay);
     for (const keepChatClosed of [undefined, false, true]) {
       const values = new Map(initial({ display: { ...display, board: { ...display.board, keepChatClosed } },
         data: { user: { id: 985 }, projects: { updatedProjects: [{ id: 15 }] } }, selection: { surface: 'board' } }));
