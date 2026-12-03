@@ -1,8 +1,4 @@
-import { readThemeVisibility } from "@/lib/themeVisibilityServer";
 import { HTPR_8145_PHONE_ZOOM_FLAG } from "@/lib/flags/definitions/htpr-8145-phone-zoom";
-import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
-import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import "@/styles/globals.scss";
 import "@/styles/tailwindThemes/rounded.css";
 import "@/styles/tailwindThemes/graphite-2.css";
@@ -22,7 +18,6 @@ import authConfig from "@/lib/configs/auth.config";
 import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
 import { inter } from "@/lib/fonts/inter";
 import { newsreader } from "@/lib/fonts/newsreader";
-import { HTPR_7978_AI_CHIP_EVENTS_FLAG , HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG, HTPR_7627_TICKET_FIRST_SCREEN_FLAG , HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, HTPR_7615_SIDEBAR_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
 import { isFeatureEnabled } from "@/lib/flags";
 import { ibmPlexSans } from "@/lib/fonts/ibmPlexSans";
 import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
@@ -38,9 +33,9 @@ import { buildEarlyAppShellBootstrapScript } from "@/lib/appShellBootstrap/clien
 import { getServerBoardDocument } from "@/lib/firstScreen/serverBoardDocument";
 import { getServerInboxDocument } from "@/lib/firstScreen/serverInboxDocument";
 import { getServerTicketShell } from "@/lib/firstScreen/serverTicketShell";
+import { resolveLayoutFlags } from "@/lib/firstScreen/layoutFlags";
 import { getFirstVisitFlagSeed } from "@/lib/firstScreen/serverFlags";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { HTPR_7718_FIRST_VISIT_FLAG_SEED_FLAG } from "@/lib/flags/definitions/htpr-7718-first-visit-flag-seed";
 import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } from "@/lib/ticketSidebarBoot";
 
@@ -75,46 +70,32 @@ export default async function RootLayout(
   );
   const firstScreenPromise = Promise.all([isMobileDevice(), getServerBoardDocument(), getServerInboxDocument(), getServerTicketShell()]);
   const identifyEventIds = Boolean(analyticsSession);
-  const [device, boardDocument, inboxDocument] = await firstScreenPromise;
-  const phoneZoom = device.isMobile && await isFeatureEnabled(HTPR_8145_PHONE_ZOOM_FLAG, analyticsSession?.id ?? -1);
-  const ticketShellEnabled = await isFeatureEnabled(HTPR_7627_TICKET_FIRST_SCREEN_FLAG, analyticsSession?.id ?? -1);
-  const shellSeed = ticketShellEnabled ? await getServerTicketShell() : null;
+  const [device, boardDocument, inboxDocument, ticketShellCandidate] = await firstScreenPromise;
+  const {
+    phoneZoom, ticketShellEnabled, chipEventsFlag, sidebarFirstPaint,
+    keepAiChatClosed, manualChat, autoOpenSwitches, roundedEnabled,
+    graphite2Enabled, visibility, flagReaderSubscribe, firstVisitFlagSeedFlag,
+  } = await resolveLayoutFlags(analyticsSession?.id ?? null, device.isMobile, [boardDocument, inboxDocument, ticketShellCandidate]);
+  const shellSeed = ticketShellEnabled ? ticketShellCandidate : null;
   const firstScreen = boardDocument ?? inboxDocument;
   let flagSeed: FirstScreenFlags | null = null;
   if (analyticsSession && !firstScreen && !shellSeed) {
     try {
       const requestHeaders = await headers();
-      if (requestHeaders.get("rsc") !== "1" && await isFeatureEnabled(HTPR_7718_FIRST_VISIT_FLAG_SEED_FLAG, analyticsSession.id)) {
+      if (requestHeaders.get("rsc") !== "1" && firstVisitFlagSeedFlag) {
         flagSeed = await getFirstVisitFlagSeed(analyticsSession.id);
       }
     } catch {}
   }
   const analyticsIsGuest =
     analyticsSession?.email?.endsWith("@demo.hypertask.ai") ?? false;
-  const chipEventsFlag = await isFeatureEnabled(HTPR_7978_AI_CHIP_EVENTS_FLAG, analyticsSession?.id ?? -1);
-
-  const sidebarFirstPaint = analyticsSession ? await isFeatureEnabled(HTPR_7615_SIDEBAR_FIRST_PAINT_FLAG, analyticsSession.id) : false;
-  const sidebarFlags = analyticsSession && sidebarFirstPaint ? await Promise.all([
-    isFeatureEnabled(HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, analyticsSession.id),
-    isFeatureEnabled(HTPR_8088_MANUAL_CHAT_FLAG, analyticsSession.id),
-  ]) : null;
-  const [keepAiChatClosed = false, manualChat = false] = sidebarFlags ?? [];
-  let autoOpenSwitchesUserId: number | null = null;
-  if (analyticsSession && sidebarFlags && await isFeatureEnabled(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, analyticsSession.id)) {
-    autoOpenSwitchesUserId = analyticsSession.id;
-  }
+  const sidebarFlags = analyticsSession && sidebarFirstPaint ? [keepAiChatClosed, manualChat] : null;
+  const autoOpenSwitchesUserId = analyticsSession && autoOpenSwitches ? analyticsSession.id : null;
 
   const theme = cookieStore.get(authConfig.cookies.theme) ?? {
     value: authConfig.cookies.defaultTheme,
     name: authConfig.cookies.theme,
   };
-  const themeUserId = analyticsSession?.id ?? -1;
-  const [roundedEnabled, graphite2Enabled, visibility] = await Promise.all([
-    isFeatureEnabled(HTPR_7328_ROUNDED_THEME_FLAG, themeUserId),
-    isFeatureEnabled(HTPR_8054_GRAPHITE_2_FLAG, themeUserId),
-    readThemeVisibility(themeUserId),
-  ]);
-  const flagReaderSubscribe = await isFeatureEnabled(HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG, analyticsSession?.id ?? -1);
   const themeValue = availableThemePreference(normalizeThemePreference(theme.value, roundedEnabled, graphite2Enabled, visibility.restore), roundedEnabled, graphite2Enabled, visibility);
   const systemLightTheme = resolveThemePreference("system", "light");
   const systemDarkTheme = resolveThemePreference("system", "dark");
