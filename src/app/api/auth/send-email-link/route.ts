@@ -11,7 +11,6 @@ import prisma from '@/lib/prisma'
 import { findUserByEmail } from '@/utils/controllers/users/findUserByEmail'
 import { isFeatureEnabled } from '@/lib/flags'
 import {
-  HTPR_7032_EMAIL_EXPIRY_COPY_FLAG,
   HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG,
 } from '@/lib/flags/keys'
 import {
@@ -31,7 +30,7 @@ const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 const LINK_EXPIRY_MINUTES = 15
 const CODE_EXPIRY_MINUTES = 30
 
-type EmailVariant = { correctExpiry: boolean, firstTime: boolean }
+type EmailVariant = { firstTime: boolean }
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
@@ -92,7 +91,7 @@ async function sendEmailWithResend(to: string, link: string, code: string, varia
                   </a>
                 </div>
                 <p style="color: #9ca3af; font-size: 12px; margin: 12px 0 0 0; text-align: center;">
-                  This link expires in ${variant.correctExpiry ? LINK_EXPIRY_MINUTES : 30} minutes
+                  This link expires in ${LINK_EXPIRY_MINUTES} minutes
                 </p>
               </div>
               
@@ -106,7 +105,7 @@ async function sendEmailWithResend(to: string, link: string, code: string, varia
                   </div>
                 </div>
                 <p style="color: #9ca3af; font-size: 12px; margin: 12px 0 0 0; text-align: center;">
-                  This code expires in ${variant.correctExpiry ? CODE_EXPIRY_MINUTES : 15} minutes
+                  This code expires in ${CODE_EXPIRY_MINUTES} minutes
                 </p>
               </div>
               
@@ -261,11 +260,9 @@ export async function POST(request: NextRequest) {
     await VerificationCodeService.storeCode(verificationCode, normalizedEmail, CODE_EXPIRY_MINUTES)
     if (signupContextId) await bindSignupCodeContext(normalizedEmail, verificationCode, signupContextId)
 
-    const recipientId = existingUser?.id ?? 0
-    const correctExpiry = await isFeatureEnabled(HTPR_7032_EMAIL_EXPIRY_COPY_FLAG, recipientId)
     const firstTime = !existingUser
 
-    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry, firstTime })
+    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { firstTime })
 
     return NextResponse.json({
       success: true,

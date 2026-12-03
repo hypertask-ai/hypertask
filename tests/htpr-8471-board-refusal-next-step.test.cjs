@@ -74,7 +74,6 @@ function loadCreateRoute({ flagOn }) {
         return flagOn;
       },
     },
-    "@/lib/flags/definitions/htpr-7121-mcp-not-found-detail": { HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG: "htpr-7121-mcp-not-found-detail" },
     "@/lib/flags/definitions/htpr-8471-board-refusal-next-step": { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG: FLAG },
     "@/lib/prisma": { default: { label: { findMany: async () => [] } } },
   });

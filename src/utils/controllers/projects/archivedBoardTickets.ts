@@ -1,6 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9399_ARCHIVED_BOARD_TICKETS_FLAG } from "@/lib/flags/definitions/htpr-9399-archived-board-tickets";
-
 export interface BoardTicketTarget {
   name: string;
   title?: string | null;
@@ -25,10 +22,9 @@ export const archivedBoardMessage = (board: BoardTicketTarget): string => {
 
 export const archivedBoardTicketRefusal = async (
   board: BoardTicketTarget,
-  userId: number,
+  _userId: number,
 ): Promise<BoardTicketRefusal | null> => {
   if (board.status !== "Archive") return null;
-  if (!(await isFeatureEnabled(HTPR_9399_ARCHIVED_BOARD_TICKETS_FLAG, userId))) return null;
   return { message: archivedBoardMessage(board) };
 };
 

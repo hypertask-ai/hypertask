@@ -39,6 +39,13 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7032-email-expiry-copy",
+  "htpr-7035-demo-login-own-board",
+  "htpr-7095-reaction-webhook",
+  "htpr-7121-mcp-not-found-detail",
+  "htpr-7723-task-waiting-on",
+  "htpr-9017-smart-page-search",
+  "htpr-9399-archived-board-tickets",
   "htpr-7786-quiet-personal-logs", "htpr-7825-whole-help-articles", "htpr-9013-rag-comments", "htpr-7728-comment-summary-refusal", "htpr-7796-disabled-provider-pick", "htpr-7819-not-found-no-feedback",
   "htpr-7190-mcp-resource-host", "htpr-7390-mcp-handshake-feedback", "htpr-8200-blocker-list", "htpr-8453-unknown-tool-hint", "htpr-7118-mcp-agent-create", "htpr-7220-legacy-sse-keepalive",
   "htpr-7179-agent-team-bound", "htpr-7691-idempotent-archive", "htpr-7074-phone-workspace-width", "htpr-8435-page-export-tables", "htpr-8977-indexed-ticket-lookup", "htpr-8977-materialized-ticket-lookup",

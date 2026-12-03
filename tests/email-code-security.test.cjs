@@ -169,10 +169,7 @@ test('send-email-link never returns authentication secrets', async () => {
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': {
-          HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-          isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-        },
+        '@/lib/flags': { isFeatureEnabled: async () => false },
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',
@@ -224,10 +221,7 @@ test('send-email-link keeps the stored code when Resend times out', async () => 
       {
         ...straightBoardRouteStubs,
         '@/lib/prisma': { user: { findFirst: async () => null } },
-        '@/lib/flags': {
-          HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-          isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-        },
+        '@/lib/flags': { isFeatureEnabled: async () => false },
         '@/lib/services/verificationCodeService': {
           VerificationCodeService: {
             generateCode: () => '123456',

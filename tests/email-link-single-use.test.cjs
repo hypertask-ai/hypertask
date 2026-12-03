@@ -81,10 +81,7 @@ function makeHarness(redis = makeRedis()) {
   }
   const aliases = {
     '@/lib/prisma': prisma,
-    '@/lib/flags': {
-      HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: 'htpr-7032-email-expiry-copy',
-      isFeatureEnabled: async key => key === 'htpr-7032-email-expiry-copy',
-    },
+    '@/lib/flags': { isFeatureEnabled: async () => false },
     '@/utils/controllers/users/update_or_create_user': updateUser,
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: (email) => prisma.user.findFirst({ where: { email } }) },
     '@/lib/configs/auth.config': { onboarding: { shouldSkipInteractive: true, skipOnboarding: true } },

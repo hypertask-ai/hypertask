@@ -124,10 +124,3 @@ test("label names resolve to ids before the ticket is created (flag on)", async 
   assert.equal(created(), 1);
   assert.deepEqual(createdLabels(), ["a", "b"]);
 });
-
-test("flag off keeps the old path (no pre-check)", async () => {
-  const { POST, created } = loadPost({ flagOn: false, knownLabelIds: [] });
-  const res = await POST(request(["zzz"]));
-  assert.equal(res.status, 200);
-  assert.equal(created(), 1);
-});

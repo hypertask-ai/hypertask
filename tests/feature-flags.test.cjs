@@ -131,19 +131,6 @@ test("task-writer empty draft and research fix defaults to Everyone and respects
   assert.equal(await flags.isFeatureEnabled(key, 985), false);
 });
 
-test("agent reaction webhook fix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7095_REACTION_WEBHOOK_FLAG;
-  assert.equal(key, "htpr-7095-reaction-webhook");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.shippedOn, "2026-10-10");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7095");
-  assert.deepEqual(await Promise.all([985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 985), false);
-});
-
 test("deleted saved view leaves the tabs fix defaults to Everyone and respects OFF", async () => {
   const key = flags.HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG;
   assert.equal(key, "htpr-7097-deleted-view-leaves-tabs");
@@ -232,20 +219,6 @@ test("phone shortcuts help is an Everyone-default bugfix and respects OFF", asyn
   assert.deepEqual(await Promise.all([6, 985, 2343, 7].map((id) => flags.isFeatureEnabled(key, id))), [true, true, true, true]);
   row = { mode: "OFF", updatedAt: new Date() };
   assert.deepEqual(await Promise.all([6, 985, 2343, 7].map((id) => flags.isFeatureEnabled(key, id))), [false, false, false, false]);
-});
-
-test("sign-in expiry copy is an Everyone bugfix including anonymous recipients and respects OFF", async () => {
-  const { HTPR_7032_EMAIL_EXPIRY_COPY_FLAG: key } = flags;
-  assert.equal(key, "htpr-7032-email-expiry-copy");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 0), true);
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 0), false);
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
 });
 
 test("Haiku 5.5 is permanent and its flag is gone", async () => {
@@ -405,19 +378,6 @@ test("AI feedback is permanent and no longer registered", async () => {
   assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === key), false);
   const snapshot = require("../e2e/smoke/production-flag-modes.json");
   assert.equal(Object.hasOwn(snapshot.modes, key), false);
-});
-
-test("demo login own-board bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7035_DEMO_LOGIN_OWN_BOARD_FLAG;
-  assert.equal(key, "htpr-7035-demo-login-own-board");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("Ctrl+K column-delete bugfix defaults to Everyone and respects OFF", async () => {
