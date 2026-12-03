@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import prisma from '@/lib/prisma'
-import { generateApiKey, resolveApiKeyExpiry } from '@/lib/apiKeys'
+import {
+  API_KEY_MAX_EXPIRY_DAYS,
+  generateApiKey,
+  resolveApiKeyExpiry,
+} from '@/lib/apiKeys'
 import { apiKeySelect, getApiKeyOwnerFromCookies } from '@/lib/apiKeyAccess'
 import {
   rotateApiKeyInTransaction,
@@ -8,6 +13,16 @@ import {
 } from '@/lib/apiKeyRotation'
 
 export const runtime = 'nodejs'
+
+const rotateApiKeySchema = z.object({
+  expiresInDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(API_KEY_MAX_EXPIRY_DAYS)
+    .nullable()
+    .optional(),
+})
 
 export async function POST(
   request: NextRequest,
@@ -23,18 +38,23 @@ export async function POST(
       )
     }
 
-    let body: { expiresInDays?: unknown } = {}
-    try {
-      body = (await request.json()) ?? {}
-    } catch {
-      body = {}
+    const parsed = rotateApiKeySchema.safeParse(
+      (await request.json().catch(() => ({}))) ?? {}
+    )
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `expiresInDays must be a whole number of days between 1 and ${API_KEY_MAX_EXPIRY_DAYS}`,
+        },
+        { status: 400 }
+      )
     }
 
+    const expiresInDays = parsed.data.expiresInDays
     const hasExpiryChoice =
-      body.expiresInDays !== undefined && body.expiresInDays !== null
-    const expiry = resolveApiKeyExpiry(
-      hasExpiryChoice ? body.expiresInDays : null
-    )
+      expiresInDays !== undefined && expiresInDays !== null
+    const expiry = resolveApiKeyExpiry(hasExpiryChoice ? expiresInDays : null)
     if (!expiry.ok) {
       return NextResponse.json(
         { success: false, error: expiry.error },

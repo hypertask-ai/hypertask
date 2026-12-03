@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LogType, Status } from "@prisma/client";
+import { z } from "zod";
 
 import { getCurrentUserFromCookies } from "@/app/api/ai/_lib/editorAi";
 import createLog from "@/utils/controllers/logs/createLog";
 
 export const runtime = "nodejs";
 
-const ALLOWED_TOOLS = new Set([
+const AI_TOOLS = [
   "claude",
   "claude-code",
   "codex",
@@ -14,7 +15,9 @@ const ALLOWED_TOOLS = new Set([
   "vscode",
   "chatgpt",
   "builtin",
-]);
+] as const;
+
+const aiChoiceBodySchema = z.object({ tool: z.enum(AI_TOOLS) });
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,16 +26,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    let body: { tool?: unknown };
-    try {
-      body = (await request.json()) as { tool?: unknown };
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid AI tool" },
-        { status: 400 },
-      );
-    }
-    if (typeof body.tool !== "string" || !ALLOWED_TOOLS.has(body.tool)) {
+    const parsed = aiChoiceBodySchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsed.success) {
       return NextResponse.json(
         { error: "Invalid AI tool" },
         { status: 400 },
@@ -40,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     await createLog({
-      log: `onboarding_ai_choice:${body.tool}`,
+      log: `onboarding_ai_choice:${parsed.data.tool}`,
       type: LogType.Signup,
       status: Status.Normal,
       LoggedById: user.id,
