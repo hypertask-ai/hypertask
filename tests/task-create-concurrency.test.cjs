@@ -126,6 +126,7 @@ function harness({ uniqueIndexes = [41], issuedUniqueIndex = 0, teamActivityRow 
   };
   const indexModule = load("src/utils/controllers/tasks/getNextUniqueTaskIndex.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
+    "@/lib/tasks/ticketNumber": load("src/lib/tasks/ticketNumber.ts", {}),
   });
   const webhookModule = load("src/lib/mcp/webhooks/taskEvents.ts", {
     "../../telemetry/savedWork": { enqueueTaskCreated: async () => "task-key", processAnalyticsIntentSoon: () => undefined },

@@ -39,6 +39,14 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7190-mcp-resource-host",
+  "htpr-7390-mcp-handshake-feedback",
+  "htpr-8200-blocker-list",
+  "htpr-8453-unknown-tool-hint",
+  "htpr-7118-mcp-agent-create",
+  "htpr-7220-legacy-sse-keepalive",
+  "htpr-7179-agent-team-bound",
+  "htpr-7691-idempotent-archive",
   "htpr-7074-phone-workspace-width",
   "htpr-8435-page-export-tables",
   "htpr-8977-indexed-ticket-lookup",
@@ -184,6 +192,14 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8171-hide-tags",
 ]);
 const RETIRED_CLIENT_FEATURE_FLAGS = {
+  "htpr-7190-mcp-resource-host": true,
+  "htpr-7390-mcp-handshake-feedback": true,
+  "htpr-8200-blocker-list": true,
+  "htpr-8453-unknown-tool-hint": true,
+  "htpr-7118-mcp-agent-create": true,
+  "htpr-7220-legacy-sse-keepalive": true,
+  "htpr-7179-agent-team-bound": true,
+  "htpr-7691-idempotent-archive": true,
   "htpr-7074-phone-workspace-width": true,
   "htpr-8435-page-export-tables": true,
   "htpr-8977-indexed-ticket-lookup": true,

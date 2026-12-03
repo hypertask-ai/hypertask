@@ -40,6 +40,7 @@ function load(file, stubs = {}) {
     if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, assertBoardRoom: async () => {}, assertTaskCountTransition: async () => {}, isPlanLimitsEnabled: async () => false };
     if (request === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
     if (request === "@/lib/net/contentEncoding") return load("src/lib/net/contentEncoding.ts");
+    if (request === "@/lib/tasks/ticketNumber") return load("src/lib/tasks/ticketNumber.ts");
     if (request === "@/lib/auth/agentCookieBridgeRoutes") return load("src/lib/auth/agentCookieBridgeRoutes.ts");
     if (request === "@/lib/telemetry/signupAnalytics") return { recordServerCapture: () => {} };
     if (request === "@/lib/mcp/listParams") return load("src/lib/mcp/listParams.ts", {});

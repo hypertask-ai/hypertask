@@ -168,10 +168,9 @@ test('returns an empty envelope and filtered totals', async () => {
   assert.deepEqual(result.blockers.map((row) => row.id), [1])
 })
 
-test('rejects management, disabled and invalid requests before querying', async () => {
+test('rejects management and invalid requests before querying', async () => {
   for (const [options, query, status] of [
     [{ ctx: { user: { id: 6 }, management: {}, agentId: null, teamScope: null } }, '', 403],
-    [{ enabled: false }, '', 404],
     [{}, '?waiting_on=0', 400], [{}, '?project=1,2', 400], [{}, '?state=other', 400], [{}, '?waiting_on=me&waiting_on=6', 400], [{}, '?project=', 400], [{}, '?waiting_on=', 400], [{}, '?state=', 400], [{}, '?state=waiting&state=answered', 400], [{}, '?projectId=2147483648', 400],
   ]) {
     const f = fixture(options)
