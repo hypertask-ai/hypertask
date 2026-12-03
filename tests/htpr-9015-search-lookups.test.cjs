@@ -2,18 +2,15 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-9015-search-lookups";
 let routeReads = 0;
 let projectReads = 0;
 let projectThrows = false;
-let lookupsOn = true;
 let listedTypes = [];
 let memoryOn = false;
 let searches = 0;
 const bump = (slot) => async () => { slot === "route" ? routeReads += 1 : projectReads += 1; if (slot === "project" && projectThrows) throw new Error("project lookup failed"); return slot === "project" ? [{ teamId: "team-a" }] : undefined; };
 
 const route = loadModule("src/lib/ai/spend/embeddingRoute.ts", {
-  "@/lib/flags": { isFeatureEnabled: async (key) => key === FLAG && lookupsOn },
   "@/lib/prisma": { default: { project: { findMany: bump("project") } } },
   "@/app/api/ai/_lib/byokKeys": {
     getTeamGatewayFunding: bump("route"),
@@ -35,7 +32,6 @@ const route = loadModule("src/lib/ai/spend/embeddingRoute.ts", {
 });
 
 const memory = loadModule("src/app/api/ai/_lib/boardMemory.ts", {
-  "@/lib/flags": { isFeatureEnabled: async (key) => key === FLAG && lookupsOn },
   "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: async () => { throw new Error("download"); } },
   "@/app/api/ai/_lib/modelProvider": {
     resolveAiModel: () => "memory-model", configureAiModelUsage() {},
@@ -74,7 +70,7 @@ const rows = [{ id: "9", projectId: 15, uniqueIndex: 9, title: "Cloth", descript
 const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
   "@/lib/flags/keys": {},
   "@/lib/flags": {
-    isFeatureEnabled: async (key) => key === FLAG && lookupsOn,
+    isFeatureEnabled: async () => false,
     HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG: "htpr-7060",
     HTPR_7057_WRITER_HEADING_LANGUAGE_FLAG: "htpr-7057",
     HTPR_7123_WRITER_TICKET_TYPE_FLAG: "htpr-7123",
@@ -117,7 +113,6 @@ const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
 });
 
 test("one team route lookup serves the repeated searches for a minute", async (t) => {
-  lookupsOn = true;
   route.resetEmbeddingSpendModeCacheForTests();
   routeReads = 0; projectReads = 0; projectThrows = false;
   const first = await route.embeddingSpendMode([15]);
@@ -142,26 +137,19 @@ test("one team route lookup serves the repeated searches for a minute", async (t
   t.mock.timers.reset();
 });
 
-test("a failed team lookup is not remembered and the flag off repeats it", async () => {
-  lookupsOn = true;
+test("a failed team lookup is not remembered", async () => {
   route.resetEmbeddingSpendModeCacheForTests();
   projectThrows = true; projectReads = 0;
   await assert.rejects(route.embeddingSpendMode([15]), /project lookup failed/);
   projectThrows = false;
   assert.equal((await route.embeddingSpendMode([15])).mode, "keyword");
   assert.equal(projectReads, 2);
-  lookupsOn = false;
-  route.resetEmbeddingSpendModeCacheForTests();
-  projectReads = 0;
-  await route.embeddingSpendMode([15]);
-  await route.embeddingSpendMode([15]);
-  assert.equal(projectReads, 2);
 });
 
 test("board memory off does not list memory files", async () => {
   const config = "application/x-hypertask-board-memory-config";
   const facts = "application/x-hypertask-board-memory";
-  lookupsOn = true; memoryOn = false; listedTypes = [];
+  memoryOn = false; listedTypes = [];
   const off = await memory.getBoardMemoryState(6, 15);
   assert.equal(off.enabled, false);
   assert.equal(off.memories.length, 0);
@@ -170,20 +158,14 @@ test("board memory off does not list memory files", async () => {
   const on = await memory.getBoardMemoryState(6, 15);
   assert.equal(on.enabled, true);
   assert.deepEqual(listedTypes, [config, facts]);
-  lookupsOn = false; memoryOn = false; listedTypes = [];
-  await memory.getBoardMemoryState(6, 15);
-  assert.deepEqual(listedTypes, [config, facts]);
 });
 
 test("task writer reuses one ticket search for context and candidates", async () => {
-  lookupsOn = true; searches = 0;
+  searches = 0;
   const body = writer.taskWriterRequestSchema.parse({ projectId: 15, PROMPT: "find the cloth", aiMode: "AiTaskWriter" });
   const prepared = await writer.prepareTaskWriterRun(body, 6);
   assert.equal(searches, 1);
   assert.equal(prepared.messages[0].content, "candidates:9");
-  lookupsOn = false; searches = 0;
-  await writer.prepareTaskWriterRun(body, 6);
-  assert.equal(searches, 2);
   searches = 0;
   const writing = writer.taskWriterRequestSchema.parse({ projectId: 15, PROMPT: "find the cloth", aiMode: "WriteWithAI" });
   await writer.prepareTaskWriterRun(writing, 6);

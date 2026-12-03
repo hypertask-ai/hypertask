@@ -27,13 +27,13 @@ export function TokenStatusBar({
       <div className="flex items-center gap-3">
         <div
           className={cn(
-            "relative w-10 h-6 rounded-full transition-colors flex-shrink-0",
+            "relative w-10 h-6 rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors flex-shrink-0",
             isActive ? "bg-green-500" : "bg-[#4F545C]"
           )}
         >
           <div
             className={cn(
-              "absolute top-1 w-4 h-4 rounded-full bg-white transition-transform",
+              "absolute top-1 w-4 h-4 rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white transition-transform",
               isActive ? "left-5" : "left-1"
             )}
           />

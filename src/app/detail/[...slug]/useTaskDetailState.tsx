@@ -10,6 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useGetPriorityForTask } from "@/hooks/MultiPages/useGetPriorityForTask";
 import { useGetEstimateForTask } from "@/hooks/MultiPages/useGetEstimateForTask";
 import { useGetAllTaskLabels } from "@/hooks/MultiPages/useGetAllTaskLabels";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG } from "@/lib/flags/keys";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -190,9 +192,10 @@ export function useTaskDetailState({
     nonEssentialReady
   );
 
+  const labelsOnLoad = useFlag(HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG);
   const { data: labelsFromTQ, isRefetching } = useGetAllTaskLabels(
     _parsedTask.id,
-    []
+    labelsOnLoad ? _parsedTask?.taskLabels : []
   );
 
   const taskTimer = useTaskTime(_parsedTask.id);

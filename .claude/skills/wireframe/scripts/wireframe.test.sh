@@ -63,18 +63,13 @@ if name == "hypertask":
         if os.environ.get("FAIL_TICKET"):
             sys.exit(1)
         print(json.dumps({"tasks": [{"title": 'Full <ticket> & "title"', "projectId": int(os.environ.get("PROJECT_ID", "15")), "uniqueIndex": 255}]}))
-    elif args[:2] == ["sections", "list"]:
-        assert args[2:] == ["--project", os.environ.get("PROJECT_ID", "15"), "--json"]
-        if os.environ.get("FAIL_SECTIONS"):
-            sys.exit(1)
-        print(json.dumps({"success": True, "sections": [{"section_title": s} for s in json.loads(os.environ.get("SECTIONS", '["UX Sign-off"]'))]}))
     else:
         sys.exit(1)
 elif name == "vcc":
     if os.environ.get("FAIL_VCC") == args[0]:
         print("stub vcc failure", file=sys.stderr)
         sys.exit(1)
-    assert args[:2] in (["comment", "add"], ["task", "move"])
+    assert args[:2] == ["comment", "add"]
 elif name == "npx":
     assert args[:4] == ["-y", "playwright", "screenshot", "--viewport-size=1440,900"]
     assert args[4].startswith("file://")
@@ -181,14 +176,14 @@ def add_today(folder):
     page.write_text(body.replace("</body>", section + "</body>"))
     return manifest
 
-def full_publish(ticket="HTPR-255", move=True, **env):
+def full_publish(ticket="HTPR-255", **env):
     question = 'Build <this> & "that"?'
     p, log = invoke("publish", ticket, "--question", question, "--why", 'It reuses <rows> & "chips".', **env)
     calls = uploaded(log, "waiting", ticket, int(env.get("PROJECT_ID", "15")))
     assert [c["method"] for c in calls] == ["PUT", "GET"]
     assert calls[0]["headers"] == calls[1]["headers"]
     writes = events(log, "vcc")
-    assert len(writes) == (2 if move else 1)
+    assert len(writes) == 1
     comment = writes[0]["args"]
     assert comment[:6] == ["comment", "add", ticket, "--kind", "question", "--text"]
     url = calls[0]["url"]
@@ -209,8 +204,6 @@ def full_publish(ticket="HTPR-255", move=True, **env):
     body = png.read_bytes()
     assert body[:8] == b"\x89PNG\r\n\x1a\n"
     assert struct.unpack(">II", body[16:24]) == (1440, 900)
-    if move:
-        assert writes[1]["args"] == ["task", "move", ticket, "--section", "UX Sign-off"]
     kinds = [e["kind"] for e in log]
     assert kinds.index("vcc") > max(i for i, e in enumerate(log) if e["kind"] == "http")
     return log
@@ -586,16 +579,9 @@ assert not events(log, "vcc") and not events(log, "npx")
 ok("publish --no-comment sends waiting and uploads only")
 
 full_publish()
-ok("publish verifies identical authenticated GET, attaches PNG and posts one escaped comment before board 15 move")
-full_publish("YPER4-255", move=False, PROJECT_ID="4060", SECTIONS='["Todo"]')
-ok("other board without UX Sign-off does not move")
+ok("publish verifies identical authenticated GET, attaches PNG and posts one escaped comment")
 full_publish("YPER4-255", PROJECT_ID="4060")
-ok("other board with a confirmed UX Sign-off section moves")
-full_publish(move=False, SECTIONS="[]")
-ok("board 15 with known absent section does not move")
-full_publish(FAIL_SECTIONS="1")
-full_publish("YPER4-255", move=False, PROJECT_ID="4060", FAIL_SECTIONS="1")
-ok("unknown sections fall back to a move only on board 15")
+ok("publish never moves the ticket into UX Sign-off, on any board")
 
 (home / "HTPR-255/index.html").write_text("unreviewed local edit")
 for status in ("waiting", "approved", "rejected"):
@@ -718,11 +704,9 @@ for env, message in [({"FAIL_HTTP": "PUT"}, "stub HTTP failure"), ({"FAIL_HTTP":
 ok("upload, verification and screenshot failures prevent comments and moves")
 p, log = invoke("publish", "HTPR-255", "--question", "Build this?", "--why", "It is plain.", fail=True, FAIL_VCC="comment")
 assert len(events(log, "vcc")) == 1
-p, log = invoke("publish", "HTPR-255", "--question", "Build this?", "--why", "It is plain.", fail=True, FAIL_VCC="task")
-assert len(events(log, "vcc")) == 2
 p, log = invoke("publish", "HTPR-255", "--no-comment", fail=True, FAIL_TICKET="1")
 assert "cannot read ticket" in p.stderr and not events(log, "http")
-ok("CLI failures are loud and a failed comment never moves the ticket")
+ok("CLI failures are loud")
 
 print(f"{passes} passed, 0 failed")
 PY
