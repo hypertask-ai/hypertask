@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { reportError } from "@/lib/errors/reportError";
 import { getRedis } from "@/lib/redis";
+import { isChunkLoadError } from "@/utils/helperFunctions/isChunkLoadError";
 
 export const runtime = "nodejs";
 
@@ -84,6 +85,10 @@ export async function POST(request: NextRequest) {
     const parsed = errorReportSchema.safeParse(json);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid error report" }, { status: 400 });
+    }
+
+    if (parsed.data.source === "client" && isChunkLoadError({ message: parsed.data.message })) {
+      return new NextResponse(null, { status: 204 });
     }
 
     await reportError({

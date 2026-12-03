@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  handleClientRejection,
-  readChunkRecoveryAttempt,
-} from "../src/components/ErrorBoundary/ClientErrorReporter";
+import { handleClientRejection } from "../src/components/ErrorBoundary/ClientErrorReporter";
+import { readChunkRecoveryAttempt } from "../src/utils/helperFunctions/chunkLoadRecovery";
 
 const chunkError = Object.assign(
   new Error(

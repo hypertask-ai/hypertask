@@ -4,10 +4,8 @@ import { useEffect } from 'react'
 import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
 import { reportClientError } from '@/lib/telemetry/reportClientError'
 import {
-  buildChunkRecoveryUrl,
-  canReachPage,
-  CHUNK_RELOAD_STORAGE_KEY,
-  nextChunkRecoveryAttempt,
+  browserChunkRecovery,
+  recoverChunkLoad,
 } from '@/utils/helperFunctions/chunkLoadRecovery'
 
 export default function GlobalError({
@@ -32,33 +30,9 @@ export default function GlobalError({
     if (typeof window === 'undefined') return
 
     if (isChunkLoadError(error)) {
-      const attempt = nextChunkRecoveryAttempt(
-        window.sessionStorage.getItem(CHUNK_RELOAD_STORAGE_KEY)
-      )
-      if (attempt !== null) {
-        let cancelled = false
-        const recoveryUrl = buildChunkRecoveryUrl(window.location.href, attempt)
-
-        void canReachPage(recoveryUrl).then((reachable) => {
-          if (cancelled) return
-          if (!reachable) {
-            report()
-            return
-          }
-
-          window.sessionStorage.setItem(
-            CHUNK_RELOAD_STORAGE_KEY,
-            String(attempt)
-          )
-          window.location.replace(recoveryUrl)
-        })
-
-        return () => {
-          cancelled = true
-        }
-      }
-
-      report()
+      void recoverChunkLoad(browserChunkRecovery()).then((recovering) => {
+        if (!recovering) report()
+      })
       return
     }
 
