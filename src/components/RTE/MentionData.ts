@@ -1,16 +1,22 @@
-
 import { ReactRenderer } from "@tiptap/react";
 import tippy from "tippy.js";
-import MentionList from "./MentionList";
-import { stableClientRect } from "./suggestionAnchor";
 import axios from "axios";
+import MentionList, {
+  type MentionListRef,
+  type MentionSearchItem,
+} from "./MentionList";
+import { stableClientRect } from "./suggestionAnchor";
 import { mentionCommand } from "./mentionCommand";
 import { resolveMentionProjectId } from "@/utils/helperFunctions/mentionSearch";
+import type { MentionNodeAttrs } from "@tiptap/extension-mention";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 
-export const createMentionData = (mentionProjectId) => ({
+export const createMentionData = (
+  mentionProjectId?: number | null,
+): Omit<SuggestionOptions<MentionSearchItem, MentionNodeAttrs>, "editor"> => ({
   command: mentionCommand,
   items: async ({ query }) => {
-    const getAllTasks = async (data) => {
+    const getAllTasks = async (data: string) => {
       try {
         if(data.startsWith(" ")) {
           return [{ type: "hide", name: "hiding mention list" }];
@@ -48,9 +54,9 @@ export const createMentionData = (mentionProjectId) => ({
   allowSpaces: true,
 
   render: () => {
-    let component;
-    let popup;
-    let getClientRect;
+    let component: ReactRenderer<MentionListRef> | null = null;
+    let popup: ReturnType<typeof tippy> | null = null;
+    let getClientRect: SuggestionProps<MentionSearchItem, MentionNodeAttrs>["clientRect"] = null;
     const anchor = stableClientRect(() => getClientRect?.());
 
     return {
@@ -99,17 +105,17 @@ export const createMentionData = (mentionProjectId) => ({
       },
 
       onUpdate(props) {
-        component.updateProps(props);
+        component?.updateProps(props);
         getClientRect = props.clientRect;
       },
 
       onKeyDown(props) {
         if (props.event.key === "Escape") {
-          popup[0]?.hide();
+          popup?.[0]?.hide();
           return true;
         }
 
-        return component?.ref?.onKeyDown(props);
+        return component?.ref?.onKeyDown(props) ?? false;
       },
 
       onExit() {

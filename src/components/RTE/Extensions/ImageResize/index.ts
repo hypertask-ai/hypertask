@@ -39,7 +39,9 @@ const ImageResize = Image.extend({
                 'bottom: -4px; right: -4px; cursor: nwse-resize;',
             ];
             let isResizing = false;
-            let startX, startWidth, startHeight;
+            let startX = 0;
+            let startWidth = 0;
+            let startHeight = 0;
             $container.addEventListener('click', () => {
                 $container.setAttribute('style', `position: relative; width:fit-content !important; border: 1px dashed #6C6C6C; ${style} cursor: pointer;`);
                 Array.from({ length: 4 }, (_, index) => {
@@ -51,7 +53,7 @@ const ImageResize = Image.extend({
                         startX = e.clientX;
                         startWidth = $container.offsetWidth;
                         startHeight = $container.offsetHeight;
-                        const onMouseMove = (e) => {
+                        const onMouseMove = (e: MouseEvent) => {
                             if (!isResizing)
                                 return;
                             const deltaX = e.clientX - startX;
@@ -67,9 +69,10 @@ const ImageResize = Image.extend({
                             if (isResizing) {
                                 isResizing = false;
                             }
-                            if (typeof getPos === 'function') {
-                                const newAttrs = Object.assign(Object.assign({}, node.attrs), { style: `${$img.style.cssText}` });
-                                view.dispatch(view.state.tr.setNodeMarkup(getPos(), null, newAttrs));
+                            const position = typeof getPos === 'function' ? getPos() : undefined;
+                            if (position !== undefined) {
+                                const newAttrs = { ...node.attrs, style: `${$img.style.cssText}` };
+                                view.dispatch(view.state.tr.setNodeMarkup(position, null, newAttrs));
                             }
                             document.removeEventListener('mousemove', onMouseMove);
                             document.removeEventListener('mouseup', onMouseUp);
@@ -81,12 +84,15 @@ const ImageResize = Image.extend({
                 });
             });
             document.addEventListener('click', (e) => {
-                if (!$container.contains(e.target)) {
+                const target = e.target instanceof Node ? e.target : null;
+                if (!$container.contains(target)) {
                     $container.removeAttribute('style');
                     if ($container.childElementCount > 2) {
                         for (let i = 0; i < 4; i++) {
-                            console.log("🚀 ~ document.addEventListener ~ $container.lastChild:", $container.lastChild)
-                            $container.removeChild($container.lastChild);
+                            const lastChild = $container.lastChild;
+                            if (!lastChild) break;
+                            console.log("🚀 ~ document.addEventListener ~ $container.lastChild:", lastChild)
+                            $container.removeChild(lastChild);
                         }
                     }
                 }
@@ -99,4 +105,3 @@ const ImageResize = Image.extend({
 });
 
 export { ImageResize, ImageResize as default };
-//# sourceMappingURL=index.js.map

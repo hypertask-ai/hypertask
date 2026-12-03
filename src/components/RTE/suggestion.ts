@@ -1,11 +1,12 @@
 import { ReactRenderer } from '@tiptap/react'
 import tippy from 'tippy.js'
-import { EmojiList } from './EmojiList'
+import { EmojiList, type EmojiListRef } from './EmojiList'
 import { ensureEmojiData } from './Extensions/lazyEmojiData'
 import { stableClientRect } from "./suggestionAnchor";
+import type { EmojiItem } from "@tiptap/extension-emoji";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 
-// eslint-disable-next-line import/no-anonymous-default-export
-export default {
+const emojiSuggestion: Omit<SuggestionOptions<EmojiItem, { name: string }>, "editor"> = {
   items: async ({ editor, query }) => {
     await ensureEmojiData().catch((error) => {
       console.warn("[emoji] emoji dataset failed to load", error);
@@ -23,9 +24,9 @@ export default {
   allowSpaces: false,
 
   render: () => {
-    let component
-    let popup
-    let getClientRect;
+    let component: ReactRenderer<EmojiListRef> | null = null
+    let popup: ReturnType<typeof tippy> | null = null
+    let getClientRect: SuggestionProps<EmojiItem, { name: string }>["clientRect"] = null;
     const anchor = stableClientRect(() => getClientRect?.());
 
     return {
@@ -50,28 +51,30 @@ export default {
       onUpdate(props) {
 
         getClientRect = props.clientRect;
-        component.updateProps(props)
+        component?.updateProps(props)
 
-        popup[0].setProps({
+        popup?.[0]?.setProps({
           getReferenceClientRect: anchor,
         })
       },
 
       onKeyDown(props) {
         if (props.event.key === 'Escape') {
-          popup[0].hide()
+          popup?.[0]?.hide()
           component?.destroy()
 
           return true
         }
 
-        return component.ref?.onKeyDown(props)
+        return component?.ref?.onKeyDown(props) ?? false
       },
 
       onExit() {
-        popup&&popup[0]?.destroy();
+        popup?.[0]?.destroy();
         component?.destroy()
       },
     }
   },
 }
+
+export default emojiSuggestion
