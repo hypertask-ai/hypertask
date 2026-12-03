@@ -12,14 +12,14 @@ const keyboard = load("src/lib/utils/keyboardShortcuts.ts", {
 });
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
-async function withPointer(fn) {
+async function withPointer(fn, patches = {}) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://fixture.test/project?id=7" });
   const previous = { window: global.window, document: global.document, IS_REACT_ACT_ENVIRONMENT: global.IS_REACT_ACT_ENVIRONMENT };
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = require("react-dom/client");
   const container = dom.window.document.getElementById("root");
   const root = createRoot(container);
-  const state = { apple: false, pending: false, fetching: false, data: { eligible: true, starterTaskId: 71, sectionId: 10 } };
+  const state = { apple: false, pending: false, fetching: false, deferInboxAndFinalDups: false, data: { eligible: true, starterTaskId: 71, sectionId: 10 }, ...patches };
   const actions = [];
   const cacheWrites = [];
   const cancellations = [];
@@ -27,6 +27,7 @@ async function withPointer(fn) {
   let query;
   const Pointer = load("src/components/PageComponents/Kanban/KanbanSectionComponents/FirstTaskPointer.tsx", {
     "@tanstack/react-query": { useQuery: (options) => { query = options; return { data: state.data, isPending: state.pending, isFetching: state.fetching }; }, useQueryClient: () => queryClient },
+    "@/hooks/useFlag": { useFlag: () => state.deferInboxAndFinalDups === true },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => state.apple },
     "@/lib/state": { useSetRecoilState: (atom) => (value) => actions.push([atom, value]) },
     "@/lib/utils/keyboardShortcuts": keyboard,
@@ -115,13 +116,24 @@ test("read-only, filtered and loading boards are refused", async () => {
   });
 });
 
+test("flag on serves the connect overlay from the pointer request and keeps one board key", async () => {
+  const harness = routeHarness({ deferInboxAndFinalDups: true, connection: { eligible: true, connected: false, dismissed: false, boardId: 7 } });
+  assert.deepEqual((await harness.get()).body, { eligible: true, starterTaskId: 71, sectionId: 10, connectOverlay: { eligible: true, sectionId: 10 } });
+  await withPointer(async ({ render, getQuery }) => {
+    await render();
+    assert.deepEqual(getQuery().queryKey, ["first-task-pointer", 7]);
+    assert.equal(getQuery().staleTime, 30000);
+  }, { deferInboxAndFinalDups: true });
+});
+
 function routeHarness(overrides = {}) {
-  const state = { userId: 6, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, ...overrides };
+  const state = { userId: 6, project: { firstTaskPointerTaskId: 71, firstTaskPointerSectionId: 10, firstRealTaskCreatedAt: null }, count: 0, section: { id: 10 }, deferInboxAndFinalDups: false, ...overrides };
   const calls = [];
   const accessWhere = { OR: [{ ownerId: state.userId }, { members: { some: { userId: state.userId, agentId: null } } }] };
   const { GET } = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
-    "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => assert.fail("legacy pointer must not query connection state") },
+    "@/lib/flags": { isFeatureEnabled: async () => state.deferInboxAndFinalDups === true },
+    "@/lib/onboarding/agentConnection": { getAgentConnectCardState: async () => state.connection ?? assert.fail("legacy pointer must not query connection state") },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: (userId, agentId) => { assert.equal(userId, state.userId); assert.equal(agentId, state.agentId); return accessWhere; } },
     "@/lib/prisma": { __esModule: true, default: {

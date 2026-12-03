@@ -22,6 +22,7 @@ function server(overrides = {}) {
   });
   const api = load("src/app/api/projects/first-task-pointer/route.ts", {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.userId ? { userId: state.userId, agentId: state.agentId } : null },
     "@/lib/onboarding/agentConnection": connection,
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({ ownerId: state.userId }) },
@@ -106,10 +107,11 @@ async function withBoard(fn, overrides = {}) {
       if (options.method === "POST") { if (state.dismissOk) state.eligible = false; return response({}, state.dismissOk); }
       if (state.pending) await new Promise((resolve) => { release = resolve; });
       if (state.requestError) throw new Error("Fixture request failed");
-      return response({ eligible: state.eligible, sectionId: 10 }, state.requestOk !== false);
+      return response({ eligible: state.eligible, sectionId: 10, connectOverlay: { eligible: state.eligible, sectionId: 10 } }, state.requestOk !== false);
     };
     const { useConnectAgentOverlay } = load("src/hooks/useConnectAgentOverlay.ts", {
       "@tanstack/react-query": require("@tanstack/react-query"),
+      "@/hooks/useFlag": { useFlag: () => state.flag === true },
     });
     const sharedModal = load("src/components/Common/CommonModalComponents/index.tsx", {
       "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
@@ -242,6 +244,15 @@ test("ineligible and table boards keep inline behavior, while enabled eligible K
   await withBoard(async ({ render, settle }) => { await render(); await settle(); assert.ok(document.querySelector('[role="dialog"]')); });
   await withBoard(async ({ render, settle }) => { await render(); await settle(); assert.equal(document.querySelector('[role="dialog"]'), null); assert.ok(document.getElementById("pointer")); assert.ok(document.getElementById("inline-card")); }, { eligible: false });
   await withBoard(async ({ render, requests }) => { await render({ active: false }); assert.equal(document.querySelector('[role="dialog"]'), null); assert.ok(document.getElementById("inline-card")); assert.equal(requests.length, 0); });
+});
+
+test("flag on reads the connect overlay from the single pointer request", async () => {
+  await withBoard(async ({ render, settle, requests }) => {
+    await render(); await settle();
+    assert.ok(document.querySelector('[role="dialog"]'));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0][0], "/api/projects/first-task-pointer?projectId=7");
+  }, { flag: true });
 });
 
 test("integration wires pointer blocking, keeps the inline card removed, and opts overlay out of token auto-generation", () => {

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const react = { useState: value => [value, () => {}], useEffect() {}, useMemo: fn => fn(), useRef: current => ({ current }), useCallback: fn => fn };
-const base = { react, "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true }, "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms", HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups" } };
+const base = { react, "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true }, "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms", HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups", HTPR_9943_INBOX_SPLIT_AND_FINAL_DUPS_FLAG: "htpr-9943-inbox-split-and-final-dups" } };
 const load = (file, stubs = {}) => loadModule(file, { ...base, ...stubs });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 test("simultaneous token mounts and ensures share one GET and POST; warm ensures reuse the token", async t => {
