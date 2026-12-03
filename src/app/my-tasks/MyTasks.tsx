@@ -8,7 +8,7 @@ import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8144_PHONE_MY_TASKS_FLAG } from "@/lib/flags/definitions/htpr-8144-phone-my-tasks";
 import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
-import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG } from "@/lib/flags/keys";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -135,7 +135,6 @@ const MyTasks = ({
   const searchParams = useSearchParams();
   const boardTabsHidden = useFlag(HTPR_6940_DROP_BOARD_TABS_FLAG);
   const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
-  const batchRealtimeZeroDups = useFlag(HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -320,6 +319,12 @@ const MyTasks = ({
   useEffect(() => {
     const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);
     window.addEventListener("focus", refreshDateFilters);
+    return () => window.removeEventListener("focus", refreshDateFilters);
+  }, []);
+
+  useEffect(() => {
+    const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);
+    window.addEventListener("focus", refreshDateFilters);
     let timer: number | undefined;
     const scheduleMidnight = () => {
       timer = window.setTimeout(() => {
@@ -343,11 +348,9 @@ const MyTasks = ({
         .sort((a, b) => a - b)
         .join(",")
     : "";
-  const runningTimersLoaded = Array.isArray(runningTimerEntries);
   useEffect(() => {
     const timeZone = browserTimeZone();
     if (!timeZone) return;
-    if (batchRealtimeZeroDups && !runningTimersLoaded) return;
     const token = ++overdueCountsFetchToken.current;
     let cancelled = false;
     void (async () => {
@@ -374,11 +377,9 @@ const MyTasks = ({
       cancelled = true;
     };
   }, [
-    batchRealtimeZeroDups,
     dateFilterVersion,
     overdueCountsVersion,
     overdueViewsKey,
-    runningTimersLoaded,
     runningTaskIdsKey,
   ]);
 
