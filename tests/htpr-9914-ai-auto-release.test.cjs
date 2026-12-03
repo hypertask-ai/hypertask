@@ -24,13 +24,14 @@ for (const [name, flag, current, target] of [
   ...["OFF", "OWNER_ONLY", "EVERYONE"].map((mode) => [`from ${mode}`, definition, mode, "EVERYONE"]),
   ...["OFF", "OWNER_ONLY", "OWNER_AND_QA"].map((mode) => [`to ${mode}`, definition, "OWNER_AND_QA", mode]),
 ]) test(`human-gated ${name}`, () => assert.match(autoReleaseEligibilityError(flag, current, target), /^Human approval required:/));
-for (const words of ["QA pass", "QA (PASS)", "Pass: live", "Passed live", "Verified live", "Live check on phone: pass", "Live check passed", "Live checks passed", "Live for you and QA", "Live for owner + QA", "Merged and live"]) {
+for (const words of ["QA pass", "QA (PASS)", "Pass: live", "Passed live", "Verified live", "Live check on phone: pass", "Live check passed", "Live checks passed", "Live QA passed", "Live verification passed"]) {
   test(`pass evidence ${words}`, () => { assert.equal(isQaPassEvidence(words), true); assert.equal(isQaFailureOrHold(words), false); });
 }
 for (const words of ["qa failed", "independent review failed", "fail", "failed", "reopened", "needs changes", "not ready", "blocked: infra", "stays restricted", "stay held", "stays owner + qa", "not correct", "No", "Hold this"]) {
   test(`failure evidence ${words}`, () => { assert.equal(isQaFailureOrHold(words), true); assert.equal(isQaPassEvidence(`${words}. QA pass`), false); });
 }
-for (const words of ["Question: ready? QA pass", "Switch release-test to Everyone. QA pass", "CI green", "", "QA passes"]) {
+const deploymentOnly = ["Merged and live on production behind Owner + QA.", "Live for you and QA.", "Live for owner + qa."];
+for (const words of [...deploymentOnly, "Question: ready? QA pass", "Switch release-test to Everyone. QA pass", "CI green", "", "QA passes"]) {
   test(`not live pass evidence ${words}`, () => assert.equal(isQaPassEvidence(words), false));
 }
 for (const words of ["pending", "needed", "required", "scheduled", "waiting", "before", "until", "still", "not yet", "todo", "planned", "upcoming", "will check", "will verify", "will run", "will test", "needs qa", "needs check", "needs review", "must pass", "should pass", "scheduled tomorrow", "still needed"]) {
@@ -145,6 +146,7 @@ for (const [name, setup] of [
   ...["QA pass pending", "QA pass scheduled tomorrow", "QA pass still needed"].map((words) => [words, () => { state.comment.text = words; }]),
   ["waiting on agent", () => { state.comment.task.waitingOnAgentId = "agent-123"; }],
   ["no pass", () => { state.comment.text = "CI green"; }],
+  ...deploymentOnly.map((words) => [`deployment-only ${words}`, () => { state.comment.text = words; }]),
   ["blocked section", () => { state.comment.task.section = "Valentin Review"; }],
   ["waiting", () => { state.comment.task.waitingOnUserId = 6; }],
   ["inaccessible", () => { state.access = false; }], ["lost lock", () => { state.lockLost = true; }],

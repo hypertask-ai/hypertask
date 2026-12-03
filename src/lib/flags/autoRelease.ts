@@ -22,7 +22,7 @@ export function isQaFailureOrHold(words: string): boolean {
 
 export function isQaPassEvidence(words: string): boolean {
   if (isQaFailureOrHold(words) || /\bquestion\s*:/i.test(words) || parseSwitchQuestion(words, true)) return false;
-  return /qa pass\b|qa \(pass\)|pass: live|passed live|verified live|live check.*pass|live checks? passed|live for (?:you|owner) (?:and|\+) qa|merged and live/i.test(words);
+  return /qa pass\b|qa \(pass\)|pass: live|passed live|verified live|live check.*pass|live checks? passed|live qa passed|live verification passed/i.test(words);
 }
 
 type ReleaseComment = {
