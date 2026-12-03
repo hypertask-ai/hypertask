@@ -179,12 +179,17 @@ test("a team with no live Stripe subscription expires atomically under the billi
 
 test("a checkout that lands before the lock is acquired is never expired", async () => {
   const harness = billingHarness({
-    stripeReads: [[], [stripeSubscription("active", "price_live")]],
+    stripeReads: [[], [stripeSubscription("active", customDealPrice)]],
   });
 
   const state = await hasSubscription("team_1", harness.deps);
 
-  assert.deepEqual(state, freeState);
+  assert.deepEqual(state, {
+    monthly: false,
+    yearly: false,
+    activeStorePlan: "Pro",
+    activeBillingInterval: "month",
+  });
   assert.equal(harness.lockAcquisitions(), 1);
   assert.equal(harness.listed.length, 2);
   assert.deepEqual(harness.events, ["lock acquired", "lock released"]);

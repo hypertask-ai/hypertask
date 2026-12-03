@@ -152,15 +152,19 @@ export async function hasSubscription(
   const customerId = team?.stripe_customer_id;
   if (!team || !customerId) return freeSubscriptionState();
 
-  const activeSubscription = await activeStripeSubscription(
+  let activeSubscription = await activeStripeSubscription(
     deps.stripe,
     customerId
   );
 
   if (!activeSubscription) {
     if (team.activeSubscriptionPlanId || team.subscriptionPlan.length > 0)
-      await expireTeamWithoutStripeSubscription(team.id, customerId, deps);
-    return freeSubscriptionState();
+      activeSubscription = await expireTeamWithoutStripeSubscription(
+        team.id,
+        customerId,
+        deps
+      );
+    if (!activeSubscription) return freeSubscriptionState();
   }
 
   const monthlySubscription = activeSubscription.items.data.find((item) =>
@@ -370,7 +374,11 @@ const expireTeamWithoutStripeSubscription = (
     if (team?.stripe_customer_id !== customerId) return;
 
     assertHeld();
-    if (await activeStripeSubscription(deps.stripe, customerId)) return;
+    const liveSubscription = await activeStripeSubscription(
+      deps.stripe,
+      customerId
+    );
+    if (liveSubscription) return liveSubscription;
 
     assertHeld();
     await deps.prisma.$transaction(async (tx) => {
