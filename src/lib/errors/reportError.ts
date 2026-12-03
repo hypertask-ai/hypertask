@@ -26,6 +26,9 @@ export type ErrorReport = {
   stack?: string;
   url?: string;
   source: "client" | "server" | "handled";
+  userId?: string | number | null;
+  teamId?: string | number | null;
+  sessionId?: string | null;
   extra?: Record<string, string | number | boolean | null>;
   minimumOccurrences?: number;
   fingerprintKey?: string;

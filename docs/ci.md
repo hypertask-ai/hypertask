@@ -75,10 +75,9 @@ Small guards share scanner work and trusted metadata:
 - Node guard stays separate: the Vercel secret must never share a runner with candidate scripts. Parity stays read-only and separate because it checks out candidate data; it cannot share the trusted job's write token.
 - `feature-flag-gate.yml` evaluates only the changed PR on pull-request events. All-open reconciliation runs every 15 minutes, not on PR events or production pushes. A newer pull request event cancels the older run of that same pull request. The group is `feature-flag-gate-${{ github.event.pull_request.number || github.ref }}` with `cancel-in-progress: true`. A scheduled sweep uses the ref, so it does not cancel a pull request run. HYCI-298 replaces the legacy `feature-flag-gate-production` queue, whose orphaned run no longer responds to cancellation. The replacement no longer uses `queue: max`, because GitHub rejects that next to cancellation (HYCI-182). Gate jobs retain five-minute and ten-minute timeouts. The existing stuck-job sweep cancels flag gate runs that are queued, pending, requested, waiting or in progress for thirty minutes or more, and tries the force-cancel endpoint when GitHub refuses the plain cancel, names each run GitHub still refuses once per chained link and counts those refused runs on every tick line; cancellation publishes no verdict, so scheduled reconciliation must repair the missing status. A future scheduler-level orphan may still require GitHub intervention; job timeouts do not bound time awaiting a runner.
   The gate's `ghApi` retries HTTP 500, 502, 503, and 504 up to twice, after one and two seconds, including status posts. `GH_API_NO_WAIT` still skips rate-limit waits but does not disable these server-error retries. Read-token fallback remains separate and happens first.
-- `ux-signoff-gate.yml` runs only as the hourly chain's `workflow_dispatch` sweep of all open PRs (HTPR-9450); a pull request event pays nothing for it. Per pull request the group is the ref, so one dispatch never cancels another.
 - Feature-flag reconciliation batches status reads by GraphQL page. Failed batches fall back to per-commit reads. Rate limits skip the pass.
 - Push secret scans and manual outside-PR dry runs keep their workflows. Per-PR smoke guards and most workflows cancel superseded runs. CI Tests and the trusted guard publish a required status and cancel a superseded run of the same pull request. `queue: max` is not set, because GitHub rejects it next to cancellation (HYCI-29, HYCI-182). The Dependabot lane cancels a superseded run of the same pull request. A sweep uses its own group key, so it does not cancel a pull request that is filing a ticket, and the shared auto-merge sweeper stays non-cancelling. App Smoke cancels superseded production-cache work; workflow_run validation and reporting use a per-run group, and only validated current-head builds enter the cancellable head-repository/branch group, so old request reruns cannot cancel the current smoke.
-- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `ux-signoff-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
+- Every pull request workflow cancels a superseded run, including `ci-tests`, `pr-guards-trusted`, `feature-flag-gate`, `codex-review-gate` and `dependabot-lane`. Each group names the pull request and `cancel-in-progress` is true. `.github/scripts/pr-run-concurrency-guard.cjs` fails CI when any of those workflows loses that group or stops cancelling. `queue: max` stays off, because GitHub rejected it beside cancellation and left `ci-tests` missing (HYCI-182). `ci-images.yml` no longer has a `push` trigger on the missing seed branch `yper4-231-ghcr-ci-images`.
 
 Static gates inside `ci-checks` share one job and run as concurrent lanes (HYCI-8):
 agent board scope, TypeScript, Oxlint, ESLint, the lint overlap guard, board
@@ -88,10 +87,13 @@ None reads another's output, so the job costs its slowest lane instead of their 
 A lane that fails is named in its own log group and the step fails once every lane
 has finished. Keeping them in one job holds the budget below unchanged.
 
-Static normal non-draft app PR budget after HTPR-9450: **12 jobs** per synchronize
-and opening event: `ci-tests` 7 (prepare, checks, 4 test lanes, summary), the
-verifier and its request shim, `secret-scan`, `pr-guards-trusted` and
-`feature-flag-gate`. The historical count was **24 jobs** per synchronize and opening event
+Static normal non-draft app PR budget after HTPR-9845: **18 jobs** per synchronize
+and opening event: `ci-tests` 13 (prepare, checks, 8 test lanes, production-build,
+the `ci-tests` summary and the `browser-smoke` summary), the verifier and its
+request shim, `secret-scan`, `pr-guards-trusted`
+and `feature-flag-gate`. The production build is the one job this budget added
+before merge, and it is path-filtered: a docs-only, skill-only or test-only PR
+runs the job but skips the build (`docs/ci/47-production-build-on-pull-requests.md`). The historical count was **24 jobs** per synchronize and opening event
 (YPER4-721 adds one tiny native scanner summary job; HYCI-42 adds two test lanes;
 HYCI-45 adds a second serial lane; HYCI-32 adds the second browser half and its
 required summary job; HYCI-57 takes the page tests to four shards). The browser
@@ -114,12 +116,13 @@ which this change does not introduce.
 ### PR checks follow pstack (HTPR-9450)
 
 Counted workflow jobs for a ready internal app PR.
-Assumptions include four test lanes on a pull request (six pool plus two serial
-on a production push) and no reruns.
+Assumptions include eight test lanes on both a pull request and a production
+push (six pool plus two serial) and no reruns.
 Fixtures stay off, and one verifier journey runs.
 Repository jobs fall from 39 to 31.
 Including CodeQL's three analysis jobs, 42 becomes 34.
-CI Tests falls from 18 to 12 jobs.
+CI Tests lists 23 jobs and starts 13 of them: the eight test lanes (HTPR-9848),
+prepare, checks, the two summaries, and the production build (HTPR-9845).
 App Smoke falls from four to two jobs.
 Skipped jobs and synthetic check contexts are excluded.
 Path-specific gates can add jobs on both sides.
@@ -1872,22 +1875,9 @@ lock sits on the `verify` job, not on the workflow, so the chain can hold the re
 of the hour without ever blocking a manual dispatch (and a queued manual run can
 never be read as a live link and break the chain).
 
-`ux-signoff-chain.yml` does the same for the hourly UX signoff reconciliation
-(YPER4-985): the gate's cron delivered 12 of the 168 runs it asked for in the same
-seven days (7%, median gap 266 minutes), so a wireframe question could wait most of
-a day for its verdict. The chain cannot be a job inside `ux-signoff-gate.yml`,
-because that workflow serialises its whole run in the `ux-signoff-gate` group and a
-job waiting out the hour there would put every pull-request reconciliation behind
-an idle timer. So the chain is its own workflow with its own group: a link
-dispatches the hour's reconciliation when it starts, then starts the next link
-sixty minutes after it began. The gate keeps its group, its `queue: max` and its
-pull-request triggers, and the hour still goes through that group.
-
-The chain counts only `schedule` and `workflow_dispatch` runs of the gate as
-another link (`--chain-events`), because a pull-request run of the gate neither
-waits out the hour nor dispatches a successor: reading it as a link would skip the
-hour rather than start it. `prod-health.yml` keeps the unfiltered read, where a
-deploy push is exactly the run its drift check must not overlap.
+The hourly UX signoff chain and the gate it dispatched are retired (HTPR-9864):
+visible UI ships behind a private Owner + QA flag with live proof instead of waiting
+on a pre-build wireframe sign-off.
 
 Cost is one of the twenty parallel jobs for each monitor and free hosted minutes
 only, because the repository is public. The number this ticket tracks is the share
@@ -1905,9 +1895,8 @@ node scripts/watch-delivery.mjs --days 7 --baseline # plus the window before it
 node scripts/watch-delivery.mjs --only pushes       # the push trigger alone
 ```
 
-It reads four sources: `production-watch.yml` (asked: 48 links a day, six five-minute
-passes inside each link), `required-check-settings.yml` (24 runs a day),
-`ux-signoff-chain.yml` (24 links a day, the hourly design check) and the legacy
+It reads three sources: `production-watch.yml` (asked: 48 links a day, six five-minute
+passes inside each link), `required-check-settings.yml` (24 runs a day) and the legacy
 `prod-health.yml` cron schedules (336 runs a day) so the before and the after of the
 fix sit in one table. The push half counts `prod-health.yml` push runs against the
 pushes that landed on `origin/production`. A push is one tip on the first-parent
@@ -1916,16 +1905,8 @@ commit, so the extra commits a push carries are never counted as pushes of their
 counting every commit read a healthy week as 81% of pushes, when each of its 448
 pushes had started its run.
 
-The design check is counted on `ux-signoff-chain.yml`, never on `ux-signoff-gate.yml`:
-the gate also runs on every pull request, and such a run neither waits out the hour nor
-starts a successor, so reading it as a link would skip the hour instead of counting it.
-The chain's run list is the only record of the hourly ticks, which is why that is the
-one that is read.
-
 A rate alone hides what a person waits through, so each watch also reports the median
-and the worst gap between its links. The pre-fix design check delivered 12 links in a
-week with a 266-minute median and a 424-minute worst gap: seven runs in a hundred, and
-a wireframe question that could sit most of a day for its verdict.
+and the worst gap between its links.
 
 Each day of the window is read to its last page, because the run list returns a
 hundred records at a time and a busy day holds more: reading page one only dropped 14
@@ -2026,14 +2007,12 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
-[`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
+The `ux-signoff` lane is gone (HTPR-9864). Its hourly chain stopped dispatching it
+first, then the gate, its script and its tests were deleted. Visible UI no longer
+waits on a pre-build wireframe sign-off: it ships behind a ticket-specific Owner + QA
+flag, `feature-flag-gate` still checks that flag, and live proof plus clear review
+notes go on the ticket before the flag widens to Everyone. See
+[`.claude/reference/flags.md`](../../.claude/reference/flags.md).
 
 ### Feature-map coverage
 
@@ -2079,3 +2058,49 @@ lanes plus two serial lanes, so a full-suite pull request waits about half as
 long on its slowest lane as it did on three. The lane plan is the same
 `shard-tests.mjs` partition, and `--check`, `--prove` and the shard matrix all
 read the same two numbers.
+
+## The production build runs on every app pull request (HTPR-9845)
+
+Before this check, no pull request built what production ships. HTPR-9450 moved
+`browser-build` and the four page shards off the pull request; the smoke build
+then ran only on a production push and nightly, and it ran `npx next build` with
+no heap cap. The only build with the production command was Vercel's, after merge.
+Every release that outgrew the build machine was therefore first seen on
+`production`: HYCI-230, HYCI-244, HYCI-252 and HTPR-8459 each arrived as a red
+deployment after the merge, not a red check before it.
+
+`production-build` in `.github/workflows/ci-tests.yml` closes that hole. On a
+non-draft pull request whose diff touches app code it runs the exact production
+command, `npm run build`, which carries `NODE_OPTIONS=--max-old-space-size=3840`,
+`NEXT_WEBPACK_PARALLELISM=1` and `next build --webpack` from `package.json`. The
+command is the same one a developer runs locally, so a failing check is
+reproducible on a laptop with `npm run build`.
+
+The V8 cap alone does not describe the production failure: the HYCI-230,
+HYCI-244, HYCI-252 and HTPR-8459 builds were OOM-killed by the 8 GB container
+while V8 stayed inside its cap. The job therefore runs the command in a container
+bounded like the build machine, `--memory 8g --memory-swap 8g --cpus 4`, so the
+process tree meets the same ceiling Vercel applies. A container kill and a V8
+`Reached heap limit` both fail the job, which is what production saw.
+
+The job is path-filtered by the existing `.github/scripts/ci-change-scope.cjs`
+answer: a docs-only, skill-only or test-only PR runs the job's scope step and
+skips the build, like `browser-build` does. `ci-tests` needs it, so a red or
+missing build on a pull request is a red required check. On a production push the
+job is skipped, because Vercel builds that commit itself.
+
+The cost is one job on an app-code PR and up to forty minutes of its wall clock,
+the production build timeout Vercel enforces. It does not run beside another app
+compile on the pull request lane: `browser-build` no longer runs there.
+
+The check catches each past production-only build failure by construction,
+because it builds the same tree with the same command under the same limits:
+
+- HYCI-230 (`bbfd33eeea`, HTPR-7788 plus the 3584 MB cap)
+- HYCI-244 (`32e64396f1`, the New Task Auto picker)
+- HYCI-252 (`385a43bd02`, the section-columns work)
+- HTPR-8459 (`e5265efa65`, the webpack cache flush that peaked at 7 GB)
+
+`tests/build-memory-config.test.cjs` fails if the job stops running on pull
+requests, stops using `npm run build`, raises the heap cap, loses the 8 GB
+container bound, or leaves `ci-tests` without it.

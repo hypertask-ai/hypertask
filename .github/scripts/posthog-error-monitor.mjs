@@ -4,7 +4,33 @@ import { renderPlainLanguageTicketDescription } from "../../src/lib/tickets/plai
 
 const APP = "https://app.hypertask.ai";
 export const FAILURE_TITLE = "[INFRA] PostHog error-to-ticket monitoring failed";
+export const VERCEL_FEED_WORKFLOW = "Vercel error feed";
+export const VERCEL_FEED_FAILURE_TITLE = "[INFRA] Vercel error feed failed";
 export const MONITORING_BOARD = 11514;
+
+const POSTHOG_FAILURE = {
+  label: "PostHog",
+  title: FAILURE_TITLE,
+  key: "posthog-monitor-failure",
+  whatWrongOrWanted: "The PostHog error-to-ticket safety net failed.",
+  whoItAffects: "internal only; production errors may not reach the Bugs board until this is fixed",
+  recommendedCourseAndWhy:
+    "Read the workflow log, restore credentials or the receiver, and rerun the monitor. Why: without it, new server errors stay invisible on the board.",
+};
+
+const VERCEL_FEED_FAILURE = {
+  label: VERCEL_FEED_WORKFLOW,
+  title: VERCEL_FEED_FAILURE_TITLE,
+  key: "vercel-feed-failure",
+  whatWrongOrWanted: "The Vercel error feed workflow failed, so the error collector gets no new Vercel errors.",
+  whoItAffects: "internal only; production Vercel errors may not reach the Bugs board until this is fixed",
+  recommendedCourseAndWhy:
+    "Read the Vercel error feed workflow log, restore the Vercel token or snapshot step, and rerun the feed. Why: without it, new Vercel errors stay invisible on the board.",
+};
+
+export function failureIncident(workflow) {
+  return workflow === VERCEL_FEED_WORKFLOW ? VERCEL_FEED_FAILURE : POSTHOG_FAILURE;
+}
 
 export class BoardReadRefusal extends Error {
   name = "BoardReadRefusal";
@@ -32,19 +58,19 @@ export async function reportFailure({ fetchImpl = fetch, token = process.env.HYP
   if (!token || !/^https:\/\/github.com\/hypertask-ai\/hypertask\/actions\/runs\/\d+$/.test(runUrl) || !/^\d+$/.test(String(runId))) {
     throw new Error("Failure reporter credentials or run identity are invalid");
   }
+  const incident = failureIncident(workflow);
   let existing;
   for (const status of ["Normal", "Archive", "Deleted"]) {
-    const page = await api(fetchImpl, token, `/tasks?project_id=${MONITORING_BOARD}&status=${status}&search=${encodeURIComponent(FAILURE_TITLE)}&limit=100`);
+    const page = await api(fetchImpl, token, `/tasks?project_id=${MONITORING_BOARD}&status=${status}&search=${encodeURIComponent(incident.title)}&limit=100`);
     if (!Array.isArray(page.tasks)) throw new Error("Failure ticket lookup returned no tasks");
-    existing = page.tasks.find((task) => task.title === FAILURE_TITLE);
+    existing = page.tasks.find((task) => task.title === incident.title);
     if (existing) break;
   }
   const text =
     renderPlainLanguageTicketDescription({
-      whatWrongOrWanted: "The PostHog error-to-ticket safety net failed.",
-      whoItAffects: "internal only; production errors may not reach the Bugs board until this is fixed",
-      recommendedCourseAndWhy:
-        "Read the workflow log, restore credentials or the receiver, and rerun the monitor. Why: without it, new server errors stay invisible on the board.",
+      whatWrongOrWanted: incident.whatWrongOrWanted,
+      whoItAffects: incident.whoItAffects,
+      recommendedCourseAndWhy: incident.recommendedCourseAndWhy,
       whatValentinMustDecide: "nothing",
       howToUndo: "close this ticket when the monitor is green again",
     }) +
@@ -58,11 +84,11 @@ export async function reportFailure({ fetchImpl = fetch, token = process.env.HYP
       if (!active?.id) throw new Error(`Board ${MONITORING_BOARD} active section is unavailable`);
       await api(fetchImpl, token, "/tasks/update", { task_id: existing.id, status: "Normal", sectionId: Number(active.id) });
     }
-    await api(fetchImpl, token, "/comments", { task_id: existing.id, text, content_type: "html" }, `posthog-monitor-failure-${runId}`);
+    await api(fetchImpl, token, "/comments", { task_id: existing.id, text, content_type: "html" }, `${incident.key}-${runId}`);
   } else {
-    await api(fetchImpl, token, "/tasks/create", { project_id: MONITORING_BOARD, title: FAILURE_TITLE, description: text, content_type: "html" }, "posthog-monitor-failure-ticket");
+    await api(fetchImpl, token, "/tasks/create", { project_id: MONITORING_BOARD, title: incident.title, description: text, content_type: "html" }, `${incident.key}-ticket`);
   }
-  console.log(`PostHog failure recorded for run ${runId}`);
+  console.log(`${incident.label} failure recorded for run ${runId}`);
   return { action: existing ? "updated" : "created", workflow };
 }
 

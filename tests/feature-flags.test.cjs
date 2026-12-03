@@ -1563,6 +1563,26 @@ test("the Free 2 GB storage cap stays on and its stored EVERYONE row stays for r
   listedRows = [];
 });
 
+test("the Free 25 MB file limit stays on and its safety switch is retired", async () => {
+  const key = "htpr-7924-free-file-25mb";
+  assert.equal(definitions.some((entry) => entry.key === key), false);
+  assert.equal(flags.RETIRED_FEATURE_FLAG_KEYS.has(key), true);
+  assert.equal(fs.readFileSync(path.join(root, "src/prisma/migrations/20261203001200_htpr_9569_drop_expired_flag/migration.sql"), "utf8"),
+    `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`);
+  assert.equal(fs.existsSync(path.join(root, "e2e/smoke/flag-modes", `${key}.json`)), false);
+  assert.equal(Object.hasOwn(require("../e2e/smoke/production-flag-modes.json").modes, key), false);
+  assert.equal(fs.readFileSync(path.join(root, "src/lib/planLimits.ts"), "utf8").includes(key), false);
+  listedRows = [{ key, mode: "OFF", updatedAt: new Date() }];
+  assert.equal((await flags.listFeatureFlagModes()).some((entry) => entry.key === key), false);
+  for (const userId of [6, 985, 42]) {
+    assert.equal(await flags.isFeatureEnabled(key, userId), false);
+    assert.equal((await flags.featureFlagsForUser(userId))[key], true);
+  }
+  await assert.rejects(flags.setFeatureFlagMode(key, "OFF"), /Unknown feature flag/);
+  await assert.rejects(flags.setFeatureFlagKeep(key, true), /Unknown feature flag/);
+  listedRows = [];
+});
+
 test("Ctrl+K ellipsis flag is retired and the placeholder stays on for old tabs", async () => {
   const key = "htpr-7871-ctrlk-ellipsis";
   assert.equal(flags.HTPR_7871_CTRLK_ELLIPSIS_FLAG, undefined);

@@ -35,7 +35,7 @@ const TaskMovement =(
         <>
 
             <div
-                className={`task-nav-controls flex rounded-[20px] py-[6px] mx-1 items-center justify-center bg-back-button shadow-md flex-col ${showAiChatInterface && isSidebarMode ? "" : "xl:flex-row"}`}
+                className={`task-nav-controls flex rounded-[20px] [.ht-square-corners_&]:rounded-[4px] py-[6px] mx-1 items-center justify-center bg-back-button shadow-md flex-col ${showAiChatInterface && isSidebarMode ? "" : "xl:flex-row"}`}
                 >
 
                 <span

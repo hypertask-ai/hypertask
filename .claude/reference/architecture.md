@@ -4,6 +4,8 @@
 
 Next.js uses App and Pages routers. Trace affected middleware, routes, shared controllers/services, auth/cookies, queues, realtime, and cache invalidation before editing. Business logic usually belongs in shared controllers, not only route files. Add a legitimate "still allowed" case alongside every access or security refusal test.
 
+Code: `src/app/`, `src/pages/api/` (queues), `src/utils/controllers/`, `src/lib/auth/`, `src/lib/realtime/`.
+
 ## AI models
 
 One AI model per class: a new model version replaces the old one in the same change (old one leaves every picker, saved picks move to the new one). Enforced by tests/model-class-unique.test.cjs (Valentin, 2026-10-08).

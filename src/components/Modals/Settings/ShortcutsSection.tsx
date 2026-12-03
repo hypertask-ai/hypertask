@@ -10,12 +10,15 @@ import { Search } from "lucide-react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useRecoilValue } from "@/lib/state";
 import { appShellRailAtom } from "@/store";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-9620-account-switch-shortcut";
 
 const ShortcutsSection = () => {
   const isApple = useDeviceContext();
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const historyToggleLabel = "Toggle agent log";
+  const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const shortcutGroups = getKeyboardShortcuts(
     isApple,
     appShellRailOn,
@@ -23,6 +26,11 @@ const ShortcutsSection = () => {
     true,
     true,
   );
+  if (accountSwitchShortcut) {
+    shortcutGroups
+      .find((group) => group.title === "Global Shortcuts")
+      ?.sub.push({ shortTitle: "Switch accounts", pressKey: ["CTRL", "SHIFT", "1-9"] });
+  }
   const [searchTerm, setSearchTerm] = useState("");
 
   const filteredGroups = useMemo(() => {

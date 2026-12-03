@@ -9,6 +9,7 @@ import { CommandMode } from "@/models/enums";
 import { MAX_SORT_LEVELS } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { toggleTaskTimer } from "@/hooks/Task Detail/useTimeTracking";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import globalAPIHandlers from "@/utils/api/global";
 import { canDropTableRow, parseTableRowDragData } from "./tableRowDrag";
@@ -172,8 +173,8 @@ export function useTableActions(context: Context) {
         queryClient.invalidateQueries({ queryKey: ["time", "running-board"] }),
         queryClient.invalidateQueries({ queryKey: ["time", "report"] }),
       ]);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to update timer");
+    } catch (error) {
+      notifyError(error, { action: "update-task-timer", fallback: "Unable to update timer" });
     } finally {
       timerToggling.current = false;
     }
@@ -199,13 +200,13 @@ export function useTableActions(context: Context) {
       await globalAPIHandlers.archiveTask(task.id, "Archive");
       router.refresh();
       toast("Task archived");
-    } catch {
+    } catch (error) {
       setExcludedTaskIds((previous) => {
         const next = new Set(previous);
         next.delete(task.id);
         return next;
       });
-      toast.error("Unable to archive task");
+      notifyError(error, { action: "archive-task", fallback: "Unable to archive task" });
     }
   }, [_currentProject, removeFromListWithStatus, router]);
 
@@ -235,8 +236,8 @@ export function useTableActions(context: Context) {
           savedContent: starred ? [{ ...response.data }] : [],
         });
         toast(`${starred ? "Starred" : "Unstarred"} Task ${task.ticketNumber?.toUpperCase()}`);
-      } catch {
-        toast.error("Unable to update starred task");
+      } catch (error) {
+        notifyError(error, { action: "update-starred-task", fallback: "Unable to update starred task" });
       }
     },
     [starTask, updateTaskAfterRowMutation],
@@ -259,8 +260,8 @@ export function useTableActions(context: Context) {
           _count: { ...task._count, notifications: 0 },
         });
         toast("Notifications archived");
-      } catch {
-        toast.error("Unable to archive notifications");
+      } catch (error) {
+        notifyError(error, { action: "archive-task-notifications", fallback: "Unable to archive notifications" });
       }
     },
     [boardInboxArchive, currentUser?.id, updateTaskAfterRowMutation],

@@ -5,6 +5,18 @@
     "reason": "Bot and scanner probes for resources this application does not serve"
   },
   {
+    "id": "scanner-archive-probes",
+    "service": "vercel",
+    "match": "\\n/(?!api/|_next/)(?:[^\\s?#/]+/)*[^\\s?#/]+\\.(?:zip|rar|7z|tar|tgz|gz|bz2|xz)(?:[?#]\\S*)?$",
+    "reason": "Scanners probe for leaked backup and source archives such as /localstart.zip or /backup-2024.zip (1966 hits on HTPR-9447). The app serves no archive files, and API and build asset routes are never matched."
+  },
+  {
+    "id": "scanner-archive-probes-5xx",
+    "service": "vercel-5xx",
+    "match": "\\n/(?!api/|_next/)(?:[^\\s?#/]+/)*[^\\s?#/]+\\.(?:zip|rar|7z|tar|tgz|gz|bz2|xz)(?:[?#]\\S*)?$",
+    "reason": "Scanners probe for leaked backup and source archives such as /localstart.zip or /backup-2024.zip (1966 hits on HTPR-9447). The app serves no archive files, and API and build asset routes are never matched."
+  },
+  {
     "id": "aborted-client",
     "excludeServices": ["realtime"],
     "match": "(?:AbortError|client (?:request )?abort(?:ed)?|request aborted|\\bclient (?:request|closed|disconnected)\\b[^\\n]*(?:ECONNRESET|socket hang up))",

@@ -57,6 +57,7 @@ import { AiComposerTextarea } from "./AiComposerTextarea";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
+import { HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG } from "@/lib/flags/definitions/htpr-9670-phone-chat-field-mic";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
@@ -263,14 +264,37 @@ export function AI_Tiptap_Container({
   const hasComposerText = controlledComposer
     ? controlledComposer.value.trim().length > 0
     : !isEditorEmpty;
+  const phoneFieldMic = useFlag(HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG);
+  const phoneComposerMic = phoneFieldMic && isMbl && !controlledComposer;
   let recorderWrapperClassName: string | undefined;
-  if (mobileDictating) {
+  if (phoneComposerMic) {
+    recorderWrapperClassName = isRecording ? "min-w-0 flex-1" : "shrink-0";
+  } else if (mobileDictating) {
     recorderWrapperClassName = "order-2 min-w-0 flex-1";
   } else if (isMbl) {
     recorderWrapperClassName = hasComposerText
       ? "order-3 ml-auto"
       : "order-4 ml-auto";
   }
+
+  const chatRecorder = (
+    <AudioButton
+      callbackHandler={audioTiptapCallback}
+      editor={editor}
+      id={audioButtonId}
+      active={active}
+      hideDevicePicker
+      compactRecordingPill={fullScreenCleanup}
+      toggleRecording={toggleRecording!}
+      globalRecording={isRecording}
+      hasText={hasComposerText}
+      onProcessingChange={setAudioProcessing}
+      ariaLabel="Start dictation"
+      wrapperClassName={recorderWrapperClassName}
+      compactListeningPill={chatCleanupEnabled}
+      visualizerClassName={mobileDictating ? "!mb-0 min-w-0 w-full" : undefined}
+    />
+  );
 
   let composerClassName = "!rounded-[4px] p-2";
   if (isMbl) composerClassName = `${chatCleanupEnabled ? "!rounded-[4px]" : "!rounded-[5px]"} px-3 pb-2 pt-3`;
@@ -366,61 +390,68 @@ export function AI_Tiptap_Container({
           <ContextList items={visibleContextList} onClick={(index) => handleRemoveContext(contextList.indexOf(visibleContextList[index]))} />
         )}
         <div
-          className={`
-                transition-all
-                w-full
-                duration-[40ms]
-                scrollbar-none
-                 break-normal
-                 max-h-[380px]
-                 overflow-y-auto
-                ${styles.editorContainer}
-                `}
-          id={
-            controlledComposer
-              ? "agent-chat-composer-editor"
-              : "ai-chat-tiptap-editor"
-          }
-          title={
-            sharedShortcuts
-              ? `Focus · ${chatShortcutHint("focus")}`
-              : undefined
-          }
-          onPaste={controlledComposer ? undefined : handleEditorPaste}
+          data-ai-chat-field-row={phoneComposerMic || undefined}
+          className={phoneComposerMic ? "flex w-full items-end gap-1" : "contents"}
         >
-          {controlledComposer ? (
-            controlledComposer.useTiptapEditor ? (
-              <ControlledComposerEditor
-                agentMentionProjectId={sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
+          <div
+            className={`
+                  transition-all
+                  ${phoneComposerMic ? "min-w-0 flex-1" : "w-full"}
+                  ${phoneComposerMic && isRecording ? "hidden" : ""}
+                  duration-[40ms]
+                  scrollbar-none
+                   break-normal
+                   max-h-[380px]
+                   overflow-y-auto
+                  ${styles.editorContainer}
+                  `}
+            id={
+              controlledComposer
+                ? "agent-chat-composer-editor"
+                : "ai-chat-tiptap-editor"
+            }
+            title={
+              sharedShortcuts
+                ? `Focus · ${chatShortcutHint("focus")}`
+                : undefined
+            }
+            onPaste={controlledComposer ? undefined : handleEditorPaste}
+          >
+            {controlledComposer ? (
+              controlledComposer.useTiptapEditor ? (
+                <ControlledComposerEditor
+                  agentMentionProjectId={sidebarAgent ? controlledComposer.projectId ?? undefined : undefined}
+                  value={controlledComposer.value}
+                  onChange={controlledComposer.onChange}
+                  onKeyDown={controlledComposer.onKeyDown}
+                  placeholder={controlledComposer.placeholder}
+                  ariaLabel={controlledComposer.ariaLabel}
+                  editorRef={controlledComposer.editorRef}
+                  onEditor={setControlledEditor}
+                />
+              ) : (
+              <AiComposerTextarea
+                ref={controlledComposer.inputRef}
                 value={controlledComposer.value}
-                onChange={controlledComposer.onChange}
+                onChange={(event) =>
+                  controlledComposer.onChange(
+                    event.target.value,
+                    event.target.selectionStart ?? event.target.value.length,
+                  )
+                }
                 onKeyDown={controlledComposer.onKeyDown}
+                rows={1}
                 placeholder={controlledComposer.placeholder}
-                ariaLabel={controlledComposer.ariaLabel}
-                editorRef={controlledComposer.editorRef}
-                onEditor={setControlledEditor}
+                aria-label={controlledComposer.ariaLabel}
               />
+              )
+            ) : editor ? (
+              <EditorContent editor={editor} />
             ) : (
-            <AiComposerTextarea
-              ref={controlledComposer.inputRef}
-              value={controlledComposer.value}
-              onChange={(event) =>
-                controlledComposer.onChange(
-                  event.target.value,
-                  event.target.selectionStart ?? event.target.value.length,
-                )
-              }
-              onKeyDown={controlledComposer.onKeyDown}
-              rows={1}
-              placeholder={controlledComposer.placeholder}
-              aria-label={controlledComposer.ariaLabel}
-            />
-            )
-          ) : editor ? (
-            <EditorContent editor={editor} />
-          ) : (
-            <div className="h-[21px]" />
-          )}
+              <div className="h-[21px]" />
+            )}
+          </div>
+          {phoneFieldMic && isMbl && !controlledComposer && chatRecorder}
         </div>
         {oneComposer ? (
           <AiChatOneComposerRow
@@ -519,26 +550,7 @@ export function AI_Tiptap_Container({
                 projectId={controlledComposer.projectId}
               />
               )
-            ) : (
-              <AudioButton
-                callbackHandler={audioTiptapCallback}
-                editor={editor}
-                id={audioButtonId}
-                active={active}
-                hideDevicePicker
-                compactRecordingPill={fullScreenCleanup}
-                toggleRecording={toggleRecording!}
-                globalRecording={isRecording}
-                hasText={hasComposerText}
-                onProcessingChange={setAudioProcessing}
-                ariaLabel="Start dictation"
-                wrapperClassName={recorderWrapperClassName}
-                compactListeningPill={chatCleanupEnabled}
-                visualizerClassName={
-                  mobileDictating ? "!mb-0 min-w-0 w-full" : undefined
-                }
-              />
-            )
+            ) : phoneComposerMic ? null : chatRecorder
           }
           streamControl={
             controlledComposer ? null : isTyping ? (
@@ -853,7 +865,7 @@ function ScrollToTopButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={() => onClick()}
       aria-label="Scroll to latest messages"
-      className="group absolute -top-12 left-1/2 z-50 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full  bg-active-elementBg"
+      className="group absolute -top-12 left-1/2 z-50 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px]  bg-active-elementBg"
     >
       <ArrowDown size={18} className="text-content text-white-black" strokeWidth={1.75} />
     </button>

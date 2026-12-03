@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
+import { allocatedTicketNumber, type TicketNumber } from "@/lib/tasks/ticketNumber";
 import prisma from "@/lib/prisma";
 
 type TaskIndexDb = Pick<PrismaClient, "task" | "taskNumberAlias" | "project">;
@@ -7,7 +8,7 @@ type TaskIndexDb = Pick<PrismaClient, "task" | "taskNumberAlias" | "project">;
 export const getNextUniqueTaskIndex = async (
   projectId: number,
   db: TaskIndexDb = prisma,
-): Promise<number> => {
+): Promise<TicketNumber> => {
   let next = 0;
   let saved = { count: 0 };
   while (saved.count !== 1) {
@@ -36,5 +37,5 @@ export const getNextUniqueTaskIndex = async (
       data: { issuedUniqueIndex: next },
     });
   }
-  return next;
+  return allocatedTicketNumber(next);
 };

@@ -90,7 +90,7 @@ export const LocalRightSideInfo = (
         data-task-property-label={graphite2Enabled ? true : undefined}
         onClick={onClick}
         className={cn(
-          "cursor-pointer rounded-[5px] border-icon-dark-gray relative group text-[#8E9093] font-medium",
+          "cursor-pointer rounded-sm border-icon-dark-gray relative group text-text-light-gray font-medium",
           _mbl ? "w-[88px] shrink-0 text-meta" : "w-[25%] @sm:w-1/2 @sm:border-none",
           className
         )}>
@@ -156,17 +156,18 @@ export const QuietAddLink = ({
   className?: string;
   children?: React.ReactNode;
 }) => (
-  <span
+  <button
+    type="button"
     onClick={onClick}
     className={cn(
-      "w-fit inline-flex items-center text-meta text-text-light-gray hover:text-white-black group cursor-pointer relative",
+      "appearance-none bg-transparent border-0 p-0 text-left w-fit inline-flex items-center text-meta text-text-light-gray hover:text-white-black group cursor-pointer relative",
       className,
     )}
   >
     <Plus size={8} className="mr-1" strokeWidth={1.75} />
     {label}
     {children}
-  </span>
+  </button>
 );
 
 export const RightSideInfoTitle = (

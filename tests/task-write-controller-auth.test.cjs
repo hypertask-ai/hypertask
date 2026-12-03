@@ -1169,6 +1169,29 @@ test("column archive refuses changed targets and atomically binds the successful
   assert.equal(calls.sideEffects, 0);
 });
 
+test("a board move bound to a status puts that status in the update predicate and reports a lost race as a conflict", async () => {
+  const bound = loadUpdateController(OWNER_PROJECT, MEMBER_PROJECT);
+  const moved = await bound.updateTaskSingle(
+    { id: TASK_ID, projectId: MEMBER_PROJECT, uniqueIndex: 2, ticketNumber: "M-2" },
+    { id: USER_ID },
+    null,
+    { allowProjectChange: true, expectedStatus: "Normal", skipAutoAssign: true, skipRecurrence: true },
+  );
+  assert.equal(moved.status, 200);
+  assert.deepEqual(bound.calls.updateWhere, { id: TASK_ID, status: "Normal" });
+
+  const raced = loadUpdateController(OWNER_PROJECT, MEMBER_PROJECT, { updateErrorCode: "P2025" });
+  const result = await raced.updateTaskSingle(
+    { id: TASK_ID, projectId: MEMBER_PROJECT, uniqueIndex: 2, ticketNumber: "M-2" },
+    { id: USER_ID },
+    null,
+    { allowProjectChange: true, expectedStatus: "Normal", skipAutoAssign: true, skipRecurrence: true },
+  );
+  assert.equal(result.status, 409);
+  assert.match(result.json.message, /moved or changed status/);
+  assert.equal(raced.calls.sideEffects, 0);
+});
+
 test("conditional movement preserves a newer hold or revision under the mutation fence", async () => {
   const revision = new Date("2026-01-01T00:00:00Z");
   for (const concurrentState of [

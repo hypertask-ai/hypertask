@@ -53,7 +53,7 @@ test("delete failures reset loading and keep the confirmation available for retr
   );
   const deleteCall = handler.indexOf("await deleteItem(");
   const successClose = handler.indexOf("toggleDeleteModal(false)", deleteCall);
-  const failure = handler.indexOf("toast.error(\"Unable to delete task\")", successClose);
+  const failure = handler.indexOf("notifyError(", successClose);
   const finallyBlock = handler.indexOf("finally", failure);
   const loadingReset = handler.indexOf("setLoading(false)", finallyBlock);
 

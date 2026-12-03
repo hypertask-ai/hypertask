@@ -2,8 +2,6 @@ import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { authorizeIndexedRows } from "./authorizeIndexedRows";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9013_RAG_COMMENTS_FLAG } from "@/lib/flags/definitions/htpr-9013-rag-comments";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import {
   searchComments,
@@ -186,10 +184,6 @@ export async function retrieveBoardKnowledge(
   const projectIds = filterProjectId
     ? [filterProjectId]
     : accessibleProjectIds;
-  const rankedCommentsEnabled = await isFeatureEnabled(
-    HTPR_9013_RAG_COMMENTS_FLAG,
-    principal.userId
-  );
   const [taskRowsRaw, commentRowsRaw] = await Promise.all([
     searchTasks({
       searchQuery: input.query,
@@ -206,7 +200,7 @@ export async function retrieveBoardKnowledge(
       excludeStatuses: ["Deleted", "Archive"],
       topK: Math.max(input.limit * 4, 50),
       limit: Math.max(input.limit, 10),
-      preserveRanking: rankedCommentsEnabled,
+      preserveRanking: true,
     }),
   ]);
 
@@ -260,14 +254,10 @@ export async function retrieveBoardKnowledge(
     uniqueIndex: row.taskUniqueIndex,
   }));
   const rankedDocuments: BoardKnowledgeDocument[] = [];
-  if (rankedCommentsEnabled) {
-    for (let rank = 0; rank < Math.max(taskDocuments.length, commentDocuments.length); rank++) {
-      if (taskDocuments[rank]) rankedDocuments.push(taskDocuments[rank]);
-      if (commentDocuments[rank]) rankedDocuments.push(commentDocuments[rank]);
-      if (rankedDocuments.length >= input.limit) break;
-    }
-  } else {
-    rankedDocuments.push(...taskDocuments, ...commentDocuments);
+  for (let rank = 0; rank < Math.max(taskDocuments.length, commentDocuments.length); rank++) {
+    if (taskDocuments[rank]) rankedDocuments.push(taskDocuments[rank]);
+    if (commentDocuments[rank]) rankedDocuments.push(commentDocuments[rank]);
+    if (rankedDocuments.length >= input.limit) break;
   }
   const documents = rankedDocuments.slice(0, input.limit);
 
