@@ -68,7 +68,13 @@ for (const [file, expected] of Object.entries(files)) {
       if (clause) {
         assert.ok(ts.isIdentifier(call.arguments[0]));
         assert.equal(call.arguments[0].text, clause.variableDeclaration.name.text, "preserves the caught error");
-        assert.deepEqual(Object.keys(options).sort(), ["action", "fallback"]);
+        const keys = Object.keys(options).sort();
+        if (options.bucket) {
+          assert.ok(ts.isStringLiteral(options.bucket) && options.bucket.text === "user", "caught errors only override to the user bucket");
+          assert.deepEqual(keys, ["action", "bucket", "fallback"]);
+        } else {
+          assert.deepEqual(keys, ["action", "fallback"]);
+        }
       } else if (ts.isNewExpression(call.arguments[0])) {
         const userBucket = options.bucket && ts.isStringLiteral(options.bucket) && options.bucket.text === "user";
         assert.ok(userBucket || (options.status && isResponseStatus(options.status)), `${options.action.text} is a user error or carries the HTTP status`);
@@ -94,4 +100,66 @@ test("thrown fetch failures carry the HTTP status so 4xx responses classify as u
       assert.ok(status && ts.isPropertyAssignment(status) && isResponseStatus(status.initializer), `${file}: throw carries the HTTP status`);
     }
   }
+});
+
+test("REST API clipboard rejections are user errors, never bug telemetry", () => {
+  const file = "src/components/Modals/RestApi/RestApiModal.tsx";
+  const source = ts.createSourceFile(file, fs.readFileSync(path.resolve(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const writes = descendants(source, (node) => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+    && node.expression.name.text === "writeText" && node.expression.expression.getText(source) === "navigator.clipboard");
+  assert.equal(writes.length, 1);
+  let tryStatement = writes[0].parent;
+  while (tryStatement && !ts.isTryStatement(tryStatement)) tryStatement = tryStatement.parent;
+  assert.ok(tryStatement && tryStatement.catchClause, "clipboard write is guarded");
+  const calls = descendants(tryStatement.catchClause, (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "notifyError");
+  assert.equal(calls.length, 1);
+  const options = optionsOf(calls[0]);
+  assert.equal(options.action.text, "copy-api-snippet");
+  assert.ok(options.bucket && ts.isStringLiteral(options.bucket) && options.bucket.text === "user", "clipboard denial is a user error");
+});
+
+test("addAgentToBoard keeps the HTTP status and response body on thrown errors", () => {
+  const file = "src/hooks/MultiPages/useAgents.ts";
+  const source = ts.createSourceFile(file, fs.readFileSync(path.resolve(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const helper = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === "agentHttpError");
+  assert.ok(helper, "finds the agent HTTP error helper");
+  const [resParam, dataParam] = helper.parameters.map((param) => param.name.text);
+  const returned = helper.body.statements.find(ts.isReturnStatement).expression;
+  assert.ok(ts.isCallExpression(returned) && ts.isPropertyAccessExpression(returned.expression));
+  assert.equal(returned.expression.expression.text, "Object");
+  assert.equal(returned.expression.name.text, "assign");
+  assert.ok(ts.isNewExpression(returned.arguments[0]));
+  assert.equal(returned.arguments[0].expression.text, "Error");
+  assert.ok(ts.isObjectLiteralExpression(returned.arguments[1]));
+  const metadata = Object.fromEntries(returned.arguments[1].properties.map((property) => {
+    assert.ok(ts.isPropertyAssignment(property));
+    return [property.name.text, property.initializer];
+  }));
+  assert.ok(metadata.response && ts.isObjectLiteralExpression(metadata.response));
+  const responseFields = Object.fromEntries(metadata.response.properties.map((property) => [property.name.text, property]));
+  assert.ok(responseFields.status && ts.isPropertyAssignment(responseFields.status));
+  for (const status of [metadata.status, responseFields.status.initializer]) {
+    assert.ok(status && ts.isPropertyAccessExpression(status) && ts.isIdentifier(status.expression));
+    assert.equal(status.expression.text, resParam);
+    assert.equal(status.name.text, "status");
+  }
+  const data = responseFields.data;
+  assert.ok(data && (ts.isShorthandPropertyAssignment(data) ? data.name.text === dataParam : ts.isIdentifier(data.initializer) && data.initializer.text === dataParam), "preserves the parsed response body");
+
+  const mutation = descendants(source, (node) => ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "addAgentToBoard")[0];
+  assert.ok(mutation, "finds addAgentToBoard");
+  const parsed = descendants(mutation, (node) => ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "data")[0];
+  assert.ok(parsed && ts.isAsExpression(parsed.initializer));
+  let parse = parsed.initializer.expression;
+  while (ts.isParenthesizedExpression(parse)) parse = parse.expression;
+  assert.ok(ts.isAwaitExpression(parse));
+  const caught = parse.expression;
+  assert.ok(ts.isCallExpression(caught) && ts.isPropertyAccessExpression(caught.expression));
+  assert.equal(caught.expression.name.text, "catch", "non-JSON bodies cannot mask the HTTP status");
+  const throws = descendants(mutation, ts.isThrowStatement);
+  assert.equal(throws.length, 1);
+  const thrown = throws[0].expression;
+  assert.ok(ts.isCallExpression(thrown) && ts.isIdentifier(thrown.expression));
+  assert.equal(thrown.expression.text, "agentHttpError");
+  assert.deepEqual(thrown.arguments.slice(0, 2).map((arg) => arg.getText(source)), ["res", "data"]);
 });

@@ -68,7 +68,7 @@ function CopyButton({
       toast.success(successMessage)
       setTimeout(() => setCopied(false), 2000)
     } catch (error) {
-      notifyError(error, { action: "copy-api-snippet", fallback: "Failed to copy" })
+      notifyError(error, { action: "copy-api-snippet", fallback: "Failed to copy", bucket: "user" })
     }
   }
 
