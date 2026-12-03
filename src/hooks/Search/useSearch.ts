@@ -21,7 +21,7 @@ import {
 } from "@/store";
 import { searchDocumentsRoute } from "@/lib/constants/APIRouteConstants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useGetSearchCache } from "./useSearchCache";
 import globalConstants from "@/lib/constants";
 import {
@@ -338,7 +338,7 @@ export function useSearch(
     } catch (error) {
       if (!searchRequestGate.isLatest(requestId)) return;
       console.error("🤔 ~ executeSearch ~ error:", error);
-      toast.error(searchConfig.responseMessages.error);
+      notifyError(error, { action: "search-documents", fallback: searchConfig.responseMessages.error });
       handleStatesOnResponse(searchConfig.responseMessages.error);
     }
   }

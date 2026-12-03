@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { useUndoContext } from "@/hooks/General/useUndo";
 import type { InboxZeroPreview, InboxZeroRules } from "@/lib/inboxZero";
@@ -38,13 +39,13 @@ const useInboxZeroActions = () => {
       try {
         const response = await undoAction("UNDO_INBOX_ARCHIVE", data);
         if (response instanceof Response && !response.ok) {
-          throw new Error("Unable to restore the inbox");
+          throw Object.assign(new Error("Unable to restore the inbox"), { status: response.status });
         }
         await queryClient.refetchQueries({ queryKey: ["inbox"] });
         toast.dismiss(toastId);
         toast("Inbox restored");
-      } catch {
-        toast.error("Unable to restore the inbox");
+      } catch (error) {
+        notifyError(error, { action: "restore-inbox", fallback: "Unable to restore the inbox" });
       }
     },
     [queryClient, undoAction]

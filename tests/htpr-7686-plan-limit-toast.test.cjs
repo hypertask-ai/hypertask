@@ -216,6 +216,7 @@ function editorSend(handleSave, state, toasts) {
     currentTask: { status: "Normal" }, setTrigger() {}, setNewCommentAttachments: value => { state.attachments = value; },
     draftsFromTQ: [], queryClient: { setQueryData() {} }, draftQueryKey: [], invalidateUserDrafts() {},
     allowEdit: true, isRecording: false, console: quietConsole, toast: { error: text => toasts.push(text) },
+    notifyError: notifyInto(toasts),
     editor: { isEmpty: false, isDestroyed: false, setEditable() {}, getHTML: () => state.text, getText: () => state.text,
       commands: { blur() {}, setContent: text => { state.text = text; } } },
   });

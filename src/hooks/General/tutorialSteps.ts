@@ -3,7 +3,7 @@ import {
   tutorialUsers,
 } from "@/lib/constants/InteractiveOnboarding/constants";
 import { PriorityConstants } from "@/lib/constants/constants";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { TutorialContext } from "./tutorialActions";
 
 export const createTutorialBoardSteps = (context: TutorialContext) => {
@@ -208,7 +208,7 @@ export const createTutorialBoardSteps = (context: TutorialContext) => {
         updateHint();
       }
       else if (cmdControlAndEnterPressed && !isCommentValid) {
-        toast.error("Please type your comment first");
+        notifyError(undefined, { action: "validate-tutorial-comment", fallback: "Please type your comment first", bucket: "user" });
       }
       else if (isCommentValid && cmdControlAndEnterPressed) {
         setSceneState((prevState) => ({

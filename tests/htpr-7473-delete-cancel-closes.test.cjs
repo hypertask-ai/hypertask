@@ -60,6 +60,7 @@ function fixture(flagOn) {
     "../Tasks": { useRemoveParentTask: () => ({}) },
     "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({}) },
     "@/hooks/useFlag": { useFlag },
+    "@/lib/errors/userError": { notifyError() {} },
   }).default({
     inViewObject: { taskId: 101, sectionId: 9, taskProjectId: 42 }, _currentProject: { id: 42 }, currentUser: { id: 985 },
     callbackHandler: () => {}, boardCloseHandler: () => { calls.boardCloses++; },

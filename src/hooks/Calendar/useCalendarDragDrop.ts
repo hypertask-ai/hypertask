@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { addDays, subtractDays, isSameDate } from "@/utils/helperFunctions/calendar.functions";
 import { DropResult } from "@hello-pangea/dnd";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import type { CalendarState } from "./useCalendarView";
 import type { CalendarTasksState } from "./useCalendarTasks";
@@ -118,7 +118,7 @@ export function useCalendarDragDrop({
       await updateDueDateHandler(task, newDueDate);
     } catch (error) {
       console.log("🚀 ~ onDragEnd ~ error:", error);
-      toast.error(calendarConfig.toast_messages.error.update);
+      notifyError(error, { action: "move-calendar-task", fallback: calendarConfig.toast_messages.error.update });
     }
   }
 

@@ -1,11 +1,11 @@
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG } from "@/lib/flags/keys";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState , useContext } from "react";
 import { updateTask } from "@/utils/api/Task Detail";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useContext } from "react";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import {
   currentUserAtom,
@@ -80,11 +80,11 @@ const TaskTitle = () => {
     const projectId = currentTask?.projectId ?? null;
     const sectionId = currentTask?.sectionId;
 
-    const rollbackTitle = () => {
+    const rollbackTitle = (error?: unknown) => {
       setCurrentTask((old) => (old ? { ...old, title: previousTitle } : old));
       updateTaskInCache({ title: previousTitle }, taskId, projectId, sectionId);
       setValue(previousTitle);
-      toast.error("Failed to update task title.");
+      notifyError(error, { action: "save-task-title", fallback: "Failed to update task title." });
     };
 
     try {
@@ -106,15 +106,15 @@ const TaskTitle = () => {
 
       updateTask(newTask)
         .then((response) => {
-          if (response.status != 200) rollbackTitle();
+          if (response.status != 200) rollbackTitle(Object.assign(new Error("Failed to update task title."), { status: response.status }));
         })
         .catch((error) => {
           console.error(error);
-          rollbackTitle();
+          rollbackTitle(error);
         });
     } catch (error) {
       console.error(error);
-      rollbackTitle();
+      rollbackTitle(error);
     }
   };
 

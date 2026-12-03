@@ -9,6 +9,7 @@ import { CommandMode } from "@/models/enums";
 import { IDraft, IEditorAttachmentFile, RedirectMode } from "@/models/model";
 import { cancelPendingDraftUpdates } from "@/utils/api/Task Detail";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { shouldSkipUnchangedMobileDescriptionSave } from "./draftSync";
 import { getLearnTutorialStorageKey, parseLearnTutorialState, shouldPreserveLearnTutorialInboxOnComment } from "@/lib/tutorial/learnTutorialState";
 import { snapshotDescriptionAttachments } from "@/lib/ai/autoDescriptionSuggestion";
@@ -145,7 +146,7 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
       return true;
     } catch (error) {
       console.error("Could not save editor content", error);
-      toast.error("Could not save. Your changes are still here.");
+      notifyError(error, { action: "save-task-detail-editor", fallback: "Could not save. Your changes are still here." });
       return false;
     } finally {
       saveInFlightRef.current = false;

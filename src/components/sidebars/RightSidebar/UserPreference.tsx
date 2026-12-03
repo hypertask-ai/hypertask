@@ -1,5 +1,5 @@
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { ComponentType, useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -151,8 +151,8 @@ const UserPreferenceSidebar = ({
       .catch(() => undefined)
       .then(async () => {
         try {
-          const updated = await saveAutoDescriptionPreference(nextValue);
-          if (updated) {
+          const result = await saveAutoDescriptionPreference(nextValue);
+          if (result.ok) {
             autoDescriptionConfirmedValue.current = nextValue;
             if (updateVersion === autoDescriptionUpdateVersion.current) {
               queryClient.setQueryData<IUserPreferences>(
@@ -167,7 +167,7 @@ const UserPreferenceSidebar = ({
           }
           if (updateVersion !== autoDescriptionUpdateVersion.current) return;
 
-          toast.error("Could not update description suggestions");
+          notifyError(result.error, { action: "update-description-suggestions", fallback: "Could not update description suggestions" });
           try {
             await queryClient.invalidateQueries(
               { queryKey: USER_PREFERENCES_QUERY_KEY },
@@ -201,15 +201,19 @@ const UserPreferenceSidebar = ({
     updateUserPreferences({ shareReadReceipts: nextShareReadReceipts });
   };
 
-  const saveAutoDescriptionPreference = async (value: boolean) => {
+  const saveAutoDescriptionPreference = async (
+    value: boolean,
+  ): Promise<{ ok: true } | { ok: false; error?: unknown }> => {
     try {
       const response = await axios.post(userPreferencesRoute, {
         autoDescriptionSuggestions: value,
       });
-      return response.status === 200 && Boolean(response.data.settings);
+      return response.status === 200 && Boolean(response.data.settings)
+        ? { ok: true }
+        : { ok: false };
     } catch (error) {
       console.log("🚀 ~ saveAutoDescriptionPreference ~ error:", error);
-      return false;
+      return { ok: false, error };
     }
   };
 
