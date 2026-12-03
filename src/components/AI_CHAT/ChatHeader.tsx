@@ -543,7 +543,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
       onClick={() => { if (sidebarChats) { closeConversations(); closeAgents(); setIsOverflowOpen(false); } setIsDropdownOpen((open) => !open); }}
       aria-label="Chat history" aria-controls="ai-chat-session-history" aria-expanded={isDropdownOpen}
       className={isMbl
-        ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`
+        ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`
         : "text-icon-dark-gray hover:text-white-black"}>
       <History size={isMbl ? 20 : 16} strokeWidth={1.75} />
     </button>
@@ -558,7 +558,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           closeConversations();
           setAgentsOpen((open) => !open);
         }}
-        className={isMbl ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black` : "block text-icon-dark-gray hover:text-white-black"}>
+        className={isMbl ? `flex h-11 w-11 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black` : "block text-icon-dark-gray hover:text-white-black"}>
         <Bot size={isMbl ? 20 : 16} strokeWidth={1.75} />
       </button>
     </div>
@@ -576,7 +576,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           type="button"
           onClick={togglePopover}
           aria-label="Close AI chat"
-          className={`flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`}
+          className={`flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black`}
         >
           <ChevronDown size={22} strokeWidth={1.75} />
         </button>
@@ -628,7 +628,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           onClick={handleStartNewSession}
           disabled={isStartingNewSession}
           aria-label="New chat"
-          className={`flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black disabled:cursor-wait disabled:opacity-50`}
+          className={`flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center ${chatCleanup ? "rounded-[4px]" : "rounded-full [.ht-square-corners_&]:rounded-[4px]"} text-icon-dark-gray hover:bg-hover-active hover:text-white-black disabled:cursor-wait disabled:opacity-50`}
         >
           <SquarePen size={20} strokeWidth={1.75} />
         </button>

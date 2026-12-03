@@ -47,7 +47,7 @@ export function AvailableToolsSection() {
           type="button"
           onClick={() => setExpanded(!expanded)}
           className={cn(
-            "flex items-center justify-center w-full gap-2 mt-2 px-3 py-2.5 rounded-lg text-meta font-medium transition-colors",
+            "flex items-center justify-center w-full gap-2 mt-2 px-3 py-2.5 rounded-lg [.ht-square-corners_&]:rounded-[4px] text-meta font-medium transition-colors",
             "bg-cardBackground hover:bg-hover-active text-white-black"
           )}
         >

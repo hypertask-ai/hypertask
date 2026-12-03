@@ -228,6 +228,7 @@ test("listener migrates saved themes on width and device scheme changes without 
           contains: value => classes.has(value),
           add: (...values) => values.forEach(value => classes.add(value)),
           remove: (...values) => values.forEach(value => classes.delete(value)),
+          toggle: (value, force) => force ? classes.add(value) : classes.delete(value),
         },
         getAttribute: key => attributes[key],
         setAttribute: (key, value) => { attributes[key] = value; },
@@ -237,9 +238,10 @@ test("listener migrates saved themes on width and device scheme changes without 
     const listener = load("src/lib/contexts/ThemeListener.tsx", {
       react: { useEffect: effect => { cleanup = effect(); } },
       "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
-      "@/hooks/useFlag": { useFlag: key => key === "htpr-8054-graphite-2" || enabled, useFlagLoaded: () => true },
+      "@/hooks/useFlag": { useFlag: key => key === "htpr-8054-graphite-2" || (key !== "htpr-9000-square-corners" && enabled), useFlagLoaded: () => true },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
       "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
+      "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, {
       document,
@@ -302,7 +304,7 @@ test("listener preserves the server theme until restoration switches load", () =
       get cookie() { return "theme=graphite"; },
       set cookie(_) { assert.fail("listener must not write cookies"); },
       documentElement: {
-        classList: { [Symbol.iterator]: () => classes.values(), contains: value => classes.has(value), add: (...values) => values.forEach(value => classes.add(value)), remove: (...values) => values.forEach(value => classes.delete(value)) },
+        classList: { [Symbol.iterator]: () => classes.values(), contains: value => classes.has(value), add: (...values) => values.forEach(value => classes.add(value)), remove: (...values) => values.forEach(value => classes.delete(value)), toggle: (value, force) => force ? classes.add(value) : classes.delete(value) },
         getAttribute: key => attributes[key],
         setAttribute: (key, value) => { writes++; attributes[key] = value; },
       },
@@ -314,6 +316,7 @@ test("listener preserves the server theme until restoration switches load", () =
       "@/hooks/useFlag": { useFlag: () => true, useFlagLoaded: () => true },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "rounded" },
       "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "graphite2" },
+      "@/lib/flags/definitions/htpr-9000-square-corners": { HTPR_9000_SQUARE_CORNERS_FLAG: "htpr-9000-square-corners" },
       "@/lib/themePreferences": jiti("../src/lib/themePreferences.ts"),
     }, { document, window: { matchMedia: () => media }, MutationObserver: class { observe() {} disconnect() {} } });
     listener();

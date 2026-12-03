@@ -9,6 +9,7 @@ const projectId = 3854;
 const teamId = "team_without_inference_key";
 const sharedKey = "vck_fixture_shared_allowance";
 const reports = [];
+const serverFaults = [];
 const keyLookups = [];
 let plan = "Pro";
 let teamKeys = {};
@@ -76,6 +77,7 @@ stubModule("src/app/api/ai/_lib/boardTemplateContext.ts", { BOARD_TEMPLATE_LIMIT
 stubModule("src/app/api/ai/_lib/requestUser.ts", { getAiRequestUser: async () => ({ id: userId }) });
 stubModule("src/lib/mcp/routeWrapper.ts", {
   wrapMcpRoute: (handler) => handler,
+  reportServerFault: (_request, error) => serverFaults.push(error),
   validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
   checkMcpRouteRateLimit: async () => null,
 });
@@ -112,6 +114,7 @@ test.beforeEach(() => {
   preparationError = null;
   inferenceCalls = 0;
   reports.length = 0;
+  serverFaults.length = 0;
   keyLookups.length = 0;
 });
 test.after(() => {
@@ -215,4 +218,5 @@ test("unexpected errors, even with the same key-error message, remain 500 and ar
     assert.equal(reports[0].extra.stage, "request");
     assert.equal(inferenceCalls, 0);
   }
+  assert.deepEqual(serverFaults, [preparationError]);
 });

@@ -1,6 +1,6 @@
 import { AccountSkillAccessError } from "@/app/api/ai/_lib/skillAccess";
-import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
-import { reportError } from "@/lib/errors/reportError";
+import { wrapMcpRoute, reportServerFault, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -68,6 +68,7 @@ export async function POST(request: NextRequest) {
     });
     const draft = await generateTaskWriterDraft(body, userId, ctx.agentId, undefined, ctx.teamScope);
     if (!draft.success) {
+      reportServerFault(request, new Error(draft.error));
       return NextResponse.json(
         { success: false, error: draft.error },
         { status: 500 }
@@ -118,12 +119,13 @@ export async function POST(request: NextRequest) {
       url: "/api/mcp/ai/task-writer",
       stage: "request",
       error,
-      });
+    });
     console.error("[mcp/ai/task-writer] error");
-    return NextResponse.json(
-      { success: false, error: errorMessage(error) },
-      { status: 500 }
-    );
+    if (classifySafeProviderError(error) !== "provider_error") {
+      return NextResponse.json({ success: false, error: message }, { status: 502 });
+    }
+    reportServerFault(request, error);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 
   })(request)

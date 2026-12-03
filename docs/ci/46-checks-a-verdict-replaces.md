@@ -8,14 +8,12 @@ now enforced by the verifier or by a lane that was already running.
 
 ### UX sign-off
 
-[`ux-signoff-gate.yml`](../.github/workflows/ux-signoff-gate.yml) no longer runs on
-a pull request event. It runs on manual dispatch and on the hourly sweep
-[`ux-signoff-chain.yml`](../.github/workflows/ux-signoff-chain.yml) dispatches,
-which reconciles every open production pull request from its ticket comments and
-posts the same `ux-signoff` status. A person's sign-off is not something a check
-can produce, and the verifier drives the journeys the sign-off is about, so the
-status is a signal within the hour instead of a job on every push. The rules in
-[`.claude/reference/flags.md`](../../.claude/reference/flags.md) are unchanged.
+The `ux-signoff` lane is gone (HTPR-9864). Its hourly chain stopped dispatching it
+first, then the gate, its script and its tests were deleted. Visible UI no longer
+waits on a pre-build wireframe sign-off: it ships behind a ticket-specific Owner + QA
+flag, `feature-flag-gate` still checks that flag, and live proof plus clear review
+notes go on the ticket before the flag widens to Everyone. See
+[`.claude/reference/flags.md`](../../.claude/reference/flags.md).
 
 ### Feature-map coverage
 
@@ -55,8 +53,9 @@ steps a build away buys nothing a red check on the head does not already say.
 
 ### Test lanes on a pull request
 
-A production push still runs the full suite in six pool lanes plus two serial
-lanes. A pull request runs the selector's scoped pick in three pool lanes plus one
-serial lane, so a head pays four test jobs instead of eight. The lane plan is the
-same `shard-tests.mjs` partition; only its lane count changes, and `--check`,
-`--prove` and the shard matrix all read the same two numbers.
+A production push runs the full suite in six pool lanes plus two serial lanes.
+Since HTPR-9848 a pull request runs the selector's pick in the same six pool
+lanes plus two serial lanes, so a full-suite pull request waits about half as
+long on its slowest lane as it did on three. The lane plan is the same
+`shard-tests.mjs` partition, and `--check`, `--prove` and the shard matrix all
+read the same two numbers.

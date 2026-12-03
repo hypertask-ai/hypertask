@@ -14,9 +14,11 @@ const lanes = [
   "eslint",
   "feature-map-change",
   "github-comments",
+  "guarded-writes",
   "lint-overlap-guard",
   "oxlint",
   "paid-api-cost-notes",
+  "skip-metadata",
   "typescript",
 ];
 const launchedBeforeTests = ["board-registration-boundaries", "github-comments"];
