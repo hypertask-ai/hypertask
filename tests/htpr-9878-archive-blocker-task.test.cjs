@@ -1,28 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 require("tsx/cjs");
 
-const root = path.resolve(__dirname, "..");
-function load(relativePath, stubs = {}) {
-  const filename = path.join(root, relativePath);
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    fileName: filename,
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => stubs[specifier] ?? createRequire(filename)(specifier), loaded, loaded.exports,
-  );
-  return loaded.exports;
-}
+const load = (relativePath, stubs = {}) => {
+  const requireReal = createRequire(path.join(root, relativePath));
+  return loadModule(relativePath, new Proxy(stubs, {
+    has: () => true,
+    get: (target, specifier) => target[specifier] ?? requireReal(specifier),
+  }));
+};
 
 const builtin = load("src/lib/constants/builtinViews.ts");
 
