@@ -19,7 +19,7 @@ export function changedSources(fork, head) {
     const status = fields[index++];
     const from = status.startsWith("R") ? fields[index++] : undefined;
     const file = fields[index++];
-    if (/\.(?:tsx?|jsx?)$/.test(file)) changed.push({ file, baseFile: status.startsWith("A") ? null : from ?? file });
+    if (/\.(?:[cm]?js|jsx|ts|tsx)$/.test(file)) changed.push({ file, baseFile: status.startsWith("A") ? null : from ?? file });
   }
   return changed;
 }

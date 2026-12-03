@@ -13,7 +13,7 @@ const message = "Raw toast.error hides failures from tracking. Call notifyError(
 async function lint(source, file = "src/lib/scratch/toast.ts") {
   const { noRawToastErrorLintConfig } = await rulePromise;
   return new Linter({ cwd: root }).verify(source, [
-    { files: ["**/*.{ts,tsx,js,jsx}"], languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } } },
+    { files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"], languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } } },
     noRawToastErrorLintConfig,
   ], { filename: resolve(root, file), allowInlineConfig: false });
 }
@@ -23,7 +23,7 @@ const rawErrors = (count) => [
   ...Array.from({ length: count }, (_, index) => `toast.error("Failure ${index + 1}");`),
 ].join("\n");
 
-for (const extension of ["ts", "tsx", "js", "jsx"]) {
+for (const extension of ["ts", "tsx", "js", "jsx", "mjs", "cjs"]) {
   test(`new raw toast.error calls in .${extension} files fail the ratchet`, async () => {
     const { newRawToastErrorFindings } = await rulePromise;
     const source = `${rawErrors(1)}\n${extension.endsWith("x") ? "const view = <div />;" : ""}`;
@@ -93,6 +93,28 @@ test("increasing the count by one returns the extra finding", async () => {
   assert.equal(findings.length, 1);
   assert.equal(findings[0].ruleId, ruleId);
   assert.equal(findings[0].line, 4);
+  assert.equal(findings[0].message, message);
+});
+
+test("inserting a new raw error before legacy calls reports the inserted line", async () => {
+  const { newRawToastErrorFindings } = await rulePromise;
+  const baseSource = rawErrors(2);
+  const headSource = baseSource.replace("\n", '\ntoast.error("New failure");\n');
+  const findings = newRawToastErrorFindings(baseSource, headSource, "src/lib/scratch/toast.ts");
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].ruleId, ruleId);
+  assert.equal(findings[0].line, 2);
+  assert.equal(findings[0].message, message);
+});
+
+test("duplicating a legacy raw error reports the added line", async () => {
+  const { newRawToastErrorFindings } = await rulePromise;
+  const baseSource = rawErrors(2);
+  const headSource = baseSource.replace('toast.error("Failure 1");', 'toast.error("Failure 1");\ntoast.error("Failure 1");');
+  const findings = newRawToastErrorFindings(baseSource, headSource, "src/lib/scratch/toast.ts");
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].ruleId, ruleId);
+  assert.equal(findings[0].line, 3);
   assert.equal(findings[0].message, message);
 });
 

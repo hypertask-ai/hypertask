@@ -47,7 +47,7 @@ export const noRawToastErrorRule = {
 };
 
 export const noRawToastErrorLintConfig = {
-  files: ["src/**/*.{ts,tsx,js,jsx}"],
+  files: ["src/**/*.{ts,tsx,js,jsx,mjs,cjs}"],
   ignores: [HELPER_FILE],
   plugins: {
     "hypertask-errors": {
@@ -64,7 +64,7 @@ export const noRawToastErrorLintConfig = {
 export function newRawToastErrorFindings(baseSource, headSource, file) {
   if (file === HELPER_FILE) return [];
   const findings = (source) => new Linter({ cwd: root })
-    .verify(source, [{ files: ["**/*.{ts,tsx,js,jsx}"], languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } } }, noRawToastErrorLintConfig], {
+    .verify(source, [{ files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"], languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } } }, noRawToastErrorLintConfig], {
       filename: path.resolve(root, file),
       allowInlineConfig: false,
     })
@@ -72,5 +72,28 @@ export function newRawToastErrorFindings(baseSource, headSource, file) {
   const baseFindings = baseSource === null ? [] : findings(baseSource).filter((message) => !message.fatal);
   const headFindings = findings(headSource);
   if (headFindings.some((message) => message.fatal)) return headFindings;
-  return headFindings.slice(baseFindings.length);
+  const extra = headFindings.length - baseFindings.length;
+  if (extra <= 0) return [];
+  const baseLines = (baseSource ?? "").split("\n");
+  const headLines = headSource.split("\n");
+  const baseline = new Map();
+  for (const finding of baseFindings) {
+    const line = baseLines[finding.line - 1]?.trim() ?? "";
+    baseline.set(line, (baseline.get(line) ?? 0) + 1);
+  }
+  const added = [];
+  const familiar = [];
+  for (const finding of headFindings) {
+    const line = headLines[finding.line - 1]?.trim() ?? "";
+    const remaining = baseline.get(line) ?? 0;
+    if (remaining > 0) {
+      baseline.set(line, remaining - 1);
+      familiar.push(finding);
+    } else {
+      added.push(finding);
+    }
+  }
+  return [...added, ...familiar.sort((a, b) => a.line - b.line)]
+    .slice(0, extra)
+    .sort((a, b) => a.line - b.line);
 }
