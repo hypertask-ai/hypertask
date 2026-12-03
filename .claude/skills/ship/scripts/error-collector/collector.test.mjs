@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, rmSync, symlinkSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1242,6 +1242,21 @@ check('install', 'units mirror precedent, installer copies modules/noise and fak
   assert.equal(h.cli('--install', '--dry-run').status, 1);
   const installed = spawnSync(process.execPath, [join(target, 'collector.mjs'), '--install'], { env: h.env, encoding: 'utf8' }); assert.equal(installed.status, 0, installed.stderr);
   h.config({ installFail: true }); assert.equal(h.cli('--install').status, 1);
+}));
+
+check('install', 'installer replaces dangling unit symlinks left by a removed checkout', () => withHarness(async h => {
+  h.env.USER_UNIT_CHECK = '/usr/bin/true';
+  const units = join(h.home, '.config/systemd/user');
+  mkdirSync(units, { recursive: true });
+  const removed = join(h.home, 'removed-checkout/.claude/skills/ship/scripts');
+  for (const suffix of ['service', 'timer']) symlinkSync(join(removed, `error-collector.${suffix}`), join(units, `error-collector.${suffix}`));
+  const result = h.cli('--install'); assert.equal(result.status, 0, result.stderr);
+  for (const suffix of ['service', 'timer']) {
+    const unit = join(units, `error-collector.${suffix}`);
+    assert.ok(lstatSync(unit).isFile());
+    assert.deepEqual(readFileSync(unit), readFileSync(join(HERE, `../error-collector.${suffix}`)));
+  }
+  assert.equal(existsSync(removed), false);
 }));
 
 check('reporting', 'summary-only events are counted but never searched, ticketed or fingerprinted', () => withHarness(async h => {

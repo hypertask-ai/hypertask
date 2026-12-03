@@ -56,11 +56,6 @@
       "reason": "Public share-link lookup. The share id is the capability; there is no user session."
     },
     {
-      "path": "/api/client-error",
-      "match": "exact",
-      "reason": "Browser crash beacon. It only logs, so a signed-out client can report a crash."
-    },
-    {
       "path": "/api/errors",
       "match": "exact",
       "reason": "Client error intake. Public so the browser can report a failure without a session."
