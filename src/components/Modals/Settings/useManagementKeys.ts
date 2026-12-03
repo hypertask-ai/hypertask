@@ -46,12 +46,22 @@ const normalizeKey = (key: ManagementKey): ManagementKey => ({
   id: String(key.id),
 });
 
+type ManagementKeyHttpError = Error & {
+  status?: number;
+  response?: { status: number; data?: Partial<ApiResponse> };
+};
+
 const readResponse = async <T extends ApiResponse>(response: Response) => {
-  const data = (await response.json()) as T;
+  const data = (await response.json().catch(() => ({}))) as Partial<T>;
   if (!response.ok || !data.success) {
-    throw new Error(data.error || "Management key request failed");
+    const requestError: ManagementKeyHttpError = new Error(
+      data.error || "Management key request failed",
+    );
+    requestError.status = response.status;
+    requestError.response = { status: response.status, data };
+    throw requestError;
   }
-  return data;
+  return data as T;
 };
 
 export const useManagementKeys = () => {

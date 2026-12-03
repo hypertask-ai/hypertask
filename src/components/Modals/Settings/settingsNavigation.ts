@@ -11,7 +11,7 @@ import {
 } from "@/store";
 import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import { useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { IProject } from "@/models/model";
 import { boardContextFromPath } from "@/lib/searchArchive";
 import { getAllProjectsMinimal } from "@/utils/api/global/apiHelpers/getAllProjectsMinimal";
@@ -373,7 +373,7 @@ export const useSettingsNavigation = () => {
               : currentProject?.id ?? null;
           }
           if (!githubProjectId) {
-            toast.error("Open Connect GitHub from the board you want to connect");
+            notifyError(new Error("Open Connect GitHub from the board you want to connect"), { action: "open-github-settings", fallback: "Open Connect GitHub from the board you want to connect", bucket: "user" });
             return;
           }
         }
@@ -396,8 +396,8 @@ export const useSettingsNavigation = () => {
             if (!project?.teamId) throw new Error("Board not available");
             setCurrentProject(project);
             setSettingsTeamId(project.teamId);
-          } catch {
-            toast.error("Unable to open settings for this board");
+          } catch (error) {
+            notifyError(error, { action: "open-board-settings", fallback: "Unable to open settings for this board" });
             return;
           }
         }
