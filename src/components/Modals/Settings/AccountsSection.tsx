@@ -352,7 +352,7 @@ const AccountsSection = () => {
             onClick={addAccount}
             type="button"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-active-modal-element">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-active-modal-element">
               <MdAdd size={18} />
             </span>
             Add account
@@ -421,7 +421,7 @@ const AccountsSection = () => {
               onClick={() => void handleAddPasskey()}
               type="button"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-active-modal-element">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-active-modal-element">
                 <MdAdd size={18} />
               </span>
               {passkeyPending === "add" ? "Adding passkey…" : "Add a passkey"}

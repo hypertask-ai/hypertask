@@ -173,7 +173,7 @@ const TrialFooter = () => {
           disabled={activeIndex === 0}
           id="prev"
           onClick={previous}
-          className="p-3 rounded-lg bg-[#D9D9D9] hover:bg-gray-300 disabled:bg-[#D9D9D9]/30 disabled:cursor-not-allowed transition-colors"
+          className="p-3 rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-labelComponent hover:opacity-80 disabled:bg-labelComponent/30 disabled:cursor-not-allowed transition-colors"
         >
           <PrevButton />
         </button>
@@ -181,7 +181,7 @@ const TrialFooter = () => {
           id="next"
           disabled={activeIndex === checkCarousal}
           onClick={next}
-          className="p-3 rounded-lg bg-[#D9D9D9] hover:bg-gray-300 disabled:bg-[#D9D9D9]/30 disabled:cursor-not-allowed  transition-colors"
+          className="p-3 rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-labelComponent hover:opacity-80 disabled:bg-labelComponent/30 disabled:cursor-not-allowed  transition-colors"
         >
           <Next />
         </button>

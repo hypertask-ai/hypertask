@@ -89,7 +89,7 @@ const EmojiComponent = memo(
               : "bg-reactions-others"
           }
 
-          px-2 py-1 text-meta rounded-full w-fit flex items-center
+          px-2 py-1 text-meta rounded-full [.ht-square-corners_&]:rounded-[4px] w-fit flex items-center
             `}
           onMouseEnter={() => {
             calculateTooltipPosition();
