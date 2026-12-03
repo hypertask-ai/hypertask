@@ -24,7 +24,7 @@ import React, {
   useState,
 } from "react";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
 import {
@@ -300,8 +300,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         }),
         queryClient.invalidateQueries({ queryKey: ["inbox"] }),
       ]);
-    } catch {
-      toast.error("Unable to clear blocked by person");
+    } catch (error) {
+      notifyError(error, { action: "clear-blocked-by-person", fallback: "Unable to clear blocked by person" });
     }
   };
   const inColumnDays = daysSince(
@@ -1117,7 +1117,7 @@ function CustomFieldRow({
     } catch (err) {
       console.error("CustomField upsert error:", err);
       setSavedValue(savedValue);
-      toast.error(`Unable to save ${field.name}`);
+      notifyError(err, { action: "save-custom-field-value", fallback: `Unable to save ${field.name}` });
       onEditEnded?.(field.id, savedValue);
     }
   }

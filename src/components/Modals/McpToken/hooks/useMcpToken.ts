@@ -5,6 +5,7 @@ import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-quer
 import { useFlag } from "@/hooks/useFlag"
 import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys"
 import toast from "react-hot-toast"
+import { notifyError } from "@/lib/errors/userError"
 import { usePathname } from "next/navigation"
 import {
   MCP_TOKEN_MASK,
@@ -39,7 +40,7 @@ const checkExistingToken = async () => {
 
 const tokenQuery = { queryKey: ["mcp-token"], queryFn: checkExistingToken, staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false }
 let generating: ReturnType<typeof createToken> | undefined
-const createToken = () => fetch("/api/mcp/token", { method: "POST" }).then(response => response.json())
+const createToken = () => fetch("/api/mcp/token", { method: "POST" }).then(async response => ({ ...(await response.json()), status: response.status }))
 const generateSharedToken = () => generating ??= createToken().finally(() => { generating = undefined })
 export async function ensureMcpToken(queryClient: QueryClient) {
   const existing = await queryClient.fetchQuery(tokenQuery)
@@ -76,11 +77,11 @@ export function useMcpToken(autoGenerate = true, enabled = true) {
         queryClient.setQueryData(tokenQuery.queryKey, { token: tokenValue, expiresAt: data.expiresAt ?? null })
         if (!silent) toast.success("MCP token generated successfully!")
       } else {
-        if (!silent) toast.error(data.error || "Failed to generate token")
+        if (!silent) notifyError(Object.assign(new Error(data.error || "Failed to generate token"), { response: { status: data.status, data } }), { action: "generate-mcp-token", fallback: "Failed to generate token" })
       }
     } catch (error) {
       console.error("Error generating token:", error)
-      if (!silent) toast.error("Failed to generate token")
+      if (!silent) notifyError(error, { action: "generate-mcp-token", fallback: "Failed to generate token" })
     } finally {
       setIsGenerating(false)
     }

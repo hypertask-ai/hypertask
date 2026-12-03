@@ -10,6 +10,7 @@ import axios from "axios";
 import { History, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { getDescriptionVersions } from "@/lib/api/typedClient";
 
@@ -58,7 +59,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
         setData(response);
         setSelectedId(response.versions[0]?.id ?? null);
       } catch (error: unknown) {
-        if (!axios.isCancel(error)) toast.error("Unable to load description versions");
+        if (!axios.isCancel(error)) notifyError(error, { action: "load-description-versions", fallback: "Unable to load description versions" });
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -83,10 +84,7 @@ const TaskDescriptionHistoryModal = ({ taskId, onClose, onRestored }: Props) => 
       toast.success(`Restored description version ${selected.version}`);
       onClose();
     } catch (error: unknown) {
-      const message = axios.isAxiosError<{ error?: string }>(error)
-        ? error.response?.data?.error
-        : undefined;
-      toast.error(message ?? "Unable to restore description");
+      notifyError(error, { action: "restore-description-version", fallback: "Unable to restore description" });
     } finally {
       setRestoring(false);
       setConfirmRestore(false);

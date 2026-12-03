@@ -9,8 +9,7 @@ import { IProject, IProjectsAll } from "@/models/model";
 import { ModalBody } from "reactstrap";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
-import toast from "react-hot-toast";
-import axios from "axios";
+import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 
 type PersonalOptions = {
@@ -189,17 +188,13 @@ const SaveViewModalContent = ({ toggle, initialScreen, onSelect, busy }: {
     async function enterHandler(index: number) {
         if (busy || (busy !== undefined && pending.current)) return
         const name = viewTitle.trim()
-        if (currentScreen.index !== 0 && !name) return toast.error("Give your view a name first")
+        if (currentScreen.index !== 0 && !name) return notifyError(new Error("Give your view a name first"), { action: "validate-view-name", fallback: "Give your view a name first", bucket: "user" })
         pending.current = true
         try {
             const nextScreen = await onSelect(currentScreen, index, name)
             if (nextScreen) setCurrentScreen(nextScreen)
         } catch (error) {
-            toast.error(
-                axios.isAxiosError(error) && typeof error.response?.data?.message === "string"
-                    ? error.response.data.message
-                    : "Could not save the view"
-            )
+            notifyError(error, { action: "save-view", fallback: "Could not save the view" })
         } finally {
             pending.current = false
         }

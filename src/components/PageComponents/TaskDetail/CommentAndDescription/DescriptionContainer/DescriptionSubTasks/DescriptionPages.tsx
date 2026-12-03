@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
@@ -60,9 +61,9 @@ const DescriptionPages = () => {
       const list = await listBrowserPages();
       if (pendingRun.current === run) pendingRun.current = 0;
       if (mounted.current) setPageOptions(list);
-    } catch {
+    } catch (error) {
       if (pendingRun.current === run) pendingRun.current = 0;
-      if (mounted.current) toast.error("Could not load pages");
+      if (mounted.current) notifyError(error, { action: "load-browser-pages", fallback: "Could not load pages" });
     }
   }, []);
   const linkFromEvent = useCallback(() => {
@@ -91,8 +92,8 @@ const DescriptionPages = () => {
       await changePageLink({ publicId, taskId: currentTask.id });
       refetch();
       toast.success("Page linked");
-    } catch {
-      toast.error("Could not link page");
+    } catch (error) {
+      notifyError(error, { action: "link-browser-page", fallback: "Could not link page" });
     }
   };
 
