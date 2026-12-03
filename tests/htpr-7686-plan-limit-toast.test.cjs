@@ -260,7 +260,7 @@ test("phone Send preserves the draft and attachment chip when upload or finalize
     assert.equal(state.attachments, chips);
     assert.deepEqual(state.attachments, [file]);
     assert.deepEqual(queued, []);
-    assert.deepEqual(toasts, [isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`]);
+    assert.deepEqual(toasts, [error.response?.status === 402 ? error.response.data.message : `Could not upload "${file.name}". Please try again.`]);
   }
 });
 
