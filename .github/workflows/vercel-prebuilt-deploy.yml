@@ -15,7 +15,7 @@ env:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || vars.VERCEL_PREBUILT_DEPLOY == 'true')
+    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || vars.VERCEL_PREBUILT_DEPLOY != 'false')
     concurrency:
       group: vercel-prebuilt-deploy
       cancel-in-progress: true
@@ -27,6 +27,32 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 200
+
+      - name: Disconnect Vercel git auto-builds
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          project_url="https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID"
+          link=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "$project_url" | jq -r '.link.type // empty') || link=""
+          if [ -z "$link" ]; then
+            echo "Vercel git auto-builds already disconnected."
+            exit 0
+          fi
+          echo "Vercel project is linked to git ($link). Disconnecting git auto-builds."
+          status=$(curl -s -o /tmp/vercel-git-unlink.json -w '%{http_code}' -X PATCH "$project_url" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"gitRepository":null}')
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Failed to disconnect Vercel git auto-builds (HTTP $status): $(cat /tmp/vercel-git-unlink.json)"
+            exit 1
+          fi
+          remaining=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "$project_url" | jq -r '.link.type // empty') || remaining=""
+          if [ -n "$remaining" ]; then
+            echo "::error::Vercel git auto-builds are still linked to git ($remaining) after the unlink request"
+            exit 1
+          fi
+          echo "Vercel git auto-builds disconnected. Vercel will no longer build on git pushes."
 
       - name: Decide whether app inputs changed since the live deploy
         id: scope
