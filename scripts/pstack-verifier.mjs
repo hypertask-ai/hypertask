@@ -1204,6 +1204,9 @@ export async function drivePlan({ browser, plan, base, shotsRoot, videoDir = "",
   const first = lanes[0] ?? { steps: [], expects: [], navigations: [], offOrigin: [] };
   return { journeys: lanes.flatMap((lane) => lane.journeys), steps: first.steps, expects: first.expects, navigations: first.navigations, offOrigin: [...offOrigin, ...lanes.flatMap((lane) => lane.offOrigin)] };
 }
+export function readEnv(base = process.env) {
+  return { ...base, GH_TOKEN: base.GH_READ_TOKEN || base.GH_TOKEN };
+}
 export function githubEnv(base = process.env) {
   if (!base.GH_TOKEN) throw new Error("gh token is missing");
   const env = { ...base };
@@ -1228,6 +1231,7 @@ function secretValues() {
     process.env.DEEPSEEK_API_KEY,
     process.env.OPENROUTER_API_KEY,
     process.env.GH_TOKEN,
+    process.env.GH_READ_TOKEN,
     process.env.HYPERTASK_RUNNERS_KEY,
     ...heldSecrets,
   ].filter(Boolean);
@@ -1538,8 +1542,15 @@ function requireRepo(repo) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? "")) throw new Error("repository is not a name");
   return repo;
 }
+function writeRequest(args) {
+  const at = args.findIndex((arg) => arg === "--method" || arg === "-X");
+  return at >= 0 && String(args[at + 1] ?? "").toUpperCase() !== "GET";
+}
+export function requestEnv(args, base = process.env) {
+  return writeRequest(args) ? base : readEnv(base);
+}
 export function gh(args) {
-  const result = spawnSync("gh", args, { encoding: "utf8", env: githubEnv(), maxBuffer: 128 * 1024 * 1024 });
+  const result = spawnSync("gh", args, { encoding: "utf8", env: githubEnv(requestEnv(args)), maxBuffer: 128 * 1024 * 1024 });
   if (result.error) throw new Error(`gh ${args[0]}: ${result.error.code ?? result.error.message}`);
   if (result.status !== 0) throw new Error((result.stderr || `gh ${args[0]} failed`).split("\n")[0]);
   return result.stdout;
