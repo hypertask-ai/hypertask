@@ -9,7 +9,7 @@
                               take 390x844 and 1440x900 screenshots in all four themes as QA
                               user 985, write today.json and show them in a Today section
   wireframe publish <TICKET> --question "Build this?"
-                              upload as waiting, verify, capture PNG, comment and request UX sign-off
+                              upload as waiting, verify, capture PNG, and comment
   wireframe publish <TICKET> --no-comment
                               upload only as waiting (also the default for BASE)
   wireframe status <TICKET> waiting|approved|rejected
@@ -457,20 +457,9 @@ def read_manifest(file):
 def ticket_info(ticket):
     try:
         t = json.loads(run(["hypertask", "tasks", "get", ticket]).stdout)["tasks"][0]
-        return t["title"], f"https://app.hypertask.ai/detail/project-{t['projectId']}/{t['uniqueIndex']}", int(t["projectId"])
+        return t["title"], f"https://app.hypertask.ai/detail/project-{t['projectId']}/{t['uniqueIndex']}"
     except (subprocess.CalledProcessError, ValueError, KeyError, IndexError, TypeError):
         raise SystemExit(f"cannot read ticket {ticket}")
-
-
-def ux_signoff(project_id):
-    try:
-        data = json.loads(run(["hypertask", "sections", "list", "--project", str(project_id), "--json"]).stdout)
-        sections = data["sections"]
-        if data.get("success") is False or not isinstance(sections, list):
-            raise ValueError("cannot read sections")
-        return any(s["section_title"] == "UX Sign-off" for s in sections)
-    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
-        return project_id == 15
 
 
 LINK_JS = r"""
@@ -730,7 +719,7 @@ def mobile_base(ticket, route):
         cloned = Path(path).read_text()
     finally:
         Path(path).unlink(missing_ok=True)
-    _, turl, _ = ticket_info(ticket)
+    _, turl = ticket_info(ticket)
     link = f'<div id="wireframe-ticket" style="padding:4px 8px;font-size:14px"><a href="{html.escape(turl, quote=True)}" style="color:inherit">{html.escape(ticket.upper())}</a></div>'
     cloned = re.sub(r"(<body[^>]*>)", lambda match: match.group(1) + link, cloned, count=1)
     dst.write_text(cloned)
@@ -856,7 +845,7 @@ def main():
         f = BASE / "base-kit.html" if base else HOME / t / "index.html"
         if cmd == "publish" and not f.is_file():
             raise SystemExit(f"local file missing: {f}; run: wireframe new {t}")
-        title, turl, project_id = ("Base kit: full app", "https://app.hypertask.ai/detail/project-4060/255", 4060) if base else ticket_info(t)
+        title, turl = ("Base kit: full app", "https://app.hypertask.ai/detail/project-4060/255") if base else ticket_info(t)
         if cmd == "publish" and not base:
             publish_guard(f, turl)
         sh = share()
@@ -877,8 +866,6 @@ def main():
                     "<p>No: nothing gets built; say what to change.</p>"
                     f"<p>My recommendation: {html.escape(opts.recommendation.strip())}. Why: {html.escape(opts.why.strip())}</p>")
             run(["vcc", "comment", "add", t, "--kind", "question", "--text", text, "--attach", str(png)])
-            if ux_signoff(project_id):
-                run(["vcc", "task", "move", t, "--section", "UX Sign-off"])
         print(url)
         print(f"{sh.BASE}/wireframes")
     elif cmd == "remove":

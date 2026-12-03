@@ -79,7 +79,7 @@ const gateTable = (gate = "`scripts/gate.mjs`", check = "`plugin/rule`") =>
   `## Codebase and CI gates\n| Constraint | Gate file | Check or ESLint rule |\n| --- | --- | --- |\n| Constraint one | ${gate} | ${check} |`;
 
 test("codebase gates name existing files and registered ESLint rules without dependencies", () => {
-  assert.equal(codebaseGates(tableMarkdown).length, 11);
+  assert.equal(codebaseGates(tableMarkdown).length, 12);
   assert.deepEqual(gateProblems(tableMarkdown), []);
   assert.equal(execFileSync(process.execPath, [join(root, "scripts/check-rule-table.mjs")], {
     cwd: root, encoding: "utf8", timeout: 2000,

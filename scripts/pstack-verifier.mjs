@@ -1966,7 +1966,7 @@ export function candidateSources(sha, spawn = spawnSync) {
     return result.stdout;
   };
   if (spawn("git", ["cat-file", "-e", `${sha}^{commit}`], options).status !== 0) git(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "fetch", "--no-tags", "--depth=1", "origin", sha]);
-  const sources = git(["ls-tree", "-rz", "--name-only", sha, "--", "src/"]).split("\0").filter((file) => file.startsWith("src/") && !file.includes("..") && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(file));
+  const sources = git(["ls-tree", "-rz", "--name-only", sha, "--", "src/"]).split("\0").filter((file) => file.startsWith("src/") && !file.split("/").includes("..") && /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(file));
   const batch = git(["cat-file", "--batch"], { input: sources.map((file) => `${sha}:${file}\n`).join(""), encoding: null });
   const texts = new Map();
   let at = 0;
