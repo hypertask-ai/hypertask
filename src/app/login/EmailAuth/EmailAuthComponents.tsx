@@ -38,21 +38,13 @@ const defaultHeading = "text-white-black"
 const defaultEmphasis = "font-semibold text-white-black"
 const defaultLink = "inline-flex items-center gap-1.5 text-content text-text-light-gray transition-colors hover:text-white-black"
 
-const primaryButton = (styleConfig?: EmailAuthStyleConfig) =>
-  cn(styleConfig?.button, styleConfig?.buttonPrimary ?? defaultButtonPrimary)
-
-const secondaryButton = (styleConfig?: EmailAuthStyleConfig) =>
-  cn(styleConfig?.button, styleConfig?.buttonSecondary ?? defaultButtonSecondary)
+const primaryButton = (styleConfig?: EmailAuthStyleConfig) => cn(styleConfig?.button, styleConfig?.buttonPrimary ?? defaultButtonPrimary)
+const secondaryButton = (styleConfig?: EmailAuthStyleConfig) => cn(styleConfig?.button, styleConfig?.buttonSecondary ?? defaultButtonSecondary)
 
 function TroubleLink({ href, styleConfig }: { href: string; styleConfig?: EmailAuthStyleConfig }) {
   return (
     <div className="mt-4 text-center">
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={styleConfig?.link ?? defaultLink}
-      >
+      <a href={href} target="_blank" rel="noopener noreferrer" className={styleConfig?.link ?? defaultLink}>
         <CircleQuestionMark className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
         <span>Trouble logging in?</span>
       </a>
@@ -60,13 +52,7 @@ function TroubleLink({ href, styleConfig }: { href: string; styleConfig?: EmailA
   )
 }
 
-function InboxHeader({ title, body, iconPath, state, styleConfig }: {
-  title: string
-  body: string
-  iconPath: string
-  state: EmailAuthState
-  styleConfig?: EmailAuthStyleConfig
-}) {
+function InboxHeader({ title, body, iconPath, state, styleConfig }: { title: string; body: string; iconPath: string; state: EmailAuthState; styleConfig?: EmailAuthStyleConfig }) {
   return (
     <div className="text-center mb-6">
       <div className={styleConfig?.iconWrapper ?? defaultIconWrapper}>
@@ -74,12 +60,8 @@ function InboxHeader({ title, body, iconPath, state, styleConfig }: {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={iconPath} />
         </svg>
       </div>
-      <h2 className={cn("text-subheading font-semibold mb-2", styleConfig?.heading ?? defaultHeading)}>
-        {title}
-      </h2>
-      <p className={cn("mb-4", styleConfig?.text ?? defaultText)}>
-        {body}
-      </p>
+      <h2 className={cn("text-subheading font-semibold mb-2", styleConfig?.heading ?? defaultHeading)}>{title}</h2>
+      <p className={cn("mb-4", styleConfig?.text ?? defaultText)}>{body}</p>
       <p className={cn("text-content mb-4", styleConfig?.textSecondary ?? defaultTextSecondary)}>
         Please check your inbox at <strong className={styleConfig?.emphasis ?? defaultEmphasis}>{state.email}</strong>
       </p>
