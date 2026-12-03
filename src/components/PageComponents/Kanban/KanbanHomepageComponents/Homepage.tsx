@@ -24,6 +24,7 @@ import { IAgent, ILabel, IProject, ISection, IUser, IPriority, IEstimate, ITaskL
 import { useUndoContext } from "@/hooks/General/useUndo";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import globalAPIHandlers from "@/utils/api/global";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
@@ -371,7 +372,7 @@ const HomePage = ({
         setBoardColumnsViewAPI(_currentProject, updatedColumns);
       } catch (persistError) {
         console.log("🚀 ~ handleColumnDragEnd ~ persist failed:", persistError);
-        toast.error("Column order could not be saved");
+        notifyError(persistError, { action: "save-column-order", fallback: "Column order could not be saved" });
       }
     } catch (error) {
       console.log("🚀 ~ handleColumnDragEnd ~ error:", error);
@@ -517,8 +518,8 @@ const HomePage = ({
     try {
       await deleteItem(taskInfo?.section, taskInfo?.id, taskInfo?.parentTask, tasksToDelete)
       toggleDeleteModal(false)
-    } catch {
-      toast.error("Unable to delete task")
+    } catch (error) {
+      notifyError(error, { action: "delete-task", fallback: "Unable to delete task" })
     } finally {
       setLoading(false)
     }
