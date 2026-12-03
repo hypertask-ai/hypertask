@@ -53,8 +53,8 @@ test("htpr-7786-log-email-ok", () => {
   assert.equal(activityDataAssignsMetadata("prisma.user_Activity.create({ data: { userId: 1, metadata: \"note\" } })"), true);
   for (const file of activityWriters) assert.equal(activityDataAssignsMetadata(read(file)), false, file);
   const helper = read("src/utils/controllers/logs/quietPersonalLog.ts");
-  const flagAt = helper.indexOf("await isFeatureEnabled");
-  assert.ok(helper.lastIndexOf("try", flagAt) < flagAt && helper.indexOf("catch", flagAt) > flagAt);
+  assert.match(helper, /logRecord\(label, ids, raw\)/);
+  assert.doesNotMatch(helper, /isFeatureEnabled|console\.log\(label, raw\)/);
   const reminder = read("src/pages/api/queues/inboxReminder.ts");
   assert.ok(reminder.indexOf("await logPersonal") > reminder.indexOf("status(401)"));
   const schema = read("src/prisma/schema.prisma");

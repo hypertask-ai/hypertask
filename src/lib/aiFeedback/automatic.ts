@@ -7,14 +7,13 @@ import type { PortableTool } from '@/lib/mcp-server/stateless-http'
 import { callerCanFixRefusal, quietFixableReports } from './callerFixable'
 import { deferFailure, failureKey, noteSuccess } from './retryQuiet'
 import { HTPR_7838_CONFLICT_NO_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7838-conflict-no-feedback'
-import { HTPR_7819_NOT_FOUND_NO_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7819-not-found-no-feedback'
 
 const EXPECTED_ANSWER_FLAGS: Record<number, string> = {
   409: HTPR_7838_CONFLICT_NO_FEEDBACK_FLAG,
-  404: HTPR_7819_NOT_FOUND_NO_FEEDBACK_FLAG,
 }
 
 async function answerIsExpected(status: number, userId: number): Promise<boolean> {
+  if (status === 404) return true
   const flag = EXPECTED_ANSWER_FLAGS[status]
   if (!flag) return false
   try {

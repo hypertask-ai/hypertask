@@ -1,4 +1,4 @@
-import { HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { ensureHtpr7038ModelReset } from "@/lib/ai/htpr7038ModelReset";
 import { NextResponse } from "next/server";
 
@@ -230,14 +230,10 @@ export async function loadTurnModel(body: ChatRequest, dbUser: AuthedUser) {
         : undefined;
       if (!provider && selection.provider === "openrouter") provider = "openrouter";
       if (provider && provider !== "custom" && !resolveTeamProviderEnabled(teamProviderSettings, provider)) {
-        const refuseDisabledPick = await import("@/lib/flags")
-          .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7796_DISABLED_PROVIDER_PICK_FLAG, dbUser.id));
-        if (refuseDisabledPick) {
-          return createSseErrorResponse(
-            `${getAiProviderInfo(provider)?.label ?? provider} is off for this team. Enable it in Settings > AI models > Providers.`,
-            403,
-          );
-        }
+        return createSseErrorResponse(
+          `${getAiProviderInfo(provider)?.label ?? provider} is off for this team. Enable it in Settings > AI models > Providers.`,
+          403,
+        );
       }
     }
     if (selection.modelOption) {

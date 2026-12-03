@@ -58,12 +58,11 @@ const tasks = Array.from({ length: 12 }, (_, index) => ({
   status: "Normal", updatedAt: "2026-11-11", uniqueIndex: index + 1,
 }));
 
-function retrievalFixture({ enabled = true, taskRows = tasks, commentRows = rankedComments, authorize } = {}) {
+function retrievalFixture({ taskRows = tasks, commentRows = rankedComments, authorize } = {}) {
   const { search } = searchFixture(commentRows);
   let requestedRanking;
   const { retrieveBoardKnowledge } = load("src/lib/rag/retrieveBoardKnowledge.ts", {
     "@/lib/prisma": { default: { project: { findMany: async () => [{ id: 15 }] } } },
-    "@/lib/flags": { isFeatureEnabled: async () => enabled },
     "@/lib/auth/agentScope": { recordAgentBoardScopeMiss: () => {} },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "./authorizeIndexedRows": { authorizeIndexedRows: authorize ?? (async (taskRows, commentRows) => ({ taskRows, commentRows })) },
@@ -78,23 +77,15 @@ function retrievalFixture({ enabled = true, taskRows = tasks, commentRows = rank
   };
 }
 
-test("AI retrieval includes the best comment with ten competing tickets; reports paired recall@10", async () => {
-  const baseline = retrievalFixture({ enabled: false });
-  const enabled = retrievalFixture();
-  const before = await baseline.retrieve();
-  const after = await enabled.retrieve();
-  assert.equal(before.success, true);
-  assert.equal(after.success, true);
-  assert.equal(baseline.requestedRanking(), false);
-  assert.equal(enabled.requestedRanking(), true);
-  const hit = result => Number(result.documents.some(doc => doc.type === "comment" && doc.commentId === 101));
-  assert.equal(hit(before), 0);
-  assert.equal(hit(after), 1);
-  assert.deepEqual(after.documents.map(doc => doc.type), ["task", "comment", "task", "comment", "task", "comment", "task", "task", "task", "task"]);
-  assert.deepEqual(after.documents.filter(doc => doc.type === "comment").map(doc => doc.commentId), [101, 103, 104]);
-  assert.match(after.documents[1].content, /Comment: The launch was delayed by the supplier\./);
-  assert.equal(after.total, 10);
-  console.log("HTPR-9013 controlled fixture comment recall@10: flag-off=0/1 (0%); flag-on=1/1 (100%); not a corpus-wide relevance score.");
+test("AI retrieval includes the best comment with ten competing tickets", async () => {
+  const f = retrievalFixture();
+  const result = await f.retrieve();
+  assert.equal(result.success, true);
+  assert.equal(f.requestedRanking(), true);
+  assert.deepEqual(result.documents.map(doc => doc.type), ["task", "comment", "task", "comment", "task", "comment", "task", "task", "task", "task"]);
+  assert.deepEqual(result.documents.filter(doc => doc.type === "comment").map(doc => doc.commentId), [101, 103, 104]);
+  assert.match(result.documents[1].content, /Comment: The launch was delayed by the supplier\./);
+  assert.equal(result.total, 10);
 });
 
 test("each lane keeps its rank and fills unused slots from the other lane", async () => {
