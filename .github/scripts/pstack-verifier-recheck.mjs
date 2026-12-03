@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { runStatusBatch } from "./feature-flag-status-batch.mjs";
 
 const compare = createRequire(import.meta.url)("../../scripts/lib/pstack-compare.cjs");
 const VERIFIER_LOGINS = ["github-actions[bot]", "hypertask-runners[bot]"];
@@ -51,7 +52,10 @@ export function workflowRunSha(event) {
 }
 
 export function newestVerifierStatus(statuses) {
-  return (Array.isArray(statuses) ? statuses : []).find((status) => status?.context === "pstack-verifier") ?? null;
+  const stamp = (status) => Date.parse(status?.created_at ?? status?.updated_at ?? "") || 0;
+  return (Array.isArray(statuses) ? statuses : [])
+    .filter((status) => status?.context === "pstack-verifier")
+    .sort((left, right) => stamp(right) - stamp(left))[0] ?? null;
 }
 
 export function selectReruns(items, limit = RERUN_LIMIT) {
@@ -88,8 +92,17 @@ export function dispatchOnProduction(eventName, ref) {
   return ref === "refs/heads/production";
 }
 
+export function readEnv(env = process.env) {
+  return { ...env, GH_TOKEN: env.GH_READ_TOKEN || env.GH_TOKEN };
+}
+
+function writeRequest(args) {
+  const at = args.findIndex((arg) => arg === "--method" || arg === "-X");
+  return at >= 0 && String(args[at + 1] ?? "").toUpperCase() !== "GET";
+}
+
 function gh(args, env = process.env) {
-  const result = spawnSync("gh", args, { encoding: "utf8", env });
+  const result = spawnSync("gh", args, { encoding: "utf8", env: writeRequest(args) ? env : readEnv(env) });
   if (result.status !== 0) throw new Error((result.stderr || "gh failed").split("\n")[0]);
   return result.stdout;
 }
@@ -99,8 +112,8 @@ function runIdFromUrl(url) {
   return match ? match[1] : "";
 }
 
-export function rerunRequest(repo, sha, call) {
-  const statuses = JSON.parse(call(["api", `repos/${repo}/commits/${sha}/statuses`]));
+export function rerunRequest(repo, sha, call, cachedStatuses = null) {
+  const statuses = Array.isArray(cachedStatuses) ? cachedStatuses : JSON.parse(call(["api", `repos/${repo}/commits/${sha}/statuses`]));
   const status = newestVerifierStatus(statuses);
   if (!retryable(status, statuses)) {
     console.log(`skip ${sha}: ${unevaluated(status) ? "evaluation retries exhausted" : "description is not waiting for required checks"}`);
@@ -123,13 +136,27 @@ export function rerunRequest(repo, sha, call) {
   return true;
 }
 
-async function sweep(repo, call) {
+async function batchStatuses(repo, batch, env) {
+  const result = await batch({ repository: repo, env: readEnv(env) });
+  if (result?.exitCode === 0 && result.map && typeof result.map === "object") return result.map;
+  console.log(`batch statuses unavailable: ${result?.error || result?.warning || "unknown error"}`);
+  return {};
+}
+
+export async function sweep(repo, call, { batch = runStatusBatch, env = process.env } = {}) {
   const pulls = await listProductionPulls(async (page) => JSON.parse(call(["api", `repos/${repo}/pulls?state=open&base=production&per_page=100&page=${page}`])));
+  const cached = await batchStatuses(repo, batch, env);
+  const read = new Map();
+  const statusesOf = (sha) => {
+    if (Array.isArray(cached[sha])) return cached[sha];
+    if (!read.has(sha)) read.set(sha, JSON.parse(call(["api", `repos/${repo}/commits/${sha}/statuses`])));
+    return read.get(sha);
+  };
   const waiting = [];
   for (const item of pulls) {
     const sha = item?.head?.sha;
     if (!/^[0-9a-f]{40}$/.test(String(sha ?? ""))) continue;
-    const statuses = JSON.parse(call(["api", `repos/${repo}/commits/${sha}/statuses`]));
+    const statuses = statusesOf(sha);
     const status = newestVerifierStatus(statuses);
     if (!retryable(status, statuses)) continue;
     const runId = runIdFromUrl(status.target_url);
@@ -138,14 +165,14 @@ async function sweep(repo, call) {
       console.log(`skip ${sha}: foreign target_url`);
       continue;
     }
-    waiting.push({ number: item.number, sha, waitingSince: status.created_at });
+    waiting.push({ number: item.number, sha, waitingSince: status.created_at ?? status.updated_at, statuses });
   }
-  for (const item of selectReruns(waiting)) rerunRequest(repo, item.sha, call);
+  for (const item of selectReruns(waiting)) rerunRequest(repo, item.sha, call, item.statuses);
   const drifted = [];
   for (const item of pulls) {
     const sha = item?.head?.sha;
     if (!/^[0-9a-f]{40}$/.test(String(sha ?? ""))) continue;
-    const status = newestVerifierStatus(JSON.parse(call(["api", `repos/${repo}/commits/${sha}/statuses`])));
+    const status = newestVerifierStatus(statusesOf(sha));
     if (!status || status.state !== "success") continue;
     const comments = JSON.parse(call(["api", "--paginate", `repos/${repo}/issues/${item.number}/comments?per_page=100`]));
     const drift = driftOf({ item, comments });
