@@ -11,6 +11,7 @@ const { FLAG_DEFINITIONS_DIRECTORY, parseFlagFiles } = await import("../.github/
 export function generateFlagIndex(root = process.cwd()) {
   const directory = path.join(root, FLAG_DEFINITIONS_DIRECTORY);
   const output = path.join(directory, "index.generated.ts");
+  const keysOutput = path.join(root, "src/lib/flags/keys.generated.ts");
   const ancestors = FLAG_DEFINITIONS_DIRECTORY.split("/").filter(Boolean)
     .map((_, index, parts) => path.join(root, ...parts.slice(0, index + 1)));
   for (const ancestor of ancestors) {
@@ -18,9 +19,9 @@ export function generateFlagIndex(root = process.cwd()) {
     if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`${path.relative(root, ancestor)} must be a regular directory`);
   }
   const names = readdirSync(directory).filter((name) => name !== "index.generated.ts").sort();
-  for (const target of [directory, output, ...names.map((name) => path.join(directory, name))]) {
+  for (const target of [directory, output, keysOutput, ...names.map((name) => path.join(directory, name))]) {
     let stat;
-    try { stat = lstatSync(target); } catch (error) { if (error.code === "ENOENT" && target === output) continue; throw error; }
+    try { stat = lstatSync(target); } catch (error) { if (error.code === "ENOENT" && [output, keysOutput].includes(target)) continue; throw error; }
     if (stat.isSymbolicLink() || (target === directory ? !stat.isDirectory() : !stat.isFile())) {
       throw new Error(`${path.relative(root, target)} must be a regular ${target === directory ? "directory" : "file"}`);
     }
@@ -38,15 +39,22 @@ export function generateFlagIndex(root = process.cwd()) {
     "] as const;",
     "",
   ].join("\n");
-  let existing;
-  try { existing = readFileSync(output, "utf8"); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  if (text !== existing) {
-    const temporary = path.join(path.dirname(directory), `.index.generated.${process.pid}.${randomUUID()}.tmp`);
-    try {
-      writeFileSync(temporary, text, { flag: "wx" });
-      renameSync(temporary, output);
-    } finally {
-      rmSync(temporary, { force: true });
+  const keysText = rows.map(({ identifier, definition }) =>
+    `export const ${identifier} = ${JSON.stringify(definition.key)} as const;\n`).join("");
+  for (const [target, content] of [[output, text], [keysOutput, keysText]]) {
+    let existing;
+    try { existing = readFileSync(target, "utf8"); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    if (content !== existing) {
+      const temporary = path.join(path.dirname(directory), `.${path.basename(target)}.${process.pid}.${randomUUID()}.tmp`);
+      try {
+        writeFileSync(temporary, content, { flag: "wx" });
+        renameSync(temporary, target);
+      } catch (error) {
+        if (target !== keysOutput || !["EROFS", "EACCES"].includes(error.code)) throw error;
+        console.log(`Skipped read-only ${path.relative(root, keysOutput)}`);
+      } finally {
+        rmSync(temporary, { force: true });
+      }
     }
   }
   console.log(`Generated flag index (${rows.length} flags)`);
