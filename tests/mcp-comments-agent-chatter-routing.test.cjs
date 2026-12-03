@@ -2,7 +2,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
 const fixture = require('./fixtures/htpr-7341-igsh-266.json')
-const flag = 'htpr-7341-agent-chatter-to-log'
 const routing = load('src/lib/mcp/operations/comments/agentChatterRouting.ts', {})
 
 const { setup } = require('./helpers/comment-routing.cjs')
@@ -37,7 +36,7 @@ test('flag on refuses chatter as a comment and writes a parsed thought without c
   assert.equal(calls.urls.length, 0)
   assert.deepEqual(calls.runs, [[{ userId: 6, agentId: 'agent-1', teamScope: null, displayName: 'Owner', source: 'agent' }, { taskId: 99, title: null, source: 'runtime' }]])
   assert.equal(calls.activities[0][2].type, 'THOUGHT')
-  assert.deepEqual(calls.flags, [{ key: 'yper4-910-agent-writing', userId: 6 }, { key: 'htpr-8344-log-post-status', userId: 6 }])
+  assert.deepEqual(calls.flags, [{ key: 'yper4-910-agent-writing', userId: 6 }])
 })
 
 for (const kind of routing.COMMENT_KINDS) {
@@ -73,8 +72,8 @@ test('explicit agent post with a mentions list stays a comment', async () => {
   assert.equal(calls.runs.length, 0)
 })
 
-test('old flag off cannot expose untyped agent notes', async () => {
-  const { post, calls } = setup({ flag: false })
+test('untyped agent notes always reach the log', async () => {
+  const { post, calls } = setup()
   assert.equal((await post()).body.routedTo, 'log')
   assert.equal(calls.comments.length, 0)
 })
@@ -110,7 +109,7 @@ test('without kind, agent progress stays in the log', async () => {
 })
 
 test('dry run reports routing without run, activity or comment writes', async () => {
-  for (const [options, body, routedTo] of [[{}, {}, 'log'], [{ flag: false }, {}, 'log'], [{}, { kind: 'question' }, 'comments']]) {
+  for (const [options, body, routedTo] of [[{}, {}, 'log'], [{}, { kind: 'question' }, 'comments']]) {
     const { post, calls } = setup(options)
     const response = await post({ ...body, dry_run: true })
     assert.equal(response.status, 200)
@@ -226,17 +225,6 @@ test('real add-comment MCP tool forwards kind to its service', async () => {
   })
   await addCommentTool.execute({ action: 'add', task_id: 99, text: 'Decision?', kind: 'question' }, 'token')
   assert.equal(params.kind, 'question')
-})
-
-test('ticket flag is registered by generated keys and definitions with the requested metadata', () => {
-  const keys = require('./helpers/flag-files.cjs').load('src/lib/flags/keys.ts')
-  const definitions = require('./helpers/flag-files.cjs').definitions()
-  assert.equal(keys.HTPR_7341_AGENT_CHATTER_TO_LOG_FLAG, flag)
-  const definition = definitions.find(({ key }) => key === flag)
-  assert.equal(definition.kind, 'feature')
-  assert.equal(definition.defaultMode, undefined)
-  assert.equal(definition.shippedOn, '2026-10-19')
-  assert.ok(definition.releaseRisk.reason)
 })
 
 for (const enabled of [false, true]) {

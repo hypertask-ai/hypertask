@@ -5,7 +5,7 @@ import { isPlanLimitReachedError, planLimitResponse } from '@/lib/planLimits';
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
-import { HTPR_7341_AGENT_CHATTER_TO_LOG_FLAG, HTPR_7512_ATTACH_KEEPS_COMMENT_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_8268_MENTION_BY_NAME_FLAG, HTPR_8344_LOG_POST_STATUS_FLAG, HTPR_8513_AGENT_MENTIONS_FLAG, HTPR_8811_AGENT_NOTE_IMAGE_LINKS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_8268_MENTION_BY_NAME_FLAG, HTPR_8513_AGENT_MENTIONS_FLAG } from "@/lib/flags/keys";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -996,20 +996,16 @@ export async function POST(request: NextRequest) {
         }
       : null
     const suppliedAttachment = Boolean(has_attachments) || Boolean(images?.length) || (Array.isArray(body.attachments) && body.attachments.length > 0)
-    const imageMarkupRequiresKind = writingPolicy && ctx.agentId && kind === undefined && !suppliedAttachment && /<img\b/i.test(sanitizedText)
-      ? !(await isFeatureEnabled(HTPR_8811_AGENT_NOTE_IMAGE_LINKS_FLAG, user.id))
-      : false
-    if (writingPolicy && ctx.agentId && kind === undefined && (suppliedAttachment || imageMarkupRequiresKind)) {
+    if (writingPolicy && ctx.agentId && kind === undefined && suppliedAttachment) {
       return NextResponse.json(buildFieldError('missing_field', 'kind', AGENT_LOG_NO_FILES), { status: 400 })
     }
     const legacyRouting = writingPolicy ? undefined : {
-      flagEnabled: await isFeatureEnabled(HTPR_7341_AGENT_CHATTER_TO_LOG_FLAG, user.id),
+      flagEnabled: true,
       replyToCommentId: reply_to_comment_id,
       replyToInvocationId: reply_to_invocation_id,
       mentionsPerson: textMentionIds.length > 0 ||
         (mentions ?? []).some((mention) => typeof mention.user_id === 'number'),
-      hasImages: (images?.length ?? 0) > 0 || /<img\b/i.test(sanitizedText) || hasImageAttachments ||
-        (has_attachments === true && await isFeatureEnabled(HTPR_7512_ATTACH_KEEPS_COMMENT_FLAG, user.id)),
+      hasImages: (images?.length ?? 0) > 0 || /<img\b/i.test(sanitizedText) || hasImageAttachments || has_attachments === true,
     }
     const agentLogEntry: AgentLogEntry | null = routeComment({
       agentId: ctx.agentId,
@@ -1033,8 +1029,6 @@ export async function POST(request: NextRequest) {
     }
     const routedTo = agentLogEntry ? 'log' as const : 'comments' as const
     const logStatusFlagOn = routedTo === 'log'
-      ? await isFeatureEnabled(HTPR_8344_LOG_POST_STATUS_FLAG, user.id)
-      : false
     const skillContext = await getMcpSkillContext(ctx, task.projectId, [text])
 
     if (dryRun) {

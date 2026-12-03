@@ -21,7 +21,6 @@ const { CONSOLIDATED_TOOL_DESCRIPTIONS: definitions } = load('src/lib/mcp-server
 const legacy = resolvePortableTools(MCP_TOOLS)
 const visible = (tools) => tools.filter((tool) => !tool.hidden)
 const forbidden = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', 'enum', 'const']
-const key = 'htpr-7203-mcp-flat-schema'
 
 for (const Validator of [Ajv, Ajv2020]) {
   test(`${Validator.name}: every advertised consolidated schema is flat, valid and retains all action variants`, () => {
@@ -49,26 +48,6 @@ for (const Validator of [Ajv, Ajv2020]) {
   })
 }
 
-test('flag Off preserves the old schema exactly, including each action input schema', () => {
-  const humanDefinitions = definitions.map((definition) => ({ ...definition, actions: Object.fromEntries(Object.entries(definition.actions).filter(([, action]) => action.permission !== 'agent_data')) }))
-  const previous = loader({ './config/consolidated-descriptions': { CONSOLIDATED_TOOL_DESCRIPTIONS: humanDefinitions } }, true)('src/lib/mcp-server/consolidated-tools.ts')
-  const humanTools = new Set(humanDefinitions.flatMap((definition) => Object.values(definition.actions).map((action) => action.tool)))
-  const before = visible(previous.selectMcpTools(legacy.filter((tool) => humanTools.has(tool.name)), true, {}))
-  const off = visible(selectMcpTools(legacy, true, {}, false))
-  const on = visible(selectMcpTools(legacy, true, {}, true))
-  const withoutFeedback = (tools) => tools.filter((tool) => tool.name !== 'hypertask_report_feedback').map((tool) => tool.inputSchema)
-  assert.deepEqual(withoutFeedback(off), withoutFeedback(before))
-  const feedback = off.find((tool) => tool.name === 'hypertask_report_feedback').inputSchema
-  assert.equal(feedback.properties.action.default, 'report')
-  assert.equal(feedback.required, undefined)
-  assert.deepEqual(visible(selectMcpTools(legacy, true, {})).map((tool) => tool.inputSchema), off.map((tool) => tool.inputSchema))
-  for (const [index, tool] of off.entries()) {
-    assert.ok(tool.inputSchema.oneOf.length)
-    assert.equal(tool.inputSchema.properties.input.anyOf, undefined)
-    assert.deepEqual(on[index].inputSchema.properties.input.anyOf, tool.inputSchema.oneOf.map((variant) => ({ title: variant.properties.action.const, ...variant.properties.input })))
-  }
-})
-
 test('read agents advertise only allowed actions in both the enum and nested variants', () => {
   const tools = visible(selectMcpTools(legacy, true, { agent: true, agentRole: 'read' }, true))
   assert.ok(tools.length > 0)
@@ -87,44 +66,20 @@ test('read agents advertise only allowed actions in both the enum and nested var
   assert.ok(!tools.find((tool) => tool.name === 'hypertask_tasks').inputSchema.properties.action.enum.includes('create'))
 })
 
-test('bugfix flag is exported, registered, defaults Everyone and supports Off', async () => {
-  for (const [mode, expected] of [[null, true], ['OFF', false]]) {
-    const isolated = loader({
-      '@/lib/prisma': { __esModule: true, default: {
-        featureFlag: { findUnique: async ({ where }) => { assert.equal(where.key, key); return mode ? { mode } : null } },
-      } },
-      react: { cache: (fn) => fn },
-    })
-    const definition = isolated('src/lib/flags/definitions/htpr-7203-mcp-flat-schema.ts').default
-    assert.equal(definition.key, key)
-    assert.equal(definition.kind, 'bugfix')
-    assert.ok(definition.releaseRisk.reason)
-    assert.equal(isolated('src/lib/flags/keys.ts').HTPR_7203_MCP_FLAT_SCHEMA_FLAG, key)
-    assert.ok(isolated('src/lib/flags/definitions.ts').FEATURE_FLAG_DEFINITIONS.some((flag) => flag.key === key))
-    const flags = isolated('src/lib/flags.ts')
-    assert.equal(flags.defaultFeatureFlagMode(key), 'EVERYONE')
-    assert.equal(await flags.isFeatureEnabled(key, 7), expected)
-  }
-})
-
-test('authenticated HTTP requests evaluate the flag for the user and advertise the selected schema', async () => {
-  for (const enabled of [false, true]) {
-    const calls = []
-    const isolated = loader({
-      './tools': { MCP_TOOLS: legacy },
-      './code-mode': { appendCodeModeTools: async (tools) => tools },
-      '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
-      '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools, queueAiFeedback: () => {} },
-      '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
-      '@/lib/flags': { HTPR_7203_MCP_FLAT_SCHEMA_FLAG: key, isFeatureEnabled: async (flag, userId) => {
-        calls.push({ flag, userId })
-        return flag === key ? enabled : true
-      } },
-      './mcp-http': { handleMcpHttp: async (_request, { tools }) => Response.json(visible(tools).map((tool) => tool.inputSchema)) },
-    })
-    const schemas = await (await isolated('src/lib/mcp-server/handler.ts').mcpHandler(new Request('https://fixture.invalid/mcp', { headers: { Authorization: 'Bearer fixture' } }))).json()
-    assert.ok(calls.some((call) => call.flag === key && call.userId === 7))
-    for (const schema of schemas) assert.equal(Object.hasOwn(schema, 'oneOf'), !enabled)
+test('authenticated HTTP requests advertise the flat schema', async () => {
+  const isolated = loader({
+    './tools': { MCP_TOOLS: legacy },
+    './code-mode': { appendCodeModeTools: async (tools) => tools },
+    '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },
+    '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools, queueAiFeedback: () => {} },
+    '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
+    '@/lib/flags': { isFeatureEnabled: async () => true },
+    './mcp-http': { handleMcpHttp: async (_request, { tools }) => Response.json(visible(tools).map((tool) => tool.inputSchema)) },
+  })
+  const schemas = await (await isolated('src/lib/mcp-server/handler.ts').mcpHandler(new Request('https://fixture.invalid/mcp', { headers: { Authorization: 'Bearer fixture' } }))).json()
+  for (const schema of schemas) {
+    assert.equal(Object.hasOwn(schema, 'oneOf'), false)
+    assert.ok(schema.properties.input.anyOf.length)
   }
 })
 

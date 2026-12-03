@@ -55,15 +55,6 @@ for (const body of [{}, { has_attachments: true }, { has_attachments: false }]) 
   }
 }
 
-test('old attachment flags never expose an untyped note or lose files', async () => {
-  for (const body of [{ has_attachments: true }, { images: ['https://example.com/a.png'] }]) {
-    const { post, calls } = setup({ flag: false, attachFlag: false })
-    assert.equal((await post(body)).status, 400)
-    assert.equal(calls.comments.length + calls.activities.length, 0)
-    assertComment(await post({ ...body, kind: 'qa' }), calls, 'qa')
-  }
-})
-
 test('dry run requires an explicit attachment kind without persisting', async () => {
   const { post, calls } = setup()
   assert.equal((await post({ has_attachments: true, dry_run: true })).status, 400)
@@ -98,68 +89,53 @@ test('MCP add tool forwards attachment intent through its validation boundary', 
 
 for (const attachments of [undefined, [], [{ filename: 'evidence.csv', content_type: 'text/csv', data: Buffer.from('a,b\n').toString('base64') }]]) {
   for (const has_attachments of [undefined, false, true]) {
-    for (const attachFlag of [false, true]) {
-      test(`MCP tool/service/POST attachment routing: files=${attachments?.length ?? 'missing'}, intent=${has_attachments}, flag=${attachFlag}`, async () => {
-        const route = setup({ attachFlag })
-        const requests = []
-        const client = { makeRequest: async (url, options) => {
-          assert.equal(options.method, 'POST')
-          const body = JSON.parse(options.body)
-          requests.push({ url, body })
-          if (url === '/mcp/comments') return (await route.post(body)).body
-          assert.equal(url, '/mcp/tasks/attachments')
-          return { success: true, attachments: [{ id: 1, fileName: 'evidence.csv', fileType: 'text/csv', fileSize: 4 }] }
-        } }
-        const { CommentService } = load('src/lib/mcp-server/lib/services/comment.service.ts', {
-          '../../utils/logger': { logger: { debug() {}, info() {}, failure() {} } },
-        })
-        const { addCommentTool } = load('src/lib/mcp-server/tools/add-comment.tool.ts', {
-          '../lib/services/comment.service': { CommentService },
-          '../utils/executeWithService': { executeWithService: async (_context, Service, handler) => handler(new Service(client)) },
-        })
-        const resultPromise = addCommentTool.execute({
-          task_id: 99,
-          text: 'Evidence for review',
-          kind: 'qa',
-          ...(attachments === undefined ? {} : { attachments }),
-          ...(has_attachments === undefined ? {} : { has_attachments }),
-        }, 'test-token')
-        if (attachments?.length === 0) {
-          await assert.rejects(resultPromise, (error) => error.issues.some(({ path }) => path[0] === 'attachments'))
-          assert.equal(requests.length, 0)
-          return
-        }
-        const result = await resultPromise
-        const expectedIntent = attachments?.length ? true : has_attachments
-        assert.deepEqual(requests[0], {
-          url: '/mcp/comments',
-          body: { task_id: 99, text: 'Evidence for review', kind: 'qa', ...(expectedIntent === undefined ? {} : { has_attachments: expectedIntent }) },
-        })
-        const staysComment = true
-        assert.equal(result.routedTo, staysComment ? 'comments' : 'log')
-        assert.equal(result.comment?.id, staysComment ? 42 : undefined)
-        assert.equal(route.calls.comments.length, staysComment ? 1 : 0)
-        assert.equal(route.calls.activities.length, staysComment ? 0 : 1)
-        if (attachments?.length) {
-          assert.equal(requests.length, 2)
-          assert.deepEqual(requests[1].body, { task_id: 99, ...(staysComment ? { comment_id: 42 } : {}), files: attachments })
-          assert.equal(result.attachment_status, 'complete')
-        } else {
-          assert.equal(requests.length, 1)
-        }
+    test(`MCP tool/service/POST attachment routing: files=${attachments?.length ?? 'missing'}, intent=${has_attachments}`, async () => {
+      const route = setup()
+      const requests = []
+      const client = { makeRequest: async (url, options) => {
+        assert.equal(options.method, 'POST')
+        const body = JSON.parse(options.body)
+        requests.push({ url, body })
+        if (url === '/mcp/comments') return (await route.post(body)).body
+        assert.equal(url, '/mcp/tasks/attachments')
+        return { success: true, attachments: [{ id: 1, fileName: 'evidence.csv', fileType: 'text/csv', fileSize: 4 }] }
+      } }
+      const { CommentService } = load('src/lib/mcp-server/lib/services/comment.service.ts', {
+        '../../utils/logger': { logger: { debug() {}, info() {}, failure() {} } },
       })
-    }
+      const { addCommentTool } = load('src/lib/mcp-server/tools/add-comment.tool.ts', {
+        '../lib/services/comment.service': { CommentService },
+        '../utils/executeWithService': { executeWithService: async (_context, Service, handler) => handler(new Service(client)) },
+      })
+      const resultPromise = addCommentTool.execute({
+        task_id: 99,
+        text: 'Evidence for review',
+        kind: 'qa',
+        ...(attachments === undefined ? {} : { attachments }),
+        ...(has_attachments === undefined ? {} : { has_attachments }),
+      }, 'test-token')
+      if (attachments?.length === 0) {
+        await assert.rejects(resultPromise, (error) => error.issues.some(({ path }) => path[0] === 'attachments'))
+        assert.equal(requests.length, 0)
+        return
+      }
+      const result = await resultPromise
+      const expectedIntent = attachments?.length ? true : has_attachments
+      assert.deepEqual(requests[0], {
+        url: '/mcp/comments',
+        body: { task_id: 99, text: 'Evidence for review', kind: 'qa', ...(expectedIntent === undefined ? {} : { has_attachments: expectedIntent }) },
+      })
+      assert.equal(result.routedTo, 'comments')
+      assert.equal(result.comment?.id, 42)
+      assert.equal(route.calls.comments.length, 1)
+      assert.equal(route.calls.activities.length, 0)
+      if (attachments?.length) {
+        assert.equal(requests.length, 2)
+        assert.deepEqual(requests[1].body, { task_id: 99, comment_id: 42, files: attachments })
+        assert.equal(result.attachment_status, 'complete')
+      } else {
+        assert.equal(requests.length, 1)
+      }
+    })
   }
 }
-
-test('attachment routing bugfix flag is registered with its release metadata', () => {
-  const flags = require('./helpers/flag-files.cjs')
-  const key = flags.load('src/lib/flags/keys.ts').HTPR_7512_ATTACH_KEEPS_COMMENT_FLAG
-  assert.equal(key, 'htpr-7512-attach-keeps-comment')
-  const definition = flags.definitions().find(({ key: candidate }) => candidate === key)
-  assert.equal(definition.kind, 'bugfix')
-  assert.equal(definition.shippedOn, '2026-10-21')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.releaseRisk.risk, 'small')
-  assert.ok(definition.releaseRisk.reason)
-})
