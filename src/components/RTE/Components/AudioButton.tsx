@@ -379,7 +379,7 @@ export const AudioButton = ({
       ensureLoop();
     } catch (error) {
       console.error("dictation: could not start recording", error);
-      notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "NotFoundError") ? "user" : undefined });
+      notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" });
       resetToIdle();
     }
   };

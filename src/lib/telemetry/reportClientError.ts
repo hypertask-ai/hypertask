@@ -108,7 +108,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         body,
         keepalive: true,
         headers: { 'content-type': 'application/json' },
-      })
+      }).catch(() => {})
     }
   } catch {
   }

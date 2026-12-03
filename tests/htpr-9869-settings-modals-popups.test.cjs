@@ -9,7 +9,7 @@ const files = {
   "src/components/Modals/ViewModals/SmartSplitModal.tsx": 5,
   "src/components/Modals/Settings/WebhooksSection.tsx": 5,
   "src/components/Modals/Settings/BoardStalenessSection.tsx": 5,
-  "src/components/Modals/Agent/agent.modal.tsx": 5,
+  "src/components/Modals/Agent/agent.modal.tsx": 6,
   "src/components/Modals/ViewModals/ManageViewsModals.tsx": 4,
 };
 
@@ -23,12 +23,17 @@ function descendants(node, predicate) {
   return found;
 }
 
-function optionsOf(call) {
-  assert.ok(ts.isObjectLiteralExpression(call.arguments[1]), "passes an options object");
-  return Object.fromEntries(call.arguments[1].properties.map((property) => {
-    assert.ok(ts.isPropertyAssignment(property), "options are plain assignments");
+function propertiesOf(object) {
+  return Object.fromEntries(object.properties.map((property) => {
+    if (ts.isShorthandPropertyAssignment(property)) return [property.name.text, property.name];
+    assert.ok(ts.isPropertyAssignment(property), "uses plain or shorthand assignments");
     return [property.name.text, property.initializer];
   }));
+}
+
+function optionsOf(call) {
+  assert.ok(ts.isObjectLiteralExpression(call.arguments[1]), "passes an options object");
+  return propertiesOf(call.arguments[1]);
 }
 
 function isPlainFallback(node) {
@@ -59,6 +64,9 @@ for (const [file, expected] of Object.entries(files)) {
     const rawErrors = descendants(source, (node) => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
       && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === "toast" && node.expression.name.text === "error");
     assert.equal(rawErrors.length, 0, "no error popup bypasses notifyError");
+    const promiseToasts = descendants(source, (node) => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+      && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === "toast" && node.expression.name.text === "promise");
+    assert.equal(promiseToasts.length, 0, "no toast.promise error message bypasses notifyError");
     const calls = descendants(source, (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === binding.name.text);
     assert.equal(calls.length, expected);
     for (const call of calls) {
@@ -75,18 +83,14 @@ for (const [file, expected] of Object.entries(files)) {
   });
 }
 
-test("dictation permission denials stay user errors while other mic failures still report", () => {
+test("dictation start failures from mic permission or device stay user errors", () => {
   const file = "src/components/RTE/Components/AudioButton.tsx";
   const source = ts.createSourceFile(file, fs.readFileSync(path.resolve(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const call = descendants(source, (node) => ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "notifyError"
     && optionsOf(node).action?.text === "start-dictation")[0];
   assert.ok(call, "start-dictation popup uses notifyError");
   const bucket = optionsOf(call).bucket;
-  assert.ok(bucket && ts.isConditionalExpression(bucket));
-  assert.equal(bucket.whenTrue.text, "user");
-  assert.equal(bucket.whenFalse.kind === ts.SyntaxKind.Identifier && bucket.whenFalse.text, "undefined");
-  const names = descendants(bucket.condition, ts.isStringLiteral).map((node) => node.text).sort();
-  assert.deepEqual(names, ["NotAllowedError", "NotFoundError"]);
+  assert.ok(bucket && ts.isStringLiteral(bucket) && bucket.text === "user");
 });
 
 for (const file of ["src/components/RTE/Components/AudioButton.tsx", "src/components/Modals/Settings/WebhooksSection.tsx"]) {
@@ -99,10 +103,10 @@ for (const file of ["src/components/RTE/Components/AudioButton.tsx", "src/compon
       assert.equal(throws.length, 1);
       const error = throws[0].expression;
       assert.ok(ts.isCallExpression(error) && error.expression.getText() === "Object.assign", "throws an Error with HTTP metadata");
-      const metadata = Object.fromEntries(error.arguments[1].properties.map((property) => [property.name.text, property.initializer]));
+      const metadata = propertiesOf(error.arguments[1]);
       assert.ok(statusOf(metadata.status), "keeps the HTTP status");
       assert.ok(ts.isObjectLiteralExpression(metadata.response));
-      const response = Object.fromEntries(metadata.response.properties.map((property) => [property.name.text, property.initializer]));
+      const response = propertiesOf(metadata.response);
       assert.ok(statusOf(response.status), "keeps the response status");
       assert.ok(ts.isIdentifier(response.data), "keeps the parsed response body");
     }
