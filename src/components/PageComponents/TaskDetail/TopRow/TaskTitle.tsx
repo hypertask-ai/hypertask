@@ -1,12 +1,11 @@
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG } from "@/lib/flags/keys";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState , useContext } from "react";
 import { updateTask } from "@/utils/api/Task Detail";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useContext } from "react";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import {
   currentUserAtom,

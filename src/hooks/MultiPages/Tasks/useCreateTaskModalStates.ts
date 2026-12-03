@@ -27,14 +27,13 @@ import {
   uploadingStateCreateTaskModalAtom,
 } from "@/store";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState , useEffect } from "react";
 import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import useAddDeleteTaskInBoards from "../useAddDeleteTaskInBoards";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
 import axios from "axios";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { shouldShowGuestWriterIntro } from "@/lib/demo/guestBoardBuild";
 import { getActiveFiltersFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
