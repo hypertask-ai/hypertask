@@ -49,6 +49,9 @@ export function generateFlagIndex(root = process.cwd()) {
       try {
         writeFileSync(temporary, content, { flag: "wx" });
         renameSync(temporary, target);
+      } catch (error) {
+        if (target !== keysOutput || !["EROFS", "EACCES"].includes(error.code)) throw error;
+        console.log(`Skipped read-only ${path.relative(root, keysOutput)}`);
       } finally {
         rmSync(temporary, { force: true });
       }

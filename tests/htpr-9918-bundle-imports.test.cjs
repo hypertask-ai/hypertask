@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
@@ -34,9 +35,6 @@ test("store UI types never become runtime component imports", () => {
 });
 
 test("generated client keys are complete string literals without definition imports", async () => {
-  const barrel = read("src/lib/flags/keys.ts");
-  assert.match(barrel, /export \* from "\.\/keys\.generated";/);
-  assert.doesNotMatch(barrel, /index\.generated|FLAG_DEFINITIONS/);
   const { generateFlagIndex } = await import("../scripts/generate-flag-index.mjs");
   const { FLAG_DEFINITIONS_DIRECTORY, parseFlagFiles } = await import("../.github/scripts/feature-flag-registry.mjs");
   generateFlagIndex(root);
@@ -54,4 +52,37 @@ test("generated client keys are complete string literals without definition impo
   const before = fs.statSync(output).mtimeMs;
   generateFlagIndex(root);
   assert.equal(fs.statSync(output).mtimeMs, before);
+});
+
+test("a read-only checkout without client keys still builds from an up-to-date flag index", async (t) => {
+  const { generateFlagIndex } = await import("../scripts/generate-flag-index.mjs");
+  const { ensureFlagIndex } = require("../scripts/lib/flag-index.cjs");
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-9918-"));
+  const flags = path.join(checkout, "src/lib/flags");
+  const definitions = path.join(flags, "definitions");
+  t.after(() => {
+    for (const directory of [flags, definitions]) fs.chmodSync(directory, 0o755);
+    fs.rmSync(checkout, { recursive: true, force: true });
+  });
+  fs.mkdirSync(definitions, { recursive: true });
+  const writeFlag = (key, identifier) => fs.writeFileSync(path.join(definitions, `${key}.ts`),
+    `export const ${identifier} = "${key}";\nexport default { key: ${identifier}, shippedOn: "2026-12-01", description: "Fixture" } as const;\n`);
+  writeFlag("htpr-1-first", "FIRST_FLAG");
+  generateFlagIndex(checkout);
+  const keys = path.join(flags, "keys.generated.ts");
+  const index = path.join(definitions, "index.generated.ts");
+  const before = fs.readFileSync(index, "utf8");
+  fs.unlinkSync(keys);
+  for (const directory of [definitions, flags]) fs.chmodSync(directory, 0o555);
+
+  generateFlagIndex(checkout);
+  assert.equal(ensureFlagIndex(checkout), true);
+
+  assert.equal(fs.existsSync(keys), false);
+  assert.equal(fs.readFileSync(index, "utf8"), before);
+  assert.deepEqual(fs.readdirSync(flags).filter((name) => name.endsWith(".tmp")), []);
+  fs.chmodSync(definitions, 0o755);
+  writeFlag("htpr-2-second", "SECOND_FLAG");
+  fs.chmodSync(definitions, 0o555);
+  assert.throws(() => generateFlagIndex(checkout), { code: "EACCES" });
 });

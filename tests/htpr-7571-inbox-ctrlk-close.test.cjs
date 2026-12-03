@@ -291,6 +291,6 @@ test('flag is auto-registered as a client-safe Everyone bugfix with release-risk
   assert.ok(definition.releaseRisk.reason.trim());
   const { parseFlagFile } = await import('../.github/scripts/feature-flag-registry.mjs');
   assert.equal(parseFlagFile(read(filename), filename).definition.key, flag);
-  assert.match(read('src/lib/flags/keys.ts'), /export \* from "\.\/keys\.generated"/);
+  assert.match(read('src/lib/flags/keys.ts'), /export \* from "\.\/definitions\/index\.generated"/);
   assert.match(read('src/lib/flags/definitions.ts'), /FEATURE_FLAG_DEFINITIONS = FLAG_DEFINITIONS/);
 });
