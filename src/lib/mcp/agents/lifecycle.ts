@@ -14,7 +14,7 @@ export type AgentLifecycleRow = {
   mcpTokenJti: string | null
 }
 
-const LIFECYCLE_SELECT = {
+export const LIFECYCLE_SELECT = {
   id: true,
   displayName: true,
   photoURL: true,

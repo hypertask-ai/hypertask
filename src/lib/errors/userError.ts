@@ -2,6 +2,7 @@ import toast from "react-hot-toast";
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { NAMED_REFUSAL_REASONS, REFUSAL_REASON } from "@/lib/api/refusalReason";
 import { reportClientError } from "@/lib/telemetry/reportClientError";
+import { recordErrorBreadcrumb } from "@/lib/telemetry/errorBreadcrumbs";
 
 export type UserErrorBucket = "user" | "transient" | "bug";
 
@@ -104,6 +105,7 @@ export function classifyUserError(error: unknown, options: UserErrorOptions): Cl
 
 export function notifyError(error: unknown, options: NotifyErrorOptions): ClassifiedUserError {
   const classified = classifyUserError(error, options);
+  recordErrorBreadcrumb(`action:${options.action}`);
   if (!options.silent) toast.error(classified.userMessage, options.toastId ? { id: options.toastId } : undefined);
   if (classified.bucket === "bug") {
     reportClientError({

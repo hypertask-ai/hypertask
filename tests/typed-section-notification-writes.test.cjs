@@ -237,11 +237,13 @@ test(`bulk archive same filtered IDs and socket header`, async () => {
 
 test(`create same body, section reveal/cache patch and error close`, async () => {
   const calls = []; let failure = false;
-  const write = async (...args) => { calls.push(["write", ...args]); if (failure) throw new Error("denied"); return { status: 200, data: { section, project_view: null } }; };
+  const error = new Error("denied");
+  const write = async (...args) => { calls.push(["write", ...args]); if (failure) throw error; return { status: 200, data: { section, project_view: null } }; };
   const fn = declaration("src/components/generalCommandActions.ts", "createColumn", {
     createSection: (...args) => write(...args), _currentProject: { id: 15 },
     window: { dispatchEvent: (...args) => calls.push(["event", ...args]) }, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
-    LEARN_TUTORIAL_COLUMN_CREATED_EVENT: "created", toast: { success: (...args) => calls.push(["success", ...args]), error: (...args) => calls.push(["error", ...args]) },
+    LEARN_TUTORIAL_COLUMN_CREATED_EVENT: "created", toast: { success: (...args) => calls.push(["success", ...args]) },
+    notifyError: (...args) => calls.push(["error", ...args]),
     getProjectIdxAndAllData: () => ({ projectToUpdateIndex: 0 }), updateProjectView: (...args) => calls.push(["patch", ...args]),
     boardCloseHandler: () => calls.push(["close"]), console: { log() {} },
   });
@@ -253,6 +255,8 @@ test(`create same body, section reveal/cache patch and error close`, async () =>
   failure = true; calls.length = 0;
   assert.equal(await fn("Next", undefined), undefined);
   assert.deepEqual(calls.map(([kind]) => kind), ["write", "error", "close"]);
+  assert.equal(calls[1][1], error);
+  assert.deepEqual(calls[1][2], { action: "create-column", fallback: "Error creating column" });
 });
 
 test("captured disposable-local ON/OFF wire answers satisfy all adopted descriptors", () => {

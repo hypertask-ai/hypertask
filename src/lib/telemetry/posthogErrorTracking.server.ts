@@ -42,6 +42,14 @@ function postHogClient() {
   return client;
 }
 
+function attributionId(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return String(value);
+  }
+  return undefined;
+}
+
 export async function capturePostHogExceptionOnServer(report: ErrorReport) {
   const environment = deploymentEnvironment();
   if (environment !== "production" && environment !== "preview") return false;
@@ -57,7 +65,9 @@ export async function capturePostHogExceptionOnServer(report: ErrorReport) {
   if (report.stack) {
     error.stack = redactErrorText(report.stack, STACK_LIMIT);
   }
-  const fingerprint = errorFingerprint(report.message, report.stack);
+  const fingerprint = report.fingerprintKey
+    ? errorFingerprint(`category:${report.fingerprintKey}`)
+    : errorFingerprint(report.message, report.stack);
   const nonce = randomUUID();
   const occurredAt = new Date().toISOString();
   const signature = postHogErrorEventSignature(
@@ -74,8 +84,26 @@ export async function capturePostHogExceptionOnServer(report: ErrorReport) {
     eventSecret,
   ).toString("hex");
 
-  await posthog.captureExceptionImmediate(error, "hypertask-app", {
+  const trustedSource = report.source === "server";
+  const distinctId = trustedSource
+    ? attributionId(report.userId) ??
+      attributionId(report.extra?.userId) ??
+      attributionId(report.extra?.user_id) ??
+      "hypertask-app"
+    : "hypertask-app";
+  const teamId = trustedSource
+    ? attributionId(report.teamId ?? report.extra?.teamId ?? report.extra?.team_id)
+    : undefined;
+  const sessionId = trustedSource
+    ? report.sessionId ?? report.extra?.sessionId
+    : undefined;
+
+  await posthog.captureExceptionImmediate(error, distinctId, {
     ...safeErrorExtra(report.extra),
+    ...(teamId ? { ht_team_id: teamId } : {}),
+    ...(typeof sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(sessionId)
+      ? { $session_id: sessionId }
+      : {}),
     $exception_fingerprint: fingerprint,
     ht_source: report.source,
     ht_environment: environment,
