@@ -1,1 +1,9 @@
-{}
+{
+  ".github/scripts/pr-size-policy.json": {
+    "removedExcludedDirectories/src/lib/flags/definitions/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    }
+  }
+}

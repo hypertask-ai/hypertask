@@ -26,6 +26,7 @@ import {
   dropResizeObserverLoopException,
   dropSelfRecoveringChunkLoadException,
 } from "@/lib/analytics/browserNoise";
+import { createStartupExceptionBuffer } from "@/lib/analytics/posthogBeforeSend";
 import { installBrowserCaptureSink } from "@/lib/analytics/browserCapture";
 
 const INJECTED_WALLET_EXCEPTION = /window\.ethereum\b|['"]selectedAddress['"]/;
@@ -391,6 +392,7 @@ export default function PostHogAnalytics({
         ]);
         if (cancelled) return;
         const identity = latestIdentityRef.current;
+        const startupExceptions = createStartupExceptionBuffer();
         posthog.init(key, {
           api_host:
             process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
@@ -409,7 +411,6 @@ export default function PostHogAnalytics({
           disable_session_recording: !recordsSessions(identity, persistenceRef.current),
           capture_performance: false,
           before_send: (event) => {
-            if (!identityReadyRef.current) return null;
             if (
               event?.event === "$identify" &&
               latestIdentityRef.current.userId !== null &&
@@ -418,24 +419,30 @@ export default function PostHogAnalytics({
               event.properties.event_id = event.uuid;
               event.properties.source = "web";
             }
-            return scopeProjectWebVitalsEvent(
-              dropInjectedWalletException(
-                dropNetworkBlipException(
-                  dropSelfRecoveringChunkLoadException(
-                    dropResizeObserverLoopException(event),
+            return startupExceptions.beforeSend(
+              scopeProjectWebVitalsEvent(
+                dropInjectedWalletException(
+                  dropNetworkBlipException(
+                    dropSelfRecoveringChunkLoadException(
+                      dropResizeObserverLoopException(event),
+                    ),
                   ),
                 ),
+                {
+                  userId: latestIdentityRef.current.userId,
+                  isGuest: latestIdentityRef.current.isGuest,
+                },
               ),
-              {
-                userId: latestIdentityRef.current.userId,
-                isGuest: latestIdentityRef.current.isGuest,
-              },
+              identityReadyRef.current,
             );
           },
           loaded: (loadedPostHog) => {
             const loadedIdentity = latestIdentityRef.current;
             reconcilePersistedIdentity(loadedPostHog, loadedIdentity, persistenceRef.current, () => {
               identityReadyRef.current = true;
+            });
+            startupExceptions.drain().forEach((properties) => {
+              loadedPostHog.capture("$exception", properties);
             });
             if (window.location.href !== initialPageview.href) {
               loadedPostHog.capture("$pageview", {

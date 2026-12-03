@@ -67,9 +67,13 @@ export const AI_Chat_Sidebar = ({
   chatRef.current = chat;
   const targetRef = useRef(target);
   targetRef.current = target;
+  const linkedRoute = useRef<{ sessionId: string; projectId: number } | null>(null);
   const generalChatPending = enabled && !!projectId && target.kind === "ai" && !!chat.currentSession?.agentId;
   const drafts = useRef(new Map<string, { html: string; files: typeof chat.fileItems }>());
   const sidebarEnabled = enabled && !!projectId && !!currentUser;
+  const deepLink = searchParams?.get("sidebarAgent");
+  const [settledLink, setSettledLink] = useState<string | null>(null);
+  const linkPending = sidebarEnabled && !!deepLink && settledLink !== deepLink && !rosterError;
 
   const loadRoster = useCallback(async () => {
     if (!enabled || !projectId) return;
@@ -284,17 +288,26 @@ export const AI_Chat_Sidebar = ({
   useEffect(() => {
     ++intentRef.current;
     setNativeSidebarChat(null);
-    setTarget({ kind: "ai" });
-    setVisited([]);
     setRoutedDraft(null);
     lastAgentSessions.current.clear();
-    setAgents([]);
     aiSessionRef.current = null;
     drafts.current.clear();
+    const linked = targetRef.current;
+    const deepLinkHoldsSelection = !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink;
+    if (deepLinkHoldsSelection) {
+      const kept = linkedRoute.current;
+      if (linked.kind === "native-agent" && kept && kept.projectId === projectId) setNativeSidebarChat(kept);
+    } else {
+      setTarget({ kind: "ai" });
+      setVisited([]);
+      setAgents([]);
+    }
     return () => {
       ++intentRef.current;
-      if (getNativeSidebarChat()) {
-        const selected = targetRef.current;
+      const open = getNativeSidebarChat();
+      const selected = targetRef.current;
+      linkedRoute.current = !!deepLink && selected.kind === "native-agent" && selected.agent.id === deepLink ? open : null;
+      if (open) {
         const latest = chatRef.current;
         if (selected.kind === "native-agent") writeDraft(currentUser.id, selected.agent.draftKey ?? selected.agent.id, latest.editor?.getText() ?? "");
         if (aiSessionRef.current) latest.selectSession(aiSessionRef.current);
@@ -310,15 +323,17 @@ export const AI_Chat_Sidebar = ({
     if (target.kind !== "ai" && !agents.some((agent) => agent.id === target.agent.id)) void selectTargetRef.current({ kind: "ai" });
   }, [agents]);
 
-  const deepLink = searchParams?.get("sidebarAgent");
   const handledDeepLink = useRef<string | null>(null);
   useEffect(() => { handledDeepLink.current = null; }, [projectId, currentUser?.id, sidebarEnabled]);
   useEffect(() => {
     if (!sidebarEnabled || !deepLink || handledDeepLink.current === deepLink) return;
     const agent = agents.find((item) => item.id === deepLink);
-    if (!agent) return;
+    if (!agent) {
+      if (rosterProject.current === projectId) setSettledLink(deepLink);
+      return;
+    }
     handledDeepLink.current = deepLink;
-    void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent });
+    void selectTargetRef.current({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }).finally(() => setSettledLink(deepLink));
   }, [agents, deepLink, sidebarEnabled]);
 
   const embeddedAgents = useMemo(() => visited.map((agent): TAgent => ({
@@ -379,8 +394,11 @@ export const AI_Chat_Sidebar = ({
             onStartAgentSession: (agent: SidebarChatAgent) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { newSession: true }),
           } : undefined} />
 
+        {!minimized && linkPending && (
+          <p role="status" aria-busy="true" className="p-4 text-meta text-text-light-gray">Opening agent chat…</p>
+        )}
         {!minimized && (
-          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && target.kind === "external-agent" && "hidden")}>
+          <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && (target.kind === "external-agent" || linkPending) && "hidden")}>
             <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
               {sidebarEnabled ? (
                 <>
