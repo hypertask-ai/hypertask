@@ -53,8 +53,69 @@ for (const [file, action, fallback] of cases) {
       assert.equal(call.arguments[0].text, enclosing.variableDeclaration.name.text, "preserves the caught error");
     } else {
       assert.equal(file, "TableView/useTableState.ts");
-      assert.ok(ts.isNewExpression(call.arguments[0]));
-      assert.equal(call.arguments[0].expression.text, "Error");
+      const error = call.arguments[0];
+      assert.ok(ts.isConditionalExpression(error));
+      assert.ok(ts.isBinaryExpression(error.condition));
+      assert.equal(error.condition.operatorToken.kind, ts.SyntaxKind.AmpersandAmpersandToken);
+      assert.ok(ts.isIdentifier(error.condition.left));
+      assert.equal(error.condition.left.text, "assignProjectError");
+      assert.ok(ts.isIdentifier(error.condition.right));
+      assert.equal(error.condition.right.text, "assignProjectQueryError");
+      assert.ok(ts.isIdentifier(error.whenTrue));
+      assert.equal(error.whenTrue.text, "assignProjectQueryError");
+      assert.ok(ts.isNewExpression(error.whenFalse));
+      assert.equal(error.whenFalse.expression.text, "Error");
+      assert.equal(error.whenFalse.arguments.length, 1);
+      assert.ok(ts.isStringLiteral(error.whenFalse.arguments[0]));
+      assert.equal(error.whenFalse.arguments[0].text, "Task board unavailable");
     }
   });
 }
+
+test("timer request errors preserve HTTP status and response data even for non-JSON responses", () => {
+  const filename = "src/hooks/Task Detail/useTimeTracking.ts";
+  const source = ts.createSourceFile(filename, fs.readFileSync(path.resolve(__dirname, "..", filename), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const request = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === "requestJson");
+  assert.ok(request, "finds the real timer request helper");
+  const data = descendants(request, (node) => ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "data")[0];
+  assert.ok(data && ts.isAwaitExpression(data.initializer));
+  const parse = data.initializer.expression;
+  assert.ok(ts.isCallExpression(parse) && ts.isPropertyAccessExpression(parse.expression));
+  assert.equal(parse.expression.name.text, "catch");
+  const json = parse.expression.expression;
+  assert.ok(ts.isCallExpression(json) && ts.isPropertyAccessExpression(json.expression));
+  assert.ok(ts.isIdentifier(json.expression.expression));
+  assert.equal(json.expression.expression.text, "response");
+  assert.equal(json.expression.name.text, "json");
+  assert.ok(ts.isArrowFunction(parse.arguments[0]));
+  assert.equal(parse.arguments[0].body.kind, ts.SyntaxKind.NullKeyword, "non-JSON bodies cannot mask the HTTP error");
+  const failure = request.body.statements.find(ts.isIfStatement);
+  assert.ok(failure && ts.isPrefixUnaryExpression(failure.expression));
+  assert.equal(failure.expression.operator, ts.SyntaxKind.ExclamationToken);
+  assert.ok(ts.isPropertyAccessExpression(failure.expression.operand));
+  assert.equal(failure.expression.operand.expression.text, "response");
+  assert.equal(failure.expression.operand.name.text, "ok");
+  const throws = descendants(failure.thenStatement, ts.isThrowStatement);
+  assert.equal(throws.length, 1);
+  const error = throws[0].expression;
+  assert.ok(ts.isCallExpression(error) && ts.isPropertyAccessExpression(error.expression));
+  assert.equal(error.expression.expression.text, "Object");
+  assert.equal(error.expression.name.text, "assign");
+  assert.ok(ts.isNewExpression(error.arguments[0]));
+  assert.equal(error.arguments[0].expression.text, "Error");
+  assert.ok(ts.isObjectLiteralExpression(error.arguments[1]));
+  const metadata = Object.fromEntries(error.arguments[1].properties.map((property) => {
+    assert.ok(ts.isPropertyAssignment(property));
+    return [property.name.text, property.initializer];
+  }));
+  assert.ok(metadata.response && ts.isObjectLiteralExpression(metadata.response));
+  const responseStatus = metadata.response.properties.find((property) => property.name.text === "status");
+  assert.ok(responseStatus && ts.isPropertyAssignment(responseStatus));
+  for (const status of [metadata.status, responseStatus.initializer]) {
+    assert.ok(status && ts.isPropertyAccessExpression(status));
+    assert.ok(ts.isIdentifier(status.expression));
+    assert.equal(status.expression.text, "response");
+    assert.equal(status.name.text, "status");
+  }
+  assert.ok(metadata.response.properties.some((property) => ts.isShorthandPropertyAssignment(property) && property.name.text === "data"), "preserves the parsed response body");
+});

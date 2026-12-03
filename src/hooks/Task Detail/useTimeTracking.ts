@@ -179,9 +179,18 @@ function useTimeChannel(channelName: string | null, invalidate: () => void) {
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? "Time tracking request failed");
-  return data;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string"
+        ? (data as { error: string }).error
+        : "Time tracking request failed";
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      response: { status: response.status, data },
+    });
+  }
+  return data as T;
 }
 
 export async function toggleTaskTimer(taskId: number) {

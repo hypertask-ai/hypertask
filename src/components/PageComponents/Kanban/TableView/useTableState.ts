@@ -180,6 +180,7 @@ export function useTableState(context: Context) {
     project: assignProject,
     isLoading: assignProjectLoading,
     isError: assignProjectError,
+    error: assignProjectQueryError,
   } = useTaskProjectFallback(
     _currentProject,
     assignTask?.projectId,
@@ -190,9 +191,14 @@ export function useTableState(context: Context) {
     if (!assignTask || assignProjectLoading) return;
     if (assignProjectError || !assignProject?.name) {
       setAssignTask(null);
-      notifyError(new Error("Task board unavailable"), { action: "open-task-board-assign", fallback: "Unable to open assign for this task's board" });
+      notifyError(
+        assignProjectError && assignProjectQueryError
+          ? assignProjectQueryError
+          : new Error("Task board unavailable"),
+        { action: "open-task-board-assign", fallback: "Unable to open assign for this task's board" },
+      );
     }
-  }, [assignProject?.name, assignProjectError, assignProjectLoading, assignTask]);
+  }, [assignProject?.name, assignProjectError, assignProjectLoading, assignProjectQueryError, assignTask]);
   const [expanded, setExpanded] = useState<Set<string | number>>(new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() =>
     getActiveTableCollapsedSectionsFromProject(_currentProject),
