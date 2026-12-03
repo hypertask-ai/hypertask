@@ -36,6 +36,10 @@ import Goback from "@/assets/gobackicon.svg";
 const loadInboxSplit = () => import("@/components/notifications/inboxSplit");
 const ClientInboxSplit = dynamic(loadInboxSplit, { ssr: false });
 const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxSplit"));
+const loadInboxZeroSheet = () => import("@/components/notifications/InboxZeroSheet");
+const InboxZeroSheet = dynamic(loadInboxZeroSheet, { ssr: false });
+const loadManageSplitsModal = () => import("@/components/notifications/ManageSplitsModal");
+const ManageSplitsModal = dynamic(loadManageSplitsModal, { ssr: false });
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
@@ -77,7 +81,7 @@ import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import RemindMeInbox from "@/components/notifications/inboxSplit/RemindMeInbox";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG, HTPR_7841_INBOX_KEEPS_SCROLL_FLAG } from "@/lib/flags/keys";
+import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG, HTPR_7841_INBOX_KEEPS_SCROLL_FLAG, HTPR_9932_DEFER_HEAVY_STARTUP_CHUNKS_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
@@ -88,13 +92,11 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import { resolveInboxFocusScroll } from "@/lib/inboxFocusScroll";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
-import InboxZeroSheet from "@/components/notifications/InboxZeroSheet";
 import { DEFAULT_INBOX_ZERO_RULES, type InboxZeroRules } from "@/lib/inboxZero";
 import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
-import ManageSplitsModal from "@/components/notifications/ManageSplitsModal";
 import GuestAuthLinks from "@/components/PageComponents/Kanban/HeaderComponents/GuestAuthLinks";
 import {
   getLearnTutorialStorageKey,
@@ -136,6 +138,7 @@ const Inbox = ({
   const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
   const inboxFirstRow = useFlag(HTPR_8868_INBOX_FIRST_ROW_FLAG);
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
+  const deferStartupChunks = useFlag(HTPR_9932_DEFER_HEAVY_STARTUP_CHUNKS_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);
   const queryClient = useQueryClient();
   const [inboxDocument] = useState(() => {
@@ -208,6 +211,7 @@ const Inbox = ({
   }, [showCommands.show, HypertasksCommands]);
   useEffect(() => {
     void loadInboxSplit().catch(() => {});
+    if (!deferStartupChunks) void Promise.all([loadInboxZeroSheet(), loadManageSplitsModal()]).catch(() => {});
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
     document.addEventListener("keydown", warmCommands, true);
@@ -216,7 +220,7 @@ const Inbox = ({
       document.removeEventListener("touchstart", warmCommands, true);
       document.removeEventListener("keydown", warmCommands, true);
     };
-  }, [warmCommands]);
+  }, [deferStartupChunks, warmCommands]);
   useEffect(() => {
     if (showCommands.show && !HypertasksCommands) warmCommands();
   }, [showCommands.show, HypertasksCommands, warmCommands]);
