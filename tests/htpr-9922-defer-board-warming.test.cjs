@@ -10,7 +10,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const navigation = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const card = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
 const keyboard = "src/hooks/Homepage/useHandleKeyDownOperations.ts";
-const cardPrefetch = "src/components/PageComponents/Kanban/KanbanTaskComponents/useCardTaskPrefetch.ts";
+const cardPrefetch = "src/hooks/Task Detail/usePrefetchTaskDetail.ts";
 function expression(file, predicate, environment, modules = {}) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true);
   let match;
@@ -64,6 +64,7 @@ function fixture(t, enabled, options = {}) {
     Object.defineProperty(modules, specifier, { enumerable: true, get: () => { imports.push(specifier); return { ensureEmojiData() {} }; } });
   }
   environment.warmTaskDetail = expression(navigation, variable("warmTaskDetail"), environment, modules);
+  environment.listenForCardIntent = expression(cardPrefetch, variable("listenForCardIntent"), environment);
   return {
     environment, imports, get prefetches() { return prefetches; }, timers,
     step() { const pending = [...timers.values()]; timers.clear(); for (const callback of pending) callback(); },
@@ -81,7 +82,7 @@ for (const pathname of ["/project", "/inbox"]) {
     await Promise.resolve(); await Promise.resolve();
     assert.ok(f.imports.includes("shell"));
     for (const specifier of ["@/lib/constants/emojiData", "@/firebase", "firebase/messaging", "@/components/RTE/Extensions/lazyEmojiData"]) assert.ok(f.imports.includes(specifier));
-    expression(cardPrefetch, effect("prefetchTaskDetail"), f.environment)();
+    expression(card, effect("prefetchTaskDetail"), f.environment)();
     assert.equal(f.prefetches, 1);
     cleanup();
   });
@@ -167,14 +168,14 @@ test("flag on: unmount cancels a pending idle callback", t => {
 for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: user pointer and keyboard prefetch remain immediate`, t => {
   const f = fixture(t, enabled);
   const env = f.environment;
-  const cleanup = expression(cardPrefetch, effect("prefetchTaskDetail"), env)();
+  const cleanup = expression(card, effect("prefetchTaskDetail"), env)();
   assert.equal(f.prefetches, enabled ? 0 : 1, "programmatic initial activation");
   const baseline = f.prefetches;
   expression(card, variable("handleMouseEnter"), env)(); f.step();
   expression(card, variable("handleTouchStart"), env)();
   assert.equal(f.prefetches, baseline + 2);
   const destination = { ...env, active: false, isActive: false, taskRef: { current: env.document.getElementById("task-2") } };
-  const cleanupDestination = expression(cardPrefetch, effect("prefetchTaskDetail"), destination)();
+  const cleanupDestination = expression(card, effect("prefetchTaskDetail"), destination)();
   const down = expression(keyboard, variable("handleKeyDown"), {
     ...env, isApple: false, resetShowCommands() {}, isFavoriteBoardShortcut: () => false,
     returnIfModalOrInputActive: () => false, filteredSections: [{}], getActiveItem: () => 1,
@@ -186,7 +187,7 @@ for (const enabled of [false, true]) test(`flag ${enabled ? "on" : "off"}: user 
   assert.equal(env.document.activeElement.id, "task-2");
   assert.equal(f.prefetches, baseline + 2 + Number(enabled));
   if (!enabled) {
-    expression(cardPrefetch, effect("prefetchTaskDetail"), { ...destination, active: true, isActive: true })();
+    expression(card, effect("prefetchTaskDetail"), { ...destination, active: true, isActive: true })();
     assert.equal(f.prefetches, baseline + 3, "legacy activation after keyboard focus");
   }
   cleanupDestination?.();

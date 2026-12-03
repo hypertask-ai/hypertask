@@ -121,3 +121,13 @@ export const usePrefetchTaskDetail = ({
     prefetchTaskDetailTargets(getTargets(task, tasksPlayList, index));
   }, [index, prefetchTaskDetailTargets, task, tasksPlayList]);
 };
+
+export const listenForCardIntent = (card: HTMLElement | null, prefetch: () => void) => {
+  if (!card) return;
+  card.addEventListener("htpr-9922-task-prefetch-intent", prefetch);
+  card.addEventListener("pointerdown", prefetch, { passive: true });
+  return () => {
+    card.removeEventListener("htpr-9922-task-prefetch-intent", prefetch);
+    card.removeEventListener("pointerdown", prefetch);
+  };
+};

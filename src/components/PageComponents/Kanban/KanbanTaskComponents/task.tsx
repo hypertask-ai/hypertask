@@ -37,8 +37,7 @@ import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFuncti
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
 import { getTaskShortcutAction } from "@/lib/keyboard/taskShortcuts";
-import { usePrefetchTaskDetail } from "@/hooks/Task Detail/usePrefetchTaskDetail";
-import { useCardTaskPrefetch } from "./useCardTaskPrefetch";
+import { listenForCardIntent, usePrefetchTaskDetail } from "@/hooks/Task Detail/usePrefetchTaskDetail";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
@@ -49,10 +48,7 @@ import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionConte
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-8625-board-inbox-archive";
 import { HTPR_7263_PHONE_HOLD_SELECT_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
-import type {
-  DraggableProvided,
-  DraggableStateSnapshot,
-} from "@hello-pangea/dnd";
+import type { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 
 interface IProps {
   task: ITask;
@@ -831,7 +827,10 @@ const TaskContent = ({
       setActive(false);
   }, [isActive, task.id, sectionIndex, showAssignModal, showSearchTasks, showCommands.show, setActiveSection]);
 
-  useCardTaskPrefetch(taskRef, active || isActive, prefetchTaskDetail, deferBoardWarming);
+  useEffect(() => {
+    if (deferBoardWarming) return listenForCardIntent(taskRef.current, prefetchTaskDetail);
+    if (active || isActive) prefetchTaskDetail();
+  }, [active, isActive, prefetchTaskDetail, deferBoardWarming]);
 
   useEffect(() => {
     return () => clearPrefetchHoverTimeout();
