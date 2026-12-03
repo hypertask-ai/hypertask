@@ -156,8 +156,8 @@ export function useAiChatPresentation(context: Context) {
       } else {
         toast.success(`Response copied to clipboard`);
       }
-    } catch (error) {
-      notifyError(error, { action: "copy-chat-response", fallback: "Unable to copy response", bucket: "user" });
+    } catch {
+      notifyError(undefined, { action: "copy-chat-response", fallback: "Unable to copy response", bucket: "user" });
     }
   }
 

@@ -804,10 +804,13 @@ const InlineDraftAiFloat = ({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(
-          typeof data?.error === "string"
-            ? data.error
-            : "Unable to rewrite this draft. Please try again.",
+        throw Object.assign(
+          new Error(
+            typeof data?.error === "string"
+              ? data.error
+              : "Unable to rewrite this draft. Please try again.",
+          ),
+          { status: response.status, response: { status: response.status, data } },
         );
       }
       if (typeof data?.corrected_html !== "string" || !data.corrected_html) {
@@ -877,7 +880,8 @@ const InlineDraftAiFloat = ({
       if (!isMobileAiSheet) toast.success(taskWrite ? "Task written" : "Draft updated", { id: toastId });
     } catch (error) {
       if (isMobileAiSheet) dispatchMobileReview({ type: "reject", requestId });
-      notifyError(error, { action: "inline-draft-ai-edit", fallback: "AI edit failed", toastId });
+      const isGuidance = Boolean(error && typeof error === "object" && "isTaskWriterGuidance" in error);
+      notifyError(error, { action: "inline-draft-ai-edit", fallback: "AI edit failed", toastId, ...(isGuidance ? { bucket: "user" as const } : {}) });
     } finally {
       if (requestId === requestIdRef.current) {
         loadingRef.current = false;

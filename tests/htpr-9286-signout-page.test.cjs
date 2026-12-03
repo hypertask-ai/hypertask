@@ -171,6 +171,7 @@ test("the shared sign-out leaves for login unless this page asks it to stay", as
 });
 
 test("the sign-out still asks the server, so the HttpOnly cookies go, even with no live session", async () => {
+  const toasts = [];
   for (const serverAccepts of [true, false]) {
     const view = mount();
     const oldStorage = global.localStorage;
