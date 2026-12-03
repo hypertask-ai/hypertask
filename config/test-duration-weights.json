@@ -1720,7 +1720,6 @@
   "tests/pr-guards-workflow.test.cjs": 152,
   "tests/pr-preflight.test.cjs": 961,
   "tests/pr-run-concurrency.test.cjs": 88,
-  "tests/pr-size-day-one.test.cjs": 40,
   "tests/pr-ticket-binding.test.cjs": 3035,
   "tests/pr-title-workflow.test.cjs": 210,
   "tests/premerge-local-heap.test.cjs": 1,

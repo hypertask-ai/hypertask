@@ -126,30 +126,6 @@ required_checks:
   # claude-review is the legacy reviewer context the review gate still publishes.
   # automerge_also_requires mirrors the REQUIRED list in automerge.yml.
 
-pr_size_day_one:
-  ticket: https://app.hypertask.ai/detail/project-11514/51
-  workflow: .github/workflows/pr-size-day-one.yml
-  script: .github/scripts/pr-size-day-one.cjs
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "20 0 * * *"
-  trusted_code_ref: production
-  runs_on: ubuntu-latest
-  post_target: hypertask_ticket_comment
-  post_count: 1
-  idempotency_key: block_from
-  sweeps: open_agent_pull_requests
-  publishes: none
-  publisher: .github/workflows/pr-guards-trusted.yml
-  statuses_scope: false
-  trigger: guard_workflow_rerun
-  trigger_workflow: .github/workflows/pr-guards-trusted.yml
-  trigger_permission: actions_write
-  retriggers_allowed_changes: false
-  no_reads_before_block_from: true
-  rehearsal_triggers_no_guard: true
-  fail_closed_on: [missing_board_token, missing_day_one_ticket, no_guard_run_at_head, trigger_error, post_error]
-
 stuck_job_recovery:
   ticket: https://app.hypertask.ai/detail/project-11514/73
   tickets: [https://app.hypertask.ai/detail/project-11514/66, https://app.hypertask.ai/detail/project-11514/71]

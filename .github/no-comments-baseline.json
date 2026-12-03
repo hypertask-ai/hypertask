@@ -52,7 +52,6 @@
   ".github/workflows/posthog-error-watchdog.yml": 1,
   ".github/workflows/pr-guards-trusted.yml": 4,
   ".github/workflows/pr-guards.yml": 5,
-  ".github/workflows/pr-size-day-one.yml": 9,
   ".github/workflows/prod-health.yml": 234,
   ".github/workflows/production-watch.yml": 2,
   ".github/workflows/schema-drift.yml": 1,
