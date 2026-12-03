@@ -115,8 +115,9 @@ test('sidebar and theme children stay disabled when their parent switches are of
   assert.deepEqual(result.visibility, { restore: false, loaded: true, system: false, porcelain: false, graphite: false, amoled: false, dia: false });
 });
 
-test('RootLayout reads the ticket shell once and preserves first-visit seed eligibility', async () => {
-  for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous', 'shell-off', 'seed-off']) {
+test('RootLayout batches behind its flag and keeps serial lookups when the flag is off', async () => {
+  for (const batch of [true, false]) for (const scenario of ['shell', 'board', 'inbox', 'first-visit', 'rsc', 'anonymous', 'shell-off', 'seed-off']) {
+    const label = `${scenario} batch ${batch}`;
     const shell = { flags: { accountId: 985, values: {} } };
     const document = { flags: shell.flags, display: { isMobile: false } };
     let shellReads = 0;
@@ -139,12 +140,19 @@ test('RootLayout reads the ticket shell once and preserves first-visit seed elig
       '@/utils/serverActions': { isMobileDevice: async () => ({ isMobile: true, isApple: false }) },
       '@/lib/fonts/inter': { inter: {} }, '@/lib/fonts/newsreader': { newsreader: {} }, '@/lib/fonts/ibmPlexSans': { ibmPlexSans: {} },
       '@/lib/auth/session': { verifySession: () => scenario === 'anonymous' ? null : { id: 985 } },
-      '@/lib/flags': { isFeatureEnabled: async () => { throw Error('unexpected serial lookup'); } },
+      '@/lib/flags': { isFeatureEnabled: async (key, id) => {
+        assert.equal(id, scenario === 'anonymous' ? -1 : 985);
+        if (key === 'htpr-9919-batch-layout-flags') return batch;
+        assert.equal(batch, false, `unexpected serial lookup ${key}`);
+        return key === keys.ticketShellEnabled ? scenario !== 'shell-off' : key === keys.firstVisitFlagSeedFlag && scenario !== 'seed-off';
+      } },
+      '@/lib/themeVisibilityServer': { readThemeVisibility: async () => ({ loaded: true, restore: false }) },
       '@/lib/firstScreen/serverBoardDocument': { getServerBoardDocument: async () => scenario === 'board' ? document : null },
       '@/lib/firstScreen/serverInboxDocument': { getServerInboxDocument: async () => scenario === 'inbox' ? document : null },
       '@/lib/firstScreen/serverTicketShell': { getServerTicketShell: async () => { shellReads++; return ['shell', 'shell-off'].includes(scenario) ? shell : null; } },
       '@/lib/firstScreen/serverFlags': { getFirstVisitFlagSeed: async id => { seedReads++; assert.equal(id, 985); return shell.flags; } },
       '@/lib/firstScreen/layoutFlags': { resolveLayoutFlags: async (id, mobile, candidates) => {
+        assert.equal(batch, true, label);
         assert.equal(id, scenario === 'anonymous' ? null : 985);
         assert.equal(mobile, true);
         assert.equal(candidates[2], ['shell', 'shell-off'].includes(scenario) ? shell : null);
@@ -153,11 +161,11 @@ test('RootLayout reads the ticket shell once and preserves first-visit seed elig
     });
     const html = await RootLayout({ children: null });
     const provider = html.props.children[1].props.children.find(node => node?.type === Provider);
-    assert.equal(shellReads, 1, scenario);
-    assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, scenario);
-    assert.equal(provider.props.firstScreen, ['board', 'inbox'].includes(scenario) ? document : null, scenario);
+    assert.equal(shellReads, batch || scenario === 'shell-off' ? 1 : 2, label);
+    assert.equal(provider.props.shellSeed, scenario === 'shell' ? shell : null, label);
+    assert.equal(provider.props.firstScreen, ['board', 'inbox'].includes(scenario) ? document : null, label);
     const shouldSeed = ['first-visit', 'shell-off'].includes(scenario);
-    assert.equal(seedReads, shouldSeed ? 1 : 0, scenario);
-    assert.equal(provider.props.flagSeed, shouldSeed ? shell.flags : null, scenario);
+    assert.equal(seedReads, shouldSeed ? 1 : 0, label);
+    assert.equal(provider.props.flagSeed, shouldSeed ? shell.flags : null, label);
   }
 });

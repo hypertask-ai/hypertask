@@ -26,7 +26,7 @@ function loadLayout(board, inbox = null, overrides = {}) {
     "@/lib/fonts/ibmPlexSans": { ibmPlexSans: font },
     "@/lib/flags/keys": { HTPR_7627_TICKET_FIRST_SCREEN_FLAG: "htpr-7627-ticket-first-screen" },
     "@/lib/flags": { isFeatureEnabled: async () => false },
-    "@/lib/firstScreen/layoutFlags": { resolveLayoutFlags: async () => ({ visibility: { restore: false, loaded: true } }) },
+    "@/lib/themeVisibilityServer": { readThemeVisibility: async () => ({ restore: false, loaded: true }) },
     "@/lib/themePreferences": { availableThemePreference: x => x, normalizeThemePreference: x => x, resolveInitialThemeColor: () => "#fff", resolveThemePreference: () => "porcelain", resolvedThemeDomMetadata: { porcelain: { classes: ["light", "porcelain"], themeColor: "#ffffff" } } },
     "@/lib/themeBootScript": { buildThemeBootScript: () => "" },
     "@/lib/appShellBootstrap/client": { buildEarlyAppShellBootstrapScript: () => "" },
@@ -49,6 +49,7 @@ const document = (mobile = true, theme = "porcelain", route = "/project") => ({
 });
 
 test("HTPR-7718: layout seeds only authenticated first document visits and isolates seed failures", async () => {
+  const flagKey = "htpr-7718-first-visit-flag-seed";
   const flagSeed = { accountId: 985, evaluatedAt: new Date().toISOString(), values: { "visible-ticket-flag": true } };
   for (const scenario of [
     { name: "first visit", seeded: true },
@@ -59,7 +60,7 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
     { name: "flag off", enabled: false },
     { name: "no session", anonymous: true },
     { name: "headers failure", failure: "headers" },
-    { name: "batch failure", failure: "batch" },
+    { name: "flag failure", failure: "flag" },
     { name: "seed failure", failure: "seed" },
   ]) {
     const calls = [];
@@ -71,9 +72,13 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
       } },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => scenario.anonymous ? null : { id: 985 } },
       "@/lib/firstScreen/serverTicketShell": { getServerTicketShell: async () => scenario.shell ?? null },
-      "@/lib/firstScreen/layoutFlags": { resolveLayoutFlags: async () => {
-        if (scenario.failure === "batch") throw Error("flags unavailable");
-        return { ticketShellEnabled: true, firstVisitFlagSeedFlag: scenario.enabled !== false, visibility: { restore: false, loaded: true } };
+      "@/lib/flags/definitions/htpr-7718-first-visit-flag-seed": { HTPR_7718_FIRST_VISIT_FLAG_SEED_FLAG: flagKey },
+      "@/lib/flags": { isFeatureEnabled: async (key, accountId) => {
+        if (key !== flagKey) return key === "htpr-7627-ticket-first-screen";
+        assert.equal(accountId, 985);
+        calls.push("flag");
+        if (scenario.failure === "flag") throw Error("flag unavailable");
+        return scenario.enabled !== false;
       } },
       "@/lib/firstScreen/serverFlags": { getFirstVisitFlagSeed: async accountId => {
         assert.equal(accountId, 985);
@@ -83,16 +88,12 @@ test("HTPR-7718: layout seeds only authenticated first document visits and isola
       } },
       "@/utils/Providers": { default: Provider },
     });
-    if (scenario.failure === "batch") {
-      await assert.rejects(layout({ children: "existing-content" }), /flags unavailable/);
-      continue;
-    }
     const tree = await layout({ children: "existing-content" });
     const provider = tree.props.children[1].props.children.find(child => child?.type === Provider);
     assert.ok(provider, scenario.name);
     assert.equal(provider.props.flagSeed, scenario.seeded ? flagSeed : null, scenario.name);
     assert.equal(provider.props.children, "existing-content", scenario.name);
     const eligible = !scenario.board && !scenario.inbox && !scenario.shell && !scenario.rsc && !scenario.anonymous && scenario.failure !== "headers";
-    assert.deepEqual(calls, eligible && scenario.enabled !== false ? ["seed"] : [], scenario.name);
+    assert.deepEqual(calls, !eligible ? [] : scenario.enabled === false || scenario.failure === "flag" ? ["flag"] : ["flag", "seed"], scenario.name);
   }
 });
