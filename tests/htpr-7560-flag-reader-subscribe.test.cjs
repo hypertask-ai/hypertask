@@ -25,7 +25,6 @@ const flags = load("src/hooks/useFlag.tsx", {
   "@/hooks/General/useHydrated": hydration,
   "@/lib/realtime/client": { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle() {} },
   "@/lib/realtime/shared": { FEATURE_FLAGS_EVENT: "flags", featureFlagsChannel: () => "flags" },
-  "@/lib/flags/keys": { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches" },
 });
 const definitions = require("./helpers/flag-files.cjs").definitions();
 const keys = definitions.map(definition => definition.key);
