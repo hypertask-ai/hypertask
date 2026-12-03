@@ -1,6 +1,4 @@
 import { useCallback, useEffect } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8639_CALENDAR_PICKER_SHORTCUT_FLAG } from "@/lib/flags/keys";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { keyboard_shortcuts as ks, matchesShortcut } from "@/lib/utils/keyboardShortcuts";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
@@ -81,7 +79,6 @@ export function useCalendarKeyboard({
   "moveTaskHorizontally"
   | "moveTaskVertically"
 >) {
-  const preventPickerShortcutInput = useFlag(HTPR_8639_CALENDAR_PICKER_SHORTCUT_FLAG);
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
     if (showDueDateModal?.show || createTaskModal.show || showFilterModal) return;
     if (returnIfModalOrInputActive()) return;
@@ -114,7 +111,7 @@ export function useCalendarKeyboard({
       moveTaskVertically("down");
 
     if (matchesShortcut(event, ks.dueDateModal.default) && currentTask >= 0) {
-      if (preventPickerShortcutInput) event.preventDefault();
+      event.preventDefault();
       toggleDueDateModal("Update");
     }
 
@@ -259,7 +256,6 @@ export function useCalendarKeyboard({
       return;
     }
   }, [
-    preventPickerShortcutInput,
     showDueDateModal,
     currentTask,
     currentDay,

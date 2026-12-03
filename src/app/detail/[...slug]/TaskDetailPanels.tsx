@@ -7,7 +7,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8994_CLEAR_WAITING_AGENT_FLAG } from "@/lib/flags/definitions/htpr-8994-clear-waiting-agent";
 import { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-8804-visible-links-first";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
-import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { SettledComposerSlot } from "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -78,7 +78,6 @@ export function TaskDetailPanels(context: TaskDetailContext) {
   const visibleLinksFirst = useFlag(HTPR_8804_VISIBLE_LINKS_FIRST_FLAG);
   const clearWaitingAgent = useFlag(HTPR_8994_CLEAR_WAITING_AGENT_FLAG);
   const stableLayoutFlag = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
-  const titleClearOfNavFlag = useFlag(HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG);
   const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
   useEffect(instantTicketOpen ? () => {} : preloadClosedOverlays, [instantTicketOpen]);
   const { secondaryPanelsReady, cachedLayout, descriptionStart, liveRowsPendingFor } = useTaskContext();
@@ -158,7 +157,7 @@ export function TaskDetailPanels(context: TaskDetailContext) {
                 <TaskDetailTitleContainer
                   containerRef={dynamicElementRef}
                   toggleDueDate={toggleDueDate}
-                  clearDesktopNavigation={titleClearOfNavFlag && !_mbl && !embedded}
+                  clearDesktopNavigation={(!_mbl) && !embedded}
                 />
 
               <div

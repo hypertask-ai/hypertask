@@ -23,7 +23,6 @@ import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } 
 import { aiOptionsWithoutOpenRouter } from "./aiChatShared";
 import { defaultAiModelOption, toAutoModelOption } from "@/lib/aiModelOptions";
 import { createSessionMessageQueue, type QueuedAiChatMessage } from "@/lib/aiChat/sessionMessageQueue";
-import { HTPR_7767_SESSION_MESSAGE_QUEUE_FLAG } from "@/lib/flags/definitions/htpr-7767-session-message-queue";
 import type { AiChatWindowScope } from "@/lib/aiChat/chatWindows";
 import { HTPR_8334_MULTI_CHAT_WINDOWS_FLAG } from "@/lib/flags/definitions/htpr-8334-multi-chat-windows";
 
@@ -136,7 +135,6 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   const [, refreshStreams] = useState(0);
   const sessionStreams = useMemo(() => createSessionStreams(() => refreshStreams((version) => version + 1)), [currentUser?.id]);
   const parallelStreams = parallelChatsEnabled ? sessionStreams : undefined;
-  const persistentQueueEnabled = useFlag(HTPR_7767_SESSION_MESSAGE_QUEUE_FLAG);
   const [, refreshQueue] = useState(0);
   const sessionQueue = useMemo(() => {
     let storage: Storage | null = null;
@@ -146,7 +144,7 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
     }
     return createSessionMessageQueue(currentUser?.id ?? 0, storage, () => refreshQueue((version) => version + 1));
   }, [currentUser?.id]);
-  const persistentQueue = persistentQueueEnabled || parallelChatsEnabled ? sessionQueue : undefined;
+  const persistentQueue = sessionQueue;
   const [showScrollUpIndicator, setShowScrollUpIndicator] =
     useState<boolean>(false);
   const { currentAiOption, setAiOption, modelTeamId, modelBilling, usesPlanDefault, agentSessionAiOption } =

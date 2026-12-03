@@ -36,8 +36,8 @@ function setup({ scoped, unscoped, fresh = [{ id: currentBoard }, { id: previous
 }
 
 const lookups = [
-  ["fresh list (flag off)", target.boardFromFreshList],
-  ["device first (flag on)", target.boardFromDeviceFirst],
+  ["fresh list", target.boardFromFreshList],
+  ["device first", target.boardFromDeviceFirst],
 ];
 
 for (const [name, lookup] of lookups) {
@@ -113,13 +113,13 @@ test("flag on: an empty placeholder list on the device does not count", async ()
   assert.deepEqual(calls, ["fetch"]);
 });
 
-test("g then b picks the lookup by the flag and keeps the same navigation", () => {
+test("g then b uses the device-first lookup and keeps the same navigation", () => {
   const source = read("src/components/ProviderGlobal/GloablProviders.tsx");
   assert.match(source, /let boardShortcutLookup = boardFromFreshList;/);
-  assert.match(source, /if \(useFlag\(HTPR_7588_BOARD_SHORTCUT_FROM_DEVICE_FLAG\)\) boardShortcutLookup = boardFromDeviceFirst;/);
+  assert.match(source, /boardShortcutLookup = boardFromDeviceFirst;/);
   assert.match(source, /await boardShortcutLookup\(\s*queryClient,\s*currentUser\?\.id,\s*boardCandidates,\s*fetchBoardList,\s*\)/);
   assert.doesNotMatch(source, /fetchQuery<IProject\[\]>\(\{\s*queryKey: \["projectsAllMinimal", currentUser\.id\]/);
-  assert.equal(source.match(/await boardShortcutLookup\(/g)?.length, 2, "key handler and capture-phase g shortcut both use the flagged lookup");
+  assert.equal(source.match(/await boardShortcutLookup\(/g)?.length, 2, "key handler and capture-phase g shortcut both use the device-first lookup");
   assert.match(source, /_currentProject\?\.id,\s*boardShortcutLookup,\s*currentUser\?\.id,/);
   assert.match(source, /goToProjectShortcut\(boardId, true\)/);
 });

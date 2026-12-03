@@ -6,7 +6,6 @@ const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
 const load = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const flagDefinition = load(path.join(root, "src/lib/flags/definitions/htpr-8863-evlog-chat-log.ts"));
 const requestLog = load(path.join(root, "src/lib/ai/chatStream/requestLogEvent.ts"));
 const errors = load(path.join(root, "src/lib/ai/chatStream/errors.ts"));
 const writer = load(path.join(root, "src/lib/ai/chatStream/requestLog.ts"));
@@ -31,10 +30,7 @@ function named(name, message) {
   return error;
 }
 
-test("the trial flag is on for everyone and evlog stays outside the compiler", () => {
-  assert.equal(flagDefinition.default.key, "htpr-8863-evlog-chat-log");
-  assert.equal(flagDefinition.default.kind, "improvement");
-  assert.equal(flagDefinition.default.defaultMode, "EVERYONE");
+test("evlog stays outside the compiler", () => {
   const source = fs.readFileSync(path.join(root, "next.config.js"), "utf8");
   const match = source.match(/serverExternalPackages:\s*\[([\s\S]*?)\]/);
   const names = [...match[1].matchAll(/"([^"]+)"/g)].map((item) => item[1]);

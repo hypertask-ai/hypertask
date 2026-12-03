@@ -583,9 +583,7 @@ test('HTPR-8140 Ctrl+J dictation shortcut activates its existing microphone and 
     const AudioButton = (props) => React.createElement('button', {
       id: props.id, 'aria-label': props.ariaLabel, onClick: () => { starts++; },
     }, 'Mic');
-    await withPalette(t, { tab: 'compose', apple, AudioButton }, async ({ flags, rerender, type, press, input, requests }) => {
-      flags['htpr-8140-ctrlj-dictation-shortcut'] = true;
-      await rerender();
+    await withPalette(t, { tab: 'compose', apple, AudioButton }, async ({ type, press, input, requests }) => {
       await type('Keep this draft');
       const modifiers = apple ? { metaKey: true } : { ctrlKey: true };
       const event = await press('D', { ...modifiers, shiftKey: true });
@@ -604,11 +602,6 @@ test('HTPR-8140 Ctrl+J dictation shortcut activates its existing microphone and 
       assert.equal(starts, 2);
       await press('j', modifiers);
       assert.equal(input().value, 'Keep this draft');
-      flags['htpr-8140-ctrlj-dictation-shortcut'] = false;
-      await rerender();
-      const off = await press('D', { ...modifiers, shiftKey: true });
-      assert.equal(off.defaultPrevented, false);
-      assert.equal(starts, 2);
       assert.equal(requests.length, 0);
     });
   }
@@ -628,7 +621,6 @@ test('HTPR-8260 microphone sits after the board picker and left of Create, with 
   };
   await withPalette(t, { tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7', AudioButton: DictationAudioButton, mobile: true }, async ({ flags, rerender, press, requests }) => {
     flags['htpr-8260-ctrlj-composer-keys'] = true;
-    flags['htpr-8140-ctrlj-dictation-shortcut'] = true;
     await rerender();
     const buttons = () => [...document.querySelectorAll('[data-compose-task-writer] button')];
     const mic = document.querySelector('[aria-label="Start dictation"]');

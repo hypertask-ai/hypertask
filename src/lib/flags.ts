@@ -39,6 +39,13 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7033-cli-install-command", "htpr-7110-app-saved-static-description", "htpr-7116-ticket-stays-open", "htpr-7141-demo-guest-retry", "htpr-7184-not-found-themed", "htpr-7185-delete-task-undo",
+  "htpr-7194-task-box-outlines", "htpr-7321-canvas-links", "htpr-7338-ai-writer-stays-visible", "htpr-7349-title-clear-of-nav", "htpr-7397-calendar-loading-shell", "htpr-7473-delete-cancel-closes",
+  "htpr-7501-search-server-start", "htpr-7502-search-once", "htpr-7531-escape-own-board", "htpr-7537-first-column-padding", "htpr-7563-search-esc-footer", "htpr-7574-invite-picker-latest-members",
+  "htpr-7588-board-shortcut-from-device", "htpr-7644-board-cards-first-draw", "htpr-7690-inbox-hydration-floor", "htpr-7695-column-reveal-ahead", "htpr-7757-mcp-skill-context", "htpr-7760-chat-surface",
+  "htpr-7767-session-message-queue", "htpr-7839-share-shortcut-tooltips", "htpr-7841-inbox-keeps-scroll", "htpr-7891-palette-share-key-labels", "htpr-7892-agent-inbox-keeps-scroll", "htpr-8013-sidebar-width",
+  "htpr-8025-reactive-command-search", "htpr-8039-archive-column-boundary", "htpr-8044-triage-inbox", "htpr-8083-inbox-boundaries", "htpr-8139-comment-dictation-scroll", "htpr-8140-ctrlj-dictation-shortcut",
+  "htpr-8142-inbox-keyboard-focus", "htpr-8148-inbox-tab-selection", "htpr-8639-calendar-picker-shortcut", "htpr-8889-people-comment-writing", "htpr-9007-column-jk-scroll", "htpr-8863-evlog-chat-log",
   "htpr-7786-quiet-personal-logs", "htpr-7825-whole-help-articles", "htpr-9013-rag-comments", "htpr-7728-comment-summary-refusal", "htpr-7796-disabled-provider-pick", "htpr-7819-not-found-no-feedback",
   "htpr-7190-mcp-resource-host", "htpr-7390-mcp-handshake-feedback", "htpr-8200-blocker-list", "htpr-8453-unknown-tool-hint", "htpr-7118-mcp-agent-create", "htpr-7220-legacy-sse-keepalive",
   "htpr-7179-agent-team-bound", "htpr-7691-idempotent-archive", "htpr-7074-phone-workspace-width", "htpr-8435-page-export-tables", "htpr-8977-indexed-ticket-lookup", "htpr-8977-materialized-ticket-lookup",

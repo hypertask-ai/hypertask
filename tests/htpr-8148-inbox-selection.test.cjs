@@ -2,9 +2,8 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { load } = require('./task-route-loader.cjs');
 const { loadModule, findElement } = require('./helpers/loadModule.cjs');
-const key = 'htpr-8148-inbox-tab-selection';
 
-function selectionFixture(enabled = true, count = 2) {
+function selectionFixture(count = 2) {
   const visible = Array.from({ length: count }, (_, i) => ({ id: 11 + i }));
   let selected = new Set([11]);
   const context = {
@@ -31,7 +30,6 @@ function selectionFixture(enabled = true, count = 2) {
       '@/utils/helperFunctions/helperFunctions': { returnIfModalOrInputActive: () => false },
     }).useBulkActions(props) },
     '@/lib/contexts/Inbox/BulkSelectionContext': { useBulkSelectionContext: () => ({ ...context, selectedIdsArray: [...selected], isAllSelected: selected.size === 4 }) },
-    '@/hooks/useFlag': { useFlag: flag => flag === key && enabled },
     '@/lib/firstScreen/SurfaceContext': { useFirstScreenSurface: () => null },
     '@/lib/firstScreen/inboxDocument': { getInboxDocument: () => null },
     '@/lib/state': { useRecoilState: () => [{ currIdx: 0, show: false }, () => {}] },
@@ -52,6 +50,7 @@ function selectionFixture(enabled = true, count = 2) {
     '@/lib/inboxTasksPlaylist': { buildInboxTasksPlaylist: () => [] },
     'next/dynamic': { default: () => 'dynamic' },
     '@/lib/contexts/InboxZeroContext': { useInboxZero: () => ({}) },
+    '@/hooks/useFlag': { useFlag: () => false },
   }, {
     has: (target, id) => id in target || (id !== 'react/jsx-runtime' && !String(id).includes('/flags/definitions/')),
     get: (target, id) => target[id] ?? {},
@@ -81,22 +80,8 @@ test('Ctrl+A stays within the split; Ctrl+Shift+A remains explicitly global', ()
   assert.deepEqual(f.selected(), [11, 12, 9001, 9002]);
 });
 
-test('flag off keeps the previous global checkbox', () => {
-  const f = selectionFixture(false);
-  f.render().props.onClick();
-  assert.deepEqual(f.selected(), [11, 12, 9001, 9002]);
-});
-
-test('tab scope bugfix defaults to Everyone', () => {
-  const { default: flag } = load('src/lib/flags/definitions/htpr-8148-inbox-tab-selection.ts', {});
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, 'bugfix');
-  assert.equal(flag.defaultMode, 'EVERYONE');
-});
-
-
 test('the reported 384-row split excludes other-tab rows', () => {
-  const f = selectionFixture(true, 384);
+  const f = selectionFixture(384);
   f.render().props.onClick();
   assert.equal(f.selected().length, 384);
   assert.deepEqual(f.selected(), Array.from({ length: 384 }, (_, i) => 11 + i));

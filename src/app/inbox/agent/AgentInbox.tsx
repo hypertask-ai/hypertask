@@ -37,7 +37,6 @@ import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7892_AGENT_INBOX_KEEPS_SCROLL_FLAG } from "@/lib/flags/definitions/htpr-7892-agent-inbox-keeps-scroll";
 import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { isAIChatElementFocused } from "@/lib/keyboard/chatSurfaceFocus";
 import { resolveInboxFocusScroll } from "@/lib/inboxFocusScroll";
@@ -61,7 +60,6 @@ const AgentInbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const agentInboxKeepsScroll = useFlag(HTPR_7892_AGENT_INBOX_KEEPS_SCROLL_FLAG);
   const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const queryClient = useQueryClient();
@@ -313,7 +311,7 @@ const AgentInbox = ({
         ? document.getElementById(`inbox-${focusedNotificationId}`)
         : null;
       const focusScroll = resolveInboxFocusScroll({
-        keepsScroll: agentInboxKeepsScroll,
+        keepsScroll: true,
         focusedRowStillListed,
       });
       if (!focusScroll.scroll) return;
@@ -338,7 +336,7 @@ const AgentInbox = ({
 
   useEffect(() => {
     newCommentsHandler();
-  }, [_notificationsTQ?.structuredData?.data, trigger, agentInboxKeepsScroll]);
+  }, [_notificationsTQ?.structuredData?.data, trigger]);
 
   const { isInboxZero } = useInboxZeroStyling();
   const handleBulkArchive = async (

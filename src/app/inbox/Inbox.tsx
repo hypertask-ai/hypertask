@@ -77,7 +77,7 @@ import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import RemindMeInbox from "@/components/notifications/inboxSplit/RemindMeInbox";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG, HTPR_7841_INBOX_KEEPS_SCROLL_FLAG } from "@/lib/flags/keys";
+import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
@@ -132,7 +132,6 @@ const Inbox = ({
   const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
   const bulkBlockedInbox = bulkBlockedInboxFlag && blockedInboxArchive;
   const showSelectedCount = useFlag(HTPR_7111_INBOX_SELECTED_COUNT_FLAG);
-  const inboxKeepsScroll = useFlag(HTPR_7841_INBOX_KEEPS_SCROLL_FLAG);
   const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
   const inboxFirstRow = useFlag(HTPR_8868_INBOX_FIRST_ROW_FLAG);
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
@@ -697,7 +696,7 @@ const Inbox = ({
         ? document.getElementById(`inbox-${focusedNotificationId}`)
         : null;
       const focusScroll = resolveInboxFocusScroll({
-        keepsScroll: inboxKeepsScroll,
+        keepsScroll: true,
         focusedRowStillListed,
       });
       if (!focusScroll.scroll) return;
@@ -723,7 +722,7 @@ const Inbox = ({
     if (initialDocumentRows.current === _notificationsTQ?.structuredData?.data && inboxDocument) return;
     initialDocumentRows.current = undefined;
     newCommentsHandler();
-  }, [_notificationsTQ?.structuredData?.data, trigger, inboxKeepsScroll]);
+  }, [_notificationsTQ?.structuredData?.data, trigger]);
 
   useEffect(() => {
     if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
