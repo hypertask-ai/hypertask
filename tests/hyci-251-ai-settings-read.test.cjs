@@ -51,12 +51,11 @@ function fixture(options = {}) {
     },
     "@/lib/ai/jevDuplicateHint": { DUPLICATE_DECISION_MODEL_SLUG: JEV_MODEL },
     "@/lib/flags": {
-      MODEL_CANARY_STATE_FLAG: "htpr-7748-model-canary-state",
       isFeatureEnabled: async (key) => {
         if (options.jevFlagThrow && key === "htpr-9046-jev-duplicate-hint") {
           throw new Error("flag read failed");
         }
-        return options.stateFlag ?? true;
+        return true;
       },
     },
     "@/lib/aiFeedback/automatic": { queueRestFailure: () => {} },
@@ -137,11 +136,6 @@ test("a team-scoped token cannot read another team", async () => {
   assert.deepEqual(f.viewerCalls, []);
   const own = await (await f.get(`?team_id=${TEAM_ID}`)).json();
   assert.equal(own.settings.teamId, TEAM_ID);
-});
-
-test("the legacy shape stays when the state flag is off", async () => {
-  const body = await (await fixture({ stateFlag: false }).get()).json();
-  assert.deepEqual(Object.keys(body).sort(), ["checkedAt", "models", "success"]);
 });
 
 test("a failed settings read keeps the canary rows and says the settings are unreadable", async () => {

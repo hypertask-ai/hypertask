@@ -1,18 +1,22 @@
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import { useFlag } from "@/hooks/useFlag";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
-import { useMcpToken } from "@/components/Modals/McpToken";
+import { useMcpToken, ensureMcpToken } from "@/components/Modals/McpToken/hooks/useMcpToken";
+import { useQueryClient } from "@tanstack/react-query";
 import { mcpAuthorizationHeaders } from "@/lib/mcp/bearerAuth";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
 import { defaultAiModelOption, getDefaultAiModelOptionForPlan } from "@/lib/aiModelOptions";
 import { ITeamByokApiKey, IUser } from "@/models/model";
 import { processImagesForHyperMention } from "@/utils/helperFunctions/helperFunctions";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 const DEFAULT_HYPERAI_ERROR = "HyperAI could not reply. Try again.";
+const MISSING_TASK_CONTEXT = "HyperAI could not reply: missing task context";
 
 async function showHyperAiResponseError(response: Response) {
   const data = await response.json().catch(() => null);
-  toast.error(data?.error || data?.message || DEFAULT_HYPERAI_ERROR);
+  notifyError({ status: response.status, response: { status: response.status, data } }, { action: "hyperai-reply", fallback: DEFAULT_HYPERAI_ERROR });
 }
 
 interface IPostHyperMention {
@@ -44,9 +48,11 @@ interface IPostImageGeneration {
 }
 
 export function useHyperMention() {
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const { token } = useMcpToken();
+  const { token: eagerToken } = useMcpToken(!dedupe, !dedupe);
+  const queryClient = useQueryClient();
   const currentBoardBilling = useCurrentBoardBilling();
   const defaultBilling = currentBoardBilling;
   const defaultContext = useAiDefaultModelContext(defaultBilling?.teamId);
@@ -79,7 +85,7 @@ export function useHyperMention() {
     const taskId = taskIds[0];
     if (!(taskId !== undefined && taskId > 0)) {
       console.warn("[HyperAI] Missing task context for mention request");
-      toast.error("HyperAI could not reply: missing task context");
+      notifyError(new Error(MISSING_TASK_CONTEXT), { action: "hyperai-reply", fallback: MISSING_TASK_CONTEXT, bucket: "user" });
       return;
     }
     const processedAttachments = await processImagesForHyperMention(
@@ -99,6 +105,7 @@ export function useHyperMention() {
     );
 
     try {
+      const token = dedupe ? await ensureMcpToken(queryClient) : eagerToken;
       const response = await fetch("/api/ai/hyper-mentioned", {
         method: "POST",
         headers: {
@@ -139,7 +146,7 @@ export function useHyperMention() {
       }
     } catch (error) {
       console.warn("[HyperAI] Mention request failed", error);
-      toast.error(DEFAULT_HYPERAI_ERROR);
+      notifyError(error, { action: "hyperai-reply", fallback: DEFAULT_HYPERAI_ERROR });
     }
   }
 
@@ -151,11 +158,12 @@ export function useHyperMention() {
     if (!triggerHyperMention(mode, text, previousText)) return;
     if (!(taskId > 0)) {
       console.warn("[HyperAI] Missing task context for image request");
-      toast.error("HyperAI could not reply: missing task context");
+      notifyError(new Error(MISSING_TASK_CONTEXT), { action: "hyperai-reply", fallback: MISSING_TASK_CONTEXT, bucket: "user" });
       return;
     }
 
     try {
+      const token = dedupe ? await ensureMcpToken(queryClient) : eagerToken;
       const response = await fetch("/api/ai/generate-image", {
         method: "POST",
         headers: {
@@ -169,7 +177,7 @@ export function useHyperMention() {
       }
     } catch (error) {
       console.warn("[HyperAI] Image request failed", error);
-      toast.error(DEFAULT_HYPERAI_ERROR);
+      notifyError(error, { action: "hyperai-reply", fallback: DEFAULT_HYPERAI_ERROR });
     }
   }
 

@@ -62,6 +62,7 @@ async function withHistory({ mobile = true, paging = false } = {}, run) {
     "@/lib/aiModelOptions": { getMobileAiChatModelLabel: () => "AI" },
     "@/lib/state": { useRecoilState: () => [false, () => {}] },
     "react-hot-toast": { __esModule: true, default: { error() {} } },
+    "@/lib/errors/userError": { notifyError() {} },
     "@/store": {},
   };
   let root;

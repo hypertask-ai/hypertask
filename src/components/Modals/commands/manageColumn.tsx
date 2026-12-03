@@ -26,7 +26,7 @@ import {
 
 import { ModalContainerCustom } from "@/components/Common/CommonModalComponents";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import { getActiveEmptySectionSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { TBoardEmptySections } from "@/models/Views/model";
@@ -180,7 +180,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         await updateCache(reorderedSections, true);
       } catch (persistError) {
         console.log("🚀 ~ onDragEndHandler ~ persist failed:", persistError);
-        toast.error("Column order could not be saved");
+        notifyError(persistError, { action: "save-column-order", fallback: "Column order could not be saved" });
       }
     } catch (error) {
       console.log("🚀 ~ onDragEndHandler ~ error:", error);
@@ -219,7 +219,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       ))
     );
     if (!hasCards) return false;
-    toast.error("This is the board's last column. Move or delete its cards first.");
+    notifyError(new Error("This is the board's last column. Move or delete its cards first."), { action: "delete-last-column", fallback: "This is the board's last column. Move or delete its cards first.", bucket: "user" });
     return true;
   };
 
@@ -341,11 +341,11 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         error.response.data?.code === "LAST_COLUMN_HAS_CARDS" &&
         typeof error.response.data.message === "string"
       ) {
-        toast.error(error.response.data.message);
+        notifyError(error, { action: "delete-column", fallback: "Column could not be deleted" });
       } else if (saveMode === "LIMIT") {
-        toast.error("Column limit could not be saved");
+        notifyError(error, { action: "save-column-limit", fallback: "Column limit could not be saved" });
       } else if (rollbackDelete) {
-        toast.error("Column could not be deleted");
+        notifyError(error, { action: "delete-column", fallback: "Column could not be deleted" });
       }
     } finally {
       setUpdating(false);
@@ -365,12 +365,8 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     if (!sectionId) return;
     try {
       await axios.post("/api/sections/view-visibility", { sectionId, visible });
-    } catch {
-      toast.error(
-        visible
-          ? "Column could not be shown in all views"
-          : "Column could not be hidden in all views"
-      );
+    } catch (error) {
+      notifyError(error, { action: "set-column-visibility-all-views", fallback: visible ? "Column could not be shown in all views" : "Column could not be hidden in all views" });
       return;
     }
     await Promise.all([
@@ -454,7 +450,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     const wipLimit = wipLimitDraft.trim() === "" ? null : Number(wipLimitDraft);
     if (wipLimit !== null && (!Number.isInteger(wipLimit) || wipLimit <= 0 || wipLimit > 2147483647)) {
       setWipLimitDraft(editSection.wipLimit == null ? "" : String(editSection.wipLimit));
-      toast.error("Work limit must be a positive whole number");
+      notifyError(new Error("Work limit must be a positive whole number"), { action: "validate-column-work-limit", fallback: "Work limit must be a positive whole number", bucket: "user" });
       return;
     }
     void queueSave(async () => {
@@ -559,7 +555,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         null,
       );
     } catch (error) {
-      toast.error("Unable to update column auto-assign");
+      notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }
   };
 
@@ -592,7 +588,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
         autoAssignAgentId,
       );
     } catch (error) {
-      toast.error("Unable to update column auto-assign");
+      notifyError(error, { action: "update-column-auto-assign", fallback: "Unable to update column auto-assign" });
     }
   };
 

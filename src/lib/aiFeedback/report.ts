@@ -1,7 +1,6 @@
 import prisma from '@/lib/prisma'
 import { HTPR_7536_PLAIN_AI_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7536-plain-ai-feedback'
 import { HTPR_8797_FEEDBACK_HOUSE_PARTS_FLAG } from '@/lib/flags/definitions/htpr-8797-feedback-house-parts'
-import { HTPR_8197_NO_EVIDENCE_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-8197-no-evidence-feedback'
 import { HTPR_8275_AGENT_FEEDBACK_NOTE_FLAG } from '@/lib/flags/definitions/htpr-8275-agent-feedback-note'
 import { HTPR_9581_FEEDBACK_PR_REPEAT_FLAG } from '@/lib/flags/definitions/htpr-9581-feedback-pr-repeat'
 import { accountCategory } from '@/lib/telemetry/accountCategory'
@@ -143,17 +142,6 @@ function descriptionClause(clause: { text?: { contains: string }; NOT?: { text: 
 
 function toolOnlyFailure(input: AutomaticFeedbackInput): boolean {
   return input.category === 'call_failed' && input.tool !== undefined && input.status === undefined && !input.errorCode && !input.field
-}
-
-async function noEvidenceRefused(userId?: number): Promise<boolean> {
-  try {
-    const { featureFlagCandidateUserIds, isFeatureEnabled } = await import('@/lib/flags')
-    return userId === undefined
-      ? await featureFlagCandidateUserIds(HTPR_8197_NO_EVIDENCE_FEEDBACK_FLAG) === null
-      : await isFeatureEnabled(HTPR_8197_NO_EVIDENCE_FEEDBACK_FLAG, userId)
-  } catch {
-    return false
-  }
 }
 
 async function agentNoteAllowed(userId?: number): Promise<boolean> {
@@ -386,7 +374,7 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
           console.info('AI feedback not filed: normal access refusal', { surface: input.surface, fingerprint: `ai-fb-${fingerprint.slice(0, 12)}` })
           return { success: false as const, filed: false as const, reason: 'access_refused' as const, error: 'Normal access refusal; no new ticket was filed.' }
         }
-        if (reporter.origin === 'agent' && toolOnlyFailure(input) && !existing && await noEvidenceRefused(userId)) {
+        if (reporter.origin === 'agent' && toolOnlyFailure(input) && !existing) {
           console.info('AI feedback not filed: the report names a tool but no status, error code or field', { surface: input.surface, tool: input.tool, fingerprint: `ai-fb-${fingerprint.slice(0, 12)}` })
           return { success: false as const, filed: false as const, reason: 'no_evidence' as const, error: 'No ticket filed: the report names a tool but no HTTP status or error code. Report again with the status and error code of the failed call.' }
         }

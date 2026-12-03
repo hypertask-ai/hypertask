@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const axios = require("axios");
 const { QueryClient } = require("@tanstack/react-query");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const source = read("src/components/Modals/commands/manageColumn.tsx");
@@ -66,7 +67,7 @@ function fixture(t, { enabled = true, project, queued = false } = {}) {
     queueSave: async (save) => { await queue; await save(); },
     setCurrentProject: (update) => { state.project = typeof update === "function" ? update(state.project) : update; observe(); },
     setUpdating() {}, setEditMode() {}, setDeleteModal() {},
-    toast: { error: (text) => state.toasts.push(text) }, console: { log() {} },
+    notifyError: notifyInto(state.toasts), console: { log() {} },
   };
   const actions = new Function(...Object.keys(bindings), `${code}\nreturn {
     confirmDelete, directDelete: () => handleSectionUpdateVis(editSection, "DELETE"),
@@ -93,7 +94,7 @@ test(`populated last column is refused before any mutation or typed request`, as
   assert.deepEqual(f.state.frames, []);
 });
 
-test(`OFF preserves the existing typed refusal behavior`, async (t) => {
+test(`OFF keeps the optimistic delete and shows the server refusal on rollback`, async (t) => {
   const f = fixture(t, { enabled: false });
   const done = f.confirmDelete();
   await new Promise(setImmediate);
@@ -102,7 +103,7 @@ test(`OFF preserves the existing typed refusal behavior`, async (t) => {
   assert.ok(f.state.frames.some((frame) => frame.includes(0)), "positive control reproduces the empty frame");
   f.reject(refusal);
   await done;
-  assert.deepEqual(f.state.toasts, ["Column could not be deleted"]);
+  assert.deepEqual(f.state.toasts, [message]);
   assert.equal(f.state.project.sections.length, 1);
 });
 
