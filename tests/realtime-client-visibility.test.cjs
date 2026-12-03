@@ -24,6 +24,13 @@ function loadTsWithFakePusher(relativePath) {
     fs.readFileSync(path.join(root, relativePath), "utf8"),
   );
   fs.writeFileSync(
+    path.join(suite, "batchAuthorizer.js"),
+    `module.exports = {
+  createPusherChannelAuthorizer: () => () => ({ authorize() {} }),
+};
+`,
+  );
+  fs.writeFileSync(
     fakePath,
     `function FakePusher(key, options) {
   const listeners = new Map();

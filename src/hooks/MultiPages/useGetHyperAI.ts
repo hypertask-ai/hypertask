@@ -1,4 +1,7 @@
-import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import {
+  HTPR_9921_DEDUPE_API_STORMS_FLAG,
+  HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG,
+} from "@/lib/flags/keys";
 import { useFlag } from "@/hooks/useFlag";
 import { getHyperRoute } from "@/lib/constants/APIRouteConstants";
 import { useQuery } from "@tanstack/react-query";
@@ -10,12 +13,17 @@ export const useGetHyperAI = (
   options?: { enabled?: boolean },
 ) => {
   const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
+  const batchRealtimeZeroDups = useFlag(HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG);
   return useQuery({
     queryKey: ["hyper-ai"],
     queryFn: () => getHyperObject(),
     enabled: options?.enabled ?? true,
-    initialData: initialData ?? [],
-    ...(dedupe ? { initialData, staleTime: 60 * 60 * 1000 } : {}),
+    ...(batchRealtimeZeroDups
+      ? { ...(initialData ? { initialData } : {}), staleTime: Infinity, retry: false }
+      : {
+          initialData: initialData ?? [],
+          ...(dedupe ? { initialData, staleTime: 60 * 60 * 1000 } : {}),
+        }),
   });
 };
 
