@@ -115,7 +115,7 @@ test("the ticket flag is an Everyone improvement with a release risk and a serve
   assert.ok(definition.releaseRisk.reason);
   assert.equal(definition.releaseRisk.highRisk, undefined);
   const layout = read("src/app/layout.tsx");
-  assert.match(layout, /isFeatureEnabled\(HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG, analyticsSession\?\.id \?\? -1\)/);
+  assert.match(read("src/lib/firstScreen/layoutFlags.ts"), /flagReaderSubscribe: HTPR_7560_FLAG_READER_SUBSCRIBE_FLAG/);
   assert.match(layout, /flagProvider=\{flagReaderSubscribe \? SubscribedFeatureFlagProvider : FeatureFlagProvider\}/);
   assert.match(read("src/utils/Providers.tsx"), /flagProvider: FlagProvider = FeatureFlagProvider,/);
   assert.match(read("src/utils/Providers.tsx"), /<FlagProvider userId=\{authenticatedUserId\} initialFlags=\{snapshot\?\.flags \?\? shell\?\.flags \?\? flagSeed \?\? undefined\}>/);
