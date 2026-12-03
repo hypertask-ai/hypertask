@@ -122,8 +122,8 @@ test('preflight ignores deletions on a flag-retirement diff and still counts add
 });
 
 test('preflight lets a dead workflow and its tests go while still capping additions', (t) => {
-  const workflow = '.github/workflows/automerge.yml';
-  const retiredTest = 'tests/automerge.test.cjs';
+  const workflow = '.github/workflows/retired-guard.yml';
+  const retiredTest = 'tests/retired-guard.test.cjs';
   const baseFiles = { [workflow]: 600, [retiredTest]: 500 };
   const distinctNext = (root, lines) => {
     fs.writeFileSync(path.join(root, 'tests/pr-guards.test.cjs'),

@@ -223,8 +223,8 @@ test('a flag retirement ignores deleted lines while added lines still reach the 
 
 test('a workflow retirement ignores the deleted workflow and its dead tests while added lines still reach the cap', () => {
   const retirement = [
-    file('.github/workflows/automerge.yml', 0, 600, { status: 'removed' }),
-    file('tests/automerge.test.cjs', 0, 500, { status: 'removed' }),
+    file('.github/workflows/retired-guard.yml', 0, 600, { status: 'removed' }),
+    file('tests/retired-guard.test.cjs', 0, 500, { status: 'removed' }),
   ];
   assert.deepEqual(reportSize.countChangedFiles([...retirement, file('tests/pr-guards.test.cjs', 40, 0)]),
     { counted: 40, ignored: 1100, overCap: false });

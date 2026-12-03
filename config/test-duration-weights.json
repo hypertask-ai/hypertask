@@ -219,7 +219,6 @@
   "tests/auto-description-server-gate.test.cjs": 1797,
   "tests/auto-description-suggestion.test.ts": 224,
   "tests/auto-title-generation.test.ts": 214,
-  "tests/automerge-workflow.test.cjs": 12282,
   "tests/avatar-initials.test.cjs": 1,
   "tests/axios-error-diagnostics.test.cjs": 1,
   "tests/better-auth-family-pin.test.cjs": 37,

@@ -186,7 +186,6 @@ test("each verifier job has the declared permissions, key and token", async () =
   assert.deepEqual([...ruleset], ["pstack-verifier"]);
   for (const name of REQUIRED_CI_CONTEXTS) assert.equal(ruleset.has(name), false, name);
   for (const name of ["ai-review", "claude-review", "app-smoke", "browser-smoke"]) assert.equal(REQUIRED_CI_CONTEXTS.includes(name), false, name);
-  assert.equal(policy.required_checks.automerge_also_requires.includes("pstack-verifier"), true);
 });
 
 test("only mark, post and cancel use the verifier environment and the job token cannot write the status", () => {
