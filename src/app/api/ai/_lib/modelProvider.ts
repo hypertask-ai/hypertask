@@ -967,12 +967,8 @@ export function createUsageTracingMiddleware(
         } finally {
           if (timer) clearTimeout(timer);
         }
-        const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number"
-          ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch(() => error)
-          : error;
-        const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number"
-          ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch(() => null)
-          : null;
+        const authError = outcome === "failed" && attribution.feature === "chat" && row.provider === "byok:deepseek" && typeof attribution.userId === "number" ? await import("@/lib/ai/chatStream/errors").then(({ normalizeProviderAuthError }) => normalizeProviderAuthError(error, attribution.userId!)).catch(() => error) : error;
+        const ownKeyNoCredit = errorClass === "credit_exhausted" && typeof attribution.userId === "number" ? await import("@/lib/ai/ownKeyNoCredit").then(({ ownKeyNoCreditRefusal }) => ownKeyNoCreditRefusal(row.provider, error, attribution.userId!)).catch(() => null) : null;
         await Promise.allSettled([
           logAiUsage(row),
           ...(row.provider === PLATFORM_ANTHROPIC_USAGE_PROVIDER
