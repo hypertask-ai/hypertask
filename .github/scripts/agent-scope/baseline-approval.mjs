@@ -117,6 +117,10 @@ async function main() {
     base: gitShow(base, file),
     head: existsSync(file) ? readFileSync(file, 'utf8') : null,
   }))
+  if (files.every(({ base: before, head: after }) => before === after)) {
+    console.log('Agent scope approval passed.')
+    return 0
+  }
   const body = await currentBody(event, process.env.GITHUB_REPOSITORY, process.env.GITHUB_TOKEN)
   const { failures, approvals } = checkApproval(files, body)
   for (const failure of failures) console.error(`::error::${failure}`)
