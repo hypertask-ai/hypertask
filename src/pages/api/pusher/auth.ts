@@ -59,7 +59,7 @@ export default async function handler(
   return withAgentScopeRequest(req, () => authorizeChannel(req, res));
 }
 
-async function authorizeChannel(
+export async function authorizeChannel(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
