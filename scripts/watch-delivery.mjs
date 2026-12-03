@@ -25,14 +25,6 @@ export const WATCHES = [
     current: true,
   },
   {
-    workflow: 'ux-signoff-chain.yml',
-    label: 'hourly design check, chained',
-    askedPerDay: 24,
-    unit: 'links, one an hour; the gate a link dispatches also runs on every pull request, and those runs are never a link',
-    events: ['schedule', 'workflow_dispatch'],
-    current: true,
-  },
-  {
     workflow: 'prod-health.yml',
     label: 'production watch, legacy cron',
     askedPerDay: 336,
@@ -56,8 +48,8 @@ export const REPORT_WATCH = {
 const usage = [
   'Usage: node scripts/watch-delivery.mjs [--days 7] [--since YYYY-MM-DD] [--until YYYY-MM-DD]',
   '       [--repo owner/name] [--only watches|pushes] [--baseline] [--json]',
-  'Counts how many runs of the production watch, the hourly settings check and the hourly',
-  'design check really ran against how many the repository asks for, how long the worst wait',
+  'Counts how many runs of the production watch and the hourly settings check really ran',
+  'against how many the repository asks for, how long the worst wait',
   'between them got, and how many production pushes still started the prod-health check. A push',
   'counts as one tip on the first-parent history of origin/production, because a squash or a',
   'merge push lands one there and every commit of a multi-commit push is not a push of its own.',

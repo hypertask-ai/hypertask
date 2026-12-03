@@ -8,10 +8,13 @@ import { currentUserAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import {
   teamAiProvidersQueryKey,
+  teamOwnerOnlyNotice,
   useTeamAiProviders,
   type TeamAiProviderRow,
+  type TeamAiProvidersResponse,
 } from "@/hooks/useTeamAiProviders";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -22,8 +25,15 @@ const AiModelsSection = () => {
   const queryClient = useQueryClient();
   const currentUser = useRecoilValue(currentUserAtom);
   const { ownerAndMembers, team, teamId } = useSettingsTeam();
-  const { gdprSafeMode, isLoading, providers } = useTeamAiProviders(teamId);
+  const {
+    canManage: serverCanManage,
+    gdprSafeMode,
+    isLoading,
+    ownerName,
+    providers,
+  } = useTeamAiProviders(teamId);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
+  const ownerCheckFromServer = useFlag(HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG);
   const [rows, setRows] = useState(providers);
   const visibleRows = grokGemini4Enabled ? rows : rows.filter((provider) => provider.key !== "xai");
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
@@ -31,16 +41,28 @@ const AiModelsSection = () => {
 
   useEffect(() => setRows(providers), [providers]);
 
-  const canManage = Boolean(
-    team &&
-    currentUser &&
-    ((currentUser.accountId &&
-      team.googleAccountId === currentUser.accountId) ||
-      ownerAndMembers.owner?.id === currentUser.id),
-  );
-  const showReadOnlyNotice = Boolean(
-    teamId && team && currentUser && !canManage,
-  );
+  const canManage = ownerCheckFromServer
+    ? serverCanManage === true
+    : Boolean(
+        team &&
+        currentUser &&
+        ((currentUser.accountId &&
+          team.googleAccountId === currentUser.accountId) ||
+          ownerAndMembers.owner?.id === currentUser.id),
+      );
+  const showReadOnlyNotice = ownerCheckFromServer
+    ? serverCanManage === false
+    : Boolean(teamId && team && currentUser && !canManage);
+  const readOnlyNotice = ownerCheckFromServer
+    ? teamOwnerOnlyNotice(ownerName)
+    : "Only the team owner can change this.";
+  const mergeCachedProviders = (
+    next: Partial<TeamAiProvidersResponse>,
+  ) =>
+    queryClient.setQueryData<TeamAiProvidersResponse>(
+      teamAiProvidersQueryKey(teamId),
+      (previous) => ({ gdprSafeMode, providers: rows, ...previous, ...next }),
+    );
 
   const updateProvider = async (
     provider: TeamAiProviderRow,
@@ -53,10 +75,7 @@ const AiModelsSection = () => {
       row.key === provider.key ? { ...row, enabled } : row,
     );
     setRows(nextRows);
-    queryClient.setQueryData(teamAiProvidersQueryKey(teamId), {
-      gdprSafeMode,
-      providers: nextRows,
-    });
+    mergeCachedProviders({ providers: nextRows });
     setSavingProvider(provider.key);
 
     try {
@@ -65,13 +84,10 @@ const AiModelsSection = () => {
         { teamId, provider: provider.key, enabled },
       );
       setRows(data.providers);
-      queryClient.setQueryData(teamAiProvidersQueryKey(teamId), data);
+      mergeCachedProviders(data);
     } catch (error) {
       setRows(previousRows);
-      queryClient.setQueryData(teamAiProvidersQueryKey(teamId), {
-        gdprSafeMode,
-        providers: previousRows,
-      });
+      mergeCachedProviders({ providers: previousRows });
       const message = axios.isAxiosError(error)
         ? error.response?.data?.message
         : null;
@@ -90,7 +106,7 @@ const AiModelsSection = () => {
         providers: TeamAiProviderRow[];
       }>("/api/teams/aiProviderSettings", { teamId, gdprSafeMode: enabled });
       setRows(data.providers);
-      queryClient.setQueryData(teamAiProvidersQueryKey(teamId), data);
+      mergeCachedProviders(data);
     } catch (error) {
       const message = axios.isAxiosError(error)
         ? error.response?.data?.message
@@ -125,7 +141,7 @@ const AiModelsSection = () => {
         </p>
         {showReadOnlyNotice ? (
           <p className="px-2 pb-2 text-micro font-medium text-text-light-gray">
-            Only the team owner can change this.
+            {readOnlyNotice}
           </p>
         ) : null}
 
