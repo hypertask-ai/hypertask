@@ -82,13 +82,19 @@ export async function capturePostHogExceptionOnServer(report: ErrorReport) {
     eventSecret,
   ).toString("hex");
 
-  const distinctId =
-    attributionId(report.userId) ??
-    attributionId(report.extra?.userId) ??
-    attributionId(report.extra?.user_id) ??
-    "hypertask-app";
-  const teamId = attributionId(report.teamId ?? report.extra?.teamId ?? report.extra?.team_id);
-  const sessionId = report.sessionId ?? report.extra?.sessionId;
+  const trustedSource = report.source === "server";
+  const distinctId = trustedSource
+    ? attributionId(report.userId) ??
+      attributionId(report.extra?.userId) ??
+      attributionId(report.extra?.user_id) ??
+      "hypertask-app"
+    : "hypertask-app";
+  const teamId = trustedSource
+    ? attributionId(report.teamId ?? report.extra?.teamId ?? report.extra?.team_id)
+    : undefined;
+  const sessionId = trustedSource
+    ? report.sessionId ?? report.extra?.sessionId
+    : undefined;
 
   await posthog.captureExceptionImmediate(error, distinctId, {
     ...safeErrorExtra(report.extra),

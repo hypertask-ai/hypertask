@@ -46,6 +46,24 @@ test("server exceptions identify affected users, teams and recorded guest sessio
   assert.equal(fallback.properties.ht_team_id, "42");
 });
 
+test("client and handled reports cannot spoof PostHog attribution", async (t) => {
+  const capture = serverCapture(t);
+  for (const source of ["client", "handled"]) {
+    for (const fields of [
+      { userId: 123, teamId: 15, sessionId: "victim-session" },
+      { extra: { userId: 123, teamId: 15, sessionId: "victim-session" } },
+      { extra: { user_id: "123", team_id: "15", sessionId: "victim-session" } },
+      { userId: 123, teamId: 15, sessionId: "victim-session", extra: { distinct_id: "456", ht_team_id: "16", $session_id: "other-session" } },
+    ]) {
+      const event = await capture({ source, ...fields });
+      assert.equal(event.distinctId, "hypertask-app");
+      for (const key of ["ht_team_id", "$session_id", "distinct_id", "userId", "user_id", "teamId", "team_id", "sessionId"]) {
+        assert.equal(Object.hasOwn(event.properties, key), false, `${source}: ${key}`);
+      }
+    }
+  }
+});
+
 test("anonymous and invalid attribution stays anonymous without unsafe session properties", async (t) => {
   const capture = serverCapture(t);
   for (const id of [undefined, null, "", "   ", 0, -1, 1.5, Infinity, NaN, true]) {
@@ -72,7 +90,37 @@ test("attribution preserves redaction, URL sanitation and the signed error contr
   assert.equal(p.ht_event_signature, postHogErrorEventSignature({ source: "server", environment: "production", release: "a".repeat(40), fingerprint: p.ht_fingerprint, eventId: p.ht_event_nonce, timestamp: p.ht_occurred_at, name: event.error.name, message: event.error.message }, "test-event-secret").toString("hex"));
 });
 
-async function browserConfig(t) {
+test("startup exception buffer holds five copied exceptions until identity is ready", () => {
+  const { createStartupExceptionBuffer } = load("src/lib/analytics/posthogBeforeSend.ts");
+  const buffer = createStartupExceptionBuffer();
+  for (const name of ["$pageview", "$identify", "$web_vitals", "signup_page_viewed"]) {
+    assert.equal(buffer.beforeSend({ event: name, properties: {} }, false), null);
+  }
+  assert.equal(buffer.beforeSend(null, false), null);
+  const staleIdentity = {
+    distinct_id: "previous-account", $user_id: "previous-account", $device_id: "old-device",
+    $is_identified: true, $session_id: "old-session", $window_id: "old-window",
+    $groups: { team: "previous-team" }, $anon_distinct_id: "old-anonymous-id",
+  };
+  for (let index = 0; index < 7; index++) {
+    const properties = Object.freeze({ ...staleIdentity, message: `Crash ${index}` });
+    assert.equal(buffer.beforeSend({ event: "$exception", properties }, false), null);
+    assert.deepEqual(properties, { ...staleIdentity, message: `Crash ${index}` });
+  }
+  assert.deepEqual(buffer.drain(), Array.from({ length: 5 }, (_, index) => ({ message: `Crash ${index}` })));
+  assert.deepEqual(buffer.drain(), []);
+  const readyEvent = { event: "$exception", properties: { message: "Ready crash" } };
+  assert.equal(buffer.beforeSend(readyEvent, true), readyEvent);
+  const pageview = { event: "$pageview", properties: {} };
+  assert.equal(buffer.beforeSend(pageview, true), pageview);
+  assert.deepEqual(buffer.drain(), []);
+  const smaller = createStartupExceptionBuffer(1);
+  smaller.beforeSend(readyEvent, false);
+  smaller.beforeSend(readyEvent, false);
+  assert.deepEqual(smaller.drain(), [readyEvent.properties]);
+});
+
+async function browserConfig(t, authenticatedUserId = 123) {
   environment(t, { NEXT_PUBLIC_POSTHOG_KEY: "test-project-token" });
   const effects = [];
   let initialize, config;
@@ -86,11 +134,20 @@ async function browserConfig(t) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     t.after(() => { if (previous) Object.defineProperty(globalThis, key, previous); else delete globalThis[key]; });
   }
-  const recording = [];
+  const recording = [], captures = [], lifecycle = [];
+  let distinctId = "previous-account", sessionId = "previous-session";
   const posthog = {
-    init: (_, options) => { config = options; }, get_property: () => null,
+    init: (_, options) => { config = options; },
+    get_property: (key) => key === "$user_id" ? "previous-account" : "identified",
+    reset: () => { lifecycle.push("reset"); distinctId = "fresh-device"; sessionId = "fresh-session"; },
     stopSessionRecording() {}, startSessionRecording: () => recording.push("started"),
-    set_config: (options) => recording.push(options.disable_session_recording), identify() {},
+    set_config: (options) => recording.push(options.disable_session_recording),
+    identify: (id) => { lifecycle.push("identify"); distinctId = id; },
+    capture: (event, properties) => {
+      lifecycle.push("capture");
+      const result = config.before_send({ event, properties: { distinct_id: distinctId, $session_id: sessionId, ...properties } });
+      if (result) captures.push(result);
+    },
   };
   const { default: Analytics } = load("src/components/Analytics/PostHogAnalytics.tsx", {
     react: { useRef: (current) => ({ current }), useCallback: (fn) => fn, useEffect: (fn) => effects.push(fn), useLayoutEffect: (fn) => effects.push(fn) },
@@ -101,45 +158,68 @@ async function browserConfig(t) {
     "@/lib/analytics/browserCapture": { installBrowserCaptureSink: () => () => {} },
     "posthog-js/dist/module.slim": { default: posthog }, "posthog-js/dist/extension-bundles": {},
   });
-  Analytics({ authenticatedUserId: 123, authenticatedIsGuest: false, trackingPersistence: "localStorage+cookie" });
+  Analytics({ authenticatedUserId, authenticatedIsGuest: false, trackingPersistence: "localStorage+cookie" });
   effects.forEach((effect) => effect());
   initialize();
   await new Promise(setImmediate);
   assert.ok(config);
-  return { config, ready: () => config.loaded(posthog), recording };
+  return { config, ready: () => config.loaded(posthog), recording, captures, lifecycle };
 }
 
-test("real before_send keeps startup exceptions, noise filters, identity gating and signed-in recording off", async (t) => {
-  const { config, ready, recording } = await browserConfig(t);
-  const crash = { event: "$exception", properties: { $exception_list: [{ type: "TypeError", value: "Cannot read properties of undefined" }] } };
-  assert.equal(config.before_send(crash), crash);
+test("real before_send buffers filtered startup exceptions and replays after reconciling identity", async (t) => {
+  const { config, ready, recording, captures, lifecycle } = await browserConfig(t);
+  const crash = { event: "$exception", properties: { distinct_id: "previous-account", $session_id: "previous-session", $exception_list: [{ type: "TypeError", value: "Cannot read properties of undefined" }] } };
+  assert.equal(config.before_send(crash), null);
   for (const name of ["$pageview", "$identify", "$web_vitals", "signup_page_viewed"]) {
     assert.equal(config.before_send({ event: name, properties: {} }), null);
   }
   for (const [type, value] of [["Error", "window.ethereum is undefined"], ["AxiosError", "Network Error"], ["ChunkLoadError", "Loading chunk 123 failed."], ["Error", "ResizeObserver loop completed with undelivered notifications."]]) {
     const noise = { event: "$exception", properties: { $exception_list: [{ type, value }] } };
     assert.equal(config.before_send(noise), null);
-    assert.equal(config.before_send({ ...noise, properties: { $exception_list: [...noise.properties.$exception_list, ...crash.properties.$exception_list] } }).event, "$exception");
+    assert.equal(config.before_send({ ...noise, properties: { $exception_list: [...noise.properties.$exception_list, ...crash.properties.$exception_list] } }), null);
   }
   assert.equal(config.before_send(null), null);
   assert.equal(config.disable_session_recording, true);
+  assert.deepEqual(captures, []);
+  assert.deepEqual(lifecycle, []);
   ready();
+  assert.deepEqual(lifecycle, ["reset", "identify", ...Array(5).fill("capture")]);
+  assert.equal(captures.length, 5);
+  for (const event of captures) {
+    assert.equal(event.event, "$exception");
+    assert.equal(event.properties.distinct_id, "123");
+    assert.equal(event.properties.$session_id, "fresh-session");
+    assert.ok(event.properties.$exception_list.some((entry) => entry.type === "TypeError"));
+  }
+  assert.deepEqual(captures[0].properties.$exception_list, crash.properties.$exception_list);
+  assert.equal(config.before_send(crash), crash);
   const pageview = { event: "$pageview", properties: {} };
   assert.equal(config.before_send(pageview), pageview);
   assert.deepEqual(recording, [true]);
 });
 
-test("anonymous error intake accepts only bounded safe session IDs", async () => {
+test("startup exceptions cannot retain a previous account when the current visitor is anonymous", async (t) => {
+  const { config, ready, captures, lifecycle, recording } = await browserConfig(t, null);
+  assert.equal(config.before_send({ event: "$exception", properties: { distinct_id: "previous-account", $session_id: "previous-session", message: "Crash" } }), null);
+  ready();
+  assert.deepEqual(lifecycle, ["reset", "capture"]);
+  assert.deepEqual(captures, [{ event: "$exception", properties: { distinct_id: "fresh-device", $session_id: "fresh-session", message: "Crash" } }]);
+  assert.deepEqual(recording, [true]);
+});
+
+test("anonymous error intake rejects top-level attribution and server sources", async () => {
   const reports = [];
   const { POST } = load("src/app/api/errors/route.ts", {
     "@/lib/errors/reportError": { reportError: async (report) => reports.push(report) },
     "@/lib/redis": { getRedis: async () => ({ incr: async () => 1, expire: async () => {} }) },
   });
-  const request = (sessionId) => new Request("https://app.hypertask.ai/api/errors", { method: "POST", body: JSON.stringify({ message: "Crash", source: "client", sessionId }) });
-  for (const sessionId of [undefined, "guest-1", "a".repeat(128)]) {
-    assert.equal((await POST(request(sessionId))).status, 204);
-    assert.equal(reports.at(-1).sessionId, sessionId);
+  const request = (fields) => new Request("https://app.hypertask.ai/api/errors", { method: "POST", body: JSON.stringify({ message: "Crash", source: "client", ...fields }) });
+  for (const fields of [{ userId: 123 }, { teamId: 15 }, { sessionId: "guest-1" }, { sessionId: "" }, { source: "server" }]) {
+    assert.equal((await POST(request(fields))).status, 400);
   }
-  for (const sessionId of ["a".repeat(129), "token=value", ""]) assert.equal((await POST(request(sessionId))).status, 400);
-  assert.equal(reports.length, 3);
+  assert.equal(reports.length, 0);
+  for (const source of ["client", "handled"]) {
+    assert.equal((await POST(request({ source }))).status, 204);
+    assert.deepEqual(reports.at(-1), { message: "Crash", source });
+  }
 });
