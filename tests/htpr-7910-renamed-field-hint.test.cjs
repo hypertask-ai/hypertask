@@ -79,7 +79,7 @@ test("the handler names the documented field for the retired flag either way", a
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.result.isError, true);
-    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId.");
+    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId. Did you mean project_id?");
   }
 });
 

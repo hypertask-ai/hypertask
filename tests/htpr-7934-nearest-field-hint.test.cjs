@@ -40,12 +40,6 @@ test('an unlike comment field keeps the old refusal without a suggestion', async
   assert.doesNotMatch(message, /Did you mean/)
 })
 
-test('flag off keeps the contnet refusal byte for byte', async () => {
-  const message = await refusal(false, { task_id: 42, contnet: 'Comment' })
-  assert.equal(message, 'Remove unsupported fields contnet from input; use only fields documented for this action.')
-  assert.doesNotMatch(message, /Did you mean/)
-})
-
 test('nearestFieldName handles comment aliases, typos and unrelated keys', () => {
   assert.equal(nearestFieldName('contnet', accepted), 'text')
   assert.equal(nearestFieldName('comment', accepted), 'text')

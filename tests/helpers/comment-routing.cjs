@@ -77,12 +77,8 @@ function setup(options = {}) {
     '@/lib/flags': {
       isFeatureEnabled: async (key, userId) => {
         calls.flags.push({ key, userId })
-        return (key === 'htpr-7341-agent-chatter-to-log' && options.flag !== false) ||
-          (key === 'yper4-910-agent-writing' && options.writing !== false) ||
-          (key === 'htpr-7512-attach-keeps-comment' && options.attachFlag !== false) ||
+        return (key === 'yper4-910-agent-writing' && options.writing !== false) ||
           (key === 'htpr-7514-inline-agent-images' && options.inlineImages === true) ||
-          (key === 'htpr-8344-log-post-status' && options.logStatusFlag === true) ||
-          (key === 'htpr-8811-agent-note-image-links' && options.imageNoteLinks !== false) ||
           (key === 'htpr-8268-mention-by-name' && options.mentionByName !== false)
       },
     },

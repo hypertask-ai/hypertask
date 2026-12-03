@@ -14,10 +14,6 @@ import { appendCodeModeTools } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentPresenceTool } from './tools/agent-presence.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
-import { HTPR_7203_MCP_FLAT_SCHEMA_FLAG, isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7917_MCP_INPUT_WRAPPERS_FLAG } from '@/lib/flags/definitions/htpr-7917-mcp-input-wrappers'
-import { HTPR_7914_TICKET_NUMBER_HINT_FLAG } from '@/lib/flags/definitions/htpr-7914-ticket-number-hint'
-import { HTPR_7934_NEAREST_FIELD_HINT_FLAG } from '@/lib/flags/definitions/htpr-7934-nearest-field-hint'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
@@ -177,7 +173,7 @@ export async function handleLegacySseRequest(
                 agent: incoming.authInfo.extra?.agent === true,
                 ...(ctx?.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
                 ...(actAsAgent ? { actAsAgent } : {}),
-              }, await isFeatureEnabled(HTPR_7203_MCP_FLAT_SCHEMA_FLAG, userId), true, true, Boolean(ctx?.user?.id), true, await isFeatureEnabled(HTPR_7917_MCP_INPUT_WRAPPERS_FLAG, userId), await isFeatureEnabled(HTPR_7914_TICKET_NUMBER_HINT_FLAG, userId), true, false, await isFeatureEnabled(HTPR_7934_NEAREST_FIELD_HINT_FLAG, userId)), ctx), userId), userId)
+              }, true, true, true, Boolean(ctx?.user?.id), true, true, true, true, false, true), ctx), userId), userId)
               const rpcResponse = await withMcpExecutionContext(incoming.authInfo.token, incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined, () => handleStatelessMcpRequest(new Request('http://localhost/mcp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

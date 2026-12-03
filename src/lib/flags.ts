@@ -232,6 +232,14 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7910-renamed-field-hint",
   "htpr-8018-project-page-size",
   "htpr-8413-board-team-id",
+  "htpr-7203-mcp-flat-schema",
+  "htpr-7914-ticket-number-hint",
+  "htpr-7917-mcp-input-wrappers",
+  "htpr-7934-nearest-field-hint",
+  "htpr-7341-agent-chatter-to-log",
+  "htpr-7512-attach-keeps-comment",
+  "htpr-8344-log-post-status",
+  "htpr-8811-agent-note-image-links",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",
