@@ -206,7 +206,7 @@ const useKanbanViews = (project: IProject | null) => {
       | TBodyAPIUnsaved
       | ((queuedProject: IProject) => TBodyAPIUnsaved),
     baseProject: IProject,
-    onSettled?: (succeeded: boolean) => void,
+    onSettled?: (succeeded: boolean, error?: unknown) => void,
   ): Promise<void> =>
     enqueueBoardViewMutation(baseProject.id, async () => {
       try {
@@ -226,7 +226,7 @@ const useKanbanViews = (project: IProject | null) => {
           : queuedProject.project_view?.user_project_views[0]?.appliedView?.id ?? null
         await apiAndCacheHandler(unsavedViewAPIRoute, { ...requestBody, baseViewId }, { call: "unsaved" });
       } catch (error) {
-        onSettled?.(false)
+        onSettled?.(false, error)
         console.log("🚀 ~ apiHandler ~ error:", error);
         return;
       }
@@ -319,6 +319,7 @@ const useKanbanViews = (project: IProject | null) => {
 
     const settleMutation = (
       succeeded: boolean,
+      error?: unknown,
       authoritativeSetting?: TBoardEmptySections,
     ) => {
       const state = emptySectionMutations.get(mutationKey)
@@ -344,7 +345,7 @@ const useKanbanViews = (project: IProject | null) => {
       } else {
         emptySectionMutations.delete(mutationKey)
       }
-      if (!succeeded) notifyError(undefined, { action: "save-empty-column-visibility", fallback: "Empty column visibility could not be saved" })
+      if (!succeeded) notifyError(error, { action: "save-empty-column-visibility", fallback: "Empty column visibility could not be saved" })
     }
 
     if (!targetViewId) {
@@ -368,11 +369,12 @@ const useKanbanViews = (project: IProject | null) => {
         const savedSetting = response.data?.board_empty_sections
         settleMutation(
           true,
+          undefined,
           isBoardEmptySectionSetting(savedSetting) ? savedSetting : emptySection,
         )
       } catch (error) {
         console.log("🚀 ~ saveEmptySectionsAPI ~ error:", error)
-        settleMutation(false)
+        settleMutation(false, error)
       }
     })
   };
