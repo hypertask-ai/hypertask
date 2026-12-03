@@ -27,7 +27,7 @@ function load(file, stubs = {}, globals = {}) {
     if (Object.hasOwn(stubs, id)) return stubs[id];
     if (id === "node:crypto") return require(id);
     throw new Error(`Unexpected import: ${id}`);
-  }, { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, URL, Buffer });
+  }, { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, URL, Buffer, ...globals });
   vm.runInNewContext(code, {
     module: mod, exports: mod.exports,
     jitiImport: async (id) => {
