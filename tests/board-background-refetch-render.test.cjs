@@ -143,6 +143,7 @@ const moduleMocks = {
   "@/lib/flags/definitions/htpr-9361-blocked-view-done": { HTPR_9361_BLOCKED_VIEW_DONE_FLAG: "htpr-9361-blocked-view-done" },
 
   "@/lib/navigation/cachedTaskDetail": { cachedTaskDetailLocation: () => undefined },
+  "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
   "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: noopComponent },
   "lucide-react": { ChevronLeft: noopComponent },

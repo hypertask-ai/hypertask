@@ -50,7 +50,7 @@ function fixture(t, enabled, options = {}) {
   const environment = {
     window, document: window.document, Element: window.Element, Event: window.Event,
     accountId: 7, currentUser: { id: 7 }, pathname: options.pathname ?? "/project",
-    deferBoardWarming: enabled, PRODUCT_PERFORMANCE_READY_EVENT: "ready",
+    deferBoardWarming: enabled, instantTicketOpen: options.instantTicketOpen ?? false, PRODUCT_PERFORMANCE_READY_EVENT: "ready",
     loadTaskDetail: () => { imports.push("shell"); return Promise.resolve({}); },
     setTimeout: schedule,
   };
@@ -241,4 +241,14 @@ test("flag on: pointerdown prefetches immediately and cleanup removes listeners"
   h.pointerDown();
   h.keydown();
   assert.equal(h.prefetches, 1, "listeners removed on cleanup");
+});
+
+test("HTPR-9939 on: the board never preloads the ticket in the background, only on card hover or press", t => {
+  const f = fixture(t, false, { instantTicketOpen: true });
+  const cleanup = expression(navigation, effect("pathname", "deferBoardWarming"), f.environment)();
+  f.ready(); f.step(); f.step(); f.step();
+  assert.deepEqual(f.imports, []);
+  f.pointer("pointerover");
+  assert.deepEqual(f.imports, ["shell"]);
+  cleanup();
 });

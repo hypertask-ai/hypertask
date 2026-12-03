@@ -7,12 +7,12 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8994_CLEAR_WAITING_AGENT_FLAG } from "@/lib/flags/definitions/htpr-8994-clear-waiting-agent";
 import { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-8804-visible-links-first";
 import { applyWaitingOnWrite } from "@/lib/waitingOn";
-import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 import { SettledComposerSlot } from "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot";
 import { useThreadSettled } from "@/hooks/Task Detail/useThreadSettled";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 
 import { useRecoilState } from "@/lib/state";
@@ -29,13 +29,7 @@ const DeleteCommentById = dynamic(
   { ssr: false }
 );
 const NewCommentComponent = dynamic(
-  instrumentedDynamicImport(
-    "NewCommentComponent",
-    () =>
-      import(
-        "@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/NewCommentComponent"
-      ),
-  )
+  instrumentedDynamicImport("NewCommentComponent", () => import("@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/NewCommentComponent"))
 );
 const TaskMovement = dynamic(
   instrumentedDynamicImport("TaskMovement", () => import("@/components/PageComponents/TaskDetail/TaskMovement"))
@@ -44,8 +38,8 @@ const TaskMovement = dynamic(
 const Tooltip = dynamic(instrumentedDynamicImport("Tooltip", () => import("@/components/Common/Tooltip")), {
   ssr: false,
 });
-import LinksModal from "@/components/Modals/LinksModal";
-import TaskEstimateModal from "@/components/Modals/TaskEstimate/TaskEstimate";
+const LinksModal = dynamic(() => import("@/components/Modals/LinksModal"), { ssr: false });
+const TaskEstimateModal = dynamic(() => import("@/components/Modals/TaskEstimate/TaskEstimate"), { ssr: false });
 import CreateLabel from "@/components/Modals/CreateLabel/CreateLabel";
 import TaskDetailMainContainer from "@/components/PageComponents/TaskDetail/TaskDetailMainContainer";
 import MobileTaskDetailSwipe from "@/components/PageComponents/TaskDetail/MobileTaskDetailSwipe";
@@ -55,7 +49,7 @@ import DueDateModal from "@/components/Modals/DueDate";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import HypertasksCommands from "@/components/commands";
-import SetPriorityModal from "@/components/Modals/TaskPriority";
+const SetPriorityModal = dynamic(() => import("@/components/Modals/TaskPriority"), { ssr: false });
 import MoveToColumn from "@/components/Modals/commands/moveToColumn";
 const AttachmentCarousel = dynamic(
   instrumentedDynamicImport("AttachmentCarousel", () => import("@/components/Common/AttachmentsView/AttachmentsCarousel")),
@@ -68,19 +62,25 @@ const ConfirmTaskDelete = dynamic(
 const MoveTaskGlobal = dynamic(
   instrumentedDynamicImport("MoveTaskGlobal", () => import("@/components/Modals/MoveTaskToBoard"))
 );
-import SubtaskLinkingModal from "@/components/Modals/SubtaskLinkingModal/SubtaskLinking";
+const SubtaskLinkingModal = dynamic(() => import("@/components/Modals/SubtaskLinkingModal/SubtaskLinking"), { ssr: false });
 import { CommandMode } from "@/models/enums";
-import RemoveSubtaskModal from "@/components/Modals/SubtaskLinkingModal/RemoveSubtask";
+const RemoveSubtaskModal = dynamic(() => import("@/components/Modals/SubtaskLinkingModal/RemoveSubtask"), { ssr: false });
 import TaskInfo from "@/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo";
 import RemindMeComponent from "@/components/Modals/RemindMe/RemindMeComponent";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import type { TaskDetailContext } from "./TaskDetailContext";
+const preloadClosedOverlays = () => void Promise.all([
+  import("@/components/Modals/LinksModal"), import("@/components/Modals/TaskEstimate/TaskEstimate"), import("@/components/Modals/TaskPriority"),
+  import("@/components/Modals/SubtaskLinkingModal/SubtaskLinking"), import("@/components/Modals/SubtaskLinkingModal/RemoveSubtask"),
+]).catch(() => {});
 export function TaskDetailPanels(context: TaskDetailContext) {
   const { embedded, _slugs, currentTask, setCurrentTask, showCommands, callback, commandContextOptions, showShortucts, scrollElementRef, _mbl, currentItemInTasksPlaylist, navigateToNextTask, searchParams, navigateToPreviousTask, dynamicElementRef, toggleDueDate, showAssignModal, toggleModal, _parsedTask, estimate_, priority_, labelsFromTQ, removeRelationHandler, toggleEstimateModal, toggleLabelModal, toggleMoveModal, toggleMoveToBoardModal, togglePriorityModal, dynamicTopValue, sectionsForProjectTQ, moveTaskToNextColumn, followers, onGoback, appShellRailOn, showTaskDeleteModal, deleteTask, carousalItems, setCarousalItems, showLinksModal, idToDelete, currentId, linksModalToggle, showMoveModal, moveTaskModalCallback, taskUpdateCommentsInCache, showCommentDeleteModal, setShowCommentDeleteModal, comments, setComments, showPriorityModal, showEstimateModal, showMoveTaskToBoard, setShowMoveTaskToBoard, showCreateLabelModal, setShowCreateLabelModal, setShowCommands, showDueDateModal, setDueDateCallback, showSubtaskLinkingModal, toggleSubtaskLinkingModal, callBackHandlerSubtaskLinking, showRemoveSubtaskModal, toggleRemoveSubtaskModal, callBackHandlerRemoveSubtask, showRemindMeModal, toggleRemindMeModal, currentUser } = context;
   const visibleLinksFirst = useFlag(HTPR_8804_VISIBLE_LINKS_FIRST_FLAG);
   const clearWaitingAgent = useFlag(HTPR_8994_CLEAR_WAITING_AGENT_FLAG);
   const stableLayoutFlag = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const titleClearOfNavFlag = useFlag(HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG);
+  const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
+  useEffect(instantTicketOpen ? () => {} : preloadClosedOverlays, [instantTicketOpen]);
   const { secondaryPanelsReady, cachedLayout, descriptionStart, liveRowsPendingFor } = useTaskContext();
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
   const { settled: threadSettled, slotRef: composerSlotRef } = useThreadSettled(!cachedLayout && Boolean(_mbl) && !embedded, !serverRowsShown);

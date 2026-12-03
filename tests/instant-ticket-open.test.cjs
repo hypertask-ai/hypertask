@@ -19,6 +19,7 @@ const mocks = {
   "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   "@/lib/flags/keys": {},
   "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
+  "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
   "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
   "@/lib/flags/definitions/htpr-8994-clear-waiting-agent": { HTPR_8994_CLEAR_WAITING_AGENT_FLAG: "htpr-8994-clear-waiting-agent" },
   "@/lib/waitingOn": { applyWaitingOnWrite: (task, fields) => ({ ...task, ...fields }) },
