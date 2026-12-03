@@ -45,12 +45,12 @@ test("a documented field still works through the same path", async () => {
   assert.deepEqual(JSON.parse(result.content[0].text).data, { success: true, args: { project_id: 15, query: "ship" } });
 });
 
-test("the handler uses the authenticated user's flag to control the real error response", async () => {
+test("the handler names the documented field for the retired flag either way", async () => {
   for (const enabled of [true, false]) {
     const { mcpHandler } = load("src/lib/mcp-server/handler.ts", {
       "./tools": { MCP_TOOLS: [searchTool()] },
       "./tools/chat-inbox.tool": { appendAgentChatTools: async (tools) => tools },
-      "./tools/agent-presence.tool": { getAgentPresenceTool: async () => ({ name: "hypertask_agent_presence" }) },
+      "./tools/agent-presence.tool": { getAgentPresenceTool: () => ({ name: "hypertask_agent_presence", parameters: {} }) },
       "./listQueryContract": { resolvePortableTools: (tools) => tools },
       "./legacy-sse": { isLegacySseRequest: () => false },
       "@/lib/telemetry/mcpSseAnalytics": { recordLegacyMcpRequest: () => {} },
@@ -79,8 +79,7 @@ test("the handler uses the authenticated user's flag to control the real error r
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.result.isError, true);
-    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action."
-      + (enabled ? " Use project_id instead of projectId." : ""));
+    assert.equal(body.result.content[0].text, "Remove unsupported fields projectId from input; use only fields documented for this action. Use project_id instead of projectId.");
   }
 });
 

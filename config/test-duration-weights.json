@@ -1173,7 +1173,6 @@
   "tests/htpr-8391-mention-labels.test.cjs": 7,
   "tests/htpr-8395-agent-log-read.test.cjs": 116,
   "tests/htpr-8403-blank-comment-content.test.cjs": 495,
-  "tests/htpr-8413-board-team-flag.test.cjs": 143,
   "tests/htpr-8414-agent-assignee-type.test.cjs": 1,
   "tests/htpr-8427-kanban-archive-shortcut.test.cjs": 140,
   "tests/htpr-8430-writing-refusal-names-text.test.cjs": 10,

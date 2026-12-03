@@ -4,7 +4,6 @@ const path = require("node:path");
 const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
-const FLAG = "htpr-7519-login-guided-start";
 let loads = 0;
 
 function stubModule(relativePath, exports) {
@@ -12,7 +11,7 @@ function stubModule(relativePath, exports) {
   require.cache[filename] = { id: filename, filename, loaded: true, exports };
 }
 
-function loadHello(flagOn, agentLookups, options = {}) {
+function loadHello(agentLookups, options = {}) {
   const projects = options.projects ?? [
     { id: 1, name: "alpha", title: "Alpha", playbook: null, createdAt: new Date("2026-01-01"), ai_custom_instructions: [] },
     { id: 9142, name: "launch", title: "Product Launch", playbook: null, createdAt: new Date("2026-10-21"), ai_custom_instructions: [] },
@@ -33,7 +32,7 @@ function loadHello(flagOn, agentLookups, options = {}) {
   stubModule("src/lib/flags.ts", {
     isFeatureEnabled: async (key, userId) => {
       options.flagCalls?.push([key, userId]);
-      return key === FLAG ? flagOn : false;
+      return false;
     },
   });
   stubModule("src/lib/mcp/auth.ts", {
@@ -53,9 +52,9 @@ function loadHello(flagOn, agentLookups, options = {}) {
 
 const user = { id: 6, displayName: "Maria Lopez", email: "m@example.test" };
 
-test("flag on, agent token: hello names the agent, starts on the newest board and lists 3 steps", async () => {
+test("agent token: hello names the agent, starts on the newest board and lists 3 steps", async () => {
   const lookups = [];
-  const payload = await loadHello(true, lookups).getHelloPayload({ user, agentId: "agent-1" });
+  const payload = await loadHello(lookups).getHelloPayload({ user, agentId: "agent-1" });
   assert.deepEqual(payload.agent, { id: "agent-1", displayName: "Claude Code" });
   assert.equal(payload.startBoard.id, 9142);
   assert.deepEqual(payload.nextSteps.map((s) => s.command), [
@@ -70,7 +69,7 @@ for (const role of ["read", "write", "admin"]) {
   test(`hello uses the permanent consolidated catalog and permissions role=${role}`, async () => {
     const flagCalls = [];
     const roleLookups = [];
-    const payload = await loadHello(true, [], { permissions: { role }, flagCalls, roleLookups })
+    const payload = await loadHello([], { permissions: { role }, flagCalls, roleLookups })
       .getHelloPayload({ user, agentId: "agent-1" });
     assert.deepEqual(roleLookups, ["agent-1"]);
     assert.deepEqual(flagCalls.filter(([key]) => key === "htpr-6804-mcp-tools"), []);
@@ -86,47 +85,16 @@ for (const role of ["read", "write", "admin"]) {
 
 test("newest board with no title falls back to its name", async () => {
   const newestBoard = { id: 9142, title: null, name: "launch" };
-  const payload = await loadHello(true, [], { newestBoard }).getHelloPayload({ user, agentId: "agent-1" });
+  const payload = await loadHello([], { newestBoard }).getHelloPayload({ user, agentId: "agent-1" });
   assert.equal(payload.startBoard.title, "launch");
 });
 
-test("flag on, user token: no agent lookup, agent is null", async () => {
+test("user token: no agent lookup, agent is null", async () => {
   const lookups = [];
-  const payload = await loadHello(true, lookups).getHelloPayload({ user, agentId: null });
+  const payload = await loadHello(lookups).getHelloPayload({ user, agentId: null });
   assert.equal(payload.agent, null);
   assert.equal(payload.nextSteps.length, 3);
   assert.deepEqual(lookups, []);
-});
-
-test("flag off: unchanged payload and no agent or newest-board lookup", async () => {
-  const lookups = [];
-  const projectLookups = { findMany: [], findFirst: [] };
-  const roleLookups = [];
-  const flagCalls = [];
-  const hello = loadHello(false, lookups, { projectLookups, roleLookups, flagCalls });
-  const payload = await hello.getHelloPayload({ user, agentId: "agent-1" });
-  assert.deepEqual(projectLookups.findFirst, []);
-  assert.deepEqual(roleLookups, []);
-  assert.equal(flagCalls.some(([key]) => key === "htpr-6804-mcp-tools"), false);
-  assert.equal(JSON.stringify(payload), JSON.stringify({
-    user,
-    boards: [
-      { id: 1, name: "alpha", title: "Alpha", boardUrl: "https://app.hypertask.ai/project?id=1", taskUrlTemplate: "https://app.hypertask.ai/detail/project-1/{taskNumber}" },
-      { id: 9142, name: "launch", title: "Product Launch", boardUrl: "https://app.hypertask.ai/project?id=9142", taskUrlTemplate: "https://app.hypertask.ai/detail/project-9142/{taskNumber}" },
-    ],
-    urlFormats: hello.HELLO_URL_FORMATS,
-    boardsTotal: 2,
-    boardsTruncated: false,
-    capabilities: hello.HELLO_CAPABILITIES,
-    conventions: [],
-    conventionsTruncated: false,
-  }));
-  for (const key of ["agent", "startBoard", "nextSteps"]) assert.equal(key in payload, false, key);
-  assert.deepEqual(lookups, []);
-  assert.deepEqual(payload.boards.map((b) => Object.keys(b)), [
-    ["id", "name", "title", "boardUrl", "taskUrlTemplate"],
-    ["id", "name", "title", "boardUrl", "taskUrlTemplate"],
-  ]);
 });
 
 test("newest board outside the 50-board listing is the start board with the same visibility filter", async () => {
@@ -136,7 +104,7 @@ test("newest board outside the 50-board listing is the start board with the same
   }));
   const newestBoard = { id: 9142, title: "Zulu Launch", name: "launch" };
   const projectLookups = { findMany: [], findFirst: [] };
-  const payload = await loadHello(true, [], { projects, newestBoard, projectLookups })
+  const payload = await loadHello([], { projects, newestBoard, projectLookups })
     .getHelloPayload({ user, agentId: "agent-1" });
   assert.equal(payload.boards.length, 50);
   assert.equal(payload.boards.some((board) => board.id === newestBoard.id), false);
@@ -154,14 +122,4 @@ test("newest board outside the 50-board listing is the start board with the same
   assert.deepEqual(projectLookups.findFirst[0].where, projectLookups.findMany[0].where);
   assert.deepEqual(projectLookups.findFirst[0].orderBy, [{ createdAt: "desc" }, { id: "desc" }]);
   assert.deepEqual(projectLookups.findFirst[0].select, { id: true, title: true, name: true });
-});
-
-test("flag ships on Everyone as a feature", () => {
-  const definition = createJiti(__filename, { interopDefault: true })(
-    path.join(root, "src/lib/flags/definitions/htpr-7519-login-guided-start.ts"),
-  );
-  const flag = definition.default ?? definition;
-  assert.equal(flag.key, FLAG);
-  assert.equal(flag.kind, "feature");
-  assert.equal(flag.defaultMode, "EVERYONE");
 });

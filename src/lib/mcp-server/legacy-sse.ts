@@ -15,14 +15,9 @@ import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentPresenceTool } from './tools/agent-presence.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
 import { HTPR_7203_MCP_FLAT_SCHEMA_FLAG, isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7893_BOARD_ALIAS_FLAG } from '@/lib/flags/definitions/htpr-7893-board-alias'
-import { HTPR_7863_MCP_PAGE_ALIAS_FLAG } from '@/lib/flags/definitions/htpr-7863-mcp-page-alias'
-import { HTPR_7895_TASK_NUMBER_ALIAS_FLAG } from '@/lib/flags/definitions/htpr-7895-task-number-alias'
-import { HTPR_7897_MCP_INPUT_FIELDS_FLAG } from '@/lib/flags/definitions/htpr-7897-mcp-input-fields'
 import { HTPR_7917_MCP_INPUT_WRAPPERS_FLAG } from '@/lib/flags/definitions/htpr-7917-mcp-input-wrappers'
 import { HTPR_7914_TICKET_NUMBER_HINT_FLAG } from '@/lib/flags/definitions/htpr-7914-ticket-number-hint'
 import { HTPR_7934_NEAREST_FIELD_HINT_FLAG } from '@/lib/flags/definitions/htpr-7934-nearest-field-hint'
-import { HTPR_7894_TASK_ID_TICKET_REFERENCE_FLAG } from '@/lib/flags/definitions/htpr-7894-task-id-ticket-reference'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { withMcpExecutionContext } from '@/lib/mcp/operationContext'
@@ -172,7 +167,7 @@ export async function handleLegacySseRequest(
               rememberFeedbackClient(incoming.authInfo.token, params?.clientInfo?.name, userId)
             }
             if (method === 'tools/list' || method === 'tools/call') {
-              const presenceTool = await getAgentPresenceTool(userId)
+              const presenceTool = getAgentPresenceTool()
               const actAsAgent = Boolean(ctx && actAsAgentAvailable(ctx))
               const available = await boardAccessCatalog(tools
                 .map((tool) => tool.name === presenceTool.name ? presenceTool : tool), ctx)
@@ -182,7 +177,7 @@ export async function handleLegacySseRequest(
                 agent: incoming.authInfo.extra?.agent === true,
                 ...(ctx?.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
                 ...(actAsAgent ? { actAsAgent } : {}),
-              }, await isFeatureEnabled(HTPR_7203_MCP_FLAT_SCHEMA_FLAG, userId), await isFeatureEnabled(HTPR_7863_MCP_PAGE_ALIAS_FLAG, userId), await isFeatureEnabled(HTPR_7895_TASK_NUMBER_ALIAS_FLAG, userId), Boolean(ctx?.user?.id) && await isFeatureEnabled(HTPR_7893_BOARD_ALIAS_FLAG, userId), await isFeatureEnabled(HTPR_7897_MCP_INPUT_FIELDS_FLAG, userId), await isFeatureEnabled(HTPR_7917_MCP_INPUT_WRAPPERS_FLAG, userId), await isFeatureEnabled(HTPR_7914_TICKET_NUMBER_HINT_FLAG, userId), await isFeatureEnabled(HTPR_7894_TASK_ID_TICKET_REFERENCE_FLAG, userId), false, await isFeatureEnabled(HTPR_7934_NEAREST_FIELD_HINT_FLAG, userId)), ctx), userId), userId)
+              }, await isFeatureEnabled(HTPR_7203_MCP_FLAT_SCHEMA_FLAG, userId), true, true, Boolean(ctx?.user?.id), true, await isFeatureEnabled(HTPR_7917_MCP_INPUT_WRAPPERS_FLAG, userId), await isFeatureEnabled(HTPR_7914_TICKET_NUMBER_HINT_FLAG, userId), true, false, await isFeatureEnabled(HTPR_7934_NEAREST_FIELD_HINT_FLAG, userId)), ctx), userId), userId)
               const rpcResponse = await withMcpExecutionContext(incoming.authInfo.token, incoming.authInfo.extra?.mcpAuthContext as McpAuthContext | undefined, () => handleStatelessMcpRequest(new Request('http://localhost/mcp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
