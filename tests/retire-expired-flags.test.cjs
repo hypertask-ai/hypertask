@@ -18,8 +18,8 @@ async function fixture(t, count = 3, bad = "", direct = false, runtimeSource = r
   const write = (file, source) => { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), source); };
   const commit = (date = committedAt) => { committedAt = date; git("add", "-A"); git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD"); };
   git("init", "-q", "--initial-branch=main");
-  write(".gitignore", "index.generated.ts\n");
-  write("src/lib/flags/keys.ts", 'export * from "./definitions/index.generated";\n');
+  write(".gitignore", "index.generated.ts\nkeys.generated.ts\n");
+  write("src/lib/flags/keys.ts", 'export * from "./keys.generated";\n');
   write("src/lib/flags/definitions.ts", 'import { FLAG_DEFINITIONS } from "./definitions/index.generated";\nexport const FEATURE_FLAG_DEFINITIONS = FLAG_DEFINITIONS;\n');
   write("src/lib/flags/releaseRisk.ts", 'export const RELEASE_RISK_REQUIRED_FROM = "2026-01-01";\nexport const FEATURE_FLAG_RELEASE_RISKS = {};\n');
   write("src/lib/flags.ts", runtimeSource([]));

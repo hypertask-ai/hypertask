@@ -68,7 +68,7 @@ test("two independent flag PRs merge without registry conflicts and regenerate b
   git("init", "-q");
   git("config", "user.name", "Flag test");
   git("config", "user.email", "flag@example.test");
-  fs.writeFileSync(path.join(root, ".gitignore"), `${folder}/index.generated.ts\n`);
+  fs.writeFileSync(path.join(root, ".gitignore"), `${folder}/index.generated.ts\nsrc/lib/flags/keys.generated.ts\n`);
   flag(root, "htpr-1-base", "BASE_FLAG");
   git("add", "."); git("commit", "-qm", "base");
   const base = git("rev-parse", "HEAD");

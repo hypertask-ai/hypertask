@@ -1,5 +1,5 @@
-import { ITaskDetailEditMode } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { ITask } from "../model";
+import type { ITaskDetailEditMode } from "@/lib/contexts/TaskDetail/TaskProvider";
+import type { ITask } from "../model";
 import type {
   TAiReasoningVariant,
   TModelProvider,

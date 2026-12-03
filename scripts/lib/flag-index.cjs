@@ -26,7 +26,7 @@ function stampFile(directory) {
 }
 
 function expectedStamp(directory) {
-  return `${flagIndexStamp(directory)}\n${sha256(fs.readFileSync(path.join(directory, OUTPUT)))}`;
+  return `${flagIndexStamp(directory)}\n${sha256(fs.readFileSync(path.join(directory, OUTPUT)))}\n${sha256(fs.readFileSync(path.join(directory, "../keys.generated.ts")))}`;
 }
 
 function isFresh(directory) {
