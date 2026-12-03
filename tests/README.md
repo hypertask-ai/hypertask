@@ -66,6 +66,5 @@ CI must also keep the expected `QueuedStoredBeforeReply` violation in
 from the real files in `src/lib/flags/definitions`, so adding or renaming a flag needs no test
 edit. Override one field per real key, for example
 `stubFlags({ "htpr-7582-agent-access-request": { defaultMode: "EVERYONE" } })`. An unknown key
-throws instead of passing a stale test. ESLint fails a new hand-made `FEATURE_FLAG_DEFINITIONS`
-list and a hand mock of `@/lib/flags` in `tests/`; `eslint-local-rules/flag-stubs-baseline.json`
-holds the two older fixture files until someone touches them.
+throws instead of passing a stale test. ESLint fails any hand-made `FEATURE_FLAG_DEFINITIONS`
+list and any hand mock of `@/lib/flags` in `tests/`, with no baseline file.
