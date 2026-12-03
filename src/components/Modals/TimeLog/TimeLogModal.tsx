@@ -22,6 +22,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { ModalBody } from "reactstrap";
 
 type DateRange = "today" | "week" | "month" | "all";
@@ -173,11 +174,11 @@ const TimeLogModal = ({
   const addEntry = async () => {
     const minutes = hoursMinutesToMinutes(entryHours, entryMinutes);
     if (!entryDate) {
-      toast.error("Pick a date");
+      notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-      toast.error("Enter a duration from 1 minute to 24 hours");
+      notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
@@ -193,16 +194,16 @@ const TimeLogModal = ({
       setEntryMinutes("");
       setEntryNote("");
       toast.success("Time entry added");
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to add time entry");
+    } catch (error) {
+      notifyError(error, { action: "add-time-entry", fallback: "Unable to add time entry" });
     }
   };
 
   const removeEntry = async (entryId: number) => {
     try {
       await deleteEntry.mutateAsync(entryId);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to delete time entry");
+    } catch (error) {
+      notifyError(error, { action: "delete-time-entry", fallback: "Unable to delete time entry" });
     }
   };
 
@@ -226,11 +227,11 @@ const TimeLogModal = ({
   const saveEntry = async (entry: TaskTimeEntry) => {
     const minutes = hoursMinutesToMinutes(editHours, editMinutes);
     if (!editDate) {
-      toast.error("Pick a date");
+      notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-      toast.error("Enter a duration from 1 minute to 24 hours");
+      notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
@@ -251,8 +252,8 @@ const TimeLogModal = ({
       });
       cancelEditing();
       toast.success("Time entry updated");
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to edit time entry");
+    } catch (error) {
+      notifyError(error, { action: "edit-time-entry", fallback: "Unable to edit time entry" });
     }
   };
 

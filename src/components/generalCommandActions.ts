@@ -3,6 +3,7 @@ import { CommandMode } from "@/models/enums";
 import { IAgent, IProject, IProjectView, ISection, IUser } from "@/models/model";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { createTeam } from "@/utils/api/Homepage";
 import { markAsUnseen } from "@/utils/api/Inbox";
 import { LEARN_TUTORIAL_COLUMN_CREATED_EVENT, type LearnTutorialColumnCreatedDetail } from "@/lib/tutorial/learnTutorialState";
@@ -43,8 +44,11 @@ export function createGeneralCommandActions(context: Context) {
       toast.success(
         "Feed URL copied — paste it in Google Calendar if it isn't prefilled"
       );
-    } catch {
-      toast.error("Could not generate your calendar feed URL");
+    } catch (error) {
+      notifyError(error, {
+        action: "subscribe-google-calendar",
+        fallback: "Could not generate your calendar feed URL",
+      });
     }
   };
 
@@ -52,7 +56,11 @@ export function createGeneralCommandActions(context: Context) {
     try {
       const copied = await writeTextToClipboard(window.location.href);
       if (copied) toast.success("Current page URL copied");
-      else toast.error("Unable to copy current page URL");
+      else notifyError(new Error("Unable to copy current page URL"), {
+        action: "copy-current-page-url",
+        fallback: "Unable to copy current page URL",
+        bucket: "user",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -70,8 +78,11 @@ export function createGeneralCommandActions(context: Context) {
     try {
       await navigator.clipboard.writeText(buildBranchName(ticketNumber, title));
       toast.success("Branch name copied");
-    } catch {
-      toast.error("Unable to copy branch name");
+    } catch (error) {
+      notifyError(error, {
+        action: "copy-branch-name",
+        fallback: "Unable to copy branch name",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -87,8 +98,11 @@ export function createGeneralCommandActions(context: Context) {
         "assign"
       );
       toggleAssignModal(updatedAssignees);
-    } catch {
-      toast.error("Unable to assign this task");
+    } catch (error) {
+      notifyError(error, {
+        action: "assign-task-to-me",
+        fallback: "Unable to assign this task",
+      });
       boardCloseHandler();
     }
   };
@@ -114,7 +128,10 @@ export function createGeneralCommandActions(context: Context) {
     if (response.status === 200) {
       toast.success("All chat sessions deleted successfully");
     } else {
-      toast.error("Failed to delete all chat sessions");
+      notifyError({ response }, {
+        action: "delete-all-chats",
+        fallback: "Failed to delete all chat sessions",
+      });
     }
     queryClient.invalidateQueries({
       queryKey: ["chat-sessions", currentUser?.uid],
@@ -147,10 +164,11 @@ export function createGeneralCommandActions(context: Context) {
           ? "Time tracking on for this board"
           : "Time tracking off for this board"
       );
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.error ?? "Unable to update time tracking"
-      );
+    } catch (error) {
+      notifyError(error, {
+        action: "toggle-board-time-tracking",
+        fallback: "Unable to update time tracking",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -192,10 +210,11 @@ export function createGeneralCommandActions(context: Context) {
         });
         receieveResponse(data, "Board");
       }
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message ?? "Unable to create board"
-      );
+    } catch (error) {
+      notifyError(error, {
+        action: "create-board",
+        fallback: "Unable to create board",
+      });
       boardCloseHandler();
     }
   };
@@ -267,7 +286,10 @@ export function createGeneralCommandActions(context: Context) {
       });
     } catch (error) {
       console.log("🤔 ~ createColumn ~ error:", error);
-      toast.error("Error creating column");
+      notifyError(error, {
+        action: "create-column",
+        fallback: "Error creating column",
+      });
       boardCloseHandler();
       return;
     }
@@ -311,7 +333,10 @@ export function createGeneralCommandActions(context: Context) {
       } catch (error: any) {
         console.log("🤔 ~ createColumn ~ error:", error);
       }
-    } else toast.error("Error creating column");
+    } else notifyError({ response }, {
+      action: "create-column",
+      fallback: "Error creating column",
+    });
     boardCloseHandler();
     return createdSectionForReveal;
   };

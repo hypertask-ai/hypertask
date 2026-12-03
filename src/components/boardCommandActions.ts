@@ -2,10 +2,10 @@ import { setTableStalenessColumns } from "@/store";
 import { IProject, IProjectsAll, ISection } from "@/models/model";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { setRecurrenceApiHandler } from "@/utils/api/Task Detail";
 import type { PickerOption } from "./Modals/OptionPicker";
-import { getActiveSortingStackFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
-import { getActiveStalenessFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
+import { getActiveSortingStackFromProject , getActiveStalenessFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { getAcceptDestination } from "@/utils/triageDestination";
 import { openTaskTemplateDraft } from "@/lib/taskTemplatePrefill";
 import type { IHTCProps } from "./commandTypes";
@@ -31,8 +31,11 @@ export function createBoardCommandActions(context: Context) {
       await setRecurrenceApiHandler(rule, inViewObject.taskId);
       queryClient.invalidateQueries({ queryKey: ["task-", inViewObject.taskId] });
       toast.success(rule ? `Repeats ${option.label.toLowerCase()}` : "Repeat off");
-    } catch {
-      toast.error("Could not update the repeat rule");
+    } catch (error) {
+      notifyError(error, {
+        action: "set-recurrence",
+        fallback: "Could not update the repeat rule",
+      });
     }
   };
 
@@ -42,8 +45,11 @@ export function createBoardCommandActions(context: Context) {
     try {
       await axios.post("/api/task-templates", { taskId: inViewObject.taskId });
       toast.success("Saved as template");
-    } catch {
-      toast.error("Could not save the template");
+    } catch (error) {
+      notifyError(error, {
+        action: "save-task-template",
+        fallback: "Could not save the template",
+      });
     }
   };
 
@@ -56,7 +62,11 @@ export function createBoardCommandActions(context: Context) {
         toggleCreateTaskGlobally(undefined, undefined, duplicate),
     );
     if (!opened) {
-      toast.error("Could not find an open column for this task");
+      notifyError(new Error("Could not find an open column for this task"), {
+        action: "open-task-template",
+        fallback: "Could not find an open column for this task",
+        bucket: "user",
+      });
       boardCloseHandler();
       return;
     }
@@ -75,11 +85,12 @@ export function createBoardCommandActions(context: Context) {
       toast.dismiss(pending);
       toast.success("Status update ready");
       if (data?.url) router.push(data.url);
-    } catch (error: any) {
+    } catch (error) {
       toast.dismiss(pending);
-      toast.error(
-        error?.response?.data?.error ?? "Could not generate the status update"
-      );
+      notifyError(error, {
+        action: "generate-status-update",
+        fallback: "Could not generate the status update",
+      });
     }
   };
 
@@ -107,8 +118,11 @@ export function createBoardCommandActions(context: Context) {
         current?.map(updateProject)
       );
       toast.success(`Staleness turned ${enabled ? "on" : "off"}`);
-    } catch {
-      toast.error("Unable to update staleness");
+    } catch (error) {
+      notifyError(error, {
+        action: "toggle-staleness",
+        fallback: "Unable to update staleness",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -142,8 +156,11 @@ export function createBoardCommandActions(context: Context) {
           ? "Auto-archive on: tasks idle for 6 months get archived"
           : "Auto-archive turned off"
       );
-    } catch {
-      toast.error("Unable to update auto-archive");
+    } catch (error) {
+      notifyError(error, {
+        action: "toggle-auto-archive",
+        fallback: "Unable to update auto-archive",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -198,10 +215,11 @@ export function createBoardCommandActions(context: Context) {
           ? "Column auto-assign cleared"
           : "Column auto-assign updated"
       );
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.error ?? "Unable to update column auto-assign"
-      );
+    } catch (error) {
+      notifyError(error, {
+        action: "update-column-auto-assign",
+        fallback: "Unable to update column auto-assign",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -225,8 +243,11 @@ export function createBoardCommandActions(context: Context) {
         setTableVisibleColumns((visible) => setTableStalenessColumns(visible, next));
       }
       toast.success(`Staleness ${next ? "shown" : "hidden"} on this view`);
-    } catch {
-      toast.error("Unable to update staleness for this view");
+    } catch (error) {
+      notifyError(error, {
+        action: "toggle-staleness-view",
+        fallback: "Unable to update staleness for this view",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -246,8 +267,11 @@ export function createBoardCommandActions(context: Context) {
       );
       await queryClient.refetchQueries({ queryKey: ["projectsAll"] });
       router.refresh();
-    } catch {
-      toast.error("Unable to sort this board");
+    } catch (error) {
+      notifyError(error, {
+        action: "sort-board-by-staleness",
+        fallback: "Unable to sort this board",
+      });
     } finally {
       boardCloseHandler();
     }
@@ -258,7 +282,11 @@ export function createBoardCommandActions(context: Context) {
     const sourceSectionId = inViewObject.sectionId;
 
     if (!taskId || !sourceSectionId || !_currentProject) {
-      toast.error("Unable to find this task on the board");
+      notifyError(new Error("Unable to find this task on the board"), {
+        action: "accept-task",
+        fallback: "Unable to find this task on the board",
+        bucket: "user",
+      });
       boardCloseHandler();
       return;
     }
@@ -271,7 +299,11 @@ export function createBoardCommandActions(context: Context) {
       destinationSection?.sectionId ?? destinationSection?.id;
 
     if (!destinationSection || !destinationSectionId) {
-      toast.error("No later column is available for this task");
+      notifyError(new Error("No later column is available for this task"), {
+        action: "accept-task",
+        fallback: "No later column is available for this task",
+        bucket: "user",
+      });
       boardCloseHandler();
       return;
     }
@@ -302,8 +334,11 @@ export function createBoardCommandActions(context: Context) {
           });
         }
       }
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message ?? "Unable to accept task");
+    } catch (error) {
+      notifyError(error, {
+        action: "accept-task",
+        fallback: "Unable to accept task",
+      });
     } finally {
       boardCloseHandler();
     }

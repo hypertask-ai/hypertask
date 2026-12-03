@@ -223,3 +223,32 @@ test("anonymous error intake rejects top-level attribution and server sources", 
     assert.deepEqual(reports.at(-1), { message: "Crash", source });
   }
 });
+
+test("PostHog groups reports by fingerprintKey and forwards sanitized breadcrumbs and popup metadata", async (t) => {
+  const capture = serverCapture(t);
+  const first = await capture({
+    message: "Seat billing failed for team team-a: Stripe timeout",
+    teamId: "team-a",
+    fingerprintKey: "billing:seat-sync",
+    extra: {
+      action: "update-seats",
+      bucket: "bug",
+      status: 502,
+      code: "STRIPE_TIMEOUT",
+      breadcrumbs: "route:/settings/billing > click:button[data-testid=save]",
+    },
+  });
+  const second = await capture({
+    message: "Seat billing failed for team team-b: Connection reset",
+    teamId: "team-b",
+    fingerprintKey: "billing:seat-sync",
+  });
+  assert.equal(first.properties.$exception_fingerprint, second.properties.$exception_fingerprint);
+  assert.equal(first.properties.ht_team_id, "team-a");
+  assert.equal(second.properties.ht_team_id, "team-b");
+  assert.equal(first.properties.ht_action, "update-seats");
+  assert.equal(first.properties.ht_bucket, "bug");
+  assert.equal(first.properties.ht_status, 502);
+  assert.equal(first.properties.ht_code, "STRIPE_TIMEOUT");
+  assert.equal(first.properties.ht_breadcrumbs, "route:/settings/billing > click:button[data-testid=save]");
+});

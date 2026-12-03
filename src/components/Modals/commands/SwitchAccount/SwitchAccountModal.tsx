@@ -24,6 +24,8 @@ import {
 import { authClient } from "@/lib/auth/betterAuthClient";
 import { forgetTicketAccountSwitch, openSwitchedTicketAccount, rememberSwitchedAccount, ticketAccountSwitchStays } from "@/lib/auth/ticketDetailLocator";
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-9620-account-switch-shortcut";
+import { accountSwitchShortcutLabel } from "@/lib/keyboard/accountSwitchShortcut";
 
 interface ISwitchAccountModal {
   closeHandler: () => void;
@@ -32,6 +34,7 @@ interface ISwitchAccountModal {
 const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => {
   const isMbl = useContext(MobileViewContext);
   const keepTicket = useFlag(HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG);
+  const shortcutHints = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const [accounts, setAccounts] = useState<SwitchAccount[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -165,7 +168,7 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
             </p>
           ) : (
             <p className="pt-1 pb-2 text-meta font-normal opacity-60">
-              Press 1-9 to switch.
+              {shortcutHints ? "Press 1-9 to switch, or Ctrl+Shift+1-9 from anywhere." : "Press 1-9 to switch."}
             </p>
           )}
           {error && (
@@ -205,9 +208,14 @@ const SwitchAccountModal: React.FC<ISwitchAccountModal> = ({ closeHandler }) => 
                     {acc.email}
                   </span>
                 </div>
+                {shortcutHints && idx < 9 && (
+                  <kbd className="ml-auto pl-2 text-meta font-normal opacity-50 shrink-0">
+                    {accountSwitchShortcutLabel(idx)}
+                  </kbd>
+                )}
                 {isActive && (
                   <MdCheckCircle
-                    className="ml-auto text-hypertasks-ai-purple shrink-0"
+                    className={`${shortcutHints && idx < 9 ? "ml-2" : "ml-auto"} text-hypertasks-ai-purple shrink-0`}
                     size={18}
                   />
                 )}
