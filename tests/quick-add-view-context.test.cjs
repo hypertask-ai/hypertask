@@ -62,7 +62,7 @@ async function create({ activeFilters = emptyFilters, position = "bottom", view 
     "@/lib/flags/definitions/htpr-7686-free-plan-limits": { HTPR_7686_FREE_PLAN_LIMITS_FLAG: "htpr-7686-free-plan-limits" },
     "@/lib/flags/definitions/htpr-9006-quick-add-column": { HTPR_9006_QUICK_ADD_COLUMN_FLAG: "htpr-9006-quick-add-column" },
     "@/lib/planLimitsClient": { planLimitRefusalMessage },
-    "react-hot-toast": { default: { error: message => toasts.push(message) } },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => toasts.push(fallback) },
     "@/store": { currentProjectAtom: "project", currentUserAtom: "user", activeSectionAtom: "section", aiChatNewTicketPathAtom: "new-ticket-path" },
     "@tanstack/react-query": { useQueryClient: () => ({ setQueryData: (key, value) => cached.set(JSON.stringify(key), value), invalidateQueries: () => assert.fail("must not need a reload") }) },
     "@/lib/state": { useRecoilValue: (atom) => atom === "project" ? project : { id: 6 } },

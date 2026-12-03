@@ -7,6 +7,7 @@ import { TAiModal } from "@/models/AI_Task_writer_model";
 import { focusAiChatEditorForRequest, isEditableElement } from "@/utils/aiChat/focusRequestWindow";
 import { IChatMessage } from "@/models/model";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { readChatOpenForSession, writeChatOpenForSession } from "@/lib/aiChat/chatOpenSession";
 import type { useAiChatState } from "./useAiChatState";
 import type { useAiChatAttachments } from "./useAiChatAttachments";
@@ -155,9 +156,8 @@ export function useAiChatPresentation(context: Context) {
       } else {
         toast.success(`Response copied to clipboard`);
       }
-    } catch (err) {
-      console.log("🚀 ~ MessageItem ~ err:", err);
-      toast.error("Unable to copy response");
+    } catch (error) {
+      notifyError(error, { action: "copy-chat-response", fallback: "Unable to copy response", bucket: "user" });
     }
   }
 
@@ -184,7 +184,7 @@ export function useAiChatPresentation(context: Context) {
   const renameChat = (newTitle: string) => {
     const sessionId = currentSession?.id;
     if (!sessionId) {
-      toast.error("No chat selected yet. Please try again in a moment.");
+      notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "rename-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
       setShowRenameChatModal(false);
       return;
     }

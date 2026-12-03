@@ -35,6 +35,7 @@ import {
 } from "@/components/Modals/Sheets/mobileOverlayAppSheetStyles";
 import { getMobileOverlaySheetContainerStyle } from "@/lib/mobileCommentViewport";
 import { tiptapForwardSlashRoute } from "@/lib/constants/APIRouteConstants";
+import { notifyError } from "@/lib/errors/userError";
 import { AI_SUGGEST_REPLY_EVENT } from "@/lib/constants/aiEvents";
 import styles from "@/styles/tiptap.module.scss";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -824,21 +825,10 @@ const InlineDraftAiFloat = ({
       let loadingMessage = "Rewriting draft";
       if (taskWrite) loadingMessage = "Writing task";
       else if (action.command === "WriteContent") loadingMessage = "Writing draft";
-      if (isMobileAiSheet) toast.loading(loadingMessage, { id: toastId });
-      const html = isMobileAiSheet
-        ? await request
-        : await toast.promise(
-            request,
-            {
-              loading: loadingMessage,
-              success: taskWrite ? "Task written" : "Draft updated",
-              error: (error) =>
-                error instanceof Error ? error.message : "AI edit failed",
-            },
-            { id: toastId },
-          );
+      toast.loading(loadingMessage, { id: toastId });
+      const html = await request;
       if (requestId !== requestIdRef.current) {
-        if (isMobileAiSheet) toast.dismiss(toastId);
+        toast.dismiss(toastId);
         return;
       }
       if (
@@ -865,10 +855,7 @@ const InlineDraftAiFloat = ({
           });
         if (!applied) {
           dispatchMobileReview({ type: "reject", requestId });
-          toast.error(
-            "This comment changed while AI was working. The newer draft was preserved.",
-            { id: toastId },
-          );
+          notifyError(new Error("This comment changed while AI was working. The newer draft was preserved."), { action: "inline-draft-ai-stale-comment", fallback: "This comment changed while AI was working. The newer draft was preserved.", bucket: "user", toastId });
           return;
         }
         mobileSourceDraftRef.current = html;
@@ -887,13 +874,10 @@ const InlineDraftAiFloat = ({
       writeOutcome.applyProperties?.();
       setSelectedWriteChipKey(null);
       setHasResult(true);
+      if (!isMobileAiSheet) toast.success(taskWrite ? "Task written" : "Draft updated", { id: toastId });
     } catch (error) {
-      if (isMobileAiSheet) {
-        dispatchMobileReview({ type: "reject", requestId });
-        toast.error(error instanceof Error ? error.message : "AI edit failed", {
-          id: toastId,
-        });
-      }
+      if (isMobileAiSheet) dispatchMobileReview({ type: "reject", requestId });
+      notifyError(error, { action: "inline-draft-ai-edit", fallback: "AI edit failed", toastId });
     } finally {
       if (requestId === requestIdRef.current) {
         loadingRef.current = false;
@@ -1088,9 +1072,7 @@ const InlineDraftAiFloat = ({
       apply: replaceScope,
     });
     if (!applied) {
-      toast.error(
-        "This comment changed while AI was working. Your draft and the proposal were both preserved.",
-      );
+      notifyError(new Error("This comment changed while AI was working. Your draft and the proposal were both preserved."), { action: "inline-draft-ai-apply-proposal", fallback: "This comment changed while AI was working. Your draft and the proposal were both preserved.", bucket: "user" });
       return;
     }
     closeRef.current();

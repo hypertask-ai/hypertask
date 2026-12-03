@@ -268,6 +268,7 @@ test("inert AI clipboard parsing preserves normal text in both clipboard modes",
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": {}, "@/lib/state": { useRecoilValue: () => false }, "@/store": {},
     "@/utils/aiChat/focusRequestWindow": {}, "react-hot-toast": { default: { success: noop, error: error => { throw new Error(error); } } },
+    "@/lib/errors/userError": { notifyError: noop },
     "@/lib/aiChat/chatOpenSession": {}, "./aiChatShared": { MOBILE_VIEWPORT_MAX_PX: 768 },
   });
   const { copyResponse } = useAiChatPresentation({});

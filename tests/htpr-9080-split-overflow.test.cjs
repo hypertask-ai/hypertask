@@ -92,7 +92,7 @@ function renderModal({ enabled, saved = false, saveWorks = true }) {
       useMemo: (fn) => fn(),
     },
     reactstrap: { ModalBody: () => null },
-    "react-hot-toast": { default: { error: (message) => errors.push(message) } },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
     "@tanstack/react-query": {
       useQueryClient: () => ({
         setQueryData: (_, update) => {
