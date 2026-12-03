@@ -73,6 +73,8 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
 const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
   const display = snapshot.display as BoardDisplay;
+  if (display.defaulted === true) return [[currentUserAtom, snapshot.data.user],
+    [currentProjectAtom, snapshot.data.projects.updatedProjects[0]], [boardLayoutAtom, snapshot.selection.surface]];
   const values: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user], [currentProjectAtom, snapshot.data.projects.updatedProjects[0]],
     [boardLayoutAtom, snapshot.selection.surface], [boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
@@ -88,13 +90,16 @@ const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues 
 
 const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
   const display = snapshot.display as BoardDisplay;
+  if (display.defaulted === true) return [[currentUserAtom, snapshot.data.user],
+    [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
   return [[currentUserAtom, snapshot.data.user], [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
     [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
     [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
 };
 
-const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
+const shellInitialValues = (display: BoardDisplay): StateInitialValues | undefined => {
+  if (display.defaulted === true) return undefined;
   const values: StateInitialValues[number][] = [[boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
     [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
