@@ -2594,7 +2594,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     const productionDefinitions = parseDefinitions(currentProductionSha(baseSha));
     const added = headDefinitions.keys.filter((key) =>
       !baseDefinitions.keys.includes(key) && !productionDefinitions.keys.includes(key));
-    if (removed.length >= 1 && removed.length <= 5 && added.length === 0) {
+    if (removed.length >= 1 && removed.length <= 25 && added.length === 0) {
       let removal = null;
       try {
         removal = singleFlagRemoval({ diffBase, headSha, keys: removed });
