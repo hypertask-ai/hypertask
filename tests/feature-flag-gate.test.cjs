@@ -547,6 +547,22 @@ test("a gated OWNER_AND_QA flag lets a SPEED first-screen change pass", async (t
   assert.equal(result.ownerReview, "feature-gated-ui");
 });
 
+test("an EVERYONE flag cannot gate first-screen layout hydration files", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, kind: "feature", defaultMode: "EVERYONE", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "small", reason: "Changes the hydrated board layout." } } as const;\n`);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9970_FIRST_SCREEN } from "@/lib/flags/keys";\nexport async function columns(userId) { return await isFeatureEnabled(HTPR_9970_FIRST_SCREEN, userId) ? ["saved"] : []; }\n');
+  const head = commit(git, "gate first screen snapshot");
+  const result = await evaluate("HTPR-9970 [SPEED] hydrate saved sidebar", base, head, dir);
+  assert.equal(result.pass, false, result.reason);
+  assert.match(result.reason, /feature flag htpr-9970-first-screen/);
+  assert.match(result.reason, /defaults to EVERYONE/);
+  assert.match(result.reason, /src\/lib\/firstScreen\/boardDisplay\.ts/);
+  assert.match(result.reason, /must set defaultMode: "OWNER_AND_QA"/);
+});
+
 test("BUGFIX changes to first-screen snapshots and the root provider stay exempt", async (t) => {
   const { dir, git } = makeRepo(t);
   writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");

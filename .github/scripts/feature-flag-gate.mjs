@@ -2635,6 +2635,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     });
     let hasServerGate = false;
     const coveredUiFiles = new Set();
+    const layoutGatedKeys = new Set();
     let matchedGate = null;
 
     for (const path of runtimeFiles) {
@@ -2655,6 +2656,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
       if (key) {
         if (isServerFile(path)) hasServerGate = true;
         const covered = runtimeGateCoveredUiFiles(headSha, path, uiFiles);
+        if (layoutHydrationFiles.some((hydrationPath) => covered.has(hydrationPath))) layoutGatedKeys.add(key);
         for (const uiPath of covered) coveredUiFiles.add(uiPath);
         if ((covered.size > 0 || isServerFile(path)) && !matchedGate) matchedGate = { key, path };
       }
@@ -2663,6 +2665,16 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
       return failure(`[${tag}] changes server behavior (${serverFiles.slice(0, 5).join(", ")}) without a ticket-specific server flag. ` +
         `Define src/lib/flags/definitions/${ticketPrefix}<name>.ts and call isFeatureEnabled from @/lib/flags ` +
         "with that key on an added or modified server line controlling the behavior.");
+    }
+    for (const key of layoutGatedKeys) {
+      const defaultMode = headDefinitions.defaultModes.get(key);
+      if (defaultMode !== "OWNER_AND_QA") {
+        return failure(
+          `[${tag}] gates changed layout hydration files (${layoutHydrationFiles.slice(0, 5).join(", ")}) with feature flag ${key}, ` +
+          `which defaults to ${defaultMode ?? "an unknown mode"}. src/lib/firstScreen/* and src/utils/Providers.tsx shape the hydrated ` +
+          `board and sidebar for every user, so ${key} must set defaultMode: "OWNER_AND_QA" even on [SPEED] pull requests.`,
+        );
+      }
     }
     if (matchedGate && (requiredUiFiles.length === 0 ||
         requiredUiFiles.every((path) => coveredUiFiles.has(path)))) {
