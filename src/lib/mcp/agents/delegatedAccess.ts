@@ -3,7 +3,6 @@ import { crossTeamRequestFence } from "@/lib/auth/crossTeamContext"
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from '@/lib/auth/agentScope'
 import type { McpAuthContext } from '@/lib/mcp/auth'
 import { requireRole } from '@/lib/mcp/agents/scopes'
-import { allowAgentSelfJoin } from '@/lib/mcp/agents/selfJoin'
 import { NextResponse } from 'next/server'
 
 const forbidden = (error: string) =>
@@ -26,14 +25,7 @@ export async function checkAgentBoardDelegation(
   if (!actingAgentId) return null
 
   if (targetAgentId === actingAgentId) {
-    const addProjectIds = change.addProjectIds ?? []
-    const removeProjectIds = change.removeProjectIds ?? []
-    if (addProjectIds.length > 0 && removeProjectIds.length === 0) {
-      const decision = await allowAgentSelfJoin(ctx.user.id, actingAgentId, addProjectIds)
-      if (decision.ok) return null
-      return forbidden(selfBoardAccessRefusal(decision.projectId, actingAgentId))
-    }
-    const projectId = change.projectId ?? addProjectIds[0] ?? removeProjectIds[0]
+    const projectId = change.projectId ?? change.addProjectIds?.[0] ?? change.removeProjectIds?.[0]
     return forbidden(projectId == null
       ? unnamedBoardAccessRefusal(actingAgentId)
       : selfBoardAccessRefusal(projectId, actingAgentId))

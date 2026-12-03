@@ -1,5 +1,5 @@
 import { boardAccessCatalog } from "./board-access-catalog";
-import { observeFeedbackTools, queueAiFeedback, queueMcpAuthFailure } from '@/lib/aiFeedback/automatic'
+import { observeFeedbackTools, queueMcpAuthFailure } from '@/lib/aiFeedback/automatic'
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js'
 import jwt from 'jsonwebtoken'
 import { MCP_TOOLS } from './tools'
@@ -18,7 +18,7 @@ import { selectMcpTools } from './consolidated-tools'
 import { appendCodeModeTools } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
-import { featureFlagCandidateUserIds, isFeatureEnabled, HTPR_7203_MCP_FLAT_SCHEMA_FLAG } from '@/lib/flags'
+import { isFeatureEnabled, HTPR_7203_MCP_FLAT_SCHEMA_FLAG } from '@/lib/flags'
 import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot as withUpstashFlagAudience } from '@/lib/flags/modeCache'
 import { HTPR_7893_BOARD_ALIAS_FLAG } from '@/lib/flags/definitions/htpr-7893-board-alias'
 import { HTPR_7863_MCP_PAGE_ALIAS_FLAG } from '@/lib/flags/definitions/htpr-7863-mcp-page-alias'
@@ -27,11 +27,9 @@ import { HTPR_7897_MCP_INPUT_FIELDS_FLAG } from '@/lib/flags/definitions/htpr-78
 import { HTPR_7917_MCP_INPUT_WRAPPERS_FLAG } from '@/lib/flags/definitions/htpr-7917-mcp-input-wrappers'
 import { HTPR_7914_TICKET_NUMBER_HINT_FLAG } from '@/lib/flags/definitions/htpr-7914-ticket-number-hint'
 import { HTPR_7934_NEAREST_FIELD_HINT_FLAG } from '@/lib/flags/definitions/htpr-7934-nearest-field-hint'
-import { HTPR_8453_UNKNOWN_TOOL_HINT_FLAG } from '@/lib/flags/definitions/htpr-8453-unknown-tool-hint'
 import { HTPR_7910_RENAMED_FIELD_HINT_FLAG } from '@/lib/flags/definitions/htpr-7910-renamed-field-hint'
 import { HTPR_7894_TASK_ID_TICKET_REFERENCE_FLAG } from '@/lib/flags/definitions/htpr-7894-task-id-ticket-reference'
 import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
-import { HTPR_7390_MCP_HANDSHAKE_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7390-mcp-handshake-feedback'
 import { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG } from '@/lib/flags/definitions/htpr-8978-agent-upstash-skip'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
 import { NextRequest } from 'next/server'
@@ -102,14 +100,6 @@ function optionsPortableTools() {
   return portableTools
 }
 
-async function keylessHandshakeFeedbackIsQuiet(): Promise<boolean> {
-  try {
-    return await featureFlagCandidateUserIds(HTPR_7390_MCP_HANDSHAKE_FEEDBACK_FLAG) === null
-  } catch {
-    return false
-  }
-}
-
 export async function mcpHandler(request: Request): Promise<Response> {
   const timestamp = new Date()
   let telemetryUserId: number | undefined
@@ -137,9 +127,6 @@ export async function mcpHandler(request: Request): Promise<Response> {
     const authInfo = await verifyToken(working, bearer ?? undefined)
     if (!authInfo) {
       if (bearer) queueMcpAuthFailure(working)
-      else if (!(await keylessHandshakeFeedbackIsQuiet())) {
-        queueAiFeedback({ surface: 'mcp', tool: 'mcp', status: 401, errorCode: 'unauthorized' })
-      }
       return mcpUnauthorizedResponse(working)
     }
 
@@ -175,7 +162,6 @@ export async function mcpHandler(request: Request): Promise<Response> {
         await isFeatureEnabled(HTPR_7910_RENAMED_FIELD_HINT_FLAG, ctx.user.id),
         await isFeatureEnabled(HTPR_7934_NEAREST_FIELD_HINT_FLAG, ctx.user.id),
       ), ctx), ctx.user.id), ctx.user.id)
-      const unknownToolHint = await isFeatureEnabled(HTPR_8453_UNKNOWN_TOOL_HINT_FLAG, ctx.user.id)
       if (isLegacySseRequest(working)) {
         return handleLegacySseRequest(working, authInfo, resolvedTools, portableTools)
       }
@@ -184,7 +170,7 @@ export async function mcpHandler(request: Request): Promise<Response> {
         handleMcpHttp(working, {
           authenticate: async () => authInfo,
           tools: portableTools,
-          unknownToolHint,
+          unknownToolHint: true,
         }),
       )
     }

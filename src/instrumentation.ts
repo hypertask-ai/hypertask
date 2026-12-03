@@ -1,5 +1,8 @@
 import type { Instrumentation } from "next";
-import { isExpectedClientAbortedRscPayload } from "./lib/errors/requestErrorFilter";
+import {
+  isExpectedClientAbortedRscPayload,
+  isMalformedRouterStateHeader,
+} from "./lib/errors/requestErrorFilter";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
@@ -15,8 +18,8 @@ export async function register() {
   if (!shouldAutoEnsureSweepSchedule()) return;
 
   try {
-    const { ensureSweepSchedule } = await import("./lib/qstashSweepSchedule");
-    await ensureSweepSchedule();
+    const { ensureSweepScheduleOnStartup } = await import("./lib/qstashSweepSchedule");
+    await ensureSweepScheduleOnStartup();
   } catch (error) {
     console.error("[instrumentation] sweep schedule registration failed", error);
   }
@@ -36,6 +39,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
   }
 
   if (isExpectedClientAbortedRscPayload(error, context)) return;
+  if (isMalformedRouterStateHeader(error, context)) return;
 
   try {
     const { reportError } = await import("./lib/errors/reportError");

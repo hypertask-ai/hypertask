@@ -1,6 +1,7 @@
 'use client'
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG } from "@/lib/flags/definitions/htpr-8243-board-switch-address";
+import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import Unauthorized from "../unauthorized/page";
 import { HTPR_7885_INVITE_LINK_DIALOG_FLAG , HTPR_7775_SAVED_URL_VIEW_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG , HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
@@ -1240,10 +1241,10 @@ export default LandingPage
 
 const SectionComp = (props: SectionCompProps & { connectOverlayEnabled: boolean }) => {
   const context = useLandingSection(props, useLandingSectionReadiness);
-  return renderLandingSection(context);
+  return renderLandingSection(context, useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG));
 };
 
-function renderLandingSection(context: ReturnType<typeof useLandingSection>) {
+function renderLandingSection(context: ReturnType<typeof useLandingSection>, boardControlsHeight: boolean) {
   const {
   boardLayout, isMbl, appShellRailOn, showQuickTips, _currentProject,
   sections, setShowTrial, showTrial, activeBuiltinViews, filteredSectionsForActiveView,
@@ -1259,7 +1260,7 @@ return (
      >
           <KanbanModalsProvider>
             {appShellRailOn ? (
-              <BoardDocumentBoundary fallback={<div className="h-[56px] shrink-0" aria-label="Loading Board controls" />}>
+              <BoardDocumentBoundary fallback={<div className={boardControlsHeight ? "h-[60px] shrink-0" : "h-[56px] shrink-0"} aria-label="Loading Board controls" />}>
                 <AppShellRail
                   variant="board"
                   currentUser={_currentUser}

@@ -1,11 +1,37 @@
+import type { Prisma } from '@prisma/client'
+import type { GuardClient } from '@/lib/db/guardedWrite'
 import { isFeatureEnabled } from '@/lib/flags'
 import { HTPR_9625_AGENTS_JOIN_BOARDS_FLAG } from '@/lib/flags/definitions/htpr-9625-agents-join-boards'
-import prisma from '@/lib/prisma'
-import isProjectAdmin from '@/utils/controllers/projects/isProjectAdmin'
 
 export type AgentSelfJoinDecision = { ok: true } | { ok: false; projectId: number }
 
+const SELF_JOIN_AGENT_SELECT = {
+  boardHomeTeamId: true,
+  credentialTeamId: true,
+  credentialTeamAccessBinding: true,
+  members: {
+    orderBy: { id: 'asc' },
+    select: { project: { select: { teamId: true } } },
+  },
+} as const
+
+export type SelfJoinReads = {
+  agent: {
+    findFirst(args: {
+      where: Prisma.AgentWhereInput
+      select: typeof SELF_JOIN_AGENT_SELECT
+    }): Promise<{
+      boardHomeTeamId: string | null
+      credentialTeamId: string | null
+      credentialTeamAccessBinding: string | null
+      members: Array<{ project: { teamId: string | null } }>
+    } | null>
+  }
+  project: Pick<Prisma.TransactionClient['project'], 'findFirst'>
+}
+
 export async function allowAgentSelfJoin(
+  tx: GuardClient<SelfJoinReads>,
   userId: number,
   agentId: string,
   projectIds: number[],
@@ -16,17 +42,9 @@ export async function allowAgentSelfJoin(
     return refused(projectIds[0])
   }
 
-  const agent = await prisma.agent.findFirst({
+  const agent = await tx.agent.findFirst({
     where: { id: agentId, userId, revokedAt: null, archivedAt: null },
-    select: {
-      boardHomeTeamId: true,
-      credentialTeamId: true,
-      credentialTeamAccessBinding: true,
-      members: {
-        orderBy: { id: 'asc' },
-        select: { project: { select: { teamId: true } } },
-      },
-    },
+    select: SELF_JOIN_AGENT_SELECT,
   })
   if (!agent) return refused(projectIds[0])
   if (agent.credentialTeamAccessBinding && !agent.credentialTeamId) return refused(projectIds[0])
@@ -39,19 +57,19 @@ export async function allowAgentSelfJoin(
   if (agent.credentialTeamId && agent.credentialTeamId !== homeTeamId) return refused(projectIds[0])
 
   for (const projectId of projectIds) {
-    const project = await prisma.project.findFirst({
-      where: { id: projectId, status: 'Normal' },
-      select: { id: true, teamId: true, ownerId: true },
-    })
-    if (!project?.teamId || project.teamId !== homeTeamId) return refused(projectId)
-    if (agent.credentialTeamId && project.teamId !== agent.credentialTeamId) return refused(projectId)
-
-    const visible = project.ownerId === userId || (await prisma.member.findFirst({
-      where: { projectId, userId, agentId: null },
+    const adminBoard = await tx.project.findFirst({
+      where: {
+        id: projectId,
+        status: 'Normal',
+        teamId: homeTeamId,
+        OR: [
+          { ownerId: userId },
+          { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
+        ],
+      },
       select: { id: true },
-    })) != null
-    if (!visible) return refused(projectId)
-    if (!(await isProjectAdmin(userId, projectId))) return refused(projectId)
+    })
+    if (!adminBoard) return refused(projectId)
   }
 
   return { ok: true }

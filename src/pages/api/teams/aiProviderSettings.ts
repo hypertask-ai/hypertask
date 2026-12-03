@@ -7,7 +7,7 @@ import {
   isGdprSafeModeEnabled,
   type TAiProviderKey,
 } from "@/lib/aiProviders";
-import { assertUserCanManageTeamByok } from "@/utils/controllers/teams/assertTeamByokAccess";
+import { assertUserCanManageTeamByok, teamOwnerName } from "@/utils/controllers/teams/assertTeamByokAccess";
 import { getTeamAiSettingsForViewer } from "@/utils/controllers/teams/getTeamAiSettingsForViewer";
 import { updateTeamAiSettingsAtomically } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
 import {
@@ -53,8 +53,10 @@ const handler: NextApiHandler = async (
 
     const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
     return res.status(200).json({
+      canManage: lookup.canManage,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },
       gdprSafeMode: isGdprSafeModeEnabled(lookup.settings),
+      ownerName: lookup.canManage ? null : await teamOwnerName(lookup.ownerUserId),
       ownKeyOnly: isOwnKeyOnlySettings(lookup.settings),
       providers: providerRows(lookup.settings),
     });
@@ -149,8 +151,10 @@ const handler: NextApiHandler = async (
 
     const { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute } = await getOpenAiOnlyDefaultContext({ trustedTeamId: teamId, userId: user.id }).catch(() => ({ openaiOnlyDefaultEnabled: false, hasDirectOpenAiKey: false, hasClaudeRoute: false }));
     return res.status(200).json({
+      canManage: true,
       defaultModelContext: { openaiOnlyDefaultEnabled, hasDirectOpenAiKey, hasClaudeRoute },
       gdprSafeMode: isGdprSafeModeEnabled(nextSettings),
+      ownerName: null,
       providers: providerRows(nextSettings),
     });
   }

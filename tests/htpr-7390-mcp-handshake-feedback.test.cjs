@@ -74,14 +74,14 @@ test('valid bearer reaches normal MCP initialization without unauthorized feedba
   assert.deepEqual(feedback, [])
 })
 
-test('flag Off preserves keyless unauthorized reporting and the exact 401 response', async () => {
+test('a stale Off row cannot restore keyless unauthorized reporting', async () => {
   const { mcpHandler, feedback } = setup('OFF')
   await assertUnauthorized(await mcpHandler(request()))
-  assert.deepEqual(feedback, [unauthorized])
+  assert.deepEqual(feedback, [])
 })
 
-test('flag lookup failure preserves the 401 response and previous feedback behavior', async () => {
+test('unavailable flag storage preserves the quiet 401 response', async () => {
   const { mcpHandler, feedback } = setup(new Error('Flag store unavailable'))
   await assertUnauthorized(await mcpHandler(request()))
-  assert.deepEqual(feedback, [unauthorized])
+  assert.deepEqual(feedback, [])
 })

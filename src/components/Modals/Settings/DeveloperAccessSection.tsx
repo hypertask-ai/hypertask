@@ -35,7 +35,7 @@ const EXPIRY_OPTIONS = [
 const ROTATE_RENEWAL_DAYS = 90;
 
 const inputClass =
-  "h-10 w-full rounded-lg border-0 bg-comment-description px-3 text-dense font-medium text-white-black outline-none transition placeholder:text-text-light-gray focus:bg-modalBackground";
+  "h-10 w-full rounded-lg [.ht-square-corners_&]:rounded-[4px] border-0 bg-comment-description px-3 text-dense font-medium text-white-black outline-none transition placeholder:text-text-light-gray focus:bg-modalBackground";
 
 const chipClass =
   "rounded-[4px] bg-active-modal-element px-1.5 py-[1px] text-micro font-medium text-text-light-gray";
@@ -342,7 +342,7 @@ const DeveloperAccessSection = () => {
 
           <button
             className={cn(
-              "ml-2 mt-1 inline-flex w-fit items-center gap-2 rounded-lg px-4 py-2 text-dense font-semibold text-white-black transition",
+              "ml-2 mt-1 inline-flex w-fit items-center gap-2 rounded-lg [.ht-square-corners_&]:rounded-[4px] px-4 py-2 text-dense font-semibold text-white-black transition",
               "bg-active-modal-element hover:brightness-110",
               "disabled:cursor-not-allowed disabled:bg-containerBackground disabled:text-text-light-gray disabled:hover:brightness-100",
             )}

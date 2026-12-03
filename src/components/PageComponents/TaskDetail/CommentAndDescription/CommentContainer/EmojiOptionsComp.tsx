@@ -129,7 +129,7 @@ const EmojiOptionsComp = ({
                 : "scale-0"
             }
               group-hover:scale-100  
-              rounded-lg xs:mb-[5px] sm:mb-0`}
+              rounded-lg [.ht-square-corners_&]:rounded-[4px] xs:mb-[5px] sm:mb-0`}
           onClick={() => {
             toggleEmojiPicker(i);
             calculatePickerPosition();
