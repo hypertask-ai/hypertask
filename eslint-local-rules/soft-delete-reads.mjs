@@ -1,11 +1,5 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const baselineText = readFileSync(new URL("./soft-delete-reads-baseline.json", import.meta.url), "utf8");
-const baseline = JSON.parse(baselineText);
 
 const DEFAULT_CLIENTS = new Set(["prisma", "prismaClient", "tx", "db", "database", "client"]);
 const SOFT_DELETE_DELEGATES = new Set(["task", "project"]);
@@ -103,7 +97,7 @@ function readCall(node) {
   return node;
 }
 
-function baselinedRule({ name, messageId, collect }) {
+function lintRule({ messageId, collect }) {
   return {
     meta: { type: "problem", schema: [], messages: { [messageId]: MESSAGES[messageId] } },
     create(context) {
@@ -111,9 +105,7 @@ function baselinedRule({ name, messageId, collect }) {
       return {
         ...collect(nodes),
         "Program:exit"() {
-          const file = path.relative(root, context.filename).split(path.sep).join("/");
-          const allowance = baseline[file]?.[name] ?? 0;
-          for (const node of nodes.sort((a, b) => a.range[0] - b.range[0]).slice(allowance)) {
+          for (const node of nodes.sort((a, b) => a.range[0] - b.range[0])) {
             context.report({ node, messageId });
           }
         },
@@ -122,8 +114,7 @@ function baselinedRule({ name, messageId, collect }) {
   };
 }
 
-const inlineDeletedRead = baselinedRule({
-  name: "no-inline-deleted-read",
+const inlineDeletedRead = lintRule({
   messageId: "inlineDeletedRead",
   collect(nodes) {
     return {
@@ -143,8 +134,7 @@ const inlineDeletedRead = baselinedRule({
   },
 });
 
-const searchStatusScope = baselinedRule({
-  name: "search-status-scope",
+const searchStatusScope = lintRule({
   messageId: "searchStatusScope",
   collect(nodes) {
     return {
@@ -160,8 +150,7 @@ const searchStatusScope = baselinedRule({
   },
 });
 
-const deliveryUpdateAssumedRow = baselinedRule({
-  name: "no-delivery-update-assumed-row",
+const deliveryUpdateAssumedRow = lintRule({
   messageId: "deliveryUpdateAssumedRow",
   collect(nodes) {
     return {
@@ -182,7 +171,7 @@ export const softDeleteReadsLintConfig = {
     "hypertask-soft-delete": {
       meta: {
         name: "hypertask-soft-delete",
-        version: createHash("sha256").update(readFileSync(new URL(import.meta.url))).update(baselineText).digest("hex"),
+        version: createHash("sha256").update(readFileSync(new URL(import.meta.url))).digest("hex"),
       },
       rules: {
         "no-inline-deleted-read": inlineDeletedRead,

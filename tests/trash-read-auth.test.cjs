@@ -8,10 +8,12 @@ const policyMocks = {
   "@/utils/controllers/notifications/visibleInboxScope": {},
 };
 const { projectContentAccessWhere } = load("src/utils/controllers/projects/getAllIncludes.ts", policyMocks);
+const { anyStatus } = load("src/lib/db/softDeleteReads.ts");
 
 function matches(project, where) {
   if (where.id !== undefined && project.id !== where.id) return false;
   if (where.status?.not === project.status) return false;
+  if (Array.isArray(where.status?.in) && !where.status.in.includes(project.status)) return false;
   if (where.ownerId !== undefined && project.ownerId !== where.ownerId) return false;
   if (where.members?.some && !project.members.some(member =>
     Object.entries(where.members.some).every(([key, value]) => member[key] === value))) return false;
@@ -33,7 +35,9 @@ function harness({ userId = 42, ownerId = 99, members = [], status = "Normal", t
     if (failure) throw new Error("synthetic database failure");
     if (!matches(project, query.where)) return null;
     calls.protectedReads++;
-    const selectedTasks = (empty ? [] : tasks).filter(task => task.status === query.include.tasks.where.status);
+    const taskWhere = query.include.tasks.where;
+    const selectedTasks = empty ? [] : tasks.filter(task =>
+      !taskWhere?.deletedAt || task.deletedAt !== taskWhere.deletedAt.not);
     if (query.include.tasks.orderBy.deletedAt === "desc") selectedTasks.sort((a, b) => b.deletedAt - a.deletedAt);
     return { ...project, tasks: selectedTasks };
   };
@@ -72,7 +76,6 @@ for (const [name, options] of [
   ["other-team outsider", {}],
   ["same-team nonmember", { teamId: 42 }],
   ["agent-only member", { members: [{ userId: 42, agentId: "agent-only" }] }],
-  ["deleted project owner", { ownerId: 42, status: "Deleted" }],
 ]) {
   test(`${method}: trash API and page deny ${name} before loading tasks or creator profiles`, async () => {
     const h = harness(options);
@@ -102,8 +105,9 @@ for (const [name, options] of [
     assert.equal(res.body.tasks[0].user.email, "private-sentinel@example.test");
     const rendered = await h.page("17");
     assert.deepEqual(rendered.project, res.body);
-    assert.deepEqual(h.calls.queries[0].where, { id: 17, status: { not: "Deleted" }, ...projectContentAccessWhere(42) });
+    assert.deepEqual(h.calls.queries[0].where, { id: 17, ...projectContentAccessWhere(42), ...anyStatus });
     assert.deepEqual(h.calls.queries[0].include.tasks.include, { priority: true, estimate: true, user: true });
+    assert.deepEqual(h.calls.queries[0].include.tasks.where, { deletedAt: { not: null } });
   });
 }
 
@@ -145,6 +149,15 @@ for (const projectId of [undefined, "", "abc", "17tail", "17.5", "0", "-17", "17
     assert.deepEqual(h.calls.queries, []);
   });
 }
+
+test(`${method}: a trashed board is refused even though the read spans every status`, async () => {
+  const h = harness({ ownerId: 42, status: "Deleted" });
+  assert.deepEqual(await h.request(), { statusCode: 404, body: { message: "Project not found" } });
+  assert.equal(await h.controller({ projectId: 17, userId: 42 }), null);
+  await assert.rejects(h.page("17"), /NOT_FOUND/);
+  assert.equal(h.calls.queries[0].where.anyStatus, true);
+  assert.deepEqual(h.calls.rendered, []);
+});
 
 test(`${method}: authorized empty trash is successful, not not-found`, async () => {
   const h = harness({ ownerId: 42, empty: true });
