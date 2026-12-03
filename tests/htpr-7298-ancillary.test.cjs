@@ -365,6 +365,7 @@ for (const flagsEnabled of [false, true]) {
           "next/navigation": { useRouter: () => ({ replace: (href) => calls.push(href) }) },
           "next/dynamic": { default: (loader) => loader.toString().includes("AttachmentsCarousel") ? (props) => { gallery = props; return null; } : () => null },
           "react-hot-toast": { default: { error: noop } },
+          "@/lib/errors/userError": { notifyError: noop },
           "@/hooks/useFlag": { useFlag: (key) => key === "htpr-6872-page-image-gallery" && flagsEnabled },
           "@/hooks/General/useContentZoom": { useContentZoom: () => ({ zoom: 1 }) },
           "@/hooks/General/useDebounceWithCancel": { default: () => [noop, noop, noop] },
