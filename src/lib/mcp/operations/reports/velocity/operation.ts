@@ -4,8 +4,6 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
-import { HTPR_8219_VELOCITY_REPORT_FLAG } from '@/lib/flags/definitions/htpr-8219-velocity-report'
-import { isFeatureEnabled } from '@/lib/flags'
 import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
 import { loadVelocityReport } from '@/utils/controllers/reports/velocityReport'
 
@@ -18,14 +16,6 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
 
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-
-    const enabled = await isFeatureEnabled(
-      HTPR_8219_VELOCITY_REPORT_FLAG,
-      ctx.user.id
-    )
-    if (!enabled) {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
 
     const searchParams = request.nextUrl.searchParams
     const rawProjectId = searchParams.get('project_id')

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { ITask } from "@/models/model";
 import { isToday, startOfDay } from "date-fns";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import { markTaskDetailNavigationStart } from "@/lib/analytics/taskDetailReadiness";
@@ -93,7 +94,7 @@ export function useCalendarTaskActions({
       if (newDueDateNormalized) {
         const todayNormalized = startOfDay(new Date());
         if (newDueDateNormalized.getTime() < todayNormalized.getTime()) {
-          toast.error("Cannot set due date in the past");
+          notifyError(new Error("Cannot set due date in the past"), { action: "validate-calendar-due-date", fallback: "Cannot set due date in the past", bucket: "user" });
           return;
         }
       }
@@ -132,7 +133,7 @@ export function useCalendarTaskActions({
       }
     } catch (error) {
       console.error("updateDueDateHandler error:", error);
-      toast.error(calendarConfig.toast_messages.error.update);
+      notifyError(error, { action: "update-calendar-due-date", fallback: calendarConfig.toast_messages.error.update });
     }
   }, [getDefaultOptions, currentTask, currentDay, getTasksForDate, setCurrentTaskWithFocus, onTaskUpdate]);
 
@@ -165,7 +166,7 @@ export function useCalendarTaskActions({
       }
     } catch (error) {
       console.log("🚀 ~ addTaskToState ~ error:", error);
-      toast.error(calendarConfig.toast_messages.error.add);
+      notifyError(error, { action: "add-calendar-task", fallback: calendarConfig.toast_messages.error.add });
     }
   }, [reconcileCalendar, updateTaskInCache, updateTaskProjection]);
 

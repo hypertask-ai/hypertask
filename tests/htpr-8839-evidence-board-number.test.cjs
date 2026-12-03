@@ -2,7 +2,6 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
 
-const flag = 'htpr-8839-evidence-board-number'
 const report = {
   id: 89578,
   projectId: 15,
@@ -34,9 +33,8 @@ function matches(task, where) {
   return true
 }
 
-function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] } = {}) {
+function fixture({ rows = [report, hiddenId] } = {}) {
   const evidence = []
-  const flagReads = []
   const db = {
     task: {
       findFirst: async ({ where }) => rows.find((row) => matches(row, where)) ?? null,
@@ -55,11 +53,7 @@ function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] 
   const ctx = { user: { id: 6, email: 'owner@example.invalid' }, agentId: 'runner-a', agentRole: 'write', teamScope: null }
   const route = load('src/app/api/mcp/tasks/evidence/route.ts', {
     '@/lib/flags': {
-      isFeatureEnabled: async (key, userId) => {
-        flagReads.push({ key, userId })
-        if (flagError) throw new Error('flag store unavailable')
-        return key === flag && enabled
-      },
+      isFeatureEnabled: async () => false,
     },
     '@/lib/prisma': { default: db },
     '@/lib/auth/agentScope': { recordAgentBoardScopeMiss: () => {} },
@@ -87,17 +81,8 @@ function fixture({ enabled = true, flagError = false, rows = [report, hiddenId] 
   const get = (query) => route.GET({
     nextUrl: new URL(`http://mcp.test/api/mcp/tasks/evidence${query}`),
   })
-  return { post, get, evidence, flagReads }
+  return { post, get, evidence }
 }
-
-test('flag definition is a bugfix, live for everyone', () => {
-  const definition = load('src/lib/flags/definitions/htpr-8839-evidence-board-number.ts')
-  assert.equal(definition.HTPR_8839_EVIDENCE_BOARD_NUMBER_FLAG, flag)
-  assert.equal(definition.default.key, flag)
-  assert.equal(definition.default.kind, 'bugfix')
-  assert.equal(definition.default.defaultMode, 'EVERYONE')
-  assert.equal(definition.default.releaseRisk.risk, 'small')
-})
 
 test('the board number from a feedback link attaches evidence to that report', async () => {
   const f = fixture()
@@ -112,7 +97,6 @@ test('the board number from a feedback link attaches evidence to that report', a
   assert.equal(body.evidence.summary, 'seen again')
   assert.equal(f.evidence.length, 1)
   assert.equal(f.evidence[0].taskId, report.id)
-  assert.deepEqual(f.flagReads, [{ key: flag, userId: 6 }])
 })
 
 test('unique_index plus project_id addresses the same report', async () => {
@@ -167,25 +151,8 @@ test('a number that is both a task id and a different board number is refused', 
 })
 
 test('ticket number still finds the report', async () => {
-  const f = fixture({ enabled: false })
+  const f = fixture()
   const response = await f.post({ ticket_number: 'htpr-8839', summary: 'by ticket' })
   assert.equal(response.status, 201)
   assert.equal(f.evidence[0].taskId, report.id)
-})
-
-test('flag off keeps the board number as a missing task id', async () => {
-  const f = fixture({ enabled: false })
-  const response = await f.post({ task_id: 8839, project_id: 15, summary: 'old lookup' })
-  assert.equal(response.status, 404)
-  assert.equal((await response.json()).error, 'Task not found or access denied')
-  assert.equal(f.evidence.length, 0)
-  const listed = await f.get('?unique_index=8839&project_id=15')
-  assert.equal(listed.status, 400)
-})
-
-test('a flag lookup failure keeps the old lookup', async () => {
-  const f = fixture({ flagError: true })
-  const response = await f.post({ task_id: 8839, project_id: 15, summary: 'flags down' })
-  assert.equal(response.status, 404)
-  assert.equal(f.evidence.length, 0)
 })
