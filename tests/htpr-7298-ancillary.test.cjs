@@ -300,7 +300,7 @@ for (const userId of [1, 2, 3]) {
 test("page index includes, rows, schema and namespace contain only page-owned metadata", async () => {
   let query;
   const writes = [];
-  const namespaces = load("src/lib/turbopuffer.js", {
+  const namespaces = load("src/lib/turbopuffer.ts", {
     "@turbopuffer/turbopuffer": { default: class {} },
     "./configs/search.config": { searchConfig: { collections: { task: {}, comment: {} } } },
   }).turbopufferNamespaces;

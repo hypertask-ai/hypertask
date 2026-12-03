@@ -609,7 +609,7 @@ test('board quick-add same-task fill updates the mounted header, description edi
       source('src/hooks/MultiPages/Route/useHypertasksNavigate.ts', { default: () => ({ navigate() {} }) });
       source('src/components/Modals/Common Modals/ConfirmActionModal.tsx', { default: () => null });
       source('src/hooks/General/useAutosizeTextarea.ts', { default: () => {} });
-      source('src/hooks/General/useDebounce.jsx', { default: () => () => {} });
+      source('src/hooks/General/useDebounce.ts', { default: () => () => {} });
       source('src/components/PageComponents/TaskDetail/TopRow/RunningTimerIndicator.tsx', { default: () => null });
       const { findCachedTaskDetail } = jiti(path.join(root, 'src/lib/navigation/cachedTaskDetail.ts'));
       assert.equal(findCachedTaskDetail(queryClient, 985, 7, 4, targetTask), undefined, 'the quick-add card cannot use instant open');

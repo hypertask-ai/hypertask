@@ -1,5 +1,11 @@
-import Turbopuffer from "@turbopuffer/turbopuffer";
+import Turbopuffer, { type ClientOptions } from "@turbopuffer/turbopuffer";
 import { searchConfig } from "./configs/search.config";
+
+interface TurbopufferNamespace {
+  name: string;
+  legacyAlias?: string;
+  legacyName?: string;
+}
 
 export const turbopufferNamespaces = {
   task: {
@@ -18,9 +24,9 @@ export const turbopufferNamespaces = {
   customInstructionFile: {
     name: "custom-instruction-files",
   },
-};
+} satisfies Record<string, TurbopufferNamespace>;
 
-const clientOptions = {
+const clientOptions: ClientOptions = {
   apiKey: process.env.TURBOPUFFER_API_KEY || "missing",
 };
 
