@@ -2332,22 +2332,24 @@ function dropRetiredFlagImports(path, source, symbol, aliases) {
 
 function retiredFlagLinesOnly(base, head, keys) {
   let stripped = head;
-  for (const key of keys) {
-    const setLine = `\n  "${key}",\n`;
-    const clientLine = `\n  "${key}": true,\n`;
-    if (!stripped.includes(setLine) || !stripped.includes(clientLine)) return false;
-    stripped = stripped.replace(setLine, "\n").replace(clientLine, "\n");
-  }
-  if (stripped !== base) return false;
-  const region = (source, pattern) => pattern.exec(source)?.[1] ?? "";
   const setPattern = /export const RETIRED_FEATURE_FLAG_KEYS = new Set\(\[([\s\S]*?)\]\);/;
   const clientPattern = /const RETIRED_CLIENT_FEATURE_FLAGS = \{([\s\S]*?)\} as const;/;
-  const baseSet = region(base, setPattern);
-  const headSet = region(head, setPattern);
-  const baseClient = region(base, clientPattern);
-  const headClient = region(head, clientPattern);
-  return keys.every((key) => !baseSet.includes(`"${key}"`) && headSet.includes(`"${key}"`) &&
-    !baseClient.includes(`"${key}"`) && headClient.includes(`"${key}": true`));
+  for (const pattern of [setPattern, clientPattern]) {
+    const before = pattern.exec(base);
+    const after = pattern.exec(stripped);
+    if (!before || !after) {
+      if (pattern === clientPattern && !before && !after) continue;
+      return false;
+    }
+    let body = after[1];
+    for (const key of keys) {
+      const line = pattern === setPattern ? `\n  "${key}",\n` : `\n  "${key}": true,\n`;
+      if (before[1].includes(`"${key}"`) || !body.includes(line)) return false;
+      body = body.replace(line, "\n");
+    }
+    stripped = stripped.replace(pattern, (match) => match.replace(after[1], body));
+  }
+  return stripped === base;
 }
 
 function sameJsonWithoutKey(base, head, keys) {
