@@ -45,6 +45,9 @@ function setup(options = {}) {
       findTaskByIdentifier: async () => options.noTask ? null : ({ id: 99, projectId: 15 }),
     },
     '@/lib/mcp/tasks/services': { validateProjectMemberIds: async () => ({ invalidIds: [] }) },
+    '@/utils/controllers/projects/getProjectMembers': {
+      getProjectMembers: async () => ({ members: options.members ?? [{ id: 5, displayName: 'Ann Lee' }], error: null }),
+    },
     '@/lib/realtime/server': { broadcastTaskComment: async (...args) => calls.broadcasts.push(args) },
     '@/utils/helperFunctions/sanitizeRichHtml': { sanitizeRichHtml: (text) => text },
     '@/utils/helperFunctions/multiPages': { extractTipTapContent: () => ({ mentions: options.textMentions ?? [] }) },
@@ -80,7 +83,7 @@ function setup(options = {}) {
           (key === 'htpr-7514-inline-agent-images' && options.inlineImages === true) ||
           (key === 'htpr-8344-log-post-status' && options.logStatusFlag === true) ||
           (key === 'htpr-8811-agent-note-image-links' && options.imageNoteLinks !== false) ||
-          (key === 'htpr-9063-comment-audience' && options.refuseUntyped === true)
+          (key === 'htpr-8268-mention-by-name' && options.mentionByName !== false)
       },
     },
     '@/lib/mcp/listQuery': load('src/lib/mcp/listQuery.ts', {}),

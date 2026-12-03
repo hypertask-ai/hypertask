@@ -114,7 +114,7 @@ test("weekly and dispatch mirror preserves official pinned digests and proves re
   assert.match(run, /imagetools inspect --raw "\$DESTINATION" \| sha256sum/);
   assert.match(run, /\[ "\$actual" = "\$DIGEST" \] \|\| .*exit 1/);
   assert.equal(copy.jobs["verify-read"].steps.at(-1).run, 'docker pull "$IMAGE"');
-  assert.deepEqual(images.map(({ image, tag }) => `ghcr.io/hypertask-ai/ci-${image}:${tag}`).sort(), ["ghcr.io/hypertask-ai/ci-node:22-bookworm", "ghcr.io/hypertask-ai/ci-postgres:16-alpine", "ghcr.io/hypertask-ai/ci-postgres:16-bookworm", "ghcr.io/hypertask-ai/ci-redis:7-alpine", "ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine"]);
+  assert.deepEqual(images.map(({ image, tag }) => `ghcr.io/hypertask-ai/ci-${image}:${tag}`).sort(), ["ghcr.io/hypertask-ai/ci-node:22-bookworm", "ghcr.io/hypertask-ai/ci-node:24-bookworm", "ghcr.io/hypertask-ai/ci-postgres:16-alpine", "ghcr.io/hypertask-ai/ci-postgres:16-bookworm", "ghcr.io/hypertask-ai/ci-redis:7-alpine", "ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine"]);
   for (const image of images) {
     assert.match(image.digest, /^sha256:[a-f0-9]{64}$/);
     assert.equal(image.source, image.image === "soketi" ? ["quay", "io/soketi/soketi"].join(".") : `${["docker", "io"].join(".")}/library/${image.image}`);
