@@ -837,9 +837,189 @@ jobs:
           node --test --test-timeout=1200000 --test-concurrency=1 --test-isolation=none $lane
           echo "One-process fixture handoff passed: $lane"
 
+  production-build:
+    name: production-build
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      pull-requests: read
+      packages: read
+    services:
+      postgres:
+        image: ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+        env:
+          POSTGRES_DB: hypertask_smoke
+          POSTGRES_USER: browser_smoke
+          POSTGRES_PASSWORD: browser_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U browser_smoke -d hypertask_smoke"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: ghcr.io/hypertask-ai/ci-redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      soketi:
+        image: ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine@sha256:5e45fe1adbf2d4ef8022d0126a3c7e4371b7b08f35784b76a2dc353954ee885c
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+        env:
+          SOKETI_DEFAULT_APP_ID: app-id
+          SOKETI_DEFAULT_APP_KEY: app-key
+          SOKETI_DEFAULT_APP_SECRET: app-secret
+        ports:
+          - 6001:6001
+        options: >-
+          --health-cmd "wget --no-verbose --tries=1 --spider http://127.0.0.1:6001"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Determine change scope
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! node .github/scripts/ci-change-scope.cjs; then
+            echo "heavy_needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.heavy_needed == 'true'
+        with:
+          node-version: ^24.22.1
+          check-latest: true
+
+      - name: Resolve dependency cache version
+        id: dependency-cache-version
+        if: steps.scope.outputs.heavy_needed == 'true'
+        run: |
+          echo "node-abi=$(node -p 'process.versions.modules')" >> "$GITHUB_OUTPUT"
+          echo "npm-major=$(npm --version | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore node_modules cache
+        id: restore-node-modules
+        if: steps.scope.outputs.heavy_needed == 'true'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}
+
+      - name: Install dependencies
+        if: steps.scope.outputs.heavy_needed == 'true' && steps.restore-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Generate the client and flag index
+        if: steps.scope.outputs.heavy_needed == 'true'
+        run: |
+          npx prisma generate
+          npm run flags:generate
+
+      - name: Prepare disposable local credentials
+        if: steps.scope.outputs.heavy_needed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          seed="${{ github.event.pull_request.head.sha }}-production-build"
+          session_secret=$(printf '%s' "$seed:session" | sha256sum | cut -d' ' -f1)
+          jwt_secret=$(printf '%s' "$seed:jwt" | sha256sum | cut -d' ' -f1)
+          better_auth_secret=$(printf '%s' "$seed:better-auth" | sha256sum | cut -d' ' -f1)
+          printf '::add-mask::%s\n' "$session_secret"
+          printf '::add-mask::%s\n' "$jwt_secret"
+          printf '::add-mask::%s\n' "$better_auth_secret"
+          {
+            printf '%s\n' 'DATABASE_URL=postgresql://browser_smoke:browser_smoke@127.0.0.1:5432/hypertask_smoke'
+            printf '%s\n' 'REDIS_URL=redis://127.0.0.1:6379'
+            printf 'SESSION_SECRET=%s\n' "$session_secret"
+            printf 'JWT_SECRET=%s\n' "$jwt_secret"
+            printf 'BETTER_AUTH_SECRET=%s\n' "$better_auth_secret"
+            printf '%s\n' 'BETTER_AUTH_URL=http://127.0.0.1:3100'
+            printf '%s\n' 'NEXT_PUBLIC_BASEURL=http://127.0.0.1:3100'
+            printf '%s\n' 'QSTASH_CALLBACK_BASE_URL=http://127.0.0.1:3100'
+            printf '%s\n' 'QSTASH_AUTO_REGISTER_SWEEP=false'
+            printf '%s\n' 'NEXT_PUBLIC_PUSHER_KEY=app-key'
+            printf '%s\n' 'NEXT_PUBLIC_PUSHER_HOST=127.0.0.1'
+            printf '%s\n' 'NEXT_PUBLIC_PUSHER_PORT=6001'
+            printf '%s\n' 'NEXT_PUBLIC_PUSHER_USE_TLS=false'
+            printf '%s\n' 'NEXT_PUBLIC_PUSHER_CLUSTER=mt1'
+            printf '%s\n' 'PUSHER_APP_ID=app-id'
+            printf '%s\n' 'PUSHER_KEY=app-key'
+            printf '%s\n' 'PUSHER_SECRET=app-secret'
+            printf '%s\n' 'PUSHER_HOST=127.0.0.1'
+            printf '%s\n' 'PUSHER_PORT=6001'
+            printf '%s\n' 'PUSHER_USE_TLS=false'
+            printf '%s\n' 'PUSHER_CLUSTER=mt1'
+          } > "$RUNNER_TEMP/production-build.env"
+
+      - name: Sign in to the image registry
+        if: steps.scope.outputs.heavy_needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build the production bundle at the production memory cap
+        id: build
+        if: steps.scope.outputs.heavy_needed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --name ht-production-build \
+            --network host \
+            --user "$(id -u):$(id -g)" \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 2048 \
+            --memory 8g \
+            --memory-swap 8g \
+            --cpus 4 \
+            --tmpfs /tmp:rw,mode=1777 \
+            -e HOME=/tmp \
+            --env-file "$RUNNER_TEMP/production-build.env" \
+            -v "$PWD:/app" \
+            -w /app \
+            ghcr.io/hypertask-ai/ci-node:24-bookworm@sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f \
+            timeout --signal=KILL 40m npm run build
+
+      - name: Prove the production build ran
+        if: always()
+        env:
+          HEAVY_NEEDED: ${{ steps.scope.outputs.heavy_needed }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAVY_NEEDED" = 'true' ]; then
+            test "$BUILD_OUTCOME" = 'success'
+            echo 'production build passed at the production memory cap' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'docs-only change, skipped the production build' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   ci-tests:
     name: ci-tests
-    needs: [ci-prepare, ci-checks, ci-test, ci-fixtures]
+    needs: [ci-prepare, ci-checks, ci-test, ci-fixtures, production-build]
     if: always() && (github.event_name == 'push' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -933,6 +1113,9 @@ jobs:
             success|skipped) ;;
             *) exit 1 ;;
           esac
+          if [ "${{ github.event_name }}" = 'pull_request' ]; then
+            test "${{ needs.production-build.result }}" = 'success'
+          fi
 
 
   repro-first:

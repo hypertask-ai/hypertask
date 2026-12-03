@@ -40,3 +40,4 @@
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
+| Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |
