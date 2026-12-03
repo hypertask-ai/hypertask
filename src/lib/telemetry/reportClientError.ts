@@ -1,9 +1,10 @@
 import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
 
-let sent = 0
+const sent = { client: 0, handled: 0 }
 
 export type ClientErrorPayload = {
   source: string
+  reportSource?: 'client' | 'handled'
   message?: string
   stack?: string
   componentStack?: string
@@ -63,8 +64,9 @@ export function reportClientError(payload: ClientErrorPayload) {
   if (navigator.webdriver === true || /HeadlessChrome/i.test(navigator.userAgent)) return
   if (isChunkLoadError({ message: payload.message })) return
   if (/(?:chrome|moz|safari|ms-browser)-extension:\/\//i.test(diagnostic)) return
-  if (sent >= 3) return
-  sent++
+  const reportSource = payload.reportSource ?? 'client'
+  if (sent[reportSource] >= 3) return
+  sent[reportSource]++
   try {
     const stack = [
       payload.stack,
@@ -81,7 +83,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         ])
     )
     const body = JSON.stringify({
-      source: 'client',
+      source: reportSource,
       message: payload.message || 'Unknown client error',
       stack: stack || undefined,
       url: window.location.href,
