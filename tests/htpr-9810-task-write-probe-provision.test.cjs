@@ -11,8 +11,14 @@ const agentScope = {
   recordAgentBoardScopeMiss: () => {},
 };
 const user = { id: 2547, email: "health@example.invalid" };
-const probeUrl = "https://app.hypertask.ai/api/ops/task-write-probe";
 const post = () => new NextRequest("http://localhost/api/ops/task-write-probe", { method: "POST" });
+
+function callsProbeEndpoint(command) {
+  return Array.from(command.matchAll(/"(https:\/\/[^"]+)"/g)).some(([, href]) => {
+    const target = new URL(href);
+    return target.origin === "https://app.hypertask.ai" && target.pathname === "/api/ops/task-write-probe";
+  });
+}
 
 function provisionHandler(ctx, ensureFixture) {
   const calls = [];
@@ -126,7 +132,7 @@ test("prod health probes writes as the health user and can provision its fixture
   );
   assert.ok(provision, "provision-core-actions has no task-write probe step");
   assert.equal(provision.env.HYPERTASK_MCP_TOKEN, "${{ secrets.HYPERTASK_HEALTH_USER_TOKEN }}");
-  const curls = provision.run.split("curl ").slice(1).filter((call) => call.includes(probeUrl));
+  const curls = provision.run.split("curl ").slice(1).filter(callsProbeEndpoint);
   assert.equal(curls.length, 2);
   assert.match(curls[0], /-X POST/);
   assert.doesNotMatch(curls[1], /-X POST/);
