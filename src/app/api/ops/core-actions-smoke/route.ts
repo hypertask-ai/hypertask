@@ -167,11 +167,11 @@ export async function POST(request: NextRequest) {
   try {
     await silenceCoreSmokeEmail(user.id, prisma);
     result = await withFeatureFlagSnapshot(async () => {
+      const shouldPrune = await isFeatureEnabled(
+        HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
+        user.id,
+      );
       return withCoreSmokeLock(`${projectId}:${taskId}`, async (signal) => {
-        const shouldPrune = await isFeatureEnabled(
-          HTPR_9897_PRUNE_SMOKE_FIXTURE_FLAG,
-          user.id,
-        );
         const runPrune = async () => {
           try {
             await pruneCoreSmokeFixture(

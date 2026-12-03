@@ -207,7 +207,7 @@ async function smokeRoute({ enabled = true, pruneError, smokeError, url = "https
     "@/lib/auth/session": { SESSION_COOKIE: "session", signSession: () => "signed" },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       assert.equal(snapshot, true);
-      assert.equal(locked, true);
+      assert.equal(locked, false);
       assert.equal(key, "htpr-9897-prune-smoke-fixture");
       assert.equal(userId, fixture.userId);
       return enabled;
