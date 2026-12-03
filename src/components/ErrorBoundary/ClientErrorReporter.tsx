@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { installErrorBreadcrumbs } from '@/lib/telemetry/errorBreadcrumbs'
 import {
   reportClientError,
   type ClientErrorPayload,
@@ -67,6 +68,7 @@ export async function handleClientRejection(
 
 export default function ClientErrorReporter() {
   useEffect(() => {
+    const uninstallBreadcrumbs = installErrorBreadcrumbs()
     const environment = (): ClientFailureEnvironment => ({
       ...browserChunkRecovery(),
       report: reportClientError,
@@ -80,6 +82,7 @@ export default function ClientErrorReporter() {
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
     return () => {
+      uninstallBreadcrumbs()
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)
     }

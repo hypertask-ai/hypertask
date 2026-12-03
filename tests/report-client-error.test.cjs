@@ -1,30 +1,23 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const { isChunkLoadError } = require("./helpers/loadModule.cjs").loadModule("src/utils/helperFunctions/isChunkLoadError.ts");
-
-const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(
-  path.join(root, "src/lib/telemetry/reportClientError.ts"),
-  "utf8"
-);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadReportClientError(context) {
-  const javascript = source
-    .replace(/^import .*\n/m, "")
-    .replace(/export type ClientErrorPayload = \{[\s\S]*?\n\}\n/, "")
-    .replace(
-      "export function reportClientError(payload: ClientErrorPayload)",
-      "function reportClientError(payload)"
-    );
-  assert.notEqual(javascript, source, "TypeScript source projection failed");
-  vm.runInNewContext(
-    `${javascript}\nthis.reportClientError = reportClientError`,
-    Object.assign(context, { isChunkLoadError })
-  );
-  return context.reportClientError;
+  const { reportClientError } = loadModule("src/lib/telemetry/reportClientError.ts");
+  return (payload) => {
+    const descriptors = Object.fromEntries(Object.keys(context).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    try {
+      for (const [key, value] of Object.entries(context)) {
+        Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+      }
+      return reportClientError(payload);
+    } finally {
+      for (const [key, descriptor] of Object.entries(descriptors)) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else delete globalThis[key];
+      }
+    }
+  };
 }
 
 test("client error reporting ignores only expected navigation AbortErrors", () => {
