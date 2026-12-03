@@ -189,7 +189,9 @@ function harness() {
   const run = async (path) => {
     if (["task move", "task archive", "task due", "task description"].includes(path)) {
       const types = { "task move": "TaskMoved", "task archive": "TaskArchived", "task due": "TaskDueDate", "task description": "TaskUpdateDescription" };
-      await load("src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts", callerMocks)
+      await load("src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts", {
+        ...callerMocks, "@/lib/flags": { isFeatureEnabled: async () => false },
+      })
         .default(actor.id, types[path], task.id, project.id);
     } else if (["comment reaction"].includes(path)) {
       await post("src/pages/api/comments/addReaction.ts");

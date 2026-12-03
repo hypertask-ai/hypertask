@@ -21,8 +21,6 @@ on:
       - '.claude/skills/verify-qa/scripts/**'
       - '.claude/skills/verify-design/**'
       - '.claude/skills/wireframe/**'
-      - '.github/scripts/ux-signoff-gate.mjs'
-      - 'tests/ux-signoff-gate.test.cjs'
       - 'tailwind.config.ts'
       - 'src/styles/tailwindThemes/**'
       - 'src/lib/fonts/**'
