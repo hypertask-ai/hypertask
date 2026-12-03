@@ -22,7 +22,7 @@ for (const body of [{}, { has_attachments: false }]) {
   test(`untyped agent chatter still goes to the log: ${JSON.stringify(body)}`, async () => {
     const { post, calls } = setup()
     const response = await post(body)
-    assert.equal(response.status, 201)
+    assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     assert.equal(response.body.activity.id, 'activity-1')
     assert.equal(response.body.comment, undefined)

@@ -20,7 +20,7 @@ function assertComment(response, calls, kind) {
 test('flag on refuses chatter as a comment and writes a parsed thought without comment notifications', async () => {
   const { post, calls } = setup()
   const response = await post()
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
   assert.match(response.body.notice, /^Saved to the agent log/)
@@ -103,7 +103,7 @@ for (const options of [{ noRun: true }, { noActivity: true }]) {
 test('without kind, agent progress stays in the log', async () => {
   const { post, calls } = setup()
   const response = await post()
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(calls.comments.length, 0)
 })
@@ -166,7 +166,7 @@ test('all six real IGSH-266 texts replay to the log, never comments', async () =
   let logCount = 0
   for (const { text } of fixture.comments) {
     const response = await post({ text })
-    assert.equal(response.status, 201)
+    assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     logCount += response.body.routedTo === 'log' ? 1 : 0
   }

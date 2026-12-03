@@ -8,7 +8,7 @@ const embedded = `<p>Evidence</p><img src="${shot}" alt="shot">`
 test('a plain agent note with an image link is stored, and the source stays in the log', async () => {
   const h = setup({ formattedText: embedded })
   const response = await h.post({ text: `Evidence\n\n![shot](${shot})` })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
   assert.equal(response.body.activity.text, `Evidence\nshot (${shot})`)
@@ -25,7 +25,7 @@ test('markdown image links with no attachment flags follow the same note path', 
   assert.match(preview.body.would.text, /<img\b[^>]*src="https:\/\/example\.com\/proof\.png"/)
   assert.equal(preview.body.would.routedTo, 'log')
   const response = await h.post({ content_type: 'markdown', text })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
   assert.equal(response.body.activity.text, `See the shot\nshot (${shot})`)
@@ -35,7 +35,7 @@ test('markdown image links with no attachment flags follow the same note path', 
 test('a bare image URL turned into an inline image is still an agent note', async () => {
   const h = setup({ inlineImages: true })
   const response = await h.post({ text: `<p>Compare ${shot}.</p>` })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
   assert.equal(response.body.activity.text, `Compare ${shot}.`)
