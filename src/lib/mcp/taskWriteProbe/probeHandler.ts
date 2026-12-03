@@ -1,7 +1,7 @@
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from 'next/server'
-import type { TaskWriteProbeResult, TaskWriteProbeDeps } from '@/lib/taskCardActions/writeProbe'
+import { probeProjectName, type TaskWriteProbeResult, type TaskWriteProbeDeps } from '@/lib/taskCardActions/writeProbe'
 
 
 type NextResponseOrNull = NextResponse | null
@@ -44,5 +44,47 @@ export function createTaskWriteProbeHandler(deps: TaskWriteProbeHandlerDeps) {
       headers: { 'Cache-Control': 'private, no-store' },
     })
     })
+  }
+}
+
+export type TaskWriteProbeProvisionHandlerDeps = {
+  checkRateLimit: (request: NextRequest) => Promise<NextResponseOrNull>
+  validateAuth: (request: NextRequest) => Promise<McpAuthContext | null>
+  ensureFixture: (userId: number) => Promise<{ id: number }>
+}
+
+const noStore = { 'Cache-Control': 'private, no-store' }
+
+export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisionHandlerDeps) {
+  return async function POST(request: NextRequest): Promise<NextResponse> {
+    const rateLimited = await deps.checkRateLimit(request)
+    if (rateLimited) return rateLimited
+
+    const ctx = await deps.validateAuth(request)
+    if (!ctx?.user?.id) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized. Invalid or missing authentication token.' },
+        { status: 401, headers: noStore },
+      )
+    }
+    if (ctx.agentId !== null || ctx.teamScope != null) {
+      return NextResponse.json(
+        { success: false, error: 'Provisioning the task-write probe fixture requires a user token.' },
+        { status: 403, headers: noStore },
+      )
+    }
+
+    try {
+      const fixture = await deps.ensureFixture(ctx.user.id)
+      return NextResponse.json(
+        { success: true, fixture: { taskId: fixture.id, projectName: probeProjectName(ctx.user.id) } },
+        { status: 200, headers: noStore },
+      )
+    } catch (err) {
+      return NextResponse.json(
+        { success: false, error: err instanceof Error ? err.message : 'Could not provision probe fixture' },
+        { status: 409, headers: noStore },
+      )
+    }
   }
 }
