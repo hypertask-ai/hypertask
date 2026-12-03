@@ -1,4 +1,6 @@
 
+import { createPusherChannelAuthorizer } from "./batchAuthorizer";
+
 const KEY = process.env.NEXT_PUBLIC_PUSHER_KEY;
 const HOST = process.env.NEXT_PUBLIC_PUSHER_HOST;
 const PORT = process.env.NEXT_PUBLIC_PUSHER_PORT;
@@ -442,6 +444,7 @@ export async function connectRealtimeClient(): Promise<RealtimeClient | null> {
           cluster: CLUSTER,
           forceTLS: FORCE_TLS,
           authEndpoint: "/api/pusher/auth",
+          authorizer: createPusherChannelAuthorizer(),
           ...(HOST
             ? {
                 wsHost: HOST,

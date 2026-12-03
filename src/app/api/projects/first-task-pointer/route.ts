@@ -29,9 +29,16 @@ export async function GET(request: NextRequest) {
   ]);
   const eligible = !!section && realTaskCount === 0;
   if (request.nextUrl.searchParams.get("connectOverlay") === "1") {
-    if (!eligible) return NextResponse.json({ eligible: false });
+    if (!eligible) {
+      return NextResponse.json({ eligible: false, connectEligible: false, starterTaskId, sectionId });
+    }
     const connection = await getAgentConnectCardState(session.userId);
-    return NextResponse.json({ eligible: connection.eligible && !connection.connected && !connection.dismissed && connection.boardId === projectId, sectionId });
+    return NextResponse.json({
+      eligible,
+      starterTaskId,
+      sectionId,
+      connectEligible: connection.eligible && !connection.connected && !connection.dismissed && connection.boardId === projectId,
+    });
   }
   return NextResponse.json({ eligible, starterTaskId, sectionId });
 }

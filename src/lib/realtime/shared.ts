@@ -5,6 +5,7 @@ export const INBOX_EVENT = "inbox:changed";
 export const AGENT_CHAT_EVENT = "agent-chat:changed";
 export const TIME_EVENT = "time:changed";
 export const FEATURE_FLAGS_EVENT = "feature-flags:changed";
+export const MAX_BATCH_CHANNELS = 50;
 
 export const boardChannel = (projectId: number | string) => `private-project-${projectId}`;
 export const taskChannel = (taskId: number | string) => `private-task-${taskId}`;
