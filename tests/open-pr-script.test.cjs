@@ -29,7 +29,8 @@ case '${command} '"$*" in
   'git rev-parse --show-toplevel'*) echo "$OPEN_PR_ROOT" ;;
   'git rev-parse --abbrev-ref HEAD'*) printf '%s\\n' "\${CURRENT_BRANCH:-}" ;;
   'git fetch '*) exit 0 ;;
-  'git diff '*) printf '%s' "\${DIFF_NUMSTAT:-}"; exit "\${DIFF_EXIT:-0}" ;;
+  'git diff --name-status '*) printf '%b' "\${DIFF_NAME_STATUS:-}"; exit "\${DIFF_EXIT:-0}" ;;
+  'git diff --numstat '*) printf '%b' "\${DIFF_NUMSTAT:-}"; exit "\${DIFF_EXIT:-0}" ;;
   'git push '*) exit "\${PUSH_EXIT:-0}" ;;
   'gh pr create '*)
     if [ "\${CREATE_EXIT:-0}" != 0 ]; then echo 'create refused' >&2; exit "$CREATE_EXIT"; fi
@@ -69,16 +70,17 @@ for (const [lane, section] of [
     assert.ok(result.stdout.split('\n').includes(`  pr:        ${prUrl}`));
     assert.ok(result.stdout.includes(`section:   ${section} (read back from the board)`));
     assert.match(result.stdout, /automerge=no/);
-    assert.equal(result.commands.length, 9);
+    assert.equal(result.commands.length, 10);
     assert.equal(result.commands[0], 'git rev-parse --show-toplevel');
     assert.equal(result.commands[1], 'git fetch origin production');
-    assert.match(result.commands[2], /^git diff --numstat -M --no-ext-diff --diff-filter=ADMR origin\/production\.\.\.HEAD$/);
-    assert.equal(result.commands[3], 'git rev-parse --abbrev-ref HEAD');
-    assert.equal(result.commands[4], 'gh pr list -R hypertask-ai/hypertask --state open --limit 300 --json number,isDraft,headRefName');
-    assert.equal(result.commands[5], 'git push -u origin HEAD');
-    assert.match(result.commands[6], /^gh pr create --base production /);
-    assert.equal(result.commands[7], `vcc task move HTPR-6706 --section ${section}`);
-    assert.equal(result.commands[8], 'hypertask --json task get HTPR-6706');
+    assert.match(result.commands[2], /^git diff --numstat -z -M --no-ext-diff --diff-filter=ADMR origin\/production\.\.\.HEAD$/);
+    assert.match(result.commands[3], /^git diff --name-status -z -M --no-ext-diff --diff-filter=ADMR origin\/production\.\.\.HEAD$/);
+    assert.equal(result.commands[4], 'git rev-parse --abbrev-ref HEAD');
+    assert.equal(result.commands[5], 'gh pr list -R hypertask-ai/hypertask --state open --limit 300 --json number,isDraft,headRefName');
+    assert.equal(result.commands[6], 'git push -u origin HEAD');
+    assert.match(result.commands[7], /^gh pr create --base production /);
+    assert.equal(result.commands[8], `vcc task move HTPR-6706 --section ${section}`);
+    assert.equal(result.commands[9], 'hypertask --json task get HTPR-6706');
     assert.ok(!result.commands.some((command) => command.startsWith('gh pr merge')));
   });
 }
@@ -99,7 +101,7 @@ test('a chat with no board login of its own is refused before the push', (t) => 
   assert.match(result.stderr, /ht-pstack-boss-agent-token/);
   assert.match(result.stderr, /nothing was pushed/);
   assert.doesNotMatch(result.stdout, /PR opened\./);
-  assert.equal(result.commands.length, 3);
+  assert.equal(result.commands.length, 4);
   assert.ok(!result.commands.some((command) => command.startsWith('git push')));
 });
 
@@ -110,19 +112,23 @@ test('dry run leaves auto-merge off without executing external commands', (t) =>
   assert.doesNotMatch(result.stdout, /gh.*merge/);
   assert.equal(result.commands[0], 'git rev-parse --show-toplevel');
   assert.equal(result.commands[1], 'git fetch origin production');
-  assert.match(result.commands[2], /^git diff /);
-  assert.equal(result.commands.length, 5);
-  assert.equal(result.commands[3], 'git rev-parse --abbrev-ref HEAD');
-  assert.equal(result.commands[4], 'gh pr list -R hypertask-ai/hypertask --state open --limit 300 --json number,isDraft,headRefName');
+  assert.match(result.commands[2], /^git diff --numstat -z /);
+  assert.match(result.commands[3], /^git diff --name-status -z /);
+  assert.equal(result.commands.length, 6);
+  assert.equal(result.commands[4], 'git rev-parse --abbrev-ref HEAD');
+  assert.equal(result.commands[5], 'gh pr list -R hypertask-ai/hypertask --state open --limit 300 --json number,isDraft,headRefName');
 });
 
 test('an over-cap diff is refused before the push', (t) => {
-  const result = runScript(t, [], { DIFF_NUMSTAT: '1256\t0\tsrc/big.ts\n' });
+  const result = runScript(t, [], {
+    DIFF_NAME_STATUS: 'A\\0src/big.ts\\0',
+    DIFF_NUMSTAT: '1256\t0\tsrc/big.ts\\0',
+  });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /PR size: 1256 hand-written lines is over the 400-line cap\. Split it into smaller changes that each build green\./);
   assert.match(result.stderr, /would be refused before opening/);
   assert.doesNotMatch(result.stdout, /PR opened\./);
-  assert.equal(result.commands.length, 3);
+  assert.equal(result.commands.length, 4);
   assert.equal(result.commands[0], 'git rev-parse --show-toplevel');
 });
 
@@ -137,7 +143,8 @@ test('a title with no ticket and tag is refused before anything is pushed', (t) 
 
 test('an over-cap diff opens only with a recorded reason', (t) => {
   const result = runScript(t, ['--size-ok', 'one mechanical rename across forty files'], {
-    DIFF_NUMSTAT: '1256\t0\tsrc/big.ts\n',
+    DIFF_NAME_STATUS: 'A\\0src/big.ts\\0',
+    DIFF_NUMSTAT: '1256\t0\tsrc/big.ts\\0',
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /PR size exception recorded: one mechanical rename across forty files/);
@@ -152,12 +159,12 @@ test('an unmeasurable diff refuses the handoff instead of guessing', (t) => {
 });
 
 for (const [name, env, error, commandCount] of [
-  ['push failure', { PUSH_EXIT: '1' }, /git push to origin failed/, 6],
-  ['PR creation failure', { CREATE_EXIT: '1' }, /gh pr create failed/, 7],
-  ['board move failure', { MOVE_EXIT: '1' }, /Moving HTPR-6706 to 'AI Review' failed/, 8],
-  ['board read failure', { READ_EXIT: '1' }, /Could not read HTPR-6706 back/, 9],
-  ['wrong review section', { BOARD_SECTION: 'Agent Blocked (Infra)' }, /not 'AI Review'.*wrong review queue/, 9],
-  ['in progress readback after review move', { BOARD_SECTION: 'In Progress' }, /in 'In Progress', not 'AI Review'.*wrong review queue/, 9],
+  ['push failure', { PUSH_EXIT: '1' }, /git push to origin failed/, 7],
+  ['PR creation failure', { CREATE_EXIT: '1' }, /gh pr create failed/, 8],
+  ['board move failure', { MOVE_EXIT: '1' }, /Moving HTPR-6706 to 'AI Review' failed/, 9],
+  ['board read failure', { READ_EXIT: '1' }, /Could not read HTPR-6706 back/, 10],
+  ['wrong review section', { BOARD_SECTION: 'Agent Blocked (Infra)' }, /not 'AI Review'.*wrong review queue/, 10],
+  ['in progress readback after review move', { BOARD_SECTION: 'In Progress' }, /in 'In Progress', not 'AI Review'.*wrong review queue/, 10],
 ]) {
   test(`${name} remains a failed handoff`, (t) => {
     const result = runScript(t, [], env);
@@ -166,8 +173,8 @@ for (const [name, env, error, commandCount] of [
     assert.doesNotMatch(result.stdout, /PR opened\./);
     assert.equal(result.commands.length, commandCount);
     if (name === 'in progress readback after review move') {
-      assert.equal(result.commands[7], 'vcc task move HTPR-6706 --section AI Review');
-      assert.equal(result.commands[8], 'hypertask --json task get HTPR-6706');
+      assert.equal(result.commands[8], 'vcc task move HTPR-6706 --section AI Review');
+      assert.equal(result.commands[9], 'hypertask --json task get HTPR-6706');
     }
   });
 }
@@ -187,7 +194,7 @@ for (const [who, branch] of [
     assert.match(result.stderr, /already has 1 open pull request\(s\): https:\/\/github\.com\/hypertask-ai\/hypertask\/pull\/3712/);
     assert.match(result.stderr, /Finish it \(Babysit to a verifier PASS\) or close it first/);
     assert.doesNotMatch(result.stdout, /PR opened\./);
-    assert.equal(result.commands.length, 5);
+    assert.equal(result.commands.length, 6);
   });
 }
 
@@ -237,6 +244,6 @@ for (const [name, env, error] of [
     assert.match(result.stderr, error);
     assert.match(result.stderr, /nothing was pushed/);
     assert.doesNotMatch(result.stdout, /PR opened\./);
-    assert.equal(result.commands.length, 5);
+    assert.equal(result.commands.length, 6);
   });
 }
