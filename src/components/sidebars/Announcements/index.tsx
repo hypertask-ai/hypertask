@@ -276,7 +276,7 @@ const ChannelRow = ({
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-active-elementBg"
+    className="flex items-center gap-3 rounded-lg [.ht-square-corners_&]:rounded-[4px] px-2.5 py-2 hover:bg-active-elementBg"
   >
     <span
       className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md"

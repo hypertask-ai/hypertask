@@ -853,7 +853,7 @@ function ScrollToTopButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={() => onClick()}
       aria-label="Scroll to latest messages"
-      className="group absolute -top-12 left-1/2 z-50 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full  bg-active-elementBg"
+      className="group absolute -top-12 left-1/2 z-50 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px]  bg-active-elementBg"
     >
       <ArrowDown size={18} className="text-content text-white-black" strokeWidth={1.75} />
     </button>

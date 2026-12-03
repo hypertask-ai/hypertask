@@ -73,7 +73,7 @@ test("the progressive placeholder uses the fitted height and the shared estimate
 test("flag on, the column sizes skeletons and placeholders from the fitted height", () => {
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
   assert.match(section, /const fittedCardHeight = useFlag\(HTPR_9889_BOARD_CARD_STABILITY_FLAG\);/);
-  assert.match(section, /const cardParts = useCardParts\(\) \?\? EMPTY_CARD_PARTS;/);
+  assert.match(section, /const cardParts = knownCardParts \?\? EMPTY_CARD_PARTS;/);
   assert.match(section, /fittedCardHeight\s+\? fittedTaskCardHeight\(task, cardLayout\)\s+: stableCardHeight/);
   assert.match(section, /minHeight=\{fittedCardHeight \? fittedTaskCardHeight\(task, cardLayout\) : undefined\}/);
 });

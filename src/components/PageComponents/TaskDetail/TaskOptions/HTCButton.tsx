@@ -26,7 +26,7 @@ const HTCButton = ({
   if (isMobile)
     return (
       <div
-        className="relative h-8 w-8 flex items-center justify-center bg-back-button rounded-full group"
+        className="relative h-8 w-8 flex items-center justify-center bg-back-button rounded-full [.ht-square-corners_&]:rounded-[4px] group"
         onClick={() =>
           setShowCommands({ show: true, mode: CommandMode.Command })
         }
@@ -39,7 +39,7 @@ const HTCButton = ({
       <div
         className={`relative group ${
           isKanban ? "w-[14px]" : headerIconSizeEnabled ? "w-5" : "w-[16px]"
-        }  rounded-full cursor-pointer flex items-center justify-center`}
+        }  rounded-full [.ht-square-corners_&]:rounded-[4px] cursor-pointer flex items-center justify-center`}
         onClick={(e: any) => {
           e.preventDefault();
           e.stopPropagation();

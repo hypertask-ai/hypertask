@@ -60,7 +60,7 @@ const MarkTaskAsDone = (
     return(
         _mbl ? (
             <div
-              className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full group"
+              className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full [.ht-square-corners_&]:rounded-[4px] group"
             >
               <button
                 id="markAsDone"
@@ -69,7 +69,7 @@ const MarkTaskAsDone = (
                 disabled={!!pendingAction}
                 onClick={() => void handleArchive()}
                 onKeyDown={stopArchiveEnterPropagation}
-                className={`relative flex h-full w-full items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline ${TOUCH_HALO}`}
+                className={`relative flex h-full w-full items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline ${TOUCH_HALO}`}
               >
                 {archiveIcon}
               </button>

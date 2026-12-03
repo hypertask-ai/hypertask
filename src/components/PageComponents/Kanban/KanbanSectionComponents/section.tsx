@@ -16,6 +16,8 @@ import { HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG } from "@/lib/flags/definitions/h
 import { HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG } from "@/lib/flags/definitions/htpr-7695-column-reveal-ahead";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
+import { HTPR_9901_BOARD_CARD_BOUNCE_FLAG } from "@/lib/flags/definitions/htpr-9901-board-card-bounce";
+import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import { useCardParts } from "@/hooks/General/useCardParts";
@@ -53,8 +55,11 @@ import { getManageColumnRows } from "@/components/Modals/commands/manageColumnTa
 import ProgressiveTaskPlaceholder from "../KanbanTaskComponents/ProgressiveTaskPlaceholder";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import {
+  boardCardsCanDraw,
   getMobileSectionObserverOptions,
   getProgressiveTaskRenderMode,
+  knownSubtaskSetting,
+  readyBoardTaskRenderer,
   shouldWarmInitialBoardTasks,
 } from "@/lib/boardStartup/mobileProgressiveRendering";
 
@@ -144,7 +149,9 @@ export const Section = ({
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
   const fittedCardHeight = useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
-  const cardParts = useCardParts() ?? EMPTY_CARD_PARTS;
+  const cardBounceFix = useFlag(HTPR_9901_BOARD_CARD_BOUNCE_FLAG);
+  const knownCardParts = useCardParts();
+  const cardParts = knownCardParts ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);
   const active = useRecoilValue(isActiveSectionSelector(index));
   const setActiveSection = useSetRecoilState(activeSectionAtom);
@@ -156,6 +163,12 @@ export const Section = ({
   );
   const [taskModuleReady, setTaskModuleReady] = useState(seeded || loadedTask !== null);
   const [taskModuleFailed, setTaskModuleFailed] = useState(false);
+  const BoardTask = readyBoardTaskRenderer({
+    fallback: TaskRenderer,
+    loaded: seeded ? null : taskModule.loaded()?.default,
+    ready: cardBounceFix && taskModuleReady,
+  });
+  const cardsCanDraw = !cardBounceFix || boardCardsCanDraw({ seeded, cardParts: knownCardParts });
   const [mobileSectionNearViewport, setMobileSectionNearViewport] = useState(
     index === 0,
   );
@@ -168,7 +181,12 @@ export const Section = ({
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const revealAheadInColumn = useFlag(HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG);
-  const cardLayout = { parts: cardParts, subtaskSetting: currentSetting, isMobile: isMbl, collapseEmptyRow };
+  const cardLayout = {
+    parts: cardParts,
+    subtaskSetting: cardBounceFix ? knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)) : currentSetting,
+    isMobile: isMbl,
+    collapseEmptyRow,
+  };
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({
     isMobile: isMbl,
     progressiveRendering,
@@ -282,6 +300,7 @@ export const Section = ({
     if (
       !progressiveRendering ||
       !taskModuleReady ||
+      !cardsCanDraw ||
       renderAllTasks ||
       !shouldWarmInitialTasks
     ) return;
@@ -339,6 +358,7 @@ export const Section = ({
       }
     };
   }, [
+    cardsCanDraw,
     index,
     isMbl,
     progressiveRendering,
@@ -469,7 +489,7 @@ export const Section = ({
             style={{ scrollBehavior: "unset" }}
             ref={provided.innerRef}
             data-title={section.section_title}
-            data-board-scroll-ready={taskModuleReady || taskModuleFailed}
+            data-board-scroll-ready={cardsCanDraw && (taskModuleReady || taskModuleFailed)}
             className={`
               ${isMbl ? "" : cardOverflowClamp ? "overflow-x-hidden overflow-y-auto " : "overflow-y-auto "}
               w-full sm:pb-20 h-full  max-h-inherit 
@@ -520,7 +540,7 @@ export const Section = ({
                   onCancelCreate={onCancelCreate}
                 />
               )}
-              {(section.items ?? []).map((task: ITask, i: number) => {
+              {cardsCanDraw && (section.items ?? []).map((task: ITask, i: number) => {
                 const shouldRenderTask =
                   !progressiveRendering ||
                   (!seeded && typeof IntersectionObserver === "undefined") ||
@@ -565,7 +585,7 @@ export const Section = ({
                           minHeight={fittedCardHeight ? fittedTaskCardHeight(task, cardLayout) : undefined}
                         />
                       ) : (
-                        <TaskRenderer
+                        <BoardTask
                           task={task}
                           archiveNotification={archiveNotification}
                           tasksPlayList={tasksPlayList}
@@ -594,9 +614,9 @@ export const Section = ({
                   </Draggable>
                 );
               })}
-              {archivedTasksForSection.map((task: ITask, i: number) => {
+              {cardsCanDraw && archivedTasksForSection.map((task: ITask, i: number) => {
                 return (
-                  <TaskRenderer
+                  <BoardTask
                     task={task}
                     archiveNotification={archiveNotification}
                     tasksPlayList={archivedTasksPlayList}
@@ -631,7 +651,7 @@ export const Section = ({
                   onCancelCreate={onCancelCreate}
                 />
               )}
-              <div className="h-[32px]">
+              {cardsCanDraw && <div className="h-[32px]">
                 {!showAddItem && (
                   <NewTaskButton
                     createTaskAt={createTaskAt}
@@ -640,7 +660,7 @@ export const Section = ({
                     sectionPayload={bottomSectionPayload}
                   />
                 )}
-              </div>
+              </div>}
             </div>
 
             {provided.placeholder}

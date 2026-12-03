@@ -66,17 +66,20 @@ export async function POST(request: NextRequest) {
       const { HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG, isFeatureEnabled } = await import("@/lib/flags");
       if (await isFeatureEnabled(HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG, userId)) return;
     }
+    const refusal = await ownKeyRefusal(error);
+    if (refusal) {
+      console.warn("[ai/task-writer] refused: own key", { provider: ownKeyProvider, stage: payload.extra?.stage, status: refusal.status });
+      return;
+    }
     await reportErrorToBoard(payload);
   };
   let ownKeyProvider: string | undefined;
-  const ownKeyRefusal = async (error: unknown, stage: string) => {
+  const ownKeyRefusal = async (error: unknown) => {
     if (!ownKeyProvider) return null;
     const { HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, isFeatureEnabled } = await import("@/lib/flags");
     if (!(await isFeatureEnabled(HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG, userId))) return null;
     const { ownKeyRefusal: refusalFor } = await import("@/lib/ai/chatStream/errors");
-    const refusal = refusalFor(ownKeyProvider, error);
-    if (refusal) console.warn(`[ai/task-writer] refused: own ${ownKeyProvider} key (${stage}, ${refusal.status})`);
-    return refusal;
+    return refusalFor(ownKeyProvider, error);
   };
 
   let body: TaskWriterRequest;
@@ -225,11 +228,6 @@ export async function POST(request: NextRequest) {
           if (titleOnly && streamError !== undefined) throw streamError;
           if (!producedText && streamError !== undefined && await isRealErrorEnabled(userId)) {
             const error = streamError;
-            const refusal = await ownKeyRefusal(error, "stream-empty");
-            if (refusal) {
-              enqueueError("error", refusal.message, "task-writer-stream-error");
-              return;
-            }
             await reportError({
               message: "AI request failed",
               url: "/api/ai/task-writer",
@@ -237,6 +235,11 @@ export async function POST(request: NextRequest) {
               fingerprintKey: "ai-request:/api/ai/task-writer:stream-empty",
               extra: { stage: "stream-empty" },
             }, error);
+            const refusal = await ownKeyRefusal(error);
+            if (refusal) {
+              enqueueError("error", refusal.message, "task-writer-stream-error");
+              return;
+            }
             await logTaskWriterFailure("stream ended empty after error", error);
             enqueueError("error", errorMessage(error), "task-writer-stream-error");
             return;
@@ -263,11 +266,6 @@ export async function POST(request: NextRequest) {
           }
           streamCompleted = true;
         } catch (error) {
-          const refusal = await ownKeyRefusal(error, "stream");
-          if (refusal) {
-            enqueueError("error", refusal.message, "task-writer-stream-error");
-            return;
-          }
           await reportError({
             message: "AI request failed",
             url: "/api/ai/task-writer",
@@ -275,6 +273,11 @@ export async function POST(request: NextRequest) {
             fingerprintKey: "ai-request:/api/ai/task-writer:stream",
             extra: { stage: "stream" },
           }, error);
+          const refusal = await ownKeyRefusal(error);
+          if (refusal) {
+            enqueueError("error", refusal.message, "task-writer-stream-error");
+            return;
+          }
           await logTaskWriterFailure("stream error", error);
           enqueueError("error", errorMessage(error));
         } finally {
@@ -302,8 +305,6 @@ export async function POST(request: NextRequest) {
     ) {
       return respond(createSseErrorResponse(error.message, 403));
     }
-    const refusal = await ownKeyRefusal(error, "request");
-    if (refusal) return respond(NextResponse.json({ error: refusal.message }, { status: refusal.status }));
     await reportError({
       message: "AI request failed",
       url: "/api/ai/task-writer",
@@ -311,6 +312,8 @@ export async function POST(request: NextRequest) {
       fingerprintKey: "ai-request:/api/ai/task-writer:request",
       extra: { stage: "request" },
     }, error);
+    const refusal = await ownKeyRefusal(error);
+    if (refusal) return respond(NextResponse.json({ error: refusal.message }, { status: refusal.status }));
     const allowanceUsedUp = await logTaskWriterFailure("fatal error", error);
     return respond(NextResponse.json({ error: errorMessage(error) }, { status: allowanceUsedUp ? 429 : 500 }));
   }

@@ -15,7 +15,7 @@ function providerFailure(statusCode, errorClass) {
   });
 }
 
-async function post({ usageProvider = "byok:deepseek", error, splitTasks = true, flagOn = true }) {
+async function post({ usageProvider = "byok:deepseek", error, splitTasks = true, flagOn = true, streamThrows = false }) {
   const reports = [];
   const route = loadModule("src/app/api/ai/task-writer/route.ts", {
     ai: {
@@ -23,7 +23,7 @@ async function post({ usageProvider = "byok:deepseek", error, splitTasks = true,
       generateText: async () => { throw error; },
       streamText: (args) => {
         args.onError?.({ error });
-        return { textStream: (async function* () {})() };
+        return { textStream: (async function* () { if (streamThrows) throw error; })() };
       },
     },
     "next/server": { NextResponse: { json: Response.json } },
@@ -83,13 +83,31 @@ test("a rejected own key asks the user to update it and pages no one", async () 
   assert.equal(result.reports.length, 0);
 });
 
-test("the streaming writer shows the own-key message in its error frame", async () => {
-  const result = await post({ error: providerFailure(402, "credit_exhausted"), splitTasks: false });
-  assert.equal(result.status, 200);
-  assert.match(result.text, /"code":"task-writer-stream-error"/);
-  assert.match(result.text, /Your DeepSeek key has run out of credit\./);
-  assert.equal(result.reports.length, 0);
-});
+for (const streamThrows of [false, true]) {
+  const stage = streamThrows ? "stream" : "stream-empty";
+  test(`the streaming writer shows the own-key message at ${stage} without an incident`, async () => {
+    const result = await post({ error: providerFailure(402, "credit_exhausted"), splitTasks: false, streamThrows });
+    assert.equal(result.status, 200);
+    assert.match(result.text, /"code":"task-writer-stream-error"/);
+    assert.match(result.text, /Your DeepSeek key has run out of credit\./);
+    assert.equal(result.reports.length, 0);
+  });
+
+  for (const options of [
+    { usageProvider: "gateway", error: providerFailure(402, "credit_exhausted") },
+    { error: providerFailure(500, "upstream_server_error") },
+    { error: providerFailure(402, "credit_exhausted"), flagOn: false },
+  ]) {
+    test(`streaming ${stage} still reports once for ${options.usageProvider ?? (options.flagOn === false ? "flag off" : "upstream failure")}`, async () => {
+      const result = await post({ ...options, splitTasks: false, streamThrows });
+      assert.equal(result.status, 200);
+      assert.match(result.text, /event: error/);
+      assert.equal(result.reports.length, 1);
+      assert.equal(result.reports[0].source, "handled");
+      assert.equal(result.reports[0].extra.stage, stage);
+    });
+  }
+}
 
 test("platform-funded credit running out still reports an incident", async () => {
   const result = await post({ usageProvider: "gateway", error: providerFailure(402, "credit_exhausted") });
