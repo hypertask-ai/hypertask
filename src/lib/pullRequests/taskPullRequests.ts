@@ -16,6 +16,7 @@ import {
   type PullRequestLifecycle,
 } from "./githubPullRequests";
 import { pullRequestGithubAuthorization } from "./githubLinkAuth";
+import { boardPullRequestAuthorization } from "./boardPullRequestAccess";
 
 export class PullRequestLinkError extends Error {
   constructor(
@@ -71,8 +72,14 @@ interface LinkTaskPullRequestInput {
   agentId?: string | null;
   teamScope?: AgentTokenTeamScope | null;
   url: string;
+  boardAuthorization?: (
+    projectId: number,
+    parsed: ParsedGithubPullRequestUrl,
+    userId: number,
+  ) => Promise<string | null>;
   fetchMetadata?: (
     parsed: ParsedGithubPullRequestUrl,
+    boardAuthorization?: () => Promise<string | null>,
   ) => Promise<GithubPullRequestMetadata>;
   db?: typeof prisma;
 }
@@ -131,14 +138,24 @@ function retryWithoutAuthorization(
   return status === 404 && !process.env.GITHUB_TOKEN;
 }
 
-async function fetchGithub(url: string): Promise<Response> {
-  const headers = await githubHeaders();
-  const send = (requestHeaders: Record<string, string>) =>
-    fetch(url, {
-      headers: requestHeaders,
-      cache: "no-store",
-      signal: AbortSignal.timeout(3_000),
+function sendGithub(url: string, headers: Record<string, string>): Promise<Response> {
+  return fetch(url, {
+    headers,
+    cache: "no-store",
+    signal: AbortSignal.timeout(3_000),
+  });
+}
+
+async function fetchGithub(url: string, boardAuthorization?: string | null): Promise<Response> {
+  if (boardAuthorization) {
+    return sendGithub(url, {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "Hypertask-Pull-Request-Linker",
+      Authorization: boardAuthorization,
     });
+  }
+  const headers = await githubHeaders();
+  const send = (requestHeaders: Record<string, string>) => sendGithub(url, requestHeaders);
   const response = await send(headers);
   if (!retryWithoutAuthorization(response.status, headers)) return response;
   await response.body?.cancel().catch(() => undefined);
@@ -164,10 +181,12 @@ function githubId(value: unknown): string | null {
 async function fetchGithubCheckState(
   parsed: ParsedGithubPullRequestUrl,
   headSha: string,
+  boardAuthorization: string | null,
 ): Promise<PullRequestCheckState | null> {
   try {
     const response = await fetchGithub(
       `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repository)}/commits/${encodeURIComponent(headSha)}/check-runs?per_page=100`,
+      boardAuthorization,
     );
     if (!response.ok) return null;
     const value = await response.json();
@@ -187,15 +206,30 @@ async function fetchGithubCheckState(
   }
 }
 
+async function readGithubPullRequest(
+  url: string,
+  boardAuthorization?: () => Promise<string | null>,
+): Promise<{ response: Response | null; authorization: string | null }> {
+  const shared = await fetchGithub(url).catch(() => null);
+  if (shared?.ok || !boardAuthorization) return { response: shared, authorization: null };
+  const authorization = await boardAuthorization();
+  if (!authorization) return { response: shared, authorization: null };
+  await shared?.body?.cancel().catch(() => undefined);
+  return {
+    response: await fetchGithub(url, authorization).catch(() => null),
+    authorization,
+  };
+}
+
 export async function fetchGithubPullRequest(
   parsed: ParsedGithubPullRequestUrl,
+  boardAuthorization?: () => Promise<string | null>,
 ): Promise<GithubPullRequestMetadata> {
-  let response: Response;
-  try {
-    response = await fetchGithub(
-      `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repository)}/pulls/${parsed.number}`,
-    );
-  } catch {
+  const { response, authorization } = await readGithubPullRequest(
+    `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repository)}/pulls/${parsed.number}`,
+    boardAuthorization,
+  );
+  if (!response) {
     throw new PullRequestLinkError(
       "GitHub could not verify this pull request",
       502,
@@ -262,7 +296,7 @@ export async function fetchGithubPullRequest(
     title: value.title,
     lifecycle,
     headSha: head.sha,
-    checkState: await fetchGithubCheckState(parsed, head.sha),
+    checkState: await fetchGithubCheckState(parsed, head.sha, authorization),
     sourceUpdatedAt: updatedAt,
   };
 }
@@ -347,6 +381,8 @@ export async function linkTaskPullRequest({
   url,
   fetchMetadata = fetchGithubPullRequest,
   db = prisma,
+  boardAuthorization = (projectId, pullRequest, reader) =>
+    boardPullRequestAuthorization(projectId, pullRequest, reader, { db }),
 }: LinkTaskPullRequestInput): Promise<{
   created: boolean;
   pullRequest: PublicTaskPullRequest;
@@ -366,7 +402,7 @@ export async function linkTaskPullRequest({
       status: { not: "Deleted" },
       project: taskWriteAccessWhere(userId, agentId, teamScope),
     },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
   if (!authorizedTask) {
     throw new PullRequestLinkError(
@@ -391,7 +427,8 @@ export async function linkTaskPullRequest({
     return { created: false, pullRequest: toPublicTaskPullRequest(existing) };
   }
 
-  const metadata = await fetchMetadata(parsed);
+  const metadata = await fetchMetadata(parsed, () =>
+    boardAuthorization(authorizedTask.projectId, parsed, userId));
 
   try {
     return await db.$transaction(async (transaction) => {

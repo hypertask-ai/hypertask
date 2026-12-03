@@ -166,3 +166,102 @@ test("fetchGithubPullRequest uses a read-only token for public installation repo
     else process.env.GITHUB_PR_LINK_APP_PRIVATE_KEY = saved.key;
   }
 });
+
+test("fetchGithubPullRequest reads a private pull request with the ticket board token and refuses the same pull request without it", async () => {
+  const calls = [];
+  const original = global.fetch;
+  const saved = {
+    token: process.env.GITHUB_TOKEN,
+    id: process.env.GITHUB_PR_LINK_APP_ID,
+    key: process.env.GITHUB_PR_LINK_APP_PRIVATE_KEY,
+  };
+  delete process.env.GITHUB_TOKEN;
+  delete process.env.GITHUB_PR_LINK_APP_ID;
+  delete process.env.GITHUB_PR_LINK_APP_PRIVATE_KEY;
+  resetPullRequestGithubAuthCache();
+  const privateUrl = "https://github.com/hypertask-ai/new-private/pull/7";
+  global.fetch = async (url, init) => {
+    const authorization = init?.headers?.Authorization ?? null;
+    calls.push(authorization);
+    if (authorization !== "Bearer board-token") return new Response("missing", { status: 404 });
+    if (String(url).includes("/check-runs")) {
+      return Response.json({ total_count: 1, check_runs: [{ status: "completed", conclusion: "success" }] });
+    }
+    return Response.json(pull(privateUrl, 77, "New private repository"));
+  };
+  try {
+    const metadata = await fetchGithubPullRequest(parseGithubPullRequestUrl(privateUrl), async () => "Bearer board-token");
+    assert.equal(metadata.title, "New private repository");
+    assert.equal(metadata.checkState, "passing");
+    assert.deepEqual(calls, [null, "Bearer board-token", "Bearer board-token"]);
+    calls.length = 0;
+    await assert.rejects(
+      fetchGithubPullRequest(parseGithubPullRequestUrl(privateUrl)),
+      (error) => error instanceof PullRequestLinkError && error.code === "pr_not_found",
+    );
+    assert.deepEqual(calls, [null]);
+  } finally {
+    global.fetch = original;
+    resetPullRequestGithubAuthCache();
+    if (saved.token === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = saved.token;
+    if (saved.id === undefined) delete process.env.GITHUB_PR_LINK_APP_ID;
+    else process.env.GITHUB_PR_LINK_APP_ID = saved.id;
+    if (saved.key === undefined) delete process.env.GITHUB_PR_LINK_APP_PRIVATE_KEY;
+    else process.env.GITHUB_PR_LINK_APP_PRIVATE_KEY = saved.key;
+  }
+});
+
+test("fetchGithubPullRequest falls back to the board token when the shared read is refused and the anonymous read is rate limited", async () => {
+  const calls = [];
+  const original = global.fetch;
+  const saved = { token: process.env.GITHUB_TOKEN };
+  process.env.GITHUB_TOKEN = "shared-token";
+  resetPullRequestGithubAuthCache();
+  const privateUrl = "https://github.com/hypertask-ai/new-private/pull/8";
+  global.fetch = async (url, init) => {
+    const authorization = init?.headers?.Authorization ?? null;
+    calls.push(authorization);
+    if (authorization !== "Bearer board-token") return new Response("rate limited", { status: 403 });
+    if (String(url).includes("/check-runs")) {
+      return Response.json({ total_count: 1, check_runs: [{ status: "completed", conclusion: "failure" }] });
+    }
+    return Response.json(pull(privateUrl, 78, "Rate limited private repository"));
+  };
+  try {
+    const metadata = await fetchGithubPullRequest(parseGithubPullRequestUrl(privateUrl), async () => "Bearer board-token");
+    assert.equal(metadata.title, "Rate limited private repository");
+    assert.equal(metadata.checkState, "failing");
+    assert.deepEqual(calls, ["Bearer shared-token", null, "Bearer board-token", "Bearer board-token"]);
+  } finally {
+    global.fetch = original;
+    resetPullRequestGithubAuthCache();
+    if (saved.token === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = saved.token;
+  }
+});
+
+test("fetchGithubPullRequest never asks the board for a token when the shared read succeeds", async () => {
+  const original = global.fetch;
+  const saved = { token: process.env.GITHUB_TOKEN };
+  process.env.GITHUB_TOKEN = "shared-token";
+  resetPullRequestGithubAuthCache();
+  let boardReads = 0;
+  global.fetch = async (url) => {
+    if (String(url).includes("/check-runs")) return Response.json({ total_count: 0, check_runs: [] });
+    return Response.json(pull(canonical, 110, "Public pull request"));
+  };
+  try {
+    const metadata = await fetchGithubPullRequest(parseGithubPullRequestUrl(canonical), async () => {
+      boardReads += 1;
+      return "Bearer board-token";
+    });
+    assert.equal(metadata.title, "Public pull request");
+    assert.equal(boardReads, 0);
+  } finally {
+    global.fetch = original;
+    resetPullRequestGithubAuthCache();
+    if (saved.token === undefined) delete process.env.GITHUB_TOKEN;
+    else process.env.GITHUB_TOKEN = saved.token;
+  }
+});
