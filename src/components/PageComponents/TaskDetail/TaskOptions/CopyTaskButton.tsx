@@ -29,7 +29,7 @@ const CopyTaskButton = ({
     <div
       tabIndex={0}
       id="copy-task-url-button"
-      className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full group"
+      className="h-8 w-8 flex items-center justify-center bg-back-button rounded-full [.ht-square-corners_&]:rounded-[4px] group"
     >
       <button tabIndex={-1} onClick={handleCopyTask}>
         <Link className={`stroke-[4px]`} size={22} color={"#8E9093"}  strokeWidth={1.75}/>
