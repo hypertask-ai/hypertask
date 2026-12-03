@@ -125,7 +125,7 @@ async function mountBoardRealtime(t, { stopStartupRefetches }) {
   };
 }
 
-function installGlobalDom(t) {
+function installGlobalDom() {
   const listeners = new Map();
   const target = (name, properties = {}) => ({
     ...properties,
@@ -150,18 +150,18 @@ function installGlobalDom(t) {
     return id;
   };
   global.clearInterval = (id) => intervals.delete(id);
-  t.after(() => {
+  return () => {
     global.document = original.document;
     global.window = original.window;
     global.setInterval = original.setInterval;
     global.clearInterval = original.clearInterval;
     if (original.navigator) Object.defineProperty(global, "navigator", original.navigator);
     else delete global.navigator;
-  });
-  return intervals;
+  };
 }
 
-function mountMyTasksRealtime(stopStartupRefetches) {
+function mountMyTasksRealtime(t, stopStartupRefetches) {
+  const cleanupDom = installGlobalDom();
   const cleanups = [];
   const connection = bindings({ state: "connected" });
   const client = { connection, subscribe: () => bindings({}), unsubscribe() {} };
@@ -177,7 +177,7 @@ function mountMyTasksRealtime(stopStartupRefetches) {
     "@/lib/realtime/client": { connectRealtimeClient: async () => client, releaseRealtimeClientIfIdle() {} },
     "@/lib/realtime/shared": { BOARD_EVENT: "board:changed", boardChannel: (id) => `private-project-${id}` },
   });
-  return { cleanups, connection, useMyTasksRealtime };
+  return { cleanups, connection, useMyTasksRealtime, cleanupDom };
 }
 
 test("the flag ships as an owner and QA improvement with a small release risk", () => {
@@ -213,10 +213,15 @@ test("a cold board load without the flag keeps the startup catch-up", async (t) 
 });
 
 test("the first My Tasks connection skips its startup refresh and a reconnect still reconciles", async (t) => {
-  installGlobalDom(t);
-  const tasks = mountMyTasksRealtime(true);
+  const tasks = mountMyTasksRealtime(t, true);
   const triggers = [];
-  t.after(() => tasks.cleanups.reverse().forEach((cleanup) => cleanup()));
+  t.after(() => {
+    try {
+      tasks.cleanups.reverse().forEach((cleanup) => cleanup());
+    } finally {
+      tasks.cleanupDom();
+    }
+  });
   tasks.useMyTasksRealtime(6, [15], true, (trigger) => {
     triggers.push(trigger);
   });
@@ -228,10 +233,15 @@ test("the first My Tasks connection skips its startup refresh and a reconnect st
 });
 
 test("a My Tasks load without the flag keeps its startup refresh", async (t) => {
-  installGlobalDom(t);
-  const tasks = mountMyTasksRealtime(false);
+  const tasks = mountMyTasksRealtime(t, false);
   const triggers = [];
-  t.after(() => tasks.cleanups.reverse().forEach((cleanup) => cleanup()));
+  t.after(() => {
+    try {
+      tasks.cleanups.reverse().forEach((cleanup) => cleanup());
+    } finally {
+      tasks.cleanupDom();
+    }
+  });
   tasks.useMyTasksRealtime(6, [15], true, (trigger) => {
     triggers.push(trigger);
   });
