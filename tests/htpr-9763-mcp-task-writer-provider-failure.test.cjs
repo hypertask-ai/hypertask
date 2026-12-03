@@ -33,7 +33,7 @@ function harness(draftOutcome) {
   const { POST } = load("src/app/api/mcp/ai/task-writer/route.ts", {
     "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} },
     "@/lib/mcp/routeWrapper": wrapper,
-    "@/lib/errors/reportError": { reportError: async () => {} },
+    "@/app/api/ai/_lib/aiFunding": createAiFundingStub(),
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/mcp/auth": { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) },
     "@/app/api/ai/_lib/editorAi": { errorMessage: error => (error instanceof Error ? error.message : String(error)) },
@@ -70,7 +70,7 @@ test("a provider credit failure answers 502 and files only the classified AI rep
   const { status, body } = await h.post();
 
   assert.equal(status, 502);
-  assert.equal(body.success, false);
+  assert.deepEqual(body, { success: false, error: "Insufficient credits on the AI Gateway" });
   assert.deepEqual(h.crashReports, []);
   assert.equal(h.aiReports.length, 1);
   assert.equal(h.aiReports[0].extra.errorClass, "credit_exhausted");
@@ -79,21 +79,27 @@ test("a provider credit failure answers 502 and files only the classified AI rep
 test("an unclassified failure stays 500 and files an MCP crash report that names the real error", async () => {
   const h = harness(async () => { throw new TypeError("draft.html is undefined"); });
 
-  const { status } = await h.post();
+  const { status, body } = await h.post();
 
   assert.equal(status, 500);
+  assert.deepEqual(body, { success: false, error: "draft.html is undefined" });
+  assert.equal(h.aiReports.length, 1);
+  assert.equal(h.aiReports[0].extra.errorClass, "provider_error");
   assert.equal(h.crashReports.length, 1);
   assert.equal(h.crashReports[0].extra.errorName, "TypeError");
   assert.equal(h.crashReports[0].message, "MCP POST /api/mcp/ai/task-writer failed with TypeError");
   assert.match(h.crashReports[0].stack, /\n\s+at /);
 });
 
-test("an empty draft from the model answers 502 without a causeless MCP crash", async () => {
+test("an empty draft keeps its 500 and JSON contract and reports its cause once", async () => {
   const h = harness(async () => ({ success: false, error: "Could not write this task, try again" }));
 
   const { status, body } = await h.post();
 
-  assert.equal(status, 502);
-  assert.equal(body.error, "Could not write this task, try again");
-  assert.deepEqual(h.crashReports, []);
+  assert.equal(status, 500);
+  assert.deepEqual(body, { success: false, error: "Could not write this task, try again" });
+  assert.equal(h.crashReports.length, 1);
+  assert.equal(h.crashReports[0].extra.errorName, "Error");
+  assert.match(h.crashReports[0].stack, /\n\s+at /);
+  assert.deepEqual(h.aiReports, []);
 });

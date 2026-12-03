@@ -83,7 +83,7 @@ function harness({ enabled = true, output = "", finishReason = "stop", mode = "t
     "@/app/api/ai/_lib/taskWriterProperties": properties,
     "@/lib/auth/desktopCliTokenUser": { getDesktopCliTokenUser: async () => null, logDesktopCliAuthorization() {} },
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
-    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: { id: 985 } }), checkMcpRouteRateLimit: async () => null },
+    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, reportServerFault() {}, validateMcpRouteAuth: async () => ({ user: { id: 985 } }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": {}, "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Research Paperclip" },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
@@ -141,7 +141,7 @@ async function main() {
         const h = harness({ output, finishReason });
         const r = await h.post(kind);
         if (kind === "mcp") {
-          assert.equal(r.status, 502);
+          assert.equal(r.status, 500);
           const json = JSON.parse(r.content);
           assert.equal(json.success, false);
           assert.equal(json.error, message);
