@@ -643,7 +643,7 @@ test("heartbeat quiet probe skips the graph but preserves recovery, heartbeat up
   const probe = h.query.select.notificationsToAgent;
   assert.deepEqual(probe.select, { id: true }); assert.equal(probe.take, 1);
   assert.deepEqual(probe.where.createdAt, { gt: h.agent.heartbeatAt, lte: h.claimedAt });
-  assert.deepEqual(probe.where.OR, [{ task: { status: "Normal" } }, { taskId: null }]);
+  assert.deepEqual(probe.where.OR, [{ task: { status: "Normal", project: { status: "Normal" } } }, { taskId: null }]);
   assert.equal(probe.where.status, "Normal"); assert.equal(probe.where.userId, 7);
 });
 test("heartbeat visible probe, probe error and flag off load the original graph; missing agents do not advance", async () => {

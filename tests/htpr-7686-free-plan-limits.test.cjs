@@ -141,6 +141,11 @@ function fixture(options = {}) {
       updateMany: async () => { effects.push("first-real-task"); return { count: 1 }; },
     },
     task: {
+      updateMany: async ({ where, data }) => {
+        const selected = tasks.filter((task) => taskMatches(task, where));
+        selected.forEach((task) => Object.assign(task, data));
+        return { count: selected.length };
+      },
       count: async (query) => {
         calls.push(["task.count", plain(query)]);
         return tasks.filter((task) => taskMatches(task, query.where)).length;

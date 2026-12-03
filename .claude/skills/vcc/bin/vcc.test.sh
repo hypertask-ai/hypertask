@@ -658,6 +658,17 @@ task_fixture '<p>LINTFAIL</p>'
 lint_refused 'Valentin Review move (YPER4-512 description)' task move YPER4-512 --section 'Valentin Review'
 run env VCC_TICKET_LINT=/missing bash "$vcc" task create --project 4060 --title T --description x
 [ "$status" = 5 ] && [[ $(< "$T/err") == *'ticket-lint missing'* ]] || fail 'missing lint did not refuse'
+installed_lint="$HOME/.agents/skills/hypertask/scripts/ticket-lint"
+run env -u VCC_TICKET_LINT bash "$vcc" task create --project 4060 --title T --description x
+[ "$status" = 5 ] || fail "a missing installed lint did not refuse: $status"
+[[ $(< "$T/err") == "vcc: Ticket description refused: ticket-lint missing at $installed_lint; run the vstack install" ]] || fail "missing installed lint named the wrong place: $(< "$T/err")"
+[[ $(< "$VCC_TEST_TRACE") != *'hypertask task create'* ]] || fail 'a missing installed lint reached CLI'
+mkdir -p "$(dirname "$installed_lint")"
+cp "$VCC_TICKET_LINT" "$installed_lint"
+run env -u VCC_TICKET_LINT bash "$vcc" task create --project 4060 --title T --description '<p>LINTFAIL</p>'
+[ "$status" = 5 ] && [[ $(< "$T/err") == 'vcc: Ticket description refused by the house ticket rules (skills/hypertask).'* ]] || fail "installed lint did not refuse: $status $(< "$T/err")"
+[[ $(< "$VCC_TEST_TRACE") == *'ticket-lint --shape -'* && $(< "$VCC_TEST_TRACE") != *'hypertask task create'* ]] || fail 'installed lint did not run before the CLI'
+rm -rf "$HOME/.agents/skills/hypertask"
 printf 'ok descriptions, Questions and Valentin Review moves pass the house ticket lint\n'
 unset VCC_TEST_TASK
 cat > "$HOME/.agents/skills/ship/scripts/ship-check" <<'STUB'

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import toast from "react-hot-toast"
+import { notifyError } from "@/lib/errors/userError"
 import type { Connection } from "../types"
 
 export function useMcpConnections() {
@@ -49,11 +50,11 @@ export function useMcpConnections() {
         toast.success("Connection revoked successfully")
         fetchConnections()
       } else {
-        toast.error(data.error || "Failed to revoke connection")
+        notifyError(new Error(data.error || "Failed to revoke connection"), { action: "revoke-mcp-connection", fallback: "Failed to revoke connection", status: response.status })
       }
     } catch (error) {
       console.error("Error revoking connection:", error)
-      toast.error("Failed to revoke connection")
+      notifyError(error, { action: "revoke-mcp-connection", fallback: "Failed to revoke connection" })
     } finally {
       setRevokingClientId(null)
     }
@@ -68,7 +69,7 @@ export function useMcpConnections() {
       )
       const data = await response.json()
       if (!response.ok || !data.success) {
-        toast.error(data.error || "Failed to remove client")
+        notifyError(new Error(data.error || "Failed to remove client"), { action: "remove-mcp-client", fallback: "Failed to remove client", status: response.status })
         return false
       }
 
@@ -79,7 +80,7 @@ export function useMcpConnections() {
       return true
     } catch (error) {
       console.error("Error removing OAuth client:", error)
-      toast.error("Failed to remove client")
+      notifyError(error, { action: "remove-mcp-client", fallback: "Failed to remove client" })
       return false
     } finally {
       setRemovingClientId(null)
@@ -106,11 +107,11 @@ export function useMcpConnections() {
         onSuccess?.()
         fetchConnections()
       } else {
-        toast.error(data.error || "Failed to revoke connections")
+        notifyError(new Error(data.error || "Failed to revoke connections"), { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections", status: response.status })
       }
     } catch (error) {
       console.error("Error revoking all connections:", error)
-      toast.error("Failed to revoke connections")
+      notifyError(error, { action: "revoke-all-mcp-connections", fallback: "Failed to revoke connections" })
     } finally {
       setIsRevokingAll(false)
     }

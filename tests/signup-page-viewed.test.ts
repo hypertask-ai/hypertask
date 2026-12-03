@@ -68,6 +68,7 @@ function harness() {
     "@/lib/firstScreen/serverBoardDocument": { getServerBoardDocument: async () => null },
     "@/lib/firstScreen/serverInboxDocument": { getServerInboxDocument: async () => null },
     "@/lib/firstScreen/serverTicketShell": { getServerTicketShell: async () => null },
+    "@/lib/firstScreen/layoutFlags": { resolveLayoutFlags: async () => { throw Error("unexpected batch"); } },
     "@/lib/configs/auth.config": { default: { cookies: { theme: "theme", defaultTheme: "porcelain" } } },
     "@/lib/configs/general.config": { DIV_ID_CONSTANTS: { bodyLayout: "body-layout" } },
     "@/lib/fonts/inter": { inter: {} },

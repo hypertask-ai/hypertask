@@ -77,6 +77,13 @@ function mergeAgentRevocation(
   );
 }
 
+function agentHttpError(res: Response, data: { message?: string; error?: string }, fallback: string) {
+  return Object.assign(new Error(data.message ?? data.error ?? fallback), {
+    status: res.status,
+    response: { status: res.status, data },
+  });
+}
+
 export function useAgents(
   options: {
     projectId?: number | null;
@@ -135,13 +142,13 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...vars, projectId }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         agent?: IAgent;
         error?: string;
       };
       if (!res.ok || !data.success || !data.agent) {
-        throw new Error(data.error ?? "Failed to create agent");
+        throw agentHttpError(res, data, "Failed to create agent");
       }
       return data.agent;
     },
@@ -156,13 +163,13 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         agent?: IAgent;
         error?: string;
       };
       if (!res.ok || !data.success || !data.agent) {
-        throw new Error(data.error ?? "Failed to update agent");
+        throw agentHttpError(res, data, "Failed to update agent");
       }
       return data.agent;
     },
@@ -180,13 +187,13 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ teamId, role }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         agent?: Pick<IAgent, "id" | "role">;
         error?: string;
       };
       if (!res.ok || !data.success || !data.agent) {
-        throw new Error(data.error ?? "Could not change agent role");
+        throw agentHttpError(res, data, "Could not change agent role");
       }
       return { ...data.agent, teamId };
     },
@@ -216,14 +223,14 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ revoked }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         agent?: AgentRevocationResult;
         token?: string;
         error?: string;
       };
       if (!res.ok || !data.success || !data.agent) {
-        throw new Error(data.error ?? "Could not revoke");
+        throw agentHttpError(res, data, "Could not revoke");
       }
       return { ...data.agent, token: data.token ?? null };
     },
@@ -251,14 +258,12 @@ export function useAgents(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectId, agentId }),
       });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         error?: string;
       };
       if (!res.ok) {
-        throw new Error(
-          data.message ?? data.error ?? "Could not add agent to board",
-        );
+        throw agentHttpError(res, data, "Could not add agent to board");
       }
       return data;
     },

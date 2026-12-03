@@ -12,6 +12,7 @@ import { callerRefusalsLintConfig } from "./eslint-local-rules/caller-refusals.m
 import { flagStubsLintConfig } from "./eslint-local-rules/flag-stubs.mjs";
 import { softDeleteReadsLintConfig } from "./eslint-local-rules/soft-delete-reads.mjs";
 import { guardedWritesEditorConfig } from "./eslint-local-rules/guarded-writes.mjs";
+import { noRawToastErrorLintConfig } from "./eslint-local-rules/no-raw-toast-error.mjs";
 import { ticketNumberWritesLintConfig } from "./eslint-local-rules/ticket-number-writes.mjs";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -61,6 +62,7 @@ export default defineConfig([
   flagStubsLintConfig,
   softDeleteReadsLintConfig,
   guardedWritesEditorConfig,
+  noRawToastErrorLintConfig,
   ticketNumberWritesLintConfig,
   {
     // HTPR-6160: "@/lib/flags" reaches ioredis through getSessionUser, so a browser
