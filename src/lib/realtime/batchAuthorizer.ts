@@ -1,9 +1,9 @@
 import { MAX_BATCH_CHANNELS } from "./shared";
 
-type Authorization = { auth: string; channel_data?: string };
+type Authorization = { auth: string; channel_data?: string; shared_secret?: string };
 type Failure = { error: string; status: number };
 type Results = Record<string, Authorization | Failure>;
-type Callback = (error: Error | null, data?: Authorization | null) => void;
+type Callback = (error: Error | null, authData: Authorization | null) => void;
 type Batch = { names: string[]; callbacks: Map<string, Callback>; timer: ReturnType<typeof setTimeout> };
 
 export const CHANNEL_AUTH_BATCH_WINDOW_MS = 15;

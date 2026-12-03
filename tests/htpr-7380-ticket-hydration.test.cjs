@@ -34,6 +34,8 @@ const members = load("src/hooks/MultiPages/useGetMembersForAssignees.ts", {
 const drafts = load("src/hooks/Task Detail/useGetDrafts.ts", {
   "@/hooks/General/useHydrated": hydrated,
   "@/utils/api/Task Detail": { getDraftsHelper: () => new Promise(() => {}) },
+  "@/hooks/useFlag": { useFlag: () => false },
+  "@/lib/flags/keys": { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups" },
 });
 const time = load("src/hooks/Task Detail/useTimeTracking.ts", {
   "@/hooks/General/useHydrated": hydrated,
