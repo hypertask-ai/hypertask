@@ -17,6 +17,7 @@ const lanes = [
   "lint-overlap-guard",
   "oxlint",
   "paid-api-cost-notes",
+  "skip-metadata",
   "typescript",
 ];
 const launchedBeforeTests = ["board-registration-boundaries", "github-comments"];
