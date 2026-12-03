@@ -185,7 +185,6 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           contentType: await storedPageContentType({
             content: body.content as string,
             contentType: contentType as PageContentType,
-            userId,
           }),
           mode: mode as PageUpdateMode,
           ifVersion,
