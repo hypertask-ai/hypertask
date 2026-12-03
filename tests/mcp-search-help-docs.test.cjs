@@ -54,15 +54,6 @@ test("search_help_docs is registered in MCP_TOOLS", () => {
 
 const LAST_SECTION = "Time tracking hypertask_time";
 
-function flagDb(mode) {
-  return {
-    featureFlag: {
-      findUnique: async () => ({ mode }),
-    },
-    user: { findUnique: async () => null },
-  };
-}
-
 function articleFetch(html, calls) {
   return async (url) => {
     calls.push(String(url));
@@ -82,14 +73,13 @@ function articleFetch(html, calls) {
   };
 }
 
-test("fetched help article HTML is stripped and returned in full when the flag is on", async () => {
+test("fetched help article HTML is stripped and returned in full", async () => {
   const calls = [];
   const body = "documentation ".repeat(200);
   const html = `<h1>Start&nbsp;here</h1><p>${body}</p><h2>${LAST_SECTION}</h2>`;
   const result = await searchHelpDocs(
     { query: "keyboard shortcuts", limit: 4 },
     articleFetch(html, calls),
-    flagDb("EVERYONE"),
   );
 
   assert.equal(result.success, true);
@@ -109,21 +99,6 @@ test("fetched help article HTML is stripped and returned in full when the flag i
     `${HELP_DOCS_BASE_URL}/api/articles/search/keyboard%20shortcuts`,
     `${HELP_DOCS_BASE_URL}/api/articles/keyboard-shortcuts`,
   ]);
-});
-
-test("help article stays at 1500 characters when the flag is off", async () => {
-  const body = "documentation ".repeat(200);
-  const html = `<h1>Start&nbsp;here</h1><p>${body}</p><h2>${LAST_SECTION}</h2>`;
-  const result = await searchHelpDocs(
-    { query: "keyboard shortcuts", limit: 1 },
-    articleFetch(html, []),
-    flagDb("OFF"),
-  );
-
-  assert.equal(result.success, true);
-  assert.equal(result.articles[0].content.length, 1500);
-  assert.match(result.articles[0].content, /^Start here documentation/);
-  assert.doesNotMatch(result.articles[0].content, /Time tracking/);
 });
 
 test("a failed help article is named in a warning and the others still load", async () => {
@@ -170,7 +145,6 @@ test("a failed help article is named in a warning and the others still load", as
           { status: 200 },
         );
       },
-      flagDb("EVERYONE"),
     );
 
     assert.equal(result.success, true);

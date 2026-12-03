@@ -2,15 +2,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const flag = 'htpr-7819-not-found-no-feedback'
-
-function setup({ enabled = true, flagError = false } = {}) {
+function setup({ flagError = false } = {}) {
   const filed = [], pending = []
   const load = loader({
     '@vercel/functions': { waitUntil: work => pending.push(work) },
-    '@/lib/flags': { isFeatureEnabled: async (key) => {
+    '@/lib/flags': { isFeatureEnabled: async () => {
       if (flagError) throw new Error('flags unavailable')
-      return key === flag ? enabled : false
+      return false
     } },
     './report': { fileAiFeedback: async (input) => { filed.push(input) } },
     './callerFixable': { callerCanFixRefusal: () => false, quietFixableReports: async () => false },
@@ -39,15 +37,9 @@ test('server error still filed: a 500 tool failure files feedback', async () => 
   assert.equal(filed[0].status, 500)
 })
 
-test('flag off unchanged: a 404 tool failure files feedback while the flag is off', async () => {
-  const filed = await fail({ enabled: false }, withStatus(404))
-  assert.equal(filed.length, 1)
-  assert.equal(filed[0].status, 404)
-})
-
-test('flag lookup failure keeps filing a 404 report', async () => {
+test('not-found answers stay quiet even when the flag store is unavailable', async () => {
   const filed = await fail({ flagError: true }, withStatus(404))
-  assert.equal(filed.length, 1)
+  assert.deepEqual(filed, [])
 })
 
 test('a 400 tool failure still files feedback', async () => {
