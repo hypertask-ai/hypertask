@@ -299,13 +299,13 @@ function InlineToggle({
     >
       <span
         className={cn(
-          "relative h-[14px] w-[26px] shrink-0 rounded-full transition-colors",
+          "relative h-[14px] w-[26px] shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors",
           checked ? "bg-hypertasks-green" : "bg-hover-active"
         )}
       >
         <span
           className={cn(
-            "absolute left-[2px] top-[2px] h-[10px] w-[10px] rounded-full bg-white transition-transform",
+            "absolute left-[2px] top-[2px] h-[10px] w-[10px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white transition-transform",
             checked && "translate-x-3"
           )}
         />

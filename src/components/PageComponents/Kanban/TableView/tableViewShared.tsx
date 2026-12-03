@@ -261,7 +261,7 @@ export const renderAssigneeAvatarsContent = (task: { assignees?: ChatTicketRow["
         );
       })}
       {hiddenCount > 0 && (
-        <span className="ml-1 flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-active-elementBg px-1 text-micro font-semibold text-text-light-gray">
+        <span className="ml-1 flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-active-elementBg px-1 text-micro font-semibold text-text-light-gray">
           +{hiddenCount}
         </span>
       )}
