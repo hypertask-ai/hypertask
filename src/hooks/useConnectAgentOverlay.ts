@@ -35,7 +35,11 @@ export function useConnectAgentOverlay(projectId: number, userId: number, active
   const close = async () => {
     await queryClient.cancelQueries({ queryKey, exact: true });
     if (deferInboxAndFinalDups) {
-      queryClient.setQueryData<FirstTaskPointerPayload>(queryKey, (previous) => ({ ...previous, connectOverlay: { eligible: false } }));
+      queryClient.setQueryData<FirstTaskPointerPayload>(queryKey, (previous) =>
+        previous
+          ? { ...previous, connectOverlay: { eligible: false } }
+          : { eligible: false, connectOverlay: { eligible: false } },
+      );
       return;
     }
     queryClient.setQueryData(queryKey, { eligible: false });
