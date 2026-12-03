@@ -29,7 +29,7 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     user: { findUnique: async () => ({ id: 100, displayName: "HyperAI" }) },
     taskLabel,
     aiLabelClassification,
-    $transaction: async (work) => work({ $queryRaw: async () => [{ id: 91 }], taskLabel, aiLabelClassification }),
+    $transaction: async (work) => work({ $queryRaw: async (parts) => parts.join("").includes('FROM "Label"') ? [{ ai_prompt: definitions[1].ai_prompt }] : [{ id: 91 }], taskLabel, aiLabelClassification }),
   };
   const stubs = {
     "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
