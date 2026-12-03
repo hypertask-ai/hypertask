@@ -23,7 +23,7 @@ function showDom(t) {
   const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
   Object.defineProperty(global, "window", { configurable: true, writable: true, value: dom.window });
   Object.defineProperty(global, "document", { configurable: true, writable: true, value: dom.window.document });
-  Object.defineProperty(global, "navigator", { configurable: true, writable: true, value: { onLine: true } });
+  Object.defineProperty(global, "navigator", { configurable: true, writable: true, value: { onLine: true, userAgent: "" } });
   global.IS_REACT_ACT_ENVIRONMENT = true;
   t.after(() => {
     dom.window.close();
