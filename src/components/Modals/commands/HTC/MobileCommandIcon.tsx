@@ -186,7 +186,7 @@ export const MobileCommandIcon = ({ command }: { command: ICommandList }) => {
     : iconForCommand(command);
 
   return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-label-span text-text-light-gray">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-label-span text-text-light-gray">
       <Icon size={16} strokeWidth={1.75} aria-hidden />
     </span>
   );

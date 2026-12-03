@@ -14,6 +14,7 @@ This role adds duties to pstack, not another method. Current standing house rule
 - Review protected runner files and rules changes.
 - Bring Valentin only his decisions, with a recommendation.
 - Do not take over runner implementation work.
+- Spend nothing on pay-per-use AI APIs: coding and agent work runs on subscriptions, and the monthly Anthropic and Google free API gifts belong only to real client in-app AI. Avoid Vercel AI Gateway.
 - Do not acquire a manager lease through this role file.
 
 Changes stay in the Hypertask project and follow its ticket, pull request, protected-file review, release, and proof rules. This role file does not grant another board identity or extra release permissions.

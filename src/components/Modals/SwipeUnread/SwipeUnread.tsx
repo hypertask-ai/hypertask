@@ -388,7 +388,7 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
               type="button"
               onClick={() => void finish()}
               disabled={closing}
-              className="rounded-full bg-hover-active px-5 py-2.5 text-content font-medium text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
+              className="rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-5 py-2.5 text-content font-medium text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
             >
               Close
             </button>
@@ -404,7 +404,7 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
               type="button"
               onClick={() => void finish()}
               disabled={closing}
-              className="rounded-full bg-hover-active px-5 py-2.5 text-content font-medium text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
+              className="rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-5 py-2.5 text-content font-medium text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
             >
               Close
             </button>
@@ -453,7 +453,7 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
               aria-label="Keep in inbox"
               onClick={() => animateDecision("keep")}
               disabled={!current || transitioning || closing}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-hover-active px-4 text-content font-semibold text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hover-active px-4 text-content font-semibold text-white-black transition hover:bg-active-modal-element disabled:opacity-50"
             >
               <ArrowLeft size={17} strokeWidth={1.75} />
               Keep in inbox
@@ -463,7 +463,7 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
               aria-label="Archive"
               onClick={() => animateDecision("archive")}
               disabled={!current || transitioning || closing}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-hypertasks-green px-4 text-content font-semibold text-black transition hover:opacity-90 disabled:opacity-50"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-hypertasks-green px-4 text-content font-semibold text-black transition hover:opacity-90 disabled:opacity-50"
             >
               Archive
               <ArrowRight size={17} strokeWidth={1.75} />

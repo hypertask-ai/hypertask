@@ -9,6 +9,7 @@ export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: an
   const { authenticatedUserId } = useAuth();
   const dedupe = !!authenticatedUserId;
   const hydrated = useHydrated();
+  const serverSeed = field === "priority" || field === "estimate" || (field === "labels" && Array.isArray(initialData) && initialData.length > 0);
   return useQuery({
     queryKey,
     queryFn: dedupe ? async () => {
@@ -16,7 +17,7 @@ export function useTaskDetailMetaField(field: keyof TaskDetailMeta, queryKey: an
       const meta = await fetchTaskDetailMeta(queryClient, taskId!, refresh);
       return meta[field];
     } : queryFn,
-    initialData: dedupe ? (field === "priority" || field === "estimate" ? initialData : undefined) : initialData ?? (field === "priority" ? null : []),
+    initialData: dedupe ? (serverSeed ? initialData : undefined) : initialData ?? (field === "priority" ? null : []),
     ...(dedupe ? { enabled: !!taskId } : {}),
     ...(dedupe ? { placeholderData: field === "labels" || field === "followers" ? [] : undefined, refetchOnMount: shouldRefetchDetailOnMount } : {}),
     ...(hydrated ? {} : { queryKey: [...queryKey, "hydrating"], enabled: false }),
