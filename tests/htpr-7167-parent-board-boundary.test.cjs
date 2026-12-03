@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, "..");
 const { resolveListImport, mergeGetAllIncludesStub } = require("./helpers/mcp-task-list-blocking-stubs.cjs");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 function load(file, stubs = {}) {
+  stubs = withStubs({ "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
@@ -439,6 +440,7 @@ for (const foreignParent of [false, true]) {
           "@/lib/auth/getSessionUser": {}, "@/lib/auth/session": {}, "@/lib/auth/resolveActingAgent": {},
           "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: noop, cancelAgentMutationLeaseForHumanOverride: noop },
           "@/lib/mcp/tasks/agentDoneLifecycle": { assertAgentMayLeaveDoneForTasks: noop },
+          "@/utils/controllers/turbopuffer/syncTaskTreeSearchIndex": { syncTaskTreeSearchIndex: noop },
         });
         const output = await updateTaskAndSubtasks({ id: 101 }, status);
         assert.equal(output.id, 101);

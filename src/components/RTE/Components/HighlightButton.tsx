@@ -10,7 +10,7 @@ const HighlightButton: React.FC<HighlightButtonProps> = ({ color, isActive, onCl
  <button onClick={onClick} className={isActive ? 'is-active' : ''}>
     <p
       style={{background:color}} 
-      className={`p-2 rounded-full`} />
+      className={`p-2 rounded-full [.ht-square-corners_&]:rounded-[4px]`} />
  </button>
 );
 

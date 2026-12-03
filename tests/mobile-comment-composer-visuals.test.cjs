@@ -161,6 +161,6 @@ test("mobile composer uses the card sheet and borderless recessed well", () => {
     mobileBranch,
     /rounded-\[5px\] bg-cardBackground shadow-md/,
   );
-  assert.match(mobileBranch, /rounded-lg bg-newcomment-well/);
+  assert.match(mobileBranch, /rounded-lg (?:\[\.ht-square-corners_&\]:rounded-\[4px\] )?bg-newcomment-well/);
   assert.doesNotMatch(mobileBranch, /border-comment-description-border/);
 });

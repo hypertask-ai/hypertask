@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { isChunkLoadError } = require("./helpers/loadModule.cjs").loadModule("src/utils/helperFunctions/isChunkLoadError.ts");
 
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(
@@ -12,6 +13,7 @@ const source = fs.readFileSync(
 
 function loadReportClientError(context) {
   const javascript = source
+    .replace(/^import .*\n/m, "")
     .replace(/export type ClientErrorPayload = \{[\s\S]*?\n\}\n/, "")
     .replace(
       "export function reportClientError(payload: ClientErrorPayload)",
@@ -20,7 +22,7 @@ function loadReportClientError(context) {
   assert.notEqual(javascript, source, "TypeScript source projection failed");
   vm.runInNewContext(
     `${javascript}\nthis.reportClientError = reportClientError`,
-    context
+    Object.assign(context, { isChunkLoadError })
   );
   return context.reportClientError;
 }
@@ -386,7 +388,7 @@ test("client error reporting filters expected browser noise and records the brow
   assert.equal(diagnosticBody.extra.origin, "hydration-recoverable");
 });
 
-test("client error reporting drops chunk timeouts that fire before the 120s chunk timer can elapse", () => {
+test("HTPR-9716 client error reporting drops every chunk load failure", () => {
   const beacons = [];
   let pageTimeMs = 3_500;
   const reportClientError = loadReportClientError({
@@ -417,9 +419,12 @@ test("client error reporting drops chunk timeouts that fire before the 120s chun
     message:
       "Loading chunk 94716 failed.\n(error: https://app.hypertask.ai/_next/static/chunks/94716-d95174ec2fd0f42f.js)",
   });
-  assert.equal(beacons.length, 1, "an early chunk network error still reports");
+  assert.equal(beacons.length, 0, "a stale-deploy chunk network error is not a code crash");
 
   pageTimeMs = 121_000;
   reportClientError(chunkTimeout);
-  assert.equal(beacons.length, 2, "a real stalled download after 120s still reports");
+  assert.equal(beacons.length, 0, "a stalled chunk download is network, not a code crash");
+
+  reportClientError({ source: "global-error", message: "React error #310" });
+  assert.equal(beacons.length, 1, "chunk noise does not spend the real-crash budget");
 });

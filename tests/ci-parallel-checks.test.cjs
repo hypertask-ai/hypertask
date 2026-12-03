@@ -14,9 +14,11 @@ const lanes = [
   "eslint",
   "feature-map-change",
   "github-comments",
+  "guarded-writes",
   "lint-overlap-guard",
   "oxlint",
   "paid-api-cost-notes",
+  "skip-metadata",
   "typescript",
 ];
 const launchedBeforeTests = ["board-registration-boundaries", "github-comments"];
@@ -45,7 +47,7 @@ function assertParallelChecks(ci) {
   assert.equal(checks.if, "needs.ci-prepare.outputs.run_tests == 'true' || needs.ci-prepare.outputs.boundary_needed == 'true'");
   assert.equal(checks["runs-on"], "ubuntu-latest");
   assert.deepEqual(checks.permissions, { contents: "read" });
-  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures"]);
+  assert.deepEqual(ci.jobs["ci-tests"].needs, ["ci-prepare", "ci-checks", "ci-test", "ci-fixtures", "production-build"]);
   const fixtures = ci.jobs["ci-fixtures"];
   assert.ok(fixtures, "fixture regressions need their own lane");
   assert.equal(fixtures.needs, "ci-prepare");
@@ -178,7 +180,7 @@ test("static gates run together, so a serialised gate fails the contract", () =>
   })), "a TypeScript or lint gate lost");
 });
 
-function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = "false", fixtures = "skipped") {
+function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = "false", fixtures = "skipped", productionBuild = "success", eventName = "pull_request") {
   const step = ci.jobs["ci-tests"].steps.find((step) => step.name === "Publish ci-tests result");
   const values = {
     "needs.ci-prepare.result": prepare,
@@ -187,6 +189,8 @@ function publish(ci, prepare, runTests, checks, shards, proof, boundaryNeeded = 
     "needs.ci-checks.result": checks,
     "needs.ci-test.result": shards,
     "needs.ci-fixtures.result": fixtures,
+    "needs.production-build.result": productionBuild,
+    "github.event_name": eventName,
     "steps.prove.outcome": proof,
   };
   const command = step.run.replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_, expression) => {
@@ -246,6 +250,23 @@ test("real summary shell rejects failed, cancelled, skipped or missing static ch
     assert.notEqual(publish(ci, "success", "true", "success", "success", result), 0, `proof ${result}`);
     assert.notEqual(publish(ci, result, "true", "success", "success", "success"), 0, `prepare ${result}`);
   }
+});
+
+test("a missing production build fails ci-tests on a pull request and passes on a push", () => {
+  const ci = workflow();
+  assert.equal(publish(ci, "success", "true", "success", "success", "success", "false", "skipped", "success"), 0);
+  for (const result of ["failure", "cancelled", "skipped", ""]) {
+    assert.notEqual(
+      publish(ci, "success", "true", "success", "success", "success", "false", "skipped", result),
+      0,
+      `production-build ${result}`,
+    );
+  }
+  assert.equal(
+    publish(ci, "success", "true", "success", "success", "success", "false", "skipped", "skipped", "push"),
+    0,
+    "a production push is built by Vercel, so a skipped job may pass",
+  );
 });
 
 test("docs-only summary accepts only successful preparation and both heavy jobs skipped", () => {

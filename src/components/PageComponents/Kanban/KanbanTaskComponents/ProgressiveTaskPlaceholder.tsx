@@ -2,6 +2,7 @@ import Link from "next/link";
 import React from "react";
 
 import { ITask } from "@/models/model";
+import { estimatedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
 import type { DraggableProvided } from "@hello-pangea/dnd";
 
 type ProgressiveTaskPlaceholderProps = {
@@ -10,18 +11,7 @@ type ProgressiveTaskPlaceholderProps = {
   onReveal: (taskId: number, restoreFocus?: boolean) => void;
   onOpen: (task: ITask) => void;
   keyboardAccessible?: boolean;
-};
-
-const estimatedTaskHeight = (task: ITask) => {
-  const hasMetadata = Boolean(
-    task.dueDate ||
-      task.estimate ||
-      task.priority ||
-      task.taskLabels?.length ||
-      task.assignees?.length,
-  );
-  const subtaskRows = Math.min(task.subTasks?.length ?? 0, 3);
-  return 76 + (hasMetadata ? 28 : 0) + subtaskRows * 24;
+  minHeight?: number;
 };
 
 const ProgressiveTaskPlaceholder = ({
@@ -30,6 +20,7 @@ const ProgressiveTaskPlaceholder = ({
   onReveal,
   onOpen,
   keyboardAccessible = false,
+  minHeight,
 }: ProgressiveTaskPlaceholderProps) => {
   return (
   <div
@@ -41,7 +32,7 @@ const ProgressiveTaskPlaceholder = ({
     {...provided.draggableProps}
     {...provided.dragHandleProps}
     style={{
-      minHeight: estimatedTaskHeight(task),
+      minHeight: minHeight ?? estimatedTaskCardHeight(task),
       ...provided.draggableProps.style,
     }}
     onFocus={(event) => {

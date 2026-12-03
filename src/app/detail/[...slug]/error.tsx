@@ -2,6 +2,7 @@
  
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
+import { useChunkLoadRecovery } from '@/hooks/useChunkLoadRecovery'
  
 export default function Error({
   error,
@@ -11,6 +12,7 @@ export default function Error({
   reset: () => void
 }) {
   const router=useRouter()
+  useChunkLoadRecovery(error)
   useEffect(() => {
     console.error(error)
   }, [error])

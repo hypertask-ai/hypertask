@@ -204,9 +204,12 @@ async function executeModelCanary(signal: AbortSignal): Promise<ModelCanaryCount
   const token = randomUUID();
   if (!await redis.set(LOCK, token, "EX", 300, "NX")) return counts;
   try {
-    const teams = await prisma.team.findMany({ where: { googleAccount: { userId: FEATURE_FLAG_QA_USER_ID } }, select: { id: true, aiProviderSettings: true }, take: 2 });
-    if (teams.length !== 1) throw new Error("Model canary requires exactly one QA-owned team");
-    const team = teams[0];
+    const team = await prisma.team.findFirst({
+      where: { googleAccount: { userId: FEATURE_FLAG_QA_USER_ID } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, aiProviderSettings: true },
+    });
+    if (!team) throw new Error("Model canary requires a QA-owned team");
     const targets = modelCanaryInventory();
     const credentials = new Map<string, string | undefined>(gatewayKey ? [["gateway", gatewayKey]] : []);
     for (const provider of new Set(targets.flatMap((target) => target.provider ? [target.provider] : []))) {

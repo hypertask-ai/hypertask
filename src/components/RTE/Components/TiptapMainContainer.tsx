@@ -257,7 +257,7 @@ const TiptapMainContainer = ({
             ${mode === "read-edit-description" ? "description-edit-container" : ""}
             ${
               id === "comment-input"
-                ? " rounded-full py-1 px-2  "
+                ? " rounded-full [.ht-square-corners_&]:rounded-[4px] py-1 px-2  "
                 : `${styles.hellow}  outline-none`
             }
             flex-wrap border-transparent   py-1  border-0 w-full 

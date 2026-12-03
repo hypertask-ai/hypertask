@@ -15,7 +15,11 @@ function loadDispatch({ enabled = true } = {}) {
       comment: { findMany: async () => [] },
       subscribedDevices: { findMany: async () => [] },
     } },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { flagReads.push({ key, userId }); return typeof enabled === "function" ? enabled(userId) : enabled; } },
+    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
+      if (key === "htpr-9865-quiet-agent-moves") return false;
+      flagReads.push({ key, userId });
+      return typeof enabled === "function" ? enabled(userId) : enabled;
+    } },
     "../IdsToSendNotificationsTo": { default: async () => [985, 4037] },
     "./check-reminder_create-notification": { default: async (_user, _project, _task, payload) => {
       notifications.push(payload);

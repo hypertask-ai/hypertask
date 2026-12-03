@@ -1,5 +1,6 @@
 "use client";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
+import { HTPR_9000_SQUARE_CORNERS_FLAG } from "@/lib/flags/definitions/htpr-9000-square-corners";
 
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { useEffect } from "react";
@@ -10,12 +11,15 @@ import {
   availableThemePreference,
   resolvedThemeDomMetadata,
   resolveThemePreference,
+  SQUARE_CORNERS_CLASS,
+  usesSquareCorners,
 } from "@/lib/themePreferences";
 
 const ThemeListener = () => {
   const visibility = useThemeVisibility();
   const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
+  const squareCorners = useFlag(HTPR_9000_SQUARE_CORNERS_FLAG);
   const roundedLoaded = useFlagLoaded(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Loaded = useFlagLoaded(HTPR_8054_GRAPHITE_2_FLAG);
   useEffect(() => {
@@ -38,6 +42,7 @@ const ThemeListener = () => {
       );
 
       const root = document.documentElement;
+      root.classList.toggle(SQUARE_CORNERS_CLASS, usesSquareCorners(squareCorners, resolved));
       const wanted = resolvedThemeDomMetadata[resolved].classes;
       const themeClasses = new Set(["system", ...Object.values(resolvedThemeDomMetadata).flatMap(({ classes }) => classes)]);
       const present = [...root.classList].filter((name) => themeClasses.has(name));
@@ -76,7 +81,7 @@ const ThemeListener = () => {
       desktop.removeEventListener("change", applyTheme);
       serverRenderedThemeObserver.disconnect();
     };
-  }, [roundedEnabled, roundedLoaded, graphite2Enabled, graphite2Loaded, visibility]);
+  }, [roundedEnabled, roundedLoaded, graphite2Enabled, graphite2Loaded, squareCorners, visibility]);
 
   return null;
 };

@@ -57,7 +57,7 @@ try {
   const projects = new Map();
   for (const board of boardRecords(plan, googleAccount.id)) {
     projects.set(board.key, await prisma.project.create({
-      data: { name: board.name, title: board.title, ownerId: user.id, teamId: team.id, googleAccountId: board.googleAccountId, sections: board.sections },
+      data: { name: board.name, title: board.title, uniqueIdentifier: board.prefix, ownerId: user.id, teamId: team.id, googleAccountId: board.googleAccountId, sections: board.sections },
     }));
   }
   const archived = await prisma.project.create({

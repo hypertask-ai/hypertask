@@ -402,7 +402,7 @@ export function ScrollToBottomButton({
       onClick={onClick}
       aria-label="Scroll to latest messages"
       className={cn(
-        "absolute left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full bg-active-elementBg shadow-md",
+        "absolute left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-active-elementBg shadow-md",
         className ?? "top-2",
       )}
     >
@@ -451,7 +451,7 @@ export function RosterRow({
       {!selected && (agent.unreadCount ?? 0) > 0 && (
         <span
           aria-label={`${agent.unreadCount} unread`}
-          className="shrink-0 rounded-full bg-shadcn-primary px-1.5 py-0.5 text-micro font-semibold leading-none text-primary-foreground"
+          className="shrink-0 rounded-full [.ht-square-corners_&]:rounded-[4px] bg-shadcn-primary px-1.5 py-0.5 text-micro font-semibold leading-none text-primary-foreground"
         >
           {agent.unreadCount! > 99 ? "99+" : agent.unreadCount}
         </span>
