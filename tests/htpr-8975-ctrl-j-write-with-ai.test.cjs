@@ -134,7 +134,8 @@ function panel(t, { onClose = () => {}, onParentKeyDown } = {}) {
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeAiHtml: (html) => html },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "react-hot-toast": { default: { dismiss: () => {}, error: () => {}, promise: (request) => request } },
+    "react-hot-toast": { default: { dismiss: () => {}, loading: () => {}, success: () => {} } },
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const globals = {

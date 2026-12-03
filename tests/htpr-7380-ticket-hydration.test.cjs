@@ -56,6 +56,7 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/lib/api/typedClient": { getTaskCycle: noop },
   axios: { default: {} },
   "react-hot-toast": { default: {} },
+  "@/lib/errors/userError": { notifyError: noop },
 
   "@/lib/state": { useRecoilState: () => [{}, noop] },
   "@/components/PageComponents/TaskDetail/MainPageComponents": {

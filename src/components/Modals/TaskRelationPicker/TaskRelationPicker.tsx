@@ -5,6 +5,7 @@ import {
 } from "@/hooks/Task Detail/useTaskRelations";
 import { ITask, TaskRelations } from "@/models/model";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 type Props = {
   closeHandler: () => void;
@@ -41,14 +42,14 @@ const TaskRelationPicker = ({
         ? response.data
         : [];
       if (addedRelations.length === 0) {
-        toast.error("Task relation already exists or cannot be added");
+        notifyError(new Error("Task relation already exists or cannot be added"), { action: "add-task-relation", fallback: "Task relation already exists or cannot be added", bucket: "user" });
         return;
       }
       await onRelationAdded?.(addedRelations);
       toast.success("Task relation added");
       closeHandler();
     } catch (error: any) {
-      toast.error(error?.response?.data?.message ?? "Unable to add task relation");
+      notifyError(error, { action: "add-task-relation", fallback: "Unable to add task relation" });
     }
   };
 

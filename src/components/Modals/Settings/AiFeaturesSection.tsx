@@ -16,6 +16,7 @@ import { Check, ChevronDown } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTeamAiProviders } from "@/hooks/useTeamAiProviders";
 import { useTeamCustomEndpoint } from "@/hooks/useTeamCustomEndpoint";
+import { notifyError } from "@/lib/errors/userError";
 import {
   aiImageModelDefinitions,
   aiModelDefinitions,
@@ -487,10 +488,7 @@ const AiFeaturesSection = () => {
     } catch (error) {
       setRows(previousRows);
       queryClient.setQueryData(queryKey, previousRows);
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not update AI feature");
+      notifyError(error, { action: "update-ai-feature", fallback: "Could not update AI feature" });
     } finally {
       setSavingFeature(null);
     }
@@ -540,10 +538,7 @@ const AiFeaturesSection = () => {
       queryClient.setQueryData(queryKey, data);
       toast.success("AI features reset to defaults");
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not reset AI features");
+      notifyError(error, { action: "reset-ai-features", fallback: "Could not reset AI features" });
     } finally {
       setSavingFeature(null);
     }

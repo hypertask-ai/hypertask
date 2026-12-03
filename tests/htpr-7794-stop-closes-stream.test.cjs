@@ -241,6 +241,7 @@ function client(t, { enabled = true, cancelStatus = 200, cancelResult = { succes
   };
   const mocks = {
     react: { useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useEffect() {} },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => mutations.push(["toast", fallback]) },
     "react-hot-toast": { default: { error: (message) => mutations.push(["toast", message]) } },
     "@/lib/mcp/bearerAuth": { mcpAuthorizationHeaders: () => ({}) },
     "@/lib/demo/guestBoardBuild": { isGuestBoardBuild: () => false },

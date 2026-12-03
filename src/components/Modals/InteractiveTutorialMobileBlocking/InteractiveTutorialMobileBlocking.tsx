@@ -7,6 +7,7 @@ import logo from "@/assets/RightSidebarLogo.webp";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
 
 interface InteractiveTutorialMobileBlockingProps {
@@ -24,7 +25,7 @@ export const InteractiveTutorialMobileBlocking: React.FC<InteractiveTutorialMobi
 
   const handleSendDesktopLink = async () => {
     if (!userEmail) {
-      toast.error("Please log in to receive a desktop link.");
+      notifyError(new Error("Please log in to receive a desktop link."), { action: "validate-desktop-link-login", fallback: "Please log in to receive a desktop link.", bucket: "user" });
       return;
     }
 
@@ -40,7 +41,7 @@ export const InteractiveTutorialMobileBlocking: React.FC<InteractiveTutorialMobi
       }
     } catch (error) {
       console.error("Error sending desktop link:", error);
-      toast.error("Failed to send email. Please try again.");
+      notifyError(error, { action: "send-desktop-link-email", fallback: "Failed to send email. Please try again." });
     } finally {
       setIsLoading(false);
     }

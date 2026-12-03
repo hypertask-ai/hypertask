@@ -3,8 +3,8 @@ import { IProject } from '@/models/model'
 import axios from 'axios'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useState } from 'react'
-import toast from 'react-hot-toast'
 import nookies from "nookies";
+import { notifyError } from "@/lib/errors/userError"
 import { cn } from '@/utils/undoActions/helperFuncs'
 import { companyRoleOptions, companySizeOptions } from '@/lib/constants/constants'
 import { GetStartedButton } from '../GetStartedButton'
@@ -22,11 +22,11 @@ const CreateTeamOnboardingScreen = () => {
     const customValidationCheck = async()=>{
         const trimmedTeamTitle = teamTitle.trim()
         if (!trimmedTeamTitle) {
-            toast.error("Team name is required.")
+            notifyError(new Error("Team name is required."), { action: "create-team-name", fallback: "Team name is required.", bucket: "user" })
             return
         }
         if (!currentUser?.id) {
-            toast.error("User not found. Please refresh and try again.")
+            notifyError(new Error("User not found. Please refresh and try again."), { action: "create-team-user", fallback: "User not found. Please refresh and try again.", bucket: "user" })
             return
         }
 
@@ -70,7 +70,7 @@ const CreateTeamOnboardingScreen = () => {
             }
         } catch (error) {
             console.log("🚀 ~ customValidationCheck ~ error:", error)
-            toast.error("Could not create your team. Please try again.")
+            notifyError(error, { action: "create-team", fallback: "Could not create your team. Please try again." })
         } finally {
             setLoading(false)
         }

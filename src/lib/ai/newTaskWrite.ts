@@ -199,10 +199,14 @@ export async function requestNewTaskWrite({
       taskDescription: "",
     }),
   });
-  if (!response.ok) throw new Error(await describeTaskWriterFailure(response));
+  if (!response.ok) {
+    throw Object.assign(new Error(await describeTaskWriterFailure(response)), {
+      status: response.status,
+    });
+  }
   const html = await response.text();
   const failure = describeTaskWriterStreamFailure(html);
-  if (failure) throw new Error(failure);
+  if (failure) throw Object.assign(new Error(failure), { isTaskWriterGuidance: true });
   if (html.trim()) {
     return guaranteeCreationScreenshots(html, {
       instructions: instruction,

@@ -5,6 +5,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
 import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
 import { freePlanLimitCopy } from "@/lib/freePlanLimits";
+import { notifyError } from "@/lib/errors/userError";
 import { subscriptionPlansFor ,
   ISubscriptionPlan,
 } from "@/lib/subscriptionPlans";
@@ -98,7 +99,7 @@ const PlansSection = () => {
 
   const pricingTeam = (): IPricingSearchParams | null => {
     if (!team?.id || !team.stripe_customer_id || !team.googleAccountId) {
-      toast.error("No billing account");
+      notifyError(new Error("No billing account"), { action: "start-checkout", fallback: "No billing account", bucket: "user" });
       return null;
     }
 
@@ -137,7 +138,7 @@ const PlansSection = () => {
       router.push(response.data.url);
     } catch (error) {
       console.error(error);
-      toast.error("Could not open checkout");
+      notifyError(error, { action: "open-checkout", fallback: "Could not open checkout" });
       setCheckoutPlanId(null);
     }
   };
@@ -156,7 +157,7 @@ const PlansSection = () => {
       toast.success("Successfully switched to Free Plan");
     } catch (error) {
       console.error(error);
-      toast.error("Could not switch to Free Plan");
+      notifyError(error, { action: "switch-to-free-plan", fallback: "Could not switch to Free Plan" });
     } finally {
       setSwitchingToFree(false);
     }

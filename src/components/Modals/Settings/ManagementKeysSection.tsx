@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG } from "@/lib/flags/keys";
+import { notifyError } from "@/lib/errors/userError";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import SettingsCard from "./SettingsCard";
 import { settingsActionButtonClass } from "./SettingsBillingRow";
@@ -126,11 +127,7 @@ const ManagementKeysSection = () => {
       setExpiresInDays(undefined);
       toast.success("Management key created");
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to create management key",
-      );
+      notifyError(requestError, { action: "create-management-key", fallback: "Failed to create management key" });
     }
   };
 
@@ -141,11 +138,7 @@ const ManagementKeysSection = () => {
       toast.success("Management key revoked");
       setKeyToRevoke(null);
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to revoke management key",
-      );
+      notifyError(requestError, { action: "revoke-management-key", fallback: "Failed to revoke management key" });
     }
   };
 
