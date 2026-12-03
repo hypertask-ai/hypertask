@@ -1,4 +1,25 @@
-export const mentionCommand = ({ editor, range, props }) => {
+import type { Editor, Range } from "@tiptap/core";
+
+export interface MentionCommandData {
+  id?: string | number | null;
+  label?: string | null;
+  text?: string;
+  projectId?: number;
+  uniqueIndex?: number;
+  mentionSuggestionChar?: string;
+}
+
+export interface MentionCommandPayload {
+  editor: Editor;
+  range: Range;
+  props: MentionCommandData;
+}
+
+export const mentionCommand = ({
+  editor,
+  range,
+  props,
+}: MentionCommandPayload): void => {
   const nodeAfter = editor.view.state.selection.$to.nodeAfter;
   const overrideSpace = nodeAfter?.text?.startsWith(" ");
 

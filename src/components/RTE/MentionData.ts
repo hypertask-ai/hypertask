@@ -1,16 +1,21 @@
-
 import { ReactRenderer } from "@tiptap/react";
 import tippy from "tippy.js";
-import MentionList from "./MentionList";
+import MentionList, {
+  type MentionListRef,
+  type MentionSearchItem,
+} from "./MentionList";
 import { stableClientRect } from "./suggestionAnchor";
-import axios from "axios";
 import { mentionCommand } from "./mentionCommand";
 import { resolveMentionProjectId } from "@/utils/helperFunctions/mentionSearch";
+import type { MentionNodeAttrs } from "@tiptap/extension-mention";
+import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 
-export const createMentionData = (mentionProjectId) => ({
+export const createMentionData = (
+  mentionProjectId?: number | null,
+): Omit<SuggestionOptions<MentionSearchItem, MentionNodeAttrs>, "editor"> => ({
   command: mentionCommand,
   items: async ({ query }) => {
-    const getAllTasks = async (data) => {
+    const getAllTasks = async (data: string) => {
       try {
         if(data.startsWith(" ")) {
           return [{ type: "hide", name: "hiding mention list" }];
@@ -19,14 +24,17 @@ export const createMentionData = (mentionProjectId) => ({
           mentionProjectId,
           localStorage.getItem("MENTION_PROJECT_ID"),
         );
-        let url = `/api/tasks/searchByParam?param=${data}&projectId=${projectId}`;
-        const result = await axios.get(url);
-        if (result && result.data) {
-          return result.data;
-        } else {
-          console.log("🤔 ~ @Mention: No results found");
-          return [];
+        const url = `/api/tasks/searchByParam?param=${data}&projectId=${projectId}`;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Mention search failed with ${response.status}`);
         }
+        const result = (await response.json()) as MentionSearchItem[] | null;
+        if (result) {
+          return result;
+        }
+        console.log("🤔 ~ @Mention: No results found");
+        return [];
       } catch (error) {
         console.error("Error fetching tasks:", error);
         return [];
@@ -48,9 +56,9 @@ export const createMentionData = (mentionProjectId) => ({
   allowSpaces: true,
 
   render: () => {
-    let component;
-    let popup;
-    let getClientRect;
+    let component: ReactRenderer<MentionListRef> | null = null;
+    let popup: ReturnType<typeof tippy> | null = null;
+    let getClientRect: SuggestionProps<MentionSearchItem, MentionNodeAttrs>["clientRect"] = null;
     const anchor = stableClientRect(() => getClientRect?.());
 
     return {
@@ -99,17 +107,17 @@ export const createMentionData = (mentionProjectId) => ({
       },
 
       onUpdate(props) {
-        component.updateProps(props);
+        component?.updateProps(props);
         getClientRect = props.clientRect;
       },
 
       onKeyDown(props) {
         if (props.event.key === "Escape") {
-          popup[0]?.hide();
+          popup?.[0]?.hide();
           return true;
         }
 
-        return component?.ref?.onKeyDown(props);
+        return component?.ref?.onKeyDown(props) ?? false;
       },
 
       onExit() {

@@ -8,7 +8,7 @@ const read = (relativePath) =>
   fs.readFileSync(path.join(root, relativePath), "utf8");
 
 test("touch mentions commit on touchend and suppress the compatibility click", () => {
-  const mentionSource = read("src/components/RTE/MentionList.jsx");
+  const mentionSource = read("src/components/RTE/MentionList.tsx");
 
   assert.match(
     mentionSource,
@@ -24,13 +24,13 @@ test("touch mentions commit on touchend and suppress the compatibility click", (
   );
   assert.match(
     mentionSource,
-    /const touchSelectHandler = \(event, index\) => \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?selectItem\(index\);/,
+    /const touchSelectHandler = \(event[^)]*index: number[^)]*\): void => \{[\s\S]*?event\.preventDefault\(\);[\s\S]*?selectItem\(index\);/,
   );
   assert.doesNotMatch(mentionSource, /onClick=\{\(e\) => clickSelectHandler/);
 });
 
 test("touch scrolling does not select a mention", () => {
-  const mentionSource = read("src/components/RTE/MentionList.jsx");
+  const mentionSource = read("src/components/RTE/MentionList.tsx");
 
   assert.match(mentionSource, /onTouchStart=\{touchStartHandler\}/);
   assert.match(mentionSource, /onTouchMove=\{touchMoveHandler\}/);

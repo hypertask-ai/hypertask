@@ -33,8 +33,8 @@ test("slash commands choose available viewport space and stay inset", () => {
 });
 
 test("mentions choose available viewport space instead of clipping above mobile editors", () => {
-  const renderer = read("src/components/RTE/MentionData.js");
-  const list = read("src/components/RTE/MentionList.jsx");
+  const renderer = read("src/components/RTE/MentionData.ts");
+  const list = read("src/components/RTE/MentionList.tsx");
 
   assert.match(renderer, /placement: "auto-start"/);
   assert.match(renderer, /strategy: "fixed"/);

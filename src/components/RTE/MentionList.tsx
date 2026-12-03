@@ -7,32 +7,52 @@ import React, {
   useRef,
   useState,
 } from "react";
+import type { MentionNodeAttrs } from "@tiptap/extension-mention";
+import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion";
 import { useRecoilState } from "@/lib/state";
-import { mentionAttrsForItem } from "./mentionAttrs";
+import { mentionAttrsForItem, type MentionSuggestionItem } from "./mentionAttrs";
 import {
   firstSelectableMentionIndex,
   nextSelectableMentionIndex,
   NON_SELECTABLE_MENTION_TYPES,
 } from "./mentionNavigation";
 
-const MentionList = forwardRef((props, ref) => {
-  const ignoreItems = NON_SELECTABLE_MENTION_TYPES;
-  const [selectedIndex, setSelectedIndex] = useState(() =>
+export interface MentionSearchItem extends MentionSuggestionItem {
+  uniqueIdentifier?: string;
+  status?: string;
+  count?: number;
+}
+
+export type MentionListProps = SuggestionProps<MentionSearchItem, MentionNodeAttrs>;
+
+export type MentionListRef = {
+  onKeyDown: (props: SuggestionKeyDownProps) => boolean;
+};
+
+type TouchGesture = {
+  x: number;
+  y: number;
+  moved: boolean;
+};
+
+const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) => {
+  const ignoreItems: readonly string[] = NON_SELECTABLE_MENTION_TYPES;
+  const [selectedIndex, setSelectedIndex] = useState<number>(() =>
     firstSelectableMentionIndex(props.items ?? []),
   );
   const [___, setShowMentionList] = useRecoilState(showMentionListAtom);
-  const [isLoading, setIsLoading] = useState(true);
-  const [shouldHide, setShouldHide] = useState(false);
-  const touchGestureRef = useRef(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [shouldHide, setShouldHide] = useState<boolean>(false);
+  const touchGestureRef = useRef<TouchGesture | null>(null);
 
-  const selectItem = (index) => {
+  const selectItem = (index: number): void => {
     const item = props.items[index];
-    if (item && !ignoreItems.includes(item.type)) {
+    if (item && !ignoreItems.includes(item.type ?? "")) {
       props.command(mentionAttrsForItem(item));
     }
   };
 
-  const scrollToIndex = (index) => {
+  const scrollToIndex = (index: number): void => {
     document.getElementById(`mention-button-${index}`)?.scrollIntoView({
       behavior: "smooth",
       block: "nearest",
@@ -40,7 +60,7 @@ const MentionList = forwardRef((props, ref) => {
     });
   };
 
-  const upHandler = () => {
+  const upHandler = (): void => {
     const nextIndex = nextSelectableMentionIndex(
       props.items,
       selectedIndex,
@@ -51,7 +71,7 @@ const MentionList = forwardRef((props, ref) => {
     scrollToIndex(nextIndex);
   };
 
-  const downHandler = () => {
+  const downHandler = (): void => {
     const nextIndex = nextSelectableMentionIndex(
       props.items,
       selectedIndex,
@@ -62,19 +82,22 @@ const MentionList = forwardRef((props, ref) => {
     scrollToIndex(nextIndex);
   };
 
-  const enterHandler = () => selectItem(selectedIndex);
-  const pointerSelectHandler = (event, index) => {
+  const enterHandler = (): void => selectItem(selectedIndex);
+  const pointerSelectHandler = (
+    event: React.PointerEvent<HTMLButtonElement>,
+    index: number,
+  ): void => {
     event.preventDefault();
     event.stopPropagation();
     if (event.pointerType !== "touch") selectItem(index);
   };
-  const touchStartHandler = (event) => {
+  const touchStartHandler = (event: React.TouchEvent<HTMLButtonElement>): void => {
     const touch = event.touches[0];
     touchGestureRef.current = touch
       ? { x: touch.clientX, y: touch.clientY, moved: false }
       : null;
   };
-  const touchMoveHandler = (event) => {
+  const touchMoveHandler = (event: React.TouchEvent<HTMLDivElement>): void => {
     event.stopPropagation();
     const gesture = touchGestureRef.current;
     const touch = event.touches[0];
@@ -87,14 +110,14 @@ const MentionList = forwardRef((props, ref) => {
       gesture.moved = true;
     }
   };
-  const touchSelectHandler = (event, index) => {
+  const touchSelectHandler = (event: React.TouchEvent<HTMLButtonElement>, index: number): void => {
     event.preventDefault();
     event.stopPropagation();
     const isTap = touchGestureRef.current?.moved === false;
     touchGestureRef.current = null;
     if (isTap) selectItem(index);
   };
-  const touchCancelHandler = () => {
+  const touchCancelHandler = (): void => {
     touchGestureRef.current = null;
   };
 
@@ -138,11 +161,11 @@ const MentionList = forwardRef((props, ref) => {
   }, [props.items, props.query, shouldHide]);
 
   useImperativeHandle(ref, () => ({
-    onKeyDown: ({ event }) => {
+    onKeyDown: ({ event }: SuggestionKeyDownProps): boolean => {
       if (shouldHide) {
         return false;
       }
-      
+
       if (event.key === "ArrowUp") {
         upHandler();
         return true;
@@ -169,31 +192,31 @@ const MentionList = forwardRef((props, ref) => {
 
   return (
     <div
-      style={{ color: "#777C85", WebkitOverflowScrolling: "touch" }}
-      className="mention_container bg-mentionList items w-[280px] text-content sm:w-[500px] border-border-self-comment no-scrollbar scrollbar-none max-h-[min(18rem,calc(100dvh_-_24px))] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation"
+      style={{ WebkitOverflowScrolling: "touch" }}
+      className="relative max-h-[min(18rem,calc(100dvh_-_24px))] w-[280px] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation rounded-[4px] border-border-self-comment bg-mentionList p-[3px] text-content text-text-light-gray shadow-customshadow-1 scrollbar-none sm:w-[500px]"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={touchMoveHandler}
     >
       {isLoading ? (
-        <div className="item flex items-center gap-2 p-3">
-          <div className="animate-spin rounded-full h-4 w-4 border-2 border-gray-300 border-t-blue-600"></div>
+        <div className="flex items-center gap-2 p-3">
+          <div className="animate-spin rounded-full h-4 w-4 border-2 border-current border-t-transparent"></div>
           <span>Loading mentions...</span>
         </div>
       ) : hasItems && !noResults ? (
         props.items.map((item, index) => (
           <React.Fragment key={index}>
-            {ignoreItems.includes(item?.type) && item.count > 0 ? (
+            {ignoreItems.includes(item?.type ?? "") && (item.count ?? 0) > 0 ? (
               <h1
-                className="text-white-black mention_heading"
+                className="text-white-black"
                 id={`mention-button-${index}`}
               >
                 {item.name}
               </h1>
             ) : (
-              !ignoreItems.includes(item.type) && (
+              !ignoreItems.includes(item.type ?? "") && (
                 <button
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`item ${
+                  className={`flex w-full items-center gap-[5px] rounded-[4px] border border-transparent px-[6px] py-[3px] text-left ${
                     index === selectedIndex
                       ? "bg-[var(--bg-editor-mention-selected)]"
                       : ""
@@ -232,7 +255,7 @@ const MentionList = forwardRef((props, ref) => {
                   )}
                   {item?.type === "project" && (
                     <div className="block space-x-1 gap-1">
-                      {item.uniqueIdentifier?.length > 0 && (
+                      {(item.uniqueIdentifier?.length ?? 0) > 0 && (
                         <span className="text-icon-dark-gray whitespace-nowrap">
                           {item.uniqueIdentifier}
                         </span>
@@ -246,7 +269,7 @@ const MentionList = forwardRef((props, ref) => {
           </React.Fragment>
         ))
       ) : (
-        <div className="item p-3 text-gray-500">No results found</div>
+        <div className="p-3 text-text-light-gray">No results found</div>
       )}
     </div>
   );
