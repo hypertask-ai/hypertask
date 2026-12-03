@@ -15,6 +15,7 @@ import {
   UndoToaster,
 } from "@/components/undoToast";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { canRunUndo, isUndoWindowExpired, UndoTrigger } from "./undoWindow";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
@@ -112,7 +113,7 @@ const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
           expiryTimers.current.set(undoId, consumedCleanupTimer);
         } catch (error) {
           console.error("Undo action failed", error);
-          toast.error("Undo failed. Please try again.");
+          notifyError(error, { action: "undo-action", fallback: "Undo failed. Please try again." });
           if (isUndoWindowExpired(pendingUndoData, Date.now())) {
             pendingUndoData = {
               ...pendingUndoData,

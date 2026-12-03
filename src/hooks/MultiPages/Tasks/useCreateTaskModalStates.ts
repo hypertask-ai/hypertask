@@ -2,7 +2,7 @@ import { HTPR_8031_AUTO_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8031-aut
 import { describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 
@@ -478,7 +478,7 @@ const useCreateTaskModalGlobalStates = () => {
         if (autoTitleRecoveryEnabled && fallbackTitle) {
           autoTitleCoordinator.taskWriterTitleApplied();
           applyGeneratedTitle(fallbackTitle);
-          toast.error("Couldn’t generate a title. Using your description.");
+          notifyError(error, { action: "generate-title-from-description", fallback: "Couldn’t generate a title. Using your description." });
           return fallbackTitle;
         }
         setTitleGenerationError("Couldn’t generate a title. Add one to save.");

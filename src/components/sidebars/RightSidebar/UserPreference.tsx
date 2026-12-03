@@ -1,5 +1,5 @@
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { ComponentType, useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -167,7 +167,7 @@ const UserPreferenceSidebar = ({
           }
           if (updateVersion !== autoDescriptionUpdateVersion.current) return;
 
-          toast.error("Could not update description suggestions");
+          notifyError(undefined, { action: "update-description-suggestions", fallback: "Could not update description suggestions" });
           try {
             await queryClient.invalidateQueries(
               { queryKey: USER_PREFERENCES_QUERY_KEY },

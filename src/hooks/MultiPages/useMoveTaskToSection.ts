@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IProjectsAll, ITask } from "@/models/model";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import generateRanking from "@/utils/generateRank";
 
 type MoveTaskToSectionInput = {
@@ -42,7 +43,7 @@ const useMoveTaskToSection = () => {
       const ranking = getDestinationEndRanking(projectId, destinationSectionId, taskId);
       const response = await moveTask({ projectId, taskId, section_title: destinationSectionTitle, sectionId: destinationSectionId, section: destinationSectionTitle, ranking });
       const data = await (response.ok ? readMoveTaskResponse(response) : response.json()).catch(() => null);
-      if (!response.ok) throw new Error(data?.message ?? "Unable to move task");
+      if (!response.ok) throw Object.assign(new Error(data?.message ?? "Unable to move task"), { status: response.status, response: { status: response.status, data } });
       return data;
     },
     onMutate: async ({
@@ -90,7 +91,7 @@ const useMoveTaskToSection = () => {
     onError: (error, _variables, context) => {
       queryClient.setQueryData(["projectsAll"], context?.previousProjects);
       queryClient.setQueryData(["task-", context?.taskId], context?.previousTask);
-      toast.error(error instanceof Error ? error.message : "Unable to move task");
+      notifyError(error, { action: "move-task-to-section", fallback: "Unable to move task" });
     },
     onSettled: async (_data, _error, _variables, context) => {
       await Promise.all([

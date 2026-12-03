@@ -58,6 +58,7 @@ import { applyTableGroupAction, getActiveTableCollapsedSectionsFromProject, getA
 import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import nookies from "nookies";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { activeBuiltinViewsAtom, boardLayoutAtom, boardLayoutPreferenceAtom, type BoardLayout } from "@/store";
@@ -343,7 +344,7 @@ const useKanbanViews = (project: IProject | null) => {
       } else {
         emptySectionMutations.delete(mutationKey)
       }
-      if (!succeeded) toast.error("Empty column visibility could not be saved")
+      if (!succeeded) notifyError(undefined, { action: "save-empty-column-visibility", fallback: "Empty column visibility could not be saved" })
     }
 
     if (!targetViewId) {

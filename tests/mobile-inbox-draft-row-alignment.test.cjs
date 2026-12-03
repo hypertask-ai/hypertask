@@ -10,6 +10,7 @@ const { default: InboxDraftRow } = loadModule("src/components/notifications/Inbo
   "@/hooks/useFlag": { useFlag: () => rowFill },
   "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
   "@tanstack/react-query": { useQueryClient: () => ({}) },
+  "@/lib/errors/userError": { notifyError() {} },
 });
 
 function renderRow() {
