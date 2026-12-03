@@ -2,7 +2,7 @@
 
 Ship lane: protected
 
-Start with `/ship` and [.claude/skills/INDEX.md](.claude/skills/INDEX.md).
+Start with `/ship` and the [skills index](.claude/skills/INDEX.md).
 Load each skill at its step.
 Read references before acting.
 Command paths are repo-relative.
@@ -25,6 +25,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Clean only your own finished worktree and branch.
 - No explanatory code comments. Express intent in code.
 - Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`.
+- Agent and person ids stay distinct in assign, mention and lifecycle code.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
 - Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off.
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
@@ -49,10 +50,6 @@ Enforcement: [rule checks](.claude/reference/rule-checks.md).
 | pstack skills or model selection | [pstack rules](.claude/reference/architecture.md#pstack-in-hax-and-codex-sessions) |
 | AI models, keys, plans, Auto routing or AI outages | [Model rules](.claude/reference/architecture.md#ai-models), [AI funding](.claude/reference/architecture.md#ai-funding) |
 | Access or security changes | [Still-allowed tests](.claude/reference/workflow.md#repo-workflow-detail) |
-
-`src/` enforces comment rules through `local/no-comments`.
-
-Code: `src/app/`, `src/pages/api/` (queues), `src/utils/controllers/`, `src/lib/auth/`, `src/lib/realtime/`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

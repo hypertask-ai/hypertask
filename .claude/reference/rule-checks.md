@@ -17,6 +17,7 @@
 | Clean only your own finished worktree and branch. | nothing yet |
 | No explanatory code comments. Express intent in code. | `eslint-local-rules/no-comments.mjs` |
 | Create AI provider clients only in `src/app/api/ai/_lib/aiFunding.ts`. | `eslint-local-rules/ai-funding-provider-clients.mjs`, `tests/ai-funding-provider-clients-rule.test.cjs` |
+| Agent and person ids stay distinct in assign, mention and lifecycle code. | `src/lib/identity.ts`, `tests/identity-brands.check.ts`, `tests/identity-brands.test.cjs` |
 | Trashed rows never show in a read; only trash and restore reads spread `anyStatus`. | `eslint-local-rules/soft-delete-reads.mjs`, `tests/htpr-9718-deleted-reads.test.cjs` |
 | Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off. | `.github/workflows/feature-flag-gate.yml`, `tests/feature-flag-gate.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
