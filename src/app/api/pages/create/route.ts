@@ -128,7 +128,6 @@ export async function POST(request: NextRequest) {
       contentType: await storedPageContentType({
         content: body.content,
         contentType: contentType as PageContentType,
-        userId,
       }),
       parentPageId,
       userId,

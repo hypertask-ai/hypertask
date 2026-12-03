@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8777_ACTIVITY_BOARD_NUMBER_FLAG } from '@/lib/flags/definitions/htpr-8777-activity-board-number'
 import { AgentRunInputError, type RuntimeAgentRunInput } from '@/lib/agentRuns/model'
 import { findTaskByIdentifier } from '@/lib/mcp/tasks/resolveTask'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types'
@@ -15,13 +13,6 @@ export async function resolveRuntimeActivityTaskId(
   input: RuntimeAgentRunInput,
 ): Promise<number | null> {
   if (input.projectId == null) return input.taskId
-  let enabled = false
-  try {
-    enabled = await isFeatureEnabled(HTPR_8777_ACTIVITY_BOARD_NUMBER_FLAG, principal.userId)
-  } catch {
-    enabled = false
-  }
-  if (!enabled) return input.taskId
   const lookup = (options: {
     task_id?: number | null
     unique_index?: number | null
