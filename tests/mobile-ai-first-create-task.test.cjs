@@ -92,7 +92,7 @@ test("mobile create writer matches the approved stripped-down hierarchy", () => 
   assert.ok(introStart >= 0 && introEnd > introStart);
   assert.doesNotMatch(intro, />AI task writer</);
   assert.doesNotMatch(intro, />\s*Classic form\s*</);
-  assert.equal((intro.match(/rounded-\[4px\] bg-cardBackground/g) || []).length, 3);
+  assert.equal((intro.match(/(?<!:)\brounded-\[4px\] bg-cardBackground/g) || []).length, 3);
   assert.doesNotMatch(intro, /rounded-full|border-border-light-gray-thin/);
   assert.match(
     writerContainer,
