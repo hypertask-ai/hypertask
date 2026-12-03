@@ -8,6 +8,7 @@ const notificationGetCount = async (userId: number) => {
         status: "Normal",
         userId,
         agentId: null,
+        task: { project: { status: "Normal" } },
         NOT: {
           fromUserId: userId,
           fromAgentId: null,

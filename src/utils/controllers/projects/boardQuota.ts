@@ -62,6 +62,12 @@ export async function updateProjectStatus(
   status: "Normal" | "Archive",
   context: PlanLimitContext,
 ) {
+  if (status === "Archive") {
+    await prisma.task.updateMany({
+      where: { projectId, status: "Normal" },
+      data: { status: "Archive" },
+    });
+  }
   if (status !== "Normal" || !(await isPlanLimitsEnabled(context.actorUserId))) {
     return prisma.project.update({
       where: { id: projectId },

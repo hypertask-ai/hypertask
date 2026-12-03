@@ -207,7 +207,7 @@ test('project archive/restore/delete deny board 2128 before lifecycle writes', a
       f.writes.length = 0;
       const result = await route(request('/api/mcp/projects/archive', { project_id: project.id, status }));
       assert.equal(result.status, project.id === 2128 ? 404 : 200);
-      assert.equal(f.writes.length, project.id === 2128 ? 0 : 1);
+      assert.equal(f.writes.length, project.id === 2128 ? 0 : status === 'Archive' ? 2 : 1);
     }
   }
 });

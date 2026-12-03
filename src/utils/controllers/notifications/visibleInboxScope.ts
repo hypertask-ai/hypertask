@@ -38,6 +38,7 @@ export const visibleUserInboxWhere = (
     {
       task: {
         project: {
+          status: "Normal",
           OR: [
             { ownerId: userId },
             { members: { some: { userId, agentId: null } } },
