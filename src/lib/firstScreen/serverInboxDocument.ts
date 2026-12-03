@@ -69,6 +69,7 @@ export async function readInboxDocument(route: string, displayCookie: string | u
     schemaVersion: 1, buildVersion: process.env.VERCEL_GIT_COMMIT_SHA ?? "inbox-document-v1",
     scope: { accountId: user.id, route: "/inbox", generation },
     authorization: { outcome: "authorized", checkedAt: now }, fetchedAt: now, now, display,
+    displayDefaulted: cookieDisplay === null,
     flags: { accountId: user.id, evaluatedAt: now, values: flags }, completeness: "complete", projectsCompleteness: "active-board-only",
     selection: { view: null, surface: null, split: selectedSplit, focus: null },
     data: { user: projectBoardDocumentUser(user), payload, drafts: authorizedDrafts, displayAvatar: preferences.res.displayAvatar,

@@ -35,7 +35,7 @@ export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolea
   const theme = DISPLAY_THEMES.find((candidate) => candidate === opts.theme) ?? "porcelain";
   return {
     version: 1, accountId, timeZone: "UTC", locale: "en-US", boardLayout: "board", theme,
-    railCollapsed: false, quickTips: true, draftsFirst: false, isMobile,
+    railCollapsed: true, quickTips: true, draftsFirst: false, isMobile,
     inbox: { nudgeDismissed: false, pushPermission: "default", pushEnabled: false },
     board: {
       railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {},

@@ -57,6 +57,7 @@ export type FirstScreenInitialModel<T extends FirstScreenWireValue> = {
   fetchedAt: string;
   now: string;
   display: FirstScreenDisplayPreferences;
+  displayDefaulted?: boolean;
   flags: FirstScreenFlags;
   completeness: "complete" | "display-only";
   projectsCompleteness: "active-board-only" | "all-authorized";

@@ -237,7 +237,8 @@ test('flag on, a cold visit without display preferences renders the board from t
   assert.equal(snapshot.scope.accountId, 985);
   assert.equal(snapshot.display.boardLayout, 'board');
   assert.equal(snapshot.display.theme, 'porcelain');
-  assert.equal(snapshot.display.railCollapsed, false);
+  assert.equal(snapshot.display.railCollapsed, true);
+  assert.equal(snapshot.displayDefaulted, true);
   assert.equal(snapshot.display.quickTips, true);
   assert.equal(snapshot.display.isMobile, false);
   assert.deepEqual(snapshot.display.board.tableColumns, DEFAULT_TABLE_COLUMNS);

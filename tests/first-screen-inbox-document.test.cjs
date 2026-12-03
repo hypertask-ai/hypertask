@@ -52,7 +52,9 @@ function reset() {
 
 test('signed inbox uses existing controllers with verified identity, complete live projection and selected split', async () => {
   reset(); const snapshot = await readInboxDocument('/inbox?split=All', JSON.stringify(display));
-  assert.ok(snapshot); assert.ok(getInboxDocument(snapshot, 985)); assert.equal(getInboxDocument(snapshot, 986), null);
+  assert.ok(snapshot);
+  assert.equal(snapshot.displayDefaulted, false, 'a saved display is not a first-visit default');
+  assert.ok(getInboxDocument(snapshot, 985)); assert.equal(getInboxDocument(snapshot, 986), null);
   assert.equal(getInboxDocument({ ...snapshot, flags: { ...snapshot.flags, accountId: 986 } }, 985), null);
   assert.equal(getInboxDocument({ ...snapshot, completeness: 'display-only' }, 985), null);
   assert.deepEqual(calls, [['notifications', '985'], ['access', 985], ['drafts', 985], ['preferences', 985]]);
@@ -161,6 +163,7 @@ test('flag on, a cold visit without display preferences renders the inbox from t
   const snapshot = await readInboxDocument('/inbox', undefined);
   assert.ok(snapshot);
   assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.displayDefaulted, true);
   assert.equal(snapshot.display.boardLayout, 'board');
   assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
   assert.deepEqual(snapshot.data.payload.notifications.map(row => row.id), [1]);

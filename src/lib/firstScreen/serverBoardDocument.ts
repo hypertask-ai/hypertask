@@ -86,6 +86,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
     schemaVersion: 1, buildVersion: process.env.VERCEL_GIT_COMMIT_SHA ?? "board-document-v1",
     scope: { accountId: user.id, route: "/project", generation },
     authorization: { outcome: "authorized", checkedAt: now }, fetchedAt: now, now, display: cardParts ? { ...display, cardParts } : display,
+    displayDefaulted: cookieDisplay === null,
     flags: { accountId: user.id, evaluatedAt: now, values: flags }, completeness: "complete", projectsCompleteness: "active-board-only",
     selection: { view: selection.slug ?? null, surface: selection.surface, split: null, focus: null },
     data,
