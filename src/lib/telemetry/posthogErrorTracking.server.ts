@@ -42,6 +42,14 @@ function postHogClient() {
   return client;
 }
 
+function attributionId(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return String(value);
+  }
+  return undefined;
+}
+
 export async function capturePostHogExceptionOnServer(report: ErrorReport) {
   const environment = deploymentEnvironment();
   if (environment !== "production" && environment !== "preview") return false;
@@ -74,8 +82,20 @@ export async function capturePostHogExceptionOnServer(report: ErrorReport) {
     eventSecret,
   ).toString("hex");
 
-  await posthog.captureExceptionImmediate(error, "hypertask-app", {
+  const distinctId =
+    attributionId(report.userId) ??
+    attributionId(report.extra?.userId) ??
+    attributionId(report.extra?.user_id) ??
+    "hypertask-app";
+  const teamId = attributionId(report.teamId ?? report.extra?.teamId ?? report.extra?.team_id);
+  const sessionId = report.sessionId ?? report.extra?.sessionId;
+
+  await posthog.captureExceptionImmediate(error, distinctId, {
     ...safeErrorExtra(report.extra),
+    ...(teamId ? { ht_team_id: teamId } : {}),
+    ...(typeof sessionId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(sessionId)
+      ? { $session_id: sessionId }
+      : {}),
     $exception_fingerprint: fingerprint,
     ht_source: report.source,
     ht_environment: environment,

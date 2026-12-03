@@ -26,6 +26,7 @@ const errorReportSchema = z
     stack: z.string().max(8000).optional(),
     url: z.string().max(2048).optional(),
     source: z.enum(["client", "handled"]),
+    sessionId: z.string().max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
     extra: z
       .record(z.string().max(64), extraValueSchema)
       .refine((value) => Object.keys(value).length <= 10)

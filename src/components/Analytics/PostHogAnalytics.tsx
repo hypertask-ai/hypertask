@@ -26,6 +26,7 @@ import {
   dropResizeObserverLoopException,
   dropSelfRecoveringChunkLoadException,
 } from "@/lib/analytics/browserNoise";
+import { waitForPostHogIdentity } from "@/lib/analytics/posthogBeforeSend";
 import { installBrowserCaptureSink } from "@/lib/analytics/browserCapture";
 
 const INJECTED_WALLET_EXCEPTION = /window\.ethereum\b|['"]selectedAddress['"]/;
@@ -409,7 +410,8 @@ export default function PostHogAnalytics({
           disable_session_recording: !recordsSessions(identity, persistenceRef.current),
           capture_performance: false,
           before_send: (event) => {
-            if (!identityReadyRef.current) return null;
+            event = waitForPostHogIdentity(event, identityReadyRef.current);
+            if (!event) return null;
             if (
               event?.event === "$identify" &&
               latestIdentityRef.current.userId !== null &&
