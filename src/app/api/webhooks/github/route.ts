@@ -1,3 +1,4 @@
+import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { columnRoleFor } from "@/lib/mcp/boards/columnRole";
@@ -295,16 +296,14 @@ async function reconcileMergedPullRequestAssignees(
       actor,
       null,
       task.id,
-      qaAgentId,
+      agentIdSchema.parse(qaAgentId),
       undefined,
       { ...mutationOptions, intent: "assign" },
     );
     if (qaAssignment.status !== 200) {
       console.warn(
         `[GitHub webhook] Task ${task.id} QA assignment cleanup was skipped (status ${qaAssignment.status}):`,
-        "message" in qaAssignment.json
-          ? qaAssignment.json.message
-          : "Unknown assignment failure",
+        "message" in qaAssignment.json ? qaAssignment.json.message : "Unknown assignment failure",
       );
       return false;
     }
@@ -320,9 +319,9 @@ async function reconcileMergedPullRequestAssignees(
       if (!assignment.agentId || assignment.agentId === qaAgentId) continue;
       const removal = await assigneesAssign(
         actor,
-        assignment.userId,
+        userIdSchema.parse(assignment.userId),
         task.id,
-        assignment.agentId,
+        agentIdSchema.parse(assignment.agentId),
         undefined,
         { ...mutationOptions, intent: "unassign" },
       );

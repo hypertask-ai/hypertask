@@ -82,7 +82,7 @@ const CircularActionButton: React.FC<CircularActionButtonProps> = ({
   children,
 }) => {
   const baseClasses = cn(
-    "floating-action-button relative bg-active-elementBg group w-fit rounded-full self-end mb-[1rem] mr-[1rem] cursor-pointer",
+    "floating-action-button relative bg-active-elementBg group w-fit rounded-full [.ht-square-corners_&]:rounded-[4px] self-end mb-[1rem] mr-[1rem] cursor-pointer",
     variant === "icon" ? "p-[6px]" : "px-[8px] py-[6px]",
     className
   );
@@ -177,7 +177,7 @@ const BottomSettings_QuickTips = ({
           <div
             onClick={toggleShowAnnouncements}
             className={`flex ${isAnnouncementUnread ? "pl-2 py-1 pr-1" : "p-1"
-              } items-center  cursor-pointer rounded-full bg-active-elementBg w-fit  self-end mr-[1rem] mb-[0.75rem]`}
+              } items-center  cursor-pointer rounded-full [.ht-square-corners_&]:rounded-[4px] bg-active-elementBg w-fit  self-end mr-[1rem] mb-[0.75rem]`}
           >
             {isAnnouncementUnread ? (
               <span className="ml-1 text-white-black text-content">New</span>

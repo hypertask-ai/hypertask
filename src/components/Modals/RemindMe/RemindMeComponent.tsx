@@ -260,7 +260,7 @@ const RemindMeComponent = (props: Props) => {
                 index === selectedIndex ? "bg-active-modal-element" : ""
               }`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-label-span text-text-light-gray">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full [.ht-square-corners_&]:rounded-[4px] bg-label-span text-text-light-gray">
                 <Clock size={16} strokeWidth={1.75} aria-hidden />
               </span>
               <span className="min-w-0 flex-1 truncate text-white-black">

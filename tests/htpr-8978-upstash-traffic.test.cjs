@@ -531,6 +531,55 @@ test("the daily alarm files one Urgent ticket and the cron refuses the wrong cal
   assert.equal(crons.find((entry) => entry.path === "/api/cron/upstash-commands").schedule, "51 5 * * *");
 });
 
+test("HTPR-9745 the alarm files into board 15's intake column after it was renamed from Bugs to Backlog", async () => {
+  const sections = [
+    { id: 4389, section_title: "Backlog", deleted: false, visibility: true },
+    { id: 4390, section_title: "Todo", deleted: false, visibility: true },
+  ];
+  const matches = (section, where) => Object.entries(where).every(([key, value]) => section[key] === value);
+  const created = [];
+  const previous = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = "cron-secret";
+  try {
+    const { GET } = loadModule("src/app/api/cron/upstash-commands/route.ts", {
+      "@/lib/redis": { getRedis: async () => ({
+        info: async () => "total_commands_processed:400002",
+        get: async () => JSON.stringify({ total: 1, at: Date.now() - DAY_MS }),
+        set: async () => "OK",
+      }) },
+      "@/lib/prisma": { default: {
+        task: { findFirst: async () => null },
+        project: { findFirst: async ({ where, select }) => where.id === 15 ? {
+          uniqueIdentifier: "HTPR",
+          section: sections
+            .filter((section) => matches(section, select.section.where))
+            .slice(0, select.section.take)
+            .map(({ id, section_title }) => ({ id, section_title })),
+          labels: [],
+        } : null },
+      } },
+      "@/utils/controllers/tasks/createTaskCore": { createProvisionedTaskCore: async (options) => {
+        created.push(options);
+        return { task: { id: 777 } };
+      } },
+    });
+    const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/upstash-commands", {
+      headers: { authorization: "Bearer cron-secret" },
+    }));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.filed, true);
+    assert.equal(body.taskId, 777);
+    assert.equal(created.length, 1);
+    assert.equal(created[0].projectId, 15);
+    assert.equal(created[0].sectionId, 4389);
+    assert.equal(created[0].sectionTitle, "Backlog");
+  } finally {
+    if (previous === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous;
+  }
+});
+
 function token(payload) {
   return `eyJhbGciOiJub25lIn0.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.sig`;
 }

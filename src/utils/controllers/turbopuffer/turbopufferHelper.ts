@@ -159,6 +159,7 @@ export const taskNamespaceSchema = {
   updatedAt: { type: "string" },
   uniqueIndex: { type: "int" },
   projectTitle: { type: "string" },
+  keywordOnly: { type: "bool" },
 };
 
 export const commentNamespaceSchema = {
@@ -175,6 +176,7 @@ export const commentNamespaceSchema = {
   taskStatus: { type: "string", filterable: true },
   taskUpdatedAt: { type: "string" },
   taskUniqueIndex: { type: "int" },
+  keywordOnly: { type: "bool" },
 };
 
 export const pageNamespaceSchema = {
@@ -432,6 +434,13 @@ export function toEmbeddingInput(text: string): string {
   );
 }
 
+export class EmbeddingsUnavailableError extends Error {
+  constructor(lastError: unknown) {
+    super(lastError instanceof Error ? lastError.message : "OpenAI embeddings request failed after retries");
+    this.name = "EmbeddingsUnavailableError";
+  }
+}
+
 async function embedBatchWithRetry(
   batch: string[],
   apiKey: string
@@ -514,9 +523,7 @@ async function embedBatchWithRetry(
     }
   }
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("OpenAI embeddings request failed after retries");
+  throw new EmbeddingsUnavailableError(lastError);
 }
 
 export async function embedText(text: string): Promise<number[]> {
@@ -550,17 +557,7 @@ export async function upsertTaskRowsToTurbopuffer(
 ) {
   if (rows.length === 0) return;
 
-  const { rows: rowsWithVectors, hasVectors } = await embedRowsForWrite(
-    rows,
-    "turbopuffer task upsert"
-  );
-
-  if (!hasVectors) {
-    console.error(
-      `turbopuffer task upsert skipped: embeddings unavailable for ${rows.length} row(s)`
-    );
-    return;
-  }
+  const { rows: rowsWithVectors } = await embedRowsForWrite(rows, "turbopuffer task upsert", { markKeywordOnly: true });
 
   return turbopuffer.namespace(turbopufferNamespaces.task.name).write({
     upsert_rows: rowsWithVectors,
@@ -609,17 +606,7 @@ export async function upsertCommentRowsToTurbopuffer(
 ) {
   if (rows.length === 0) return;
 
-  const { rows: rowsWithVectors, hasVectors } = await embedRowsForWrite(
-    rows,
-    "turbopuffer comment upsert"
-  );
-
-  if (!hasVectors) {
-    console.error(
-      `turbopuffer comment upsert skipped: embeddings unavailable for ${rows.length} row(s)`
-    );
-    return;
-  }
+  const { rows: rowsWithVectors } = await embedRowsForWrite(rows, "turbopuffer comment upsert", { markKeywordOnly: true });
 
   return turbopuffer.namespace(turbopufferNamespaces.comment.name).write({
     upsert_rows: rowsWithVectors,
@@ -1087,6 +1074,7 @@ export async function ensureTurbopufferSchema() {
         searchText: "",
         uniqueIndex: -1,
         projectTitle: "",
+        keywordOnly: false,
       }
     ),
     ensureNamespaceSchema(
@@ -1107,6 +1095,7 @@ export async function ensureTurbopufferSchema() {
         taskStatus: "__schema__",
         taskUpdatedAt: "",
         taskUniqueIndex: -1,
+        keywordOnly: false,
       }
     ),
     ensureNamespaceSchema(
@@ -1161,16 +1150,18 @@ async function ensureNamespaceSchema(
 
 async function embedRowsForWrite<T extends { searchText: string; projectId?: number; teamId?: string }>(
   rows: T[],
-  context: string
-): Promise<{ rows: Array<T & { vector?: number[] }>; hasVectors: boolean }> {
+  context: string,
+  { markKeywordOnly = false } = {}
+): Promise<{ rows: Array<T & { vector?: number[]; keywordOnly?: boolean }>; hasVectors: boolean }> {
   const buckets = new Map<string, T[]>();
   for (const row of rows) buckets.set(row.teamId || `project:${row.projectId ?? ""}`, [...(buckets.get(row.teamId || `project:${row.projectId ?? ""}`) ?? []), row]);
-  const written: Array<T & { vector?: number[] }> = [];
+  const written: Array<T & { vector?: number[]; keywordOnly?: boolean }> = [];
+  const marked = (row: T, keywordOnly: boolean) => (markKeywordOnly ? { ...row, keywordOnly } : row);
   for (const group of buckets.values()) {
     const { embeddingSpendMode, withSpendCharge } = await import("@/lib/ai/spend/embeddingRoute");
     const route = await embeddingSpendMode(group.flatMap((row) => row.projectId ? [row.projectId] : []), group.find((row) => row.teamId)?.teamId);
     if (route === "mixed-keyword" || (typeof route !== "string" && route.mode === "keyword")) {
-      written.push(...group.map((row) => ({ ...row, vector: [...KEYWORD_SEARCH_VECTOR] })));
+      written.push(...group.map((row) => ({ ...marked(row, false), vector: [...KEYWORD_SEARCH_VECTOR] })));
       continue;
     }
     try {
@@ -1179,12 +1170,13 @@ async function embedRowsForWrite<T extends { searchText: string; projectId?: num
       if (!key) throw new Error("TURBOPUFFER_EMBEDDINGS_API_KEY is not set");
       const run = () => texts.length === 1 ? shareInFlightEmbedding(toEmbeddingInput(texts[0]), key) : embedInputs(texts.map(toEmbeddingInput), key);
       const vectors = typeof route !== "string" && route.mode === "vector" && route.teamId ? await withSpendCharge(route, route.teamId, texts, run) : await run();
-      if (!vectors) written.push(...group.map((row) => ({ ...row, vector: [...KEYWORD_SEARCH_VECTOR] })));
-      else written.push(...group.map((row, index) => ({ ...row, vector: vectors[index] })));
+      if (!vectors) written.push(...group.map((row) => ({ ...marked(row, false), vector: [...KEYWORD_SEARCH_VECTOR] })));
+      else written.push(...group.map((row, index) => ({ ...marked(row, false), vector: vectors[index] })));
     } catch (error) {
-      console.error(`${context} embedding error, writing keyword-searchable rows:`, error);
-      if (typeof route !== "string" && route.mode === "current") return { rows, hasVectors: false };
-      written.push(...group.map((row) => ({ ...row, vector: [...KEYWORD_SEARCH_VECTOR] })));
+      const repaired = markKeywordOnly && error instanceof EmbeddingsUnavailableError;
+      (repaired ? console.warn : console.error)(`${context} embedding error, writing keyword-searchable rows:`, error);
+      if (!markKeywordOnly && typeof route !== "string" && route.mode === "current") return { rows, hasVectors: false };
+      written.push(...group.map((row) => ({ ...marked(row, markKeywordOnly), vector: [...KEYWORD_SEARCH_VECTOR] })));
     }
   }
   return { rows: written, hasVectors: written.length > 0 };

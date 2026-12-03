@@ -351,9 +351,9 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                                         role="switch"
                                         aria-checked={showEmptyViewTabs}
                                         onClick={() => setShowEmptyViewTabs((prev) => !prev)}
-                                        className={`relative h-[18px] w-[32px] cursor-pointer rounded-full transition-colors ${showEmptyViewTabs ? "bg-active-elementBg" : "bg-hover-active"}`}
+                                        className={`relative h-[18px] w-[32px] cursor-pointer rounded-full [.ht-square-corners_&]:rounded-[4px] transition-colors ${showEmptyViewTabs ? "bg-active-elementBg" : "bg-hover-active"}`}
                                     >
-                                        <div className={`absolute top-[2px] h-[14px] w-[14px] rounded-full bg-white-black transition-transform ${showEmptyViewTabs ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
+                                        <div className={`absolute top-[2px] h-[14px] w-[14px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white-black transition-transform ${showEmptyViewTabs ? "translate-x-[16px]" : "translate-x-[2px]"}`} />
                                     </div>
                                 </div>
                             )}
