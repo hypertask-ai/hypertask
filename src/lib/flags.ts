@@ -191,6 +191,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7852-internal-team-saved-plan",
   "htpr-8963-sidebar-sections",
   "htpr-7924-free-storage-2gb",
+  "htpr-7924-free-file-25mb",
   "htpr-7938-fourteen-day-trial",
   "htpr-8100-no-paid-fallback",
   "htpr-7734-agent-chat-context",
