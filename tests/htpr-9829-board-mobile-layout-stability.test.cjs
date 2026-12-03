@@ -28,14 +28,14 @@ test("loading card height matches the progressive placeholder estimate", () => {
   assert.equal(estimatedTaskCardHeight({ subTasks: [{}, {}] }, "Flattened_Card"), 124);
   assert.match(
     read("src/components/PageComponents/Kanban/KanbanTaskComponents/ProgressiveTaskPlaceholder.tsx"),
-    /return 76 \+ \(hasMetadata \? 28 : 0\) \+ subtaskRows \* 24;/,
+    /minHeight: minHeight \?\? estimatedTaskCardHeight\(task\),/,
   );
 });
 
 test("flag on, skeleton cards take the real card height instead of 100px", () => {
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
   assert.match(section, /\$\{minHeight === undefined \? "min-h-\[100px\]" : ""\}`\} style=\{\{ minHeight \}\}/);
-  assert.match(section, /minHeight=\{stableCardHeight \? estimatedTaskCardHeight\(task, currentSetting\) : undefined\}/);
+  assert.match(section, /: stableCardHeight\s+\? estimatedTaskCardHeight\(task, currentSetting\)\s+: undefined/);
   assert.match(section, /const tabularCount = useFlag\(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG\);/);
   assert.match(section, /\$\{tabularCount \? "tabular-nums" : ""\}/);
 });

@@ -58,7 +58,6 @@
   ".github/workflows/schema-drift.yml": 1,
   ".github/workflows/speed-live.yml": 1,
   ".github/workflows/stuck-job-recovery.yml": 41,
-  ".github/workflows/ux-signoff-gate.yml": 8,
   ".github/workflows/vercel-deploy-log.yml": 7,
   ".github/workflows/visual-regression.yml": 16,
   ".github/workflows/watch-delivery-report.yml": 9

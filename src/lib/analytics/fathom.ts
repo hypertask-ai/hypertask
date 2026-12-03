@@ -5,6 +5,7 @@ export type FathomEventName = "Signup completed" | "Login page viewed";
 type FathomWindow = { fathom?: { trackEvent: (name: string) => void } };
 
 const NEW_ACCOUNT_WINDOW_MS = 30 * 60 * 1000;
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const SCRIPT_WAIT_ATTEMPTS = 20;
 const SCRIPT_WAIT_MS = 500;
 
@@ -29,7 +30,7 @@ export const fathomSignupKey = (userId: number) => `fathom-signup-completed:${us
 
 export function isNewAccount(joinedAt: unknown, now: number): boolean {
   const joined = new Date(joinedAt as string).getTime();
-  return Number.isFinite(joined) && now - joined >= 0 && now - joined <= NEW_ACCOUNT_WINDOW_MS;
+  return Number.isFinite(joined) && now - joined >= -CLOCK_SKEW_MS && now - joined <= NEW_ACCOUNT_WINDOW_MS;
 }
 
 export function trackSignupCompleted(
