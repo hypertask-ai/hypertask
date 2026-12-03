@@ -9,7 +9,7 @@ const CLAIMANT = 'c'.repeat(43);
 const CHALLENGE = createHash('sha256').update(SECRET).digest('base64url');
 
 function fixture() {
-  const state = { flows: [], agents: [], teams: [], boards: [], flags: true, owner: 42, actor: null, sequence: 0, rate: 1, failProvision: false, codes: [], humanGrantWrites: 0, grant: null };
+  const state = { flows: [], agents: [], teams: [], boards: [], flags: true, owner: 42, actor: null, sequence: 0, rate: 1, failProvision: false, codes: [], humanGrantWrites: 0, grant: null, flagsOff: new Set(), ownBoards: [] };
   let queue = Promise.resolve();
   const matches = (row, where) => Object.entries(where).every(([key, value]) => {
     if (value === undefined) return true;
@@ -39,6 +39,10 @@ function fixture() {
     devicePairing: flows,
     user: { findUnique: async ({ where }) => ({ id: where.id, email: 'pairing@example.invalid', uid: 'fixture-user', mcpTokensRevokedAt: null }), findUniqueOrThrow: async ({ where }) => ({ id: where.id, email: 'pairing@example.invalid', stripe_customer_id: null }) },
     googleAccount: { findFirst: async () => ({ id: 'existing-account' }) },
+    project: {
+      findMany: async () => state.ownBoards.map(board => ({ ...board })),
+      findFirst: async ({ where }) => state.ownBoards.find(board => board.id === where.id) ?? null,
+    },
     team: { create: async ({ data }) => { const row = { id: `team-${++state.sequence}`, ...data }; state.teams.push(row); return row; } },
     $queryRaw: async () => [{ client_id: 'test-client' }],
     revokedToken: { findFirst: async () => null },
@@ -63,12 +67,12 @@ function fixture() {
     '@/utils/controllers/logs/createLog': { default: async () => {} },
     '@/lib/telemetry/activationOccurrences': { enqueueAgentConnection: async () => null },
     '@/lib/telemetry/analyticsIntents': { processAnalyticsIntentSoon: () => {} },
-    '@/lib/mcp/managementKeyTeamScope': { agentWithinTeamWhere: () => ({}), getManagementKeyTeam: async (_userId, teamId) => {
+    '@/lib/mcp/managementKeyTeamScope': { agentWithinTeamWhere: () => ({}), teamAccessWhere: () => ({}), getManagementKeyTeam: async (_userId, teamId) => {
       const team = state.teams.find(row => row.id === teamId);
       if (!team) return null;
       return { id: team.id, title: team.title ?? null, isOwner: true, accessBinding: 'owner:existing-account:0' };
     } },
-    '@/lib/flags': { isFeatureEnabled: async () => { if (state.flagError) throw new Error('flags unavailable'); return state.flags; } },
+    '@/lib/flags': { isFeatureEnabled: async key => { if (state.flagError) throw new Error('flags unavailable'); return state.flags && !state.flagsOff.has(key); } },
     '@/lib/auth/currentUser': { loadCurrentUser: async () => state.actor ?? { userId: state.owner, source: 'legacy' } },
     '@/lib/redis': { getRedis: async () => { if (state.rateError) throw new Error('rate store unavailable'); return { eval: async () => state.rate }; } },
     '@/lib/crypto/byokCipher': { encryptSecret: value => `encrypted:${value}`, decryptSecret: value => { assert.ok(value.startsWith('encrypted:')); return value.slice(10); } },
@@ -93,7 +97,7 @@ function fixture() {
   const domain = load('src/lib/auth/devicePairing.ts', mocks);
   const { POST } = load('src/app/api/cli/device/[action]/route.ts', { ...mocks, '@/lib/auth/devicePairing': domain });
   async function request(action, body, { cookie, origin = ORIGIN, authorization } = {}) {
-    const headers = { 'content-type': 'application/json', origin, ...(cookie ? { cookie } : {}), ...(authorization ? { authorization } : {}) };
+    const headers = { 'content-type': 'application/json', ...(origin ? { origin } : {}), ...(cookie ? { cookie } : {}), ...(authorization ? { authorization } : {}) };
     const response = await POST(new NextRequest(`${ORIGIN}/api/cli/device/${action}`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }), { params: Promise.resolve({ action }) });
     const data = await response.json();
     return { response, status: response.status, data };

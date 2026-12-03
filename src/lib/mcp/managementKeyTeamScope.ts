@@ -17,7 +17,7 @@ export type ManagementKeyTeamGrant = ManagementKeyTeam & {
 
 type TeamScopeDatabase = Pick<typeof prisma, "team">;
 
-const teamAccessWhere = (userId: number): Prisma.TeamWhereInput => ({
+export const teamAccessWhere = (userId: number): Prisma.TeamWhereInput => ({
   OR: [
     { googleAccount: { is: { userId } } },
     { members: { some: { userId, status: InviteStatus.Accepted } } },
