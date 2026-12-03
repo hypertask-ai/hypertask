@@ -292,11 +292,7 @@ function dispatchCommandGroup1(context: Context, mode?: CommandMode, action?: st
       case CommandMode.ArchiveBoard:
       case CommandMode.DeleteBoard:
         if (!_currentProject || currentUser.id.toString() !== _currentProject.ownerId.toString()) {
-          notifyError(new Error("Only board owner can manage this board"), {
-            action: "manage-board",
-            fallback: "Only board owner can manage this board",
-            bucket: "user",
-          });
+          notifyError(new Error("Only board owner can manage this board"), { action: "manage-board", fallback: "Only board owner can manage this board", bucket: "user" });
           boardCloseHandler();
           return;
         }
@@ -596,11 +592,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
         if (Number.isInteger(velocityProjectId) && velocityProjectId > 0) {
           GoToHandler(`/report/project-${velocityProjectId}/velocity`);
         } else {
-          notifyError(new Error("Open a board first to see its velocity report"), {
-            action: "open-board-velocity-report",
-            fallback: "Open a board first to see its velocity report",
-            bucket: "user",
-          });
+          notifyError(new Error("Open a board first to see its velocity report"), { action: "open-board-velocity-report", fallback: "Open a board first to see its velocity report", bucket: "user" });
         }
         break;
       }
@@ -666,11 +658,7 @@ function dispatchCommandGroup2(context: Context, mode?: CommandMode, action?: st
       case CommandMode.UseSnippet:
         boardCloseHandler();
         if (!openSnippetPicker()) {
-          notifyError(new Error("Focus an editor before using a snippet"), {
-            action: "use-snippet",
-            fallback: "Focus an editor before using a snippet",
-            bucket: "user",
-          });
+          notifyError(new Error("Focus an editor before using a snippet"), { action: "use-snippet", fallback: "Focus an editor before using a snippet", bucket: "user" });
         }
         return;
       case CommandMode.CreateSnippet:
@@ -943,11 +931,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
         return;
       case CommandMode.SuggestReply:
         if (!inViewObject.taskId) {
-          notifyError(new Error("Open a task first to suggest a reply"), {
-            action: "suggest-reply",
-            fallback: "Open a task first to suggest a reply",
-            bucket: "user",
-          });
+          notifyError(new Error("Open a task first to suggest a reply"), { action: "suggest-reply", fallback: "Open a task first to suggest a reply", bucket: "user" });
           boardCloseHandler();
           break;
         }
@@ -1022,11 +1006,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
           }, 150);
           boardCloseHandler();
         } else {
-          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), {
-            action: "start-kanban-tutorial",
-            fallback: "Please navigate to a kanban board to start the tutorial",
-            bucket: "user",
-          });
+          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), { action: "start-kanban-tutorial", fallback: "Please navigate to a kanban board to start the tutorial", bucket: "user" });
           boardCloseHandler();
         }
         break;
@@ -1039,11 +1019,7 @@ function dispatchCommandGroup4(context: Context, mode?: CommandMode, action?: st
           }, 150);
           boardCloseHandler();
         } else {
-          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), {
-            action: "start-task-writer-tutorial",
-            fallback: "Please navigate to a kanban board to start the tutorial",
-            bucket: "user",
-          });
+          notifyError(new Error("Please navigate to a kanban board to start the tutorial"), { action: "start-task-writer-tutorial", fallback: "Please navigate to a kanban board to start the tutorial", bucket: "user" });
           boardCloseHandler();
         }
         break;
