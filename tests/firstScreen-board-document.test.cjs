@@ -8,7 +8,7 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, desktopChat = false, response, calls = [], delay = 0, failRead = false, assigneeFix;
+let cookieValues = {}, desktopChat = false, response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
@@ -22,7 +22,7 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, 'htpr-9889-board-card-stability': cardStability, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -30,6 +30,9 @@ mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, defa
 mock('src/utils/controllers/projects/getFirst.ts', { __esModule: true, default: async () => ({ json: { id: 15 } }) });
 mock('src/utils/controllers/notifications/getCount.ts', { __esModule: true, default: async id => {
   assert.equal(id, 985); return { status: 200, json: { all: 3, unseen: 1 } };
+} });
+mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceController: async id => {
+  preferenceReads.push(id); return { status: 200, res: { cardParts: savedParts } };
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
@@ -46,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  desktopChat = false; assigneeFix = undefined; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  desktopChat = false; assigneeFix = undefined; cardStability = false; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -190,4 +193,20 @@ test('server first paint applies the URL human assignee filter by default and ho
     assert.equal(project.project_view.user_project_views[0].appliedView.id, humanView.id);
     assert.deepEqual(project.filteredSections.flatMap(section => section.items.map(task => task.id)), flag === false ? [1, 2] : [2]);
   }
+});
+
+test('flag on, a display cookie without card parts gets the saved card parts from the server', async () => {
+  reset();
+  assert.equal((await readBoardDocument('/project?id=15', JSON.stringify(display))).display.cardParts, undefined);
+  assert.deepEqual(preferenceReads, []);
+  cardStability = true;
+  savedParts = { priority: true, people: false };
+  assert.deepEqual((await readBoardDocument('/project?id=15', JSON.stringify(display))).display.cardParts, ['priority']);
+  savedParts = null;
+  assert.deepEqual((await readBoardDocument('/project?id=15', JSON.stringify(display))).display.cardParts,
+    ['people', 'ticketNumber', 'inboxIcon', 'tags']);
+  assert.deepEqual(preferenceReads, [985, 985]);
+  const withParts = await readBoardDocument('/project?id=15', JSON.stringify({ ...display, cardParts: ['tags'] }));
+  assert.deepEqual(withParts.display.cardParts, ['tags']);
+  assert.deepEqual(preferenceReads, [985, 985]);
 });

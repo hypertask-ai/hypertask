@@ -44,7 +44,7 @@ function load(relative, dependencies, declaration) {
   return declaration ? exports.component : (exports.default ?? exports);
 }
 
-function boardRender(pending) {
+function boardRender(pending, boardControlsHeight) {
   const row = () => React.createElement("div", { className: "h-8" }, "Board controls");
   const controls = pending ? React.lazy(() => new Promise(() => {})) : row;
   return load("src/app/[...boardURL]/LandingPage.tsx", {
@@ -64,7 +64,7 @@ function boardRender(pending) {
     boardLayout: "board", isMbl: false, appShellRailOn: true,
     _currentProject: { id: 7049 }, sections: [], activeBuiltinViews: {},
     _notifications: { all: 0, unseen: 0 },
-  });
+  }, boardControlsHeight);
 }
 
 test("lazy rail controls reserve their final 56px before cached board content paints", () => {
@@ -77,6 +77,12 @@ test("lazy rail controls reserve their final 56px before cached board content pa
   const ready = new JSDOM(renderToString(boardRender(false))).window.document;
   assert.equal(ready.querySelector('[aria-label="Loading Board controls"]'), null);
   assert.ok(ready.querySelector(".pills-row"));
+});
+
+test("flag on, lazy rail controls reserve the 60px the loaded pills row takes", () => {
+  const document = new JSDOM(renderToString(boardRender(true, true))).window.document;
+  assert.match(document.querySelector('[aria-label="Loading Board controls"]').className, /(?:^|\s)h-\[60px\](?:\s|$)/);
+  assert.match(fs.readFileSync(path.join(root, "src/app/[...boardURL]/LandingPage.tsx"), "utf8"), /renderLandingSection\(context, useFlag\(HTPR_9889_BOARD_CARD_STABILITY_FLAG\)\)/);
 });
 
 test("empty inbox split titles reserve the loaded 32px row and remain hidden on phones", () => {

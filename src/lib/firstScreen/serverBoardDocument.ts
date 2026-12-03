@@ -1,5 +1,6 @@
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
+import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import "server-only";
 import { cache } from "react";
 import { randomUUID } from "node:crypto";
@@ -10,11 +11,19 @@ import { featureFlagsForUser } from "@/lib/flags";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
 import notificationGetCount from "@/utils/controllers/notifications/getCountWithBoardAccessRequests";
+import { fetchUserPreferenceController } from "@/utils/controllers/users/fetch_preferences";
+import { DEFAULT_CARD_PARTS, resolveCardParts, shownCardParts } from "@/lib/kanban/cardParts";
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from "./boardDisplay";
 import { BOARD_DOCUMENT_ROUTE_HEADER, BOARD_DOCUMENT_TIMEOUT_MS,
   projectBoardDocumentPayload, projectBoardDocumentUser, type BoardDocument } from "./boardDocument";
 import { hydrateBoardSections, hydrateBoardWithPayload, type BoardTasksPayload } from "./boardPayload";
 import { pinProjectViewToUrl, projectBoardFirstScreen } from "./boardView";
+
+async function savedCardParts(userId: number) {
+  const { status, res } = await fetchUserPreferenceController(userId);
+  if (status === 500) return undefined;
+  return shownCardParts(resolveCardParts("cardParts" in res ? res.cardParts : undefined, undefined) ?? DEFAULT_CARD_PARTS);
+}
 
 export async function readBoardDocument(route: string, displayCookie: string | undefined, deadline = Infinity): Promise<BoardDocument | null> {
   const url = new URL(route, "https://app.hypertask.ai");
@@ -31,8 +40,9 @@ export async function readBoardDocument(route: string, displayCookie: string | u
       flags[HTPR_7406_DESKTOP_SERVER_BOARD_FLAG] !== true) return null;
   const projectId = Number(url.searchParams.get("id"));
   if (!Number.isSafeInteger(projectId) || projectId <= 0 || performance.now() > deadline) return null;
-  const [response, counts] = await Promise.all([
+  const [response, counts, cardParts] = await Promise.all([
     getBoardTasks(projectId, user.id, user.id), notificationGetCount(user.id, principal),
+    display.cardParts || flags[HTPR_9889_BOARD_CARD_STABILITY_FLAG] !== true ? undefined : savedCardParts(user.id),
   ]);
   if (performance.now() > deadline || response.status !== 200 || !("tasks" in response.json) ||
       counts.status !== 200 || !("all" in counts.json) || !("unseen" in counts.json)) return null;
@@ -62,7 +72,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   return {
     schemaVersion: 1, buildVersion: process.env.VERCEL_GIT_COMMIT_SHA ?? "board-document-v1",
     scope: { accountId: user.id, route: "/project", generation },
-    authorization: { outcome: "authorized", checkedAt: now }, fetchedAt: now, now, display,
+    authorization: { outcome: "authorized", checkedAt: now }, fetchedAt: now, now, display: cardParts ? { ...display, cardParts } : display,
     flags: { accountId: user.id, evaluatedAt: now, values: flags }, completeness: "complete", projectsCompleteness: "active-board-only",
     selection: { view: selection.slug ?? null, surface: selection.surface, split: null, focus: null },
     data,

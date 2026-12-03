@@ -15,7 +15,11 @@ import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG } from "@/lib/flags/definitions/htpr-7644-board-cards-first-draw";
 import { HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG } from "@/lib/flags/definitions/htpr-7695-column-reveal-ahead";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
-import { estimatedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
+import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
+import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
+import { estimatedTaskCardHeight, fittedTaskCardHeight } from "@/lib/boardStartup/taskCardHeight";
+import { useCardParts } from "@/hooks/General/useCardParts";
+import { EMPTY_CARD_PARTS } from "@/lib/kanban/cardParts";
 const taskModule = rememberLoadedModule(() => import("../KanbanTaskComponents/task"));
 const loadTask = taskModule.load;
 if (typeof window !== "undefined") {
@@ -138,6 +142,9 @@ export const Section = ({
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const stickyHeader = useFlag(HTPR_8628_KANBAN_STICKY_HEADER_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
+  const fittedCardHeight = useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG);
+  const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
+  const cardParts = useCardParts() ?? EMPTY_CARD_PARTS;
   const activeItem = useRecoilValue(activeItemAtom);
   const active = useRecoilValue(isActiveSectionSelector(index));
   const setActiveSection = useSetRecoilState(activeSectionAtom);
@@ -161,6 +168,7 @@ export const Section = ({
   const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const revealAheadInColumn = useFlag(HTPR_7695_COLUMN_REVEAL_AHEAD_FLAG);
+  const cardLayout = { parts: cardParts, subtaskSetting: currentSetting, isMobile: isMbl, collapseEmptyRow };
   const shouldWarmInitialTasks = shouldWarmInitialBoardTasks({
     isMobile: isMbl,
     progressiveRendering,
@@ -537,7 +545,16 @@ export const Section = ({
                   >
                     {(provided, snapshot) =>
                       renderMode === "skeleton" ? (
-                        <TaskSkeleton provided={provided} minHeight={stableCardHeight ? estimatedTaskCardHeight(task, currentSetting) : undefined} />
+                        <TaskSkeleton
+                          provided={provided}
+                          minHeight={
+                            fittedCardHeight
+                              ? fittedTaskCardHeight(task, cardLayout)
+                              : stableCardHeight
+                                ? estimatedTaskCardHeight(task, currentSetting)
+                                : undefined
+                          }
+                        />
                       ) : renderMode === "placeholder" ? (
                         <ProgressiveTaskPlaceholder
                           task={task}
@@ -545,6 +562,7 @@ export const Section = ({
                           onReveal={revealTask}
                           onOpen={openTask}
                           keyboardAccessible={taskModuleFailed}
+                          minHeight={fittedCardHeight ? fittedTaskCardHeight(task, cardLayout) : undefined}
                         />
                       ) : (
                         <TaskRenderer
