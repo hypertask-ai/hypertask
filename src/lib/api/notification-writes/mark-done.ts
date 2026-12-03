@@ -10,7 +10,6 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import { BLOCKED_INBOX_DISMISSAL_MESSAGE } from "@/lib/inbox/blockedInboxDismissal";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { HTPR_7691_IDEMPOTENT_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7691-idempotent-archive";
 
 const route = taskWriteRoute({
   schema: z.custom<Record<string, any>>(() => true),
@@ -223,8 +222,7 @@ const route = taskWriteRoute({
 
     else if (
       notification_?.status === "Archive" &&
-      intent === "archive" &&
-      await isFeatureEnabled(HTPR_7691_IDEMPOTENT_ARCHIVE_FLAG, userId)
+      intent === "archive"
     ) {
       return NextResponse.json(notification_, { status: 200 });
     }
