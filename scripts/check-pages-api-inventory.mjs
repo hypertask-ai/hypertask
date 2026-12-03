@@ -50,6 +50,49 @@ export function routeUrl(routeFile) {
   return url.replace(/\/index$/, "");
 }
 
+function sourceTexts(root) {
+  const base = join(root, "src");
+  if (!existsSync(base)) return [];
+  const files = [];
+  const walk = (dir, prefix) => {
+    for (const name of readdirSync(dir).sort()) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        walk(full, `${prefix}${name}/`);
+        continue;
+      }
+      if (!ROUTE_EXTENSIONS.has(name.slice(name.lastIndexOf(".")))) continue;
+      files.push([`src/${prefix}${name}`, readFileSync(full, "utf8")]);
+    }
+  };
+  walk(base, "");
+  return files;
+}
+
+export function internalCallers(routeFile, sources) {
+  const pattern = new RegExp(`${routeUrl(routeFile).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-])`);
+  return sources
+    .filter(([sourceFile, text]) => sourceFile !== routeFile && pattern.test(text))
+    .map(([sourceFile]) => sourceFile);
+}
+
+export function validateProtectedRemovals(baseInventory, headInventory) {
+  const baseRoutes = baseInventory?.routes ?? {};
+  const headRoutes = headInventory?.routes ?? {};
+  const cutovers = headInventory?.cutovers ?? {};
+  const violations = [];
+  for (const [routeFile, category] of Object.entries(baseRoutes)) {
+    if (category !== "external-webhook-or-queue") continue;
+    if (Object.hasOwn(headRoutes, routeFile)) continue;
+    const record = cutovers[routeFile];
+    if (typeof record === "string" && record.trim()) continue;
+    violations.push(
+      `PROTECTED REMOVAL: ${routeFile} left ${INVENTORY_PATH} as an "external-webhook-or-queue" route without a cutover record. Record the external provider cutover under "cutovers" in ${INVENTORY_PATH} before deleting it.`,
+    );
+  }
+  return violations;
+}
+
 function protectedExternalPaths(root) {
   const configFile = join(root, "vercel.json");
   const protectedPaths = new Map();
@@ -77,7 +120,7 @@ export function externalEvidence(root, routeFile, protectedPaths) {
   return reasons;
 }
 
-export function validateInventory(root) {
+export function validateInventory(root, baseInventory = null) {
   const inventoryFile = join(root, INVENTORY_PATH);
   let inventory;
   try {
@@ -97,6 +140,7 @@ export function validateInventory(root) {
   const violations = [];
   const protectedPaths = protectedExternalPaths(root);
   const onDisk = new Set(listRouteFiles(root));
+  let sources = null;
 
   for (const routeFile of onDisk) {
     if (!Object.hasOwn(routes, routeFile)) {
@@ -121,11 +165,22 @@ export function validateInventory(root) {
     }
     if (category !== "unreferenced-candidate") continue;
     const reasons = externalEvidence(root, routeFile, protectedPaths);
-    if (!reasons.length) continue;
-    violations.push(
-      `MISCLASSIFIED: ${routeFile} is "unreferenced-candidate" but keeps an external caller (${reasons.join("; ")}). Deleting it breaks a live external provider. Classify it "external-webhook-or-queue".`,
-    );
+    if (reasons.length) {
+      violations.push(
+        `MISCLASSIFIED: ${routeFile} is "unreferenced-candidate" but keeps an external caller (${reasons.join("; ")}). Deleting it breaks a live external provider. Classify it "external-webhook-or-queue".`,
+      );
+      continue;
+    }
+    sources ??= sourceTexts(root);
+    const callers = internalCallers(routeFile, sources);
+    if (callers.length) {
+      violations.push(
+        `REFERENCED: ${routeFile} is "unreferenced-candidate" but src/ calls it from ${callers.join(", ")}. Classify it "active-internal" or delete the caller.`,
+      );
+    }
   }
+
+  if (baseInventory) violations.push(...validateProtectedRemovals(baseInventory, inventory));
 
   return violations;
 }

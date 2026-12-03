@@ -190,3 +190,69 @@ test("missing required inputs throw INCONCLUSIVE", async (t) => {
     /INCONCLUSIVE: missing required input scripts\/lib\/skip-lists\.json/,
   );
 });
+
+test("a schema constructor that never parses input still counts as a raw JSON route", async (t) => {
+  const { measureRepo } = await load();
+  const dir = makeRepo(t);
+  write(
+    dir,
+    "src/app/api/constructor-only/route.ts",
+    'import { z } from "zod";\nconst Body = z.object({ id: z.string() });\nexport async function POST(req: Request) {\n  const body = await req.json();\n  return Response.json({ body, known: Body.shape });\n}\n',
+  );
+  execFileSync("git", ["add", "."], { cwd: dir });
+
+  const report = measureRepo(dir);
+
+  assert.equal(report.metrics.unvalidatedAppJsonRoutes, 1);
+});
+
+test("outbound response json reads are not counted as raw request bodies", async (t) => {
+  const { measureRepo } = await load();
+  const dir = makeRepo(t);
+  write(
+    dir,
+    "src/app/api/outbound/route.ts",
+    'export async function GET() {\n  const response = await fetch("https://example.com/data");\n  const data = await response.json();\n  return Response.json(data);\n}\n',
+  );
+  write(
+    dir,
+    "src/app/api/outbound-res/route.ts",
+    'export async function GET() {\n  const res = await fetch("https://example.com/data");\n  return Response.json(await res.json());\n}\n',
+  );
+  execFileSync("git", ["add", "."], { cwd: dir });
+
+  const report = measureRepo(dir);
+
+  assert.equal(report.metrics.unvalidatedAppJsonRoutes, 0);
+});
+
+test("config baselines count as skip lists while non-rule perf fixtures stay ignored", async (t) => {
+  const { measureRepo } = await load();
+  const dir = makeRepo(t);
+  write(dir, "config/example-baseline.json", JSON.stringify({ entry: 1 }));
+  write(
+    dir,
+    "config/app-project-performance-baseline.json",
+    JSON.stringify({ "src/lib/clean.ts": { maxMs: 12 } }),
+  );
+  execFileSync("git", ["add", "."], { cwd: dir });
+
+  const report = measureRepo(dir);
+
+  assert.equal(report.metrics.unregisteredSkipLists, 1);
+  assert.equal(report.metrics.skipListEntries, 1);
+  assert.deepEqual(report.details.unregisteredSkipLists, ["config/example-baseline.json"]);
+});
+
+test("only tracked directories ending in .ts count, never untracked build output", async (t) => {
+  const { measureRepo } = await load();
+  const dir = makeRepo(t);
+  write(dir, "src/models/Weird.ts/index.ts", "export const tracked = 1;\n");
+  write(dir, "src/generated.types/index.ts", "export const untracked = 1;\n");
+  execFileSync("git", ["add", "src/models/Weird.ts/index.ts"], { cwd: dir });
+
+  const report = measureRepo(dir);
+
+  assert.equal(report.metrics.tsNamedDirectories, 1);
+  assert.deepEqual(report.details.tsNamedDirectories, ["src/models/Weird.ts"]);
+});

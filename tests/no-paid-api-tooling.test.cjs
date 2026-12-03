@@ -66,3 +66,20 @@ test("documentation and free model-list discovery keep their recorded exemptions
   }
   assert.ok(!EXEMPTIONS["scripts/check-no-paid-api-tooling.mjs"], "the gate is skipped rather than exempt");
 });
+
+test("a tooling script that calls OpenRouter fails and names plan-pick", async () => {
+  const { problems } = await load();
+  const seeded = "const key = process.env.OPENROUTER_EVAL_KEY;\nconst model = 'typesafe/jev-1.14';\n";
+  const found = problems(["scripts/new-openrouter-eval.mjs"], () => seeded);
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0], /^scripts\/new-openrouter-eval\.mjs:1 calls a pay-per-use OpenRouter eval key, with no recorded authorisation\. /);
+  assert.match(found[0], /subscriptions through `plan-pick --run`/);
+});
+
+test("an OpenRouter endpoint in a new tooling script is caught", async () => {
+  const { problems } = await load();
+  const seeded = "const url = 'https://openrouter.ai/api/v1/chat/completions';\n";
+  const found = problems(["scripts/new-openrouter-call.mjs"], () => seeded);
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0], /calls the pay-per-use OpenRouter endpoint/);
+});
