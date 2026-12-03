@@ -2,25 +2,105 @@ import { key, query } from '../io.mjs';
 
 export const name = 'posthog';
 
-export function parseExceptions(data) {
+const STATIC_ROUTE_SEGMENTS = new Set([
+  'account', 'admin', 'agent', 'agents', 'api', 'archive', 'auth',
+  'automations', 'billing', 'board', 'boards', 'calendar', 'chat',
+  'create', 'detail', 'docs', 'edit', 'flags', 'help', 'home',
+  'inbox', 'integrations', 'invite', 'kanban', 'list', 'login',
+  'members', 'my-tasks', 'new', 'notifications', 'onboarding',
+  'pricing', 'profile', 'project', 'projects', 'reports',
+  'reset-password', 'search', 'security', 'settings', 'share',
+  'signup', 'skills', 'table', 'task', 'tasks', 'team', 'teams',
+  'time', 'trash', 'verify', 'wiki', 'workspace',
+  'stripe', 'webhook', 'webhooks', 'checkout', 'portal', 'seats', 'subscription',
+]);
+const PRODUCTION = "(properties.ht_environment = 'production' OR (properties.ht_environment IS NULL AND properties.$current_url LIKE 'https://app.hypertask.ai/%'))";
+const TEAMS = "uniqExactIf(toString(properties.ht_team_id), properties.ht_team_id IS NOT NULL AND properties.ht_team_id != '')";
+const SAFE_SESSION = /^[A-Za-z0-9_-]{1,128}$/;
+
+function maskRoute(path) {
+  return String(path ?? '').split(/[?#]/, 1)[0].split('/').map(segment =>
+    !segment || STATIC_ROUTE_SEGMENTS.has(segment.toLowerCase()) ? segment.toLowerCase() : ':id',
+  ).join('/').slice(0, 120) || '/';
+}
+
+function pathOf(url) {
+  try { return new URL(String(url ?? ''), 'https://app.hypertask.ai').pathname; } catch { return ''; }
+}
+
+function iso(value) {
+  const text = String(value);
+  return new Date(text.endsWith('Z') || /[+-]\d\d:\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`).toISOString();
+}
+
+function rows(data) {
   if (data.error || data.hasMore || !Array.isArray(data.results) || data.results.length >= 10000) throw new Error('PostHog query incomplete');
-  return data.results.map(row => {
-    const [, count, , last, , , exceptions, route] = row;
+  return data.results;
+}
+
+function firstException(exceptions) {
+  try {
     const list = typeof exceptions === 'string' ? JSON.parse(exceptions) : exceptions;
-    return { service: name, board: 15, ticket: false, message: list?.[0]?.value ?? '$exception', route: route ?? '', stack: '', ts: new Date(last.endsWith('Z') || /[+-]\d\d:\d\d$/.test(last) ? last : `${last.replace(' ', 'T')}Z`).toISOString(), count };
+    return list?.[0]?.value;
+  } catch {
+    return undefined;
+  }
+}
+
+export function parseExceptions(data, project) {
+  return rows(data).map(row => {
+    const [, count, , last, , , exceptions, route, users = 0, breadcrumbs = '', guestSessionId = '', teams = 0] = row;
+    const replay = /^\d+$/.test(String(project ?? '')) && SAFE_SESSION.test(String(guestSessionId ?? '')) ? `https://eu.posthog.com/project/${project}/replay/${guestSessionId}` : '';
+    const crumbs = String(breadcrumbs ?? '').replace(/\s+/g, ' ').trim().slice(0, 450);
+    const stack = [
+      Number(users) > 0 && `Users affected: ${Number(users)}`,
+      Number(teams) > 0 && `Teams affected: ${Number(teams)}`,
+      replay && `Guest replay: ${replay}`,
+      crumbs && `Breadcrumbs: ${crumbs}`,
+    ].filter(Boolean).join('\n');
+    return { service: name, board: 15, ticket: false, message: firstException(exceptions) ?? '$exception', route: route ?? '', stack, ts: iso(last), count };
   });
+}
+
+export function parseRageClicks(data) {
+  return rows(data).filter(([, count, users]) => Number(count) >= 10 && Number(users) >= 2).map(([pathname, count, users, last]) => {
+    const route = maskRoute(pathname);
+    return { service: 'posthog-friction', board: 15, ticket: true, message: `Rage-click spike on ${route} (${Number(users)} users)`, route, stack: `Users affected: ${Number(users)}\nRage clicks: ${Number(count)}\nMasked route: ${route}`, ts: iso(last), count: Number(count) };
+  });
+}
+
+export function parseBillingFailures(data) {
+  return rows(data).map(([, count, last, teams, sampleMessage, sampleUrl]) => {
+    const route = maskRoute(pathOf(sampleUrl));
+    const shortMessage = String(firstException(sampleMessage) ?? 'billing exception').replace(/\s+/g, ' ').trim().slice(0, 160);
+    return { service: 'posthog-billing', board: 15, ticket: true, message: `Billing failure (${Number(teams)} teams): ${shortMessage}`, route, stack: `Teams affected: ${Number(teams)}\nFailures: ${Number(count)}\nRoute: ${route}`, ts: iso(last), count: Number(count) };
+  });
+}
+
+function queries(since, until) {
+  const window = `timestamp > toDateTime('${new Date(since).toISOString()}') AND timestamp <= toDateTime('${new Date(until).toISOString()}')`;
+  return {
+    exceptions: `SELECT toString(properties.$exception_issue_id) AS issue_id, count() AS count, min(timestamp) AS first_seen, max(timestamp) AS last_seen, coalesce(toString(properties.ht_environment), toString(properties.$environment), if(properties.$current_url LIKE 'https://app.hypertask.ai/%', 'production-inferred-url', 'unknown')) AS environment, coalesce(toString(properties.ht_source), if(distinct_id = 'hypertask-app', 'server', if(properties.$lib = 'web', 'browser', toString(properties.$lib)))) AS source, toString(properties.$exception_list) AS exceptions, toString(properties.$current_url) AS url, uniqExact(distinct_id) AS affected_users, anyIf(toString(properties.ht_breadcrumbs), properties.ht_breadcrumbs IS NOT NULL AND properties.ht_breadcrumbs != '') AS breadcrumbs, anyIf(toString(properties.$session_id), not match(toString(distinct_id), '^[0-9]+$') AND toString(distinct_id) != 'hypertask-app' AND properties.$session_id IS NOT NULL AND properties.$session_id != '') AS guest_session_id, ${TEAMS} AS affected_teams FROM events WHERE event = '$exception' AND ${PRODUCTION} AND ${window} GROUP BY issue_id, environment, source, exceptions, url ORDER BY count DESC LIMIT 10000`,
+    rageClicks: `SELECT toString(properties.$pathname) AS pathname, count() AS count, uniqExact(distinct_id) AS users, max(timestamp) AS last_seen FROM events WHERE event = '$rageclick' AND ${PRODUCTION} AND ${window} GROUP BY pathname HAVING count() >= 10 AND uniqExact(distinct_id) >= 2 ORDER BY count DESC LIMIT 100`,
+    billingFailures: `SELECT coalesce(toString(properties.ht_fingerprint), toString(properties.$exception_issue_id)) AS fingerprint, count() AS count, max(timestamp) AS last_seen, ${TEAMS} AS affected_teams, any(toString(properties.$exception_list)) AS sample_message, any(coalesce(toString(properties.ht_url), toString(properties.$current_url))) AS sample_url FROM events WHERE event = '$exception' AND ${PRODUCTION} AND ${window} AND (properties.ht_stage = 'seat-billing' OR properties.ht_url LIKE '%/api/stripe%' OR properties.$current_url LIKE '%/api/stripe%') GROUP BY fingerprint ORDER BY count DESC LIMIT 100`,
+  };
 }
 
 export async function fetch({ since, until, env }) {
   const token = key('posthog', 'POSTHOG_FULL_API_KEY', env);
   const projects = new Set([key('posthog', 'POSTHOG_PROJECT_ID', env), key('posthog', 'POSTHOG_SERVER_PROJECT_ID', env)]);
+  const sql = queries(since, until);
   const output = [];
   for (const project of projects) {
     if (!/^\d+$/.test(project)) throw new Error('invalid PostHog project');
-    const sql = `SELECT toString(properties.$exception_issue_id) AS issue_id, count() AS count, min(timestamp) AS first_seen, max(timestamp) AS last_seen, coalesce(toString(properties.ht_environment), toString(properties.$environment), if(properties.$current_url LIKE 'https://app.hypertask.ai/%', 'production-inferred-url', 'unknown')) AS environment, coalesce(toString(properties.ht_source), if(distinct_id = 'hypertask-app', 'server', if(properties.$lib = 'web', 'browser', toString(properties.$lib)))) AS source, toString(properties.$exception_list) AS exceptions, toString(properties.$current_url) AS url FROM events WHERE event = '$exception' AND (properties.ht_environment = 'production' OR (properties.ht_environment IS NULL AND properties.$current_url LIKE 'https://app.hypertask.ai/%')) AND timestamp > toDateTime('${new Date(since).toISOString()}') AND timestamp <= toDateTime('${new Date(until).toISOString()}') GROUP BY issue_id, environment, source, exceptions, url ORDER BY count DESC LIMIT 10000`;
-    const response = await query(`https://eu.posthog.com/api/projects/${project}/query/`, token, { query: { kind: 'HogQLQuery', query: sql }, refresh: 'force_blocking' });
-    if (response.status !== 200) throw new Error(`PostHog HTTP ${response.status}`);
-    output.push(...parseExceptions(response.data));
+    const run = async statement => {
+      const response = await query(`https://eu.posthog.com/api/projects/${project}/query/`, token, { query: { kind: 'HogQLQuery', query: statement }, refresh: 'force_blocking' });
+      if (response.status !== 200) throw new Error(`PostHog HTTP ${response.status}`);
+      return response.data;
+    };
+    output.push(...parseExceptions(await run(sql.exceptions), project));
+    output.push(...parseRageClicks(await run(sql.rageClicks)));
+    output.push(...parseBillingFailures(await run(sql.billingFailures)));
   }
   return output;
 }
