@@ -5,6 +5,7 @@ import { ArrowLeft, Sparkles, Trash2, X } from "lucide-react";
 import { ModalBody, ModalFooter } from "reactstrap";
 import toast from "react-hot-toast";
 import nookies from "nookies";
+import { notifyError } from "@/lib/errors/userError";
 
 import {
   ModalContainerCustom,
@@ -43,10 +44,6 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
     await onClose(true);
   };
 
-  const errorMessage = (error: unknown, fallback: string) =>
-    axios.isAxiosError(error) && typeof error.response?.data?.message === "string"
-      ? error.response.data.message
-      : fallback;
 
   const updateActiveViewUrl = (slug?: string | null) => {
     const activeViewId = currentProject?.project_view?.user_project_views[0]?.appliedView?.id;
@@ -69,10 +66,10 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
   const save = async () => {
     const trimmedName = name.trim();
     const trimmedPrompt = prompt.trim();
-    if (!trimmedName) return toast.error("Give the smart split a name");
-    if (!trimmedPrompt) return toast.error("Describe which tasks should match");
+    if (!trimmedName) return notifyError(null, { action: "save-smart-split", fallback: "Give the smart split a name", bucket: "user" });
+    if (!trimmedPrompt) return notifyError(null, { action: "save-smart-split", fallback: "Describe which tasks should match", bucket: "user" });
     if (prompt.length > MAX_PROMPT_LENGTH) {
-      return toast.error("Keep the prompt to 1,000 characters or fewer");
+      return notifyError(null, { action: "save-smart-split", fallback: "Keep the prompt to 1,000 characters or fewer", bucket: "user" });
     }
 
     setSaving(true);
@@ -92,7 +89,7 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
       toast.success(editing ? "Smart split updated" : "Smart split created");
       await refreshAndClose();
     } catch (error) {
-      toast.error(errorMessage(error, "Could not save the smart split"));
+      notifyError(error, { action: "save-smart-split", fallback: "Could not save the smart split" });
     } finally {
       setSaving(false);
     }
@@ -110,7 +107,7 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
       toast.success("Smart split deleted");
       await refreshAndClose();
     } catch (error) {
-      toast.error(errorMessage(error, "Could not delete the smart split"));
+      notifyError(error, { action: "delete-smart-split", fallback: "Could not delete the smart split" });
     } finally {
       setSaving(false);
     }
