@@ -44,6 +44,13 @@ test('comparison exposes a seeded regression, not a mismatched or missing result
   const invalid = structuredClone(after);
   delete invalid.results['desktop/board'].jsDecodedKB;
   assert.throws(() => formatComparisonMarkdown(before, invalid));
+  const cpuWarning = /Warning: CPU mismatch/;
+  const on = (report, cpu) => ({ ...report, environment: { cpu, cores: 4 } });
+  assert.doesNotMatch(formatComparisonMarkdown(on(before, 'AMD EPYC 7763'), on(after, 'AMD EPYC 7763')), cpuWarning);
+  const mismatched = formatComparisonMarkdown(on(before, 'AMD EPYC 9V45'), on(after, 'AMD EPYC 7763'));
+  assert.match(mismatched, /CPU before: AMD EPYC 9V45 \/ 4 cores · after: AMD EPYC 7763 \/ 4 cores/);
+  assert.match(mismatched, /Warning: CPU mismatch.*AMD EPYC 9V45.*AMD EPYC 7763/);
+  assert.match(formatComparisonMarkdown(before, after), cpuWarning);
   for (const script of ['bench-ci', 'bench-ci-report']) {
     const cli = spawnSync(process.execPath, [`scripts/speed/${script}.mjs`, '--compare', 'missing.json'], { encoding: 'utf8' });
     assert.equal(cli.status, 1);
@@ -60,4 +67,29 @@ test('workflow is manual-only on free hosted runners with bounded jobs', () => {
   const timeouts = [...workflow.matchAll(/timeout-minutes: (\d+)/g)].map(m => Number(m[1]));
   assert.equal(timeouts.length, runners.length);
   assert.ok(timeouts.every(n => n > 0 && n <= 20));
+});
+test('workflow builds in parallel, then measures base and candidate on one machine with optional switches on', () => {
+  const workflow = readFileSync('.github/workflows/speed-bench.yml', 'utf8');
+  const lines = workflow.split('\n');
+  const flagInputStart = lines.findIndex(line => line === '      all_flags_on:');
+  assert.ok(flagInputStart > 0);
+  const flagInputBlock = lines.slice(flagInputStart, flagInputStart + 6).map(line => line.trim());
+  assert.ok(flagInputBlock.includes('type: boolean'));
+  assert.ok(flagInputBlock.includes('default: false'));
+  const jobs = workflow.split('\njobs:\n')[1];
+  assert.deepEqual([...jobs.matchAll(/^  (\w+):/gm)].map(m => m[1]), ['build', 'measure']);
+  const measure = jobs.split('\n  measure:\n')[1];
+  const measureLines = measure.split('\n').map(line => line.trim());
+  assert.ok(measureLines.includes('needs: build'));
+  assert.equal(measureLines.some(line => line.startsWith('strategy:') || line.startsWith('matrix:')), false);
+  const timeout = Number(/timeout-minutes: (\d+)/.exec(measure)?.[1]);
+  assert.ok(timeout > 0 && timeout <= 20);
+  assert.ok(measureLines.some(line => line.includes("ALL_FLAGS_ON: '${{ inputs.all_flags_on }}'")));
+  assert.deepEqual(measureLines.filter(line => line.includes('seed-browser-smoke.mjs')), [
+    'node scripts/seed-browser-smoke.mjs --qa-journeys',
+    'if [ "$ALL_FLAGS_ON" = true ]; then node scripts/seed-browser-smoke.mjs --all-flags-on; fi',
+  ]);
+  const baseIdx = measureLines.indexOf('if [ "$COMPARE_BASE" = true ]; then measure base; fi');
+  const candIdx = measureLines.indexOf('measure candidate');
+  assert.ok(baseIdx > 0 && candIdx === baseIdx + 1);
 });

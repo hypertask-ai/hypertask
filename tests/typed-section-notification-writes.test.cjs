@@ -144,7 +144,7 @@ test(`section reorder optimistic first, canonical rank before view, same failed 
     sections: [section], currentUser: { id: 985 },
     reorderSectionsWithRank: () => ({ reorderedSections: [updatedSection], updatedSection, ranking: "A0050" }),
     updateCache: async (...args) => calls.push(["cache", ...args]), synchronizeBoardSectionOrder: async (...args) => calls.push(["sync", ...args]),
-    console: { log() {} }, toast: { error: (...args) => calls.push(["error", ...args]) },
+    console: { log() {} }, notifyError: (error, options) => calls.push(["error", options.fallback, error]),
   });
   const input = { source: { index: 0 }, destination: { index: 1 } };
   await fn(input);
@@ -155,6 +155,7 @@ test(`section reorder optimistic first, canonical rank before view, same failed 
   failure = true; calls.length = 0; await fn(input);
   assert.deepEqual(calls.map(([kind]) => kind), ["cache", "write", "error"]);
   assert.equal(calls[2][1], "Column order could not be saved");
+  assert.equal(calls[2][2].message, "denied");
 });
 test(`notification archive tutorial query, echo headers and unchanged task archive order`, async () => {
   const calls = [];

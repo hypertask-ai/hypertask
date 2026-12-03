@@ -27,6 +27,7 @@ import {
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useContext } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
@@ -588,18 +589,18 @@ export default function useSaveContent() {
           if (hasDraftInit) setHasDraftInit(false);
           saved = true;
         } else {
-          toast.error("Could not save description. Your changes are still here.");
+          notifyError(new Error("Could not save description. Your changes are still here."), { action: "save-description", fallback: "Could not save description. Your changes are still here.", status: response.status });
         }
       } catch (error) {
         console.log("🚀 ~ handleSubmit ~ error:", error)
-        toast.error("Could not save description. Your changes are still here.");
+        notifyError(error, { action: "save-description", fallback: "Could not save description. Your changes are still here." });
       }
     } else {
-      toast.error("Could not prepare description. Your changes are still here.");
+      notifyError(new Error("Could not prepare description. Your changes are still here."), { action: "prepare-description", fallback: "Could not prepare description. Your changes are still here." });
     }
     } catch (error) {
       console.log("🚀 ~ handleSubmit ~ error:", error)
-      toast.error("Could not save description. Your changes are still here.");
+      notifyError(error, { action: "save-description", fallback: "Could not save description. Your changes are still here." });
     } finally {
       console.log(
         " ============= Description upload finished ================="
@@ -631,7 +632,7 @@ export default function useSaveContent() {
         const result = await processHtml(content);
         const comment = comments.find((comment) => comment.id === id);
         if (!comment) {
-          toast.error("This comment no longer exists. Refresh the task and try again.");
+          notifyError(new Error("This comment no longer exists. Refresh the task and try again."), { action: "update-missing-comment", fallback: "This comment no longer exists. Refresh the task and try again.", bucket: "user" });
           return false;
         }
 
@@ -746,12 +747,11 @@ export default function useSaveContent() {
           return true;
         } else {
           console.error("Error updating comment:", data.error);
-          toast.error("Could not update comment. Your changes are still here.");
+          notifyError(new Error("Could not update comment. Your changes are still here."), { action: "update-comment", fallback: "Could not update comment. Your changes are still here.", status: response.status });
         }
       } catch (error) {
         console.error(error);
-        const message = showPlanLimitToast ? planLimitRefusalMessage(error) : null;
-        toast.error(message ?? "Could not update comment. Your changes are still here.");
+        notifyError(error, { action: "update-comment", fallback: (showPlanLimitToast && planLimitRefusalMessage(error)) || "Could not update comment. Your changes are still here." });
       }
     }
     return false;
@@ -807,7 +807,7 @@ export default function useSaveContent() {
         }));
       } catch (err: any) {
         if (err?.response?.status === 401) {
-          toast.error("Please log in to comment");
+          notifyError(err, { action: "create-comment", fallback: "Please log in to comment" });
           window.location.href = "/login";
           return;
         }
@@ -1091,7 +1091,7 @@ export default function useSaveContent() {
           const message = error instanceof UploadTooLargeError || error instanceof PlanLimitRefusal
             ? error.message
             : planLimitRefusalMessage(error) ?? `Could not upload "${uploadingName}". Please try again.`;
-          toast.error(message);
+          notifyError(error, { action: "upload-comment-attachment", fallback: message, bucket: error instanceof UploadTooLargeError || error instanceof PlanLimitRefusal ? "user" : undefined });
           return false;
         }
       }
