@@ -73,6 +73,7 @@ async function sweepReminders(): Promise<number> {
     where: {
       status: "Normal",
       remindAt: { lte: new Date() },
+      task: { status: { not: "Deleted" } },
     },
     orderBy: { remindAt: "asc" },
     take: SWEEP_BATCH,
