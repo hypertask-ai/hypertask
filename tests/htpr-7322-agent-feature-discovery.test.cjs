@@ -221,7 +221,8 @@ test('Decisions guidance stays lightweight and hello does not eagerly load the f
 
 test('hello and tool guidance explain the actual Decisions workflow, not structured records', async () => {
   const hello = load('src/lib/mcp/hello/getHelloPayload.ts', {
-    '@/lib/prisma': { default: { project: { findMany: async () => [] } } },
+    '@/lib/prisma': { default: { project: { findMany: async () => [], findFirst: async () => null }, agent: { findUnique: async () => null } } },
+    '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'read' },
     '@/lib/mcp/auth': {},
     '@/lib/flags': { isFeatureEnabled: async (key) => key === discoveryKey },
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },

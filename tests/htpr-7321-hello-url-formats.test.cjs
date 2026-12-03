@@ -11,7 +11,7 @@ function stubModule(relativePath, exports) {
 }
 
 function loadHello(projects) {
-  stubModule("src/lib/prisma.ts", { default: { project: { findMany: async () => projects } } });
+  stubModule("src/lib/prisma.ts", { default: { project: { findMany: async () => projects, findFirst: async () => projects[0] ?? null }, agent: { findUnique: async () => null } } });
   stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
   stubModule("src/lib/mcp/auth.ts", {
     checkMcpRateLimit: async () => null,

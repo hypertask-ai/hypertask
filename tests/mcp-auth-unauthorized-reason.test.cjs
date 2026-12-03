@@ -397,7 +397,8 @@ test('the real CLI status hello entry point preserves revoked reasons and still 
         return mcpUnauthorizedResponse(request, db)
       },
     },
-    '@/lib/prisma': { default: { project: { findMany: async () => [] } } },
+    '@/lib/prisma': { default: { project: { findMany: async () => [], findFirst: async () => null }, agent: { findUnique: async () => null } } },
+    '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'write' },
     '@/lib/flags': { isFeatureEnabled: async () => false },
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },
   })
