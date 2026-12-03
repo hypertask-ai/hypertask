@@ -275,6 +275,7 @@ async function boardReturn(t, flagOn) {
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) }, "@/store": { currentUserAtom: {} },
     "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : true) },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
   }).default;
   const renderer = createRoot(document.getElementById("root"));

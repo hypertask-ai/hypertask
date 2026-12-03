@@ -84,6 +84,7 @@ function fixture(t, { direct = false } = {}) {
     "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: authenticated }) },
     "@/hooks/useFlag": { useFlag: () => instant },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache, "@/lib/taskDetailInboxFlow": inbox,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask, editMode: "", cachedLayout: true }) },

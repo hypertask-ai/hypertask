@@ -8,7 +8,8 @@ import type { ITask } from "@/models/model";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
+import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, HTPR_9922_DEFER_BOARD_WARMING_FLAG } from "@/lib/flags/keys";
+import { PRODUCT_PERFORMANCE_READY_EVENT } from "@/lib/analytics/productPerformance";
 import { cachedTaskDetailKey, cachedTaskDetailLocation, findCachedTaskDetail, openCachedTaskDetail, type CachedTaskDetailLocation } from "@/lib/navigation/cachedTaskDetail";
 
 let loadedTaskDetail: typeof import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").default | undefined;
@@ -49,6 +50,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
   const [protectedSource, setProtectedSource] = useState<HTMLDivElement | null>(null);
   const [historyDestination, setHistoryDestination] = useState<{ pathname: string } | null>(null);
   const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
+  const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const [boardShell, setBoardShell] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -116,7 +118,47 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
     window.addEventListener("popstate", restoreSourceRoute, true);
     return () => window.removeEventListener("popstate", restoreSourceRoute, true);
   }, [location, accountId, router]);
-  useEffect(() => {
+  useEffect(deferBoardWarming ? () => {
+    if (accountId === null || currentUser?.id !== accountId ||
+        !pathname || !["/project", "/my-tasks", "/inbox"].includes(pathname)) return;
+    const connection = (window.navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }).connection;
+    let idle: number | undefined;
+    let timer: number | undefined;
+    let warming = false;
+    let ready = false;
+    const warm = () => {
+      if (warming) return;
+      warming = true;
+      void loadTaskDetail().catch(() => { warming = false; });
+    };
+    const onIntent = (event: Event) => {
+      if (event.type !== "pointerdown" &&
+          !(event.target instanceof Element && event.target.closest('[data-task-card], [id^="task-"][tabindex]'))) return;
+      warm();
+    };
+    const onReady = () => {
+      if (ready || warming) return;
+      ready = true;
+      const deferPhoneWarm = window.innerWidth < 768 && ["/project", "/inbox"].includes(pathname);
+      if (deferPhoneWarm || connection?.saveData || ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")) return;
+      timer = window.setTimeout(() => {
+        if (window.requestIdleCallback) idle = window.requestIdleCallback(warm);
+        else warm();
+      }, 750);
+    };
+    window.addEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
+    document.addEventListener("pointerover", onIntent, { passive: true });
+    document.addEventListener("pointerdown", onIntent, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener(PRODUCT_PERFORMANCE_READY_EVENT, onReady);
+      document.removeEventListener("pointerover", onIntent);
+      document.removeEventListener("pointerdown", onIntent, true);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  } : () => {
     if (accountId === null || currentUser?.id !== accountId ||
         !pathname || !["/project", "/my-tasks", "/inbox"].includes(pathname)) return;
     const connection = (window.navigator as Navigator & {
@@ -147,7 +189,7 @@ export default function CachedTaskDetailNavigation({ children, accountId }: {
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [accountId, currentUser?.id, pathname]);
+  }, [accountId, currentUser?.id, pathname, deferBoardWarming]);
   const task = location && queryClient.getQueryData<ITask>(
     cachedTaskDetailKey(location.accountId, location.taskId),
   );

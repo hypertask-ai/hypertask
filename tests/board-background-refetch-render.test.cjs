@@ -138,6 +138,7 @@ const moduleMocks = {
   "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/lib/firstScreen/boardDocument": { getBoardDocument: () => null },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/hooks/useFlag": { useFlag: () => layoutFlagsEnabled, useFlagReady: () => true, useFlagLoaded: () => true },
   "@/lib/flags/definitions/htpr-9361-blocked-view-done": { HTPR_9361_BLOCKED_VIEW_DONE_FLAG: "htpr-9361-blocked-view-done" },
 

@@ -42,10 +42,11 @@ function navigationMocks(client, pathname, react = React) {
     "@tanstack/react-query": { useQueryClient: () => client },
     "@/lib/state": { useRecoilValue: () => ({ id: 985 }) },
     "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: (key) => { if (["htpr-7129-board-card-fresh-after-escape"].includes(key)) return false; assert.fail(`Unexpected flag: ${key}`); } },
-    "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape" },
+    "@/hooks/useFlag": { useFlag: (key) => { if (["htpr-7129-board-card-fresh-after-escape", "htpr-9922-defer-board-warming"].includes(key)) return false; assert.fail(`Unexpected flag: ${key}`); } },
+    "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape", HTPR_9922_DEFER_BOARD_WARMING_FLAG: "htpr-9922-defer-board-warming" },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: ({ initialTask }) => React.createElement("article", { id: "ticket" }, initialTask.title, initialTask.description_.content) },
     "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   };
