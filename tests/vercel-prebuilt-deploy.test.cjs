@@ -15,7 +15,7 @@ test('only the latest production push builds, and only after the cutover switch'
   assert.deepEqual(workflow.on.push.branches, ['production']);
   assert.ok('workflow_dispatch' in workflow.on);
   assert.match(job.if, /github\.ref == 'refs\/heads\/production'/);
-  assert.match(job.if, /vars\.VERCEL_PREBUILT_DEPLOY == 'true'/);
+  assert.match(job.if, /vars\.VERCEL_PREBUILT_DEPLOY != 'false'/);
   assert.equal(job['runs-on'], 'ubuntu-latest');
   assert.equal(job['timeout-minutes'], 45);
   assert.deepEqual(workflow.permissions, { actions: 'write', contents: 'read' });
@@ -32,6 +32,21 @@ test('a missing DIRECT_URL secret fails before the build starts', () => {
   assert.match(guard.run, /DIRECT_URL GitHub secret is required for production migrations during vercel build/);
   assert.match(guard.run, /exit 1/);
   assert.ok(stepIndex('Require migration database URL') < stepIndex('Pull production settings'));
+});
+
+test('git auto-builds are disconnected on every production run, before any build decision', () => {
+  const disconnect = step('Disconnect Vercel git auto-builds');
+  assert.ok(disconnect);
+  assert.equal(disconnect.if, undefined);
+  assert.equal(disconnect.env.VERCEL_TOKEN, '${{ secrets.VERCEL_TOKEN }}');
+  assert.ok(stepIndex('Disconnect Vercel git auto-builds') < stepIndex('Decide whether app inputs changed since the live deploy'));
+  assert.match(disconnect.run, /v9\/projects\/\$VERCEL_PROJECT_ID\?teamId=\$VERCEL_ORG_ID/);
+  assert.match(disconnect.run, /\.link\.type \/\/ empty/);
+  assert.match(disconnect.run, /-X PATCH/);
+  assert.match(disconnect.run, /-d '\{"gitRepository":null\}'/);
+  assert.match(disconnect.run, /Vercel git auto-builds already disconnected\./);
+  assert.match(disconnect.run, /exit 0/);
+  assert.match(disconnect.run, /::error::Failed to disconnect Vercel git auto-builds/);
 });
 
 test('the build sees the production ref, built SHA and migration URL', () => {
