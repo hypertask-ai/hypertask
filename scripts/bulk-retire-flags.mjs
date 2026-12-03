@@ -215,17 +215,18 @@ function readDefinitions(root) {
   const definitions = new Map(), directory = path.join(root, DEFINITIONS);
   if (existsSync(directory)) for (const name of readdirSync(directory).sort()) {
     if (!name.endsWith(".ts") || name.includes(".generated.")) continue;
-    const identifier = /export const ([A-Za-z0-9_$]+)\s*=/.exec(readFileSync(path.join(directory, name), "utf8"))?.[1];
-    if (identifier) definitions.set(name.slice(0, -3), { identifier });
+    const text = readFileSync(path.join(directory, name), "utf8");
+    const identifier = /export const ([A-Za-z0-9_$]+)\s*=/.exec(text)?.[1];
+    if (identifier) definitions.set(name.slice(0, -3), { identifier, highRisk: /\bhighRisk\s*:/.test(text) });
   }
   return definitions;
 }
-function dueEntries(flagStates, now) {
+function dueEntries(flagStates, definitions, now) {
   const rows = Array.isArray(flagStates) ? flagStates : Object.entries(flagStates ?? {}).map(([key, value]) => ({ key, ...value }));
   const releasedAt = (entry) => Date.parse(entry.releasedAt ?? entry.shippedOn ?? "");
   return rows.filter((entry) => entry && entry.mode === "EVERYONE" && !entry.keep &&
     !(typeof entry.removalTaskId === "number" && entry.removalTaskId > 0) &&
-    Number.isFinite(releasedAt(entry)) && now.getTime() - releasedAt(entry) >= removalWindowDays({ kind: entry.kind }) * DAY_MS
+    Number.isFinite(releasedAt(entry)) && now.getTime() - releasedAt(entry) >= removalWindowDays({ kind: entry.kind, highRisk: Boolean(entry.highRisk || definitions.get(entry.key)?.highRisk) }) * DAY_MS
   ).sort((left, right) => (releasedAt(left) - releasedAt(right)) || (left.key < right.key ? -1 : 1));
 }
 async function regenerateIndex(root) {
@@ -248,12 +249,14 @@ export async function bulkRetireFlags(options = {}) {
   else if (flagStates === undefined) {
     const token = env.AGENT_TOKEN || env.HYPERTASKS_JWT_TOKEN;
     if (!token) throw new Error("Provide --flag-states <json> or AGENT_TOKEN/HYPERTASKS_JWT_TOKEN");
-    const response = await fetchImpl(`https://app.hypertask.ai/api/${env.AGENT_TOKEN ? "mcp" : "admin"}/flags`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    let agent = Boolean(env.AGENT_TOKEN);
+    try { agent ||= Boolean(JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"))?.agentId); } catch {}
+    const response = await fetchImpl(`https://app.hypertask.ai/api/${agent ? "mcp" : "admin"}/flags`, { headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (!response.ok) throw new Error(`Failed to load live flags: ${response.status}`);
     flagStates = await response.json();
   }
   flagStates = flagStates?.flags ?? flagStates;
-  const ts = loadTypeScript(), due = dueEntries(flagStates, now), definitions = readDefinitions(root);
+  const ts = loadTypeScript(), definitions = readDefinitions(root), due = dueEntries(flagStates, definitions, now);
   const sources = new Map([...codeFiles(root, "src"), ...codeFiles(root, "tests")].map((file) => [file, readFileSync(path.join(root, file), "utf8")]));
   const skippedByReason = {}, skip = (reason) => { skippedByReason[reason] = (skippedByReason[reason] ?? 0) + 1; };
   const consumers = (key, identifier) => [...sources.keys()].filter((file) => file.startsWith("src/") && file !== "src/lib/flags.ts" && !file.startsWith(DEFINITIONS) &&
@@ -293,13 +296,10 @@ export async function bulkRetireFlags(options = {}) {
     if (added && source.includes(RETIRED_MARKER)) writeFileSync(flagsPath, source.replace(RETIRED_MARKER, RETIRED_MARKER + added));
   }
   const migrations = path.join(root, "src/prisma/migrations");
-  const existing = existsSync(migrations) ? readdirSync(migrations).filter((name) => name.endsWith(`_${values["migration-name"]}`)).sort().at(-1) : undefined;
-  const directory = path.join(migrations, existing ?? `${now.toISOString().replace(/[-:TZ]/g, "").slice(0, 14)}_${values["migration-name"]}`);
-  const migrationPath = path.join(directory, "migration.sql");
-  const lines = new Set(existing && existsSync(migrationPath) ? readFileSync(migrationPath, "utf8").split("\n").filter(Boolean) : []);
-  for (const key of keys) lines.add(`DELETE FROM "FeatureFlag" WHERE "key" = '${key}';`);
+  const directory = path.join(migrations, `${now.toISOString().replace(/[-:TZ]/g, "").slice(0, 14)}_${values["migration-name"]}`);
+  if (existsSync(directory)) throw new Error(`Migration already exists: ${directory}`);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(migrationPath, `${[...lines].join("\n")}\n`);
+  writeFileSync(path.join(directory, "migration.sql"), `${keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';`).join("\n")}\n`);
   await regenerateIndex(root);
   console.log(JSON.stringify(summary, null, 2));
   return summary;
