@@ -71,7 +71,7 @@ interface IProps {
   dragSnapshot?: DraggableStateSnapshot;
 }
 
-type TaskContentProps = IProps & { phoneHoldSelect: boolean; hasDraft: boolean };
+type TaskContentProps = IProps & { phoneHoldSelect: boolean; deferBoardWarming: boolean; hasDraft: boolean };
 
 const TaskContent = ({
   task,
@@ -92,11 +92,10 @@ const TaskContent = ({
   blockingUser,
   dragProvided,
   dragSnapshot,
-  phoneHoldSelect,
+  phoneHoldSelect, deferBoardWarming,
   hasDraft,
 }: TaskContentProps) => {
   const boardInboxArchive = useFlag(HTPR_8625_BOARD_INBOX_ARCHIVE_FLAG);
-  const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const isApple = useDeviceContext();
   const {
     selectedCount: bulkSelectedCount,
@@ -979,9 +978,12 @@ const TaskContentWithOwnDrafts = React.memo(function TaskContentWithOwnDrafts(pr
 
 export default function Task(props: IProps) {
   const phoneHoldSelect = useFlag(HTPR_7263_PHONE_HOLD_SELECT_FLAG);
+  const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
   const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const boardCardData = useBoardCardData(props.task.projectId);
-  const contentProps = { ...props, phoneHoldSelect: Boolean(phoneHoldSelect) };
+  const contentProps = deferBoardWarming
+    ? { ...props, phoneHoldSelect: Boolean(phoneHoldSelect), deferBoardWarming: true }
+    : { ...props, phoneHoldSelect: Boolean(phoneHoldSelect), deferBoardWarming: false };
   return boardCardDataOnce && boardCardData ? (
     <MemoizedTaskContent {...contentProps} hasDraft={boardCardData.draftTaskIds.has(props.task.id)} />
   ) : (
