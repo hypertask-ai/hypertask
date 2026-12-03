@@ -256,13 +256,13 @@ export async function GET(request: NextRequest) {
           orderBy: { labelId: 'asc' },
         },
         relatedFromTasks: {
-          where: { relationType: 'BlockedBy', ...(ctx.teamScope == null ? {} : { targetTask: { project: projectAccessWhere } }) },
+          where: { relationType: 'BlockedBy', targetTask: { status: 'Normal', ...(ctx.teamScope == null ? {} : { project: projectAccessWhere }) } },
           select: {
             targetTask: { select: { status: true, section: true, projectId: true } },
           },
         },
         relatedToTasks: {
-          where: { relationType: 'BlockedTo', ...(ctx.teamScope == null ? {} : { sourceTask: { project: projectAccessWhere } }) },
+          where: { relationType: 'BlockedTo', sourceTask: { status: 'Normal', ...(ctx.teamScope == null ? {} : { project: projectAccessWhere }) } },
           select: {
             sourceTask: { select: { status: true, section: true, projectId: true } },
           },
