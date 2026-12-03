@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 type AgentWebhookTarget = {
   id: string;
@@ -73,7 +74,7 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
         deliveries?: Delivery[];
         error?: string;
       };
-      if (!response.ok || !data.success) throw new Error(data.error ?? "Could not load webhook");
+      if (!response.ok || !data.success) throw Object.assign(new Error(data.error ?? "Could not load webhook"), { status: response.status, response: { status: response.status, data } });
       const next = data.subscription ?? null;
       setSubscription(next);
       setDeliveries(data.deliveries ?? []);
@@ -82,7 +83,7 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
       setActive(next?.active ?? true);
       setEvents(next?.events?.length ? next.events : [...EVENTS]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not load webhook");
+      notifyError(error, { action: "load-agent-webhook", fallback: "Could not load webhook" });
     } finally {
       setLoading(false);
     }
@@ -93,8 +94,8 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
   }, [load]);
 
   const save = async (rotateSecret = false) => {
-    if (!url.trim()) return toast.error("Enter an HTTPS endpoint");
-    if (events.length === 0) return toast.error("Select at least one event");
+    if (!url.trim()) return notifyError(new Error("Enter an HTTPS endpoint"), { action: "validate-webhook-url", fallback: "Enter an HTTPS endpoint", bucket: "user" });
+    if (events.length === 0) return notifyError(new Error("Select at least one event"), { action: "validate-webhook-events", fallback: "Select at least one event", bucket: "user" });
     setSaving(true);
     try {
       const response = await fetch(`/api/agents/${agent.id}/webhook`, {
@@ -115,13 +116,13 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
         error?: string;
       };
       if (!response.ok || !data.success || !data.subscription) {
-        throw new Error(data.error ?? "Could not save webhook");
+        throw Object.assign(new Error(data.error ?? "Could not save webhook"), { status: response.status, response: { status: response.status, data } });
       }
       setSubscription(data.subscription);
       setRevealedSecret(data.secret ?? null);
       toast.success(rotateSecret ? "Webhook secret rotated" : "Webhook saved");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save webhook");
+      notifyError(error, { action: "save-agent-webhook", fallback: "Could not save webhook" });
     } finally {
       setSaving(false);
     }
@@ -132,13 +133,13 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
     setSaving(true);
     try {
       const response = await fetch(`/api/agents/${agent.id}/webhook`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete webhook");
+      if (!response.ok) throw Object.assign(new Error("Could not delete webhook"), { status: response.status });
       setSubscription(null);
       setDeliveries([]);
       setRevealedSecret(null);
       toast.success("Webhook deleted");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete webhook");
+      notifyError(error, { action: "delete-agent-webhook", fallback: "Could not delete webhook" });
     } finally {
       setSaving(false);
     }
@@ -152,11 +153,11 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
         body: JSON.stringify({ action: "replay", deliveryId }),
       });
       const data = (await response.json()) as { success?: boolean; error?: string };
-      if (!response.ok || !data.success) throw new Error(data.error ?? "Could not replay delivery");
+      if (!response.ok || !data.success) throw Object.assign(new Error(data.error ?? "Could not replay delivery"), { status: response.status, response: { status: response.status, data } });
       toast.success("Delivery queued again");
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not replay delivery");
+      notifyError(error, { action: "replay-webhook-delivery", fallback: "Could not replay delivery" });
     }
   };
 
@@ -170,12 +171,12 @@ export default function AgentWebhookPanel({ agent }: { agent: AgentWebhookTarget
       });
       const data = (await response.json()) as { success?: boolean; error?: string };
       if (!response.ok || !data.success) {
-        throw new Error(data.error ?? "Could not send test delivery");
+        throw Object.assign(new Error(data.error ?? "Could not send test delivery"), { status: response.status, response: { status: response.status, data } });
       }
       toast.success("Signed test delivery queued");
       await load();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not send test delivery");
+      notifyError(error, { action: "send-webhook-test", fallback: "Could not send test delivery" });
     } finally {
       setTesting(false);
     }

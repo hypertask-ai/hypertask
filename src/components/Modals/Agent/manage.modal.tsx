@@ -15,6 +15,7 @@ import {
 } from "@/components/Common/CommonModalComponents";
 import { ModalBody } from "reactstrap";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   Copy,
   Inbox,
@@ -73,7 +74,7 @@ function agentLastPostedLine(agent: IAgent): string {
 function copyToClipboard(text: string, label: string) {
   navigator.clipboard.writeText(text).then(
     () => toast.success(`${label} copied`),
-    () => toast.error("Failed to copy"),
+    () => notifyError(new Error("Failed to copy"), { action: "copy-agent-value", fallback: "Failed to copy", bucket: "user" }),
   );
 }
 
@@ -121,11 +122,11 @@ function AgentConnectPanel({
         method: "DELETE",
       });
       const data = (await res.json()) as { success?: boolean; error?: string };
-      if (!data.success) throw new Error(data.error ?? "Failed");
+      if (!data.success) throw Object.assign(new Error(data.error ?? "Could not revoke token"), { status: res.status, response: { status: res.status, data } });
       onTokenChange(null);
       toast.success("Token revoked");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not revoke token");
+      notifyError(e, { action: "revoke-agent-token", fallback: "Could not revoke token" });
     }
   };
 
@@ -271,16 +272,14 @@ const ManageAgentsModal: React.FC<ManageModalProps> = ({
       };
       const token = data.token;
       if (!data.success || !token) {
-        throw new Error(data.error ?? "Failed to generate token");
+        throw Object.assign(new Error(data.error ?? "Failed to generate token"), { status: res.status, response: { status: res.status, data } });
       }
       setAgentTokenOverrides((current) => ({
         ...current,
         [agentId]: token,
       }));
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not generate token",
-      );
+      notifyError(error, { action: "generate-agent-token", fallback: "Could not generate token" });
     } finally {
       tokenRequestsInFlightRef.current.delete(agentId);
       setGeneratingAgentIds((current) => {
@@ -304,11 +303,7 @@ const ManageAgentsModal: React.FC<ManageModalProps> = ({
 
   useEffect(() => {
     if (agentsError) {
-      toast.error(
-        agentsError instanceof Error
-          ? agentsError.message
-          : "Failed to load agents",
-      );
+      notifyError(agentsError, { action: "load-agents", fallback: "Failed to load agents" });
     }
   }, [agentsError]);
 
@@ -423,9 +418,7 @@ const ManageAgentsModal: React.FC<ManageModalProps> = ({
           : []),
       ]).catch(() => undefined);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not disable agent",
-      );
+      notifyError(error, { action: "disable-agent", fallback: "Could not disable agent" });
     } finally {
       disableInFlightRef.current = false;
     }
@@ -597,11 +590,7 @@ const ManageAgentsModal: React.FC<ManageModalProps> = ({
                                                 `${a.displayName} was added to ${currentBoardName}`,
                                               ),
                                             onError: (error) =>
-                                              toast.error(
-                                                error instanceof Error
-                                                  ? error.message
-                                                  : "Could not add agent to board",
-                                              ),
+                                              notifyError(error, { action: "add-agent-to-board", fallback: "Could not add agent to board" }),
                                           },
                                         );
                                       }}
