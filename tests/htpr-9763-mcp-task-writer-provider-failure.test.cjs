@@ -31,6 +31,7 @@ function harness(draftOutcome) {
     "@/lib/errors/reportError": { reportError: async report => { aiReports.push(report); } },
   });
   const { POST } = load("src/app/api/mcp/ai/task-writer/route.ts", {
+    "@/lib/ai/ownKeyNoCredit": { OWN_KEY_NO_CREDIT_ERROR_NAME: "OwnKeyNoCreditError" },
     "@/app/api/ai/_lib/skillAccess": { AccountSkillAccessError: class extends Error {} },
     "@/lib/mcp/routeWrapper": wrapper,
     "@/app/api/ai/_lib/aiFunding": createAiFundingStub(),

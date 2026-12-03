@@ -13,6 +13,7 @@ import {
 } from "@/app/api/ai/_lib/taskWriterRun";
 import { generateTaskWriterDraft } from "@/app/api/ai/_lib/taskWriterDraft";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
+import { OWN_KEY_NO_CREDIT_ERROR_NAME } from "@/lib/ai/ownKeyNoCredit";
 
 async function isAllowanceLimitMessage(message: string) {
   if (!message.includes("AI allowance")) return false;
@@ -105,6 +106,9 @@ export async function POST(request: NextRequest) {
         { success: false, error: error.message },
         { status: 403 }
       );
+    }
+    if (error instanceof Error && error.name === OWN_KEY_NO_CREDIT_ERROR_NAME) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
     }
     const message = errorMessage(error);
     if (await isAllowanceLimitMessage(message)) {

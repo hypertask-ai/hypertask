@@ -100,8 +100,12 @@ const OWN_KEY_PROVIDER_NAMES: Record<string, string> = {
   "byok:baseten": "Baseten",
 };
 
+export function ownKeyProviderName(provider: string | null | undefined) {
+  return provider ? OWN_KEY_PROVIDER_NAMES[provider] ?? null : null;
+}
+
 export function ownKeyRejectedMessage(provider: string | null | undefined) {
-  const name = provider ? OWN_KEY_PROVIDER_NAMES[provider] : undefined;
+  const name = ownKeyProviderName(provider);
   if (!name) return null;
   return `Your ${name} key was rejected. Update it in Settings, AI, Bring your own key.`;
 }

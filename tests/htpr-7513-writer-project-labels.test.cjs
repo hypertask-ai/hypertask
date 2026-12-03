@@ -150,6 +150,7 @@ function harness(options = {}) {
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "", resolveAiUsageTaskId: async () => null },
   });
   const draft = moduleWithStubs("src/app/api/ai/_lib/taskWriterDraft.ts", {
+    "@/lib/ai/ownKeyNoCredit": { ownKeyNoCreditRefusal: async () => null },
     ai,
     "./modelProvider": { configureAiModelUsage: (_model, record) => usage.push(plain(record)) },
     "./editorAi": editor,
@@ -216,6 +217,7 @@ function harness(options = {}) {
   };
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
+    "@/lib/ai/ownKeyNoCredit": { OWN_KEY_NO_CREDIT_ERROR_NAME: "OwnKeyNoCreditError" },
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) },
     "@/lib/errors/reportError": { reportError: async (record) => reports.push(record) },
