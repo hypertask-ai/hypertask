@@ -9,7 +9,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const navigation = "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx";
 const card = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
-const cardPrefetch = "src/hooks/Task Detail/usePrefetchTaskDetail.ts";
+const cardPrefetch = "src/lib/navigation/cardPrefetchIntent.ts";
 function expression(file, predicate, environment, modules = {}) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "..", file), "utf8"), ts.ScriptTarget.Latest, true);
   let match;
@@ -33,18 +33,6 @@ function expression(file, predicate, environment, modules = {}) {
 const variable = name => node => ts.isVariableDeclaration(node) && node.name.getText() === name;
 const effect = (...dependencies) => node => ts.isCallExpression(node) && node.expression.getText() === "useEffect" &&
   node.arguments[1] && dependencies.every(dependency => node.arguments[1].elements.some(element => element.getText() === dependency));
-
-const cardPrefetchStubs = {
-  react: { useCallback: callback => callback },
-  "@tanstack/react-query": { useQueryClient: () => ({}) },
-  "@/lib/constants": { default: {} },
-  "@/lib/configs/taskDetail.config": { default: { queryKeys: {} } },
-  "@/models/model": {},
-  "@/hooks/MultiPages/Tasks/useGetTask": { fetchSingleTask: async () => ({}) },
-  "@/utils/api/global": { default: {} },
-  "@/utils/api/Task Detail": { fetchCommentsHelper: async () => ({}), getAllFollowers: async () => [], getDraftsHelper: async () => ({}) },
-  "@/lib/taskDetailReads": { fetchScopedTaskDetail: async () => ({}), fetchTaskDetailMeta: async () => undefined, taskDetailReadKey: () => [], TASK_DETAIL_READ_FRESH_MS: 0 },
-};
 
 function fixture(t, enabled, options = {}) {
   const dom = new JSDOM('<div id="sectionsContainer"></div><div id="task-1" tabindex="0"><span>Card</span></div>');
@@ -190,7 +178,7 @@ function cardHarness(t, enabled) {
   let prefetches = 0;
   const environment = {
     window, document, Event: window.Event, KeyboardEvent: window.KeyboardEvent,
-    listenForCardIntent: loadModule(path.join(__dirname, "..", cardPrefetch), cardPrefetchStubs).listenForCardIntent,
+    listenForCardIntent: loadModule(path.join(__dirname, "..", cardPrefetch), {}).listenForCardIntent,
     prefetchTaskDetail: () => { prefetches += 1; },
     taskRef: { current: document.getElementById("task-1") },
     useCallback: callback => callback,

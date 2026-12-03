@@ -37,7 +37,8 @@ import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFuncti
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
 import { getTaskShortcutAction } from "@/lib/keyboard/taskShortcuts";
-import { listenForCardIntent, usePrefetchTaskDetail } from "@/hooks/Task Detail/usePrefetchTaskDetail";
+import { usePrefetchTaskDetail } from "@/hooks/Task Detail/usePrefetchTaskDetail";
+import { listenForCardIntent } from "@/lib/navigation/cardPrefetchIntent";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
