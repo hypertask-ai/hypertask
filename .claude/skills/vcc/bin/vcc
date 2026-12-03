@@ -323,8 +323,34 @@ brain_label_check() {
   printf 'vcc: board %s offers no %s; using %s\n' "$project" "${brain[0]}" "$to" >&2
   brain_args_swap "${brain[0]}" "$to"
 }
+REPO_ROOT=${VCC_REPO_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd)}
+settled_decision_check() {
+  local gate="$REPO_ROOT/scripts/check-settled-decisions.mjs" text='' file='' out
+  case "${1:-} ${2:-}" in
+    'comment add'|'comments add'|'task create'|'tasks create'|'task update'|'tasks update') ;;
+    *) return 0 ;;
+  esac
+  [ -f "$gate" ] || return 0
+  command -v node >/dev/null 2>&1 || return 0
+  shift 2
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --text|--body|--description) text=${2:-}; file=''; [ "$#" -ge 2 ] && shift ;;
+      --file|--description-file) file=${2:-}; text=''; [ "$#" -ge 2 ] && shift ;;
+      --text=*|--body=*|--description=*) text=${1#*=}; file='' ;;
+      --file=*|--description-file=*) file=${1#*=}; text='' ;;
+    esac
+    shift
+  done
+  [ -z "$file" ] || text=$(cat -- "$file" 2>/dev/null) || return 0
+  [ -n "$text" ] || return 0
+  out=$(printf '%s' "$text" | node "$gate" --check-stdin 2>&1) && return 0
+  printf 'vcc: refused, this repeats a settled decision.\n%s\n' "$out" >&2
+  exit 5
+}
 people_content "$@"
 question_comment "$@"
+settled_decision_check "$@"
 
 completion_move() {
   local section='' project='' destination='' target_section='' out arg checker="$HOME/.agents/skills/ship/scripts/ship-check"

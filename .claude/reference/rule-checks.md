@@ -24,6 +24,7 @@
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
 | Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only. | `scripts/check-no-paid-api-tooling.mjs`, `tests/no-paid-api-tooling.test.cjs` |
+| Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live). | `scripts/check-settled-decisions.mjs`, `tests/settled-decisions.test.cjs`, `.claude/skills/vcc/bin/vcc` |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |
