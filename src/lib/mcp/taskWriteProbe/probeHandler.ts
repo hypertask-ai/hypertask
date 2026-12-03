@@ -1,7 +1,7 @@
 import type { McpAuthContext } from "@/lib/mcp/auth/types";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from 'next/server'
-import { probeProjectName, type TaskWriteProbeResult, type TaskWriteProbeDeps } from '@/lib/taskCardActions/writeProbe'
+import type { TaskWriteProbeResult, TaskWriteProbeDeps } from '@/lib/taskCardActions/writeProbe'
 
 
 type NextResponseOrNull = NextResponse | null
@@ -51,11 +51,14 @@ export type TaskWriteProbeProvisionHandlerDeps = {
   checkRateLimit: (request: NextRequest) => Promise<NextResponseOrNull>
   validateAuth: (request: NextRequest) => Promise<McpAuthContext | null>
   ensureFixture: (userId: number) => Promise<{ id: number }>
+  projectName?: (userId: number) => string
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' }
+const defaultProjectName = (userId: number) => `ht-task-write-probe-u${userId}`
 
 export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisionHandlerDeps) {
+  const resolveProjectName = deps.projectName ?? defaultProjectName
   return async function POST(request: NextRequest): Promise<NextResponse> {
     const rateLimited = await deps.checkRateLimit(request)
     if (rateLimited) return rateLimited
@@ -77,7 +80,7 @@ export function createTaskWriteProbeProvisionHandler(deps: TaskWriteProbeProvisi
     try {
       const fixture = await deps.ensureFixture(ctx.user.id)
       return NextResponse.json(
-        { success: true, fixture: { taskId: fixture.id, projectName: probeProjectName(ctx.user.id) } },
+        { success: true, fixture: { taskId: fixture.id, projectName: resolveProjectName(ctx.user.id) } },
         { status: 200, headers: noStore },
       )
     } catch (err) {
