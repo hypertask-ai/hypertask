@@ -99,7 +99,8 @@ test("increasing the count by one returns the extra finding", async () => {
 test("inserting a new raw error before legacy calls reports the inserted line", async () => {
   const { newRawToastErrorFindings } = await rulePromise;
   const baseSource = rawErrors(2);
-  const headSource = baseSource.replace("\n", '\ntoast.error("New failure");\n');
+  const [importLine, ...legacyLines] = baseSource.split("\n");
+  const headSource = [importLine, 'toast.error("New failure");', ...legacyLines].join("\n");
   const findings = newRawToastErrorFindings(baseSource, headSource, "src/lib/scratch/toast.ts");
   assert.equal(findings.length, 1);
   assert.equal(findings[0].ruleId, ruleId);
