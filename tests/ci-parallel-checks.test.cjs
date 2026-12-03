@@ -16,6 +16,7 @@ const lanes = [
   "github-comments",
   "guarded-writes",
   "lint-overlap-guard",
+  "no-raw-toast-error",
   "oxlint",
   "paid-api-cost-notes",
   "skip-metadata",
