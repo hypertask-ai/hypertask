@@ -273,7 +273,10 @@ test("prune failures never break smoke and log only the safe error message", asy
     const { events, logged, response, result } = await smokeRoute({ pruneError });
     assert.deepEqual(events, ["lock", "prune", "smoke", "prune", "unlock"]);
     assert.deepEqual(response.body, { success: true, result });
-    assert.deepEqual(logged, [[message], [message]]);
+    assert.deepEqual(logged, [
+      ["[core-actions-smoke] Fixture prune failed:", { error: message }],
+      ["[core-actions-smoke] Fixture prune failed:", { error: message }],
+    ]);
   }
 });
 

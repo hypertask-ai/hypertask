@@ -179,9 +179,9 @@ export async function POST(request: NextRequest) {
               prisma,
             );
           } catch (error) {
-            console.error(
-              error instanceof Error ? error.message : "unknown error",
-            );
+            console.error("[core-actions-smoke] Fixture prune failed:", {
+              error: error instanceof Error ? error.message : "unknown error",
+            });
           }
         };
         if (shouldPrune) await runPrune();
