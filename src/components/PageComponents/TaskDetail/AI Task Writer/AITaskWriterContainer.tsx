@@ -287,10 +287,7 @@ const AITaskWriterContainer: React.FC<
         );
       } catch (error) {
         console.error("AI task writer request failed:", error);
-        notifyError(error, {
-          action: "send-ai-task-writer-request",
-          fallback: "Could not send the request. Try again.",
-        });
+        notifyError(error, { action: "send-ai-task-writer-request", fallback: "Could not send the request. Try again." });
       } finally {
         mobileCreateRequestPendingRef.current = false;
         if (onCreateTaskFailure) setMobileRequestFinished(true);

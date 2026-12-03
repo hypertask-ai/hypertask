@@ -70,6 +70,7 @@ const CreateTaskModalBody: React.FC<IProps> = ({ }) => {
                 notifyError(error, {
                     action: "open-new-task-ai-chat",
                     fallback: error instanceof PlanLimitRefusal ? error.message : "Could not open AI chat. Your task draft is still here.",
+                    bucket: error instanceof PlanLimitRefusal ? "user" : undefined,
                 })
             } finally {
                 setUploadInProgress(false)
