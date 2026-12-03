@@ -2,12 +2,13 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG } from "@/lib/flags/keys";
+import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import { useSetRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { useEffect, useLayoutEffect } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import axios from "axios";
 import { AI_TASK_WRITER_EVENT, AITaskWriterEventDetail } from "../PageComponents/TaskDetail/TopRow/CreateSummaryButton";
@@ -21,10 +22,8 @@ type AIGeneratedAttachment = {
   preview: string;
 };
 import type { TaskDetailEditorPresentation } from "./taskDetailEditorPresentation";
-import { useFlag as useStableLayoutFlag } from "@/hooks/useFlag";
-import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation) {
-  const stableLayout = useStableLayoutFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
+  const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const { setShouldShowAITaskWriter, shouldTriggerAiTaskWriter, mode, reply, editor, isMbl, isSelected, handleFocus, shouldShowFullAiTaskWriter, divIds, calculatePopoverPosition, updateDrafts, editorContent, setEditorContent, defaultContent, resetDraft, discardDraft, setResetDraft, id, setAiTriggerData, currentTask, suggestReplyAbortRef, shouldShowInlineDraftAiRef, setTrigger, setEmojiGifPicker, handleOutsideClickDescription, handleOutsideClickComment } = context;
 
 
@@ -148,8 +147,8 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
       }
       setShouldShowAITaskWriter(false);
       void runCommentSkill(currentTask.id, event.detail.prompt, editor?.getText() ?? "").then((sent) => {
-        if (!sent) toast.error("Could not run the skill. Please try again.");
-      }).catch(() => toast.error("Could not run the skill. Please try again."));
+        if (!sent) notifyError(new Error("Could not run the skill. Please try again."), { action: "run-comment-skill", fallback: "Could not run the skill. Please try again.", bucket: "user" });
+      }).catch((error) => notifyError(error, { action: "run-comment-skill", fallback: "Could not run the skill. Please try again." }));
     };
   }
 
@@ -201,7 +200,7 @@ export function useTaskDetailEditorEvents(context: TaskDetailEditorPresentation)
       } catch (error) {
         toast.dismiss(loadingToast);
         if (!axios.isCancel(error)) {
-          toast.error("Could not generate a reply suggestion");
+          notifyError(error, { action: "suggest-comment-reply", fallback: "Could not generate a reply suggestion" });
         }
       } finally {
         if (suggestReplyAbortRef.current === abortController)
