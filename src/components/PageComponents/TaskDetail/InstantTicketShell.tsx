@@ -1,10 +1,8 @@
 "use client";
 
 import { startTransition, useContext, useEffect, useState, type CSSProperties } from "react";
-import { ArrowLeft } from "lucide-react";
 import type { ITask } from "@/models/model";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { StaticDescriptionBody } from "./CommentAndDescription/DescriptionContainer/StaticDescriptionShell";
 
 const TITLE_STYLE = {
   resize: "none",
@@ -34,6 +32,10 @@ export function useTicketHydrated(key: string | null, load: () => Promise<unknow
   return key !== null && hydrated === key;
 }
 
+function descriptionPreview(html: string) {
+  return html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 function ticketFacts(task: ITask) {
   return [
     task.section,
@@ -47,6 +49,7 @@ function ticketFacts(task: ITask) {
 export default function InstantTicketShell({ task }: { task: ITask }) {
   const isMbl = useContext(MobileViewContext);
   const facts = ticketFacts(task);
+  const preview = descriptionPreview(task.description_?.content ?? "");
   const pills = facts.map((fact, index) => (
     <span key={`${index}:${fact}`} className="max-w-full truncate rounded-[4px] border border-border-light-gray-thin px-2 py-0.5 text-meta text-text-light-gray">
       {fact}
@@ -79,22 +82,14 @@ export default function InstantTicketShell({ task }: { task: ITask }) {
           <div className={isMbl ? "flex w-full flex-col gap-3 px-4" : "mt-0 flex w-full flex-1 gap-6 pl-1 @xs:px-[18px] @sm:px-16 @xl:px-16"}>
             {isMbl && pills.length > 0 && <div className="flex flex-wrap gap-2">{pills}</div>}
             <div className="min-w-0 flex-1">
-              <StaticDescriptionBody html={task.description_?.content ?? ""} isMbl={!!isMbl} />
+              {preview !== "" && (
+                <p className="whitespace-pre-wrap text-content text-white-black">{preview}</p>
+              )}
             </div>
             {!isMbl && <div className="flex w-[260px] shrink-0 flex-col items-start gap-2 pt-2">{pills}</div>}
           </div>
         </div>
       </div>
-      {!isMbl && (
-        <button
-          type="button"
-          aria-label="Back"
-          onClick={() => window.history.back()}
-          className="fixed left-3 top-10 z-sticky flex size-10 items-center justify-center text-text-light-gray hover:text-white-black xl:left-10"
-        >
-          <ArrowLeft size={18} strokeWidth={1.75} />
-        </button>
-      )}
     </div>
   );
 }
