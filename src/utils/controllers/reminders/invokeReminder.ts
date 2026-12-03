@@ -6,12 +6,6 @@ import {
   withTaskInboxWriteLock,
 } from "@/lib/taskCardActions/writeLocks";
 import { syncMyTasksSnoozeFromReminder } from "@/utils/controllers/tasks/myTasksSnooze";
-import {
-  isFeatureEnabled,
-  HTPR_7061_REMIND_WITHOUT_INBOX_FLAG,
-  HTPR_7064_INBOX_REMIND_RETURNS_FLAG,
-} from "@/lib/flags";
-
 
 type ClaimedReminderRow = {
   id: number;
@@ -134,9 +128,6 @@ const restoreReminderNotifications = async (
     })
   console.log("🚀 ~ notifications:", notifications)
 
-  const restoreArchivedAt = notifications.length > 0 &&
-    await isFeatureEnabled(HTPR_7064_INBOX_REMIND_RETURNS_FLAG, reminder.userId);
-
   for (const notf of notifications){
     await client.notification.update({
       where:{
@@ -146,12 +137,12 @@ const restoreReminderNotifications = async (
         status:"Normal",
         returnedFromReminders:true,
         seen:false,
-        ...(restoreArchivedAt ? { archivedAt: null } : {}),
+        archivedAt: null,
       }
     })
   }
 
-  if (notifications.length === 0 && await isFeatureEnabled(HTPR_7061_REMIND_WITHOUT_INBOX_FLAG, reminder.userId)) {
+  if (notifications.length === 0) {
     const task = await client.task.findFirst({
       where: {
         id: reminder.taskId,

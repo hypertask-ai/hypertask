@@ -1,9 +1,6 @@
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 import { fundedBatchAllowed } from "@/app/api/ai/_lib/aiFunding";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7850_LABEL_BACKFILL_SKIP_UNCHANGED_FLAG } from "@/lib/flags/definitions/htpr-7850-label-backfill-skip-unchanged";
-import { YPER4_915_ERROR_LOG_NEVER_BUG_FLAG } from "@/lib/flags/definitions/yper4-915-error-log-never-bug";
-import { HTPR_8099_SMART_LABEL_REFUSAL_FLAG } from "@/lib/flags/definitions/htpr-8099-smart-label-refusal";
 import { remainingSpendPathEnabled, teamPlanAllowanceEnabled } from "@/app/api/ai/_lib/planAllowancePolicy";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { configureAiModelUsage ,
@@ -71,7 +68,7 @@ export async function classifyTaskAgainstLabels(
   try {
     gatewayApiKey = await getTeamGatewayApiKey({ trustedTeamId: tags.teamId });
   } catch (error) {
-    if (findSharedAiAllowanceError(error) && await isFeatureEnabled(HTPR_8099_SMART_LABEL_REFUSAL_FLAG, tags.userId ?? 0).catch(() => false)) {
+    if (findSharedAiAllowanceError(error)) {
       return null;
     }
     console.error(
@@ -118,7 +115,7 @@ export async function classifyTaskAgainstLabels(
       ),
     });
   } catch (error) {
-    if (findSharedAiAllowanceError(error) && await isFeatureEnabled(HTPR_8099_SMART_LABEL_REFUSAL_FLAG, tags.userId ?? 0).catch(() => false)) {
+    if (findSharedAiAllowanceError(error)) {
       return null;
     }
     throw error;
@@ -194,7 +191,6 @@ export async function applyAiLabelVerdict({
   if (activeDefinitions.length === 0) return;
 
   const aiLabelIds = activeDefinitions.map(({ labelId }) => labelId);
-  const errorLogGuardEnabled = await isFeatureEnabled(YPER4_915_ERROR_LOG_NEVER_BUG_FLAG, actor.id).catch(() => true);
   const matchingIds = new Set(matchingLabelIds);
   const result = await prisma.$transaction(async (tx) => {
     const lockedTasks = contentHash
@@ -262,15 +258,13 @@ export async function applyAiLabelVerdict({
     const matchedToAdd = aiLabelIds.filter(
       (labelId) => matchingIds.has(labelId) && !existingIds.has(labelId)
     );
-    const toAdd = errorLogGuardEnabled
-      ? withholdBugFromErrorLog(
-          matchedToAdd,
-          new Map(currentLabels.map(({ id, value }) => [id, value])),
-          labelsBefore
-            .filter(({ labelId }) => !removedIds.has(labelId))
-            .map(({ label }) => label.value),
-        )
-      : matchedToAdd;
+    const toAdd = withholdBugFromErrorLog(
+      matchedToAdd,
+      new Map(currentLabels.map(({ id, value }) => [id, value])),
+      labelsBefore
+        .filter(({ labelId }) => !removedIds.has(labelId))
+        .map(({ label }) => label.value),
+    );
 
     for (const labelId of toAdd) {
       const taskLabel = await tx.taskLabel.upsert({
@@ -579,10 +573,9 @@ export async function backfillAiLabel(labelId: string, userId?: number) {
       project: { select: { teamId: true } },
     },
   });
-  const enabled = await isFeatureEnabled(HTPR_7850_LABEL_BACKFILL_SKIP_UNCHANGED_FLAG, userId ?? 0).catch(() => false);
   const definition = { labelId: label.id, prompt };
   let tasks: Array<(typeof candidates)[number] & { classificationSnapshot?: { inputHash: string; assigned: boolean } }> = candidates;
-  if (enabled && candidates.length) {
+  if (candidates.length) {
     const taskIds = candidates.map(({ id }) => id);
     const [records, assignments] = await Promise.all([
       prisma.aiLabelClassification.findMany({ where: { labelId, taskId: { in: taskIds } } }),

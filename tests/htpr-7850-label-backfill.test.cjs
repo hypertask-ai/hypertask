@@ -5,7 +5,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const output = loadModule("src/lib/ai/labelClassifierOutput.ts");
 
-function fixture(t, { matches = true, batch = false, flag = true } = {}) {
+function fixture(t, { matches = true, batch = false } = {}) {
   const records = new Map();
   const labels = new Set();
   const usage = [];
@@ -61,14 +61,7 @@ function fixture(t, { matches = true, batch = false, flag = true } = {}) {
     "@/lib/realtime/server": { broadcastBoardChange: async () => {} },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: async () => {} },
     "@/utils/controllers/activities/createLabelActivity": { __esModule: true, default: async () => {} },
-    "@/lib/flags": { isFeatureEnabled: async key => {
-      if (key === "htpr-7850-label-backfill-skip-unchanged") { if (flag === "unavailable") throw new Error("Flag store unavailable"); return flag; }
-      if (key === "yper4-915-error-log-never-bug" || key === "htpr-8099-smart-label-refusal") return true;
-      throw new Error(`Unexpected flag: ${key}`);
-    } },
-    "@/lib/flags/definitions/htpr-8099-smart-label-refusal": { HTPR_8099_SMART_LABEL_REFUSAL_FLAG: "htpr-8099-smart-label-refusal" },
-    "@/lib/flags/definitions/htpr-7850-label-backfill-skip-unchanged": { HTPR_7850_LABEL_BACKFILL_SKIP_UNCHANGED_FLAG: "htpr-7850-label-backfill-skip-unchanged" },
-    "@/lib/flags/definitions/yper4-915-error-log-never-bug": { YPER4_915_ERROR_LOG_NEVER_BUG_FLAG: "yper4-915-error-log-never-bug" },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@vercel/functions": { waitUntil: promise => pending.push(promise) },
     ai: { generateText: async () => {
       if (failure) throw new Error("Provider unavailable");
@@ -193,18 +186,6 @@ test("fingerprint follows the actual truncated classifier prompt", () => {
   assert.notEqual(output.labelClassificationInputHash(task, { ...definition, prompt: "Changed" }), hash);
   assert.notEqual(output.labelClassificationInputHash({ ...task, title: "Changed" }, definition), hash);
 });
-
-for (const flag of [false, "unavailable"]) {
-  test(`backfill repeats inference when flag is ${flag}`, async (t) => {
-    const f = fixture(t, { flag });
-    await f.backfillAiLabel("bug", 985);
-    await f.backfillAiLabel("bug", 985);
-    assert.equal(f.usage.length, 2);
-    assert.equal(f.records.size, 0);
-    assert.deepEqual([...f.labels], ["bug"]);
-    assert.deepEqual(f.errors, []);
-  });
-}
 
 for (const changed of [false, true]) {
   test(`real batch submission and collection ${changed ? "preserves manual membership" : "caches verdict"}`, async (t) => {

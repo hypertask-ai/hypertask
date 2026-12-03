@@ -19,9 +19,6 @@ const { blockerStillOpen } = jiti(
 const { columnRole } = jiti(
   path.join(root, 'src/lib/mcp/boards/columnRole.ts')
 )
-const { HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG } = jiti(
-  path.join(root, 'src/lib/flags/definitions/htpr-8786-picker-skips-other-agents.ts')
-)
 const listParams = jiti(path.join(root, 'src/lib/mcp/listParams.ts'))
 const routeSource = fs.readFileSync(
   path.join(root, 'src/lib/mcp/operations/tasks/next/operation.ts'),
@@ -101,7 +98,7 @@ function passesAssigneeFilter(candidate, where) {
   return !ownedByAnotherAgent
 }
 
-function loadRoute({ tasks, sectionsByProject, agentId = null, skipOtherAgents = false, skipParked = false }) {
+function loadRoute({ tasks, sectionsByProject, agentId = null, skipParked = false }) {
   const doneTitleLoads = []
   const taskQueries = []
   const prisma = {
@@ -172,19 +169,11 @@ function loadRoute({ tasks, sectionsByProject, agentId = null, skipOtherAgents =
     }
     if (request === '@/lib/flags') {
       return {
-        isFeatureEnabled: async (key) =>
-          (skipOtherAgents && key === HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG) ||
-          (skipParked && key === 'htpr-8738-picker-skips-parked'),
+        isFeatureEnabled: async (key) => skipParked && key === 'htpr-8738-picker-skips-parked',
       }
-    }
-    if (request === '@/lib/flags/definitions/htpr-8786-picker-skips-other-agents') {
-      return { HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG }
     }
     if (request === '@/lib/flags/definitions/htpr-8738-picker-skips-parked') {
       return { HTPR_8738_PICKER_SKIPS_PARKED_FLAG: 'htpr-8738-picker-skips-parked' }
-    }
-    if (request === '@/lib/flags/definitions/htpr-8896-skip-taken-work') {
-      return { HTPR_8896_SKIP_TAKEN_WORK_FLAG: 'htpr-8896-skip-taken-work' }
     }
     if (request === '@/lib/mcp/tasks/takenWork') {
       return jiti(path.join(root, 'src/lib/mcp/tasks/takenWork.ts'))
@@ -408,7 +397,6 @@ test('an agent next call skips Doing and In Progress tickets assigned to another
     tasks: assignedWork(),
     sectionsByProject: workSections,
     agentId: callerAgentId,
-    skipOtherAgents: true,
   })
 
   const response = await callNext(route.GET)
@@ -422,22 +410,6 @@ test('an agent next call skips Doing and In Progress tickets assigned to another
     ]
   )
   assert.equal(response.status, 200)
-})
-
-test('the same Doing ticket assigned to another agent is returned while the pick filter is off', async () => {
-  const route = loadRoute({
-    tasks: assignedWork(),
-    sectionsByProject: workSections,
-    agentId: callerAgentId,
-    skipOtherAgents: false,
-  })
-
-  const response = await callNext(route.GET)
-
-  assert.deepEqual(
-    response.body.tasks.map(({ id }) => id),
-    [1, 2, 3, 4, 5, 6]
-  )
 })
 
 test('the default pick leaves out review columns and tickets waiting on a person', async () => {
@@ -522,7 +494,6 @@ test('a person calling next still sees a Doing ticket assigned to an agent', asy
     tasks: assignedWork(),
     sectionsByProject: workSections,
     agentId: null,
-    skipOtherAgents: true,
   })
 
   const response = await callNext(route.GET)

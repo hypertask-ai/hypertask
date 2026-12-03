@@ -240,6 +240,13 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7512-attach-keeps-comment",
   "htpr-8344-log-post-status",
   "htpr-8811-agent-note-image-links",
+  "htpr-8786-picker-skips-other-agents",
+  "htpr-8896-skip-taken-work",
+  "htpr-7850-label-backfill-skip-unchanged",
+  "htpr-8099-smart-label-refusal",
+  "yper4-915-error-log-never-bug",
+  "htpr-7061-remind-without-inbox",
+  "htpr-7064-inbox-remind-returns",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",

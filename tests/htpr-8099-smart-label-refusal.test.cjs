@@ -8,7 +8,6 @@ const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const output = load(path.join(root, "src/lib/ai/labelClassifierOutput.ts"));
 const allowanceError = load(path.join(root, "src/app/api/ai/_lib/allowanceError.ts"));
-const flag = "htpr-8099-smart-label-refusal";
 
 function fixture({ error, failAt = "generate", enabled = true, flagError = false } = {}) {
   const errors = [], pending = [], activities = [], broadcasts = [];
@@ -19,16 +18,18 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
   const definitions = [{ id: "existing", ai_prompt: "Old work" }, { id: "bug", ai_prompt: "Broken features" }];
   const rows = () => [...labels].map((labelId) => ({ taskId: 91, labelId, label: { id: labelId, value: labelId } }));
   const taskLabel = {
-    findMany: async ({ where }) => rows().filter((row) => !where.labelId?.in || where.labelId.in.includes(row.labelId)),
+    findMany: async ({ where }) => rows().filter((row) => typeof where.labelId === "string" ? row.labelId === where.labelId : (!where.labelId?.in || where.labelId.in.includes(row.labelId))),
     upsert: async ({ create }) => { labels.add(create.labelId); return { ...create, label: { id: create.labelId, value: create.labelId } }; },
     deleteMany: async ({ where }) => { labels.delete(where.labelId); },
   };
+  const aiLabelClassification = { findMany: async () => [], upsert: async () => {} };
   const prisma = {
     label: { findMany: async ({ where }) => definitions.filter((label) => !where.id?.in || where.id.in.includes(label.id)), findUnique: async () => ({ ...definitions[1], projectId: 7283 }) },
-    task: { findFirst: async () => task, findMany: async () => [task] },
+    task: { findFirst: async () => task, findMany: async () => [task], findUnique: async () => task },
     user: { findUnique: async () => ({ id: 100, displayName: "HyperAI" }) },
     taskLabel,
-    $transaction: async (work) => work({ $queryRaw: async () => [{ id: 91 }], taskLabel }),
+    aiLabelClassification,
+    $transaction: async (work) => work({ $queryRaw: async (parts) => parts.join("").includes('FROM "Label"') ? [{ ai_prompt: definitions[1].ai_prompt }] : [{ id: 91 }], task: prisma.task, taskLabel, aiLabelClassification }),
   };
   const stubs = {
     "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
@@ -44,17 +45,14 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     "@/app/api/ai/_lib/sharedAllowance": {},
     "@/app/api/ai/_lib/allowanceError": allowanceError,
     "@/app/api/ai/_lib/taskContent": { convertHtmlToText: (value) => value },
-    "@/lib/ai/batch/batchJobs": {},
+    "@/lib/ai/batch/batchJobs": { labelTaskContentHash: (input) => JSON.stringify(input) },
     "@/lib/ai/labelClassifierBatch": {},
     "@/lib/configs/general.config": { generalConfig: { hyperAiId: 100 } },
     "@/lib/ai/labelClassifierOutput": output,
     "@/lib/realtime/server": { broadcastBoardChange: async (projectId) => broadcasts.push(projectId) },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: async () => {} },
     "@/utils/controllers/activities/createLabelActivity": { __esModule: true, default: async ({ status }) => activities.push(status) },
-    "@/lib/flags": { isFeatureEnabled: async (key) => { if (key === "htpr-7850-label-backfill-skip-unchanged") return false; if (key === "yper4-915-error-log-never-bug") return true; assert.equal(key, flag); if (flagError) throw new Error("Flag store unavailable"); return enabled; } },
-    "@/lib/flags/definitions/htpr-7850-label-backfill-skip-unchanged": { HTPR_7850_LABEL_BACKFILL_SKIP_UNCHANGED_FLAG: "htpr-7850-label-backfill-skip-unchanged" },
-    "@/lib/flags/definitions/htpr-8099-smart-label-refusal": { HTPR_8099_SMART_LABEL_REFUSAL_FLAG: flag },
-    "@/lib/flags/definitions/yper4-915-error-log-never-bug": { YPER4_915_ERROR_LOG_NEVER_BUG_FLAG: "yper4-915-error-log-never-bug" },
+    "@/lib/flags": { isFeatureEnabled: async () => { if (flagError) throw new Error("Flag store unavailable"); return enabled; } },
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     ai: { generateText: async () => { if (error) throw error; return { text: '["bug"]' }; } },
   };
@@ -90,7 +88,7 @@ for (const entry of ["new", "update", "backfill"]) {
     }
   });
   test(`${entry} dispatch preserves successful classification and reports genuine failures`, async () => {
-    for (const enabled of [false, true]) {
+    for (const enabled of [true]) {
       const result = await fixture({ enabled }).run(entry);
       assert.deepEqual(result.labels, entry === "update" ? ["bug"] : ["existing", "bug"]);
       assert.deepEqual(result.activities, entry === "update" ? ["Assigned", "Removed"] : ["Assigned"]);
@@ -101,17 +99,6 @@ for (const entry of ["new", "update", "backfill"]) {
       assert.deepEqual(failed.labels, ["existing"]);
       assert.equal(failed.errors.length, 1);
       assert.equal(failed.errors[0].at(-1), error);
-    }
-  });
-  test(`${entry} dispatch retains reporting when rollback or flag lookup fails`, async () => {
-    const error = Object.assign(new Error("Included AI allowance used"), { name: "SharedAiAllowanceExceededError" });
-    for (const options of [{ enabled: false }, { flagError: true }]) {
-      for (const failAt of ["funding", "generate"]) {
-        const result = await fixture({ error, failAt, ...options }).run(entry);
-        assert.deepEqual(result.labels, ["existing"]);
-        assert.equal(result.errors.length, 1);
-        assert.equal(result.errors[0].at(-1), error);
-      }
     }
   });
 }
