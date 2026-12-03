@@ -9,8 +9,6 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 
-type AccessCaches = { project: (projectId: number) => Promise<boolean>; taskProject: (taskId: number) => Promise<number | null> };
-
 function memo<T>(load: (key: number) => Promise<T>) {
   const cache = new Map<number, Promise<T>>();
   return (key: number) => {
@@ -22,34 +20,27 @@ function memo<T>(load: (key: number) => Promise<T>) {
   };
 }
 
-function createAccessCaches(userId: number, actingAgentId: string | null): AccessCaches {
-  return {
-    project: memo(async (projectId) => !(await validateProjectAccess(projectId, userId, actingAgentId)).error),
-    taskProject: memo(async (taskId) => {
-      const task = await prisma.task.findUnique({
-        where: { id: taskId, project: getProjectWhere(userId, actingAgentId) },
-        select: { projectId: true },
-      });
-      return task?.projectId ?? null;
-    }),
+async function mayAccessChecker(userId: number, actingAgentId: string | null) {
+  const project = memo(async (projectId: number) => !(await validateProjectAccess(projectId, userId, actingAgentId)).error);
+  const taskProject = memo(async (taskId: number) => {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId, project: getProjectWhere(userId, actingAgentId) },
+      select: { projectId: true },
+    });
+    return task?.projectId ?? null;
+  });
+  return async (channel: string) => {
+    if (channel === featureFlagsChannel()) return true;
+    const projectMatch = /^private-(?:time-)?project-(\d+)$/.exec(channel);
+    if (projectMatch) return project(Number(projectMatch[1]));
+    const taskMatch = /^private-(?:time-)?task-(\d+)$/.exec(channel);
+    if (taskMatch) {
+      const projectId = await taskProject(Number(taskMatch[1]));
+      return projectId !== null && project(projectId);
+    }
+    const userMatch = /^private-user-(\d+)$/.exec(channel);
+    return userMatch ? Number(userMatch[1]) === userId : false;
   };
-}
-
-async function userMayAccess(
-  channel: string,
-  userId: number,
-  caches: AccessCaches,
-): Promise<boolean> {
-  if (channel === featureFlagsChannel()) return true;
-  const project = /^private-(?:time-)?project-(\d+)$/.exec(channel);
-  if (project) return caches.project(Number(project[1]));
-  const task = /^private-(?:time-)?task-(\d+)$/.exec(channel);
-  if (task) {
-    const projectId = await caches.taskProject(Number(task[1]));
-    return projectId !== null && caches.project(projectId);
-  }
-  const user = /^private-user-(\d+)$/.exec(channel);
-  return user ? Number(user[1]) === userId : false;
 }
 
 function requestedBatch(req: NextApiRequest): string[] | null {
@@ -91,7 +82,7 @@ async function authorizeChannel(
       return res.status(403).json({ error: "Not authenticated" });
     }
     const userId = session.userId;
-    const actingAgentId = session.agentId ?? null;
+    const mayAccess = await mayAccessChecker(userId, session.agentId ?? null);
 
     if (batch) {
       if (
@@ -107,23 +98,20 @@ async function authorizeChannel(
       if (!server) {
         return res.status(503).json({ error: "Realtime not configured" });
       }
-      const caches = createAccessCaches(userId, actingAgentId);
       const channels = [...new Set(batch)];
-      const allowed = await Promise.all(
-        channels.map((name) => userMayAccess(name, userId, caches)),
-      );
+      const allowed = await Promise.all(channels.map(mayAccess));
       const results = Object.fromEntries(
-        channels.map((name, index) => [name, allowed[index] ? server.authorizeChannel(socketId, name) : { error: "No access to this channel", status: 403 }]),
+        channels.map((name, index) => [
+          name,
+          allowed[index]
+            ? server.authorizeChannel(socketId, name)
+            : { error: "No access to this channel", status: 403 },
+        ]),
       );
       return res.status(200).json({ results });
     }
 
-    const allowed = await userMayAccess(
-      channel as string,
-      userId,
-      createAccessCaches(userId, actingAgentId),
-    );
-    if (!allowed) {
+    if (!(await mayAccess(channel as string))) {
       return res.status(403).json({ error: "No access to this channel" });
     }
 
@@ -132,8 +120,7 @@ async function authorizeChannel(
       return res.status(503).json({ error: "Realtime not configured" });
     }
 
-    const authResponse = server.authorizeChannel(socketId, channel as string);
-    return res.status(200).json(authResponse);
+    return res.status(200).json(server.authorizeChannel(socketId, channel as string));
   } catch (error) {
     console.error("[realtime] channel authorization failed", error);
     return res.status(500).json({ error: "Unable to authorize realtime channel" });
