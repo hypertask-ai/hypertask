@@ -54,22 +54,9 @@ lock sits on the `verify` job, not on the workflow, so the chain can hold the re
 of the hour without ever blocking a manual dispatch (and a queued manual run can
 never be read as a live link and break the chain).
 
-`ux-signoff-chain.yml` does the same for the hourly UX signoff reconciliation
-(YPER4-985): the gate's cron delivered 12 of the 168 runs it asked for in the same
-seven days (7%, median gap 266 minutes), so a wireframe question could wait most of
-a day for its verdict. The chain cannot be a job inside `ux-signoff-gate.yml`,
-because that workflow serialises its whole run in the `ux-signoff-gate` group and a
-job waiting out the hour there would put every pull-request reconciliation behind
-an idle timer. So the chain is its own workflow with its own group: a link
-dispatches the hour's reconciliation when it starts, then starts the next link
-sixty minutes after it began. The gate keeps its group, its `queue: max` and its
-pull-request triggers, and the hour still goes through that group.
-
-The chain counts only `schedule` and `workflow_dispatch` runs of the gate as
-another link (`--chain-events`), because a pull-request run of the gate neither
-waits out the hour nor dispatches a successor: reading it as a link would skip the
-hour rather than start it. `prod-health.yml` keeps the unfiltered read, where a
-deploy push is exactly the run its drift check must not overlap.
+The hourly UX signoff chain and the gate it dispatched are retired (HTPR-9864):
+visible UI ships behind a private Owner + QA flag with live proof instead of waiting
+on a pre-build wireframe sign-off.
 
 Cost is one of the twenty parallel jobs for each monitor and free hosted minutes
 only, because the repository is public. The number this ticket tracks is the share
@@ -87,9 +74,8 @@ node scripts/watch-delivery.mjs --days 7 --baseline # plus the window before it
 node scripts/watch-delivery.mjs --only pushes       # the push trigger alone
 ```
 
-It reads four sources: `production-watch.yml` (asked: 48 links a day, six five-minute
-passes inside each link), `required-check-settings.yml` (24 runs a day),
-`ux-signoff-chain.yml` (24 links a day, the hourly design check) and the legacy
+It reads three sources: `production-watch.yml` (asked: 48 links a day, six five-minute
+passes inside each link), `required-check-settings.yml` (24 runs a day) and the legacy
 `prod-health.yml` cron schedules (336 runs a day) so the before and the after of the
 fix sit in one table. The push half counts `prod-health.yml` push runs against the
 pushes that landed on `origin/production`. A push is one tip on the first-parent
@@ -98,16 +84,8 @@ commit, so the extra commits a push carries are never counted as pushes of their
 counting every commit read a healthy week as 81% of pushes, when each of its 448
 pushes had started its run.
 
-The design check is counted on `ux-signoff-chain.yml`, never on `ux-signoff-gate.yml`:
-the gate also runs on every pull request, and such a run neither waits out the hour nor
-starts a successor, so reading it as a link would skip the hour instead of counting it.
-The chain's run list is the only record of the hourly ticks, which is why that is the
-one that is read.
-
 A rate alone hides what a person waits through, so each watch also reports the median
-and the worst gap between its links. The pre-fix design check delivered 12 links in a
-week with a 266-minute median and a 424-minute worst gap: seven runs in a hundred, and
-a wireframe question that could sit most of a day for its verdict.
+and the worst gap between its links.
 
 Each day of the window is read to its last page, because the run list returns a
 hundred records at a time and a busy day holds more: reading page one only dropped 14

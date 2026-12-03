@@ -220,12 +220,14 @@ export async function handlePatchAgentRequest(
     }
     try {
       const input = parseAgentBoardUpdateBody({ ...body, agent_id: agentId })
-      const delegationError = await checkAgentBoardDelegation(ctx, agentId, {
+      const selfJoin = ctx.agentId === agentId &&
+        input.addProjectIds.length > 0 &&
+        input.removeProjectIds.length === 0
+      const delegationError = selfJoin ? null : await checkAgentBoardDelegation(ctx, agentId, {
         addProjectIds: input.addProjectIds,
         removeProjectIds: input.removeProjectIds,
       })
       if (delegationError) return delegationError
-      const selfJoin = ctx.agentId === agentId
       const result = await updateOwnedAgentBoards(
         prisma as unknown as AgentBoardUpdateDatabase,
         (id, userId, db) => getAccessibleAgentBoard(id, userId, selfJoin ? null : ctx.agentId, ctx.teamScope, db),
@@ -264,6 +266,7 @@ export async function handlePatchAgentRequest(
           {
             success: false,
             error: error.message,
+            ...(error.status === 403 ? { code: error.refusal.reason } : {}),
             ...(error.field ? { field: error.field } : {}),
           },
           { status: error.status }

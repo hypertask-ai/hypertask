@@ -27,6 +27,19 @@ test("brand-new account fires Signup completed once and remembers it per user", 
   assert.equal(storage.data.get("fathom-signup-completed:7"), "1");
 });
 
+test("a device clock lagging server time by a minute still fires, a timestamp ten minutes ahead does not", () => {
+  const events: string[] = [];
+  const api = loadFathom({ fathom: { trackEvent: (name: string) => events.push(name) } });
+  const lagging = memory();
+  api.trackSignupCompleted({ id: 7, uid: "abc", joinedAt: new Date(NOW + 60_000).toISOString() }, 7, lagging, NOW);
+  assert.deepEqual(events, ["Signup completed"]);
+  assert.equal(lagging.data.get("fathom-signup-completed:7"), "1");
+  const ahead = memory();
+  api.trackSignupCompleted({ id: 8, uid: "abc", joinedAt: new Date(NOW + 10 * 60_000).toISOString() }, 8, ahead, NOW);
+  assert.deepEqual(events, ["Signup completed"]);
+  assert.equal(ahead.data.size, 0);
+});
+
 test("old accounts, guests, stale atom users and missing users never fire", () => {
   const events: string[] = [];
   const api = loadFathom({ fathom: { trackEvent: (name: string) => events.push(name) } });
