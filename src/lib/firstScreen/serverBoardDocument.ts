@@ -39,15 +39,14 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   if (url.pathname !== "/project") return null;
   const user = await getServerCookieUser();
   if (!user || performance.now() > deadline) return null;
-  const requestHeaders = await headers();
-  const principal = await getSessionUser(requestHeaders);
+  const principal = await getSessionUser(await headers());
   if (!principal || principal.userId !== user.id) return null;
   const flags = await featureFlagsForUser(user.id);
   if (performance.now() > deadline) return null;
   const cookieDisplay = parseBoardDisplay(displayCookie, user.id, { desktopChat: true });
   if (!cookieDisplay && displayCookie !== undefined) return null;
   const display = cookieDisplay ??
-    (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(requestHeaders) }) : null);
+    (flags[HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG] === true ? defaultBoardDisplay(user.id, { isMobile: requestShowsMobile(await headers()) }) : null);
   if (!display) return null;
   if (!display.isMobile && (display.board.chatPinned || (display.board.openChat && !display.board.chatSuppressed)) &&
       flags[HTPR_7406_DESKTOP_SERVER_BOARD_FLAG] !== true) return null;

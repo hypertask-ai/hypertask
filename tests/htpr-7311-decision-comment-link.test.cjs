@@ -8,6 +8,7 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const FLAG = "htpr-7311-decision-comment-link";
+const PARALLEL_FLAG = "htpr-9938-cold-ssr-parallel-db";
 const inboxFile = "src/components/notifications/inboxSplit/index.tsx";
 const navigationFile = "src/hooks/Task Detail/useArchiveAndNavigate.ts";
 const compilerOptions = { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 };
@@ -128,11 +129,12 @@ for (const enabled of [true, false]) {
       "@/utils/controllers/notifications/decisionTasks": { getDecisionComments: async () => new Map([[1, question(30, 15)]]) },
       "@/utils/helperFunctions/helperFunctions": { getInboxTabs: (rows) => rows.filter((row) => row.isDecision) },
       "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
+        if (key === PARALLEL_FLAG) return false;
         assert.equal(key, FLAG);
         assert.equal(userId, 42);
         return enabled;
       } },
-      "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: FLAG },
+      "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: FLAG, HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG: PARALLEL_FLAG },
     });
     const result = await getAll("42");
     const expectedDecisions = original.json.notifications.slice(0, 2).map((row) => ({

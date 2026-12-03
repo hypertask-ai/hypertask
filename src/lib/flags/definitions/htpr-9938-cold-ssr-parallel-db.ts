@@ -4,7 +4,7 @@ export const HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG = "htpr-9938-cold-ssr-parallel-
 
 export default {
   key: HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG,
-  kind: "internal",
+  kind: "improvement",
   defaultMode: "OWNER_AND_QA",
   shippedOn: "2026-12-03",
   description: "Server renders cold board and inbox visits before the browser stores display preferences, and overlaps the independent board and inbox database reads.",
