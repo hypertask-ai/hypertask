@@ -233,7 +233,7 @@ test("comment Send awaits upload and preserves text and attachments on a refusal
     assert.equal(queued.length, enabled ? 0 : 1);
     assert.equal(state.text, enabled ? "Keep my comment draft" : "");
     assert.deepEqual(state.attachments, enabled ? [file] : []);
-    assert.deepEqual(toasts, enabled ? [error.response?.status === 402 ? error.response.data.message : `Could not upload "${file.name}". Please try again.`] : []);
+    assert.deepEqual(toasts, enabled ? [error.response?.data?.message ?? `Could not upload "${file.name}". Please try again.`] : []);
   }
 });
 
@@ -260,7 +260,7 @@ test("phone Send preserves the draft and attachment chip when upload or finalize
     assert.equal(state.attachments, chips);
     assert.deepEqual(state.attachments, [file]);
     assert.deepEqual(queued, []);
-    assert.deepEqual(toasts, [error.response?.status === 402 ? error.response.data.message : `Could not upload "${file.name}". Please try again.`]);
+    assert.deepEqual(toasts, [error.response?.data?.message ?? `Could not upload "${file.name}". Please try again.`]);
   }
 });
 
