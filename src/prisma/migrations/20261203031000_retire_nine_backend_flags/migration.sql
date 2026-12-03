@@ -6,4 +6,3 @@ DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7118-mcp-agent-create';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7220-legacy-sse-keepalive';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7179-agent-team-bound';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7691-idempotent-archive';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7761-chat-image-urls';

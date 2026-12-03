@@ -7,7 +7,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7760_CHAT_SURFACE_FLAG , HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG , HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7760_CHAT_SURFACE_FLAG , HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -28,7 +28,7 @@ import { AGENT_SYSTEM_PROMPT, LEAN_AGENT_SYSTEM_PROMPT, CHAT_REQUEST_WRITING_STY
 import { HTPR_7861_CHAT_PROMPT_LEAN_FLAG } from "@/lib/flags/definitions/htpr-7861-chat-prompt-lean";
 import { HTPR_7780_DOCS_ROUTING_FLAG } from "@/lib/flags/definitions/htpr-7780-docs-routing";
 import { aiPromptCachingEnabled, configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { createImageAwareUserContent } from "@/lib/ai/chatStream/content";
+import { createUserContent, createImageAwareUserContent } from "@/lib/ai/chatStream/content";
 import { writeToolNames } from "@/lib/ai/tools/metadata";
 import { generateConversationTitle } from "@/lib/ai/chatStream/title";
 import { buildTools } from "@/lib/ai/tools";
@@ -93,7 +93,9 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const messages: ModelMessage[] = [
     {
       role: "user",
-      content: await createImageAwareUserContent(resolvedBody, dbUser, currentTaskContext, state.selected.resolvedModelId, state.providerAbort.signal, promptCachingEnabled),
+      content: await isFeatureEnabled(HTPR_7761_CHAT_IMAGE_URLS_FLAG, dbUser.id)
+        ? await createImageAwareUserContent(resolvedBody, dbUser, currentTaskContext, state.selected.resolvedModelId, state.providerAbort.signal, promptCachingEnabled)
+        : createUserContent(resolvedBody, dbUser, currentTaskContext, promptCachingEnabled),
     },
   ];
   const toolExecutions: ToolExecution[] = [];

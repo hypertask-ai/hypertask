@@ -3,12 +3,13 @@ const test = require("node:test");
 const { generateText } = require("ai");
 const { load } = require("./task-route-loader.cjs");
 
+const flag = "htpr-7761-chat-image-urls";
 const imageUrl = "https://screencast2.com/bobER.png";
 const user = { id: 985, email: "qa@example.invalid" };
 const pixels = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
-function harness({ modelId = "claude-haiku-5.5", download } = {}) {
-  const downloads = [], replies = [];
+function harness({ enabled = true, modelId = "claude-haiku-5.5", download } = {}) {
+  const downloads = [], replies = [], checks = [];
   const content = load("src/lib/ai/chatStream/content.ts", {
     "@/lib/mcp/attachments/safeFetch": {
       safeFetchAttachmentUrl: async (url, signal) => {
@@ -20,8 +21,11 @@ function harness({ modelId = "claude-haiku-5.5", download } = {}) {
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/ai/prompts/registry": {},
     "@/lib/prisma": {},
-    "@/lib/flags/keys": {},
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags/keys": load("src/lib/flags/definitions/htpr-7761-chat-image-urls.ts", {}),
+    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
+      checks.push([key, userId]);
+      return key === flag && enabled;
+    } },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
@@ -41,7 +45,7 @@ function harness({ modelId = "claude-haiku-5.5", download } = {}) {
     await runModelTurn({ body, dbUser: user, selected: { model: {}, resolvedModelId: modelId }, providerAbort: controller }, body, {});
     return replies.at(-1).messages[0].content;
   };
-  return { send, downloads, controller };
+  return { send, downloads, checks, controller };
 }
 
 const files = (content) => Array.isArray(content) ? content.filter((part) => part.type === "file") : [];
@@ -54,6 +58,7 @@ for (const modelId of ["claude-haiku-5.5", "openai/gpt-6-luna", "google/gemini-3
     assert.deepEqual(files(result), [{ type: "file", mediaType: "image/png", data: { type: "data", data: new Uint8Array(pixels) } }]);
     assert.match(text(result), /selected model accepts images/);
     assert.deepEqual(h.downloads, [{ url: imageUrl, signal: h.controller.signal }]);
+    assert.equal(h.checks.some(([key, userId]) => key === flag && userId === 985), true);
   });
 }
 
@@ -71,6 +76,20 @@ test("the SDK hands bytes, not just URL text, to the provider", async () => {
   const result = await generateText({ model, messages: [{ role: "user", content }] });
   assert.equal(result.text, "Screenshot received");
   assert.deepEqual(providerPrompt[0].content.filter((part) => part.type === "file").map(({ type, mediaType, data }) => ({ type, mediaType, data })), [{ type: "file", mediaType: "image/png", data: { type: "data", data: new Uint8Array(pixels) } }]);
+});
+
+test("flag Off retains text-only links and existing image/PDF attachments without downloading", async () => {
+  const h = harness({ enabled: false });
+  const body = { message: `Describe ${imageUrl}`, images64: [{ url: imageUrl, mimeType: "image/png" }], pdfs64: [{ url: "https://files.example.test/note.pdf", mimeType: "application/pdf" }] };
+  const result = await h.send(body);
+  assert.deepEqual(files(result), [
+    { type: "file", mediaType: "image/png", filename: undefined, data: new URL(imageUrl) },
+    { type: "file", mediaType: "application/pdf", filename: undefined, data: new URL("https://files.example.test/note.pdf") },
+  ]);
+  assert.match(text(result), /User query: Describe https:\/\/screencast2.com\/bobER.png/);
+  assert.doesNotMatch(text(result), /IMAGE CAPABILITY/);
+  assert.deepEqual(h.downloads, []);
+  assert.equal(typeof await h.send(), "string");
 });
 
 test("text-only models acknowledge supplied images without sending unsupported image parts", async () => {
