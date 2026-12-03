@@ -106,16 +106,16 @@ export default function PostHogAnalytics({
   authenticatedIsGuest,
   identifyEventIds = false,
   trackingPersistence,
-  cutStartupScripts: layoutCutStartupScripts = false,
 }: {
   authenticatedUserId: number | null;
   authenticatedIsGuest: boolean;
   identifyEventIds?: boolean;
   trackingPersistence: TrackingPersistence;
-  cutStartupScripts?: boolean;
 }) {
-  const cutStartupScripts =
-    useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG) || layoutCutStartupScripts;
+  const cutStartupScripts = useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG);
+  const cutStartupScriptsRef = useRef(cutStartupScripts);
+  if (cutStartupScripts) cutStartupScriptsRef.current = true;
+  else cutStartupScriptsRef.current = false;
   const persistenceRef = useRef(trackingPersistence);
   const currentPathname = usePathname();
   const identifyEventIdsRef = useRef(identifyEventIds);
@@ -388,7 +388,7 @@ export default function PostHogAnalytics({
         const { default: posthog } = await import("posthog-js/dist/module.slim");
         if (cancelled) return;
         const identity = latestIdentityRef.current;
-        const extensions = cutStartupScripts && !recordsSessions(identity, persistenceRef.current)
+        const extensions = cutStartupScriptsRef.current && !recordsSessions(identity, persistenceRef.current)
           ? null
           : await import("posthog-js/dist/extension-bundles");
         const startupExceptions = createStartupExceptionBuffer();

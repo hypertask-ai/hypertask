@@ -89,9 +89,8 @@ export const AuthProvider = ({
   const queryClient = useQueryClient();
   const { showMobileOverlay } = useMobileBlocking();
   const cutStartupScripts = useFlag(HTPR_9936_CUT_STARTUP_SCRIPTS_FLAG);
-  const loadAuthClient = () => cutStartupScripts
-    ? import("@/lib/auth/betterAuthClient").then((module) => module.authClient)
-    : import("@/lib/auth/betterAuthClient").then((module) => module.authClient);
+  const loadAuthClient = () => import("@/lib/auth/betterAuthClient").then((module) => module.authClient);
+  useEffect(cutStartupScripts ? () => {} : () => { void loadAuthClient(); }, [cutStartupScripts]);
   const hasBridgedBetterAuthSession = useRef(false);
   const hasReverseBridgedLegacySession = useRef(false);
   const authenticatedAccountId = authenticatedUserId ?? currentUserCookie?.id;
