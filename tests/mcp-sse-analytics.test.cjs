@@ -121,16 +121,9 @@ test('transport analytics evaluates remaining schema flags through an isolated f
   for (const endpoint of ['/sse', '/message', '/mcp']) {
     await call(endpoint)
     assert.deepEqual(flagChecks, [
-      { key: 'htpr-7902-team-id', userId: 2343 },
       { key: 'htpr-7203-mcp-flat-schema', userId: 2343 },
-      { key: 'htpr-7863-mcp-page-alias', userId: 2343 },
-      { key: 'htpr-7895-task-number-alias', userId: 2343 },
-      { key: 'htpr-7893-board-alias', userId: 2343 },
-      { key: 'htpr-7897-mcp-input-fields', userId: 2343 },
       { key: 'htpr-7917-mcp-input-wrappers', userId: 2343 },
       { key: 'htpr-7914-ticket-number-hint', userId: 2343 },
-      { key: 'htpr-7894-task-id-ticket-reference', userId: 2343 },
-      { key: 'htpr-7910-renamed-field-hint', userId: 2343 },
       { key: 'htpr-7934-nearest-field-hint', userId: 2343 },
       { key: 'htpr-9816-mcp-code-mode', userId: 2343 },
     ])

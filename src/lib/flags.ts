@@ -222,6 +222,16 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7856-summary-context",
   "htpr-8135-view-label-error",
   "htpr-8276-feedback-slack-line",
+  "htpr-7519-login-guided-start",
+  "htpr-7863-mcp-page-alias",
+  "htpr-7893-board-alias",
+  "htpr-7894-task-id-ticket-reference",
+  "htpr-7895-task-number-alias",
+  "htpr-7897-mcp-input-fields",
+  "htpr-7902-team-id",
+  "htpr-7910-renamed-field-hint",
+  "htpr-8018-project-page-size",
+  "htpr-8413-board-team-id",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",

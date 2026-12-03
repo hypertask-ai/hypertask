@@ -13,7 +13,6 @@ const rows = [1, 2, 3].map(id => ({
 }))
 const route = load('src/lib/mcp/operations/projects/operation.ts', {
   '@/lib/auth/agentScope': { recordAgentBoardScopeMiss() {} },
-    '@/lib/flags': { isFeatureEnabled: async () => false },
   '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash() {} },
   '@/lib/mcp/routeWrapper': {
     wrapMcpRoute: handler => handler,
@@ -45,16 +44,17 @@ async function read(query = '') {
   return { status: response.status, body: await response.json() }
 }
 
-test('invalid pagination returns 400 before any project query', async () => {
-  for (const parameter of ['limit', 'offset']) {
-    const values = ['nope', '-1', '1.5', '9007199254740992', 'Infinity']
-    if (parameter === 'limit') values.push('0', '')
-    for (const value of values) {
-      const result = await read(`?${parameter}=${value}`)
-      assert.equal(result.status, 400, `${parameter}=${value}`)
-      assert.equal(result.body.success, false)
-      assert.equal(queries.length, 0)
-    }
+test('a bad page size falls back to 50 while a bad offset returns 400 before any project query', async () => {
+  for (const value of ['nope', '-1', '1.5', '9007199254740992', 'Infinity', '0', '']) {
+    const result = await read(`?limit=${value}`)
+    assert.equal(result.status, 200, `limit=${value}`)
+    assert.equal(result.body.limit, 50)
+  }
+  for (const value of ['nope', '-1', '1.5', '9007199254740992', 'Infinity']) {
+    const result = await read(`?offset=${value}`)
+    assert.equal(result.status, 400, `offset=${value}`)
+    assert.equal(result.body.success, false)
+    assert.equal(queries.length, 0)
   }
 })
 
