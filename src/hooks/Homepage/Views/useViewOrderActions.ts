@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import {
   optimisticViewTabsOrderAtom,
@@ -43,7 +43,7 @@ const useViewOrderActions = (projectId: number | undefined) => {
           delete next[projectId];
           return next;
         });
-        toast.error("Unable to save view order");
+        notifyError(error, { action: "save-view-order", fallback: "Unable to save view order" });
         return false;
       }
     },
@@ -85,7 +85,7 @@ const useViewOrderActions = (projectId: number | undefined) => {
           delete next[projectId];
           return next;
         });
-        toast.error("Unable to reset view order");
+        notifyError(error, { action: "reset-view-order", fallback: "Unable to reset view order" });
         return false;
       }
     },
@@ -98,7 +98,7 @@ const useViewOrderActions = (projectId: number | undefined) => {
       try {
         return await setDefaultViewOrder(projectId, viewOrder);
       } catch (error) {
-        toast.error("Unable to set the default view order");
+        notifyError(error, { action: "set-default-view-order", fallback: "Unable to set the default view order" });
         return undefined;
       }
     },
