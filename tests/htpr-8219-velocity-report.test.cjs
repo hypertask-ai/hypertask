@@ -17,6 +17,7 @@ function world({ authed = true, report = REPORT, args = [] } = {}) {
       checkMcpRateLimit: async () => null,
     },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/utils/controllers/reports/velocityReport": {
       loadVelocityReport: async (input) => {
         args.push(input);

@@ -212,6 +212,7 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8349-standalone-html-page",
   "htpr-8777-activity-board-number",
   "htpr-8839-evidence-board-number",
+  "htpr-9530-onboarding-cli-browser-login",
   "htpr-9533-probe-synthetic",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
