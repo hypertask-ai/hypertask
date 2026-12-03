@@ -35,26 +35,26 @@ const finished = (leaveFinishedOut) => ({
 });
 
 test("finished tickets stay out of Blocked and open blocked tickets stay in", () => {
-  const waiting = { waitingOnUserId: 6, section: "Doing" };
-  const blockedByTicket = { blockingTasks: [{ id: 9 }], section: "Inbox" };
-  const finishedWaiting = { waitingOnUserId: 6, section: "Done" };
-  const finishedLive = { waitingOnUserId: 6, section: "Live" };
+  const waiting = { status: "Normal", waitingOnUserId: 6, section: "Doing" };
+  const blockedByTicket = { status: "Normal", blockingTasks: [{ id: 9 }], section: "Inbox" };
+  const finishedWaiting = { status: "Normal", waitingOnUserId: 6, section: "Done" };
+  const finishedLive = { status: "Normal", waitingOnUserId: 6, section: "Live" };
 
   assert.equal(blockedPredicate(finishedWaiting, finished(true)), false);
   assert.equal(blockedPredicate(finishedLive, finished(true)), false);
   assert.equal(blockedPredicate(waiting, finished(true)), true);
   assert.equal(blockedPredicate(blockedByTicket, finished(true)), true);
   assert.equal(blockedPredicate(finishedWaiting, finished(false)), true);
-  assert.equal(blockedPredicate({ waitingOnUserId: null, blockingTasks: [] }, finished(true)), false);
+  assert.equal(blockedPredicate({ status: "Normal", waitingOnUserId: null, blockingTasks: [] }, finished(true)), false);
 });
 
 test("Blocked by me leaves out a finished ticket waiting on the viewer", () => {
   const context = { currentUserId: 6, ...finished(true) };
-  assert.equal(blockedByMePredicate({ waitingOnUserId: 6, section: "Done" }, context), false);
-  assert.equal(blockedByMePredicate({ waitingOnUserId: 6, section: "Doing" }, context), true);
-  assert.equal(blockedByMePredicate({ waitingOnUserId: 7, section: "Doing" }, context), false);
+  assert.equal(blockedByMePredicate({ status: "Normal", waitingOnUserId: 6, section: "Done" }, context), false);
+  assert.equal(blockedByMePredicate({ status: "Normal", waitingOnUserId: 6, section: "Doing" }, context), true);
+  assert.equal(blockedByMePredicate({ status: "Normal", waitingOnUserId: 7, section: "Doing" }, context), false);
   assert.equal(
-    blockedByMePredicate({ waitingOnUserId: 6, section: "Done" }, { currentUserId: 6, ...finished(false) }),
+    blockedByMePredicate({ status: "Normal", waitingOnUserId: 6, section: "Done" }, { currentUserId: 6, ...finished(false) }),
     true,
   );
 });

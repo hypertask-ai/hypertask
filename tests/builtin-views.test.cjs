@@ -74,14 +74,14 @@ test("Overdue matches Normal tasks with a due date in the past", () => {
 });
 
 test("Blocked matches waiting-on state or an open blocking-task summary", () => {
-  assert.equal(blockedPredicate({ waitingOnUserId: 6 }, {}), true);
-  assert.equal(blockedPredicate({ blockingTasks: [{ id: 1 }] }, {}), true);
+  assert.equal(blockedPredicate({ status: "Normal", waitingOnUserId: 6 }, {}), true);
+  assert.equal(blockedPredicate({ status: "Normal", blockingTasks: [{ id: 1 }] }, {}), true);
   assert.equal(
-    blockedPredicate({ waitingOnUserId: null, blockingTasks: [] }, {}),
+    blockedPredicate({ status: "Normal", waitingOnUserId: null, blockingTasks: [] }, {}),
     false,
   );
   assert.equal(
-    blockedPredicate({ _count: { relatedFromTasks: 1 }, blockingTasks: [] }, {}),
+    blockedPredicate({ status: "Normal", _count: { relatedFromTasks: 1 }, blockingTasks: [] }, {}),
     false,
     "resolved relation history must not leave an unmarked card in Blocked",
   );
