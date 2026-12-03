@@ -5,6 +5,7 @@ import { useMcpToken } from "@/components/Modals/McpToken/hooks/useMcpToken";
 import { isUsableMcpBearerToken } from "@/lib/mcp/bearerAuth";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 export const useSettingsMcpToken = () => {
   const tokenState = useMcpToken();
@@ -35,7 +36,11 @@ const McpTokenControls = ({
   const isActive = Boolean(token) && !isLoading;
   const copyToken = async () => {
     if (!isUsableMcpBearerToken(token)) {
-      toast.error("Renew the token before copying it");
+      notifyError(undefined, {
+        action: "copy-mcp-token",
+        fallback: "Renew the token before copying it",
+        bucket: "user",
+      });
       return;
     }
 

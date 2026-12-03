@@ -191,6 +191,7 @@ function pickerHarness() {
       useQueryClient: () => ({}),
     },
     "react-hot-toast": { default: {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
     "@/components/Common/CommonModalComponents": {},
     "@/components/Common/UserAvatar": { default() {} },
     "@/hooks/MultiPages/useAgents": { useAgents: () => ({ addAgentToBoard: {} }) },

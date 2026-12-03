@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { ModalBody } from "reactstrap";
 import { useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   ModalContainerCustom,
   ModalHeaderComp,
@@ -82,8 +82,11 @@ const BlockedByPersonModal = ({
         queryClient.invalidateQueries({ queryKey: ["inbox"] }),
       ]);
       onClose(response.data);
-    } catch {
-      toast.error("Unable to update blocked by person");
+    } catch (error) {
+      notifyError(error, {
+        action: "set-blocked-by-person",
+        fallback: "Unable to update blocked by person",
+      });
     } finally {
       setSaving(false);
     }

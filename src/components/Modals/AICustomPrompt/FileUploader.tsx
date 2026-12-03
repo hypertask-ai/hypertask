@@ -11,6 +11,7 @@ import { useCustomAiInstructions } from "@/lib/contexts/Multipages/customAiInstr
 import globalConstants from "@/lib/constants"
 import axiosClient from "@/utils/axiosClient"
 import toast from "react-hot-toast"
+import { notifyError } from "@/lib/errors/userError"
 import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi"
 interface FileUploaderProps {
   onUpload: (files: IAttachment[]) => void;
@@ -116,7 +117,10 @@ export function FileUploader({ onUpload, existingFiles }: FileUploaderProps) {
           console.log("🚀 ~ apiHit ~ response:", response.data)
         } catch (error) {
           console.error("🚀 ~ apiHit ~ error:", error)
-          toast.error("Error uploading files");
+          notifyError(error, {
+            action: "upload-custom-prompt-files",
+            fallback: "Error uploading files",
+          })
         } finally {
           setLoading(false);
           setUploadProgress({});

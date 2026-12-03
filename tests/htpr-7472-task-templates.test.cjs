@@ -356,6 +356,7 @@ const promptInput = loadModule("src/components/Modals/AICustomPrompt/AICustomPro
 const actionButton = loadModule("src/components/Modals/AICustomPrompt/ActionRow.tsx", {
   "@/hooks/MultiPages/useUpdateTaskInBoards": {}, "@/lib/state": {}, "@/store": {},
   "@/lib/contexts/Multipages/customAiInstructionContext": {},
+  "@/lib/errors/userError": { notifyError: () => {} },
 }).ActionButton;
 function renderSettings(options = {}) {
   const queries = [], mutations = [];
@@ -378,6 +379,7 @@ function renderSettings(options = {}) {
     },
     axios: { default: { patch: async (...args) => { options.writes?.push(args); }, isAxiosError: (error) => error?.isAxiosError === true } },
     "react-hot-toast": { default: { error: (message) => options.errors?.push(message), success() {} } },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => options.errors?.push(fallback) },
   }).default;
   const html = renderToStaticMarkup(React.createElement(component));
   return { html, queries, mutations };

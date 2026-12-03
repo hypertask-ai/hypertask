@@ -36,6 +36,7 @@ function harness({ owner = true, failSave = false, showBoards = true, userId } =
     "react-hot-toast": { default: {
       success: message => state.notices.push(message), error: message => state.notices.push(message),
     } },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => state.notices.push(fallback) },
     "reactstrap": { ModalBody: box },
     "@/hooks/General/useHandleMouse": { default: () => ({
       handleMouseEnter: () => {}, handleMouseLeave: () => {}, handleMouseMove: () => {}, elRef: { current: null },

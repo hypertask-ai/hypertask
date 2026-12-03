@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useEditorState } from "@tiptap/react";
 import { mobileEditorTriggerText } from "./mobileCommentComposer";
@@ -163,7 +163,10 @@ export function useAttachmentUploadState(context: Context) {
         prevItems.filter(({ id }) => !rejectedIds.has(id)),
       );
     }
-    toast.error("Could not add attachment. Your changes are still here.");
+    notifyError(error, {
+      action: "add-attachment",
+      fallback: "Could not add attachment. Your changes are still here.",
+    });
   };
 
   useEffect(() => {
