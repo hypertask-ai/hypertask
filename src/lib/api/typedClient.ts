@@ -136,7 +136,10 @@ export async function getTaskCycle(params: TaskCycleQuery, signal?: AbortSignal)
     signal,
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
-  if (!response.ok) throw new Error("Unable to load cycles");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Unable to load cycles"), { status: response.status, response: { status: response.status, data } });
+  }
   return validateRead("getTaskCycle", route.success, await response.json());
 }
 
