@@ -6,7 +6,7 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-6542-team-scoped-management-keys";
 import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG } from "@/lib/flags/definitions/htpr-7552-agent-code-signin";
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
-import { getManagementKeyTeam, teamAccessWhere } from "@/lib/mcp/managementKeyTeamScope";
+import { getManagementKeyTeam } from "@/lib/mcp/managementKeyTeamScope";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/byokCipher";
 import { agentTokenCredentialFields, createMcpToken, verifyMcpJwtToken, MCP_TOKEN_ISSUED_AT_MS_CLAIM } from "@/lib/mcp/auth/verifyJwt";
 import { enqueueBoardCreated, processAnalyticsIntentSoon } from "@/lib/telemetry/savedWork";
@@ -47,19 +47,11 @@ export async function requireDevicePairingEnabled(ownerId: number): Promise<void
   }
 }
 
-export async function requireHeadlessLoginEnabled(userId: number): Promise<void> {
-  if (!await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, userId)) {
-    throw new DevicePairingError("access_denied", 403);
-  }
-}
-
-function startedByCli(flow: Pick<DevicePairing, "browserHash">): boolean {
-  return flow.browserHash === null;
-}
-
 async function requireFlowEnabled(flow: Pick<DevicePairing, "ownerId" | "browserHash">): Promise<number> {
   if (flow.ownerId === null) throw new DevicePairingError("invalid_grant");
-  await (startedByCli(flow) ? requireHeadlessLoginEnabled : requireDevicePairingEnabled)(flow.ownerId);
+  const startedByCli = flow.browserHash === null;
+  if (!startedByCli) await requireDevicePairingEnabled(flow.ownerId);
+  else if (!await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, flow.ownerId)) throw new DevicePairingError("access_denied", 403);
   return flow.ownerId;
 }
 
@@ -140,7 +132,7 @@ type ProvisionInput = { ownerId: number; flowId: string; agentName: string; proj
 function approvableBoardWhere(userId: number): Prisma.ProjectWhereInput {
   return {
     status: "Normal",
-    team: { is: teamAccessWhere(userId) },
+    team: { is: { OR: [{ googleAccount: { is: { userId } } }, { members: { some: { userId, status: "Accepted" } } }] } },
     OR: [{ ownerId: userId }, { members: { some: { userId, agentId: null, status: "Accepted" } } }],
   };
 }
@@ -255,7 +247,6 @@ export async function requestDevicePairing(input: RequestInput) {
 }
 
 async function requestedDevicePairing(userId: number, flowId: string) {
-  await requireHeadlessLoginEnabled(userId);
   const flow = await prisma.devicePairing.findFirst({ where: { id: flowId, browserHash: null } });
   if (!flow || flow.ownerId !== null && flow.ownerId !== userId) throw new DevicePairingError("invalid_grant");
   return flow;

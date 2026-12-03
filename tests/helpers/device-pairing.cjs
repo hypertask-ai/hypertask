@@ -67,7 +67,7 @@ function fixture() {
     '@/utils/controllers/logs/createLog': { default: async () => {} },
     '@/lib/telemetry/activationOccurrences': { enqueueAgentConnection: async () => null },
     '@/lib/telemetry/analyticsIntents': { processAnalyticsIntentSoon: () => {} },
-    '@/lib/mcp/managementKeyTeamScope': { agentWithinTeamWhere: () => ({}), teamAccessWhere: () => ({}), getManagementKeyTeam: async (_userId, teamId) => {
+    '@/lib/mcp/managementKeyTeamScope': { agentWithinTeamWhere: () => ({}), getManagementKeyTeam: async (_userId, teamId) => {
       const team = state.teams.find(row => row.id === teamId);
       if (!team) return null;
       return { id: team.id, title: team.title ?? null, isOwner: true, accessBinding: 'owner:existing-account:0' };

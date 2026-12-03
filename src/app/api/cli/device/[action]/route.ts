@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { HTPR_7552_AGENT_CODE_SIGNIN_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from "@/lib/flags/definitions/htpr-9955-headless-agent-login";
 import { getRedis } from "@/lib/redis";
 import {
   approveDevicePairing, approveRequestedDevicePairing, claimDevicePairing, denyDevicePairing, denyRequestedDevicePairing,
@@ -107,6 +108,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ ac
     }
     const user = await loadCurrentUser(request.headers);
     if (!user || user.agentId || user.source === "cli-bearer") throw new DevicePairingError("access_denied", 403);
+    if (action.startsWith("request-") && !await isFeatureEnabled(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG, user.userId)) {
+      throw new DevicePairingError("access_denied", 403);
+    }
     if (action === "request-approve") {
       const { id, projectId, agentName } = requestApproveInput.parse(body);
       return NextResponse.json(await approveRequestedDevicePairing(user.userId, id, { projectId, agentName }), { headers: HEADERS });
