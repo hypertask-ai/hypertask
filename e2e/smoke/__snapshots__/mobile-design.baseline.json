@@ -372,13 +372,13 @@
           "a:KEY-# KEY-# QA sub-task #",
           "a:KEY-# KEY-# gate sub-task #",
           "button#markAsDone",
+          "button:Add field",
           "button:Establish a persistent browser target for signed",
           "button[aria=Ask AI]",
           "div#share-task-button",
           "div:Midscene nightly QA fixture",
           "div:VA valentin",
           "div:qa-fixture",
-          "span:Add field",
           "span:Project",
           "span:Tags"
         ],
@@ -406,13 +406,13 @@
           "a:KEY-# KEY-# QA sub-task #",
           "a:KEY-# KEY-# gate sub-task #",
           "button#markAsDone",
+          "button:Add field",
           "button:Establish a persistent browser target for signed",
           "button[aria=Ask AI]",
           "div#share-task-button",
           "div:Midscene nightly QA fixture",
           "div:VA valentin",
           "div:qa-fixture",
-          "span:Add field",
           "span:Project",
           "span:Tags"
         ],
@@ -440,13 +440,13 @@
           "a:KEY-# KEY-# QA sub-task #",
           "a:KEY-# KEY-# gate sub-task #",
           "button#markAsDone",
+          "button:Add field",
           "button:Establish a persistent browser target for signed",
           "button[aria=Ask AI]",
           "div#share-task-button",
           "div:Midscene nightly QA fixture",
           "div:VA valentin",
           "div:qa-fixture",
-          "span:Add field",
           "span:Project",
           "span:Tags"
         ],
@@ -474,13 +474,13 @@
           "a:KEY-# KEY-# QA sub-task #",
           "a:KEY-# KEY-# gate sub-task #",
           "button#markAsDone",
+          "button:Add field",
           "button:Establish a persistent browser target for signed",
           "button[aria=Ask AI]",
           "div#share-task-button",
           "div:Midscene nightly QA fixture",
           "div:VA valentin",
           "div:qa-fixture",
-          "span:Add field",
           "span:Project",
           "span:Tags"
         ],
@@ -575,9 +575,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "graphite": {
         "tap-target": [
@@ -591,9 +589,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "amoled": {
         "tap-target": [
@@ -607,9 +603,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "dia": {
         "tap-target": [
@@ -623,9 +617,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       }
     },
     "ai-chat-full": {
@@ -646,9 +638,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "graphite": {
         "tap-target": [
@@ -667,9 +657,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "amoled": {
         "tap-target": [
@@ -688,9 +676,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       },
       "dia": {
         "tap-target": [
@@ -710,9 +696,7 @@
         ],
         "overflow-x": [],
         "purple-non-ai": [],
-        "mic-action": [
-          "div[aria=Message]"
-        ]
+        "mic-action": []
       }
     },
     "commands-search": {

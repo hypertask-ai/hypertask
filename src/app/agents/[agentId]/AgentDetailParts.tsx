@@ -98,14 +98,14 @@ export function AgentSwitch({
       disabled={pending}
       onClick={onToggle}
       className={cn(
-        "relative w-[30px] h-[17px] rounded-full shrink-0 transition-colors",
+        "relative w-[30px] h-[17px] rounded-full [.ht-square-corners_&]:rounded-[4px] shrink-0 transition-colors",
         on ? "bg-hypertasks-purple" : "bg-hoverCardBackground",
         pending && "opacity-60",
       )}
     >
       <span
         className={cn(
-          "absolute top-[2px] left-[2px] w-[13px] h-[13px] rounded-full bg-white transition-transform",
+          "absolute top-[2px] left-[2px] w-[13px] h-[13px] rounded-full [.ht-square-corners_&]:rounded-[2px] bg-white transition-transform",
           on && "translate-x-[13px]",
         )}
       />

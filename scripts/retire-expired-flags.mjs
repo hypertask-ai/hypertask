@@ -98,12 +98,13 @@ export async function retireExpiredFlags({ root = process.cwd(), argv = process.
     writes.set(file, folded);
   }
   let runtime = writes.get("src/lib/flags.ts") ?? read("src/lib/flags.ts");
-  if (!runtime.includes("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n") ||
-      !runtime.includes("const RETIRED_CLIENT_FEATURE_FLAGS = {\n")) throw new Error("Missing retired flag registries");
+  if (!runtime.includes("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n")) throw new Error("Missing retired flag registries");
   for (const key of summary.selected) {
     if (runtime.includes(`"${key}"`)) throw new Error(`Already retired: ${key}`);
-    runtime = runtime.replace("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n", `$&  "${key}",\n`)
-      .replace("const RETIRED_CLIENT_FEATURE_FLAGS = {\n", `$&  "${key}": true,\n`);
+    runtime = runtime.replace("export const RETIRED_FEATURE_FLAG_KEYS = new Set([\n", `$&  "${key}",\n`);
+    if (runtime.includes("const RETIRED_CLIENT_FEATURE_FLAGS = {\n")) {
+      runtime = runtime.replace("const RETIRED_CLIENT_FEATURE_FLAGS = {\n", `$&  "${key}": true,\n`);
+    }
   }
   writes.set("src/lib/flags.ts", runtime);
   for (const key of summary.selected) delete modes.modes[key];

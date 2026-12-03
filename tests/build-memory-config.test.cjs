@@ -165,3 +165,42 @@ test("production build caps webpack parallelism at one module build", () => {
       "build machine on 2026-11-03 (HTPR-8458)",
   );
 });
+
+const ciWorkflowSource = readFileSync(path.join(__dirname, "..", ".github", "workflows", "ci-tests.yml"), "utf8");
+const productionBuildJob = (() => {
+  const start = ciWorkflowSource.indexOf("  production-build:\n");
+  assert.ok(start > 0, "no production-build job: production is then the first place the shipped build runs");
+  const end = ciWorkflowSource.indexOf("\n  ci-tests:\n", start);
+  assert.ok(end > start, "cannot read the production-build job");
+  return ciWorkflowSource.slice(start, end);
+})();
+
+test("a pull request runs the production build before it can merge", () => {
+  assert.match(
+    productionBuildJob,
+    /if: github\.event_name == 'pull_request'/,
+    "the production build must run on pull requests, not only on the production push",
+  );
+  assert.match(
+    productionBuildJob,
+    /timeout --signal=KILL 40m npm run build/,
+    "the job must run the production command `npm run build`, the same command a developer runs locally",
+  );
+  assert.doesNotMatch(
+    productionBuildJob,
+    /NODE_OPTIONS|max-old-space-size/,
+    "the job must not raise the heap cap: the production cap lives in package.json and a raised cap hides the OOM",
+  );
+  const summary = ciWorkflowSource.slice(ciWorkflowSource.indexOf("\n  ci-tests:\n"));
+  assert.match(
+    summary,
+    /\n    needs: \[ci-prepare, ci-checks, ci-test, ci-fixtures, production-build\]/,
+    "the required ci-tests summary must need production-build, or a red build is not a red check",
+  );
+});
+
+test("the production build runs inside the production machine's limits", () => {
+  assert.match(productionBuildJob, /--memory 8g\b/, "the container must cap memory at the production machine's 8 GB");
+  assert.match(productionBuildJob, /--memory-swap 8g\b/, "swap must stay off, as it is on the build machine");
+  assert.match(productionBuildJob, /--cpus 4\b/, "the container must cap the cores the build machine has");
+});

@@ -48,6 +48,12 @@ or restore read spreads `anyStatus` from `@/lib/db/softDeleteReads`. The allowan
 only shrink: a new inline Deleted read, a search call without `excludeStatuses`, or a
 webhook delivery `update` fails lint with the fix in the message.
 
+## Guarded-write check
+
+`guardedWrite` in `src/lib/db/guardedWrite.ts` runs an access guard and its write on one transaction client and alone mints `GuardClient`. `guarded-writes.mjs` flags a guard run before a save or handed the global `prisma`, a guard whose client defaults to `prisma`, a global `prisma.<model>` call inside a save, a `GuardClient` cast, and a Stripe seat write outside `settleSeatBillingWrite`.
+
+There is no baseline file. `node scripts/check-guarded-writes.mjs <base-sha> <head-sha>` lints each changed `src/` file at the merge base and at the head and fails only when a file has more of one finding than its base had, so code a change leaves alone passes and new code fails with the helper to use. The `ci-checks` job runs it as the `guarded-writes` lane. In editors the cast rule is an error and the other three are warnings.
+
 ## Added-line token check
 
 `npm run lint:styles -- <base-sha> <head-sha>` checks added lines independently

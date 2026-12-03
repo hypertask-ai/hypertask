@@ -1,6 +1,4 @@
 import { isAllowedAuthHost } from '@/lib/auth/requestBaseUrl'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7190_MCP_RESOURCE_HOST_FLAG } from '@/lib/flags/keys'
 
 export const MCP_RESOURCE_URL =
   process.env.NEXT_PUBLIC_MCP_SERVER_URL || 'https://mcp.hypertask.ai/mcp'
@@ -21,7 +19,6 @@ export async function getMcpRequestOrigin(request: Request): Promise<string | un
       host !== new URL(MCP_RESOURCE_URL).host && !isAllowedAuthHost(host)
     ) return undefined
 
-    if (!await isFeatureEnabled(HTPR_7190_MCP_RESOURCE_HOST_FLAG, 0)) return undefined
     return origin.origin
   } catch {
     return undefined

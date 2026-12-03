@@ -7,8 +7,9 @@ import {
   ADD_FIELD_EVENT,
   addFieldOptions,
   customFieldIdFromOptionKey,
+  customFieldRailRows,
   filledRightColumnFields,
-  isCustomFieldFilled,
+  revealAfterEditEnds,
   type AddFieldEventDetail,
   type CustomFieldValueEdits,
   type RightColumnFieldValues,
@@ -803,6 +804,11 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         revealedFieldId={revealedCustomFieldId}
         customEdits={customEdits}
         onValueSaved={recordCustomValue}
+        onEditEnded={(fieldId, savedValue) =>
+          setRevealedCustomField((previous) =>
+            revealAfterEditEnds(previous, fieldId, savedValue)
+          )
+        }
       />
 
       {followers.length > 0 && (
@@ -1006,26 +1012,23 @@ function CustomFieldRows({
   revealedFieldId,
   customEdits,
   onValueSaved,
+  onEditEnded,
 }: {
   task: ITaskInfoContainer["currentTask"];
   revealedFieldId: string | null;
   customEdits: CustomFieldValueEdits;
   onValueSaved: (fieldId: number | string, value: string) => void;
+  onEditEnded: (fieldId: number | string, savedValue: string) => void;
 }) {
   const customFields = task.project?.customFields ?? [];
   const [expanded, setExpanded] = useState(false);
   if (customFields.length === 0) return null;
 
-  const visibleFields = customFields.filter(
-    (field) =>
-      String(field.id) === revealedFieldId ||
-      isCustomFieldFilled(field.id, task.customFieldValues, customEdits)
-  );
-  const shownFields = visibleFields.filter(
-    (field) => field.showInRail !== false || String(field.id) === revealedFieldId
-  );
-  const hiddenFields = visibleFields.filter(
-    (field) => field.showInRail === false && String(field.id) !== revealedFieldId
+  const { shown: shownFields, hidden: hiddenFields } = customFieldRailRows(
+    customFields,
+    task.customFieldValues,
+    customEdits,
+    revealedFieldId
   );
 
   const renderField = (field: ICustomField) => {
@@ -1040,6 +1043,7 @@ function CustomFieldRows({
         taskId={task.id}
         startEditing={String(field.id) === revealedFieldId}
         onSaved={onValueSaved}
+        onEditEnded={onEditEnded}
       />
     );
   };
@@ -1079,12 +1083,14 @@ function CustomFieldRow({
   taskId,
   startEditing: openInEditMode = false,
   onSaved,
+  onEditEnded,
 }: {
   field: ICustomField;
   existing: ICustomFieldValue | null;
   taskId: number;
   startEditing?: boolean;
   onSaved?: (fieldId: number | string, value: string) => void;
+  onEditEnded?: (fieldId: number | string, savedValue: string) => void;
 }) {
   const [savedValue, setSavedValue] = useState(existing?.value ?? "");
   const [editing, setEditing] = useState(openInEditMode);
@@ -1096,7 +1102,10 @@ function CustomFieldRow({
 
   async function save(val: string) {
     setEditing(false);
-    if (val === savedValue) return;
+    if (val === savedValue) {
+      onEditEnded?.(field.id, savedValue);
+      return;
+    }
     setSavedValue(val);
     try {
       await axios.post("/api/customFields/value", {
@@ -1109,6 +1118,7 @@ function CustomFieldRow({
       console.error("CustomField upsert error:", err);
       setSavedValue(savedValue);
       toast.error(`Unable to save ${field.name}`);
+      onEditEnded?.(field.id, savedValue);
     }
   }
 
@@ -1142,7 +1152,10 @@ function CustomFieldRow({
             value={inputValue}
             onChange={setInputValue}
             onSave={save}
-            onCancel={() => setEditing(false)}
+            onCancel={() => {
+              setEditing(false);
+              onEditEnded?.(field.id, savedValue);
+            }}
             inputRef={inputRef}
           />
         ) : displayValue !== null ? (

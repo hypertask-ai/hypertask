@@ -211,7 +211,7 @@ export function AgentChatPane({
               <p className="text-meta text-red-500">{messagesError}</p>
             )}
             {(sessionLoading || (!messages && !messagesError)) && (
-              <p className="text-meta text-text-light-gray">Loading chat…</p>
+              <p role="status" aria-busy="true" className="text-meta text-text-light-gray">Loading chat…</p>
             )}
             {messages && visibleFeed.length === 0 && (
               <p className="text-meta text-text-light-gray">

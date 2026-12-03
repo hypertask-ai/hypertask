@@ -247,7 +247,7 @@ export async function PATCH(request: NextRequest) {
         } else {
           const record = parseFlagChatRecord(comment.text || comment.commentText || "");
           const recordDate = record ? Date.parse(`${record.date}T00:00:00.000Z`) : NaN;
-          if (!unedited || !fresh || comment.creatorId !== FEATURE_FLAG_OWNER_USER_ID
+          if (ctx.agentId !== FLAG_CHAT_RECORD_AGENT_ID || !unedited || !fresh || comment.creatorId !== FEATURE_FLAG_OWNER_USER_ID
             || comment.agentId !== FLAG_CHAT_RECORD_AGENT_ID || !record || !Number.isFinite(recordDate)
             || new Date(recordDate).toISOString().slice(0, 10) !== record.date
             || recordDate > now || recordDate < now - week

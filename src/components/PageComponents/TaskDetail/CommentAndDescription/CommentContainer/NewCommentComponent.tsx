@@ -530,7 +530,7 @@ const NewCommentComponent = (
                     </div>
                     <div className="relative w-full px-[12px] pb-[6px]">
                       <TaskOptions show={showTaskOptions}/>
-                      <div className="rounded-lg bg-newcomment-well px-[12px] py-[4px]">
+                      <div className="rounded-lg [.ht-square-corners_&]:rounded-[4px] bg-newcomment-well px-[12px] py-[4px]">
                       {shouldRenderCommentEditor ? (
                       <Tiptap
                         key={`comment-input-${_parsedTask.id}`}

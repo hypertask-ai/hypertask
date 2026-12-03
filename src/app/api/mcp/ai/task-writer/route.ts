@@ -1,6 +1,6 @@
 import { AccountSkillAccessError } from "@/app/api/ai/_lib/skillAccess";
-import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
-import { reportError } from "@/lib/errors/reportError";
+import { wrapMcpRoute, reportServerFault, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
+import { classifySafeProviderError } from "@/app/api/ai/_lib/aiFunding";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ import {
 } from "@/app/api/ai/_lib/taskWriterRun";
 import { generateTaskWriterDraft } from "@/app/api/ai/_lib/taskWriterDraft";
 import { reportAiRequestError } from "@/app/api/ai/_lib/aiErrorReport";
+import { OWN_KEY_NO_CREDIT_ERROR_NAME } from "@/lib/ai/ownKeyNoCredit";
 
 async function isAllowanceLimitMessage(message: string) {
   if (!message.includes("AI allowance")) return false;
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
     });
     const draft = await generateTaskWriterDraft(body, userId, ctx.agentId, undefined, ctx.teamScope);
     if (!draft.success) {
+      reportServerFault(request, new Error(draft.error));
       return NextResponse.json(
         { success: false, error: draft.error },
         { status: 500 }
@@ -105,6 +107,9 @@ export async function POST(request: NextRequest) {
         { status: 403 }
       );
     }
+    if (error instanceof Error && error.name === OWN_KEY_NO_CREDIT_ERROR_NAME) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 402 });
+    }
     const message = errorMessage(error);
     if (await isAllowanceLimitMessage(message)) {
       console.warn("[mcp/ai/task-writer] refused: included AI allowance used up");
@@ -114,12 +119,13 @@ export async function POST(request: NextRequest) {
       url: "/api/mcp/ai/task-writer",
       stage: "request",
       error,
-      });
+    });
     console.error("[mcp/ai/task-writer] error");
-    return NextResponse.json(
-      { success: false, error: errorMessage(error) },
-      { status: 500 }
-    );
+    if (classifySafeProviderError(error) !== "provider_error") {
+      return NextResponse.json({ success: false, error: message }, { status: 502 });
+    }
+    reportServerFault(request, error);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 
   })(request)

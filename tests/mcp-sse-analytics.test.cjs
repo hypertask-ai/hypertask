@@ -133,15 +133,12 @@ test('transport analytics evaluates remaining schema flags through an isolated f
       { key: 'htpr-7910-renamed-field-hint', userId: 2343 },
       { key: 'htpr-7934-nearest-field-hint', userId: 2343 },
       { key: 'htpr-9816-mcp-code-mode', userId: 2343 },
-      { key: 'htpr-8453-unknown-tool-hint', userId: 2343 },
     ])
   }
   authenticated = false
   try {
     assert.equal((await call('/sse')).status, 401)
-    assert.deepEqual(flagChecks, [
-      { key: 'htpr-7190-mcp-resource-host', userId: 0 },
-    ])
+    assert.deepEqual(flagChecks, [])
   } finally {
     authenticated = true
   }
