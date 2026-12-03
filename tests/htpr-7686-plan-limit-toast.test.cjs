@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -202,7 +203,7 @@ function commentRedirect(enabled, upload, queued, toasts, verify = async () => (
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
     improveWritingSource: "fixture", improveWritingModel: "fixture", description: "Description",
-    setUploadingComments: update => queued.push(...update([])), toast: { error: text => toasts.push(text) },
+    setUploadingComments: update => queued.push(...update([])), toast: { error: text => toasts.push(text) }, notifyError: notifyInto(toasts),
   });
 }
 
@@ -232,7 +233,7 @@ test("comment Send awaits upload and preserves text and attachments on a refusal
     assert.equal(queued.length, enabled ? 0 : 1);
     assert.equal(state.text, enabled ? "Keep my comment draft" : "");
     assert.deepEqual(state.attachments, enabled ? [file] : []);
-    assert.deepEqual(toasts, enabled ? [isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`] : []);
+    assert.deepEqual(toasts, enabled ? [error.response?.status === 402 ? error.response.data.message : `Could not upload "${file.name}". Please try again.`] : []);
   }
 });
 
