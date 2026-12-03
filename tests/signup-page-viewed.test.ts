@@ -304,6 +304,7 @@ for (const session of [null, { id: 123 }]) {
     const fathom = children.find((child: any) => child?.type === "Script");
     assert.equal(fathom.props["data-site"], "SSBYTYUQ");
     assert.equal(fathom.props["data-auto"], "false");
+    assert.equal(fathom.props["data-included-domains"], "app.hypertask.ai");
   });
 }
 
