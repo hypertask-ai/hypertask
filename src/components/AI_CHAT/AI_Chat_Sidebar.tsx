@@ -8,7 +8,6 @@ import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021
 import { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar";
 import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
 import { HTPR_7318_TICKET_CHAT_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder";
-import { HTPR_9523_KEEP_LINKED_AGENT_FLAG } from "@/lib/flags/definitions/htpr-9523-keep-linked-agent";
 import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import AgentChatClient from "@/app/agents/chat/AgentChatClient";
 import type { TAgent } from "@/app/agents/AgentsRegister";
@@ -29,7 +28,6 @@ import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Ch
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { ChatHeader } from "./ChatHeader";
 import { AI_Tiptap_Container } from "./AI_Tiptap_Container";
-import FullScreenChatLoading from "./FullScreenChatLoading";
 import { AiChatSidebarResizeHandle } from "./AiChatSidebarResizeHandle";
 import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -47,7 +45,6 @@ export const AI_Chat_Sidebar = ({
   const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const skillRunsInSidebar = useFlag(HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG);
-  const keepLinkedAgent = useFlag(HTPR_9523_KEEP_LINKED_AGENT_FLAG);
   const project = useRecoilValue(currentProjectAtom);
   const currentUser = useRecoilValue(currentUserAtom);
   const projectId = project?.id;
@@ -76,7 +73,7 @@ export const AI_Chat_Sidebar = ({
   const sidebarEnabled = enabled && !!projectId && !!currentUser;
   const deepLink = searchParams?.get("sidebarAgent");
   const [settledLink, setSettledLink] = useState<string | null>(null);
-  const linkPending = keepLinkedAgent && sidebarEnabled && !!deepLink && settledLink !== deepLink && !rosterError;
+  const linkPending = sidebarEnabled && !!deepLink && settledLink !== deepLink && !rosterError;
 
   const loadRoster = useCallback(async () => {
     if (!enabled || !projectId) return;
@@ -296,7 +293,7 @@ export const AI_Chat_Sidebar = ({
     aiSessionRef.current = null;
     drafts.current.clear();
     const linked = targetRef.current;
-    const deepLinkHoldsSelection = keepLinkedAgent && !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink;
+    const deepLinkHoldsSelection = !!deepLink && linked.kind !== "ai" && linked.agent.id === deepLink;
     if (deepLinkHoldsSelection) {
       const kept = linkedRoute.current;
       if (linked.kind === "native-agent" && kept && kept.projectId === projectId) setNativeSidebarChat(kept);
@@ -397,10 +394,8 @@ export const AI_Chat_Sidebar = ({
             onStartAgentSession: (agent: SidebarChatAgent) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { newSession: true }),
           } : undefined} />
 
-        {keepLinkedAgent && !minimized && linkPending && (
-          <div aria-busy="true" className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <FullScreenChatLoading inline label="Opening agent chat" />
-          </div>
+        {!minimized && linkPending && (
+          <p role="status" aria-busy="true" className="p-4 text-meta text-text-light-gray">Opening agent chat…</p>
         )}
         {!minimized && (
           <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sidebarEnabled && (target.kind === "external-agent" || linkPending) && "hidden")}>
