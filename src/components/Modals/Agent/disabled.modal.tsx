@@ -168,7 +168,7 @@ const DisabledAgentsModal: React.FC<DisabledAgentsModalProps> = ({
               return (
                 <li
                   key={a.id}
-                  className={`overflow-hidden rounded-lg border-thin border-border-light-gray-thin bg-cardBackground text-content transition-shadow duration-700`}
+                  className={`overflow-hidden rounded-lg [.ht-square-corners_&]:rounded-[4px] border-thin border-border-light-gray-thin bg-cardBackground text-content transition-shadow duration-700`}
                 >
                   <div className="flex gap-3 px-3 pt-3 pb-3">
                     <UserAvatar

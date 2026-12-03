@@ -5,7 +5,6 @@ const { createJiti } = require('jiti')
 const { stubModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
-let flagOn = true
 
 function stub(filename, exports) {
   require.cache[filename] = { id: filename, filename, loaded: true, exports }
@@ -16,7 +15,7 @@ function source(file, exports) {
 
 source('src/lib/flags.ts', {
   HTPR_7203_MCP_FLAT_SCHEMA_FLAG: 'htpr-7203-mcp-flat-schema',
-  isFeatureEnabled: async (key) => key === 'htpr-7220-legacy-sse-keepalive' && flagOn,
+  isFeatureEnabled: async () => false,
 })
 source('src/lib/aiFeedback/automatic.ts', { observeFeedbackTools: (tools) => tools })
 source('src/lib/aiFeedback/clientInfo.ts', { rememberFeedbackClient: () => {} })
@@ -79,7 +78,6 @@ async function openStream(t) {
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
 test('a quiet legacy SSE stream sends a keep-alive every minute without Redis', async (t) => {
-  flagOn = true
   t.mock.timers.enable({ apis: ['setInterval'] })
   const stream = await openStream(t)
   assert.equal(stream.LEGACY_SSE_KEEPALIVE_MS, 60000)
@@ -96,11 +94,10 @@ test('a quiet legacy SSE stream sends a keep-alive every minute without Redis', 
   assert.equal(stream.commands().includes('publish'), false)
 })
 
-test('with the flag off the stream stays as before', async (t) => {
-  flagOn = false
+test('keep-alives continue when unrelated feature flags are disabled', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const stream = await openStream(t)
   t.mock.timers.tick(60000 * 6)
   await tick()
-  assert.doesNotMatch(stream.read(), /keepalive/)
+  assert.match(stream.read(), /: keepalive\n\n/)
 })

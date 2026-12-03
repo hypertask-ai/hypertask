@@ -33,3 +33,26 @@ export const getMobileSectionObserverOptions = (
   root: horizontalScroller,
   rootMargin: "0px 160px",
 });
+
+export const readyBoardTaskRenderer = <Renderer>({
+  fallback,
+  loaded,
+  ready,
+}: {
+  fallback: Renderer;
+  loaded: Renderer | null | undefined;
+  ready: boolean;
+}): Renderer => (ready && loaded ? loaded : fallback);
+
+export const boardCardsCanDraw = ({
+  seeded,
+  cardParts,
+}: {
+  seeded: boolean;
+  cardParts: unknown;
+}) => seeded || cardParts !== null;
+
+export const knownSubtaskSetting = <Setting extends string>(
+  setting: unknown,
+  fromProject: () => Setting,
+): Setting => (typeof setting === "string" ? (setting as Setting) : fromProject());

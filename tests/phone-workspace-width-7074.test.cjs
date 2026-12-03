@@ -10,7 +10,6 @@ const { chromium } = require("@playwright/test");
 const { compile } = require("@tailwindcss/node");
 
 const root = path.resolve(__dirname, "..");
-const phoneKey = "htpr-7074-phone-workspace-width";
 const noop = () => null;
 
 function frame(flags) {
@@ -41,39 +40,26 @@ test("flags not loaded yet: narrow slots are already protected in the first serv
   assert.ok(slot.classList.contains("max-md:fixed"));
 });
 
-test("phone flag loaded Off still protects narrow slots", () => {
-  const slot = new JSDOM(render({ [phoneKey]: false })).window.document.querySelector("[data-ai-chat-slot]");
-  assert.equal(slot.className, "shrink-0 max-md:fixed max-md:right-0 max-md:top-0 max-md:z-sticky");
-});
-
-test("flag On: the reserved slot is out of flow below md and still shrink-0 above", () => {
-  const slot = new JSDOM(render({ [phoneKey]: true })).window.document.querySelector("[data-ai-chat-slot]");
+test("the reserved slot is out of flow below md and still shrink-0 above", () => {
+  const slot = new JSDOM(render({})).window.document.querySelector("[data-ai-chat-slot]");
   assert.ok(slot.classList.contains("shrink-0"));
   for (const c of ["max-md:fixed", "max-md:right-0", "max-md:top-0"]) assert.ok(slot.classList.contains(c), c);
   assert.equal(slot.style.width, "420px");
-});
-
-test("permanent narrow-sidebar protection keeps its classes whatever the phone flag says", () => {
-  const a = new JSDOM(render({ [phoneKey]: false })).window.document.querySelector("[data-ai-chat-slot]").className;
-  const b = new JSDOM(render({ [phoneKey]: true })).window.document.querySelector("[data-ai-chat-slot]").className;
-  assert.equal(a, b);
 });
 
 test("rendered widths: workspace is always full width below md and reserves chat width on desktop", { skip: !fs.existsSync(chromium.executablePath()) && "Playwright browser not installed" }, async (t) => {
   const browser = await chromium.launch({ headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  for (const phoneOn of [false, true]) {
-    const html = render({ [phoneKey]: phoneOn });
-    const document = new JSDOM(html).window.document;
-    const candidates = [...new Set([...document.querySelectorAll("[class]")].flatMap((n) => [...n.classList]))];
-    const css = (await (await compile('@import "tailwindcss";', { base: root, onDependency: noop })).build(candidates));
-    for (const viewport of [390, 767, 768, 1440]) {
-      await page.setViewportSize({ width: viewport, height: 844 });
-      await page.setContent(`<style>${css}body{margin:0}</style>${html}`);
-      const main = await page.evaluate(() => document.querySelector("[data-ai-workspace]").getBoundingClientRect().width);
-      const expected = viewport < 768 ? viewport : Math.max(0, viewport - 420);
-      assert.equal(main, expected, `phone flag ${phoneOn ? "on" : "off"} at ${viewport}px`);
-    }
+  const html = render({});
+  const document = new JSDOM(html).window.document;
+  const candidates = [...new Set([...document.querySelectorAll("[class]")].flatMap((n) => [...n.classList]))];
+  const css = (await (await compile('@import "tailwindcss";', { base: root, onDependency: noop })).build(candidates));
+  for (const viewport of [390, 767, 768, 1440]) {
+    await page.setViewportSize({ width: viewport, height: 844 });
+    await page.setContent(`<style>${css}body{margin:0}</style>${html}`);
+    const main = await page.evaluate(() => document.querySelector("[data-ai-workspace]").getBoundingClientRect().width);
+    const expected = viewport < 768 ? viewport : Math.max(0, viewport - 420);
+    assert.equal(main, expected, `${viewport}px`);
   }
 });
