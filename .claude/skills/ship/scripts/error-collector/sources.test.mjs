@@ -286,6 +286,7 @@ test('R3: PostHog production filter excludes preview and development before aggr
   const sql = calls[0].body.query.query;
   const production = "(properties.ht_environment = 'production' OR (properties.ht_environment IS NULL AND properties.$current_url LIKE 'https://app.hypertask.ai/%'))";
   assert.ok(sql.includes('AND ' + production));
+  assert.ok(sql.includes("toString(distinct_id) != 'hypertask-app' AND (not match(toString(distinct_id), '^[0-9]+$') OR properties.is_guest = true OR properties.$recording_status = 'active')"));
   const samples = [['production', '', true], ['preview', 'https://app.hypertask.ai/x', false], ['development', '', false], [null, 'https://app.hypertask.ai/x', true], [null, 'https://preview.invalid/x', false]];
   for (const [environment, url, expected] of samples) assert.equal(environment === 'production' || (environment === null && url.startsWith('https://app.hypertask.ai/')), expected);
 });

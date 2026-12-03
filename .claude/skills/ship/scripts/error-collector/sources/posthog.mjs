@@ -33,8 +33,8 @@ function iso(value) {
   return new Date(text.endsWith('Z') || /[+-]\d\d:\d\d$/.test(text) ? text : `${text.replace(' ', 'T')}Z`).toISOString();
 }
 
-function rows(data) {
-  if (data.error || data.hasMore || !Array.isArray(data.results) || data.results.length >= 10000) throw new Error('PostHog query incomplete');
+function rows(data, limit = 10000) {
+  if (data.error || data.hasMore || !Array.isArray(data.results) || data.results.length >= limit) throw new Error('PostHog query incomplete');
   return data.results;
 }
 
@@ -48,9 +48,10 @@ function firstException(exceptions) {
 }
 
 export function parseExceptions(data, project) {
-  return rows(data).map(row => {
-    const [, count, , last, , , exceptions, route, users = 0, breadcrumbs = '', guestSessionId = '', teams = 0] = row;
-    const replay = /^\d+$/.test(String(project ?? '')) && SAFE_SESSION.test(String(guestSessionId ?? '')) ? `https://eu.posthog.com/project/${project}/replay/${guestSessionId}` : '';
+  return rows(data, 10000).map(row => {
+    const [, count, , last, , source = '', exceptions, route, users = 0, breadcrumbs = '', guestSessionId = '', teams = 0] = row;
+    const server = source === 'server';
+    const replay = !server && /^\d+$/.test(String(project ?? '')) && SAFE_SESSION.test(String(guestSessionId ?? '')) ? `https://eu.posthog.com/project/${project}/replay/${guestSessionId}` : '';
     const crumbs = String(breadcrumbs ?? '').replace(/\s+/g, ' ').trim().slice(0, 450);
     const stack = [
       Number(users) > 0 && `Users affected: ${Number(users)}`,
@@ -58,29 +59,30 @@ export function parseExceptions(data, project) {
       replay && `Guest replay: ${replay}`,
       crumbs && `Breadcrumbs: ${crumbs}`,
     ].filter(Boolean).join('\n');
-    return { service: name, board: 15, ticket: false, message: firstException(exceptions) ?? '$exception', route: route ?? '', stack, ts: iso(last), count };
+    return { service: name, board: 15, ticket: !server && Number(count) >= 3 && Number(users) >= 2, message: firstException(exceptions) ?? '$exception', route: route ?? '', stack, ts: iso(last), count };
   });
 }
 
 export function parseRageClicks(data) {
-  return rows(data).filter(([, count, users]) => Number(count) >= 10 && Number(users) >= 2).map(([pathname, count, users, last]) => {
+  return rows(data, 100).filter(([, count, users]) => Number(count) >= 10 && Number(users) >= 2).map(([pathname, count, users, last]) => {
     const route = maskRoute(pathname);
-    return { service: 'posthog-friction', board: 15, ticket: true, message: `Rage-click spike on ${route} (${Number(users)} users)`, route, stack: `Users affected: ${Number(users)}\nRage clicks: ${Number(count)}\nMasked route: ${route}`, ts: iso(last), count: Number(count) };
+    return { service: 'posthog-friction', board: 15, ticket: true, message: `Rage-click spike on ${route}`, route, stack: `Users affected: ${Number(users)}\nRage clicks: ${Number(count)}\nMasked route: ${route}`, ts: iso(last), count: Number(count) };
   });
 }
 
 export function parseBillingFailures(data) {
-  return rows(data).map(([, count, last, teams, sampleMessage, sampleUrl]) => {
+  return rows(data, 100).map(([fingerprint, count, last, teams, sampleMessage, sampleUrl]) => {
+    const stableKey = String(fingerprint ?? '').replace(/[^A-Za-z0-9:_-]/g, '').slice(0, 48) || 'unknown';
     const route = maskRoute(pathOf(sampleUrl));
     const shortMessage = String(firstException(sampleMessage) ?? 'billing exception').replace(/\s+/g, ' ').trim().slice(0, 160);
-    return { service: 'posthog-billing', board: 15, ticket: true, message: `Billing failure (${Number(teams)} teams): ${shortMessage}`, route, stack: `Teams affected: ${Number(teams)}\nFailures: ${Number(count)}\nRoute: ${route}`, ts: iso(last), count: Number(count) };
+    return { service: 'posthog-billing', board: 15, ticket: true, message: `Billing failure (${stableKey})`, route, stack: `Sample: ${shortMessage}\nTeams affected: ${Number(teams)}\nFailures: ${Number(count)}\nRoute: ${route}`, ts: iso(last), count: Number(count) };
   });
 }
 
 function queries(since, until) {
   const window = `timestamp > toDateTime('${new Date(since).toISOString()}') AND timestamp <= toDateTime('${new Date(until).toISOString()}')`;
   return {
-    exceptions: `SELECT toString(properties.$exception_issue_id) AS issue_id, count() AS count, min(timestamp) AS first_seen, max(timestamp) AS last_seen, coalesce(toString(properties.ht_environment), toString(properties.$environment), if(properties.$current_url LIKE 'https://app.hypertask.ai/%', 'production-inferred-url', 'unknown')) AS environment, coalesce(toString(properties.ht_source), if(distinct_id = 'hypertask-app', 'server', if(properties.$lib = 'web', 'browser', toString(properties.$lib)))) AS source, toString(properties.$exception_list) AS exceptions, toString(properties.$current_url) AS url, uniqExact(distinct_id) AS affected_users, anyIf(toString(properties.ht_breadcrumbs), properties.ht_breadcrumbs IS NOT NULL AND properties.ht_breadcrumbs != '') AS breadcrumbs, anyIf(toString(properties.$session_id), not match(toString(distinct_id), '^[0-9]+$') AND toString(distinct_id) != 'hypertask-app' AND properties.$session_id IS NOT NULL AND properties.$session_id != '') AS guest_session_id, ${TEAMS} AS affected_teams FROM events WHERE event = '$exception' AND ${PRODUCTION} AND ${window} GROUP BY issue_id, environment, source, exceptions, url ORDER BY count DESC LIMIT 10000`,
+    exceptions: `SELECT toString(properties.$exception_issue_id) AS issue_id, count() AS count, min(timestamp) AS first_seen, max(timestamp) AS last_seen, coalesce(toString(properties.ht_environment), toString(properties.$environment), if(properties.$current_url LIKE 'https://app.hypertask.ai/%', 'production-inferred-url', 'unknown')) AS environment, coalesce(toString(properties.ht_source), if(distinct_id = 'hypertask-app', 'server', if(properties.$lib = 'web', 'browser', toString(properties.$lib)))) AS source, toString(properties.$exception_list) AS exceptions, toString(properties.$current_url) AS url, uniqExact(distinct_id) AS affected_users, anyIf(toString(properties.ht_breadcrumbs), properties.ht_breadcrumbs IS NOT NULL AND properties.ht_breadcrumbs != '') AS breadcrumbs, anyIf(toString(properties.$session_id), toString(distinct_id) != 'hypertask-app' AND (not match(toString(distinct_id), '^[0-9]+$') OR properties.is_guest = true OR properties.$recording_status = 'active') AND properties.$session_id IS NOT NULL AND properties.$session_id != '') AS guest_session_id, ${TEAMS} AS affected_teams FROM events WHERE event = '$exception' AND ${PRODUCTION} AND ${window} GROUP BY issue_id, environment, source, exceptions, url ORDER BY count DESC LIMIT 10000`,
     rageClicks: `SELECT toString(properties.$pathname) AS pathname, count() AS count, uniqExact(distinct_id) AS users, max(timestamp) AS last_seen FROM events WHERE event = '$rageclick' AND ${PRODUCTION} AND ${window} GROUP BY pathname HAVING count() >= 10 AND uniqExact(distinct_id) >= 2 ORDER BY count DESC LIMIT 100`,
     billingFailures: `SELECT coalesce(toString(properties.ht_fingerprint), toString(properties.$exception_issue_id)) AS fingerprint, count() AS count, max(timestamp) AS last_seen, ${TEAMS} AS affected_teams, any(toString(properties.$exception_list)) AS sample_message, any(coalesce(toString(properties.ht_url), toString(properties.$current_url))) AS sample_url FROM events WHERE event = '$exception' AND ${PRODUCTION} AND ${window} AND (properties.ht_stage = 'seat-billing' OR properties.ht_url LIKE '%/api/stripe%' OR properties.$current_url LIKE '%/api/stripe%') GROUP BY fingerprint ORDER BY count DESC LIMIT 100`,
   };
