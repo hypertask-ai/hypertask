@@ -159,11 +159,7 @@ export async function hasSubscription(
 
   if (!activeSubscription) {
     if (team.activeSubscriptionPlanId || team.subscriptionPlan.length > 0)
-      activeSubscription = await expireTeamWithoutStripeSubscription(
-        team.id,
-        customerId,
-        deps
-      );
+      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, deps);
     if (!activeSubscription) return freeSubscriptionState();
   }
 
@@ -374,10 +370,7 @@ const expireTeamWithoutStripeSubscription = (
     if (team?.stripe_customer_id !== customerId) return;
 
     assertHeld();
-    const liveSubscription = await activeStripeSubscription(
-      deps.stripe,
-      customerId
-    );
+    const liveSubscription = await activeStripeSubscription(deps.stripe, customerId);
     if (liveSubscription) return liveSubscription;
 
     assertHeld();

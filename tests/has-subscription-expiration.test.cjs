@@ -184,12 +184,7 @@ test("a checkout that lands before the lock is acquired is never expired", async
 
   const state = await hasSubscription("team_1", harness.deps);
 
-  assert.deepEqual(state, {
-    monthly: false,
-    yearly: false,
-    activeStorePlan: "Pro",
-    activeBillingInterval: "month",
-  });
+  assert.deepEqual(state, { monthly: false, yearly: false, activeStorePlan: "Pro", activeBillingInterval: "month" });
   assert.equal(harness.lockAcquisitions(), 1);
   assert.equal(harness.listed.length, 2);
   assert.deepEqual(harness.events, ["lock acquired", "lock released"]);
