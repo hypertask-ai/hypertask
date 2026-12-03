@@ -193,17 +193,6 @@ test("Ctrl+J deadline extraction defaults Everyone as a bugfix and respects OFF"
   assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[key], "EVERYONE");
 });
 
-test("Inbox reminder returns default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7064_INBOX_REMIND_RETURNS_FLAG;
-  assert.equal(key, "htpr-7064-inbox-remind-returns");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
 test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", async () => {
   const key = flags.HTPR_7050_CTRL_O_LINKS_FLAG;
   assert.equal(key, "htpr-7050-ctrl-o-links");
@@ -217,17 +206,6 @@ test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", as
   assert.equal(await flags.isFeatureEnabled(key, 7), false);
   const snapshot = require("../e2e/smoke/production-flag-modes.json");
   assert.equal(snapshot.modes[key], "EVERYONE");
-});
-
-test("ticket reminders without Inbox items default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7061_REMIND_WITHOUT_INBOX_FLAG;
-  assert.equal(key, "htpr-7061-remind-without-inbox");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("image chat task refresh is an Everyone bugfix and respects OFF", async () => {

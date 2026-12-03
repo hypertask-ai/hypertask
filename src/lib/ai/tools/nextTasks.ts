@@ -9,9 +9,6 @@ import { columnRole } from "@/lib/mcp/boards/columnRole";
 import { priorityScore } from "@/lib/mcp/tasks/priorityScore";
 import { otherAgentAssigneeWhere } from "@/lib/mcp/tasks/otherAgentAssignee";
 import { hasOpenRecordedBlocker, takenWorkWhere } from "@/lib/mcp/tasks/takenWork";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG } from "@/lib/flags/definitions/htpr-8786-picker-skips-other-agents";
-import { HTPR_8896_SKIP_TAKEN_WORK_FLAG } from "@/lib/flags/definitions/htpr-8896-skip-taken-work";
 import { withToolErrors } from "@/lib/ai/tools/execution";
 import { sanitizeForJson } from "@/lib/ai/tools/helpers";
 import { nameMovedTicketKeys } from "@/lib/mcp/tasks/previousTicketNumbers";
@@ -61,16 +58,6 @@ export function createNextTasksTool(context: ToolContext) {
         const labelIds = labelFilters.filter((label: string) => labelIdPattern.test(label));
         const labelNames = labelFilters.filter((label: string) => !labelIdPattern.test(label));
         const now = new Date();
-        const skipOtherAgents = actingAgentId
-          ? await isFeatureEnabled(
-              HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG,
-              user.id,
-            )
-          : false;
-        const skipTaken = await isFeatureEnabled(
-          HTPR_8896_SKIP_TAKEN_WORK_FLAG,
-          user.id,
-        );
         const where: Prisma.TaskWhereInput = {
           projectId: input.project_id,
           project: projectAccessWhere,
@@ -95,10 +82,8 @@ export function createNextTasksTool(context: ToolContext) {
           taskLease: {
             isNot: { expiresAt: { gt: now } },
           },
-          ...(actingAgentId && skipOtherAgents
-            ? otherAgentAssigneeWhere(actingAgentId)
-            : {}),
-          ...(skipTaken ? takenWorkWhere(actingAgentId) : {}),
+          ...(actingAgentId ? otherAgentAssigneeWhere(actingAgentId) : {}),
+          ...takenWorkWhere(actingAgentId),
         };
 
         const scanLimit = 500;
@@ -152,16 +137,13 @@ export function createNextTasksTool(context: ToolContext) {
           ...task.relatedFromTasks.map((relation) => relation.targetTask.projectId),
           ...task.relatedToTasks.map((relation) => relation.sourceTask.projectId),
         ];
-        const leaveOutBlockers = input.exclude_blocked || skipTaken;
-        const doneTitlesByProject = leaveOutBlockers
-          ? await loadDoneTitlesByProject(
-            tasks.flatMap((task) => blockerProjectIds(task)),
-            (title) => columnRole(title) === "done"
-          )
-          : new Map<number, Set<string>>();
-        const candidates = leaveOutBlockers
-          ? tasks.filter((task) => !hasOpenRecordedBlocker(task, doneTitlesByProject))
-          : tasks;
+        const doneTitlesByProject = await loadDoneTitlesByProject(
+          tasks.flatMap((task) => blockerProjectIds(task)),
+          (title) => columnRole(title) === "done"
+        );
+        const candidates = tasks.filter(
+          (task) => !hasOpenRecordedBlocker(task, doneTitlesByProject)
+        );
         const rankedTasks = candidates
           .map((task) => ({
             task,

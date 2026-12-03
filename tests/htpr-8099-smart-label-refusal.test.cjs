@@ -8,7 +8,6 @@ const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const output = load(path.join(root, "src/lib/ai/labelClassifierOutput.ts"));
 const allowanceError = load(path.join(root, "src/app/api/ai/_lib/allowanceError.ts"));
-const flag = "htpr-8099-smart-label-refusal";
 
 function fixture({ error, failAt = "generate", enabled = true, flagError = false } = {}) {
   const errors = [], pending = [], activities = [], broadcasts = [];
@@ -51,10 +50,7 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     "@/lib/realtime/server": { broadcastBoardChange: async (projectId) => broadcasts.push(projectId) },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: async () => {} },
     "@/utils/controllers/activities/createLabelActivity": { __esModule: true, default: async ({ status }) => activities.push(status) },
-    "@/lib/flags": { isFeatureEnabled: async (key) => { if (key === "htpr-7850-label-backfill-skip-unchanged") return false; if (key === "yper4-915-error-log-never-bug") return true; assert.equal(key, flag); if (flagError) throw new Error("Flag store unavailable"); return enabled; } },
-    "@/lib/flags/definitions/htpr-7850-label-backfill-skip-unchanged": { HTPR_7850_LABEL_BACKFILL_SKIP_UNCHANGED_FLAG: "htpr-7850-label-backfill-skip-unchanged" },
-    "@/lib/flags/definitions/htpr-8099-smart-label-refusal": { HTPR_8099_SMART_LABEL_REFUSAL_FLAG: flag },
-    "@/lib/flags/definitions/yper4-915-error-log-never-bug": { YPER4_915_ERROR_LOG_NEVER_BUG_FLAG: "yper4-915-error-log-never-bug" },
+    "@/lib/flags": { isFeatureEnabled: async () => { if (flagError) throw new Error("Flag store unavailable"); return enabled; } },
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     ai: { generateText: async () => { if (error) throw error; return { text: '["bug"]' }; } },
   };
