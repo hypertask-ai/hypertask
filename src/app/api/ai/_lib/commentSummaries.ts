@@ -18,7 +18,6 @@ import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
 import prisma from "@/lib/prisma";
 import {
   HTPR_7046_TLDR_OPEN_QUESTIONS_FLAG,
-  HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG,
   isFeatureEnabled,
 } from "@/lib/flags";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
@@ -79,9 +78,8 @@ export async function generateAndStoreCommentSummary(commentId: number) {
       return null;
     }
 
-    const reuseEnabled = await isFeatureEnabled(HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG, comment.creatorId ?? comment.task.userId);
     const summaryTextHash = createHash("sha256").update(comment.text).digest("hex");
-    if (reuseEnabled && comment.summary && comment.summaryTextHash === summaryTextHash) {
+    if (comment.summary && comment.summaryTextHash === summaryTextHash) {
       return comment.summary;
     }
 

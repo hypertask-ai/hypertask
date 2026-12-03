@@ -152,8 +152,6 @@ repurpose a team key for tooling:
   `configuredReason`) always shows a missing or invalid internal key, so an
   enabled run with only direct-provider rows is never read as a fully checked
   list.
-  Those extra fields sit behind the `htpr-7748-model-canary-state` flag; with it
-  off the route returns the older `checkedAt` and `models` pair.
   Check the `model-canary` gateway tag and key identity after a run;
   org-wide `/v1/credits` totals do not prove isolation.
 
@@ -165,8 +163,7 @@ repurpose a team key for tooling:
   slug. It never returns a key value: `gateway` carries `configured` and
   `source` only. `team_id` selects the team; a team-scoped agent token reads
   only its own team, and with no unique team the block reports `teamId: null`
-  and still answers the Jev question. The block ships with the same
-  `htpr-7748-model-canary-state` flag as the state fields. A failed settings
+  and still answers the Jev question. A failed settings
   lookup reports `unreadable: true` with an empty provider list, and a failed
   flag read reports `jev.enabled: null`, so neither ever fails the whole status
   read.

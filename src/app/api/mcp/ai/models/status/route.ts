@@ -5,7 +5,7 @@ import { DUPLICATE_DECISION_MODEL_SLUG } from "@/lib/ai/jevDuplicateHint";
 import { readModelCanaryStatus } from "@/lib/ai/modelCanary";
 import { isGdprSafeModeEnabled } from "@/lib/aiProviders";
 import { reportError } from "@/lib/errors/reportError";
-import { MODEL_CANARY_STATE_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/definitions/htpr-9046-jev-duplicate-hint";
 import { wrapMcpRoute, validateMcpRouteAuth, checkMcpRouteRateLimit } from "@/lib/mcp/routeWrapper";
 import prisma from "@/lib/prisma";
@@ -108,9 +108,6 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
       return NextResponse.json({ success: false, error: "Invalid or missing authentication token." }, { status: 401, headers });
     }
     const status = await readModelCanaryStatus();
-    if (!await isFeatureEnabled(MODEL_CANARY_STATE_FLAG, ctx.user.id)) {
-      return NextResponse.json({ success: true, checkedAt: status.checkedAt, models: status.models }, { headers });
-    }
     return NextResponse.json({ success: true, ...status, settings: await readSettings(ctx, request) }, { headers });
   } catch (error) {
     await reportAiRequestError({

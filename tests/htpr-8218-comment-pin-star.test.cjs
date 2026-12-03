@@ -25,7 +25,7 @@ function setup(mode = 'pin', overrides = {}, rows = []) {
   const context = { user: { id: 6 }, agentId: mode === 'pin' ? 'agent' : null, teamScope: { teamId: 'team' } };
   const POST = createCommentSaveHandler({
     mode, checkRateLimit: async () => null, validateAuth: async () => context,
-    authorizeWrite: async () => null, refuse: async () => null,
+    authorizeWrite: async () => null,
     findTarget: async () => ({ commentId: 7, taskId: 42, projectId: 15 }),
     toggle: async (ctx, target, selectedMode) => (await toggleSavedContent({ ...target, userId: ctx.user.id, agentId: ctx.agentId ?? null, type: selectedMode === 'pin' ? 'Public' : 'Private' })).status === 200,
     ...overrides,
@@ -60,14 +60,6 @@ test('unauthenticated requests do not write', async () => {
   assert.deepEqual(created, []);
 });
 
-test('disabled flag does not write', async () => {
-  const { POST, request, props, created } = setup('pin', { refuse: async () => Response.json({ success: false, error: 'Comment pin and star are not enabled' }, { status: 404 }) });
-  const response = await POST(request(), props);
-  assert.equal(response.status, 404);
-  assert.deepEqual(await response.json(), { success: false, error: 'Comment pin and star are not enabled' });
-  assert.deepEqual(created, []);
-});
-
 test('human API session still toggles', async () => {
   const { toggleSavedContent } = setup();
   const api = loadModule('src/pages/api/savedContent/toggleSaved.ts', {
@@ -92,7 +84,7 @@ test('operation applies agent, team, and user project scope', async () => {
   const calls = [];
   const context = { user: { id: 6 }, agentId: 'agent', teamScope: { teamId: 'team', accessBinding: 'binding' } };
   const { POST } = loadModule('src/lib/mcp/operations/comments/[comment_id]/pin/operation.ts', {
-    '@/lib/mcp/comments/commentSaveHandler': { createCommentSaveHandler: (deps) => createCommentSaveHandler({ ...deps, refuse: async () => null }) },
+    '@/lib/mcp/comments/commentSaveHandler': { createCommentSaveHandler },
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
     '@/lib/mcp/routeWrapper': { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => context, checkMcpRouteRateLimit: async () => null },
     '@/lib/prisma': { default: { comment: { findFirst: async (query) => { calls.push(query); return null; } } } },
