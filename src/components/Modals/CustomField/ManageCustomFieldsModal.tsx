@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DragDropContext,
@@ -82,11 +82,11 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
     );
     try {
       await axios.patch("/api/customFields", { fieldId: field.id, name: nextName });
-    } catch (err: any) {
+    } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, name: field.name } : f))
       );
-      toast.error(err?.response?.data?.error || "Couldn't rename the field");
+      notifyError(error, { action: "rename-custom-field", fallback: "Couldn't rename the field" });
     }
   };
 
@@ -101,11 +101,11 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
     );
     try {
       await axios.patch("/api/customFields", { fieldId: field.id, [key]: nextValue });
-    } catch (err: any) {
+    } catch (error) {
       setFields((current) =>
         current.map((f) => (f.id === field.id ? { ...f, [key]: field[key] } : f))
       );
-      toast.error(err?.response?.data?.error || "Couldn't update visibility");
+      notifyError(error, { action: "update-custom-field-visibility", fallback: "Couldn't update visibility" });
     }
   };
 
@@ -127,9 +127,9 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
         orderedFieldIds: reordered.map((f) => f.id),
       });
       queryClient.setQueryData(queryKey, updated);
-    } catch {
+    } catch (error) {
       queryClient.setQueryData(queryKey, previous);
-      toast.error("Couldn't reorder fields");
+      notifyError(error, { action: "reorder-custom-fields", fallback: "Couldn't reorder fields" });
     }
   };
 
@@ -140,8 +140,8 @@ const ManageCustomFieldsModal = ({ closeHandler, projectId }: Props) => {
       await axios.delete(`/api/customFields?fieldId=${deletingField.id}`);
       setFields((current) => current.filter((f) => f.id !== deletingField.id));
       setDeletingField(null);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.error || "Couldn't delete the field");
+    } catch (error) {
+      notifyError(error, { action: "delete-custom-field", fallback: "Couldn't delete the field" });
     } finally {
       setDeleting(false);
     }

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import { useFlag } from "@/hooks/useFlag";
@@ -33,6 +34,10 @@ const EXPIRY_OPTIONS = [
 ] as const;
 
 const ROTATE_RENEWAL_DAYS = 90;
+
+function requestFailure(response: Response, data: { error?: string }, fallback: string) {
+  return Object.assign(new Error(data.error || fallback), { status: response.status, response: { status: response.status, data } });
+}
 
 const inputClass =
   "h-10 w-full rounded-lg [.ht-square-corners_&]:rounded-[4px] border-0 bg-comment-description px-3 text-dense font-medium text-white-black outline-none transition placeholder:text-text-light-gray focus:bg-modalBackground";
@@ -172,18 +177,14 @@ const DeveloperAccessSection = () => {
       });
       const data = await response.json();
       if (!response.ok || !data.success || !data.apiKey?.key) {
-        throw new Error(data.error || "Failed to create API key");
+        throw requestFailure(response, data, "Failed to create API key");
       }
       setCreatedKey(data.apiKey.key);
       setName("");
       await refresh();
       toast.success("API key created");
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to create API key",
-      );
+      notifyError(requestError, { action: "create-api-key", fallback: "Failed to create API key" });
     } finally {
       setIsCreating(false);
     }
@@ -206,18 +207,14 @@ const DeveloperAccessSection = () => {
       );
       const data = await response.json();
       if (!response.ok || !data.success || !data.apiKey?.key) {
-        throw new Error(data.error || "Failed to rotate API key");
+        throw requestFailure(response, data, "Failed to rotate API key");
       }
       setCreatedKey(data.apiKey.key);
       setKeyToRotate(null);
       await refresh();
       toast.success("API key rotated");
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to rotate API key",
-      );
+      notifyError(requestError, { action: "rotate-api-key", fallback: "Failed to rotate API key" });
     } finally {
       setBusyKeyId(null);
     }
@@ -233,17 +230,13 @@ const DeveloperAccessSection = () => {
       });
       const data = await response.json();
       if (!response.ok || !data.success) {
-        throw new Error(data.error || "Failed to revoke API key");
+        throw requestFailure(response, data, "Failed to revoke API key");
       }
       setKeyToRevoke(null);
       await refresh();
       toast.success("API key revoked");
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to revoke API key",
-      );
+      notifyError(requestError, { action: "revoke-api-key", fallback: "Failed to revoke API key" });
     } finally {
       setBusyKeyId(null);
     }
@@ -260,17 +253,13 @@ const DeveloperAccessSection = () => {
       });
       const data = await response.json();
       if (!response.ok || !data.success) {
-        throw new Error(data.error || "Failed to update expiry");
+        throw requestFailure(response, data, "Failed to update expiry");
       }
       setExpiryEditorKeyId(null);
       await refresh();
       toast.success("Expiry updated");
     } catch (requestError) {
-      toast.error(
-        requestError instanceof Error
-          ? requestError.message
-          : "Failed to update expiry",
-      );
+      notifyError(requestError, { action: "update-api-key-expiry", fallback: "Failed to update expiry" });
     } finally {
       setBusyKeyId(null);
     }

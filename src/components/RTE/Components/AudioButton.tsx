@@ -11,7 +11,7 @@ import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
 import { audioTranscriptRoute } from "@/lib/constants/APIRouteConstants";
 import { currentProjectAtom, inViewObjectAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { createTapGuard } from "@/lib/utils/deliberateTap";
 import {
   DICTATION_CAPTURE_TIMESLICE_MS,
@@ -379,7 +379,7 @@ export const AudioButton = ({
       ensureLoop();
     } catch (error) {
       console.error("dictation: could not start recording", error);
-      toast.error("Microphone unavailable - check mic permissions");
+      notifyError(error, { action: "start-dictation", fallback: "Microphone unavailable - check mic permissions", bucket: "user" });
       resetToIdle();
     }
   };
@@ -408,7 +408,7 @@ export const AudioButton = ({
 
       if (!send || audioBlob.size < MIN_BLOB_BYTES) {
         if (send && routedCaptureRef.current && audioBlob.size < MIN_BLOB_BYTES) {
-          toast.error("No speech captured. Check the microphone and try again.");
+          notifyError(null, { action: "dictation-no-speech", fallback: "No speech captured. Check the microphone and try again.", bucket: "user" });
         }
         onProcessingChange?.(false);
         setIsProcessing(false);
@@ -436,7 +436,7 @@ export const AudioButton = ({
     lease: DictationLease | null,
   ) => {
     if (audioBlob.size > MAX_DICTATION_AUDIO_BYTES) {
-      toast.error("Recording is too long. Send a shorter dictation.");
+      notifyError(null, { action: "dictation-too-long", fallback: "Recording is too long. Send a shorter dictation.", bucket: "user" });
       onProcessingChange?.(false);
       mediaRecorderRef.current = null;
       resetToIdle();
@@ -468,11 +468,7 @@ export const AudioButton = ({
 
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
-        throw new Error(
-          typeof payload?.error === "string"
-            ? payload.error
-            : "Dictation failed. Try again.",
-        );
+        throw Object.assign(new Error("Dictation failed. Try again."), { status: response.status, response: { status: response.status, data: payload } });
       }
 
       const canDeliver = () =>
@@ -507,14 +503,12 @@ export const AudioButton = ({
             textContent && textContent.length > 0 ? " " : "";
           callbackHandler(prefix + transcript);
         } else if (routedCaptureRef.current && canDeliver()) {
-          toast.error("No speech captured. Check the microphone and try again.");
+          notifyError(null, { action: "dictation-no-speech", fallback: "No speech captured. Check the microphone and try again.", bucket: "user" });
         }
       }
     } catch (error) {
       console.error("dictation: audio processing failed", error);
-      toast.error(
-        error instanceof Error ? error.message : "Dictation failed. Try again.",
-      );
+      notifyError(error, { action: "transcribe-dictation", fallback: "Dictation failed. Try again." });
     } finally {
       setIsProcessing(false);
       mediaRecorderRef.current = null;

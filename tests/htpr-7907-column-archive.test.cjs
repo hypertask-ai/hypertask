@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 function fixture(t, { enabled = true, refused = [], readFails = false, pauseArchive } = {}) {
   const ui = mount();
@@ -20,7 +21,7 @@ function fixture(t, { enabled = true, refused = [], readFails = false, pauseArch
       if (readFails) throw new Error("Unavailable");
       return { data: { tasks: structuredClone(tasks) } };
     } } },
-    "react-hot-toast": { default: { error: (text) => errors.push(text) } },
+    "@/lib/errors/userError": { notifyError: notifyInto(errors) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/lib/boardSync/reconcileActiveBoardQuery": { reconcileActiveBoardTasks: async (_client, ...ids) => refreshes.push(ids) },
     "@/utils/api/global": { default: { archiveTask: async (id, status, scope) => {

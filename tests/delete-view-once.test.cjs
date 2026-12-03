@@ -81,7 +81,8 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/models/Views/model": {},
       "@/utils/helperFunctions/helperFunctions": { deepCopy: value => value },
       "nookies": { destroy() {}, set() {} },
-      "react-hot-toast": { default: Object.assign(() => {}, { success() {}, error: message => errors.push(message) }) },
+      "react-hot-toast": { default: Object.assign(() => {}, { success() {} }) },
+      "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
       "axios": { default: { delete: url => { calls.push(url); return pending; }, isAxiosError: error => !!error.response } },
       "@hello-pangea/dnd": {
         DragDropContext: ({ children }) => children,

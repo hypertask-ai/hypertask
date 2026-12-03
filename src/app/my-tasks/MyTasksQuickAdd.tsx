@@ -15,6 +15,7 @@ import type { MyTasksViewConfig } from "@/models/MyTasksView";
 import type { IProject, IUser } from "@/models/model";
 import { useCallback, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 type Props = {
   currentUser: IUser;
@@ -85,7 +86,7 @@ const MyTasksQuickAdd = ({
           await onPersistDefaultBoard(viewId, project.id);
         } catch (error) {
           console.error(error);
-          toast.error("Task created, but the default board was not saved");
+          notifyError(error, { action: "save-quick-add-default-board", fallback: "Task created, but the default board was not saved" });
         }
       }
       const found = await onRefresh(created.id);
@@ -149,7 +150,7 @@ const MyTasksQuickAdd = ({
           openBoardPicker(trimmed);
           return true;
         }
-        toast.error(message);
+        notifyError(error, { action: "quick-add-task", fallback: "Could not create the task" });
         return false;
       }
     },
@@ -178,9 +179,7 @@ const MyTasksQuickAdd = ({
       setTitle("");
     } catch (error) {
       console.error(error);
-      toast.error(
-        error instanceof Error ? error.message : "Could not create the task",
-      );
+      notifyError(error, { action: "quick-add-task-on-board", fallback: "Could not create the task" });
       setTitle(pendingTitle);
     }
   };
