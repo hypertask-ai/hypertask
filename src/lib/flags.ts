@@ -214,6 +214,14 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-8839-evidence-board-number",
   "htpr-9530-onboarding-cli-browser-login",
   "htpr-9533-probe-synthetic",
+  "htpr-7046-tldr-open-questions",
+  "htpr-7127-slack-summary-query",
+  "htpr-7326-slim-mcp-inbox",
+  "htpr-7741-byok-enables-provider",
+  "htpr-7752-chat-alert-diagnostics",
+  "htpr-7856-summary-context",
+  "htpr-8135-view-label-error",
+  "htpr-8276-feedback-slack-line",
 ]);
 const RETIRED_SERVER_ONLY_OR_OFF_KEYS = new Set([
   "htpr-9063-comment-audience",

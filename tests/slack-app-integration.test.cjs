@@ -170,7 +170,7 @@ test("ambient summaries remain attributed to the integration identity", async ()
     "@/app/api/ai/_lib/planGate": { batchBackgroundAiEnabled: async () => false },
     "@/lib/slack/threadSummaryBatch": { prepareSlackSummaryForBatch: async () => { throw new Error("flag is off"); }, submitSlackSummaryBatches: async () => ({ queued: [], failed: [] }) },
     "@/lib/prisma": { __esModule: true, default: {
-      slackWatchedThread: { findMany: async () => [{ id: "thread", lastMessageTs: "1.0", lastSummarizedTs: null, matchedTaskIds: [10], channelId: "C1", threadTs: "1.0", install: { teamId: actor.teamId, installedByUserId: 6, encryptedBotToken: "test", team: { aiProviderSettings: {} } } }], update: async () => {} },
+      slackWatchedThread: { fields: { lastMessageTs: "lastMessageTs" }, findMany: async () => [{ id: "thread", lastMessageTs: "1.0", lastSummarizedTs: null, matchedTaskIds: [10], channelId: "C1", threadTs: "1.0", install: { teamId: actor.teamId, installedByUserId: 6, encryptedBotToken: "test", team: { aiProviderSettings: {} } } }], update: async () => {} },
       user: { findUnique: async ({ where }) => { assert.equal(where.id, bot.id); return bot; } },
       task: { findMany: async ({ where }) => { assert.equal(where.project.teamId, actor.teamId); return [{ id: 10, projectId: 15, userId: 42 }]; } },
     } },

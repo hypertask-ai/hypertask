@@ -27,10 +27,3 @@ test("says none when the board has no tags yet", () => {
     "Label(s) not found in project: Backlog. Available labels: none"
   );
 });
-
-test("the flag ships for everyone as a bugfix", () => {
-  const definition = load("src/lib/flags/definitions/htpr-8135-view-label-error.ts", {});
-  assert.equal(definition.HTPR_8135_VIEW_LABEL_ERROR_FLAG, "htpr-8135-view-label-error");
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-});

@@ -1,7 +1,6 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
-const diagnosticsFlag = "htpr-7752-chat-alert-diagnostics";
 const originalEnvironment = process.env.VERCEL_ENV;
 
 before(() => { process.env.VERCEL_ENV = "production"; });
@@ -16,7 +15,7 @@ const delivery = {
   happenedAt: new Date("2026-10-24T12:00:00Z"), requestCount: 20, errorCount: 2, p95Ms: 1000, attemptCount: 1,
 };
 
-function harness({ failure, error = new Error("private reply"), enabled = true, missingManager = false, polling = false, finishFailure = false, reportFailure = false } = {}) {
+function harness({ failure, error = new Error("private reply"), missingManager = false, polling = false, finishFailure = false, reportFailure = false } = {}) {
   const reports = [];
   const finishes = [];
   const messages = new Map();
@@ -52,13 +51,8 @@ function harness({ failure, error = new Error("private reply"), enabled = true, 
   let next = delivery;
   const service = load("src/lib/ai/chatAlerts/service.ts", {
     "@/lib/prisma": db,
-    "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6, isFeatureEnabled: async (key) => {
-      if (key !== diagnosticsFlag) return true;
-      if (enabled === "unavailable") throw new Error("flag unavailable");
-      return enabled;
-    } },
+    "@/lib/flags": { FEATURE_FLAG_OWNER_USER_ID: 6 },
     "@/lib/flags/keys": { HTPR_6354_AI_CHAT_ALERTS_FLAG: "htpr-6354-ai-chat-alerts" },
-    "@/lib/flags/definitions/htpr-7752-chat-alert-diagnostics": { HTPR_7752_CHAT_ALERT_DIAGNOSTICS_FLAG: diagnosticsFlag },
     "@/lib/errors/reportError": { reportError: async (report) => { if (reportFailure) throw new Error("report unavailable"); reports.push(JSON.parse(JSON.stringify(report))); } },
     "./manager": manager,
     "./store": {
@@ -119,21 +113,6 @@ test("missing Manager reports configuration failure without silently consuming t
   assert.deepEqual(h.finishes, [{ id: delivery.id, success: false }]);
 });
 
-test("flag Off restores the existing report payload", async () => {
-  const h = harness({ failure: "broadcast", enabled: false });
-  await run(h);
-  assert.deepEqual(h.reports[0].extra, { environment: "production", step: "delivery", attemptCount: 1 });
-  assert.deepEqual(h.finishes, [{ id: delivery.id, success: false }]);
-});
-
-test("diagnostic flag lookup failure does not prevent delivery", async () => {
-  const h = harness({ enabled: "unavailable" });
-  await run(h);
-  assert.deepEqual(h.finishes, [{ id: delivery.id, success: true }]);
-  assert.equal(h.messages.get(`ai-chat-alert:${delivery.id}`).isDelivered, true);
-  assert.deepEqual(h.broadcasts, ["session"]);
-});
-
 test("custom exception names, codes and non-Error throws cannot leak through metadata", async () => {
   for (const error of [
     { name: "private prompt", code: "private reply", message: "secret" },
@@ -168,13 +147,4 @@ test("successful webhook delivery and reporting outages remain non-throwing", as
   const outage = harness({ failure: "broadcast", reportFailure: true });
   await run(outage);
   assert.deepEqual(outage.finishes, [{ id: delivery.id, success: false }]);
-});
-
-test("ticket flag ships as a low-risk Everyone bugfix", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7752-chat-alert-diagnostics.ts").default;
-  assert.equal(definition.key, diagnosticsFlag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason.length > 0);
 });

@@ -16,7 +16,6 @@ import { assertUserCanManageTeamByok } from "@/utils/controllers/teams/assertTea
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { isPaidTeam } from "@/lib/freeTier";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7741_BYOK_ENABLES_PROVIDER_FLAG } from "@/lib/flags/definitions/htpr-7741-byok-enables-provider";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import { isOwnKeyOnlySettings } from "@/lib/ai/forcedTeamKey";
 import { withLockedTeamAiSettings } from "@/utils/controllers/teams/updateTeamAiSettingsAtomically";
@@ -354,11 +353,6 @@ const handler: NextApiHandler = async (
       });
     }
 
-    const syncProviderEnabled = await isFeatureEnabled(
-      HTPR_7741_BYOK_ENABLES_PROVIDER_FLAG,
-      user.id,
-    );
-
     if (
       provider === "custom" &&
       (apiKey || baseUrl || modelId || typeof gdprCompliant === "boolean")
@@ -471,7 +465,7 @@ const handler: NextApiHandler = async (
                 ...(enabled === false ? { alwaysUse: false } : {}),
               },
             }),
-          syncProviderEnabled,
+          true,
         );
         return res.status(200).json({ ok: true });
       } catch (e) {
@@ -522,7 +516,7 @@ const handler: NextApiHandler = async (
               update: { enabled, ...(enabled ? {} : { alwaysUse: false }) },
             });
           },
-          syncProviderEnabled,
+          true,
         );
         return res.status(200).json({ ok: true });
       } catch (e) {
