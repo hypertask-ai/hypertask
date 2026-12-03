@@ -47,7 +47,10 @@ const archiveProject = async(projectId:number, userId:number) =>{
     console.log ("--------------------------- Arhciving THE ACTUAL PROJECT ---------------------")
 
     if (project.status==="Normal"){
-
+      await prisma.task.updateMany({
+        where: { projectId: project.id, status: "Normal" },
+        data: { status: "Archive" },
+      });
       const updated_project = await prisma.project.update({
           where:{
               id:project.id

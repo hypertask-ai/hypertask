@@ -66,7 +66,7 @@ function whereMatches(where, row) {
   });
 }
 
-const memberProject = { ownerId: 1, members: [{ userId: 6, agentId: null }] };
+const memberProject = { ownerId: 1, members: [{ userId: 6, agentId: null }], status: "Normal" };
 
 function baseNotification(overrides = {}) {
   return {
@@ -90,7 +90,7 @@ function baseNotification(overrides = {}) {
 
 test("HTPR-7182: a removed member's old notifications stop returning the task", () => {
   const where = visibleUserInboxWhere(6);
-  const withProject = (project) => baseNotification({ task: { project } });
+  const withProject = (project) => baseNotification({ task: { project: { status: "Normal", ...project } } });
 
   assert.equal(whereMatches(where, baseNotification()), true);
   assert.equal(whereMatches(where, withProject({ ownerId: 6, members: [] })), true);

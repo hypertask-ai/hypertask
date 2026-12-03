@@ -211,7 +211,13 @@ function policyController(name, role, effects, options = {}) {
     },
     notification: { updateMany: record("write-notifications", { count: 2 }) },
     favorites: { deleteMany: record("write-favorites", { count: 1 }) },
-    task: { updateMany: record("write-tasks", { count: 2 }), findMany: record("tasks", [{ id: 42, title: "Task" }]) },
+    task: {
+      updateMany: name === "archive" ? async args => {
+        assert.deepEqual(args, { where: { projectId: 15, status: "Normal" }, data: { status: "Archive" } });
+        return { count: 2 };
+      } : record("write-tasks", { count: 2 }),
+      findMany: record("tasks", [{ id: 42, title: "Task" }]),
+    },
   };
   const mocks = {
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null },
