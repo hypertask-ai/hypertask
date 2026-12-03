@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Download } from "lucide-react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import SettingsCard from "@/components/Modals/Settings/SettingsCard";
 import SettingsSectionShell from "@/components/Modals/Settings/SettingsSectionShell";
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
@@ -241,11 +242,11 @@ function TimeEntryRow({
   const save = async () => {
     const minutes = hoursMinutesToMinutes(editHours, editMinutes);
     if (!editDate) {
-      toast.error("Pick a date");
+      notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-      toast.error("Enter a duration from 1 minute to 24 hours");
+      notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
@@ -264,16 +265,16 @@ function TimeEntryRow({
           : {}),
       });
       cancelEditing();
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to edit time entry");
+    } catch (error) {
+      notifyError(error, { action: "edit-time-entry", fallback: "Unable to edit time entry" });
     }
   };
 
   const remove = async () => {
     try {
       await deleteEntry.mutateAsync(entry.id);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to delete time entry");
+    } catch (error) {
+      notifyError(error, { action: "delete-time-entry", fallback: "Unable to delete time entry" });
     }
   };
 
@@ -597,7 +598,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
 
   useEffect(() => {
     if (report.error) {
-      toast.error(report.error.message ?? "Unable to load time entries");
+      notifyError(report.error, { action: "load-time-entries", fallback: "Unable to load time entries" });
     }
   }, [report.error]);
 
@@ -648,24 +649,24 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const stop = async (taskIdToStop: number) => {
     try {
       await stopTimer.mutateAsync(taskIdToStop);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to stop timer");
+    } catch (error) {
+      notifyError(error, { action: "stop-timer", fallback: "Unable to stop timer" });
     }
   };
 
   const pause = async (taskIdToPause: number) => {
     try {
       await pauseTimer.mutateAsync(taskIdToPause);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to pause timer");
+    } catch (error) {
+      notifyError(error, { action: "pause-timer", fallback: "Unable to pause timer" });
     }
   };
 
   const resume = async (taskIdToResume: number) => {
     try {
       await resumeTimer.mutateAsync(taskIdToResume);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to resume timer");
+    } catch (error) {
+      notifyError(error, { action: "resume-timer", fallback: "Unable to resume timer" });
     }
   };
 
@@ -796,15 +797,15 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
   const addEntry = async () => {
     const minutes = hoursMinutesToMinutes(entryHours, entryMinutes);
     if (!selectedTask) {
-      toast.error("Pick a task");
+      notifyError(new Error("Pick a task"), { action: "validate-time-entry-task", fallback: "Pick a task", bucket: "user" });
       return;
     }
     if (!entryDate) {
-      toast.error("Pick a date");
+      notifyError(new Error("Pick a date"), { action: "validate-time-entry-date", fallback: "Pick a date", bucket: "user" });
       return;
     }
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
-      toast.error("Enter a duration from 1 minute to 24 hours");
+      notifyError(new Error("Enter a duration from 1 minute to 24 hours"), { action: "validate-time-entry-duration", fallback: "Enter a duration from 1 minute to 24 hours", bucket: "user" });
       return;
     }
 
@@ -822,8 +823,8 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       setEntryHours("");
       setEntryMinutes("");
       toast.success("Time entry added");
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to add time entry");
+    } catch (error) {
+      notifyError(error, { action: "add-time-entry", fallback: "Unable to add time entry" });
     }
   };
 
@@ -874,7 +875,7 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
         (entry) => entry.userId !== currentUserId && !entry.canManage
       )
     ) {
-      toast.error("You can only delete entries you manage");
+      notifyError(new Error("You can only delete entries you manage"), { action: "validate-bulk-delete-time-entries", fallback: "You can only delete entries you manage", bucket: "user" });
       return;
     }
     setShowBulkDeleteConfirm(true);
@@ -900,9 +901,9 @@ const TimeComp = ({ initialUser = null, initialCanViewOthers = false }: { initia
       const message = `Deleted ${deleted}, failed ${failed}`;
       if (failed === 0) toast.success(message);
       else if (deleted > 0) toast(message, { icon: "⚠️" });
-      else toast.error(message);
-    } catch (error: any) {
-      toast.error(error?.message ?? "Unable to delete time entries");
+      else notifyError(new Error(message), { action: "bulk-delete-time-entries", fallback: message });
+    } catch (error) {
+      notifyError(error, { action: "bulk-delete-time-entries", fallback: "Unable to delete time entries" });
     }
   };
 

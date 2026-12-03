@@ -65,7 +65,9 @@ export async function capturePostHogExceptionOnServer(report: ErrorReport) {
   if (report.stack) {
     error.stack = redactErrorText(report.stack, STACK_LIMIT);
   }
-  const fingerprint = errorFingerprint(report.message, report.stack);
+  const fingerprint = report.fingerprintKey
+    ? errorFingerprint(`category:${report.fingerprintKey}`)
+    : errorFingerprint(report.message, report.stack);
   const nonce = randomUUID();
   const occurredAt = new Date().toISOString();
   const signature = postHogErrorEventSignature(

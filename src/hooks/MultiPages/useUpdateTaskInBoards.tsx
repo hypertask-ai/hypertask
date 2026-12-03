@@ -560,6 +560,7 @@ const UpdateKanban = () => {
       console.time("refetchProject")
       await handleStatus();
       if (_currentUser?.id) {
+        if (status !== "Move") queryClient.removeQueries({ predicate: (query) => query.queryKey[0] === "boardTasks" && query.queryKey[2] === projectId });
         for (const id of tasksToDelete?.length ? tasksToDelete : [taskId]) {
           refreshTaskDetailReadAfterWrite(queryClient, _currentUser.id, id, status === "Move" ? {} : { status });
         }
