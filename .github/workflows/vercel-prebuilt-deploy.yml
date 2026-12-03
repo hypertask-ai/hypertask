@@ -28,31 +28,21 @@ jobs:
         with:
           fetch-depth: 200
 
-      - name: Disconnect Vercel git auto-builds
+      - name: Check whether the Vercel project is linked to git
+        id: gitlink
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          project_url="https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID"
-          link=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "$project_url" | jq -r '.link.type // empty') || link=""
-          if [ -z "$link" ]; then
+          link=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            | jq -r '.link.type // empty') || link=""
+          if [ -n "$link" ]; then
+            echo "Vercel project is linked to git ($link)."
+            echo "linked=true" >> "$GITHUB_OUTPUT"
+          else
             echo "Vercel git auto-builds already disconnected."
-            exit 0
+            echo "linked=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "Vercel project is linked to git ($link). Disconnecting git auto-builds."
-          status=$(curl -s -o /tmp/vercel-git-unlink.json -w '%{http_code}' -X PATCH "$project_url" \
-            -H "Authorization: Bearer $VERCEL_TOKEN" \
-            -H "Content-Type: application/json" \
-            -d '{"gitRepository":null}')
-          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "::error::Failed to disconnect Vercel git auto-builds (HTTP $status): $(cat /tmp/vercel-git-unlink.json)"
-            exit 1
-          fi
-          remaining=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "$project_url" | jq -r '.link.type // empty') || remaining=""
-          if [ -n "$remaining" ]; then
-            echo "::error::Vercel git auto-builds are still linked to git ($remaining) after the unlink request"
-            exit 1
-          fi
-          echo "Vercel git auto-builds disconnected. Vercel will no longer build on git pushes."
 
       - name: Decide whether app inputs changed since the live deploy
         id: scope
@@ -73,10 +63,28 @@ jobs:
           fi
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: steps.scope.outputs.build == 'true'
+        if: steps.scope.outputs.build == 'true' || steps.gitlink.outputs.linked == 'true'
         with:
           node-version: ^24.22.1
           check-latest: true
+
+      - name: Disconnect Vercel git auto-builds
+        if: steps.gitlink.outputs.linked == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p .vercel
+          jq -n --arg projectId "$VERCEL_PROJECT_ID" --arg orgId "$VERCEL_ORG_ID" \
+            '{projectId: $projectId, orgId: $orgId}' > .vercel/project.json
+          npx --yes vercel@latest git disconnect --yes --token="$VERCEL_TOKEN"
+          remaining=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            | jq -r '.link.type // empty') || remaining=""
+          if [ -n "$remaining" ]; then
+            echo "::error::Vercel git auto-builds are still linked to git ($remaining) after vercel git disconnect"
+            exit 1
+          fi
+          echo "Vercel git auto-builds disconnected. Vercel will no longer build on git pushes."
 
       - name: Resolve dependency cache version
         id: dependency-cache-version
