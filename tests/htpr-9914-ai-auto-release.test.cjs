@@ -8,11 +8,13 @@ const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const { AUTO_RELEASE_BLOCKED_SECTIONS, autoReleaseEligibilityError, autoReleaseCommentsError, isQaPassEvidence, isQaFailureOrHold } = jiti(path.join(root, "src/lib/flags/autoRelease.ts"));
 class FeatureFlagApprovalError extends Error {}
-const definition = { key: "htpr-9914-release-test", releaseRisk: { risk: "small", reason: "Small change" } };
+const definition = { key: "htpr-9914-release-test", shippedOn: "2026-12-01", releaseRisk: { risk: "small", reason: "Small change" } };
 const task = { id: 900, section: "QA", blockerCommentId: null, waitingOnUserId: null, waitingOnAgentId: null };
 const comment = { id: 123, taskId: 900, text: "QA pass: verified live", commentText: null, creatorId: 6, agentId: "runner", agentDisplayName: null,
   createdAt: new Date("2026-12-03T10:00:00Z"), editedAt: null, editedByUserId: null, editedByAgentId: null, task };
-const input = { flagKey: definition.key, projectId: 15, uniqueIndex: 9914, task, comment, commentWords: comment.text, laterComments: [], hasLaterFlagChange: false, ownerUserId: 6 };
+const input = { flagKey: definition.key, projectId: 15, uniqueIndex: 9914, task, comment, commentWords: comment.text, laterComments: [], hasLaterFlagChange: false, ownerUserId: 6,
+  shippedOn: definition.shippedOn, storedUpdatedAt: new Date("2026-12-02T00:00:00Z") };
+const regressions = ["Regression: the mobile flow is broken", "QA found a bug", "Crashes on reload"];
 const later = (text, overrides = {}) => ({ ...comment, id: 124, text, ...overrides });
 for (const risk of ["none", "small"]) test(`eligible ${risk}`, () => {
   assert.equal(autoReleaseEligibilityError({ ...definition, releaseRisk: { risk } }, "OWNER_AND_QA", "EVERYONE"), null);
@@ -27,7 +29,7 @@ for (const [name, flag, current, target] of [
 for (const words of ["QA pass", "QA (PASS)", "Pass: live", "Passed live", "Verified live", "Live check on phone: pass", "Live check passed", "Live checks passed", "Live QA passed", "Live verification passed"]) {
   test(`pass evidence ${words}`, () => { assert.equal(isQaPassEvidence(words), true); assert.equal(isQaFailureOrHold(words), false); });
 }
-for (const words of ["qa failed", "independent review failed", "fail", "failed", "reopened", "needs changes", "not ready", "blocked: infra", "stays restricted", "stay held", "stays owner + qa", "not correct", "No", "Hold this"]) {
+for (const words of ["qa failed", "independent review failed", "fail", "failed", "reopened", "needs changes", "not ready", "blocked: infra", "stays restricted", "stay held", "stays owner + qa", "not correct", "No", "Hold this", ...regressions, "Reverted", "rolled back"]) {
   test(`failure evidence ${words}`, () => { assert.equal(isQaFailureOrHold(words), true); assert.equal(isQaPassEvidence(`${words}. QA pass`), false); });
 }
 const deploymentOnly = ["Merged and live on production behind Owner + QA.", "Live for you and QA.", "Live for owner + qa."];
@@ -63,8 +65,15 @@ for (const [name, changes] of [
   ["unmentioned custom flag", { flagKey: "yper4-release-test" }],
   ["not evidence", { commentWords: "CI passed" }], ["superseded", { hasLaterFlagChange: true }],
   ...["No", "Hmm", "Yes, but wait"].map((words) => [`owner ${words}`, { laterComments: [later(words, { agentId: null })] }]),
-  ...["QA failed", "Question: release?", "Switch release-test to Everyone", "stays held"].map((words) => [words, { laterComments: [later(words)] }]),
+  ...["QA failed", "Question: release?", "Switch release-test to Everyone", "stays held", ...regressions].map((words) => [words, { laterComments: [later(words)] }]),
 ]) test(`comments refuse ${name}`, () => assert.match(autoReleaseCommentsError({ ...input, ...changes }), /^Human approval required:/));
+test("QA pass comments older than the deployment or the stored flag state are refused", () => {
+  const early = { ...comment, createdAt: new Date("2026-11-01T00:00:00Z") };
+  assert.match(autoReleaseCommentsError({ ...input, comment: early, storedUpdatedAt: null }), /predates this flag's deployment/);
+  assert.match(autoReleaseCommentsError({ ...input, shippedOn: "not-a-date" }), /predates this flag's deployment/);
+  assert.match(autoReleaseCommentsError({ ...input, storedUpdatedAt: new Date("2026-12-03T11:00:00Z") }), /predates this flag's latest state/);
+  assert.equal(autoReleaseCommentsError({ ...input, comment: { ...comment, createdAt: new Date("2026-12-02T00:00:00Z") } }), null);
+});
 test("deleted-agent names are not mistaken for human owner comments", () => {
   assert.equal(autoReleaseCommentsError({ ...input, laterComments: [later("Update", { agentId: null, agentDisplayName: "Deleted runner" })] }), null);
 });
@@ -116,7 +125,8 @@ async function patch(body = { key: definition.key, mode: "EVERYONE", qaPass: url
 test.beforeEach(() => {
   definition.key = "htpr-9914-release-test";
   definition.releaseRisk = { risk: "small", reason: "Small change" };
-  state = { stored: { mode: "OWNER_AND_QA" }, defaultMode: "OWNER_AND_QA", comment: structuredClone(comment), laterComments: [], laterChange: null,
+  definition.shippedOn = "2026-12-01";
+  state = { stored: { mode: "OWNER_AND_QA", updatedAt: new Date("2026-12-02T00:00:00Z") }, defaultMode: "OWNER_AND_QA", comment: structuredClone(comment), laterComments: [], laterChange: null,
     access: true, locked: false, lockLost: false, editOnLock: false, manager: false, grant: true, writes: [] };
 });
 test("PATCH releases low-risk flag and records QA source", async () => {
@@ -140,6 +150,9 @@ for (const [name, setup] of [
   ["later question", () => { state.laterComments = [later("Question: ready?")]; }],
   ["later switch", () => { state.laterComments = [later("Switch release-test to Everyone")]; }],
   ["later flag change", () => { state.laterChange = { id: 1 }; }],
+  ["comment before shippedOn", () => { state.comment.createdAt = new Date("2026-11-01T00:00:00Z"); state.stored.updatedAt = null; }],
+  ["comment before stored updatedAt", () => { state.stored.updatedAt = new Date("2026-12-03T11:00:00Z"); }],
+  ...regressions.map((words) => [`later ${words}`, () => { state.laterComments = [later(words)]; }]),
   ["edited", () => { state.comment.editedByUserId = 6; }], ["edited during lock", () => { state.editOnLock = true; }],
   ["unrelated ticket", () => { definition.key = "htpr-9000-release-test"; }],
   ["unmentioned non-htpr flag", () => { definition.key = "yper4-release-test"; }],

@@ -16,6 +16,7 @@ export function autoReleaseEligibilityError(definition: FeatureFlagDefinition | 
 
 export function isQaFailureOrHold(words: string): boolean {
   return /qa failed|independent .* failed|\bfail(?:ed)?\b|\breopened\b|needs changes|not ready|blocked:|stays? (?:restricted|held|owner \+ qa)|not correct/i.test(words)
+    || /\b(?:regression|broken|breaks|bug|crash(?:es|ed|ing)?|revert(?:ed|ing)?|rollback|rolled back)\b/i.test(words)
     || /\b(?:pending|needed|required|scheduled|waiting|before|until|still|not yet|todo|planned|upcoming|will\s+(?:check|verify|run|test)|needs\s+(?:qa|check|review)|must\s+pass|should\s+pass)\b/i.test(words)
     || classifyAnswer(words) === "no";
 }
@@ -28,14 +29,14 @@ export function isQaPassEvidence(words: string): boolean {
 type ReleaseComment = {
   text: string | null; commentText: string | null; creatorId: number | null;
   agentId: string | null; agentDisplayName: string | null;
-  editedAt: Date | null; editedByUserId: number | null; editedByAgentId: string | null;
+  createdAt: Date; editedAt: Date | null; editedByUserId: number | null; editedByAgentId: string | null;
 };
 
-export function autoReleaseCommentsError({ flagKey, projectId, uniqueIndex, task, comment, commentWords, laterComments, hasLaterFlagChange, ownerUserId }: {
+export function autoReleaseCommentsError({ flagKey, projectId, uniqueIndex, task, comment, commentWords, laterComments, hasLaterFlagChange, ownerUserId, shippedOn, storedUpdatedAt }: {
   flagKey: string; projectId: number; uniqueIndex: number;
   task: { section: string; blockerCommentId: number | null; waitingOnUserId: number | null; waitingOnAgentId: string | null };
   comment: ReleaseComment; commentWords: string; laterComments: readonly ReleaseComment[];
-  hasLaterFlagChange: boolean; ownerUserId: number;
+  hasLaterFlagChange: boolean; ownerUserId: number; shippedOn?: string; storedUpdatedAt?: Date | null;
 }): string | null {
   const ticket = /^htpr-(\d+)-/.exec(flagKey);
   const ownTicket = ticket ? projectId === 15 && uniqueIndex === Number(ticket[1])
@@ -46,6 +47,12 @@ export function autoReleaseCommentsError({ flagKey, projectId, uniqueIndex, task
   }
   if (comment.editedAt !== null || comment.editedByUserId !== null || comment.editedByAgentId !== null || !isQaPassEvidence(commentWords)) {
     return "Human approval required: link an unedited live QA pass comment";
+  }
+  if (shippedOn !== undefined && !(comment.createdAt.getTime() >= Date.parse(`${shippedOn}T00:00:00.000Z`))) {
+    return "Human approval required: QA pass comment predates this flag's deployment";
+  }
+  if (storedUpdatedAt && comment.createdAt.getTime() < storedUpdatedAt.getTime()) {
+    return "Human approval required: QA pass comment predates this flag's latest state";
   }
   if (hasLaterFlagChange) return "Human approval required: a later flag change supersedes this QA pass";
   for (const later of laterComments) {

@@ -132,7 +132,7 @@ export async function PATCH(request: NextRequest) {
       }
       if (usesQaPass) {
         const definition = FEATURE_FLAG_DEFINITIONS.find((flag) => flag.key === body.key);
-        const stored = await tx.featureFlag.findUnique({ where: { key: body.key as string }, select: { mode: true } });
+        const stored = await tx.featureFlag.findUnique({ where: { key: body.key as string }, select: { mode: true, updatedAt: true } });
         const eligibilityError = autoReleaseEligibilityError(definition, stored?.mode ?? defaultFeatureFlagMode(body.key as string), body.mode as FeatureFlagMode);
         if (eligibilityError !== null) throw new FeatureFlagApprovalError(eligibilityError);
         if (!link) throw new FeatureFlagApprovalError("QA pass must link to a ticket comment");
@@ -165,7 +165,8 @@ export async function PATCH(request: NextRequest) {
         });
         const commentsError = autoReleaseCommentsError({ flagKey: body.key as string, projectId: Number(link[1]), uniqueIndex: Number(link[2]),
           task: comment.task, comment, commentWords: normalizeVisibleText(comment.text || comment.commentText || ""),
-          laterComments, hasLaterFlagChange: !!laterChange, ownerUserId: FEATURE_FLAG_OWNER_USER_ID });
+          laterComments, hasLaterFlagChange: !!laterChange, ownerUserId: FEATURE_FLAG_OWNER_USER_ID,
+          shippedOn: definition?.shippedOn, storedUpdatedAt: stored?.updatedAt ?? null });
         if (commentsError !== null) throw new FeatureFlagApprovalError(commentsError);
         console.info("[feature-flags] approval", JSON.stringify({ key: body.key, mode: body.mode, kind: "ai-qa-pass", approvalCommentId: comment.id }));
         return;
