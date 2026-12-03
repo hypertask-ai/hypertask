@@ -232,13 +232,7 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - The trusted guard checks outside, size and title before it installs the workflow parser, so a badly titled or oversized PR fails the required context in seconds instead of after a full round of checks.
 - Artifacts preserve each head, count and verdict.
 - Artifact name: `pr-size-<PR>-<run>-<attempt>`; retention: 14 days.
-- `pr-size-observation.yml` runs twice a day and posts one comment to HYCI-29.
-- The comment holds the week-one counts: agent PRs measured, how many are over the cap, the biggest, and human PRs.
-- The window is `observation` in `.github/scripts/pr-size-policy.json`.
-- Blocking starts at `blockFrom` in the same file, after the window closes.
-- A run after a successful post does nothing, so the counts are posted once.
-- Only a run created after the window closes counts as that post; earlier runs post nothing.
-- The job reads no pull request on days before the window closes.
+- Blocking started at `blockFrom` in `.github/scripts/pr-size-policy.json`, after the observation window closed.
 - Existing required check contexts stay unchanged.
 
 ## Day-one sweep (HYCI-51)
