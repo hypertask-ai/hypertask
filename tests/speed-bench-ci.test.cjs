@@ -70,18 +70,26 @@ test('workflow is manual-only on free hosted runners with bounded jobs', () => {
 });
 test('workflow builds in parallel, then measures base and candidate on one machine with optional switches on', () => {
   const workflow = readFileSync('.github/workflows/speed-bench.yml', 'utf8');
-  assert.match(workflow, /\n      all_flags_on:\n(?:        .+\n)*?        type: boolean\n        default: false\n/);
+  const lines = workflow.split('\n');
+  const flagInputStart = lines.findIndex(line => line === '      all_flags_on:');
+  assert.ok(flagInputStart > 0);
+  const flagInputBlock = lines.slice(flagInputStart, flagInputStart + 6).map(line => line.trim());
+  assert.ok(flagInputBlock.includes('type: boolean'));
+  assert.ok(flagInputBlock.includes('default: false'));
   const jobs = workflow.split('\njobs:\n')[1];
   assert.deepEqual([...jobs.matchAll(/^  (\w+):/gm)].map(m => m[1]), ['build', 'measure']);
   const measure = jobs.split('\n  measure:\n')[1];
-  assert.match(measure, /^    needs: build$/m);
-  assert.doesNotMatch(measure, /strategy:|matrix/);
+  const measureLines = measure.split('\n').map(line => line.trim());
+  assert.ok(measureLines.includes('needs: build'));
+  assert.equal(measureLines.some(line => line.startsWith('strategy:') || line.startsWith('matrix:')), false);
   const timeout = Number(/timeout-minutes: (\d+)/.exec(measure)?.[1]);
   assert.ok(timeout > 0 && timeout <= 20);
-  assert.match(measure, /ALL_FLAGS_ON: '\$\{\{ inputs\.all_flags_on \}\}'/);
-  assert.deepEqual(measure.match(/^.*seed-browser-smoke\.mjs.*$/gm).map(line => line.trim()), [
+  assert.ok(measureLines.some(line => line.includes("ALL_FLAGS_ON: '${{ inputs.all_flags_on }}'")));
+  assert.deepEqual(measureLines.filter(line => line.includes('seed-browser-smoke.mjs')), [
     'node scripts/seed-browser-smoke.mjs --qa-journeys',
     'if [ "$ALL_FLAGS_ON" = true ]; then node scripts/seed-browser-smoke.mjs --all-flags-on; fi',
   ]);
-  assert.match(measure, /measure base; fi\n\s+measure candidate/);
+  const baseIdx = measureLines.indexOf('if [ "$COMPARE_BASE" = true ]; then measure base; fi');
+  const candIdx = measureLines.indexOf('measure candidate');
+  assert.ok(baseIdx > 0 && candIdx === baseIdx + 1);
 });
