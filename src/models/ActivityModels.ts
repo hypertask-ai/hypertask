@@ -1,5 +1,5 @@
 import { Status } from "@prisma/client";
-import { IAgent, IEstimate, IPriority, ITaskLabel, IUser } from "../model";
+import { IAgent, IEstimate, IPriority, ITaskLabel, IUser } from "./model";
 
 export interface ITaskMoveActivity {
   type: "TaskMove";

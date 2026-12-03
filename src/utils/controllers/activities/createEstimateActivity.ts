@@ -1,6 +1,6 @@
 import { IEstimate, IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskEstimateActivity } from "@/models/ActivityModels.ts";
+import { ITaskEstimateActivity } from "@/models/ActivityModels";
 
 interface IProps {
   fromUser: IUser;

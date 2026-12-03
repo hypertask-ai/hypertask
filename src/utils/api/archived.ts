@@ -1,5 +1,5 @@
-import axios from "axios";
 import type { ArchiveBoardScope } from "@/store";
+import type { INotification, IProject, ITask } from "@/models/model";
 
 export const ARCHIVED_PAGE_SIZE = 50;
 
@@ -14,14 +14,21 @@ export type ArchivedMeta = {
     byProject: ArchivedProjectCount[];
 };
 
-export const getArchivedProjects = async(id:number)=>{
-    return axios.get(`/api/projects/getArchived?userId=${id}`)
-}
+const readJson = async <T>(path: string): Promise<T> => {
+    const response = await fetch(path);
+    if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+    }
+    return (await response.json()) as T;
+};
 
+export const getArchivedProjects = async (id: number) => {
+    return readJson<IProject[]>(`/api/projects/getArchived?userId=${id}`);
+};
 
 export const getAllArchives = async (
-    userId:number,
-    cursorId:number | string = 0,
+    userId: number,
+    cursorId: number | string = 0,
     projectId?: number | null,
     boardScope: ArchiveBoardScope = "active",
     q?: string
@@ -35,9 +42,8 @@ export const getAllArchives = async (
     if (projectId) params.set("projectId", projectId.toString());
     if (q?.trim()) params.set("q", q.trim());
 
-    const response = await axios.get(`/api/tasks/getArchivedTasks?${params.toString()}`)
-    return response.data
-}
+    return readJson<ITask[]>(`/api/tasks/getArchivedTasks?${params.toString()}`);
+};
 
 export const getArchivedTasksMeta = async (
     userId: number,
@@ -52,16 +58,15 @@ export const getArchivedTasksMeta = async (
 
     if (projectId) params.set("projectId", projectId.toString());
 
-    const response = await axios.get(`/api/tasks/getArchivedTasks?${params.toString()}`);
-    return response.data;
+    return readJson<ArchivedMeta>(`/api/tasks/getArchivedTasks?${params.toString()}`);
 };
 
 export const getAllInboxArchives = async (
-    cursorId:number | string = 0,
+    cursorId: number | string = 0,
     projectId?: number | null,
     boardScope: ArchiveBoardScope = "active",
     q?: string
-) =>{
+) => {
     const params = new URLSearchParams({
         cursor: cursorId.toString(),
         boardScope,
@@ -70,9 +75,10 @@ export const getAllInboxArchives = async (
     if (projectId) params.set("projectId", projectId.toString());
     if (q?.trim()) params.set("q", q.trim());
 
-    const response = await axios.get(`/api/notifications/getAllInbox?${params.toString()}`)
-    return response.data
-}
+    return readJson<INotification[]>(
+        `/api/notifications/getAllInbox?${params.toString()}`
+    );
+};
 
 export const getArchivedInboxMeta = async (
     projectId?: number | null,
@@ -85,6 +91,7 @@ export const getArchivedInboxMeta = async (
 
     if (projectId) params.set("projectId", projectId.toString());
 
-    const response = await axios.get(`/api/notifications/getAllInbox?${params.toString()}`);
-    return response.data;
+    return readJson<ArchivedMeta>(
+        `/api/notifications/getAllInbox?${params.toString()}`
+    );
 };
