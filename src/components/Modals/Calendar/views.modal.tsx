@@ -16,6 +16,7 @@ import type { ViewVisibility } from "@prisma/client";
 import { ArrowLeft, Lock, Settings, Trash2, X } from "lucide-react";
 import { useState, type ComponentProps, type KeyboardEvent } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { ModalBody } from "reactstrap";
 
 const handleRowKeyDown = (
@@ -385,9 +386,11 @@ const CalendarViewsModal = ({
                   key={view.id}
                   onClick={() => {
                     if (view.userId !== currentUser?.id) {
-                      toast.error(
-                        "Only the owner can rename or delete this view",
-                      );
+                      notifyError(undefined, {
+                        action: "edit-calendar-view",
+                        fallback: "Only the owner can rename or delete this view",
+                        bucket: "user",
+                      });
                       return;
                     }
                     setSelectedView(view);

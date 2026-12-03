@@ -8,6 +8,7 @@ import { useRecoilState, useRecoilValue, useSetRecoilState } from '@/lib/state'
 import { useStore } from 'jotai'
 import { useUndoContext } from '../General/useUndo'
 import toast from 'react-hot-toast'
+import { notifyError } from "@/lib/errors/userError"
 import { throttle, returnSortedItems, returnIfModalOrInputActive, isAIChatElementFocused } from '@/utils/helperFunctions/helperFunctions'
 import globalConstants from '@/lib/constants'
 import UpdateKanban from '../MultiPages/useUpdateTaskInBoards'
@@ -97,7 +98,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
           queryClient.invalidateQueries({ queryKey: ["time", "report"] }),
         ]);
       } catch (error: any) {
-        toast.error(error?.message ?? "Unable to update timer");
+        notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
       } finally {
         timerToggling.current = false;
       }

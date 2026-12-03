@@ -89,6 +89,7 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
     DOMParser: dom.window.DOMParser, useCallback: fn => fn, autoTitleRecoveryEnabled: enabled,
     autoTitleCoordinator: coordinator, saveEpochRef: epoch, setIsGeneratingTitle() {}, setTitleGenerationError() {},
     applyGeneratedTitle: value => { title = value; }, toast: { error: value => notices.push(value) },
+    notifyError: (_error, { fallback }) => notices.push(fallback),
     haiku55Enabled: true, haikuDefaultEnabled: true, defaultModelOption: {}, defaultContext: undefined,
     _currentProject: { teamId: 'qa' }, formValuesRef: { current: { currentProject: { id: 8384, teamId: 'qa' } } },
     aiModelPreferencesRef: { current: {} }, getAiModelPreferenceIds: () => ({}),

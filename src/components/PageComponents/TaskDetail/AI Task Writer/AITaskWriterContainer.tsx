@@ -58,7 +58,7 @@ import {
   recordBoardMemorySignal,
   shouldLearnBoardMemoryFromAiMode,
 } from "@/lib/ai/boardMemoryClient";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 
@@ -287,7 +287,7 @@ const AITaskWriterContainer: React.FC<
         );
       } catch (error) {
         console.error("AI task writer request failed:", error);
-        toast.error("Could not send the request. Try again.");
+        notifyError(error, { action: "send-ai-task-writer-request", fallback: "Could not send the request. Try again." });
       } finally {
         mobileCreateRequestPendingRef.current = false;
         if (onCreateTaskFailure) setMobileRequestFinished(true);

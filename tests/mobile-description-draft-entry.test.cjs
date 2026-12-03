@@ -77,6 +77,7 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/models/enums": {},
     "@/utils/api/Task Detail": { cancelPendingDraftUpdates: () => {} },
     "react-hot-toast": {},
+    "@/lib/errors/userError": { notifyError() {} },
     "./draftSync": { shouldSkipUnchangedMobileDescriptionSave: () => false },
     "@/lib/tutorial/learnTutorialState": {},
     "@/lib/ai/autoDescriptionSuggestion": {},

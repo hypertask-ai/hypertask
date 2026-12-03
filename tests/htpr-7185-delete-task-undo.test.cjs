@@ -94,6 +94,7 @@ async function fixture(t, flagOn, failDelete = false) {
     "@/components/undoToast": undoToast,
     "./undoWindow": undoWindow,
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
+    "@/lib/errors/userError": { notifyError() {} },
   });
   const { reconcileActiveBoardTasks } = load("src/lib/boardSync/reconcileActiveBoardQuery.ts", {
     "@/utils/api/Homepage": {
@@ -139,6 +140,7 @@ async function fixture(t, flagOn, failDelete = false) {
     "../Tasks": { useRemoveParentTask: () => ({}) },
     "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({}) },
     "@/hooks/useFlag": { useFlag },
+    "@/lib/errors/userError": { notifyError() {} },
   });
   const keymap = load("src/app/detail/[...slug]/taskDetailNavigationKeymap.ts", {
     "@/lib/configs/taskDetail.config": { default: taskConfig },

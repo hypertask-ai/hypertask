@@ -6,6 +6,7 @@ import { useRecoilState } from '@/lib/state'
 import { currentProjectAtom } from '@/store'
 import axiosClient from '@/utils/axiosClient'
 import toast from 'react-hot-toast'
+import { notifyError } from '@/lib/errors/userError'
 import { useCustomAiInstructions } from '@/lib/contexts/Multipages/customAiInstructionContext'
 import globalConstants from '@/lib/constants'
 
@@ -36,7 +37,11 @@ const AiCustomInstructionsFileContainer: FC<IProps> = ({ RAGFiles = [] }) => {
 
   const handleFileRemove = (fileId: any) => {
     if (deletingFileIds.has(fileId)) {
-      toast.error("File deletion already in progress");
+      notifyError(undefined, {
+        action: "delete-custom-instruction-file",
+        fallback: "File deletion already in progress",
+        bucket: "user",
+      });
       return;
     }
     updateAICustomInstruction(fileId);

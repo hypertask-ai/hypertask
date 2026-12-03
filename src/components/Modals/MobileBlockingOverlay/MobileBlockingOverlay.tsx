@@ -7,6 +7,7 @@ import logo from "@/assets/RightSidebarLogo.webp";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 interface MobileBlockingOverlayProps {
   userEmail: string;
@@ -34,7 +35,10 @@ export const MobileBlockingOverlay: React.FC<MobileBlockingOverlayProps> = ({
       }
     } catch (error) {
       console.error("Error sending desktop link:", error);
-      toast.error("Failed to send email. Please try again.");
+      notifyError(error, {
+        action: "send-desktop-login-link",
+        fallback: "Failed to send email. Please try again.",
+      });
     } finally {
       setIsLoading(false);
     }

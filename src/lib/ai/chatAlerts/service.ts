@@ -1,6 +1,4 @@
 import prisma from "@/lib/prisma";
-import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7752_CHAT_ALERT_DIAGNOSTICS_FLAG } from "@/lib/flags/definitions/htpr-7752-chat-alert-diagnostics";
 import { reportError } from "@/lib/errors/reportError";
 import { deliverManagerAlert } from "./manager";
 import { claimDelivery, evaluateAlerts, finishDelivery, type AlertSample } from "./store";
@@ -45,15 +43,14 @@ async function reportAlertFailure(
 async function runAlertCycle(environment: AlertEnvironment, sample?: AlertSample) {
   try {
     await evaluateAlerts(prisma, environment, sample);
-    const diagnostics = await isFeatureEnabled(HTPR_7752_CHAT_ALERT_DIAGNOSTICS_FLAG, FEATURE_FLAG_OWNER_USER_ID).catch(() => false);
     for (let index = 0; index < 8; index += 1) {
       const delivery = await claimDelivery(prisma, environment);
       if (!delivery) break;
       let stage = "delivery";
       try {
-        await deliverManagerAlert(prisma, delivery, diagnostics ? (step) => { stage = step; } : undefined);
+        await deliverManagerAlert(prisma, delivery, (step) => { stage = step; });
       } catch (error) {
-        await reportAlertFailure(environment, "delivery", delivery.attemptCount, diagnostics ? { stage, error } : undefined);
+        await reportAlertFailure(environment, "delivery", delivery.attemptCount, { stage, error });
         await finishDelivery(prisma, delivery, false);
         continue;
       }

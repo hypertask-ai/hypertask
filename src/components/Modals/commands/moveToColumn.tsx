@@ -15,6 +15,7 @@ import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import generateRanking from "@/utils/generateRank";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   LEARN_TUTORIAL_COLUMN_MOVE_EVENT,
   type LearnTutorialColumnMoveDetail,
@@ -215,7 +216,10 @@ const MoveToColumn: React.FC<Props> = ({ mode = "Others", moveTaskToColumnHandle
       queryClient.setQueryData(["task-", context?.taskId], context?.previousTask);
       if (context?.previousSection) callback?.(context.previousSection);
       if (context?.taskId) setActiveItem(context.taskId);
-      toast.error(error.message || "Unable to move task");
+      notifyError(error, {
+        action: "move-task-to-column",
+        fallback: "Unable to move task",
+      });
     },
     onSettled: async (_data, _error, _variables, context) => {
       await Promise.all([

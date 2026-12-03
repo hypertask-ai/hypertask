@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import globalConstants from "@/lib/constants";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import Tooltip from "@/components/Common/Tooltip";
 import TimeLogModal from "@/components/Modals/TimeLog/TimeLogModal";
 import { useTaskTime, useTimerNow } from "@/hooks/Task Detail/useTimeTracking";
@@ -48,7 +48,7 @@ const TaskTime = ({
     try {
       await timerRef.current.toggle();
     } catch (error: any) {
-      toast.error(error?.message ?? "Unable to update timer");
+      notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
     }
   }, []);
 

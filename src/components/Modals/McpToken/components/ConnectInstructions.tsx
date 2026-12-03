@@ -9,6 +9,7 @@ import {
 } from "../utils"
 import { IntegrationIcon } from "./IntegrationIcons"
 import toast from "react-hot-toast"
+import { notifyError } from "@/lib/errors/userError"
 
 interface ConnectInstructionsProps {
   integrationId: IntegrationId
@@ -36,7 +37,7 @@ export function CopyableCodeBlock({
 
   const handleCopy = async () => {
     if (errorMessage) {
-      toast.error(errorMessage)
+      notifyError(undefined, { action: "copy-code-block", fallback: errorMessage, bucket: "user" })
       return
     }
 

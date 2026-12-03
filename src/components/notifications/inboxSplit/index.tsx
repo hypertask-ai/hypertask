@@ -80,7 +80,7 @@ import {
   jumpToInboxBoundary,
   reconcileInboxKeyboardRow,
 } from "@/lib/inboxKeyboardNavigation";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 interface Props {
   onLoadCallback: () => void;
@@ -737,7 +737,7 @@ const InboxSplit = ({
           );
         } catch (error) {
           console.error("Inbox archive failed", error);
-          toast.error("Could not archive this notification");
+          notifyError(error, { action: "archive-inbox-notification", fallback: "Could not archive this notification" });
         }
       }
     }

@@ -77,6 +77,7 @@ function commonMocks(calls) {
     "@/hooks/MultiPages/useAddDeleteTaskInBoards": { default: () => ({ createItem: async () => true }) },
     "../RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleCreateTaskGlobally: (...args) => calls.push(args) }) },
     "@/lib/constants": { default: {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
     "react-hot-toast": { default: () => {} },
   };
 }

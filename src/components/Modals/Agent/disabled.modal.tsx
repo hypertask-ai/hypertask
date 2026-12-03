@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { MCP_SERVER_URL } from "@/components/Modals/McpToken/utils";
 
 const AVATAR_PLACEHOLDER_BGS = [
@@ -100,7 +101,12 @@ const DisabledAgentsModal: React.FC<DisabledAgentsModalProps> = ({
   const copyConfig = () => {
     navigator.clipboard.writeText(configSnippet).then(
       () => toast.success("Config copied"),
-      () => toast.error("Failed to copy"),
+      () =>
+        notifyError(undefined, {
+          action: "copy-agent-config",
+          fallback: "Failed to copy",
+          bucket: "user",
+        }),
     );
   };
 

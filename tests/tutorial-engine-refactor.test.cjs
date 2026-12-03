@@ -190,6 +190,7 @@ test("legacy step factories preserve all 34 handlers and the first scene", () =>
     "@/lib/constants/InteractiveOnboarding/constants": {},
     "@/lib/constants/constants": {},
     "react-hot-toast": {},
+    "@/lib/errors/userError": { notifyError() {} },
   });
   const calls = [];
   let state = { scene0: false };

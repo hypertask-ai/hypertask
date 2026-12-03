@@ -274,7 +274,7 @@ test(`waiting-on permanent typed adoption: set and clear, same callbacks and err
     setTaskWaitingOn: (...args) => write("typed", ...args),
     axios: { post: (...args) => write("legacy", ...args) },
     queryClient: { invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
-    onClose: (...args) => calls.push(["close", ...args]), toast: { error: (...args) => calls.push(["error", ...args]) },
+    onClose: (...args) => calls.push(["close", ...args]), notifyError: (...args) => calls.push(["error", ...args]),
   });
   for (const user of [{ id: 985 }, { id: 0 }]) {
     calls.length = 0; await fn(user);

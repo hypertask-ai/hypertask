@@ -45,6 +45,9 @@ test("generated client keys are complete string literals without definition impo
   assert.ok(rows.length > 0);
   const source = read("src/lib/flags/keys.generated.ts");
   assert.doesNotMatch(source, /\bimport\b/);
+  const barrel = read("src/lib/flags/keys.ts");
+  assert.match(barrel, /export \* from "\.\/keys\.generated";/);
+  assert.doesNotMatch(barrel, /index\.generated|FLAG_DEFINITIONS/);
   assert.deepEqual(source.trimEnd().split("\n"), rows.map(({ identifier, definition }) =>
     `export const ${identifier} = ${JSON.stringify(definition.key)} as const;`));
   assert.deepEqual({ ...loadModule("src/lib/flags/keys.generated.ts") }, Object.fromEntries(rows.map(({ identifier, definition }) => [identifier, definition.key])));

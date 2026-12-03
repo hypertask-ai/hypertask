@@ -4,6 +4,7 @@ import { ICurrentInViewObject } from "@/store";
 import { usePathname } from "next/navigation";
 import UpdateKanban from "../useUpdateTaskInBoards";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { IProject, ITask } from "@/models/model";
@@ -294,7 +295,7 @@ const useHTCTaskAndComments = ({
         queryClient.invalidateQueries({ queryKey: ["time", "running-board"] }),
       ]);
     } catch (error: any) {
-      toast.error(error?.response?.data?.error ?? "Unable to update timer");
+      notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
     } finally {
       boardCloseHandler();
     }

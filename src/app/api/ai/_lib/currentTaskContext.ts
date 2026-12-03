@@ -1,6 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7856_SUMMARY_CONTEXT_FLAG } from "@/lib/flags/keys";
 import { HTPR_8987_CHAT_BLOCKER_READ_FLAG } from "@/lib/flags/definitions/htpr-8987-chat-blocker-read";
 import type { IBlockingTask } from "@/models/model";
 import prisma from "@/lib/prisma";
@@ -24,10 +23,7 @@ export async function loadCurrentTaskContext(
   );
   if (ids.length === 0 || !userId) return "";
 
-  let compact = false;
-  if (await isFeatureEnabled(HTPR_7856_SUMMARY_CONTEXT_FLAG, userId)) {
-    compact = !options?.fullTicketContext;
-  }
+  const compact = !options?.fullTicketContext;
   const blockersEnabled = await isFeatureEnabled(
     HTPR_8987_CHAT_BLOCKER_READ_FLAG,
     userId,
