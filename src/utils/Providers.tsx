@@ -70,15 +70,13 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
   } };
 };
 
-const railInitialValues = (display: BoardDisplay, displayDefaulted: boolean | undefined): StateInitialValues =>
-  displayDefaulted ? [] : [[appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed]];
-
 const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
   const display = snapshot.display as BoardDisplay;
   const values: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user], [currentProjectAtom, snapshot.data.projects.updatedProjects[0]],
     [boardLayoutAtom, snapshot.selection.surface], [boardLayoutPreferenceAtom, display.boardLayout],
-    ...railInitialValues(display, snapshot.displayDefaulted), [showQuickTipsAtom, display.quickTips],
+    ...(snapshot.displayDefaulted ? [] : [[appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed]] as StateInitialValues),
+    [showQuickTipsAtom, display.quickTips],
     [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
     [viewTabsOrderAtom, display.board.viewTabsOrder], [tableVisibleColumnsAtom, display.board.tableColumns],
     [tableColumnWidthsAtom, display.board.tableWidths], [tableTitleWrapAtom, display.board.tableTitleWrap],
@@ -92,7 +90,7 @@ const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues 
 const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
   const display = snapshot.display as BoardDisplay;
   return [[currentUserAtom, snapshot.data.user], [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }],
-    ...railInitialValues(display, snapshot.displayDefaulted),
+    ...(snapshot.displayDefaulted ? [] : [[appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed]] as StateInitialValues),
     [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
     [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
 };
