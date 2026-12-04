@@ -1376,8 +1376,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",
@@ -1387,8 +1387,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",
@@ -1398,8 +1398,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",

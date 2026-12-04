@@ -3,6 +3,7 @@ import { loadCurrentUser } from '@/lib/auth/currentUser'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { isValidUser } from '@/utils/edgeHelpers'
+import { connectionRevokeSchema } from '@/lib/api/bodySchemas'
 import prisma from '@/lib/prisma'
 import jwt from 'jsonwebtoken'
 
@@ -22,31 +23,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let body: Awaited<ReturnType<typeof request.json>>
-    let jsonError: unknown
-    const result = await readJsonBody<typeof body>({
-      json: async () => {
-        try {
-          body = await request.json()
-          return body
-        } catch (error) {
-          jsonError = error
-          throw error
-        }
-      },
-    } as Request, {
-      invalidJson: () => { throw jsonError },
-      invalidObject: () => NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 }),
-    })
-    if (result.ok) body = result.body
-    const { client_id, agent_id } = body
-
-    if (!client_id) {
-      return NextResponse.json(
+    const requiredClientId = () =>
+      NextResponse.json(
         { success: false, error: 'client_id is required' },
         { status: 400 }
       )
-    }
+    const bodyResult = await readJsonBody<unknown>(request, {
+      invalidJson: requiredClientId,
+      invalidObject: requiredClientId,
+    })
+    if (!bodyResult.ok) return bodyResult.response
+    const parsed = connectionRevokeSchema.safeParse(bodyResult.body)
+    if (!parsed.success) return requiredClientId()
+    const { client_id, agent_id } = parsed.data
 
     const client = await prisma.oAuthClient.findUnique({
       where: { client_id }
