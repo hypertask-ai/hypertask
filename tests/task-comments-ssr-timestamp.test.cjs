@@ -22,6 +22,7 @@ test("the real task page sends task and comments snapshots once, preserving thei
   const stubs = {
     "./TaskDetailComp": { default: component },
     "../../unauthorized/page": { default: component },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
     "@/lib/auth/serverUser": { requireServerCookieUser: async () => ({ id: 2343 }) },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => { throw new Error("Unexpected metadata access lookup"); } },
     "@/lib/prisma": { default: {} },

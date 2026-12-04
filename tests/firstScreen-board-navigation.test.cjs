@@ -36,6 +36,7 @@ for (const seeded of [true, false]) {
       "./LandingPage": { __esModule: true, default: LandingPage },
       "./NoBoardsEmptyState": { __esModule: true, default: noop },
       "../unauthorized/page": { __esModule: true, default: noop },
+      "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
       "@/utils/controllers/projects/getFirst": { __esModule: true, default: async () => ({ json: { id: 15 } }) },
       "@/lib/boardBootstrap/earlyBoardBootstrap": { buildEarlyBoardBootstrapScript: () => "void 0" },
       "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: () => user },

@@ -19,6 +19,7 @@ import {
   resolveBoardRouteTitleRequest,
 } from "@/lib/boardRouteTitle";
 import { getProjectForValidation } from "@/lib/boardRouteMetadata";
+import { switchToSiblingAccount } from "@/lib/auth/accountSwitchRedirect";
 import {
   buildCanonicalBoardUrl,
   resolveBoardRoutePath,
@@ -119,6 +120,7 @@ export default async function Page(
   );
 
   if (!projectValidation.success || !projectValidation.project) {
+    await switchToSiblingAccount(userObj.id, buildCanonicalBoardUrl(String(slugs), searchParams));
     return <Unauthorized />;
   }
 

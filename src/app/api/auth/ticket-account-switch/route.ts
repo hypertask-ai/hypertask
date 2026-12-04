@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
 
 import {
+  ACCOUNT_SWITCH_GUARD,
   TICKET_ACCOUNT_SWITCH_CHOOSE,
   TICKET_ACCOUNT_SWITCHED,
   ticketDetailFields,
   type TicketDetailLocator,
 } from "@/lib/auth/ticketDetailLocator";
 import {
+  accountSwitchDestination,
+  accountSwitchHandoffValid,
+  siblingAccountSwitch,
   resolveTicketAccountSwitch,
   resolveBoardAccountSwitch,
   siblingSessions,
+  type AccountSwitchTarget,
   type DeviceAccount,
 } from "@/lib/auth/ticketAccountSwitch";
 import {
@@ -169,4 +174,44 @@ export async function POST(request: Request) {
   } catch {
     return finish(request, page, "stay", locator);
   }
+}
+
+function topLevelNavigation(request: Request) {
+  const mode = request.headers.get("sec-fetch-mode");
+  const dest = request.headers.get("sec-fetch-dest");
+  if (mode === "no-cors" || (dest && dest !== "document" && dest !== "empty")) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (!site || site === "same-origin" || site === "none") return true;
+  return mode === "navigate" && dest === "document";
+}
+
+function previousBoardCookie(target: AccountSwitchTarget) {
+  const projectId = target.kind === "board" ? target.projectId : Number(/^project-(\d+)$/.exec(target.projectSlug)?.[1]);
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return projectId > 0 ? `previousBoard=project-${projectId}|&|; Path=/; Max-Age=604800; SameSite=Lax${secure}` : null;
+}
+
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams;
+  const destination = accountSwitchDestination(query.get("to"));
+  const response = pageReturn(request, destination?.path ?? "/inbox");
+  response.headers.append("set-cookie", `${ACCOUNT_SWITCH_GUARD}=1; Path=/; Max-Age=10; SameSite=Lax`);
+  const user = destination && topLevelNavigation(request) ? await getServerCookieUser() : null;
+  const clientIp = getTicketAccountSwitchClientIp(request);
+  if (!destination || !user || !clientIp || !accountSwitchHandoffValid(query.get("h"), user.id, destination.path)) return response;
+  try {
+    if (!(await claimTicketAccountSwitchAttempt(user.id, clientIp)).allowed) return response;
+    const decision = await siblingAccountSwitch(request.headers, user.id, destination.target);
+    if (decision.action !== "switch") return response;
+    const switched = await auth.api.setActiveSession({
+      body: { sessionToken: decision.sessionToken },
+      headers: request.headers,
+      asResponse: true,
+    });
+    if (!switched.ok) return response;
+    for (const cookie of switched.headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+    const board = previousBoardCookie(destination.target);
+    if (board) response.headers.append("set-cookie", board);
+  } catch {}
+  return response;
 }

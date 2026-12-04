@@ -623,6 +623,7 @@ function detailPage({ enabled = true, task = { id: 101, projectId: 20, uniqueInd
     "@vercel/functions": { waitUntil: () => {} }, "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
     "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "../../unauthorized/page": { __esModule: true, default: "Unauthorized" },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
   });
   const props = identifier => ({ params: Promise.resolve({ slug: [`project-${projectId}`, identifier] }), searchParams: Promise.resolve({}) });
   return { calls, page: identifier => page.default(props(identifier)), metadata: identifier => page.generateMetadata(props(identifier)) };
