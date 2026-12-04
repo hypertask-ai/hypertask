@@ -334,6 +334,7 @@ test('compose requests opt in only when enabled and keep unknown text for server
     source('src/lib/deriveCurrentBoardBilling.ts', { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) });
     source('src/lib/createTaskAttachmentUploads.ts', { bindCreateTaskUploads() {} });
     source('src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts', { default: async (body) => ({ resposne: { newTask: { id: 91, projectId: body.projectId, sectionId: body.sectionId } } }) });
+    source('src/lib/httpClient.ts', { getJson: async () => ({ sectionId: 12, section: 'Todo', ranking: 'a' }) });
     const axiosPath = require.resolve('axios');
     require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: { get: async () => ({ data: { sectionId: 12, section: 'Todo', ranking: 'a' } }) } } };
     const compose = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false })(path.join(root, 'src/lib/ai/composeTask.ts')).createComposedTask;

@@ -20,6 +20,7 @@ test("a prose screenshot URL and a different upload stay inline when the writer 
   });
   try {
     const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
+      "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
       axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
       "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
       "@/lib/createTaskAttachmentUploads": {
@@ -62,6 +63,7 @@ test("link only still does not add a screenshot the writer left out", async () =
   });
   try {
     const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
+      "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
       axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
       "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
       "@/lib/createTaskAttachmentUploads": {
@@ -204,6 +206,7 @@ test("sidebar create leaves the screenshot out when the tool opts out or the use
 
 function loadComposer(saved) {
   return load("src/lib/ai/composeTask.ts", {
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
     axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
     "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
     "@/lib/createTaskAttachmentUploads": {

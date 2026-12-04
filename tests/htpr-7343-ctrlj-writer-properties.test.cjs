@@ -40,6 +40,7 @@ async function withComposer(response, check) {
       creates.push(body);
       return { resposne: { newTask: { id: 90 + creates.length, uniqueIndex: creates.length, projectId: body.projectId, sectionId: body.sectionId } } };
     } });
+    source("src/lib/httpClient.ts", { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) });
     const axiosPath = require.resolve('axios');
     require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: {
       get: async () => ({ data: { sectionId: 12, section: 'Todo', ranking: 'a' } }),

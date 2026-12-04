@@ -1,6 +1,6 @@
 import type { IProject, IUser } from "@/models/model";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 
 export type MyTasksQuickAddSectionDefaults = {
   sectionId: number;
@@ -13,15 +13,16 @@ export {
   resolveMyTasksQuickAddBoardId,
 } from "./quickAddHelpers";
 
-const friendlyAxiosError = (error: unknown, fallback: string): Error => {
-  if (axios.isAxiosError(error)) {
+const friendlyHttpError = (error: unknown, fallback: string): Error => {
+  if (error && typeof error === "object" && ("response" in error || ("isAxiosError" in error && error.isAxiosError === true))) {
+    const { response, code } = error as { response?: { status?: number; data?: { message?: unknown; error?: unknown } }; code?: string };
     const message =
-      (typeof error.response?.data?.message === "string" &&
-        error.response.data.message) ||
-      (typeof error.response?.data?.error === "string" &&
-        error.response.data.error) ||
+      (typeof response?.data?.message === "string" &&
+        response.data.message) ||
+      (typeof response?.data?.error === "string" &&
+        response.data.error) ||
       fallback;
-    return Object.assign(new Error(message), { status: error.response?.status, code: error.code });
+    return Object.assign(new Error(message), { status: response?.status, code });
   }
   if (error instanceof Error) return error;
   return new Error(fallback);
@@ -32,15 +33,13 @@ export async function fetchMyTasksQuickAddSectionDefaults(
 ): Promise<MyTasksQuickAddSectionDefaults> {
   let response;
   try {
-    response = await axios.get("/api/tasks/createGlobally", {
-      params: { projectId, position: "top" },
-    });
+    response = await getJson(`/api/tasks/createGlobally?${new URLSearchParams({ projectId: String(projectId), position: "top" })}`);
   } catch (error) {
-    throw friendlyAxiosError(error, "Could not load a column for that board");
+    throw friendlyHttpError(error, "Could not load a column for that board");
   }
-  const sectionId = Number(response.data?.sectionId);
-  const ranking = response.data?.ranking;
-  const sectionTitle = response.data?.section;
+  const sectionId = Number(response?.sectionId);
+  const ranking = response?.ranking;
+  const sectionTitle = response?.section;
   if (
     !Number.isSafeInteger(sectionId) ||
     sectionId <= 0 ||
@@ -71,7 +70,7 @@ export async function createMyTasksQuickAddTask(args: {
       assignees: [args.currentUser],
     });
   } catch (error) {
-    throw friendlyAxiosError(error, "Could not create the task");
+    throw friendlyHttpError(error, "Could not create the task");
   }
   if (result?.error) {
     throw new Error("Could not create the task");

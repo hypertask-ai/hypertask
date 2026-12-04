@@ -2,7 +2,7 @@ import {
   addRelationsToTaskRoute,
   removeRelationFromTaskRoute,
 } from "@/lib/constants/APIRouteConstants";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 
 export type TaskRelationType =
   | "RelatedTo"
@@ -12,7 +12,7 @@ export type TaskRelationType =
 
 export const useTaskRelations = () => {
   const removeRelation = async (relationId: number) => {
-    const response = await axios.post(removeRelationFromTaskRoute, {
+    const response = await postJsonWithResponse(removeRelationFromTaskRoute, {
       relationId,
     });
 
@@ -34,7 +34,7 @@ export const useTaskRelations = () => {
           })),
         }
       : relations;
-    const response = await axios.post(addRelationsToTaskRoute, {
+    const response = await postJsonWithResponse(addRelationsToTaskRoute, {
       relations: relationsWithTypes,
     });
     if (response.status === 200) {

@@ -6,7 +6,7 @@ import { ISavedContent } from "@/models/model";
 import { currentUserAtom } from "@/store";
 import { ViewVisibility } from "@prisma/client";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilState } from "@/lib/state";
 import useHypertasksNavigate from "../MultiPages/Route/useHypertasksNavigate";
 import toast from "react-hot-toast";
@@ -24,7 +24,7 @@ export const useStarAndPin = () => {
     projectId: number,
     alwaysRemove: boolean = false
   ) => {
-    const response = await axios.post(toggleStarPin, {
+    const response = await postJsonWithResponse(toggleStarPin, {
       taskId,
       projectId,
       type: "Private",
@@ -40,7 +40,7 @@ export const useStarAndPin = () => {
     commentId: string,
     type: ViewVisibility = "Private"
   ) => {
-    const response = await axios.post(toggleStarPin, {
+    const response = await postJsonWithResponse(toggleStarPin, {
       taskId,
       projectId,
       commentId,
@@ -52,7 +52,7 @@ export const useStarAndPin = () => {
 
   const getAllStarred = async () => {
     try {
-      const response = await axios.post(getAllStarsAndPinsRoute);
+      const response = await postJsonWithResponse(getAllStarsAndPinsRoute);
       if (response.status) return response.data;
     } catch (error: any) {
       console.log("🚀 ~ getAllStarred ~ error:", error);
@@ -61,7 +61,7 @@ export const useStarAndPin = () => {
 
   const getAllPinned = async () => {
     try {
-      const response = await axios.post(getAllStarsAndPinsRoute, {
+      const response = await postJsonWithResponse(getAllStarsAndPinsRoute, {
         pinned: true,
       });
       if (response.status) return response.data;

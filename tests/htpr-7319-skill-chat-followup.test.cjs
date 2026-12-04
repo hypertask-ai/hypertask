@@ -219,6 +219,7 @@ function composeApi(writes = []) {
   return load("src/lib/ai/composeTask.ts", {
     "@/lib/media/inlineAgentImages": { inlineAgentImages: (value) => value, guaranteeCreationScreenshots: (value) => value, creationScreenshotCandidates: () => [], imageEmbeddingOptOut: () => false },
     "@/lib/media/browserRenderableImage": {},
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Todo", ranking: "a" }) },
     axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Todo", ranking: "a" } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: () => ({ projectId: 15 }) },
