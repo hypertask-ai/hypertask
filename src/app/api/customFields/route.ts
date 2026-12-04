@@ -1,6 +1,7 @@
 import { readJsonBody } from "@/lib/mcp/readJsonBody";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { cookies } from "next/headers";
 import { isValidUser } from "@/utils/edgeHelpers";
 import prisma from "@/lib/prisma";
@@ -14,6 +15,36 @@ import {
   updateCustomField,
 } from "@/utils/controllers/customFields";
 import { CustomFieldType } from "@prisma/client";
+import {
+  customFieldIdSchema,
+  customFieldNameSchema,
+  customFieldOptionsSchema,
+  customFieldTypeNameSchema,
+  positiveIntegerIdSchema,
+} from "./_lib/schemas";
+
+const createFieldBodySchema = z.object({
+  projectId: positiveIntegerIdSchema,
+  name: customFieldNameSchema,
+  type: customFieldTypeNameSchema,
+  options: customFieldOptionsSchema.optional(),
+});
+
+const updateFieldBodySchema = z.object({
+  fieldId: customFieldIdSchema,
+  name: customFieldNameSchema.optional(),
+  showInRail: z.boolean({ error: "showInRail must be boolean" }).optional(),
+  showInTable: z.boolean({ error: "showInTable must be boolean" }).optional(),
+});
+
+const requiredFieldsResponse = () =>
+  NextResponse.json(
+    { error: "projectId, name, and type are required" },
+    { status: 400 }
+  );
+
+const fieldIdResponse = () =>
+  NextResponse.json({ error: "fieldId required" }, { status: 400 });
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,38 +95,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    let body: Awaited<ReturnType<typeof request.json>>;
-    let jsonError: unknown;
-    const result = await readJsonBody<typeof body>({
-      json: async () => {
-        try {
-          body = await request.json();
-          return body;
-        } catch (error) {
-          jsonError = error;
-          throw error;
-        }
-      },
-    } as Request, {
-      invalidJson: () => { throw jsonError },
-      invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
+    const bodyResult = await readJsonBody<unknown>(request, {
+      invalidJson: () => NextResponse.json({ error: "Invalid JSON" }, { status: 400 }),
+      invalidObject: requiredFieldsResponse,
     });
-    if (result.ok) body = result.body;
-    const { projectId, name, type, options } = body;
-
-    if (!projectId || !name || !type) {
-      return NextResponse.json(
-        { error: "projectId, name, and type are required" },
-        { status: 400 }
-      );
-    }
+    if (!bodyResult.ok) return bodyResult.response;
+    const parsed = createFieldBodySchema.safeParse(bodyResult.body);
+    if (!parsed.success) return requiredFieldsResponse();
+    const { projectId, name, type, options } = parsed.data;
 
     if (!Object.values(CustomFieldType).includes(type as CustomFieldType)) {
       return NextResponse.json({ error: "Invalid type" }, { status: 400 });
     }
 
     const project = await prisma.project.findFirst({
-      where: { id: parseInt(projectId), ...getProjectWhere(user.id) },
+      where: { id: projectId, ...getProjectWhere(user.id) },
       select: { id: true },
     });
     if (!project) {
@@ -103,7 +117,7 @@ export async function POST(request: NextRequest) {
     }
 
     const field = await createCustomField(
-      parseInt(projectId),
+      projectId,
       name,
       type as CustomFieldType,
       options
@@ -131,27 +145,19 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    let body: Awaited<ReturnType<typeof request.json>>;
-    let jsonError: unknown;
-    const result = await readJsonBody<typeof body>({
-      json: async () => {
-        try {
-          body = await request.json();
-          return body;
-        } catch (error) {
-          jsonError = error;
-          throw error;
-        }
-      },
-    } as Request, {
-      invalidJson: () => { throw jsonError },
-      invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
+    const bodyResult = await readJsonBody<unknown>(request, {
+      invalidJson: () => NextResponse.json({ error: "Invalid JSON" }, { status: 400 }),
+      invalidObject: fieldIdResponse,
     });
-    if (result.ok) body = result.body;
-    const { fieldId, name, showInRail, showInTable } = body;
-    if (!fieldId) {
-      return NextResponse.json({ error: "fieldId required" }, { status: 400 });
+    if (!bodyResult.ok) return bodyResult.response;
+    const parsed = updateFieldBodySchema.safeParse(bodyResult.body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "fieldId required" },
+        { status: 400 }
+      );
     }
+    const { fieldId, name, showInRail, showInTable } = parsed.data;
 
     const field = await getCustomFieldById(fieldId);
     if (!field) {
