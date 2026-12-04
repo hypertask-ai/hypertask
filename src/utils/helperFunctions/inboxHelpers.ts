@@ -1,5 +1,5 @@
 import { INotification } from "@/models/model";
-import { NEEDS_YOU_SPLIT, needsYouIndices } from "@/lib/inbox/needsYou";
+import { NEEDS_YOU_SPLIT, needsYouIndices, type NeedsYouNotice } from "@/lib/inbox/needsYou";
 import { NotificationType } from "@prisma/client";
 import { agentSplitName, decisionsSplitName, inboxConfig, staleSplitName } from "@/lib/configs/inbox.config";
 import { isDoneColumn } from "@/lib/doneColumns";
@@ -152,8 +152,31 @@ export function expandInboxApiResponse(raw: {
 }
 
 
+type InboxTabNotification = NeedsYouNotice &
+  Partial<Pick<INotification,
+    "needsYouOnly" | "waitingOnSynthetic" | "activeNotificationTypes" |
+    "agentOnlyTypes" | "mutedTypes" | "directReplyTypes" | "returnedFromReminders" |
+    "agentId" | "computedSplit" | "seen"
+  >> & {
+    createdAt: string | Date;
+    earnedAt?: string | Date;
+    projectId?: number | null;
+    task?: NonNullable<NeedsYouNotice["task"]> & {
+      createdAt?: string | Date;
+      updatedAt?: string | Date;
+      lastCommentAt?: string | Date | null;
+      sectionChangedAt?: string | Date | null;
+      comments?: { createdAt: string | Date }[];
+    } | null;
+    project?: NonNullable<NeedsYouNotice["project"]> & {
+      title?: string | null;
+      name?: string;
+      stalenessEnabled?: boolean;
+    } | null;
+  };
+
 export const getInboxTabs = (
-  notifications: INotification[],
+  notifications: InboxTabNotification[],
   splitsNoImportant: readonly InboxSplitKey[] = [],
   showImportantSplit = false,
   nowMs?: number,
@@ -202,7 +225,7 @@ export const getInboxTabs = (
       const isChore = (type: NotificationType) =>
         !directReplyTypes.includes(type) &&
         ((agentOnlyTypes.includes(type) &&
-          inboxConfig.agentSplitTypes.includes(type as any)) ||
+          (inboxConfig.agentSplitTypes as readonly NotificationType[]).includes(type)) ||
           mutedTypes.includes(type));
       const effectiveType =
         autoSplitsAllowed.find((type) => activeTypes.includes(type) && !isChore(type))
@@ -265,8 +288,8 @@ export const getInboxTabs = (
         const addressedToMe = (type: NotificationType) =>
           directReply ||
           notification.returnedFromReminders === true ||
-          inboxConfig.importantAddressedAlways.includes(type as any) ||
-          (inboxConfig.importantAddressedIfAssigned.includes(type as any) &&
+          (inboxConfig.importantAddressedAlways as readonly NotificationType[]).includes(type) ||
+          ((inboxConfig.importantAddressedIfAssigned as readonly NotificationType[]).includes(type) &&
             assignedToMe);
 
         let primaryCategory = isAgentChore
@@ -315,7 +338,7 @@ export const getInboxTabs = (
         if (
           !isAgentChore &&
           (directReply || !notification.quietImportant) &&
-          (directReply || inboxConfig.alsoImportant.includes(effectiveType as any)) &&
+          (directReply || (inboxConfig.alsoImportant as readonly NotificationType[]).includes(effectiveType)) &&
           (directReply || mentionSurvives) &&
           (directReply ||
             (!noImportant.has(

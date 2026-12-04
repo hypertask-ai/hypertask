@@ -1,3 +1,4 @@
+import type { NamespaceQueryParams, NamespaceWriteParams } from "@turbopuffer/turbopuffer/resources/namespaces";
 import { Prisma } from "@prisma/client";
 import { createHash } from "crypto";
 import { TextNode } from "node-html-parser";
@@ -13,6 +14,24 @@ import {
   type TicketSearchQuery,
 } from "@/utils/controllers/search/rankHits";
 import { buildCustomInstructionSearchFilters } from "@/app/api/ai/_lib/boardMemoryContract";
+
+type Bm25Clause = [string, "BM25", string, { last_as_prefix: boolean }];
+export type SearchBm25RankBy = [
+  "Sum",
+  (Bm25Clause | ["Product", [number, Bm25Clause]])[],
+];
+
+type SearchQueryParams = Omit<NamespaceQueryParams, "filters" | "rank_by" | "rerank_by"> & {
+  filters?: unknown[];
+  rank_by?: NamespaceQueryParams["rank_by"] | SearchBm25RankBy;
+  queries?: SearchQueryParams[];
+  rerank_by?: ["RRF"];
+};
+
+type SearchNamespace = ReturnType<typeof turbopuffer.namespace>;
+export type TurbopufferSearchNamespace = SearchNamespace & {
+  query(params: SearchQueryParams): ReturnType<SearchNamespace["query"]>;
+};
 
 export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 const EMBEDDINGS_ENDPOINT = "https://ai-gateway.vercel.sh/v1/embeddings";
@@ -160,7 +179,7 @@ export const taskNamespaceSchema = {
   uniqueIndex: { type: "int" },
   projectTitle: { type: "string" },
   keywordOnly: { type: "bool" },
-};
+} satisfies NonNullable<NamespaceWriteParams["schema"]>;
 
 export const commentNamespaceSchema = {
   taskId: { type: "string", filterable: true },
@@ -177,7 +196,7 @@ export const commentNamespaceSchema = {
   taskUpdatedAt: { type: "string" },
   taskUniqueIndex: { type: "int" },
   keywordOnly: { type: "bool" },
-};
+} satisfies NonNullable<NamespaceWriteParams["schema"]>;
 
 export const pageNamespaceSchema = {
   title: { type: "string", full_text_search: true },
@@ -186,7 +205,7 @@ export const pageNamespaceSchema = {
   projectTitle: { type: "string" },
   updatedAt: { type: "string" },
   searchText: { type: "string", full_text_search: true },
-};
+} satisfies NonNullable<NamespaceWriteParams["schema"]>;
 
 export const customInstructionFileNamespaceSchema = {
   projectId: { type: "int", filterable: true },
@@ -198,7 +217,7 @@ export const customInstructionFileNamespaceSchema = {
   searchText: { type: "string", full_text_search: true },
   chunkIndex: { type: "int" },
   updatedAt: { type: "string" },
-};
+} satisfies NonNullable<NamespaceWriteParams["schema"]>;
 
 export const TASK_INCLUDE_ATTRIBUTES = [
   "ticketNumber",
@@ -269,7 +288,7 @@ type SearchCustomInstructionFilesParams = {
   includeBoardMemory?: boolean;
 };
 
-const buildTaskBm25RankBy = (query: string) => [
+const buildTaskBm25RankBy = (query: string): SearchBm25RankBy => [
   "Sum",
   [
     ["Product", [4, ["title", "BM25", query, { last_as_prefix: true }]]],
@@ -281,7 +300,7 @@ const buildTaskBm25RankBy = (query: string) => [
   ],
 ];
 
-const buildCommentBm25RankBy = (query: string) => [
+const buildCommentBm25RankBy = (query: string): SearchBm25RankBy => [
   "Sum",
   [
     [
@@ -564,7 +583,7 @@ export async function upsertTaskRowsToTurbopuffer(
     distance_metric: "cosine_distance",
     schema: taskNamespaceSchema,
     ...(options.disableBackpressure ? { disable_backpressure: true } : {}),
-  } as any);
+  });
 }
 
 export async function deleteTaskInTurbopuffer(taskId: number) {
@@ -613,7 +632,7 @@ export async function upsertCommentRowsToTurbopuffer(
     distance_metric: "cosine_distance",
     schema: commentNamespaceSchema,
     ...(options.disableBackpressure ? { disable_backpressure: true } : {}),
-  } as any);
+  });
 }
 
 export async function upsertPageToTurbopuffer(pageId: number) {
@@ -656,7 +675,7 @@ export async function upsertPageRowsToTurbopuffer(
     distance_metric: "cosine_distance",
     schema: pageNamespaceSchema,
     ...(options.disableBackpressure ? { disable_backpressure: true } : {}),
-  } as any);
+  });
 }
 
 export async function upsertAllCommentsToTurbopuffer(taskId: number, options?: { strict?: boolean }) {
@@ -785,7 +804,7 @@ export async function upsertCustomInstructionFileRowsToTurbopuffer(
       distance_metric: "cosine_distance",
       schema: customInstructionFileNamespaceSchema,
       ...(options.disableBackpressure ? { disable_backpressure: true } : {}),
-    } as any);
+    });
 }
 
 export async function deleteCustomInstructionFileInTurbopuffer(args: {
@@ -839,8 +858,7 @@ export async function searchTasks({
     try {
       const [exactRows, response] = await Promise.all([
         exactRowsPromise,
-        turbopuffer
-          .namespace(turbopufferNamespaces.task.name)
+        (turbopuffer.namespace(turbopufferNamespaces.task.name) as TurbopufferSearchNamespace)
           .query({
             queries: [
               {
@@ -857,7 +875,7 @@ export async function searchTasks({
               },
             ],
             rerank_by: ["RRF"],
-          } as any),
+          }),
       ]);
 
       const searchRows = getMultiQueryRows<TurbopufferTaskRow>(response).map(
@@ -910,8 +928,7 @@ export async function searchComments({
 
   if (queryVector) {
     try {
-      const response = await turbopuffer
-        .namespace(turbopufferNamespaces.comment.name)
+      const response = await (turbopuffer.namespace(turbopufferNamespaces.comment.name) as TurbopufferSearchNamespace)
         .query({
           queries: [
             {
@@ -928,7 +945,7 @@ export async function searchComments({
             },
           ],
           rerank_by: ["RRF"],
-        } as any);
+        });
 
       const rows = getMultiQueryRows<TurbopufferCommentRow>(response);
       return groupByTask ? normalizeAndGroupCommentRows(rows, limit, preserveRanking) : rows.map(normalizeCommentRow);
@@ -970,8 +987,7 @@ export async function searchCustomInstructionFiles({
 
   if (queryVector) {
     try {
-      const response = await turbopuffer
-        .namespace(turbopufferNamespaces.customInstructionFile.name)
+      const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
         .query({
           queries: [
             {
@@ -993,7 +1009,7 @@ export async function searchCustomInstructionFiles({
             },
           ],
           rerank_by: ["RRF"],
-        } as any);
+        });
 
       return getMultiQueryRows<TurbopufferCustomInstructionFileRow>(response).map(
         normalizeCustomInstructionFileRow
@@ -1007,17 +1023,16 @@ export async function searchCustomInstructionFiles({
   }
 
   try {
-    const response = await turbopuffer
-      .namespace(turbopufferNamespaces.customInstructionFile.name)
+    const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
       .query({
         rank_by: ["searchText", "BM25", query, { last_as_prefix: true }],
         top_k: topK,
         filters,
         include_attributes: CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
-      } as any);
+      });
 
     return (
-      (response.rows ?? []) as unknown as TurbopufferCustomInstructionFileRow[]
+      (response.rows ?? []) as TurbopufferCustomInstructionFileRow[]
     ).map(normalizeCustomInstructionFileRow);
   } catch (error) {
     console.error("turbopuffer searchCustomInstructionFiles error:", error);
@@ -1033,8 +1048,7 @@ export async function listCustomInstructionFileRows(args: {
   if (!Number.isInteger(args.projectId) || !args.fileType) return [];
 
   try {
-    const response = await turbopuffer
-      .namespace(turbopufferNamespaces.customInstructionFile.name)
+    const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
       .query({
         rank_by: ["updatedAt", "desc"],
         top_k: args.topK ?? DEFAULT_CUSTOM_INSTRUCTION_FILE_LIST_LIMIT,
@@ -1049,7 +1063,7 @@ export async function listCustomInstructionFileRows(args: {
       });
 
     return (
-      (response.rows ?? []) as unknown as TurbopufferCustomInstructionFileRow[]
+      (response.rows ?? []) as TurbopufferCustomInstructionFileRow[]
     ).map(normalizeCustomInstructionFileRow);
   } catch (error) {
     console.error("turbopuffer listCustomInstructionFileRows error:", error);
@@ -1132,7 +1146,7 @@ export async function ensureTurbopufferSchema() {
 
 async function ensureNamespaceSchema(
   namespace: string,
-  schema: Record<string, unknown>,
+  schema: NonNullable<NamespaceWriteParams["schema"]>,
   schemaRow: Record<string, unknown> & { id: string }
 ) {
   const ns = turbopuffer.namespace(namespace);
@@ -1142,7 +1156,7 @@ async function ensureNamespaceSchema(
     upsert_rows: [{ ...schemaRow, vector: seedVector }],
     distance_metric: "cosine_distance",
     schema,
-  } as any);
+  });
   await ns.write({
     deletes: [schemaRow.id],
   });
@@ -1202,16 +1216,15 @@ async function searchTaskRowsWithBm25(
   topK: number,
   filters: unknown[] | undefined
 ): Promise<TurbopufferTaskRow[]> {
-  const response = await turbopuffer
-    .namespace(turbopufferNamespaces.task.name)
+  const response = await (turbopuffer.namespace(turbopufferNamespaces.task.name) as TurbopufferSearchNamespace)
     .query({
       rank_by: buildTaskBm25RankBy(query),
       top_k: topK,
       filters,
       include_attributes: TASK_INCLUDE_ATTRIBUTES,
-    } as any);
+    });
 
-  return ((response.rows ?? []) as unknown as TurbopufferTaskRow[]).map(
+  return ((response.rows ?? []) as TurbopufferTaskRow[]).map(
     normalizeTaskRow
   );
 }
@@ -1224,8 +1237,7 @@ async function searchExactTaskRowsByTicket(
   if (!ticketQuery) return [];
 
   try {
-    const response = await turbopuffer
-      .namespace(turbopufferNamespaces.task.name)
+    const response = await (turbopuffer.namespace(turbopufferNamespaces.task.name) as TurbopufferSearchNamespace)
       .query({
         filters: combineFilters([
           projectFilter,
@@ -1234,9 +1246,9 @@ async function searchExactTaskRowsByTicket(
         ]),
         include_attributes: TASK_INCLUDE_ATTRIBUTES,
         top_k: 20,
-      } as any);
+      });
 
-    const rows = ((response.rows ?? []) as unknown as TurbopufferTaskRow[]).map(
+    const rows = ((response.rows ?? []) as TurbopufferTaskRow[]).map(
       normalizeTaskRow
     );
 
@@ -1288,16 +1300,15 @@ async function searchCommentRowsWithBm25(
   groupByTask: boolean,
   preserveRanking: boolean
 ): Promise<TurbopufferCommentRow[]> {
-  const response = await turbopuffer
-    .namespace(turbopufferNamespaces.comment.name)
+  const response = await (turbopuffer.namespace(turbopufferNamespaces.comment.name) as TurbopufferSearchNamespace)
     .query({
       rank_by: buildCommentBm25RankBy(query),
       top_k: topK,
       filters,
       include_attributes: COMMENT_INCLUDE_ATTRIBUTES,
-    } as any);
+    });
 
-  const rows = (response.rows ?? []) as unknown as TurbopufferCommentRow[];
+  const rows = (response.rows ?? []) as TurbopufferCommentRow[];
   return groupByTask ? normalizeAndGroupCommentRows(rows, limit, preserveRanking) : rows.map(normalizeCommentRow);
 }
 
