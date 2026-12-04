@@ -6,6 +6,7 @@ const ts = require("typescript");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
+const { saveContentNavigation } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -203,7 +204,7 @@ test("a pending create save does not duplicate the attachment refusal already to
 
 function commentRedirect(enabled, upload, queued, toasts, verify = async () => ({ data: { success: true } })) {
   return evaluate(initializer(saveHook, "redirectAPI"), {
-    showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
+    saveContentNavigation, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
     axios: { post: verify },
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
