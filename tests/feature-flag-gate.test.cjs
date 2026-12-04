@@ -1028,7 +1028,7 @@ test("definitions resolve string constants imported from local modules", async (
   const head = commit(git, "feature");
   const result = await evaluate("HTPR-5 [FEATURE] add widget", base, head, dir);
   assert.equal(result.pass, false);
-  assert.match(result.reason, /must start with htpr-5-/);
+  assert.match(result.reason, /without a ticket-specific feature flag/);
   assert.doesNotMatch(result.reason, /could not be parsed/);
 });
 
@@ -1535,7 +1535,7 @@ test("Factory ticket flags retain exact prefix and owner-only preview requiremen
   }
   writeFile(dir, 'src/components/Ungated.tsx', 'export const Ungated = () => <div />;\n');
   const ungated=commit(git,'ungated addition');
-  assert.equal((await evaluate('HYFA-5 [FEATURE] add widget',base,ungated,dir)).pass,true);
+  assert.equal((await evaluate('HYFA-5 [FEATURE] add widget',base,ungated,dir)).pass,false);
 });
 
 test("literal default mode permits production reads but still rejects binding writes", async (t) => {
