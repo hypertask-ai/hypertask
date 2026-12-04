@@ -4,7 +4,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const magicBytes = loadModule("src/lib/mcp/attachments/magicBytes.ts");
 const stubs = new Proxy({}, {
-  has: (_target, id) => id.startsWith("@/") || id.startsWith("./"),
+  has: (_target, id) => id.startsWith("@/") || (id.startsWith("./") && id !== "./editorAiContext"),
   get: (_target, id) => (id === "@/lib/mcp/attachments/magicBytes" ? magicBytes : {}),
 });
 const { createTaskWriterUserContent } = loadModule("src/app/api/ai/_lib/editorAi.ts", stubs);
