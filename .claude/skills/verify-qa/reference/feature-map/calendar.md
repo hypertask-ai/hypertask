@@ -7,7 +7,7 @@
 
 ## How to get to it (user POV)
 
-`https://app.hypertask.ai/calendar`, or the rail **Go to calendar**, or `g` then `c` (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx`). Signed-out visits redirect to sign-in.
+`https://app.hypertask.ai/calendar`, or the rail **Go to calendar**, or `g` then `c` (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx`). Signed-out visits redirect to sign-in. The left rail Settings accessible-name switch (`htpr-8146-settings-name`) is retired; live calendar rail load verified 2026-12-04.
 
 ## Driving it with agent-browser
 

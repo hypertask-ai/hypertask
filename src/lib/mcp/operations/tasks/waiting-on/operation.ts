@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7723_TASK_WAITING_ON_FLAG } from "@/lib/flags/definitions/htpr-7723-task-waiting-on";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import {
@@ -29,9 +28,6 @@ export async function POST(request: NextRequest) {
         body = await request.json();
       } catch {
         return NextResponse.json({ success: false, error: "Invalid request body", message: "Request body must be valid JSON" }, { status: 400 });
-      }
-      if (body?.userId !== undefined && !(await isFeatureEnabled(HTPR_7723_TASK_WAITING_ON_FLAG, ctx.user.id))) {
-        return NextResponse.json({ success: false, error: "Task waiting-on is not enabled" }, { status: 404 });
       }
       if (body?.agentId !== undefined && !(await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, ctx.user.id))) {
         return NextResponse.json({ success: false, error: "Agent waiting person is not enabled" }, { status: 404 });

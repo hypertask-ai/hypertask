@@ -90,7 +90,6 @@ function harness({ switches = {}, saved = {}, waits = true, user = { id: 7 }, pa
   const flags = {
     "htpr-7650-ai-chat-open-switches": true,
     "htpr-8038-chat-opener-ready": true,
-    "htpr-8052-fullscreen-chat-return": true,
     "htpr-7530-keep-ai-chat-closed": true,
     "htpr-7983-free-mode-signup": true,
     [WAITS]: waits,

@@ -443,7 +443,6 @@ function editorPanels(cachedStaticFirst = false) {
   return load("src/components/RTE/TaskDetailEditorPanels.tsx", {
     useFlag: (key) => key === "cached-static-first" && cachedStaticFirst,
 
-    HTPR_7091_STATIC_DESCRIPTION_FIRST_FLAG: "static-first",
     HTPR_7395_CACHED_STATIC_FIRST_FLAG: "cached-static-first",
     HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
     HTPR_7393_COMMENT_INLINE_AI_FLAG: "comment-inline-ai",
@@ -493,7 +492,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     useFlag: () => true,
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
-    HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
     HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability",

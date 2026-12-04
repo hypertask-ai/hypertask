@@ -11,7 +11,10 @@
 
 On a board, Ctrl+K then **Create task** (the row is `Create task` with chip
 `C`; plain `c` on a full board opens nothing useful). The window is
-`TiptapCreateTaskModal.tsx`. The paperclip
+`src/components/RTE/TiptapCreateTaskModal.tsx`, and the same form fields on the
+board-less path come from
+`src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
+The paperclip
 (`#create-task-modal-attachmentUpload`) or a file drop attaches files. The
 visible `Save` control is the primary button; `Save & close` and `Save & new`
 are options under it (they render as `span` rows, not buttons). Saving waits for

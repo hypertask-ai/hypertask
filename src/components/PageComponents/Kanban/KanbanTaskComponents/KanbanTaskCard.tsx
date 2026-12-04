@@ -9,7 +9,6 @@ import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 import React, { useContext } from "react";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7350_CARD_TITLE_WRAP_FLAG } from "@/lib/flags/keys";
 
 import { IAgent, IProject, ITask, IUser } from "@/models/model";
 import { TBoardSubtaskSetting } from "@/models/Views/model";
@@ -284,7 +283,6 @@ export const TaskTitle = ({
   title: string;
   cardOverflowClamp?: boolean;
 }) => {
-  const wrapBetweenWords = useFlag(HTPR_7350_CARD_TITLE_WRAP_FLAG);
   return (
     <div
       className={cn(
@@ -294,7 +292,7 @@ export const TaskTitle = ({
     >
       <p
         className={cn(
-          wrapBetweenWords ? "wrap-anywhere" : "break-all",
+          "wrap-anywhere",
           "whitespace-pre-line text-left text-dense",
           cardOverflowClamp && "min-w-0 max-w-full",
           "font-medium leading-snug",

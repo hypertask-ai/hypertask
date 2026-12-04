@@ -4,7 +4,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 let entry = 0;
 
-async function inbox({ flagOn = true, kind = "qa", assigned = true, muted = false, status = "Normal", section = "In Progress", laterUpdate = false, laterChatter = false, laterHuman = false, stale = false, splitMuted = false } = {}) {
+async function inbox({ kind = "qa", assigned = true, muted = false, status = "Normal", section = "In Progress", laterUpdate = false, laterChatter = false, laterHuman = false, stale = false, splitMuted = false } = {}) {
   const now = new Date();
   const activityAt = stale ? new Date(now.getTime() - 30 * 86400000) : now;
   const comment = { id: 321948, text: "<p>Human update</p>", kind };
@@ -54,7 +54,7 @@ async function inbox({ flagOn = true, kind = "qa", assigned = true, muted = fals
   };
   for (const [file, exports] of [
     ["src/lib/prisma.ts", { default: prisma }],
-    ["src/lib/flags.ts", { isFeatureEnabled: async (key) => key === "htpr-8090-assignee-inbox" && flagOn }],
+    ["src/lib/flags.ts", { isFeatureEnabled: async () => true }],
   ]) {
     const filename = path.join(root, file);
     require.cache[filename] = { id: filename, filename, loaded: true, exports };
@@ -102,7 +102,6 @@ test("a later human comment keeps its preview", async () => {
 });
 
 for (const [name, options] of [
-  ["flag off", { flagOn: false }],
   ["untyped chatter", { kind: null }],
   ["agent-only assignment", { assigned: false }],
   ["agent not allowed Important", { muted: true }],
@@ -114,7 +113,3 @@ for (const [name, options] of [
     assert.deepEqual((await inbox(options)).rows, []);
   });
 }
-
-test("flag off avoids the extra notification query", async () => {
-  assert.deepEqual((await inbox({ flagOn: false })).calls, []);
-});

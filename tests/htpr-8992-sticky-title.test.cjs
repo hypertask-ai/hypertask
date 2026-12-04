@@ -11,8 +11,6 @@ function loadHeader({ mobile = false } = {}) {
   return loadModule("src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx", {
     "@/utils/undoActions/helperFuncs": { cn },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8955-chat-over-title": { HTPR_8955_CHAT_OVER_TITLE_FLAG: "htpr-8955-chat-over-title" },
   }).default;
 }
 

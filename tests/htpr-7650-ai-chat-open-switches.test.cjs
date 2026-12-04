@@ -16,7 +16,6 @@ function load(file, mocks = {}) {
   } }).outputText;
   new Function("require", "module", "exports", "window", js)((name) => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
-    if (name === "@/lib/flags/definitions/htpr-8052-fullscreen-chat-return") return { HTPR_8052_FULLSCREEN_CHAT_RETURN_FLAG: "htpr-8052-fullscreen-chat-return" };
     if (name === flagFile) return { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: flag };
     if (name === "@/lib/flags/definitions/htpr-8038-chat-opener-ready") return { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" };
     if (name === "@/lib/flags/definitions/htpr-8088-manual-chat") return { HTPR_8088_MANUAL_CHAT_FLAG: "htpr-8088-manual-chat" };
@@ -86,7 +85,7 @@ function pageHarness(values = defaults, options = {}) {
     "@/lib/flags/keys": {},
     "@/lib/aiChat/guestAutoOpen": guestAutoOpen,
     react: h.react, "@/lib/state": s.state, "@/store": atoms,
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : key === "htpr-8052-fullscreen-chat-return" ? options.fullscreenReturn !== false : options.stabilize !== false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : options.stabilize !== false },
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) },
     "./useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled, ready: true, flagReady: true, values }), useSyncAiChatOpenPreferences() {} },
     "./useKeepChatClosed": { useKeepChatClosed: () => ({ keepChatClosed: Boolean(options.keepClosed), ready: true }) },
@@ -547,16 +546,6 @@ test("preferences reader selects all switches and upgrades pre-release cached pr
     const response = await controller.fetchUserPreferenceController(7);
     assert.equal(response.status, 200);
     for (const key of policy.AI_CHAT_AUTO_OPEN_KEYS) assert.equal(response.res[key], cached ? null : defaults[key]);
-  }
-});
-
-test("fullscreen return flag Off retains the saved automatic-opening choice", () => {
-  for (const phone of [false, true]) {
-    const h = pageHarness(allOff, { fullscreenReturn: false });
-    h.navigate("/chat", phone);
-    h.manualOpen();
-    h.navigate("/my-tasks", phone);
-    assert.equal(h.values.showAIChatInterfaceAtom, false);
   }
 });
 

@@ -25,7 +25,7 @@
 - `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
 - `ticket-prefix` With `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General lets an editor change it. A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused. Off hides both fields and the server refuses the write.
 - `agent-pulse-dot` With `htpr-7339-agent-pulse-dot` on for Owner + QA, the agent chip on a board card and in the ticket header shows a 6px dot. It pulses while the agent is working and holds the waiting colour while the step is waiting for you. A stale status hides the chip. Off hides the dot. The chip text stays.
-- `desktop-server-board` With `htpr-7406-desktop-server-board` on, a desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved. Off skips that server board while chat is open.
+- `desktop-server-board` A desktop first load draws the board when chat is open or pinned, and the chat column width is already reserved (flag retired; always on).
 - `github-per-board` With `htpr-7515-connect-github-per-board` on for Owner + QA, Commands lists Connect GitHub and Settings keeps the GitHub section. Off hides that command and sends the GitHub settings section back to MCP. Existing pull-request routing stays.
 - `first-task-pointer` For the owner, a writable unfiltered seeded column that still has only the starter task shows Write your first task here. The button opens the compose palette. A real task, a filter, or a read-only board hides it.
 - `persist-size-once` With `htpr-7555-persist-size-once` on, unchanged saved query data is not measured again on every cache event. There is no screen. Off measures on every event. Same filters and the same byte limit.
@@ -43,6 +43,7 @@
 - `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
 - `mouse-multiselect` With `htpr-8976-mouse-multiselect` on, Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears. Off restores today's clicks: Ctrl+click opens a new tab and Shift+click toggles one card in the same column.
 - `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
+- `card-title-wrap` Board cards (`src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`) wrap card titles cleanly across lines without clipping (flag retired).
 - `table-sort-columns` The table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns.
 - `quick-tips-bar` With `htpr-9018-quick-tips` on for Owner + QA, the quick tips bar at the bottom of a board (`src/components/Global/BottomSettings_QuickTips.tsx`) shows six tips: Command center, Move (J K), Add task, Quick add, Archive, Search. Thin 1px rules sit between them, the keycaps use the command menu style, the bar has 4px corners, and an All shortcuts link at the end opens the shortcuts panel. Off keeps today's eight round dots and nine tips. The shortcut list itself lives in `src/components/Global/ConstantsQuickTips.ts`.
 - `board-mobile-layout-stability` With `htpr-9829-board-mobile-layout-stability` on for Owner + QA, nothing jumps while a board loads. Loading cards in `src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx` take the real card height (76px plus the placeholder's metadata and subtask rows, no subtask rows when the board hides subtasks) instead of 100px, and the column count uses tabular digits. The view tabs in `src/components/PageComponents/Kanban/HeaderComponents/ViewTabsBar.tsx` stay on one row that scrolls sideways with arrow buttons instead of wrapping when views and tags arrive. Phone buttons and `/search` are in [mobile.md](mobile.md) and [search.md](search.md). Off restores the old heights and wrapping tabs.
@@ -69,7 +70,7 @@ Calendar is where Google Calendar connects. G then B is Go to task board.
 switch views, then switch to a second board and back, since the bugs below
 cluster around what happens on that second switch, not the first load. The
 rail switches views by accessible name: Board layout, Table layout, Go to
-calendar (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx:254,271,301`).
+calendar (`src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx:273,286,314`).
 The table view is a div grid, not a `<table>`, so assert its header row
 (`TICKET TITLE ASSIGNEE`) and the `surface=table` address rather than a tag.
 The first draw can still say `Loading Board controls`, so wait for a saved-view
@@ -131,7 +132,7 @@ Ticket prefix: with `htpr-6868-ticket-prefix` on, Create Board shows Ticket pref
 
 Agent pulse: with `htpr-7339-agent-pulse-dot` on, a fresh working agent shows a pulsing 6px dot on the card chip and the ticket header. Waiting for you holds the waiting colour and does not pulse. A stale status shows no chip. Off, the text remains and the dot is gone.
 
-Desktop first paint: with `htpr-7406-desktop-server-board` on, reload a desktop board while chat is open or pinned. The board is in the first response, with the chat column space reserved. Off, that server board is skipped while chat is open.
+Desktop first paint: reload a desktop board while chat is open or pinned. The board is in the first response, with the chat column space reserved (the retired desktop-server-board flag is always on).
 
 GitHub on a board: with `htpr-7515-connect-github-per-board` on, Ctrl+K lists Connect GitHub and Settings keeps GitHub. Off, the command is hidden and the GitHub settings section returns to MCP. GET `/api/mcp/projects/<projectId>/github` lists the board repositories and PUT replaces them. Off, it returns 404 not_found. Do not attach a private repository to a shared board.
 

@@ -1,7 +1,6 @@
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
-import { HTPR_8090_ASSIGNEE_INBOX_FLAG } from "@/lib/flags/definitions/htpr-8090-assignee-inbox";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced } from "@/lib/auth/agentScope";
@@ -310,8 +309,7 @@ const notificationGetAll = async (
       ...task,
       _count: { comments: waitingTaskCommentCounts.get(task.id) ?? 0 },
     }));
-    const humanFacingCommentRows = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId) &&
-      await isFeatureEnabled(HTPR_8090_ASSIGNEE_INBOX_FLAG, parsedUserId)
+    const humanFacingCommentRows = actorActivityRows.some((row) => row.type === "Comment" && row.fromAgentId)
       ? await prisma.notification.findMany({
           where: {
             ...inboxWhere,

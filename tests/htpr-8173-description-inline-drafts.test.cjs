@@ -47,7 +47,7 @@ test("button opens description editor without generating or opening chat", () =>
     const { default: Button } = loader({ ...h.mocks,
       "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask: { id: 123 }, comments: [], setEditMode: value => h.actions.push(["mode", value]) }) },
     })("src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx");
-    Button().props.children.props.onClick();
+    Button().props.children.props.onToggle();
     assert.deepEqual(h.actions, enabled ? [["mode", "description-ai"]] : [["chat", 123]]);
   }
 });
