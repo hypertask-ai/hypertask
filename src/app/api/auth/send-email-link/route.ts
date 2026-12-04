@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { createSignupContext, bindSignupCodeContext } from '@/lib/auth/signupAttributionContext'
 import jwt from 'jsonwebtoken'
 import crypto from 'crypto'
@@ -35,6 +36,14 @@ type EmailVariant = { correctExpiry: boolean, firstTime: boolean }
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
+
+const sendEmailLinkBodySchema = z.object({
+  email: z.string().min(1),
+  utmData: z.record(z.string(), z.string()).catch({}),
+  inviteData: z.record(z.string(), z.string().nullish()).catch({}),
+  returnTo: z.string().nullish(),
+  signupContext: z.unknown(),
+})
 
 function getJwtSecret() {
   const jwtSecret = process.env.JWT_SECRET
@@ -152,7 +161,7 @@ function buildSignInLinkWithUTM(
   baseUrl: string,
   token: string,
   utmData: Record<string, string | undefined>,
-  inviteData: { project: string, key: string, projectId: string },
+  inviteData: Record<string, string | null | undefined>,
   safeReturnTo: string | null
 ): string {
   const url = new URL(baseUrl);
@@ -180,15 +189,16 @@ function buildSignInLinkWithUTM(
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, utmData, inviteData, returnTo: rawReturnTo, signupContext } = await request.json()
+    const parsed = sendEmailLinkBodySchema.safeParse(await request.json())
 
-    if (!email || typeof email !== 'string') {
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'Email is required' },
         { status: 400 }
       )
     }
 
+    const { email, utmData, inviteData, returnTo, signupContext } = parsed.data
     const normalizedEmail = email.trim().toLowerCase()
     console.log('📧 Generating email link and code for:', normalizedEmail)
 
@@ -215,16 +225,13 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     })
 
-    const utmParams = utmData && typeof utmData === 'object' ? (utmData as Record<string, string | undefined>) : {}
-
     const session = await getSessionUser(request.headers)
     const signupRequesterId = session?.userId ?? 0
-    const safeReturnTo = parseSafeReturnTo(typeof rawReturnTo === 'string' ? rawReturnTo : null)
-    const inviteCarried = Boolean(inviteData) && typeof inviteData === 'object'
-      && ['project', 'key', 'projectId'].some((name) => Boolean((inviteData as Record<string, unknown>)[name]))
+    const safeReturnTo = parseSafeReturnTo(returnTo ?? null)
+    const inviteCarried = ['project', 'key', 'projectId'].some((name) => Boolean(inviteData[name]))
 
     if (existingUser && (await unverifiedEmailAccount(existingUser.id)) === 'blocked') {
-      await sendSignupVerificationEmail(request, normalizedEmail, utmParams).catch((emailError) =>
+      await sendSignupVerificationEmail(request, normalizedEmail, utmData).catch((emailError) =>
         console.error('Failed to resend straight-board verification email:', emailError))
     }
 
@@ -236,11 +243,11 @@ export async function POST(request: NextRequest) {
     ) {
       const finished = await findUserByEmail(normalizedEmail) ? null : await finishStraightBoardEmailSignup(
         request, normalizedEmail, signupContextId,
-        signupAttributionFromHeaders(request.headers, 'email', utmParams.utm_source),
+        signupAttributionFromHeaders(request.headers, 'email', utmData.utm_source),
       )
       if (finished) {
         if (!finished.ok) return finished.response
-        await sendSignupVerificationEmail(request, normalizedEmail, utmParams).catch((emailError) =>
+        await sendSignupVerificationEmail(request, normalizedEmail, utmData).catch((emailError) =>
           console.error('Failed to send straight-board verification email:', emailError))
         return finished.response
       }
@@ -253,8 +260,8 @@ export async function POST(request: NextRequest) {
     const signInLink = buildSignInLinkWithUTM(
       baseSignInUrl,
       token,
-      utmParams as Record<string, string | undefined>,
-      inviteData || {},
+      utmData,
+      inviteData,
       safeReturnTo
     )
     

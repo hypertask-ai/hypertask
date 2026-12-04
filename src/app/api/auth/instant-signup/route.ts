@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { createSignupContext, consumeSignupContext } from '@/lib/auth/signupAttributionContext'
 import updateUsers from '@/utils/controllers/users/update_or_create_user'
 import jwt from 'jsonwebtoken'
@@ -23,6 +24,12 @@ const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
+
+const instantSignupBodySchema = z.object({
+  email: z.string().min(1),
+  utmData: z.record(z.string(), z.string()).catch({}),
+  signupContext: z.unknown(),
+})
 
 function getJwtSecret() {
   const jwtSecret = process.env.JWT_SECRET
@@ -122,15 +129,16 @@ function buildVerificationLinkWithUTM(baseUrl: string, token: string, utmData: R
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, utmData, signupContext } = await request.json()
+    const parsed = instantSignupBodySchema.safeParse(await request.json())
 
-    if (!email || typeof email !== 'string') {
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'Email is required' },
         { status: 400 }
       )
     }
 
+    const { email, utmData, signupContext } = parsed.data
     const normalizedEmail = email.trim().toLowerCase()
     console.log('📧 Instant signup for:', normalizedEmail)
 
@@ -169,7 +177,7 @@ export async function POST(request: NextRequest) {
           buildVerificationLinkWithUTM(
             `${process.env.NEXT_PUBLIC_BASEURL ?? 'https://app.hypertask.ai'}/verify-email`,
             createVerificationToken(normalizedEmail),
-            (utmData && typeof utmData === 'object' ? utmData : {}) as Record<string, string | undefined>
+            utmData
           )
         )
       } catch (emailError) {
@@ -194,7 +202,7 @@ export async function POST(request: NextRequest) {
       signupAttributionFromHeaders(
         request.headers,
         'email',
-        typeof utmData?.utm_source === 'string' ? utmData.utm_source : undefined,
+        typeof utmData.utm_source === 'string' ? utmData.utm_source : undefined,
       ),
       signupContextId,
       request.headers.get("cookie"),
@@ -241,13 +249,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const utmParams = utmData && typeof utmData === 'object' ? utmData : {}
     console.log('instant signup', { userId: userData?.id ?? null, outcome: 'created' })
 
     const verificationToken = createVerificationToken(normalizedEmail)
 
     const baseVerificationUrl = `${process.env.NEXT_PUBLIC_BASEURL ?? 'https://app.hypertask.ai'}/verify-email`
-    const verificationLink = buildVerificationLinkWithUTM(baseVerificationUrl, verificationToken, utmParams as Record<string, string | undefined>)
+    const verificationLink = buildVerificationLinkWithUTM(baseVerificationUrl, verificationToken, utmData)
 
     try {
       await sendVerificationEmail(normalizedEmail, verificationLink)
