@@ -40,12 +40,14 @@ const createActivity = async ({
     throw new Error("Task summary scheduling must occur after transaction commit");
   }
   const client = transaction ?? prisma;
-  const safeActivityBody = sanitizeAgentCredentials(activityBody);
+  const safeActivityBody = sanitizeAgentCredentials(activityBody) as Prisma.InputJsonObject & {
+    data: { fromUserId?: number; fromUser?: { id?: number } };
+  };
   const comment = await client.comment.create({
     data: {
       text: "",
       taskId: taskId,
-      activity: safeActivityBody as any,
+      activity: safeActivityBody,
       agentId: activityAgentId(safeActivityBody),
       agentDisplayName: activityAgentDisplayName(safeActivityBody),
     },
@@ -56,8 +58,8 @@ const createActivity = async ({
   });
 
   const fromUserId =
-    (safeActivityBody as any).data.fromUserId ??
-    (safeActivityBody as any).data.fromUser?.id;
+    safeActivityBody.data.fromUserId ??
+    safeActivityBody.data.fromUser?.id;
   if (fromUserId && !task?.updatedByUserIds?.includes(fromUserId)) {
     await client.task.update({
       where: { id: taskId },
