@@ -171,6 +171,7 @@
   "tests/helpers/board-rename.cjs": 1,
   "tests/helpers/calendar-range-modal.cjs": 1,
   "tests/helpers/compose-task-palette-fixture.cjs": 4,
+  "tests/helpers/create-view-context.cjs": 1,
   "tests/helpers/htpr-7260-ui.cjs": 1,
   "tests/helpers/load-mcp-agents.cjs": 1,
   "tests/helpers/oauth-token-auth.ts": 1,
