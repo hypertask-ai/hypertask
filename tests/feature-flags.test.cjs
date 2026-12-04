@@ -184,19 +184,6 @@ test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", as
   assert.equal(snapshot.modes[key], "EVERYONE");
 });
 
-test("image chat task refresh is an Everyone bugfix and respects OFF", async () => {
-  const { HTPR_7049_RELOAD_AFTER_IMAGE_CHAT_FLAG: key } = flags;
-  assert.equal(key, "htpr-7049-reload-after-image-chat");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-});
-
 test("phone shortcuts help is an Everyone-default bugfix and respects OFF", async () => {
   const key = flags.HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG;
   assert.equal(key, "htpr-7045-shortcuts-help-phone");
@@ -228,19 +215,6 @@ test("Haiku 5.5 is permanent and its flag is gone", async () => {
   assert.equal(flags.HTPR_7010_HAIKU_5_5_FLAG, undefined);
   assert.equal(definitions.some(entry => entry.key === "htpr-7010-haiku-5-5"), false);
   assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === "htpr-7010-haiku-5-5"), false);
-});
-
-test("invite email bugfix defaults to Everyone and respects OFF", async () => {
-  const { HTPR_7031_INVITE_EMAIL_FLAG: key } = flags;
-  assert.equal(key, "htpr-7031-invite-email");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 2343), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 2343), false);
 });
 
 test("phone New Task title behavior is permanent and its flag is gone", async () => {
@@ -381,19 +355,6 @@ test("AI feedback is permanent and no longer registered", async () => {
   assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === key), false);
   const snapshot = require("../e2e/smoke/production-flag-modes.json");
   assert.equal(Object.hasOwn(snapshot.modes, key), false);
-});
-
-test("Ctrl+K column-delete bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7036_CTRLK_COLUMN_DELETE_KEEPS_CARDS_FLAG;
-  assert.equal(key, "htpr-7036-ctrlk-column-delete-keeps-cards");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("double-click editing bugfix defaults to Everyone and respects OFF", async () => {

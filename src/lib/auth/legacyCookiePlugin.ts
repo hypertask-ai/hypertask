@@ -26,7 +26,6 @@ import { adoptGuestBoards } from '@/utils/controllers/demo/adoptGuestBoards'
 import { resolveLoginBoard } from '@/utils/controllers/demo/resolveLoginBoard'
 import { provisionFirstWorkspace } from '@/utils/controllers/users/provisionFirstWorkspace'
 import { companyRoleOptions, companySizeOptions } from '@/lib/constants/constants'
-import { HTPR_7030_GOOGLE_SIGNUP_STARTER_BOARD_FLAG, isFeatureEnabled } from '@/lib/flags'
 import type { IUser } from '@/models/model'
 
 export const newGoogleSignupRequests = new WeakMap<Request, number>()
@@ -182,7 +181,7 @@ export function legacyCookiePlugin() {
             if (ctx.path === '/callback/google' && ctx.request && newGoogleSignupRequests.get(ctx.request) === userId) {
               newGoogleSignupRequests.delete(ctx.request)
               try {
-                if (await isFeatureEnabled(HTPR_7030_GOOGLE_SIGNUP_STARTER_BOARD_FLAG, userId)) {
+                {
                   const user = await prisma.user.findUnique({ where: { id: userId } })
                   if (!user) throw new Error('New Google signup user not found')
                   await provisionFirstWorkspace(

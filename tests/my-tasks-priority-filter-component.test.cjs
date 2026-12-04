@@ -301,24 +301,20 @@ test("live updates stay active without a feature flag", () => {
   }
 });
 
-for (const enabled of [false, true]) {
-  test(`phone layout styles follow their flag (${enabled}) without changing tasks`, () => {
-    const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "https://app.hypertask.ai/my-tasks" });
-    global.window = dom.window;
-    global.document = dom.window.document;
-    global.IS_REACT_ACT_ENVIRONMENT = true;
-    flagValues["htpr-8144-phone-my-tasks"] = enabled;
-    const reactRoot = renderMyTasks(dom);
-    try {
-      assert.equal(dom.window.document.querySelector('[data-testid="my-tasks-panel"]').classList.contains("phone_layout"), enabled);
-      assert.deepEqual(lastViewItems(), [1, 2, 3, 4]);
-    } finally {
-      act(() => { reactRoot.unmount(); });
-      dom.window.close();
-      flagValues["htpr-8144-phone-my-tasks"] = false;
-      delete global.window;
-      delete global.document;
-      delete global.IS_REACT_ACT_ENVIRONMENT;
-    }
-  });
-}
+test(`phone layout styles apply without changing tasks`, () => {
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "https://app.hypertask.ai/my-tasks" });
+  global.window = dom.window;
+  global.document = dom.window.document;
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const reactRoot = renderMyTasks(dom);
+  try {
+    assert.equal(dom.window.document.querySelector('[data-testid="my-tasks-panel"]').classList.contains("phone_layout"), true);
+    assert.deepEqual(lastViewItems(), [1, 2, 3, 4]);
+  } finally {
+    act(() => { reactRoot.unmount(); });
+    dom.window.close();
+    delete global.window;
+    delete global.document;
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+  }
+});

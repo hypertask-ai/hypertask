@@ -41,7 +41,6 @@ import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { usePathname, useRouter } from "next/navigation";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
-import { HTPR_8241_PAGES_INTENT_HOLD_FLAG } from "@/lib/flags/definitions/htpr-8241-pages-intent-hold";
 import { Search } from "lucide-react";
 import { ModalBody } from "reactstrap";
 import styles from "@/styles/linksModal.module.scss";
@@ -49,9 +48,7 @@ import { CommandGroup, ICommandList } from "./HTCTypes";
 import CommandGroups from "./CommandGroup";
 import useHTC from "@/hooks/MultiPages/HTC/useHTC";
 import type { CommandFocusProxy } from "@/components/commandTypes";
-import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7656_CTRLJ_SKILL_MENU_FLAG , HTPR_7939_GROK_GEMINI4_MODELS_FLAG , HTPR_6936_ASK_AI_FULLSCREEN_FLAG , HTPR_7307_CTRLJ_FOOTER_CLICKABLE_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG ,
-  HTPR_7260_KANBAN_SELECT_ALL_FLAG,
-  HTPR_6868_TICKET_PREFIX_FLAG,
+import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_6868_TICKET_PREFIX_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { ModalContainerCustom, ModalHintBar, ModalInput } from "@/components/Common/CommonModalComponents";
@@ -84,7 +81,6 @@ import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr
 import { useFlag } from "@/hooks/useFlag";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
 import { INBOX_TRIAGE_PROMPT } from "@/lib/ai/prompts/inboxTriage";
-import { HTPR_8015_AMOLED_MODE_OUTLINE_FLAG } from "@/lib/flags/definitions/htpr-8015-amoled-mode-outline";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { SettingsScopeTabs } from "../../Settings/SettingsScopeTabs";
 import Tooltip from "@/components/Common/Tooltip";
@@ -144,9 +140,8 @@ const Commands = (props: Props) => {
   if (kanbanSelectAllEnabled && contextOptions?.kanbanSelectAllEnabled && contextOptions.bulkSelectionCount) {
     selectedTasksFirst = true;
   }
-  const ctrlJSkillMenuFlag = useFlag(HTPR_7656_CTRLJ_SKILL_MENU_FLAG);
   let skillMenuOwnsKeys = false;
-  if (ctrlJSkillMenuFlag) skillMenuOwnsKeys = true;
+  skillMenuOwnsKeys = true;
   const isApple = useDeviceContext();
   const lazyClosedCommands = useFlag(HTPR_7547_SEARCH_LAZY_CLOSED_FLAG);
   const composeEnabled = !props.isDemo && !props.isInteractive;
@@ -173,10 +168,8 @@ const Commands = (props: Props) => {
   const calendarSettings = useRecoilValue(calendarSettingsAtom);
   const pathname = usePathname();
   const router = useRouter();
-  const amoledModeOutline = useFlag(HTPR_8015_AMOLED_MODE_OUTLINE_FLAG);
   const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
-  const pagesIntentHold = useFlag(HTPR_8241_PAGES_INTENT_HOLD_FLAG);
   const onCalendar = !!pathname?.startsWith("/calendar");
   const onAgentChat = !!pathname?.startsWith("/agents/chat");
   const onMyTasks = !!pathname?.startsWith(myTasksRoute);
@@ -187,7 +180,6 @@ const Commands = (props: Props) => {
   const visibility = useThemeVisibility();
   const roundedEnabled = useFlag(HTPR_7328_ROUNDED_THEME_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
-  const clickableComposeFooter = useFlag(HTPR_7307_CTRLJ_FOOTER_CLICKABLE_FLAG);
   const aiChatOpenSwitchesEnabled = useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   let aiChatAutoOpenCommandName = "";
   if (aiChatOpenSwitchesEnabled) aiChatAutoOpenCommandName = "Settings: AI chat auto-open";
@@ -674,10 +666,10 @@ const Commands = (props: Props) => {
           case "newPage":
             const target = pageCreationTarget({ pathname, projectId: currentProject?.id });
             if (target.kind !== "current-surface") void navigate(target.href);
-            else if (!pagesIntentHold || !requestPagesIntent("new", ticketSurface(pathname))) window.dispatchEvent(new Event("pages-new-page"));
+            else if (!requestPagesIntent("new", ticketSurface(pathname))) window.dispatchEvent(new Event("pages-new-page"));
             break;
           case "linkPage":
-            if (!pagesIntentHold || !requestPagesIntent("link", ticketSurface(pathname))) window.dispatchEvent(new Event("pages-link-page"));
+            if (!requestPagesIntent("link", ticketSurface(pathname))) window.dispatchEvent(new Event("pages-link-page"));
             break;
           case "linkPageTicket":
             window.dispatchEvent(new Event("pages-link-ticket"));
@@ -793,11 +785,11 @@ const Commands = (props: Props) => {
         ariaLabel="Commands mode"
         disabled={writing}
         buttonClassName="rounded-[4px]"
-        className={integratedTabsFlag && integratedTabs ? "flex-none" : `flex-none rounded-[5px] bg-modalBackground p-1 ${amoledModeOutline ? "[outline:var(--outline-floating-panel)]" : ""}`}
+        className={integratedTabsFlag && integratedTabs ? "flex-none" : `flex-none rounded-[5px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
       />
     </div>
   ) : null;
-  const compose = composeEnabled ? <ComposeTaskWriter active={isCompose} focusProxy={lazyClosedCommands || focusProxy?.compose ? focusProxy : undefined} destinationProject={newTaskWindow ? composeProjectRef.current : undefined} onBusyChange={setWriting} onSearch={clickableComposeFooter ? () => setShowCommands((previous) => ({ ...previous, paletteTab: "search" })) : undefined} onClose={clickableComposeFooter ? toggle : undefined} onCreated={async () => {
+  const compose = composeEnabled ? <ComposeTaskWriter active={isCompose} focusProxy={lazyClosedCommands || focusProxy?.compose ? focusProxy : undefined} destinationProject={newTaskWindow ? composeProjectRef.current : undefined} onBusyChange={setWriting} onSearch={() => setShowCommands((previous) => ({ ...previous, paletteTab: "search" }))} onClose={toggle} onCreated={async () => {
     if (newTaskWindow && isMobile) await composeOnCreatedRef.current?.();
     else if (newTaskWindow) composeOnCreatedRef.current?.();
     resetShowCommands();

@@ -107,7 +107,6 @@ function harness({ switches = {}, saved = {}, waits = true, user = { id: 7 }, pa
     "@/hooks/useFlag": { useFlag: (key) => flags[key] === true, useFlagReady: () => true },
     "@/lib/flags/keys": {
       HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG: "htpr-7530-keep-ai-chat-closed",
-      HTPR_7783_REMEMBER_CHAT_FLAG: "htpr-7783-remember-chat",
     },
     "@/lib/aiChat/chatNavigationState": {
       chatNavigationKey: () => null,

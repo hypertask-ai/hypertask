@@ -2,17 +2,16 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const flag = 'htpr-8275-agent-feedback-note'
 const internalAgent = { id: 6, email: 'valentin.yeo@gmail.com', displayName: 'Valentin Yeo' }
 const customerAgent = { id: 99, email: 'owner@example.com', displayName: 'Robin' }
 const report = { surface: 'mcp', tool: 'hypertask_comments', status: 500, errorCode: 'tool-server-error', category: 'call_failed', kind: 'friction', note: 'Label list ignores --json, so jq fails' }
 
-function setup({ enabled = true, user = internalAgent, flagError = false } = {}) {
+function setup({ user = internalAgent, flagError = false } = {}) {
   const created = [], comments = [], rows = [], flagReads = []
   const on = async (key) => {
     flagReads.push(key)
     if (flagError) throw new Error('Flag unavailable')
-    return key !== flag || enabled
+    return true
   }
   const db = {
     section: { findMany: async () => [{ id: 2, section_title: 'Done' }] },
@@ -64,14 +63,6 @@ function setup({ enabled = true, user = internalAgent, flagError = false } = {})
   return { ...load('src/lib/aiFeedback/report.ts'), load, created, comments, rows, flagReads }
 }
 
-test('flag definition is a feature live for Everyone', () => {
-  const definition = setup().load(`src/lib/flags/definitions/${flag}.ts`).default
-  assert.equal(definition.key, flag)
-  assert.equal(definition.kind, 'feature')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.releaseRisk.risk, 'new')
-})
-
 test('our own agent keeps the kind and the cleaned note on the ticket it files', async () => {
   const f = setup()
   const result = await f.fileAiFeedback(report, 6, { origin: 'agent', agentName: 'Runner 3' })
@@ -111,21 +102,6 @@ test('a customer agent keeps today behaviour: no kind, no note, free text droppe
   assert.doesNotMatch(ticket.description, /Kind:|<p>Note:/)
   assert.match(ticket.description, /Free text was supplied and not stored, for privacy\./)
   assert.doesNotMatch(ticket.title, /^Agent feedback,/)
-})
-
-test('with the flag off our own agent keeps today behaviour too', async () => {
-  const f = setup({ enabled: false })
-  await f.fileAiFeedback(report, 6, { origin: 'agent' })
-  assert.doesNotMatch(f.created[0].description, /Kind:|<p>Note:/)
-  assert.match(f.created[0].description, /Free text was supplied and not stored, for privacy\./)
-})
-
-test('with the flag off the MCP door still passes the note through, so the privacy notice stays', async () => {
-  const f = setup({ enabled: false })
-  const { reportFeedbackTool } = f.load('src/lib/mcp-server/tools/report-feedback.tool.ts')
-  await reportFeedbackTool.execute({ status: 500, kind: 'bug', note: 'kept for presence only' }, 'fixture')
-  assert.doesNotMatch(f.created[0].description, /<p>Note:/)
-  assert.match(f.created[0].description, /Free text was supplied and not stored, for privacy\./)
 })
 
 test('a note with anything that is not plain words is not stored', async () => {

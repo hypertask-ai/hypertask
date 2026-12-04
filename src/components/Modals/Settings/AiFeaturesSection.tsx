@@ -6,7 +6,6 @@ import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-qwen-max-byok";
 import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import axios from "axios";
@@ -319,16 +318,13 @@ function DictationProviderDropdown({
 const AiFeaturesSection = () => {
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const htpr8207ModelsEnabled = useFlag(HTPR_8207_QWEN_MAX_BYOK_FLAG);
   const ownerCheckFromServer = useFlag(HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
     ? aiModelOptions
     : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
-  const ticketModelOptions = htpr8207ModelsEnabled
-    ? gatedModelOptions
-    : gatedModelOptions.filter((option) => !isHtpr8207ModelKey(option.modelKey));
+  const ticketModelOptions = gatedModelOptions;
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));

@@ -1,5 +1,4 @@
 import { HTPR_7766_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-7766-chat-shortcuts";
-import { HTPR_8812_CHAT_FIRST_MESSAGE_FLAG } from "@/lib/flags/definitions/htpr-8812-chat-first-message";
 
 export { type AiChatProcessedAttachment } from "./aiChatShared";
 
@@ -13,7 +12,7 @@ import { createAiChatSend } from "./aiChatSend";
 import { useAiChatPresentation } from "./useAiChatPresentation";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
-import { HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7765_PARALLEL_CHATS_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7049_RELOAD_AFTER_IMAGE_CHAT_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7765_PARALLEL_CHATS_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 import { useRecoilState } from "@/lib/state";
@@ -34,7 +33,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   let skillDraftsEnabled = false;
   if (skillDraftsFlag) skillDraftsEnabled = true;
   const parallelChatsEnabled = useFlag(HTPR_7765_PARALLEL_CHATS_FLAG);
-  const firstMessageEnabled = useFlag(HTPR_8812_CHAT_FIRST_MESSAGE_FLAG);
   const chatOpensTask = useFlag(HTPR_7756_CHAT_OPENS_TASK_FLAG);
   const agentSidebarChatsFlag = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   let agentSidebarChatsEnabled = false;
@@ -42,7 +40,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   const [editTaskId, setEditTaskId] = useRecoilState(aiChatEditTaskIdAtom);
   const [sendSettledVersion, setSendSettledVersion] = useState(0);
   const askAiFullscreenEnabled = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
-  const reloadTaskAfterChat = useFlag(HTPR_7049_RELOAD_AFTER_IMAGE_CHAT_FLAG);
   const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
@@ -106,7 +103,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   handleSendMessage,
   } = createAiChatSend({
     skillDraftsEnabled, parallelStreams, stopClosesStream: true, settleSendRef,
-    ...(firstMessageEnabled ? { initializeMissingSession: true } : {}),
+    ...({ initializeMissingSession: true }),
     sessionPagingEnabled: pagingRequested && sessionPagingEnabled, getDisplayedSession, resolveHistorySession, sessionsRef,
     isByokBlocked, isTyping, editor, fileUpload, messageQueueRef, persistentQueue,
     setQueuedMessages, sendInFlightRef, surface, inViewObject, waitForChatSession,
@@ -117,7 +114,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
     pathname, currentUser, billing, isDemo, streamingSessionRef,
     streamingAssistantMessageRef, setCurrentStreamingSession, streamingRequestRef, chatRoute, token,
     setAgentStatus, updateSessionTitle, queryClient, updateLastMessageInSessionCache,
-    appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat, ...(ticketRowsEnabled ? { ticketRowsEnabled } : {}), connectionRetry: true, chipSendSignal,
+    appendMessageToSessionCache, drainQueuedMessage, handleSendMessageRef, reloadTaskAfterChat: true, ...(ticketRowsEnabled ? { ticketRowsEnabled } : {}), connectionRetry: true, chipSendSignal,
     navigateToTask,
   }, askAiFullscreenEnabled ? {
     preserveComposer: true,

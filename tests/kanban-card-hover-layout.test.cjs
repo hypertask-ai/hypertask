@@ -52,7 +52,6 @@ const HTCButton = loadComponent(
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
-    "@/lib/flags/definitions/htpr-7749-header-icon-size": { HTPR_7749_HEADER_ICON_SIZE_FLAG: "htpr-7749-header-icon-size" },
     "@/models/enums": { CommandMode: { Command: "Command" } },
   },
 );

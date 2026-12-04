@@ -153,7 +153,6 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     client.clear();
   });
   const focus = loadSource("src/hooks/Inbox/useGlobalFocusHandler.tsx", {
-    "@/lib/flags/definitions/htpr-7970-bulk-blocked-inbox": load("src/lib/flags/definitions/htpr-7970-bulk-blocked-inbox.ts", {}),
     "@/lib/api/typedClient": {
       toggleNotificationArchive: (body, headers) => global.fetch("/api/notifications/markAsDone", {
         method: "POST",
@@ -184,7 +183,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
   }).default();
   const useArchive = loadSource("src/hooks/Task Detail/useArchiveAndNavigate.ts", {
     "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
-    "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: "htpr-7311-decision-comment-link", HTPR_7659_ARCHIVE_EVERY_SEND_FLAG: "htpr-7659-archive-every-send", HTPR_7792_REPLY_INBOX_FLAG: "htpr-7792-reply-inbox" },
+    "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: "htpr-7311-decision-comment-link" },
     "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive": {
       HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG: "htpr-7840-blocked-inbox-archive",
     },
@@ -249,8 +248,8 @@ test("a refreshed notification id replaces the cached id when removing from a di
   assert.deepEqual(flow.toasts, []);
 });
 
-for (const flags of [new Set(), new Set(["htpr-7659-archive-every-send"])]) test(`a second removal cannot toggle the frozen notification back into inbox (HTPR-7659 flag ${flags.size ? "on" : "off"})`, async (t) => {
-  const flow = makeFlow(t, hydratedTask, hydratedTask, [task], { flags });
+test(`a second removal cannot toggle the frozen notification back into inbox`, async (t) => {
+  const flow = makeFlow(t, hydratedTask, hydratedTask, [task], { flags: new Set() });
   flow.useArchive().navigateToNextTask(true, false);
   await Promise.all(flow.pending);
   assert.equal(flow.context.currentTask._count.notifications, 0);
@@ -265,10 +264,10 @@ const sendsInARow = () => [1, 2, 3].map((n) => {
   return { sent, row: { ...notification, id: 800 + n, taskId: sent.id, task: sent } };
 });
 
-function sendThreeInARow(t, flags) {
+function sendThreeInARow(t) {
   const sends = sendsInARow();
   const playlist = sends.map(({ sent }) => sent);
-  const flow = makeFlow(t, playlist[0], playlist[0], playlist, { flags, extraRows: sends.map(({ row }) => row) });
+  const flow = makeFlow(t, playlist[0], playlist[0], playlist, { flags: new Set(), extraRows: sends.map(({ row }) => row) });
   for (const { sent } of sends) {
     flow.context.currentTask = { ...sent, _count: { notifications: 0 } };
     flow.context.currentItemInTasksPlaylist = sent;
@@ -278,7 +277,7 @@ function sendThreeInARow(t, flags) {
 }
 
 test("HTPR-7659: three comments in a row from the inbox each archive their own message", async (t) => {
-  const flow = sendThreeInARow(t, new Set(["htpr-7659-archive-every-send"]));
+  const flow = sendThreeInARow(t);
   await Promise.all(flow.pending);
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(flow.requests.map((url) => new URL(url, "https://app.hypertask.ai").searchParams.get("id")), ["801", "802", "803"]);
@@ -286,16 +285,9 @@ test("HTPR-7659: three comments in a row from the inbox each archive their own m
   assert.equal(flow.navigations.length, 3);
 });
 
-test("HTPR-7659: with the flag off a stale ticket count still skips the archive, the old behaviour", async (t) => {
-  const flow = sendThreeInARow(t, new Set());
-  await Promise.all(flow.pending);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(flow.requests.length, 0);
-});
-
 test("HTPR-7659 still allowed: a ticket with no inbox message is not archived and says so", async (t) => {
   const outside = { ...task, id: 999, uniqueIndex: 7999, _count: { notifications: 0 } };
-  const flow = makeFlow(t, outside, outside, [outside], { flags: new Set(["htpr-7659-archive-every-send"]) });
+  const flow = makeFlow(t, outside, outside, [outside], { flags: new Set() });
   assert.equal(flow.useArchive().navigateToNextTask(true, true, undefined, undefined, "true"), "stayed");
   assert.deepEqual(flow.requests, []);
   assert.deepEqual(flow.toasts, ["This task is not in inbox"]);

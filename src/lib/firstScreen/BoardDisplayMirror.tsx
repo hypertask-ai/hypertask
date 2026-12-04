@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect } from "react";
-import { useFlag } from "@/hooks/useFlag";
 import { useCardParts } from "@/hooks/General/useCardParts";
 import { shownCardParts } from "@/lib/kanban/cardParts";
 import { useHydrated } from "@/hooks/General/useHydrated";
@@ -9,11 +8,9 @@ import { useRecoilValue } from "@/lib/state";
 import { fcmAtom, currentUserAtom, boardLayoutPreferenceAtom, appShellRailAtom, appShellRailExpandedAtom, showQuickTipsAtom,
   showEmptyViewTabsAtom, hiddenViewTabIdsAtom, viewTabsOrderAtom, tableVisibleColumnsAtom, tableColumnWidthsAtom,
   tableTitleWrapAtom, openAiChatByDefaultAtom, keepAiChatClosedAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatSidebarWidthPxAtom, isAiChatSidebarModeAtom } from "@/store";
-import { HTPR_7406_DESKTOP_SERVER_BOARD_FLAG } from "@/lib/flags/keys";
 import { BOARD_DISPLAY_COOKIE, parseBoardDisplay } from "./boardDisplay";
 
 export default function BoardDisplayMirror({ accountId }: { accountId: number | null }) {
-  const desktopChat = useFlag(HTPR_7406_DESKTOP_SERVER_BOARD_FLAG);
   const hydrated = useHydrated();
   const user = useRecoilValue(currentUserAtom);
   const fcm = useRecoilValue(fcmAtom);
@@ -58,7 +55,7 @@ export default function BoardDisplayMirror({ accountId }: { accountId: number | 
         board: { railOn, showEmptyViewTabs, hiddenViewTabIds, viewTabsOrder, tableColumns, tableWidths, tableTitleWrap, openChat, keepChatClosed, chatSuppressed, chatPinned, chatWidth, chatSidebarMode } };
       const stored = [cardParts ? { ...display, cardParts: shownCardParts(cardParts) } : display, display]
         .map((candidate) => ({ candidate, encoded: encodeURIComponent(JSON.stringify(candidate)) }))
-        .find(({ candidate, encoded }) => encoded.length <= 3800 && parseBoardDisplay(JSON.stringify(candidate), accountId, { desktopChat }));
+        .find(({ candidate, encoded }) => encoded.length <= 3800 && parseBoardDisplay(JSON.stringify(candidate), accountId, { desktopChat: true }));
       document.cookie = `${BOARD_DISPLAY_COOKIE}=${stored?.encoded ?? ""}; Path=/; Max-Age=${stored ? 604800 : 0}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     };
     mirror();
@@ -68,7 +65,7 @@ export default function BoardDisplayMirror({ accountId }: { accountId: number | 
     const themes = new MutationObserver(mirror);
     themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => { window.removeEventListener("resize", mirror); window.removeEventListener("pagehide", mirror); window.removeEventListener("ht-inbox-display-change", mirror); themes.disconnect(); };
-  }, [desktopChat, accountId, user?.id, fcm.permissionStatus, fcm.statusToggleFromDB, boardLayout, railOn, railCollapsed, quickTips, showEmptyViewTabs, hiddenViewTabIds,
+  }, [accountId, user?.id, fcm.permissionStatus, fcm.statusToggleFromDB, boardLayout, railOn, railCollapsed, quickTips, showEmptyViewTabs, hiddenViewTabIds,
     viewTabsOrder, tableColumns, tableWidths, tableTitleWrap, openChat, keepChatClosed, chatSuppressed, chatPinned, chatWidth, chatSidebarMode, cardParts]);
   return null;
 }

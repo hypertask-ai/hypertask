@@ -10,7 +10,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatExplicitOpenAtAtom, aiChatEmbeddedTicketPathAtom, aiChatNewTicketPathAtom, currentUserAtom, currentProjectAtom, showAIChatInterfaceAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7783_REMEMBER_CHAT_FLAG } from "@/lib/flags/keys";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
 import { guestAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
@@ -38,8 +37,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const chatAutoOpenAllowed = savedSwitchesReadyForOpen && !keepChatClosed;
   const user = useRecoilValue(currentUserAtom);
   const board = useRecoilValue(currentProjectAtom);
-  const rememberChat = useFlag(HTPR_7783_REMEMBER_CHAT_FLAG);
-  const navigationKey = rememberChat ? chatNavigationKey(user?.id, board?.id) : null;
+  const navigationKey = chatNavigationKey(user?.id, board?.id);
   const route = usePathname();
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;

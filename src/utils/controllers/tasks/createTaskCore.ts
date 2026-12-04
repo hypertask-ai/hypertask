@@ -3,7 +3,6 @@ import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import prisma from '@/lib/prisma';
 import { isFeatureEnabled } from '@/lib/flags';
 import { waitUntil } from '@vercel/functions';
-import { HTPR_7131_INDEX_NEW_TICKETS_FLAG } from '@/lib/flags/definitions/htpr-7131-index-new-tickets';
 import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules';
 import { getUniqueTaskCount } from './create';
 import generateRank from '@/utils/generateRank';
@@ -233,7 +232,6 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
     const description_ = newTask.description_;
 
     waitUntil((async () => {
-        if (!await isFeatureEnabled(HTPR_7131_INDEX_NEW_TICKETS_FLAG, userId)) return;
         const { upsertTaskToTurbopuffer } = await import('@/utils/controllers/turbopuffer/turbopufferHelper');
         await upsertTaskToTurbopuffer(newTask.id);
     })().catch((error) => console.error('[task-create-core] search indexing failed', { taskId: newTask.id, error })));

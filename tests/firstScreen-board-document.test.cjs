@@ -8,7 +8,7 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, desktopChat = false, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
+let cookieValues = {}, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
@@ -22,7 +22,7 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -49,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  desktopChat = false; assigneeFix = undefined; cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  assigneeFix = undefined; cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -138,14 +138,11 @@ test('display cookie is account scoped, validated and rejects unsupported open d
     assert.equal(parseBoardDisplay(value, 985), null);
 });
 
-test('desktop default-open and pinned chat board documents require the desktop server-board flag', async () => {
+test('desktop default-open and pinned chat board documents need saved chat geometry', async () => {
   for (const chat of [{ openChat: true, chatPinned: false }, { openChat: false, chatPinned: true, chatSuppressed: true }]) {
     reset();
     const value = JSON.stringify({ ...display, isMobile: false,
       board: { ...display.board, ...chat, chatWidth: 517, chatSidebarMode: true } });
-    assert.equal(await readBoardDocument('/project?id=15', value), null);
-    assert.deepEqual(calls, []);
-    desktopChat = true;
     const snapshot = await readBoardDocument('/project?id=15', value);
     assert.ok(snapshot);
     assert.equal(snapshot.display.board.chatWidth, 517);
@@ -226,8 +223,8 @@ test('flag on, a slow saved card parts read never costs the server first paint',
   }
 });
 
-test('flag on, a cold visit without display preferences renders the board from the browser first-visit defaults', async () => {
-  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; desktopChat = true;
+test('a cold visit without display preferences renders the board from the browser first-visit defaults', async () => {
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE];
   assert.equal(await readBoardDocument('/project?id=15', undefined), null);
   assert.deepEqual(calls, []);
   coldSsr = true;
@@ -266,7 +263,7 @@ test('the cold fallback display stays parseable as a saved display without saved
 });
 
 test('flag on, a cold phone visit renders the board without the desktop chat flag or column', async () => {
-  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; desktopChat = false; requestUserAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; requestUserAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
   assert.equal(await readBoardDocument('/project?id=15', undefined), null);
   coldSsr = true;
   const snapshot = await readBoardDocument('/project?id=15', undefined);

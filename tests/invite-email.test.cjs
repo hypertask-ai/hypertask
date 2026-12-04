@@ -5,8 +5,6 @@ const test = require("node:test");
 const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7031-invite-email";
-let enabled = true;
 let sent = [];
 let flagCalls = [];
 let existingInvite;
@@ -24,10 +22,9 @@ function stub(relativePath, exports) {
 }
 
 stub("src/lib/flags.ts", {
-  HTPR_7031_INVITE_EMAIL_FLAG: flagKey,
   isFeatureEnabled: async (key, userId) => {
     flagCalls.push({ key, userId });
-    return enabled;
+    return true;
   },
 });
 const prisma = {
@@ -97,7 +94,6 @@ test.after(() => {
 
 test.beforeEach(() => {
   process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
-  enabled = true;
   sent = [];
   flagCalls = [];
   sessionCookie = undefined;
@@ -137,13 +133,6 @@ test("public invite callers await the shared link builder instead of returning a
   }
 });
 
-test("link encoding does not depend on the flag", async () => {
-  enabled = false;
-  const link = await generateInviteLink("test", 42, "Plain & board", "kanban", 7);
-  assert.ok(link.endsWith("/invite?key=test&project=Plain+%26+board&projectId=42&view=kanban"));
-  assert.deepEqual(flagCalls, []);
-});
-
 test("send and resend deliver the board title and normalized inviter to the real email boundary", async () => {
   const result = await addMemberController(7, 42, [body.recipient]);
   assert.equal(result.status, 200);
@@ -180,7 +169,6 @@ test("default email handle becomes A teammate with product and agent context", a
   assert.equal(sent[0].subject, `A teammate invited you to "${board.title}" on Hypertask`);
   assert.match(sent[0].html, /people and AI agents \(Claude Code, Cursor and others\) pick up and finish tasks together/);
   assert.match(sent[0].html, />Accept invite<\/a>/);
-  assert.deepEqual(flagCalls, [{ key: flagKey, userId: 7 }]);
 });
 
 test("known profile name and genuine display name are kept; blank and case-insensitive handles fall back", async () => {
@@ -196,29 +184,22 @@ test("known profile name and genuine display name are kept; blank and case-insen
   }
 });
 
-test("Off restores old sender and copy; other notification types do not evaluate the invite flag", async () => {
-  enabled = false;
+test("other notification types do not evaluate the invite flag", async () => {
   await sendEmailNotification("Invite", body);
-  assert.equal(sent[0].from, `${body.sender} <notifications@hypertask.ai>`);
-  assert.equal(sent[0].subject, `${body.sender} has invited you to the Kanban Board "${board.title}"`);
-  assert.doesNotMatch(sent[0].html, /people and AI agents/);
   const before = flagCalls.length;
   await sendEmailNotification("Comment", body);
   assert.equal(flagCalls.length, before);
   assert.equal(sent[1].subject, `${body.sender} commented on "${board.title}"`);
 });
 
-test("invite names and board titles remain HTML-escaped with the flag on and off", async () => {
+test("invite names and board titles remain HTML-escaped", async () => {
   const malicious = { ...body, sender: 'Alice <img src=x> & "Bob"', title: '<script>alert("x")</script> & Board' };
-  for (const state of [true, false]) {
-    enabled = state;
-    await sendEmailNotification("Invite", malicious);
-    const email = sent.at(-1);
-    assert.doesNotMatch(email.html, /<img|<script/);
-    assert.match(email.html, /&lt;img src=x&gt;/);
-    assert.match(email.html, /&lt;script&gt;/);
-    assert.match(email.html, /&amp; Board/);
-  }
+  await sendEmailNotification("Invite", malicious);
+  const email = sent.at(-1);
+  assert.doesNotMatch(email.html, /<img|<script/);
+  assert.match(email.html, /&lt;img src=x&gt;/);
+  assert.match(email.html, /&lt;script&gt;/);
+  assert.match(email.html, /&amp; Board/);
   assert.equal(renderNotificationEmail("Invite", malicious).subject,
     `${malicious.sender} has invited you to the Kanban Board "${malicious.title}"`);
 });

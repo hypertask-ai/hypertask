@@ -6,7 +6,6 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8144_PHONE_MY_TASKS_FLAG } from "@/lib/flags/definitions/htpr-8144-phone-my-tasks";
 import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
 import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 import {
@@ -128,7 +127,6 @@ const MyTasks = ({
   initialViewId = null,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
-  const phoneLayoutEnabled = useFlag(HTPR_8144_PHONE_MY_TASKS_FLAG);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
@@ -943,7 +941,7 @@ const boardTabCounts = useMemo(() => {
     <div
       suppressHydrationWarning
       data-testid="my-tasks-panel"
-      className={`py-9 h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${phoneLayoutEnabled ? styles.phone_layout : ""}`}
+      className={`py-9 h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${styles.phone_layout}`}
     >
       <div className="mb-4 px-[16px] @md:!px-[78px]">
           <MyTasksViewTabs
