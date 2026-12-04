@@ -36,6 +36,7 @@ function load({ task = null } = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
   new Function("require", "exports", compiled)(name => {
+    if (name === "./loadHelpers") return require("./helpers/loadModule.cjs").loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", mocks);
     assert.ok(name in mocks, `Unexpected dependency: ${name}`);
     return mocks[name];
   }, exports);
