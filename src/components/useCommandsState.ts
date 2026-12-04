@@ -6,7 +6,7 @@ import { IAgent, IUser } from "@/models/model";
 import axios from "axios";
 import { useRouter, usePathname } from "next/navigation";
 import { notifyError } from "@/lib/errors/userError";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { useQueryClient } from "@tanstack/react-query";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import globalConstants from "@/lib/constants";
@@ -145,7 +145,7 @@ export function useCommandsState(context: Context) {
   const relationPicker = relationPickerOptions[
     commandMode as keyof typeof relationPickerOptions
   ];
-  const cookies = parseCookies();
+  const cookies = parseClientCookies();
   const currentUser: IUser = JSON.parse(cookies.nookies_user);
   const router = useRouter();
   const pathname = usePathname();

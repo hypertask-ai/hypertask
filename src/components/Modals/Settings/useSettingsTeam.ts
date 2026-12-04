@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { useCallback, useEffect, useMemo } from "react";
-import nookies, { parseCookies } from "nookies";
+import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import { useQuery } from "@tanstack/react-query";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useGetAllTeamMembers } from "@/hooks/MultiPages/useGetAllTeamMembers";
@@ -32,7 +32,7 @@ const EMPTY_MEMBERS_DATA: TeamMembersData = {
 };
 
 const getPreviousBoardProjectId = () => {
-  const previousBoard = parseCookies().previousBoard;
+  const previousBoard = parseClientCookies().previousBoard;
   const [projectId] = previousBoard?.split("|&|") ?? [];
   return projectId?.split("-")[1] ?? null;
 };
@@ -192,8 +192,7 @@ export const useSettingsTeam = () => {
         projects
       );
       if (targetProject) {
-        nookies.set(
-          null,
+        setClientCookie(
           "previousBoard",
           `project-${targetProject.id}|&|undefined`,
           { maxAge: 600 * 60 * 24 * 7, path: "/" }

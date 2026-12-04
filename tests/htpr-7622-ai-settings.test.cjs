@@ -725,7 +725,7 @@ test("Settings sends its current page, theme and selected board instead of an un
   const payloads = [];
   let savedTheme = "dark";
   const { createAiChatSend } = load("src/hooks/MultiPages/AIChat/aiChatSend.ts", {
-    "nookies": { parseCookies: () => ({ theme: savedTheme }) },
+    "@/lib/clientCookies": { parseClientCookies: () => ({ theme: savedTheme }) },
     "react-hot-toast": { default: { error: (message) => assert.fail(message) } },
     "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) },
     "@/lib/mcp/bearerAuth": { mcpAuthorizationHeaders: () => ({}) },

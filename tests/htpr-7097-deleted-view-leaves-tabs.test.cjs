@@ -24,7 +24,7 @@ function loadHook({ flagOn, calls }) {
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     axios: { delete: async () => ({ status: 200, data: projectView }) },
     "react-hot-toast": { __esModule: true, default: {} },
-    nookies: { __esModule: true, default: {} },
+    "@/lib/clientCookies": {},
     "next/navigation": { useRouter: () => ({ replace() {} }) },
     "@/lib/state": {
       useRecoilState: () => [undefined, () => {}],

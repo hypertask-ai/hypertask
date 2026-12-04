@@ -80,7 +80,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/lib/constants/APIRouteConstants": { deleteRenameViewAPIRoute: "/api/projects/views/delete-rename-view" },
       "@/models/Views/model": {},
       "@/utils/helperFunctions/helperFunctions": { deepCopy: value => value },
-      "nookies": { destroy() {}, set() {} },
+      "@/lib/clientCookies": { destroyClientCookie() {}, setClientCookie() {} },
       "react-hot-toast": { default: Object.assign(() => {}, { success() {} }) },
       "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
       "axios": { default: { delete: url => { calls.push(url); return pending; }, isAxiosError: error => !!error.response } },

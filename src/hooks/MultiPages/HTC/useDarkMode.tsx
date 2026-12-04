@@ -1,8 +1,7 @@
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { useRouter } from "next/navigation";
-import { parseCookies } from "nookies";
-import nookies from "nookies";
+import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import { useEffect, useState } from "react";
 import {
   nextThemeForDarkModeToggle,
@@ -24,7 +23,7 @@ const useDarkMode = () => {
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const isMobile = useMobileView();
   const router = useRouter();
-  const cookies = parseCookies();
+  const cookies = parseClientCookies();
   const cookieTheme = normalizeThemePreference(cookies.theme, roundedEnabled, graphite2Enabled, visibility.restore);
 
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("light");
@@ -36,7 +35,7 @@ const useDarkMode = () => {
     };
     const onSystemChange = () => {
       syncSystemTheme();
-      if (["system", "rounded"].includes(parseCookies().theme)) {
+      if (["system", "rounded"].includes(parseClientCookies().theme)) {
         router.refresh();
       }
     };
@@ -57,7 +56,7 @@ const useDarkMode = () => {
 
   const setTheme = (theme: ThemePreference) => {
     if (!visibility.loaded || (visibility.restore && !availableThemeOptions(roundedEnabled && !isMobile, graphite2Enabled, visibility).some((option) => option.value === theme))) return;
-    nookies.set(null, "theme", normalizeThemePreference(theme, roundedEnabled, graphite2Enabled, visibility.restore) ?? "system", {
+    setClientCookie("theme", normalizeThemePreference(theme, roundedEnabled, graphite2Enabled, visibility.restore) ?? "system", {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
