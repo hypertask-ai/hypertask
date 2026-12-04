@@ -150,8 +150,11 @@ export function dateValue(value: string) {
 }
 
 export function convertToPlain(htmlString: string = "") {
-  const regex = /<[^>]*>/g;
-  return htmlString.replace(regex, "");
+  let plain = htmlString;
+  while (/<[^>]*>/.test(plain)) {
+    plain = plain.replace(/<[^>]*>/g, "");
+  }
+  return plain.replace(/[<>]/g, "");
 }
 
 export function searchPreviewText(htmlString: string = "") {
