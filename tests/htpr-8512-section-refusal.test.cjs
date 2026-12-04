@@ -3,7 +3,7 @@ const test = require('node:test');
 const { loadModule: load } = require('./helpers/loadModule.cjs');
 
 const refusal = load('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } });
-const types = load('src/lib/mcp/tasks/fields/types.ts', { '@/lib/api/refusal': refusal });
+const types = load('src/lib/mcp/tasks/fields/types.ts', { '@/lib/api/refusalError': refusal });
 const errorMessage = load('src/lib/api/errorMessage.ts');
 const sectionLookup = load('src/lib/mcp/boards/sectionLookup.ts', {
   '@/lib/prisma': {

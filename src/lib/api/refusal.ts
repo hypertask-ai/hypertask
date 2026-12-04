@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { buildFieldError, type McpAllowedValue } from '@/lib/mcp/fieldError'
 import { isPlanLimitReachedError, type PlanLimitReachedError } from '@/lib/planLimits'
 import { REFUSAL_REASON } from './refusalReason'
+import { RefusalError } from './refusalError'
+
+export { RefusalError, ServerError } from './refusalError'
 
 type PlanLimit = PlanLimitReachedError['limit']
 
@@ -17,15 +20,6 @@ export type Refusal =
   | { status: 413; reason: typeof REFUSAL_REASON.payloadTooLarge; field?: string; message: string }
   | { status: 429; reason: typeof REFUSAL_REASON.rateLimited; retryAfterSeconds?: number; message: string }
   | { status: ForwardedRefusalStatus; reason: string; field?: string; message: string; forwarded: true }
-
-export class ServerError extends Error {}
-
-export class RefusalError extends Error {
-  constructor(readonly refusal: Refusal) {
-    super(refusal.message)
-    this.name = 'RefusalError'
-  }
-}
 
 export function forwardedRefusal(
   status: number,

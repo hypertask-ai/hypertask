@@ -33,7 +33,7 @@ for (const [file, name, enabled] of [
 }
 
 test('query and idempotency errors retain their public identity and messages', () => {
-  const { ListQueryParseError } = load('src/lib/mcp/listQuery.ts', { '@/lib/api/refusal': refusal })
+  const { ListQueryParseError } = load('src/lib/mcp/listQuery.ts', { '@/lib/api/refusalError': refusal })
   const query = new ListQueryParseError('filter must be valid JSON')
   assert.equal(query.name, 'ListQueryParseError')
   assert.equal(refusal.refusalOf(query).status, 400)

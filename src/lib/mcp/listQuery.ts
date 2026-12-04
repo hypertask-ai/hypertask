@@ -1,4 +1,4 @@
-import { RefusalError } from '@/lib/api/refusal'
+import { RefusalError } from '@/lib/api/refusalError'
 
 export const LIST_FILTER_KEYS = [
   'section',

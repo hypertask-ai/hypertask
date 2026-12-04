@@ -1,4 +1,4 @@
-import { ServerError } from '@/lib/api/refusal';
+import { ServerError } from '@/lib/api/refusalError';
 import type { McpAuthContext } from '@/lib/mcp/auth';
 import type { McpAgentSummary } from '@/lib/mcp/agents';
 import type { NextRequest, NextResponse } from 'next/server';
