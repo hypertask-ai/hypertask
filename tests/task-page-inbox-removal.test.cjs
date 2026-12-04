@@ -171,7 +171,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     "@/utils/helperFunctions/helperFunctions": {},
     "../General/useUndo": { useUndoContext: () => ({ performActionAndStoreUndoData: () => {} }) },
     "next/navigation": nextNavigation,
-    axios: {},
+    "@/lib/httpClient": {},
     "@prisma/client": {},
     "@/utils/axiosClient": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
