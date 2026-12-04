@@ -69,3 +69,6 @@ export const deleteJson = <T = any>(url: string, options?: JsonOptions): Promise
 
 export const deleteJsonWithResponse = <T = any>(url: string, options?: JsonOptions): Promise<JsonResponse<T>> =>
   requestJson<T>(url, "DELETE", undefined, options);
+
+export const putJsonWithResponse = <T = any>(url: string, body?: unknown, options?: JsonOptions): Promise<JsonResponse<T>> =>
+  requestJson<T>(url, "PUT", body, options);

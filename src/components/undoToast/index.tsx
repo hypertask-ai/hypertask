@@ -1,9 +1,6 @@
 import { useContext, useEffect } from "react";
 import { X } from "lucide-react";
 import { toast, Toaster, useToasterStore } from "react-hot-toast";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8097_MOBILE_UNDO_TOAST_FLAG } from "@/lib/flags/definitions/htpr-8097-mobile-undo-toast";
-import { HTPR_7657_ONE_TOAST_FLAG } from "@/lib/flags/keys";
 import { toastIdsToDismiss } from "@/lib/toastIdsToDismiss";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
@@ -19,8 +16,7 @@ export const SingleUndoToaster = ({
   mobile: boolean;
   appShellRailOn: boolean;
 }) => {
-  const compactMobileUndo = useFlag(HTPR_8097_MOBILE_UNDO_TOAST_FLAG) && mobile;
-  const oneToastAtATime = useFlag(HTPR_7657_ONE_TOAST_FLAG);
+  const compactMobileUndo = mobile;
   return (
     <>
       <Toaster
@@ -32,7 +28,7 @@ export const SingleUndoToaster = ({
           bottom: mobile && !compactMobileUndo ? "calc(72px + env(safe-area-inset-bottom))" : 16,
         }}
       />
-      {oneToastAtATime && <KeepOneToastVisible />}
+      {<KeepOneToastVisible />}
     </>
   );
 };
@@ -62,7 +58,7 @@ export const UndoToastContent = ({
   onUndo: (toastId: string) => void;
 }) => {
   const isMbl = useContext(MobileViewContext);
-  const compactMobileUndo = useFlag(HTPR_8097_MOBILE_UNDO_TOAST_FLAG) && isMbl;
+  const compactMobileUndo = isMbl;
 
   const actions = (
     <>

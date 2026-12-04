@@ -32,7 +32,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { useAiChatOpenPreferences } from "@/hooks/General/useAiChatOpenPreferences";
 import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS } from "@/lib/aiChat/autoOpenPreferences";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
-import { HTPR_7773_CHAT_HEADER_NAME_FLAG } from "@/lib/flags/definitions/htpr-7773-chat-header-name";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -175,7 +174,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
   const chatCleanup = !isFullScreenChat;
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const chatHeaderNameEnabled = useFlag(HTPR_7773_CHAT_HEADER_NAME_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
@@ -199,7 +197,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     chatWindows: chatWindowControls,
   } = useAiChatContext();
   const sidebarTitle = sidebarChats?.target.kind === "ai"
-    ? (chatHeaderNameEnabled && currentSession?.title) || "AI chat"
+    ? (currentSession?.title) || "AI chat"
     : sidebarChats?.target.agent.displayName;
   const runningIndicator = sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />

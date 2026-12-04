@@ -76,6 +76,12 @@ Open `/reminders`. Move with J or K. Press Enter and confirm the ticket opens.
 Press E, or the Remind now check, on a sandbox reminder.
 Confirm the toast Please check your inbox! Then find that item in the inbox.
 
+On an inbox row, open the snooze menu and move through the options with the
+arrow keys. The active option changes background and nothing else, with no size
+or position tween, because `src/components/Modals/RemindMe/RemindMeComponent.tsx`
+animates colour only. With the OS reduce-motion setting on, the highlight and
+the inbox list stop sliding entirely.
+
 ### Decisions
 
 Turn `htpr-7092-decisions` on for the QA account.
@@ -233,14 +239,14 @@ the server refuses the safe rule; ordinary Inbox Zero remains available.
 
 ### Phone undo toast
 
-Archive a seeded notification by swiping its Inbox row left. With
-`htpr-8097-mobile-undo-toast` on, the small undo card sits at 52% height,
-left aligned, at most 110px wide. On a 390x844 phone, verify it stays clear
+Archive a seeded notification by swiping its Inbox row left. On a phone the
+small undo card sits at 52% height, left aligned, at most 110px wide
+(`htpr-8097-mobile-undo-toast` retired, always on; the split lives in
+`src/components/notifications/inboxSplit/index.tsx`). On a 390x844 phone, verify it stays clear
 of the bottom split dock, task comment field and Remove notification action.
 Tap Undo and verify the same notification returns, including after reload.
 Archive again and dismiss; the notification must stay archived. Check all
-four themes. Desktop placement and content stay unchanged; flag off retains
-the previous wide bottom-left phone card.
+four themes. Desktop placement and content stay unchanged.
 
 ### Keyboard focus with a parked pointer
 

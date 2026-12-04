@@ -1,6 +1,5 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const axios = require("axios");
 const { NextRequest } = require("next/server");
 const { load } = require("./task-route-loader.cjs");
 
@@ -68,13 +67,11 @@ async function body(response, status, schema) {
   return data;
 }
 
-const originalAdapter = axios.defaults.adapter;
-test.beforeEach(() => {
+test.beforeEach((t) => {
   user = { id: 6 }; denied = false; teamAllowed = true;
   rows = [row]; memoryState = memory; calls.length = 0;
-  axios.defaults.adapter = async () => assert.fail("Tests must never make live HTTP requests");
+  t.mock.method(global, "fetch", async () => assert.fail("No live HTTP allowed"));
 });
-test.afterEach(() => { axios.defaults.adapter = originalAdapter; });
 
 test("actual skills GET serializes every Prisma scalar and matches the contract", async () => {
   assert.deepEqual(await body(await skillsRoute.GET(request("/api/ai/skills")), 200, contracts.skillsListResponseSchema), { skills: [wireRow] });
@@ -155,27 +152,27 @@ for (const [name, invoke, url, params, data] of [
   ["getBoardMemory", () => client.getBoardMemory(15), "/api/ai/project/memory", { projectId: 15 }, memory],
   ["listSkills", () => client.listSkills({ projectId: 15, teamId: "team-1" }), "/api/ai/skills", { projectId: 15, teamId: "team-1" }, { skills: [wireRow] }],
 ]) {
-  test(`${name} validates success with one bare Axios request and typed-only header`, async (t) => {
+  test(`${name} validates success with one fetch request and typed-only header`, async (t) => {
     const seen = [];
-    t.mock.method(axios.defaults, "adapter", async (config) => {
+    t.mock.method(global, "fetch", async (url, config) => {
+      config = { ...config, url };
       seen.push(config);
-      return { data: JSON.stringify({ ...data, future: true }), status: 200, statusText: "OK", headers: {}, config };
+      return Response.json({ ...data, future: true });
     });
     const response = await invoke();
     assert.equal(response.status, 200);
     assert.deepEqual(response.data, { ...data, future: true });
     assert.equal(seen.length, 1);
-    assert.equal(seen[0].method, "get"); assert.equal(seen[0].url, url);
-    assert.deepEqual(seen[0].params, params);
+    assert.equal(seen[0].method, "GET"); assert.equal(seen[0].url, `${url}?${new URLSearchParams(params)}`);
     assert.equal(seen[0].headers.get("X-Hypertask-Client"), "htpr-6925");
-    assert.equal(seen[0].baseURL, undefined); assert.equal(seen[0].timeout, 0);
+    assert.equal(seen[0].credentials, "same-origin");
   });
 
   test(`${name} preserves HTTP rejection identity, status and payload without retry`, async (t) => {
     let count = 0;
     const payload = { error: "Access denied", future: true };
-    const error = new axios.AxiosError("Request failed with status code 403", "ERR_BAD_REQUEST", {}, null, { status: 403, data: payload });
-    t.mock.method(axios.defaults, "adapter", async () => { count++; throw error; });
+    const error = Object.assign(new Error("denied"), { response: { status: 403, data: payload } });
+    t.mock.method(global, "fetch", async () => { count++; throw error; });
     t.mock.method(console, "warn", () => assert.fail("HTTP errors must not be schema-rewritten"));
     await assert.rejects(invoke(), (caught) => caught === error && caught.response.status === 403 && caught.response.data === payload);
     assert.equal(count, 1);
@@ -186,12 +183,13 @@ for (const [name, invoke, url, params, data] of [
     const drift = name === "listSkills" ? { skills: [{ ...wireRow, createdAt: null }] } : { ...memory, enabled: "true" };
     const warnings = [];
     t.mock.method(console, "warn", (...args) => warnings.push(args));
-    t.mock.method(axios.defaults, "adapter", async (config) => {
+    t.mock.method(global, "fetch", async (url, config) => {
+      config = { ...config, url };
       count++;
-      return { data: drift, status: 200, headers: {}, config };
+      return Response.json(drift);
     });
     const response = await invoke();
-    assert.equal(response.data, drift);
+    assert.deepEqual(response.data, drift);
     assert.equal(count, 1); assert.equal(warnings.length, 1);
     assert.match(warnings[0][0], new RegExp(name));
     assert.ok(warnings[0][1].length > 0);
