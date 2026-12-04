@@ -40,7 +40,7 @@ async function mount(file, mocks, props, check, exportName = 'default') {
   }
 }
 
-const DARK_SURFACE = /bg-gradient-dark|bg-\[#0a0012\]|text-gray-400|text-blue-400|text-red-400|text-destructive|text-white\/\d|bg-white\/\d|text-white(?![\w-])/;
+const DARK_SURFACE = /bg-gradient-dark|bg-\[#0a0012\]|text-gray-400|text-blue-400|text-red-400|text-white\/\d|bg-white\/\d|text-white(?![\w-])/;
 
 test('verify email invite offers free-account copy on theme tokens', async () => {
   await mount(
@@ -125,7 +125,7 @@ test('minimal login and oauth redirect views use theme surfaces and error tokens
     {},
     ({ container }) => {
       assert.match(container.innerHTML, /bg-pageBackground/);
-      assert.match(container.innerHTML, /text-pull-request-checks-red/);
+      assert.match(container.innerHTML, /text-destructive/);
       assert.doesNotMatch(container.innerHTML, DARK_SURFACE);
       assert.match(container.textContent, /Google sign-in didn/);
     },

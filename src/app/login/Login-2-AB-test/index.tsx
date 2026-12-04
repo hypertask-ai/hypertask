@@ -34,7 +34,7 @@ const LoginMinimal = () => {
                     </span>
 
                     {searchParams?.get('authError') === 'google_signup_disabled' && (
-                        <p className="text-content text-pull-request-checks-red" role="alert">
+                        <p className="text-content text-destructive" role="alert">
                             Google sign-in didn&apos;t work. Please try again, or sign in with your email.
                         </p>
                     )}
