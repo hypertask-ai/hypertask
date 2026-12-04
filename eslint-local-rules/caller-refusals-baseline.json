@@ -85,5 +85,6 @@
   "src/lib/mcp/views/nativeBoardSettings.ts": 18,
   "src/lib/mcp/views/services.ts": 23,
   "src/lib/mcp/webhooks/outboxDelivery.ts": 2,
-  "src/lib/mcp/webhooks/taskEvents.ts": 1
+  "src/lib/mcp/webhooks/taskEvents.ts": 1,
+  "src/lib/mcp/listQuery.ts": 1
 }

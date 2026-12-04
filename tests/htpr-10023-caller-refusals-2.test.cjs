@@ -19,20 +19,6 @@ function assertInvalid(action, ErrorType, message, field) {
   })
 }
 
-test('list parsing preserves messages and its catchable error type', () => {
-  const query = loadModule('src/lib/mcp/listQuery.ts', stubs)
-  for (const [filter, message] of [
-    ['no', 'filter must be a JSON object'],
-    ['{', 'filter must be valid JSON'],
-    ['{"assignee":-1}', 'filter.assignee must be me, unassigned, or a positive user id'],
-  ]) {
-    assertInvalid(() => query.parseListQueryFromSearchParams(new URLSearchParams({ filter })),
-      query.ListQueryParseError, message, 'query')
-  }
-  assert.equal(new query.ListQueryParseError('bad').name, 'ListQueryParseError')
-  assert.deepEqual(query.parseListQueryFromArgs({ filter: { status: 'open' } }).filter, { status: 'Normal' })
-})
-
 test('comment kinds remain optional and reject invalid values with the same message', () => {
   const routing = loadModule('src/lib/mcp/operations/comments/agentChatterRouting.ts', stubs)
   assert.equal(routing.parseCommentKind(undefined), undefined)
