@@ -40,7 +40,6 @@ export const LEGACY_MAX_LINES = {
   "src/hooks/General/tutorialSteps.ts": 1069,
   "src/hooks/General/useScenes.ts": 1092,
   "src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts": 1020,
-  "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts": 941,
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts": 1160,
   "src/hooks/Task Detail/useTaskDetailGlobalStates.ts": 877,
   "src/lib/ai/prompts/definitions.ts": 1441,
