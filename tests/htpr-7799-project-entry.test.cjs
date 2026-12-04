@@ -21,6 +21,7 @@ async function checkPage({ id, accountId = 182, remembered, failed = false, avai
     "./LandingPage": { default: "board" },
     "./NoBoardsEmptyState": { default: "no-boards" },
     "../unauthorized/page": { default: "unavailable" },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
     "@/lib/prisma": { default: { project: { findFirst: async query => {
       calls.first.push(query);
       if (failed) throw new Error("project lookup unavailable");

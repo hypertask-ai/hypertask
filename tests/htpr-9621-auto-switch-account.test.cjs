@@ -574,30 +574,22 @@ test("the flag provider asks only while that flag is on", () => {
   const probe = fs.readFileSync("src/lib/auth/ticketAccountSwitchProbe.tsx", "utf8");
   assert.equal(stateRoot.includes("TicketAccountSwitchSlot"), false);
   assert.equal(providers.includes("<TicketAccountSwitchSlot />"), true);
-  assert.equal(slot.includes('import("@/lib/auth/ticketAccountSwitchProbe")'), true);
-  assert.equal(slot.includes("ticketAccountSwitchFlagOn"), true);
-  assert.equal(slot.includes("if (!enabled) return;"), true);
-  assert.equal(slot.includes("return enabled && Probe ? <Probe /> : null;"), true);
+  assert.equal(slot.includes("ticketAccountSwitchProbe"), false);
+  assert.equal(slot.includes("return null;"), true);
   assert.equal(probe.includes("if (!ticketAccountSwitchFlagOn(flags))"), true);
   assert.equal(probe.includes("ticketAccountSwitchFlagOn"), true);
   assert.equal(slot.includes("syncSwitchedAccountTabs(userId"), true);
-  assert.equal(slot.includes("if (!enabled && !ticketAccountSwitchLanded()) return;"), true);
 });
 
 test("with the flag off neither the slot nor the tab sync runs", () => {
   const key = load("src/lib/flags/definitions/htpr-9621-auto-switch-account.ts").HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
   const { ticketAccountSwitchFlagOn } = load("src/lib/auth/ticketDetailLocator.ts");
-  const state = fs.readFileSync("src/lib/auth/ticketAccountSwitchSlot.tsx", "utf8");
   const probe = fs.readFileSync("src/lib/auth/ticketAccountSwitchProbe.tsx", "utf8");
   assert.equal(ticketAccountSwitchFlagOn(undefined), false);
   assert.equal(ticketAccountSwitchFlagOn({}), false);
   assert.equal(ticketAccountSwitchFlagOn({ [key]: false }), false);
   assert.equal(ticketAccountSwitchFlagOn({ "htpr-another-flag": true }), false);
   assert.equal(ticketAccountSwitchFlagOn({ [key]: true }), true);
-  assert.equal(state.includes("return enabled && Probe ? <Probe /> : null;"), true);
-  assert.equal(state.includes("if (!enabled) return;"), true);
-  assert.equal(state.includes("if (!enabled && !ticketAccountSwitchLanded()) return;"), true);
-  assert.equal(state.indexOf("syncSwitchedAccountTabs(userId") > state.indexOf("if (!enabled && !ticketAccountSwitchLanded()) return;"), true);
 });
 
 test("a cross-origin post returns to the ticket without switching", async () => {

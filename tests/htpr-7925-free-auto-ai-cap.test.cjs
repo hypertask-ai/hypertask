@@ -454,6 +454,7 @@ test("flag on: a direct /detail load records a person's board visit before the s
     "@vercel/functions": { waitUntil: () => undefined },
     "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity },
     "../../unauthorized/page": { default: () => null },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
   });
   const open = async () => {
     order.length = 0;

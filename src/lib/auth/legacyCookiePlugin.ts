@@ -91,7 +91,7 @@ async function setLegacyCookiesForUser(ctx: LegacyCookieCtx, userId: number) {
     })
   }
 
-  if (!ctx.getCookie?.('previousBoard')) {
+  if (!previousBoard || loginBoard === null) {
     const owned = await prisma.project.findFirst({
       where: { ownerId: userId, status: 'Normal' },
       orderBy: { tasks: { _count: 'desc' } },

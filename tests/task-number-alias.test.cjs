@@ -191,6 +191,7 @@ function fixture({ tasks = [currentTask], visibleProjects = [20], agentId = null
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
     "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "../../unauthorized/page": { __esModule: true, default: "Unauthorized" },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
   }).default;
   return {
     resolver, detail, page, aliasQueries: () => aliasQueries,
