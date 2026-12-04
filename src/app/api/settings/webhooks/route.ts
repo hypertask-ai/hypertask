@@ -52,9 +52,6 @@ async function bodyFrom(request: NextRequest): Promise<Body> {
   if (!parsed.success) {
     throw new WorkspaceWebhookError('Request body must be a JSON object')
   }
-  if (!boardIdSchema.safeParse(parsed.data.projectId ?? null).success) {
-    throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
-  }
   return parsed.data
 }
 
@@ -125,6 +122,9 @@ export async function POST(request: NextRequest) {
     const body = await bodyFrom(request)
     const teamId = teamIdFrom(body.teamId)
     const action = body.action ?? 'create'
+    if (action === 'create' && !boardIdSchema.safeParse(body.projectId ?? '').success) {
+      throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
+    }
     let result
     if (action === 'create') {
       result = await createWorkspaceWebhook({

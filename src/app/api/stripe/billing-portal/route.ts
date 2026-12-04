@@ -39,9 +39,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const parsed = billingPortalBodySchema.safeParse(await request.json().catch(() => null));
+  const body = await request.json().catch(() => null);
+  const parsed = billingPortalBodySchema.safeParse(body);
   if (!parsed.success) {
-    const missingTeamId = parsed.error.issues.some((issue) => issue.path[0] === "teamId");
+    const missingTeamId = !body || typeof body !== "object" || !("teamId" in body) || typeof body.teamId !== "string";
     return NextResponse.json(
       { message: missingTeamId ? "teamId required" : "Invalid request" },
       { status: 400 },
