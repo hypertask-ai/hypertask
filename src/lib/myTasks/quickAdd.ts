@@ -33,7 +33,7 @@ export async function fetchMyTasksQuickAddSectionDefaults(
 ): Promise<MyTasksQuickAddSectionDefaults> {
   let response;
   try {
-    response = await getJson(`/api/tasks/createGlobally?${new URLSearchParams({ projectId: String(projectId), position: "top" })}`);
+    response = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(projectId))}&position=top`);
   } catch (error) {
     throw friendlyHttpError(error, "Could not load a column for that board");
   }

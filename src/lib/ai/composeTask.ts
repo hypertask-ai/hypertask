@@ -87,7 +87,7 @@ export async function createComposedTask({
   fields?: Partial<Pick<Parameters<typeof createNewTaskGloballyAPIHandler>[0], "tags" | "assignees" | "priority" | "estimate">>;
 }): Promise<{ task: ITask; writerFailed: boolean; writerFailureReason?: string; skills?: TaskWriterSkills; tasks: ITask[]; failedTitles: string[]; traceScope: ComposeTaskTraceScope | null }> {
   const measureAiSteps = trace !== undefined;
-  let defaults = existingTaskId ? null : await getJson(`/api/tasks/createGlobally?${new URLSearchParams({ projectId: String(project.id), position: "top" })}`);
+  let defaults = existingTaskId ? null : await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&position=top`);
   if (!existingTaskId && !defaults?.sectionId) throw new Error("This board has no column to create a task in.");
   const uploads = await Promise.all(files.map(async (file) => {
     let upload = startCreateTaskUpload(file);
@@ -255,7 +255,7 @@ export async function createComposedTask({
     }];
   }
   if (existingTaskId && drafts.length > 1) {
-    defaults = await getJson(`/api/tasks/createGlobally?${new URLSearchParams({ projectId: String(project.id), position: "top" })}`);
+    defaults = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&position=top`);
     if (!defaults?.sectionId) throw new Error("This board has no column to create a task in.");
   }
   const traceScope = trace ? trace.begin(writerMs) : null;
@@ -289,7 +289,7 @@ export async function createComposedTask({
       ? ticketTypeSection(draft.ticketType, project.section ?? project.sections) : null;
     if (typedSection) {
       try {
-        const top = await getJson(`/api/tasks/createGlobally?${new URLSearchParams({ projectId: String(project.id), sectionId: String(typedSection.id), position: "top" })}`);
+        const top = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&sectionId=${encodeURIComponent(String(typedSection.id))}&position=top`);
         if (top?.sectionId === typedSection.id && top.ranking) placement = { ...top, section: typedSection.title };
       } catch {}
     }

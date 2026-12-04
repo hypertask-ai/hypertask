@@ -27,7 +27,7 @@ export function useTeamCustomEndpoint(teamId: string | null | undefined) {
     enabled: Boolean(teamId),
     queryFn: async () => {
       return getJson<TeamByokKeysResponse>(
-        `/api/teams/byokKeys${teamId == null ? "" : `?${new URLSearchParams({ teamId })}`}`,
+        `/api/teams/byokKeys${teamId == null ? "" : `?teamId=${encodeURIComponent(teamId)}`}`,
       );
     },
   });

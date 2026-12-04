@@ -52,7 +52,7 @@ export function useTeamAiProviders(teamId: string | null | undefined) {
     ...(dedupe ? { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } : {}),
     queryFn: async () => {
       return getJson<TeamAiProvidersResponse>(
-        `/api/teams/aiProviderSettings${teamId == null ? "" : `?${new URLSearchParams({ teamId })}`}`,
+        `/api/teams/aiProviderSettings${teamId == null ? "" : `?teamId=${encodeURIComponent(teamId)}`}`,
       );
     },
   });
