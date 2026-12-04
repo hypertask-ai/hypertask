@@ -218,6 +218,7 @@ export function activationHarness() {
       }
       if (key.startsWith("@/")) {
         if (key === "@/utils/controllers/tasks/singleTaskHelpers") return load("src/utils/controllers/tasks/singleTaskHelpers.ts");
+        if (key === "@/utils/controllers/tasks/singleTaskFieldHelpers") return load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts");
         const allowed = ["@/lib/identity", "@/lib/api/refusal", "@/lib/mcp/fieldError", "@/lib/api/contracts/sectionWrites", "@/lib/flags/approvalWords", "@/lib/auth/crossTeamContext", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes", "@/lib/flags/definitions/", "@/lib/funnelProbe/", "@/lib/analytics/", "@/lib/telemetry/", "@/lib/demo/guest", "@/lib/mcp/clientTelemetry", "@/lib/mcp/oauthTokenContract", "@/lib/mcp/boards/columnRole", "@/lib/mcp/tasks/humanMutationOverride", "@/lib/logging/", "@/lib/text/safeHtmlText.mjs"];
         if (!allowed.some((prefix) => key.startsWith(prefix))) throw Error(`Unmocked dependency ${key}`);
         const relative = key.slice(2);
