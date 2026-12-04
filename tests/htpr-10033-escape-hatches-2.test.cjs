@@ -23,7 +23,7 @@ test('projectRows returns the rows untouched when no fields are requested', () =
 })
 
 test('applyCollectionQuery filters, sorts and paginates typed rows', () => {
-  const parsed = listQuery.parseListQueryFromArgs({ filter: { status: 'todo' }, sort: 'title:desc', limit: 2 })
+  const parsed = listQuery.parseListQueryFromArgs({ filter: { status: 'Todo' }, sort: 'title:desc', limit: 2 })
   const page = listQuery.applyCollectionQuery(tasks, parsed)
   assert.equal(page.total, 2)
   assert.deepEqual(page.items.map((task) => task.id), [1, 3])
