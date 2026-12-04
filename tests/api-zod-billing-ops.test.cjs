@@ -52,8 +52,8 @@ test("billing portal refuses bad bodies before reading the database", async () =
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/stripeBillingPortal": { createConfiguredBillingPortalSession: async () => ({ url: null }), getValidatedBillingPortalConfigurationId: async () => "bpc_test" },
   });
-  await expectAll(POST, [[], "null"], 400, { message: "Invalid request" });
-  await expectAll(POST, [{ teamId: 42 }, {}, "{"], 400, { message: "teamId required" });
+  await expectAll(POST, [{ teamId: "team-1", intent: 42 }], 400, { message: "Invalid request" });
+  await expectAll(POST, [[], "null", { teamId: 42 }, {}, "{"], 400, { message: "teamId required" });
 });
 
 test("settings webhooks reject non-object bodies and out-of-range board ids", async () => {
