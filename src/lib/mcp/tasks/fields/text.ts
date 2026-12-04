@@ -47,7 +47,8 @@ export async function updateTaskText(context: TaskUpdateFieldContext, task: Task
                 singleResponse.data,
                 `Task update failed: ${singleResponse.status}`
             )
-            throw forwardedRefusal(singleResponse.status, (singleResponse.data as { code?: string } | null)?.code ?? 'invalid_field', message, 'title') ?? new ServerError(message)
+            const code = (singleResponse.data as { code?: unknown } | null)?.code
+            throw (typeof code === 'string' ? forwardedRefusal(singleResponse.status, code, message, 'title') : null) ?? new ServerError(message)
         }
         saved = true;
         if (sanitizedDescription) {

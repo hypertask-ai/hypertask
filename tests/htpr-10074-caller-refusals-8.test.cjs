@@ -10,8 +10,8 @@ for (const [file, name, enabled] of [
   ['text', 'updateTaskText', { hasTextOrParentUpdate: true }],
 ]) {
   test(`${file} preserves upstream refusal status and keeps server faults untyped`, async () => {
-    for (const status of [400, 403, 409, 500, 503]) {
-      const result = { ok: false, status, data: { error: 'Denied' }, json: async () => ({ error: 'Denied' }) }
+    for (const status of [400, 403, 409, 500, 503]) for (const code of ['invalid_field', undefined]) {
+      const result = { ok: false, status, data: { error: 'Denied', code }, json: async () => ({ error: 'Denied', code }) }
       const update = load(`src/lib/mcp/tasks/fields/${file}.ts`, {
         '@/lib/api/refusal': refusal,
         '@/lib/media/inlineAgentImages.server': {},
@@ -24,7 +24,7 @@ for (const [file, name, enabled] of [
       }, { globals: { fetch: async () => result, console: { warn() {} } } })[name]
       await assert.rejects(update({ ...enabled, ctx: {}, requestBody: {}, strictSideEffectFailures: true }, { id: 1 }), error => {
         assert.equal(error.message, file === 'estimate' ? `Estimate update failed: ${status}` : file === 'priority' ? `Priority update failed: ${status}` : 'Denied')
-        assert.equal(refusal.refusalOf(error)?.status ?? null, status < 500 ? status : null)
+        assert.equal(refusal.refusalOf(error)?.status ?? null, code && status < 500 ? status : null)
         assert.ok(error instanceof Error)
         return true
       })

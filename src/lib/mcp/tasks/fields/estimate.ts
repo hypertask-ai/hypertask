@@ -24,7 +24,9 @@ export async function updateTaskEstimate(context: TaskUpdateFieldContext, task: 
             console.warn(`[MCP Update Task] Failed to update estimate for task ${task.id}`)
             if (strictSideEffectFailures) {
                 const message = `Estimate update failed: ${estimateResponse.status}`
-                throw forwardedRefusal(estimateResponse.status, 'invalid_field', message, 'estimate') ?? new ServerError(message)
+                const errorData = await estimateResponse.json().catch(() => null)
+                const code = (errorData as { code?: unknown } | null)?.code
+                throw (typeof code === 'string' ? forwardedRefusal(estimateResponse.status, code, message, 'estimate') : null) ?? new ServerError(message)
             }
         }
     }

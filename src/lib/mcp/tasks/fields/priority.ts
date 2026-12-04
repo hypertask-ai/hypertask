@@ -24,7 +24,9 @@ export async function updateTaskPriority(context: TaskUpdateFieldContext, task: 
             console.warn(`[MCP Update Task] Failed to update priority for task ${task.id}`)
             if (strictSideEffectFailures) {
                 const message = `Priority update failed: ${priorityResponse.status}`
-                throw forwardedRefusal(priorityResponse.status, 'invalid_field', message, 'priority') ?? new ServerError(message)
+                const errorData = await priorityResponse.json().catch(() => null)
+                const code = (errorData as { code?: unknown } | null)?.code
+                throw (typeof code === 'string' ? forwardedRefusal(priorityResponse.status, code, message, 'priority') : null) ?? new ServerError(message)
             }
         }
     }

@@ -28,7 +28,8 @@ export async function updateTaskDueDate(context: TaskUpdateFieldContext, task: T
                 errorData,
                 `Due date update failed: ${dueDateResponse.status}`
             )
-            throw forwardedRefusal(dueDateResponse.status, (errorData as { code?: string } | null)?.code ?? 'invalid_field', message, 'due_date') ?? new ServerError(message)
+            const code = (errorData as { code?: unknown } | null)?.code
+            throw (typeof code === 'string' ? forwardedRefusal(dueDateResponse.status, code, message, 'due_date') : null) ?? new ServerError(message)
         }
         await dueDateResponse.json().catch(() => null)
     }
