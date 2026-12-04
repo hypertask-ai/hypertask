@@ -5,7 +5,7 @@ interface Props {
     bottom:number;
     left:number;
     text:string;
-    keyCombination:any[];
+    keyCombination:readonly (string | null)[];
     groupHoverId?:string;
     shouldReAdjustToViewport?:boolean
     portal?:boolean;
@@ -42,7 +42,7 @@ const TopLayerTooltip = ({keyCombination,bottom, text,left, groupHoverId="",shou
     </TooltipPortal>
 );
 
-const Tooltip = (props: Omit<Props, "keyCombination"> & {keyCombination: any[] | null}) => {
+const Tooltip = (props: Omit<Props, "keyCombination"> & {keyCombination: Props["keyCombination"] | null}) => {
   const safeProps = {...props, keyCombination: props.keyCombination ?? []};
   return <TopLayerTooltip {...safeProps} />;
 };

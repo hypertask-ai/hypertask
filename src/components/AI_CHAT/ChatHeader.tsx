@@ -712,7 +712,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <Tooltip
             {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat.new_chat_button(
               isApple
-            ) as any)}
+            ))}
           />
         </button>
         <div className="relative place-items-center" ref={overflowRef}>
