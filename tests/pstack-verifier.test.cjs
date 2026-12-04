@@ -2439,3 +2439,53 @@ test("a driven pass cannot hide changed files beyond the file list cap", async (
   const listed = takeFileList(Array.from({ length: 101 }, (_, index) => `src/lib/helper-${index}.ts`));
   for (const verdict of ["PASS", "PASS+NOTES"]) assert.deepEqual(decide({ model: { verdict }, plan: plan([{ op: "goto", path: "/chat" }], { ...listed, unmapped: [] }), evidence: evidence(), binding }), { verdict: "FAIL", notes: "file list truncated" });
 });
+
+test("the judge's reason is saved beside its verdict, and evidence read back keeps it", async () => {
+  const { judgeAskCommand, readJourneyEvidence } = await load();
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pv-judge-note-"));
+  const journey = { journey: "area:inbox", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const judged = { ...binding, actions: [], expect: [], journeys: [journey], authorFamilies: ["deepseek"], verifierModel: "grok/grok-4" };
+  const head = { ...binding, journeys: [{ journey: "area:inbox", steps: [{ action: journey.actions[0], ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] }] };
+  const secrets = ["AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GH_READ_TOKEN", "HYPERTASK_RUNNERS_KEY"];
+  const savedEnv = secrets.map((key) => [key, process.env[key]]);
+  fs.mkdirSync(path.join(dir, "plan"));
+  fs.mkdirSync(path.join(dir, "evidence"));
+  fs.writeFileSync(path.join(dir, "plan", "plan.json"), JSON.stringify(judged));
+  for (const key of secrets) delete process.env[key];
+  try {
+    const saved = await judgeAskCommand({ work: dir, binding, evidence: head, picked: { model: "grok/grok-4", models: ["grok/grok-4"] }, ask: () => ({ verdict: "FAIL", notes: "the comment box\n  never appeared" }) });
+    assert.equal(saved.journeys[0].judged, "FAIL");
+    assert.equal(saved.journeys[0].judgedNote, "the comment box never appeared");
+    const written = JSON.parse(fs.readFileSync(path.join(dir, "evidence", "evidence.json"), "utf8"));
+    assert.equal(written.journeys[0].judgedNote, "the comment box never appeared");
+    assert.equal(readJourneyEvidence(written, binding).journeys[0].judgedNote, "the comment box never appeared");
+  } finally {
+    for (const [key, value] of savedEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a judge-only journey failure carries the judge's reason into the verdict note", async () => {
+  const { judgeJourneys } = await load();
+  const os = require("node:os");
+  const journey = { journey: "change:repro", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const run = { journey: "change:repro", viewport: "desktop", steps: [{ action: journey.actions[0], ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] };
+  const judged = { ...binding, actions: [], expect: [], journeys: [journey], authorFamilies: ["deepseek"], verifierModel: "grok/grok-4", viewports: ["desktop"], bugfix: true };
+  const secrets = ["AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GH_READ_TOKEN", "HYPERTASK_RUNNERS_KEY"];
+  const savedEnv = secrets.map((key) => [key, process.env[key]]);
+  for (const key of secrets) delete process.env[key];
+  try {
+    const result = await judgeJourneys({ plan: judged, evidence: { ...binding, journeys: [run] }, picked: { model: "grok/grok-4", models: ["grok/grok-4"] }, work: os.tmpdir(), ask: () => ({ verdict: "FAIL", notes: "the reply box never became editable" }) });
+    assert.equal(result.verdict, "FAIL");
+    assert.match(result.notes, /change:repro \[desktop\]: the judge failed it \(the reply box never became editable\)/);
+  } finally {
+    for (const [key, value] of savedEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
