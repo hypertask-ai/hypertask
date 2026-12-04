@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 function harness({ status = 200, id = 985, credentials = true } = {}) {
   const calls = [];
@@ -11,16 +10,11 @@ function harness({ status = 200, id = 985, credentials = true } = {}) {
     storageState: async (options) => calls.push({ state: options.path }),
     dispose: async () => calls.push({ disposed: true }),
   };
-  const javascript = ts.transpileModule(fs.readFileSync('e2e/smoke/lib/qa-session.ts', 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', 'process', javascript)((name) => {
-    if (name === '@playwright/test') return { request: { newContext: async (options) => { calls.push({ context: options }); return context; } } };
-    if (name === 'node:fs') return { mkdirSync: () => {}, chmodSync: (_path, mode) => calls.push({ mode }) };
-    return require(name);
-  }, loaded, loaded.exports, { env: credentials ? { QA_LOGIN_EMAIL: 'qa@example.test', QA_LOGIN_PASSWORD: 'fixture-password' } : {} });
-  return { run: () => loaded.exports.renewQaSession('https://app.hypertask.ai', '/tmp/qa-state.json'), calls };
+  const loaded = loadModule('e2e/smoke/lib/qa-session.ts', {
+    '@playwright/test': { request: { newContext: async (options) => { calls.push({ context: options }); return context; } } },
+    'node:fs': { mkdirSync: () => {}, chmodSync: (_path, mode) => calls.push({ mode }) },
+  }, { globals: { process: { env: credentials ? { QA_LOGIN_EMAIL: 'qa@example.test', QA_LOGIN_PASSWORD: 'fixture-password' } : {} } } });
+  return { run: () => loaded.renewQaSession('https://app.hypertask.ai', '/tmp/qa-state.json'), calls };
 }
 
 test('every smoke run mints a fresh QA-only session with all server cookies, privately', async () => {
