@@ -213,7 +213,6 @@ test("the card tag row leaves agent status to the avatar stack", () => {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
     "@/lib/agentStatus/AgentStatusChip": { __esModule: true, default: AgentStatusChip },
-    "@/lib/flags/definitions/htpr-7677-board-card-data-once": {},
     "./BoardCardData": { useBoardCardData: () => null },
     "@/hooks/Task Detail/useTimeTracking": {
       useBoardRunningTimers: () => ({ showTimeTotals: false, timers: new Map(), timeTotals: new Map() }),

@@ -31,7 +31,7 @@ function load(file, names, env) {
   return new Function("exports", ...bindings.map(([name]) => name), `${compiled}\nreturn {${names.join(",")}};`)({}, ...bindings.map(([, value]) => value));
 }
 
-function fixture(enabled = true, { archiveFailure, restoreFailure, subtasks = false } = {}) {
+function fixture({ archiveFailure, restoreFailure, subtasks = false } = {}) {
   const tasks = [1, 2].map(id => ({ id, projectId: 15, sectionId: id + 10, status: "Normal", subTasks: subtasks ? [{ id: id + 100 }] : [] }));
   const sections = tasks.map(task => ({ sectionId: task.sectionId, items: [task] }));
   const project = { id: 15, sections, filteredSections: sections, tasks };
@@ -40,13 +40,7 @@ function fixture(enabled = true, { archiveFailure, restoreFailure, subtasks = fa
   let selectedIds, failedIds;
   const env = {
     useCallback: fn => fn, isProcessing: false, selectedTasks: tasks,
-    useFlag: key => {
-      if (key === "htpr-7137-bulk-archive-undo-all") return enabled;
-      if (key === "htpr-8928-bulk-archive-instant-hide") return false;
-      return false;
-    },
-    HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG: "htpr-7137-bulk-archive-undo-all",
-    HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG: "htpr-8928-bulk-archive-instant-hide",
+    useFlag: () => false,
     onArchiveSelectedBatch: undefined,
     clearSelection() {},
     refreshTaskDetailReadAfterWrite,
@@ -78,7 +72,7 @@ function fixture(enabled = true, { archiveFailure, restoreFailure, subtasks = fa
   env.onArchiveTask = env.archiveTaskForBulk;
   env.registerArchiveUndo = env.deleteTodo;
   Object.assign(env, load(homepageFile, ["onArchiveUndo"], env));
-  Object.assign(env, load(bulkFile, ["bulkArchiveUndoAll", "bulkArchiveInstantHide", "runTaskOperation"], env));
+  Object.assign(env, load(bulkFile, ["runTaskOperation"], env));
   Object.assign(env, load(bulkFile, ["archiveSelected"], env));
   return { ...env, tasks, store, project, undos, requests, reconciliations, messages,
     selection: () => ({ selectedIds, failedIds }),
@@ -86,33 +80,31 @@ function fixture(enabled = true, { archiveFailure, restoreFailure, subtasks = fa
   };
 }
 
-for (const enabled of [true, false]) {
-  test(`two-ticket bulk archive Undo ${enabled ? "restores both with one reconciliation" : "keeps today's one-ticket behavior with flag off"}`, async () => {
-    const f = fixture(enabled);
-    await f.archiveSelected();
-    assert.deepEqual([...f.store.values()].map(task => task.status), ["Archive", "Archive"]);
-    await f.undo();
-    assert.deepEqual([...f.store.values()].map(task => task.status), enabled ? ["Normal", "Normal"] : ["Archive", "Normal"]);
-    assert.equal(f.undos.length, enabled ? 1 : 2);
-    assert.deepEqual(f.reconciliations, [[15, 985]]);
-    assert.deepEqual(f.project.tasks.map(task => task.id), enabled ? [1, 2] : [2], "fresh board reads include every persisted restore");
-    if (enabled) assert.deepEqual(f.project.sections.map(section => section.items.map(task => task.id)), [[1], [2]], "original columns are preserved");
-  });
+test("two-ticket bulk archive Undo restores both with one reconciliation", async () => {
+  const f = fixture();
+  await f.archiveSelected();
+  assert.deepEqual([...f.store.values()].map(task => task.status), ["Archive", "Archive"]);
+  await f.undo();
+  assert.deepEqual([...f.store.values()].map(task => task.status), ["Normal", "Normal"]);
+  assert.equal(f.undos.length, 1);
+  assert.deepEqual(f.reconciliations, [[15, 985]]);
+  assert.deepEqual(f.project.tasks.map(task => task.id), [1, 2], "fresh board reads include every persisted restore");
+  assert.deepEqual(f.project.sections.map(section => section.items.map(task => task.id)), [[1], [2]], "original columns are preserved");
+});
 
-  test(`single archive Undo stays unchanged with flag ${enabled ? "on" : "off"}`, async () => {
-    const f = fixture(enabled);
-    assert.equal(await f.removeFromListWithStatus(11, 15, 1, "Archive", undefined, { undoRedirectPath: "/detail/project-15/1" }), true);
-    assert.equal(f.undos.length, 1);
-    assert.equal(f.undos[0].text, "Undo task archive");
-    assert.deepEqual(f.undos[0].data, { id: 1, projectId: 15, status: "Archive", undoRedirectPath: "/detail/project-15/1" });
-    await f.undo();
-    assert.deepEqual(f.requests, [[1, "Archive"], [1, "Normal"]]);
-    assert.deepEqual(f.reconciliations, [[15, 985]]);
-  });
-}
+test("single archive Undo keeps its own toast and data", async () => {
+  const f = fixture();
+  assert.equal(await f.removeFromListWithStatus(11, 15, 1, "Archive", undefined, { undoRedirectPath: "/detail/project-15/1" }), true);
+  assert.equal(f.undos.length, 1);
+  assert.equal(f.undos[0].text, "Undo task archive");
+  assert.deepEqual(f.undos[0].data, { id: 1, projectId: 15, status: "Archive", undoRedirectPath: "/detail/project-15/1" });
+  await f.undo();
+  assert.deepEqual(f.requests, [[1, "Archive"], [1, "Normal"]]);
+  assert.deepEqual(f.reconciliations, [[15, 985]]);
+});
 
 test("partial archive failure keeps failed selection and Undo restores only successful tickets", async () => {
-  const f = fixture(true, { archiveFailure: 2 });
+  const f = fixture({ archiveFailure: 2 });
   await f.archiveSelected();
   assert.deepEqual([...f.selection().failedIds], [2]);
   assert.deepEqual([...f.selection().selectedIds], [2]);
@@ -123,7 +115,7 @@ test("partial archive failure keeps failed selection and Undo restores only succ
 });
 
 test("restore failure still attempts every ticket, reconciles once, and remains retryable", async () => {
-  const f = fixture(true, { restoreFailure: 1 });
+  const f = fixture({ restoreFailure: 1 });
   await f.archiveSelected();
   await assert.rejects(f.undo(), /restore|Fixture API failure/i);
   assert.deepEqual(f.requests.filter(([, status]) => status === "Normal").map(([id]) => id).sort(), [1, 2]);
@@ -135,32 +127,12 @@ test("restore failure still attempts every ticket, reconciles once, and remains 
 });
 
 test("bulk archives with subtasks get one Undo while single parent archives retain their existing behavior", async () => {
-  const f = fixture(true, { subtasks: true });
+  const f = fixture({ subtasks: true });
   await f.archiveSelected();
   assert.equal(f.undos.length, 1);
   await f.undo();
   assert.deepEqual([...f.store.values()].map(task => task.status), ["Normal", "Normal"]);
-  const single = fixture(true, { subtasks: true });
+  const single = fixture({ subtasks: true });
   assert.equal(await single.removeFromListWithStatus(11, 15, 1, "Archive"), false);
   assert.equal(single.undos.length, 0);
-});
-
-test("ticket bugfix registry defaults to Everyone, respects Off and gates at the provider's top level", () => {
-  const jiti = require("jiti")(__filename);
-  const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, "src/lib/flags/definitions.ts"));
-  const key = "htpr-7137-bulk-archive-undo-all";
-  const definition = FEATURE_FLAG_DEFINITIONS.find(flag => flag.key === key);
-  assert.ok(definition, "generated registry contains the ticket flag");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(Object.hasOwn(definition, "defaultMode"), false);
-  assert.equal(definition.releaseRisk.risk, "small");
-  const flags = load("src/lib/flags.ts", ["defaultFeatureFlagMode", "featureFlagModeEnabled"], {
-    FEATURE_FLAG_DEFINITIONS, DEFAULT_BUGFIX_FLAG_MODE: "EVERYONE", DEFAULT_FEATURE_FLAG_MODE: "OWNER_AND_QA",
-  });
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(flags.featureFlagModeEnabled("EVERYONE", false, false), true);
-  assert.equal(flags.featureFlagModeEnabled("OFF", true, true), false);
-  const source = ts.createSourceFile(bulkFile, fs.readFileSync(path.join(root, bulkFile), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const provider = source.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => declaration.name.getText(source) === "KanbanBulkSelectionProvider"));
-  assert.ok(provider.declarationList.declarations[0].initializer.body.statements.some(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => declaration.name.getText(source) === "bulkArchiveUndoAll")), "useFlag runs unconditionally at provider top level");
 });

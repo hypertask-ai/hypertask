@@ -153,10 +153,11 @@ press Ctrl+J on a board, type a note, create. The ticket opens with the
 sidebar intro "I created X from your note. Want me to refine it?" and, under
 "Questions and ideas for this ticket", suggestions from
 `POST /api/ai/task-questions` with `kind: "new-ticket"`
-(`[data-compose-question]`). The usual prompt asks for 2 to 4 chips. With
-`htpr-7534-writing-questions` enabled, suggestions address writing and format
-only and may validly be fewer or absent when no specific improvement is justified.
-Record the effective flag and response. If chips are returned, wait for them
+(`[data-compose-question]`), rendered by `src/components/AI_CHAT/MessageList.tsx`
+and served by `src/app/api/ai/task-questions/route.ts`. The usual prompt asks for 2 to 4
+chips. Suggestions address writing and format only and may validly be fewer
+or absent when no specific improvement is justified (flag retired; always on).
+Record the response. If chips are returned, wait for them
 (about 10 s), click one and check it is sent and answered in the same chat.
 
 ### Ticket-first creation
@@ -393,8 +394,8 @@ the chat request carried `claude-haiku-5-5`.
 
 ### On-demand tool discovery
 
-With `htpr-7862-chat-deferred-tools` enabled, common ticket and inbox
-operations stay immediately available. Ask for a read-only saved-view lookup
+Common ticket and inbox operations stay immediately available (flag retired;
+always on). Ask for a read-only saved-view lookup
 on QA 985's own private board. Record the existing view tool's stream
 status and compare the answer's view identifiers with the board's saved views.
 Follow with a common task lookup and verify its result against the board.
@@ -402,7 +403,7 @@ The stream does not expose discovery calls separately. Use
 `tests/ai-chat-deferred-tools.test.cjs` for provider-request evidence that
 `hypertask_search_tools` finds `hypertask_list_views`, describing it activates
 its schema, and the following step executes the original tool. Those tests
-also verify per-conversation isolation and the full original flag-off catalog.
+also verify per-conversation isolation.
 Do not request writes, token minting or revocation for this check.
 
 ### Malformed chat requests
@@ -540,15 +541,15 @@ the previous shared width and viewport clamping behavior.
 
 Native agent heartbeat turns enter through `/api/cron/native-agent-heartbeat`,
 which reserves an execution and calls `/api/ai/chat/stream` with authenticated
-heartbeat headers. With `htpr-7857-heartbeat-step-cap` enabled, the shared
-model-reply dispatch permits four completed AI steps in total, including an
-empty-response retry. User-requested agent chats and flag-off heartbeat turns
-retain 32 steps. Tools and permissions are unchanged.
+heartbeat headers. The shared model-reply dispatch permits four completed AI
+steps in total for a heartbeat, including an empty-response retry.
+User-requested agent chats retain 32 steps (flag retired; always on). Tools and
+permissions are unchanged.
 
 Run the real-SDK dispatch cases in `tests/ai-chat-deferred-tools.test.cjs`:
-four heartbeat steps, 32 user-requested steps, 32 flag-off steps, and one empty
+four heartbeat steps, 32 user-requested steps, and one empty
 stream step plus three retry steps. Preserve the heartbeat durability tests.
-After deploy, check the flag mode and exercise a normal QA chat. Never invoke
+After deploy, exercise a normal QA chat. Never invoke
 the global cron merely for testing: it wakes other owners' agents. If no
 isolated heartbeat trigger and execution-step telemetry are available through
 approved product surfaces, record the live four-step case as UNREACHABLE;

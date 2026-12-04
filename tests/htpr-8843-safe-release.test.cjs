@@ -12,7 +12,6 @@ const migration = fs.readFileSync(
 const RELEASED = [
   "htpr-6921-slack-marketplace",
   "htpr-7977-short-task-writer",
-  "htpr-8881-board-view-filters",
 ];
 
 const HELD = {

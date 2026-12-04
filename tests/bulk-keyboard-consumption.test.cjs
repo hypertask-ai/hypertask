@@ -46,7 +46,7 @@ function fixture({ selected = true, isApple = false } = {}) {
     CommandMode: { OpenAssignModal: "assign", LabelModal: "label", MoveToColumn: "move" },
     clearSelection() {}, toggleTaskSelection() {}, selectAll() {}, selectColumn() {}, selectAllEnabled: false,
     openBulkCommand: mode => { bulkCommands.push(mode); cards[2].focus(); },
-    bulkArchiveUndoAll: false, bulkArchiveInstantHide: false, onArchiveSelectedBatch: undefined,
+    onArchiveSelectedBatch: undefined,
     isProcessing: false, queryClient: { invalidateQueries() {}, refetchQueries() {} },
     setIsProcessing() {}, setSelectedIds() {}, setFailedIds() {},
     toast: { success() {}, error() {} }, notifyError() {},

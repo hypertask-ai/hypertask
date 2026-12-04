@@ -9,9 +9,6 @@ const { MockLanguageModelV4, simulateReadableStream } = require("ai/test");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const discovery = load(path.join(root, "src/lib/ai/tools/deferredTools.ts"));
-const definition = load(path.join(root, "src/lib/flags/definitions/htpr-7862-chat-deferred-tools.ts"));
-let enabled = true;
-let heartbeatStepCapEnabled = true;
 const dependencies = {
   ai,
   "@/lib/net/downloadWithoutBrotli": {},
@@ -26,13 +23,7 @@ const dependencies = {
   "@/lib/ai/chatStream/errors": { reportEmptyCompletion: async () => {} },
   "@/lib/ai/tools/constants": load(path.join(root, "src/lib/ai/tools/constants.ts")),
   "@/lib/ai/tools/deferredTools": discovery,
-  "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-    assert.equal(userId, 985);
-    if (key === "htpr-7857-heartbeat-step-cap") return heartbeatStepCapEnabled;
-    assert.equal(key, "htpr-7862-chat-deferred-tools");
-    return enabled;
-  } },
-  "@/lib/flags/keys": { ...definition, HTPR_7857_HEARTBEAT_STEP_CAP_FLAG: "htpr-7857-heartbeat-step-cap" },
+  "@/lib/flags": { isFeatureEnabled: async (_key, userId) => { assert.equal(userId, 985); return false; } },
   "@/lib/ai/chatStream/models": {},
   "@/lib/ai/chatStream/content": { withHigherEffort: (options) => options },
   "@/lib/ai/chatStream/thinkingChoice": { userThinkingChoice: async () => null },
@@ -84,7 +75,6 @@ const stateFor = (model) => ({
 });
 
 test("stream dispatch exposes 23 common tools and discovers a deferred tool without bypassing its refusal", async () => {
-  enabled = true;
   const { tools, executions } = fixture();
   const model = new MockLanguageModelV4({ doStream: [
     streamResult([toolCall("hypertask_search_tools", { query: "views" })]),
@@ -112,7 +102,6 @@ test("stream dispatch exposes 23 common tools and discovers a deferred tool with
 });
 
 test("a discovered tool still executes an allowed request", async () => {
-  enabled = true;
   const { tools, executions } = fixture();
   const model = new MockLanguageModelV4({ doStream: [
     streamResult([toolCall("hypertask_describe_tool", { name: "hypertask_list_views" })]),
@@ -124,16 +113,7 @@ test("a discovered tool still executes an allowed request", async () => {
   assert.ok(model.doStreamCalls[2].prompt.some((message) => message.role === "tool" && JSON.stringify(message.content).includes("view-15")));
 });
 
-test("flag off sends the original full catalog without discovery", async () => {
-  enabled = false;
-  const { tools } = fixture();
-  const model = new MockLanguageModelV4({ doStream: streamResult(text) });
-  await generateModelReply(stateFor(model), { instructions: "Fixture", messages: [{ role: "user", content: "Fixture" }], tools, toolExecutions: [] });
-  assert.deepEqual(model.doStreamCalls[0].tools.map((tool) => tool.name), Object.keys(tools));
-});
-
 test("empty-stream retry uses the same discovery path through generateText", async () => {
-  enabled = true;
   const { tools, executions } = fixture();
   const model = new MockLanguageModelV4({
     doStream: streamResult([]),
@@ -182,14 +162,11 @@ test("catalog resolves SDK description functions before searching or describing"
   assert.equal(described.description, "Export a fixture.");
 });
 
-for (const [name, heartbeat, capped, expectedSteps] of [
-  ["heartbeat", true, true, 4],
-  ["ordinary agent chat", false, true, 32],
-  ["heartbeat with cap off", true, false, 32],
+for (const [name, heartbeat, expectedSteps] of [
+  ["heartbeat", true, 4],
+  ["ordinary agent chat", false, 32],
 ]) {
   test(`${name} stops at ${expectedSteps} completed steps`, async () => {
-    enabled = false;
-    heartbeatStepCapEnabled = capped;
     let executed = 0;
     const tools = { fixture_read: ai.tool({
       inputSchema: z.object({}).strict(),
@@ -215,8 +192,6 @@ for (const [name, heartbeat, capped, expectedSteps] of [
 }
 
 test("heartbeat empty-stream retry uses only its three remaining steps", async () => {
-  enabled = false;
-  heartbeatStepCapEnabled = true;
   let executed = 0;
   const tools = { fixture_read: ai.tool({
     inputSchema: z.object({}).strict(),

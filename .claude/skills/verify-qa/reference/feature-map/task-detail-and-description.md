@@ -16,7 +16,7 @@
 - `ticket-first-screen` With `htpr-7627-ticket-first-screen` on (Owner + QA), a full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed.
 - `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
 - `empty-field-labels` An empty Due date shows No due date and an empty Task size shows No size, in the ticket side panel and the new task window (flag retired; always on). The labels live in `src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx` and `src/components/Modals/CreateTaskGloballyModal/TaskInfoColumnGloballyCreate.tsx`.
-- `new-subtask-button` With `htpr-8250-new-subtask-button` on (Everyone), the sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name. Off shows create only when the search matches nothing.
+- `new-subtask-button` The sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name (flag retired; always on). It lives in `src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx`.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
 - `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
 - `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
@@ -152,11 +152,11 @@ those empty fields.
 
 ### Sub-task button
 
-With `htpr-8250-new-subtask-button` on, open the sub-task modal on a
+Open the sub-task modal on a
 disposable ticket. The header is Link existing or create a new subtask. With
 an empty search the first row is + Create new sub-task. Type a name and the
 row becomes `Create sub-task "<name>"` (with quotes), while matching tasks stay in
-the list. Do not switch `htpr-8250-new-subtask-button` Off. Off proof:
+the list. The flag is retired, so create always leads the list. Proof:
 `tests/htpr-8250-new-subtask-button.test.cjs`.
 
 ### Agent images and agent automatic AI

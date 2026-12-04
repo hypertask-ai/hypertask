@@ -35,7 +35,7 @@ function loadDeclaration(name, file, env) {
   }
 }
 
-function board(flagOn) {
+function board() {
   const archived = [];
   const sections = [{ sectionId: 3, section_title: 'Bugs', items: [{ id: 41 }, { id: 42 }] }];
   const latestRef = {
@@ -53,37 +53,23 @@ function board(flagOn) {
     lastgClick: { current: Date.now() - 1000 },
     updateParentTask() {},
     useCallback: (callback) => callback,
-    archiveShortcutAlwaysRuns: flagOn,
   });
   return { archived, markAsDone };
 }
 
-test('HTPR-8427 archive is a reversible bugfix for everyone', () => {
-  const { default: flag } = loadModule('src/lib/flags/definitions/htpr-8427-kanban-archive-shortcut.ts');
-  assert.equal(flag.key, 'htpr-8427-kanban-archive-shortcut');
-  assert.equal(flag.kind, 'bugfix');
-  assert.equal(flag.defaultMode, 'EVERYONE');
-  assert.equal(flag.releaseRisk.risk, 'small');
-});
-
 test('a card archive right after a G press still archives', async () => {
-  const { archived, markAsDone } = board(true);
+  const { archived, markAsDone } = board();
   await markAsDone('Bugs', 41);
   assert.deepEqual(archived, [{ sectionId: 3, projectId: 15, id: 41, status: 'Archive' }]);
 });
 
 test('two archives in a row both reach the board', async () => {
-  const { archived, markAsDone } = board(true);
+  const { archived, markAsDone } = board();
   await markAsDone('Bugs', 41);
   await markAsDone('Bugs', 42);
   assert.deepEqual(archived.map((entry) => entry.id), [41, 42]);
 });
 
-test('the flag off keeps the previous guard, so the release rolls back', async () => {
-  const { archived, markAsDone } = board(false);
-  await markAsDone('Bugs', 41);
-  assert.deepEqual(archived, []);
-});
 
 test('a held archive key still archives only once', () => {
   const source = read(card);
