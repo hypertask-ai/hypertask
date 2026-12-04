@@ -172,9 +172,8 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "@/lib/ai/chatStream/content": { createUserContent: () => "question" },
     "@/lib/ai/tools/metadata": { writeToolNames: new Set() },
     "@/lib/ai/chatStream/title": {},
-    "@/lib/ai/tools": { buildTools: (...args) => {
-      const options = args[11];
-      return { hypertask_get_tasks: {}, hypertask_show_ticket_rows: d.rowsTool([{ name: "hypertask_get_tasks", result: { success: true, tasks: [{ id: 1 }] } }], options?.setGroups ?? (() => undefined)) };
+    "@/lib/ai/tools": { buildTools: (_user, _body, _send, _record, { ticketRows }) => {
+      return { hypertask_get_tasks: {}, hypertask_show_ticket_rows: d.rowsTool([{ name: "hypertask_get_tasks", result: { success: true, tasks: [{ id: 1 }] } }], ticketRows?.setGroups ?? (() => undefined)) };
     } },
     "./modelReply": { generateModelReply: async (_, inputs) => {
       captured.push(inputs);
@@ -285,7 +284,7 @@ test("actual tool registration always lists display for the parity catalog and a
   const { buildTools } = load("src/lib/ai/tools/index.ts", mocks);
   const off = buildTools({ id: 985 }, {}, () => {}, () => {});
   assert.equal(typeof off.hypertask_show_ticket_rows.execute, "function");
-  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, null, undefined, undefined, undefined, false, null, false, { executions: [], setGroups() {} });
+  const on = buildTools({ id: 985 }, {}, () => {}, () => {}, { ticketRows: { executions: [], setGroups() {} } });
   assert.equal(typeof on.hypertask_show_ticket_rows.execute, "function");
   assert.deepEqual(Object.keys(on), Object.keys(off));
   const { isNativeReadOnlyCall } = load("src/lib/ai/tools/readAgentGate.ts", { "@/lib/mcp/agents/readRoleGuard": {} });
