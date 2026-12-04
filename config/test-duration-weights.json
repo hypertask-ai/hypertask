@@ -151,7 +151,6 @@
   "tests/ai-native-bearer-auth.test.cjs": 2045,
   "tests/ai-output-style-unslop.test.cjs": 1,
   "tests/ai-prompt-registry.test.cjs": 342,
-  "tests/ai-review-mirror-workflow.test.cjs": 1134,
   "tests/ai-skills-project-access.test.cjs": 830,
   "tests/ai-usage-attribution.test.cjs": 455,
   "tests/ai-usage-persistence-error.test.ts": 858,

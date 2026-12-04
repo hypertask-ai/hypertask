@@ -34,7 +34,6 @@
   ".github/scripts/ux-signoff-gate.mjs": 14,
   ".github/scripts/visual-baseline-guard.mjs": 21,
   ".github/scripts/visual-change-scope.cjs": 10,
-  ".github/workflows/ai-review-mirror.yml": 20,
   ".github/workflows/app-smoke.yml": 4,
   ".github/workflows/ci-failure-log.yml": 6,
   ".github/workflows/ci-images.yml": 2,
