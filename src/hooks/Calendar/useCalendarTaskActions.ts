@@ -3,7 +3,7 @@ import { ITask } from "@/models/model";
 import { isToday, startOfDay } from "date-fns";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import { markTaskDetailNavigationStart } from "@/lib/analytics/taskDetailReadiness";
 import type { CalendarState, CalendarTaskUpdatesState } from "./useCalendarView";
@@ -99,7 +99,7 @@ export function useCalendarTaskActions({
         }
       }
 
-      const response = await axios.post(calendarConfig.api_endpoints.addTaskToDueDate, {
+      const response = await postJsonWithResponse(calendarConfig.api_endpoints.addTaskToDueDate, {
         taskId: task.id,
         dueDate: finalDueDate || null,
       });
@@ -140,7 +140,7 @@ export function useCalendarTaskActions({
 
   const addTaskToState = useCallback(async (task: ITask, date: Date) => {
     try {
-      const response = await axios.post(calendarConfig.api_endpoints.addTaskToDueDate, {
+      const response = await postJsonWithResponse(calendarConfig.api_endpoints.addTaskToDueDate, {
         taskId: task.id,
         dueDate: date,
       });

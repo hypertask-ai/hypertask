@@ -54,7 +54,7 @@ async function withBoard({ apple = false, flags = {}, commandCenter = false }, c
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => document.activeElement?.tagName === "INPUT" },
     "@/lib/constants/keyboard-handler": { KeyCodes: { J: 74, C: 67 } },
     "../MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigate: () => {} }) },
-    "axios": { default: { post: () => assert.fail("must not write") } },
+    "@/lib/httpClient": { postJson: () => assert.fail("must not write") },
     "@/models/enums": { CommandMode: { Command: 0 } },
   };
   const useSections = load("src/hooks/Homepage/useSections.ts", mocks).default;

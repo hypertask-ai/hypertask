@@ -1,4 +1,4 @@
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
@@ -30,10 +30,8 @@ export function useAiChatModelPreference() {
     queryKey: ["settingsTeam", currentUser?.id ?? null, teamId],
     enabled: Boolean(teamId) && !currentProject?.teamId,
     queryFn: async () => {
-      const { data } = await axios.get<ITeam>("/api/teams/getTeam", {
-        params: { teamId },
-      });
-      return data ?? null;
+      const team = await getJson<ITeam>(`/api/teams/getTeam?teamId=${encodeURIComponent(String(teamId))}`);
+      return team ?? null;
     },
     refetchOnWindowFocus: false,
   });

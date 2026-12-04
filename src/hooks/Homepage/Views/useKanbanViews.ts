@@ -56,7 +56,7 @@ import {
 import { isProjectViewResponseForBoard } from "@/utils/helperFunctions/Views/ProjectViewState";
 import { applyTableGroupAction, getActiveTableCollapsedSectionsFromProject, getActiveTableGroupByFromProject, getActiveTableGroupingFromProject, serializeEffectiveTableGrouping, serializeTableCollapsedSections, serializeTableGrouping, type TableGroupAction } from "@/lib/table-view/tableGroupByTag";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { deleteJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
@@ -163,7 +163,7 @@ const useKanbanViews = (project: IProject | null) => {
     body: any,
     updateType: IViewAPI
   ) => {
-    const response = await axios.post(apiURL, body);
+    const response = await postJsonWithResponse(apiURL, body);
     if (response.status !== 200) return;
     cacheUpdateHandler(response, updateType);
   };
@@ -357,7 +357,7 @@ const useKanbanViews = (project: IProject | null) => {
 
     return enqueueBoardViewMutation(project.id, async () => {
       try {
-        const response = await axios.post(updateViewAPIRoute, {
+        const response = await postJsonWithResponse(updateViewAPIRoute, {
           projectId: project.id,
           viewId: targetViewId,
           updateMode: PERSONAL_EMPTY_SECTIONS_UPDATE_MODE,
@@ -525,7 +525,7 @@ const useKanbanViews = (project: IProject | null) => {
     boardLayout: "Board" | "Table" | null,
   ) => {
     await enqueueBoardViewMutation(projectId, async () => {
-      await axios.post(
+      await postJson(
         updateViewAPIRoute,
         {
           projectId,
@@ -557,16 +557,17 @@ const useKanbanViews = (project: IProject | null) => {
     title: string,
     projectId: number
   ) => {
-    const response = await axios.post(deleteRenameViewAPIRoute, {
+    const response = await postJsonWithResponse(deleteRenameViewAPIRoute, {
       viewId,
       projectId,
       title,
     });
     if (response.status !== 200) return;
-    console.log("🚀 ~ useKanbanViews ~ response:", response);
     const updatedView = response.data.view;
-    response.data = { ...response.data.project_view_updated };
-    cacheUpdateHandler(response, { call: "rename", view: updatedView });
+    cacheUpdateHandler(
+      { data: { ...response.data.project_view_updated } },
+      { call: "rename", view: updatedView },
+    );
   };
 
   const deleteView = async (
@@ -575,17 +576,15 @@ const useKanbanViews = (project: IProject | null) => {
   ): Promise<IProjectView> => {
     const deletingAppliedView =
       project?.project_view?.user_project_views[0]?.appliedView?.id === viewId;
-    const response = await axios.delete(
+    const updatedProjectView: unknown = await deleteJson(
       deleteRenameViewAPIRoute + `?viewId=${viewId}&projectId=${projectId}`
     );
-    if (response.status !== 200) throw new Error("View deletion failed");
-    const updatedProjectView: unknown = response.data;
     if (!isProjectViewResponseForBoard(updatedProjectView, projectId)) {
       throw new Error("View deletion returned invalid project data");
     }
 
     if (deletingAppliedView) updateCookieAndURL(projectId);
-    cacheUpdateHandler(response, { call: "update" });
+    cacheUpdateHandler({ data: updatedProjectView }, { call: "update" });
     if (deletedViewLeavesTabs) {
       void reconcileActiveBoardQuery(queryClient, projectId);
     } else {
@@ -605,12 +604,11 @@ const useKanbanViews = (project: IProject | null) => {
             },
           }
         : body;
-    const response = await axios.post("/api/projects/views/create-view", requestBody);
-    console.log("🚀 ~ saveAsDefaultHandler ~ response:", response);
-    const view: string | undefined = response.data.view;
-    if (response.data.project_view_updated) {
+    const response = await postJson("/api/projects/views/create-view", requestBody);
+    const view: string | undefined = response.view;
+    if (response.project_view_updated) {
       cacheUpdateHandler(
-        { data: response.data.project_view_updated },
+        { data: response.project_view_updated },
         { call: "update" },
       );
     }
@@ -624,8 +622,7 @@ const useKanbanViews = (project: IProject | null) => {
     sectionToUpdateId: number | undefined,
     updatedSection: ISection
   ) => {
-    console.log("🚀 ~ renameColumnAPI ~ called", currentUserId);
-    const response = await axios.post(`/api/section/rename`, {
+    const response = await postJsonWithResponse(`/api/section/rename`, {
       userId: currentUserId,
       sectionId: sectionToUpdateId,
       newSection: updatedSection,
