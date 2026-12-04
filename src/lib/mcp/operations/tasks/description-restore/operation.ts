@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -118,12 +119,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, restored_from_version: snapshot.version })
   } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
     if (error instanceof AgentMutationLeaseConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
     }
-    console.error('[MCP Task Description Restore] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

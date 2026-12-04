@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
@@ -350,8 +351,9 @@ export async function POST(request: NextRequest) {
                 { status: 409 }
             );
         }
-        console.error('[MCP Create Task] Error:', error);
 
+        const refusal = refusalOf(error);
+        if (refusal) return refusalResponse(refusal);
         reportMcpOperationCrash(request, error);
         return NextResponse.json(
             {
