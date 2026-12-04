@@ -18,7 +18,6 @@ function loadMove({
   agentId = "agent-a",
   onBoard = false,
   membershipStatus = "Accepted",
-  guidance = false,
   projectExists = true,
   projectStatus = "Normal",
   accessError = null,
@@ -27,7 +26,7 @@ function loadMove({
   teamScope = null,
   requesterSeesBoard = true,
 } = {}) {
-  const calls = { moved: [], flags: [], access: 0, boardAccess: [] };
+  const calls = { moved: [], access: 0, boardAccess: [] };
   const membership = onBoard
     ? { projectId: FOREIGN_BOARD, agentId: "agent-a", status: membershipStatus, revokedAt: null }
     : null;
@@ -126,12 +125,6 @@ function loadMove({
         return { id: projectId, name: "Foreign", ownerId: userId, teamId: boardTeamId, title: "Foreign" };
       },
     },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, userId) => {
-        calls.flags.push({ key, userId });
-        return guidance;
-      },
-    },
   });
   return { POST: route.POST, calls };
 }
@@ -153,14 +146,16 @@ test("an agent that is not a member of the target board is refused before the ta
   assert.equal(body.success, false);
   assert.equal(body.code, "forbidden");
   assert.equal(body.field, "target_project_id");
-  assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
+  assert.equal(
+    body.message,
+    "This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id 15); your owner approves it in Inbox → Decisions.",
+  );
   assert.deepEqual(calls.moved, []);
-  assert.deepEqual(calls.flags, [{ key: "htpr-8471-board-refusal-next-step", userId: 6 }]);
 });
 
 test("the refusal names the board access request when the owner can request that board", async () => {
   const teamScope = { teamId: "team-a", accessBinding: "bind" };
-  const { status, body, calls } = await move({ guidance: true, teamScope });
+  const { status, body, calls } = await move({ teamScope });
   assert.equal(status, 403);
   assert.equal(
     body.message,
@@ -171,32 +166,29 @@ test("the refusal names the board access request when the owner can request that
 });
 
 test("an inaccessible board is still refused, without the access-request tool", async () => {
-  const { status, body, calls } = await move({ guidance: true, ownerCanRequest: false });
+  const { status, body, calls } = await move({ ownerCanRequest: false });
   assert.equal(status, 403);
   assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
   assert.deepEqual(calls.boardAccess, [{ projectId: 15, userId: 6, actingAgentId: null, teamScope: null }]);
-  assert.deepEqual(calls.flags, []);
   assert.deepEqual(calls.moved, []);
 });
 
 test("a board outside the agent team is still refused, without the access-request tool", async () => {
   const teamScope = { teamId: "team-a", accessBinding: "bind" };
-  const { status, body, calls } = await move({ guidance: true, teamScope, boardTeamId: "team-b" });
+  const { status, body, calls } = await move({ teamScope, boardTeamId: "team-b" });
   assert.equal(status, 403);
   assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
   assert.deepEqual(calls.boardAccess, [{ projectId: 15, userId: 6, actingAgentId: null, teamScope }]);
-  assert.deepEqual(calls.flags, []);
   assert.deepEqual(calls.moved, []);
 });
 
 test("a board the requester cannot see is refused without the membership message", async () => {
   const denied = { status: 403, message: "User does not have permission to create tasks in this project" };
-  const { status, body, calls } = await move({ requesterSeesBoard: false, guidance: true, accessError: denied });
+  const { status, body, calls } = await move({ requesterSeesBoard: false, accessError: denied });
   assert.equal(status, 403);
   assert.equal(body.error, denied.message);
   assert.equal(calls.access, 1);
   assert.deepEqual(calls.boardAccess, []);
-  assert.deepEqual(calls.flags, []);
   assert.deepEqual(calls.moved, []);
 });
 
@@ -210,7 +202,6 @@ test("an invited membership still blocks a move onto a board the requester canno
   assert.equal(status, 403);
   assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
   assert.equal(calls.access, 0);
-  assert.deepEqual(calls.flags, []);
   assert.deepEqual(calls.moved, []);
 });
 
@@ -265,7 +256,6 @@ test("still allowed: an agent that is a member of the target board moves the tas
   assert.equal(body.message, "Task moved successfully");
   assert.deepEqual(body.task, { id: 150, projectId: 15, title: "On the target board" });
   assert.deepEqual(calls.moved, [{ taskId: 150, targetProjectId: 15, agentId: "agent-a" }]);
-  assert.equal(calls.flags.some((flag) => flag.key === "htpr-8471-board-refusal-next-step"), false);
 });
 
 test("still allowed: a person without an agent moves onto the board with no agent membership check", async () => {
@@ -274,5 +264,4 @@ test("still allowed: a person without an agent moves onto the board with no agen
   assert.equal(body.success, true);
   assert.deepEqual(body.task, { id: 150, projectId: 15, title: "On the target board" });
   assert.deepEqual(calls.moved, [{ taskId: 150, targetProjectId: 15, agentId: null }]);
-  assert.equal(calls.flags.some((flag) => flag.key === "htpr-8471-board-refusal-next-step"), false);
 });

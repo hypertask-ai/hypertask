@@ -239,7 +239,7 @@ test("production restore honors explicit URLs, defaults, removed views, flag loa
   };
   const memory = { viewId: 7, defaultViewId: 5, boardId: 2 };
   const restored = run(memory);
-  assert.deepEqual(restored.calls, [{ viewId: 7, boardId: 2 }]);
+  assert.deepEqual(restored.calls, [{ viewId: 7 }]);
   assert.equal(restored.context.observedViewParam.current, null);
   restore(restored.context);
   assert.equal(restored.calls.length, 1, "restore runs once");
@@ -249,8 +249,7 @@ test("production restore honors explicit URLs, defaults, removed views, flag loa
   assert.deepEqual(run({ viewId: 7, defaultViewId: null }).calls, [], "new default beats an older pick");
   assert.deepEqual(run({ viewId: 999, defaultViewId: 5 }).calls, [], "deleted saved view falls back to default");
   assert.deepEqual(run({ viewId: 7, defaultViewId: 5 }, { pickedView: { current: true } }).calls, []);
-  assert.deepEqual(run(memory, { pickedBoard: { current: true } }).calls, [{ viewId: 7 }], "new board pick is not overwritten after flags load");
-  assert.deepEqual(run(memory, { boardTabsHidden: true }).calls, [{ viewId: 7 }], "no remembered board while the board tab row is hidden");
+  assert.deepEqual(run(memory, { pickedBoard: { current: true } }).calls, [{ viewId: 7 }], "a remembered board is never restored");
   const source = read(tasksFile);
   assert.match(source, /const selectView[\s\S]*rememberMyTasksView\(currentUser.id/);
   assert.match(source, /const updateSplit[\s\S]*rememberMyTasksView\(currentUser.id, \{ boardId: sources\[nextIndex - 1\]\?\.projectId/);
