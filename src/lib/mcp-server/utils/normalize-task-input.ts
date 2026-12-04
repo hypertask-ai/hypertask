@@ -5,24 +5,24 @@ import { parseHypertaskUrl } from './task-parser';
 function coerceTaskIdInput<T extends Record<string, any>>(obj: T): void {
   if (obj.task_id !== undefined) {
     if (Array.isArray(obj.task_id)) {
-      (obj as any).task_id = obj.task_id.map((id: unknown) =>
+      obj.task_id = obj.task_id.map((id: unknown) =>
         typeof id === 'string' ? parseInt(id, 10) : id
       );
     } else if (typeof obj.task_id === 'string') {
-      (obj as any).task_id = parseInt(obj.task_id, 10);
+      obj.task_id = parseInt(obj.task_id, 10);
     }
   }
   if (obj.unique_index !== undefined && typeof obj.unique_index === 'string') {
-    (obj as any).unique_index = parseInt(obj.unique_index, 10);
+    obj.unique_index = parseInt(obj.unique_index, 10);
   }
   if (obj.project_id !== undefined && typeof obj.project_id === 'string') {
-    (obj as any).project_id = parseInt(obj.project_id, 10);
+    obj.project_id = parseInt(obj.project_id, 10);
   }
   if (obj.target_project_id !== undefined && typeof obj.target_project_id === 'string') {
-    (obj as any).target_project_id = parseInt(obj.target_project_id, 10);
+    obj.target_project_id = parseInt(obj.target_project_id, 10);
   }
   if (obj.target_section_id !== undefined && typeof obj.target_section_id === 'string') {
-    (obj as any).target_section_id = parseInt(obj.target_section_id, 10);
+    obj.target_section_id = parseInt(obj.target_section_id, 10);
   }
 }
 
@@ -32,7 +32,7 @@ export function normalizeTaskInput<T extends Record<string, any>>(
   const normalized = { ...input };
   const id = typeof normalized.id === 'string' ? parseInt(normalized.id, 10) : normalized.id;
   if (id !== undefined && normalized.task_id === undefined) {
-    (normalized as any).task_id = id;
+    normalized.task_id = id;
   }
   coerceTaskIdInput(normalized);
   if (id !== undefined) {
@@ -75,7 +75,7 @@ export function normalizeTaskInput<T extends Record<string, any>>(
       if (extractedTicket && !ticketNumberFound) {
         ticketNumberFound = extractedTicket;
         if (key !== 'ticket_number' && !normalized.ticket_number) {
-          (normalized as any).ticket_number = extractedTicket;
+          normalized.ticket_number = extractedTicket;
           if (trimmedValue === extractedTicket || trimmedValue.toUpperCase() === extractedTicket) {
             delete normalized[key];
           }
@@ -85,21 +85,21 @@ export function normalizeTaskInput<T extends Record<string, any>>(
   }
 
   if (urlFound && urlParseResult) {
-    (normalized as any).project_id = urlParseResult.projectId;
-    (normalized as any).unique_index = urlParseResult.uniqueIndex;
+    normalized.project_id = urlParseResult.projectId;
+    normalized.unique_index = urlParseResult.uniqueIndex;
     
-    if ((normalized as any).task_id !== undefined) {
-      delete (normalized as any).task_id;
+    if (normalized.task_id !== undefined) {
+      delete normalized.task_id;
     }
     
-    if (Array.isArray((normalized as any).task_id)) {
-      delete (normalized as any).task_id;
+    if (Array.isArray(normalized.task_id)) {
+      delete normalized.task_id;
     }
   }
 
-  if (Array.isArray((normalized as any).task_id) && (normalized as any).task_id.length > 0) {
+  if (Array.isArray(normalized.task_id) && normalized.task_id.length > 0) {
     const urlIndices: number[] = [];
-    (normalized as any).task_id.forEach((id: any, index: number) => {
+    normalized.task_id.forEach((id: any, index: number) => {
       if (typeof id === 'string') {
         const urlParse = parseHypertaskUrl(id);
         if (urlParse && urlParse.projectId && urlParse.uniqueIndex) {
@@ -137,13 +137,13 @@ export function extractTicketNumber(text: string): string | null {
 export function normalizeCreateTaskInput<T extends Record<string, any>>(input: T): T {
   const normalized = { ...input };
   if (normalized.project_id !== undefined) {
-    (normalized as any).project_id =
+    normalized.project_id =
       typeof normalized.project_id === 'string'
         ? parseInt(normalized.project_id, 10)
         : normalized.project_id;
   }
   if (normalized.section_id !== undefined) {
-    (normalized as any).section_id =
+    normalized.section_id =
       typeof normalized.section_id === 'string'
         ? parseInt(normalized.section_id, 10)
         : normalized.section_id;

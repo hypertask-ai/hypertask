@@ -29,6 +29,7 @@ export const addCommentTool = {
       action === 'add' ? normalizeTaskInput(rawArgs) : rawArgs;
 
     const validatedInput = validateAndSanitizeAddCommentCrudInput(normalizedArgs);
+    const validatedAction = validatedInput.action;
 
     return executeWithService(
       context,
@@ -82,7 +83,7 @@ export const addCommentTool = {
           return { success: true, message: result.message };
         }
 
-        throw new Error(`Unknown action: ${(validatedInput as any).action}`);
+        throw new Error(`Unknown action: ${validatedAction}`);
       },
       validatedInput
     );
