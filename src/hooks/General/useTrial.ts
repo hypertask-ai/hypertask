@@ -8,7 +8,7 @@ import {
 } from "@/models/model";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { constructTrialPageURL } from "@/utils/helperFunctions/helperFunctions";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useRecoilState } from "@/lib/state";
@@ -58,21 +58,14 @@ const useTrial = ({ teamInfo, manageLink, plan, hasSubscription }: IProps) => {
         cancel,
       );
       console.log("🚀 ~ createCheckout ~ body:", body);
-      const url = await axios.post(CHECKOUT_SESSION_API_ENDPOINT, body);
-      router.push(url.data.url);
+      const url = await postJson<{ url: string }>(CHECKOUT_SESSION_API_ENDPOINT, body);
+      router.push(url.url);
     }
   };
 
   const getProjects = async (userId: number) => {
-    const response = await fetch(`/api/projects/getAll`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: userId }),
-    });
-    if (response.ok) {
-      const data: IProject[] = await response.json();
-      return data[0];
-    }
+    const data = await postJson<IProject[]>("/api/projects/getAll", { userId });
+    return data[0];
   };
 
   return { createCheckout, handleDurationChange, selectedTime };

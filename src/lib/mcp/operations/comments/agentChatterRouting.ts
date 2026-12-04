@@ -1,3 +1,5 @@
+import { RefusalError } from '@/lib/api/refusal'
+
 export const COMMENT_KINDS = ['question', 'qa', 'done'] as const
 
 export type CommentKind = (typeof COMMENT_KINDS)[number]
@@ -7,7 +9,7 @@ export function parseCommentKind(value: unknown): CommentKind | undefined {
   if (typeof value === 'string' && COMMENT_KINDS.includes(value as CommentKind)) {
     return value as CommentKind
   }
-  throw new Error(`kind must be one of: ${COMMENT_KINDS.join(', ')}`)
+  throw new RefusalError({ status: 400, reason: 'invalid_field', field: 'kind', message: `kind must be one of: ${COMMENT_KINDS.join(', ')}` })
 }
 
 export function routeComment({ agentId, kind, legacy }: {

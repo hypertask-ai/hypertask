@@ -49,7 +49,7 @@ test("chat switches read and update the shared full preferences cache without lo
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: 985 }), useRecoilState: () => [{}, () => {}] }, "@/store": {},
     "./useHydrated": { useHydrated: () => true }, "./useGetUserPreferences": { USER_PREFERENCES_QUERY_KEY: key, useGetUserPreferences: queryKey => { reads.push(queryKey); return {}; } },
-    "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_DEFAULTS: {}, AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenTickets"], readLocalAiChatAutoOpenPreferences: () => ({}) }, axios: { post: async () => {} },
+    "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_DEFAULTS: {}, AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenTickets"], readLocalAiChatAutoOpenPreferences: () => ({}) }, "@/lib/httpClient": { postJson: async () => {} },
   });
   prefs.useAiChatOpenPreferences().setPreference("aiChatOpenTickets", true); prefs.useSyncAiChatOpenPreferences();
   assert.equal(reads.length, 3); assert.ok(reads.every(value => value === key));

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import {
   USER_PREFERENCES_QUERY_KEY,
   useGetUserPreferences,
@@ -27,7 +27,7 @@ export const useSetCardPart = (shown: CardParts) => {
     const next: CardParts = { ...shown, [part]: value };
     writeParts(next);
     try {
-      await axios.post("/api/users/preferences", { cardParts: next });
+      await postJson("/api/users/preferences", { cardParts: next });
     } catch {
       writeParts(shown);
     } finally {

@@ -54,6 +54,7 @@ blank shell.
 - `/qa/login` not found means the QA login switch is off. Do not treat it as a bad password.
 - Straight-board signup creates a real user before the email is confirmed. Use a disposable address. Do not invite other people from that account.
 - Sign up for `htpr-7983-free-mode-signup` is on the phone when that flag is on for the guest. At OWNER_AND_QA a real guest sees neither the button nor the open chat. Do not change the audience to force them.
+- The phone shortcuts help entry in `src/components/sidebars/keyboardShortcuts.tsx` is always on. Bulk Sweep 5 retired `htpr-7045-shortcuts-help-phone`, so do not look for the flag or its off state.
 
 ### What proof to collect
 

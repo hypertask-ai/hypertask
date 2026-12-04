@@ -1,4 +1,4 @@
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 
 export type TaskDetailMeta = {
   priority: any;
@@ -17,9 +17,7 @@ export const getTaskDetailMeta = (taskId: number): Promise<TaskDetailMeta> => {
   const existing = inFlight.get(taskId);
   if (existing) return existing;
 
-  const request = axios
-    .get(`/api/tasks/detailMeta?taskId=${taskId}`)
-    .then((r) => r.data as TaskDetailMeta);
+  const request = getJson<TaskDetailMeta>(`/api/tasks/detailMeta?taskId=${taskId}`);
 
   inFlight.set(taskId, request);
   setTimeout(() => inFlight.delete(taskId), 0);

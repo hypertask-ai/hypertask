@@ -62,7 +62,7 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
     },
   };
   const homepage = loadModule("src/utils/api/Homepage/index.ts", { axios: api });
-  const archiveTask = loadModule("src/utils/api/global/apiHelpers/archiveTask.ts", { axios: api }).default;
+  const archiveTask = loadModule("src/utils/api/global/apiHelpers/archiveTask.ts", { "@/lib/httpClient": { postJson: async (url, body) => (await api.post(url, body)).data } }).default;
   const globalAPI = { archiveTask };
   const { undoTaskDelete } = loadModule("src/utils/undoActions/helperFuncs.ts", { "../api/global": globalAPI });
   let toastContent;

@@ -11,7 +11,7 @@ import {
   recordTaskCreateResponse,
   type TaskCreateTraceScope,
 } from "@/lib/analytics/productPerformance";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { createSerializableTaskPayload } from "../createTaskPayload";
 
 interface IProps {
@@ -92,7 +92,7 @@ const createNewTaskGloballyAPIHandler = async (
         omittedFields
       );
     }
-    const response = await axios.post(
+    const response = await postJsonWithResponse(
       globalConstants.createNewTaskGloballyRoute,
       payload
     );
@@ -102,7 +102,7 @@ const createNewTaskGloballyAPIHandler = async (
       startedAt,
       result: response.status === 200 ? "success" : "error",
       responseStatus: response.status,
-      serverTimingHeader: response.headers["server-timing"],
+      serverTimingHeader: response.headers.get("server-timing"),
       traceScope,
     });
     if (response.status === 406)
@@ -113,17 +113,14 @@ const createNewTaskGloballyAPIHandler = async (
       return { resposne: response.data, error: false };
     }
   } catch (error) {
+    const failure = error as { response?: { status?: number } };
     recordCreateResponse({
       userId: props.userId,
       projectId: props.projectId,
       startedAt,
       result: "error",
-      responseStatus: axios.isAxiosError(error)
-        ? (error.response?.status ?? 0)
-        : 0,
-      serverTimingHeader: axios.isAxiosError(error)
-        ? error.response?.headers["server-timing"]
-        : undefined,
+      responseStatus: failure.response?.status ?? 0,
+      serverTimingHeader: undefined,
       traceScope,
     });
     console.log("🚀 ~ createNewTaskGloballyAPIHandler ~ error:", error);

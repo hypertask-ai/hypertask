@@ -19,9 +19,9 @@
 - `inbox-decisions` With `htpr-7092-decisions` on, Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review. Flag off hides the split and the view.
 - `inbox-selected-count` With `htpr-7111-inbox-selected-count` on, the inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected. Flag off hides the label.
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
-- `agent-clear-blocker` With `htpr-8205-agent-clear-blocker` on, an agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list. Flag off does not require the reason, and that clear does not drop the Decisions row.
+- `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (flag retired; always on).
 - `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
-- `agent-waiting-person` With `htpr-8917-agent-waiting-person` on, a ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name. Flag off returns 404 for the agent write and hides the agent in that field.
+- `agent-waiting-person` A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
 - `sticky-inbox-splits` Desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs.
 - `inbox-zero-image` With `htpr-9071-inbox-zero-image` on, open `/inbox` on an account with no notifications. The inbox-zero image covers the screen with the words `INBOX ZERO`, and no `All` tab, split-tab row, footer tab row or phone dock sits on top of it. Tabs and the sticky bar stay when any split has a row, or when an unsaved comment draft remains. Flag off puts the bar back on the empty inbox. The gate is in `src/app/inbox/Inbox.tsx`.
 - `jev-inbox-triage` With `htpr-9045-jev-inbox-triage` on, Inbox Zero preview asks `typesafe/jev-1.14` which eligible rows are noise. A row is suggested for archive only when the answer is noise at 0.9 or higher. Mentions, assignments, reminders, due items, questions, money and access stay out. An unclear answer stays too. One confirmation still archives. Flag off drops the suggestion.
@@ -97,17 +97,17 @@ Setting or clearing a blocker comment also needs `htpr-7724-blocker-comment`
 (Everyone); with it off the write answers 404.
 Confirm the ticket shows Blocked by that person. POST `userId` null and confirm the clear.
 With the flag off, the same agent write returns 404. The in-app modal still saves.
-With `htpr-8917-agent-waiting-person` on, POST an accepted board-member `agentId` and no person.
+POST an accepted board-member `agentId` and no person.
 Open that agent's inbox and confirm the ticket is in Blocked by you.
 GET `/api/mcp/inbox/list?waiting_on=me` as that agent and confirm the same ticket.
-Sending both a person and an agent returns 400. Flag off returns 404 and hides the agent on the task.
+Sending both a person and an agent returns 400.
 
 ### Clear a blocker
 
-With `htpr-8205-agent-clear-blocker` on, an agent clears a blocker comment and sends a reason.
+An agent clears a blocker comment and sends a reason.
 Confirm the note says who cleared the blocker and includes the reason.
 Confirm the ticket leaves Decisions for the person who was asked.
-Omit the reason and confirm the write is refused. Flag off does not add that note.
+Omit the reason and confirm the write is refused.
 
 ### Row layout
 
