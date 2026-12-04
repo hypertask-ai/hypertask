@@ -143,6 +143,45 @@ test('preflight lets a dead workflow and its tests go while still capping additi
   assert.match(refused.output, /401 hand-written lines is over the 400-line cap/);
 });
 
+test('preflight lets a retired doc and skill go while still capping additions', (t) => {
+  const guide = 'docs/retired-guide.md';
+  const skill = '.claude/skills/retired/SKILL.md';
+  const plan = 'STALE_PLAN.md';
+  const baseFiles = { [guide]: 600, [skill]: 500, [plan]: 300 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/doc-guards.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new guard line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
+  const small = gitRepo(t, { [guide]: null, [skill]: null, [plan]: null, 'tests/doc-guards.test.cjs': 400 }, baseFiles);
+  distinctNext(small, 400);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /400 hand-written lines \(cap 400, 1400 .* skipped\)/);
+  const large = gitRepo(t, { [guide]: null, [skill]: null, [plan]: null, 'tests/doc-guards.test.cjs': 401 }, baseFiles);
+  distinctNext(large, 401);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /401 hand-written lines is over the 400-line cap/);
+});
+
+test('preflight still counts deleted operational files beside a retired doc', (t) => {
+  const guide = 'docs/retired-guide.md';
+  const collector = '.claude/skills/ship/scripts/collector.mjs';
+  const shell = 'scripts/retired-tool.sh';
+  const policyDoc = 'docs/ci-policy.yml';
+  const under = gitRepo(t, { [guide]: null, [shell]: null }, { [guide]: 600, [shell]: 100 });
+  const passed = preflight({ title: GOOD, base: 'production', cwd: under });
+  assert.equal(passed.ok, true, passed.output);
+  assert.match(passed.output, /100 hand-written lines \(cap 400, 600 .* skipped\)/);
+  const over = gitRepo(t, { [guide]: null, [collector]: null, [policyDoc]: null },
+    { [guide]: 600, [collector]: 250, [policyDoc]: 200 });
+  const refused = preflight({ title: GOOD, base: 'production', cwd: over });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
+});
+
 for (const status of ['added', 'modified', undefined, 'renamed']) {
   test(`flag definitions with status ${status} still count toward the cap`, () => {
     const change = { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500 };

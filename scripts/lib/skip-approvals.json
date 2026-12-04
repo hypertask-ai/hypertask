@@ -9,6 +9,11 @@
       "rule": "ci/pr-size-exclusions",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
+    },
+    "removedExcludedSuffixes/.md": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
     }
   }
 }

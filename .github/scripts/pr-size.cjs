@@ -14,10 +14,11 @@ const excluded = filename => policy.excludedFiles.includes(filename) ||
   policy.excludedSuffixes.some(suffix => filename.endsWith(suffix));
 
 const removedExcluded = filename => (policy.removedExcludedDirectories ?? []).some(directory => filename.startsWith(directory));
+const removedSuffixExcluded = filename => (policy.removedExcludedSuffixes ?? []).some(suffix => filename.endsWith(suffix));
 
 const ignoredFile = file =>
   (excluded(file.filename) && (!file.previous_filename || excluded(file.previous_filename))) ||
-  (file.status === 'removed' && removedExcluded(file.filename));
+  (file.status === 'removed' && (removedExcluded(file.filename) || removedSuffixExcluded(file.filename)));
 
 function countChangedFiles(files) {
   let counted = 0;

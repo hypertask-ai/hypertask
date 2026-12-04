@@ -10,6 +10,7 @@ const excluded = (filename) => policy.excludedFiles.includes(filename) ||
   policy.excludedSuffixes.some((suffix) => filename.endsWith(suffix));
 
 const removedExcluded = (filename) => (policy.removedExcludedDirectories ?? []).some((directory) => filename.startsWith(directory));
+const removedSuffixExcluded = (filename) => (policy.removedExcludedSuffixes ?? []).some((suffix) => filename.endsWith(suffix));
 
 function renameNames(path) {
   const braced = /^(.*)\{(.*) => (.*)\}(.*)$/.exec(path);
@@ -63,7 +64,8 @@ function countHandWritten(changes) {
       throw new Error('Invalid line counts from git diff; no trustworthy size count.');
     }
     if (change.filenames.every(excluded) ||
-      (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0]))) ignored += change.lines;
+      (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0])) ||
+      (change.status === 'removed' && change.filenames.every((f) => removedSuffixExcluded(f)))) ignored += change.lines;
     else if (removalWave) {
       counted += change.additions ?? change.lines;
       ignored += change.deletions ?? 0;
