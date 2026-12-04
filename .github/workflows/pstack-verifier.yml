@@ -54,6 +54,7 @@ jobs:
     outputs:
       empty: ${{ steps.plan.outputs.empty }}
       model: ${{ steps.plan.outputs.model }}
+      base-needed: ${{ steps.plan.outputs.base-needed }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { ref: "${{ github.sha }}", fetch-depth: 1, persist-credentials: false }
@@ -130,9 +131,56 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: "pstack-evidence-${{ github.run_id }}-${{ github.run_attempt }}", retention-days: 7, if-no-files-found: ignore, path: "${{ runner.temp }}/pstack-verifier/evidence" }
+  drive-base:
+    needs: [resolve, plan]
+    if: needs.resolve.outputs.stop != 'true' && needs.plan.result == 'success' && needs.plan.outputs.empty != 'true' && needs.plan.outputs.base-needed == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: read, packages: read }
+    outputs:
+      video: ${{ steps.before-video.outputs.artifact-url }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { ref: "${{ github.sha }}", fetch-depth: 1, persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { repository: "${{ github.repository }}", ref: "${{ needs.resolve.outputs.base }}", path: candidate-base, fetch-depth: 1, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: "^24.22.1", check-latest: true }
+      - name: Resolve dependency cache version
+        id: dependency-cache-version
+        run: |
+          echo "node-abi=$(node -p 'process.versions.modules')" >> "$GITHUB_OUTPUT"
+          echo "npm-major=$(npm --version | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+      - name: Restore node_modules cache
+        id: restore-node-modules
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with: { path: node_modules, key: "node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.dependency-cache-version.outputs.node-abi }}-npm${{ steps.dependency-cache-version.outputs.npm-major }}-${{ hashFiles('package-lock.json', 'package.json', '.npmrc', 'src/prisma/schema.prisma', 'prisma.config.ts') }}" }
+      - if: steps.restore-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: set -o pipefail; printf '%s\n' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
+        with: { name: "pstack-plan-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/plan" }
+      - continue-on-error: true
+        env: { HEAD_SHA: "${{ needs.resolve.outputs.sha }}", CORE_SMOKE_TRUSTED_DEPENDENCIES: "true", PSTACK_PLAN_FILE: "${{ runner.temp }}/pstack-verifier/plan/base-plan.json" }
+        run: |
+          bash scripts/pstack-verifier-job.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/candidate-base" "${{ runner.temp }}/pstack-verifier-base"
+          mkdir -p "${{ runner.temp }}/pstack-verifier/evidence"
+          cp "${{ runner.temp }}/pstack-verifier-base/evidence/evidence.json" "${{ runner.temp }}/pstack-verifier/evidence/base-evidence.json"
+      - id: before-video
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: "pstack-video-before-${{ github.run_id }}-${{ github.run_attempt }}", retention-days: 7, if-no-files-found: ignore, path: "${{ runner.temp }}/pstack-verifier-base/video" }
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: "pstack-base-evidence-${{ github.run_id }}-${{ github.run_attempt }}", retention-days: 7, if-no-files-found: ignore, path: "${{ runner.temp }}/pstack-verifier/evidence" }
   judge:
-    needs: [resolve, plan, drive]
-    if: always() && needs.resolve.outputs.stop != 'true' && needs.plan.result == 'success' && (needs.drive.result == 'success' || needs.drive.result == 'failure' || needs.drive.result == 'skipped')
+    needs: [resolve, plan, drive, drive-base]
+    if: always() && needs.resolve.outputs.stop != 'true' && needs.plan.result == 'success' && (needs.drive.result == 'success' || needs.drive.result == 'failure' || needs.drive.result == 'skipped') && (needs.drive-base.result == 'success' || needs.drive-base.result == 'failure' || needs.drive-base.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: read, packages: read, checks: read, statuses: read, actions: read }
@@ -144,6 +192,9 @@ jobs:
       - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
         continue-on-error: true
         with: { name: "pstack-evidence-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/evidence" }
+      - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
+        continue-on-error: true
+        with: { name: "pstack-base-evidence-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/evidence" }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { repository: valentinyeo/token-ladder, ref: 47c51b1319dfa188c02da589eea9997d4b63bf8a, path: token-ladder, fetch-depth: 1, persist-credentials: false }
       - name: Mint the hypertask-ci read token
@@ -206,15 +257,16 @@ jobs:
         env: { HEAD_SHA: "${{ needs.resolve.outputs.sha }}", CORE_SMOKE_TRUSTED_DEPENDENCIES: "true", PSTACK_PLAN_FILE: "${{ runner.temp }}/pstack-verifier/plan/base-plan.json" }
         run: |
           bash scripts/pstack-verifier-job.sh "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/candidate-base" "${{ runner.temp }}/pstack-verifier-base"
-          cp "${{ runner.temp }}/pstack-verifier-base/evidence/evidence.json" "${{ runner.temp }}/pstack-verifier/evidence/base-evidence.json"
+          cp "${{ runner.temp }}/pstack-verifier-base/evidence/evidence.json" "${{ runner.temp }}/pstack-verifier/evidence/base-evidence-fallback.json"
       - id: before-video
         if: steps.base-plan.outputs.needed == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: { name: "pstack-video-before-${{ github.run_id }}-${{ github.run_attempt }}", retention-days: 7, if-no-files-found: ignore, path: "${{ runner.temp }}/pstack-verifier-base/video" }
       - env:
           GH_TOKEN: "${{ github.token }}"
           GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
-          BEFORE_VIDEO: "${{ steps.before-video.outputs.artifact-url }}"
+          BEFORE_VIDEO: "${{ needs.drive-base.outputs.video || steps.before-video.outputs.artifact-url }}"
           AFTER_VIDEO: "${{ needs.drive.outputs.video }}"
           PSTACK_VERIFIER_ALT_MODEL: "${{ vars.PSTACK_VERIFIER_ALT_MODEL }}"
           HEAD_SHA: "${{ needs.resolve.outputs.sha }}"

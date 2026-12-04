@@ -176,5 +176,5 @@ test("the workflow uploads each video on its own and hands both links to the jud
   assert.equal(baseDrive >= 0 && before > baseDrive && decide > before, true);
   assert.equal(judge.steps[before].if, "steps.base-plan.outputs.needed == 'true'");
   assert.deepEqual([judge.steps[before].with.name, judge.steps[before].with["if-no-files-found"], judge.steps[before].with.path], ["pstack-video-before-${{ github.run_id }}-${{ github.run_attempt }}", "ignore", "${{ runner.temp }}/pstack-verifier-base/video"]);
-  assert.deepEqual([judge.steps[decide].env.BEFORE_VIDEO, judge.steps[decide].env.AFTER_VIDEO], ["${{ steps.before-video.outputs.artifact-url }}", "${{ needs.drive.outputs.video }}"]);
+  assert.deepEqual([judge.steps[decide].env.BEFORE_VIDEO, judge.steps[decide].env.AFTER_VIDEO], ["${{ needs.drive-base.outputs.video || steps.before-video.outputs.artifact-url }}", "${{ needs.drive.outputs.video }}"]);
 });

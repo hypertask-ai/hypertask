@@ -2508,3 +2508,93 @@ test("a judge-only journey failure carries the judge's reason into the verdict n
     }
   }
 });
+
+const filmedPlan = (extra = {}) => ({
+  ...binding,
+  actions: [{ op: "goto", path: "/inbox" }],
+  expect: [],
+  authorFamilies: ["deepseek"],
+  verifierModel: "deepseek/deepseek-v4.1-flash",
+  viewports: ["desktop", "phone"],
+  files: ["src/app/inbox/page.tsx"],
+  journeys: [{ journey: "change:primary", page: "", actions: [{ op: "goto", path: "/inbox" }], expect: [] }],
+  ...extra,
+});
+const journeyRun = (item, viewport, ok = true) => ({
+  journey: item.journey,
+  viewport,
+  steps: item.actions.map((action) => ({ action, ok, error: "" })),
+  expects: [],
+  navigations: [{ url: "http://127.0.0.1:3100/inbox", status: 200 }],
+  offOrigin: [],
+});
+
+test("the plan lane seeds the base plan and base-needed only for a visible filmed change", async (t) => {
+  const { eagerBasePlan, readPlan } = await load();
+  const fs = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const visible = fs.mkdtempSync(join(tmpdir(), "eager-base-visible-"));
+  const plain = fs.mkdtempSync(join(tmpdir(), "eager-base-plain-"));
+  const outFile = join(visible, "github-output");
+  const previousOut = process.env.GITHUB_OUTPUT;
+  t.after(() => {
+    if (previousOut === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previousOut;
+    fs.rmSync(visible, { recursive: true, force: true });
+    fs.rmSync(plain, { recursive: true, force: true });
+  });
+  process.env.GITHUB_OUTPUT = outFile;
+  fs.writeFileSync(outFile, "");
+  const seeded = eagerBasePlan(filmedPlan({ visible: true }), visible);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "base-needed=true\n");
+  const written = readPlan(JSON.parse(fs.readFileSync(join(visible, "plan", "base-plan.json"), "utf8")), binding);
+  assert.deepEqual(written.journeys.map((item) => item.journey), ["change:primary"]);
+  assert.deepEqual(written.viewports, ["desktop", "phone"]);
+  assert.equal(written.visible, true);
+  assert.deepEqual(seeded.journeys.map((item) => item.journey), ["change:primary"]);
+
+  process.env.GITHUB_OUTPUT = join(plain, "github-output");
+  fs.writeFileSync(process.env.GITHUB_OUTPUT, "");
+  assert.equal(eagerBasePlan(filmedPlan(), plain), null);
+  assert.equal(fs.readFileSync(process.env.GITHUB_OUTPUT, "utf8"), "base-needed=false\n");
+  assert.equal(fs.existsSync(join(plain, "plan", "base-plan.json")), false);
+});
+
+test("the judge skips the serial base rebuild when the parallel base evidence already covers it", async (t) => {
+  const { basePlanCommand, readBaseEvidence } = await load();
+  const fs = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const work = fs.mkdtempSync(join(tmpdir(), "base-parallel-"));
+  const outFile = join(work, "github-output");
+  const previousOut = process.env.GITHUB_OUTPUT;
+  fs.mkdirSync(join(work, "plan"), { recursive: true });
+  fs.mkdirSync(join(work, "evidence"), { recursive: true });
+  t.after(() => {
+    if (previousOut === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previousOut;
+    fs.rmSync(work, { recursive: true, force: true });
+  });
+  process.env.GITHUB_OUTPUT = outFile;
+  const change = { journey: "change:primary", page: "", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const area = { journey: "area:inbox", page: "inbox", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  fs.writeFileSync(join(work, "plan", "plan.json"), JSON.stringify(filmedPlan({ visible: true, journeys: [change, area] })));
+  fs.writeFileSync(join(work, "evidence", "base-evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone")] }));
+
+  fs.writeFileSync(outFile, "");
+  fs.writeFileSync(join(work, "evidence", "evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone"), journeyRun(area, "desktop"), journeyRun(area, "phone")] }));
+  assert.equal(basePlanCommand({ work, binding }), null);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "needed=false\n");
+  assert.equal(fs.existsSync(join(work, "plan", "base-plan.json")), false);
+
+  fs.writeFileSync(outFile, "");
+  fs.writeFileSync(join(work, "evidence", "evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone"), journeyRun(area, "desktop"), journeyRun(area, "phone", false)] }));
+  const written = basePlanCommand({ work, binding });
+  assert.deepEqual(written.journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "needed=true\n");
+  assert.deepEqual(JSON.parse(fs.readFileSync(join(work, "plan", "base-plan.json"), "utf8")).journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
+
+  fs.writeFileSync(join(work, "evidence", "base-evidence-fallback.json"), JSON.stringify({ ...binding, journeys: [journeyRun(area, "phone")] }));
+  assert.deepEqual(readBaseEvidence(work, binding).journeys.map((each) => `${each.journey}:${each.viewport}`), ["change:primary:desktop", "change:primary:phone", "area:inbox:phone"]);
+});

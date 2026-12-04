@@ -2024,6 +2024,7 @@ async function planCommand() {
   const dir = path.join(workDir(), "plan");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "plan.json"), `${JSON.stringify(plan)}\n`, { mode: 0o600 });
+  eagerBasePlan(plan, workDir());
   output({ empty: driveNeeded(plan) ? "false" : "true", model: plan.verifierModel });
 }
 export function shotDirFor(work, viewport, index) {
@@ -2072,11 +2073,11 @@ export function readNightlyRed(call = gh) {
   return red;
 }
 export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
-  if (!plan || !Array.isArray(plan.journeys) || !plan.journeys.length || !evidence || evidence.preview === "down") return null;
+  if (!plan || !Array.isArray(plan.journeys) || !plan.journeys.length || evidence?.preview === "down") return null;
   const cap = Number.isInteger(limit) && limit >= 0 ? limit : BASE_REDRIVE_LIMIT;
   if (cap === 0) return null;
   const viewports = planViewports(plan);
-  const runs = Array.isArray(evidence.journeys) ? evidence.journeys : [];
+  const runs = Array.isArray(evidence?.journeys) ? evidence.journeys : [];
   const selected = [];
   let areas = 0;
   for (const item of plan.journeys) {
@@ -2118,17 +2119,50 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
   if (filming && viewports.some(Boolean)) next.viewports = [...VIEWPORT_NAMES];
   return next;
 }
+export function eagerBasePlan(plan, work = workDir()) {
+  const basePlan = plan?.visible === true ? baseRedrivePlan(plan, null) : null;
+  if (basePlan) {
+    const dir = path.join(work, "plan");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "base-plan.json"), `${JSON.stringify(basePlan)}\n`, { mode: 0o600 });
+  }
+  output({ "base-needed": basePlan ? "true" : "false" });
+  return basePlan;
+}
+function readEvidenceFile(work, name, binding) {
+  try {
+    return readJourneyEvidence(readFileSync(path.join(work, "evidence", name), "utf8"), binding);
+  } catch {
+    return null;
+  }
+}
+export function readBaseEvidence(work, binding) {
+  let merged = null;
+  for (const name of ["base-evidence.json", "base-evidence-fallback.json"]) {
+    const body = readEvidenceFile(work, name, binding);
+    if (body) merged = { ...(merged ?? body), journeys: [...(merged?.journeys ?? []), ...body.journeys] };
+  }
+  return merged;
+}
+export function baseEvidenceCovers(basePlan, baseEvidence) {
+  if (!basePlan || !baseEvidence) return false;
+  const runs = Array.isArray(baseEvidence.journeys) ? baseEvidence.journeys : [];
+  const planViewportList = planViewports(basePlan);
+  return basePlan.journeys.every((item) => (Array.isArray(item.viewports) ? item.viewports : planViewportList).every((viewport) => {
+    const run = runs.find((each) => each.journey === item.journey && runViewport(each) === viewport) ?? null;
+    return !!run && matchesViewportEvidence(item, run, viewport);
+  }));
+}
 export function basePlanCommand({ work = workDir(), binding = bindingNow() } = {}) {
   const plan = readPlan(readFileSync(path.join(work, "plan", "plan.json"), "utf8"), binding);
-  let evidence = null;
-  try {
-    evidence = readJourneyEvidence(readFileSync(path.join(work, "evidence", "evidence.json"), "utf8"), binding);
-  } catch {
-    evidence = null;
-  }
-  const basePlan = baseRedrivePlan(plan, evidence);
+  const basePlan = baseRedrivePlan(plan, readEvidenceFile(work, "evidence.json", binding));
   if (!basePlan) {
     console.log("base side journeys: (none)");
+    output({ needed: "false" });
+    return null;
+  }
+  if (baseEvidenceCovers(basePlan, readBaseEvidence(work, binding))) {
+    console.log(`base side journeys: already driven (${basePlan.journeys.map((item) => item.journey).join(", ")})`);
     output({ needed: "false" });
     return null;
   }
@@ -2248,10 +2282,7 @@ async function judgeCommand() {
     try {
       evidence = evidence ? readJourneyEvidence(evidence, binding) : null;
     } catch { evidence = null; }
-    let baseEvidence = null;
-    try {
-      baseEvidence = readJourneyEvidence(readFileSync(path.join(workDir(), "evidence", "base-evidence.json"), "utf8"), binding);
-    } catch { baseEvidence = null; }
+    const baseEvidence = readBaseEvidence(workDir(), binding);
     const bugfixProved = bugfixNoPath && noRepro ? await reproFirstProof(binding) : false;
     compared = await judgeJourneys({ plan, evidence, baseEvidence, picked, redFeatures: readNightlyRed(), bugfixProved, reuseJudged: true });
   } else if (!plan.fail && !plan.unevaluated && plan.actions.length && evidence && picked.model === plan.verifierModel) {
