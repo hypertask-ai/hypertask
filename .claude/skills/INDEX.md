@@ -37,14 +37,11 @@ Read the "when to load" column, open that SKILL.md, and follow it, including its
 | update-docs | Before the PR (user-visible change) | .claude/skills/update-docs/SKILL.md |
 | verify-qa | Retired name: load verify-hypertask for the production proof after deploy. The retired file at `.claude/skills/verify-qa/SKILL.md` is not an entry point | .claude/skills/verify-hypertask/SKILL.md |
 | verify-design | Retired name: load verify-hypertask for design QA on design-pass, Figma and visible UI tickets. The retired file at `.claude/skills/verify-design/SKILL.md` is not an entry point | .claude/skills/verify-hypertask/SKILL.md |
-| figma-design | Before any Figma mockup, wireframe, icon, design system or design hand-off: connect through the claude.ai Figma connector, work in Yeo UX, rebuild real captures, keep each app's design system page current | .claude/skills/figma-design/SKILL.md |
-| artifact-wireframe | Any wireframe or redesign shown as a clickable claude.ai Artifact: one self-contained HTML file, republished to the same link per change, with light and dark QA | .claude/skills/artifact-wireframe/SKILL.md |
-| design-lead | A manager session told it is the design lead: audit the live app, file design problem tickets, prepare wireframes for Valentin's sign-off, review UI PRs Before / After / Why. Never codes | .claude/skills/design-lead/SKILL.md |
 | verify-hypertask | The one verification skill: local before the PR (390x844 shot), Visual Regression before a UI merge, production after deploy, design QA against the ticket frame | .claude/skills/verify-hypertask/SKILL.md |
 
 Performance reviews use the official shared pstack installation, not repository copies. Before reporting measurements, load `~/.agents/skills/principle-explain-the-number/SKILL.md` and `~/.agents/skills/benchmark-checklist/SKILL.md`. Install or repair pstack from its official source if either path is missing; never copy its contents into this repository.
 
-Design work uses `figma-design` and `artifact-wireframe` in this repo's `.claude/skills/`. A design lead session loads `design-lead`, which points at both. When a change touches auth, billing, or user data, `fix-bug` also reads `.claude/skills/fix-bug/reference/security-findings.md`.
+Design work uses the shared `figma-design` and `design-lead` skills under `~/.agents/skills/`. When a change touches auth, billing, or user data, `fix-bug` also reads `.claude/skills/fix-bug/reference/security-findings.md`.
 
 Visible UI, minor or major, builds behind a private Owner + QA flag with no pre-build wireframe sign-off (Valentin, 2026-12-02). When it is live for Owner + QA, the ticket comment gives the flag link, live verification screenshots, what changed, what Valentin should look at, and any new component it adds. `wireframe` is optional, only when a ticket or Valentin asks for one.
 
