@@ -39,6 +39,18 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7137-bulk-archive-undo-all",
+  "htpr-7534-writing-questions",
+  "htpr-7601-only-viewed-ticket-questions",
+  "htpr-7677-board-card-data-once",
+  "htpr-7857-heartbeat-step-cap",
+  "htpr-7862-chat-deferred-tools",
+  "htpr-8199-follow-shortcut-feedback",
+  "htpr-8250-new-subtask-button",
+  "htpr-8427-kanban-archive-shortcut",
+  "htpr-8881-board-view-filters",
+  "htpr-8928-bulk-archive-instant-hide",
+  "htpr-8976-mouse-multiselect",
   "htpr-7050-ctrl-o-links", "htpr-7045-shortcuts-help-phone", "htpr-7649-sidebar-view-saved", "htpr-7725-saved-view-assignee", "htpr-7990-task-move-refusal", "htpr-8217-agent-follow-reminder",
   "htpr-8804-visible-links-first", "htpr-8962-one-send-clears-inbox", "htpr-8987-chat-blocker-read", "htpr-8997-id-row", "htpr-7074-ticket-page-cls", "htpr-7121-mcp-not-found-detail",
   "htpr-7350-card-title-wrap", "htpr-7723-task-waiting-on", "htpr-8090-assignee-inbox", "htpr-7780-docs-routing", "htpr-8052-fullscreen-chat-return", "htpr-8146-settings-name",

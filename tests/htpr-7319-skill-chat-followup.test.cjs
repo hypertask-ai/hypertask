@@ -295,7 +295,7 @@ async function withCompose(options, check) {
   const set = (atom, next) => { const value = typeof next === "function" ? next(get(atom)) : next; if (atom === atoms.composeTaskChatIntroAtom && value) introWrites.push(value); values.set(atom, value); subscribers.forEach((fn) => fn()); };
   const setters = new Map(Object.values(atoms).map((atom) => [atom, (next) => set(atom, next)]));
   const state = { useRecoilValue: (atom) => React.useSyncExternalStore(subscribe, () => get(atom)), useSetRecoilState: (atom) => setters.get(atom), useRecoilState: (atom) => [React.useSyncExternalStore(subscribe, () => get(atom)), setters.get(atom)] };
-  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7312_CTRLJ_SKILLS_FLAG, keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, keys.HTPR_7601_ONLY_VIEWED_TICKET_QUESTIONS_FLAG]);
+  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7312_CTRLJ_SKILLS_FLAG, keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG]);
   if (options.enabled !== false) flags.add(flag);
   if (options.paged) flags.add(keys.HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   for (const key of options.extraFlags ?? []) flags.add(key);
@@ -485,8 +485,8 @@ test("missing follow-up output restores the normal intro and one ordinary questi
   });
 });
 
-test("skill generation suppresses competing questions even with both questions-call bugfix flags off", async () => {
-  await withCompose({ disabledFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG, keys.HTPR_7601_ONLY_VIEWED_TICKET_QUESTIONS_FLAG] }, async (view) => {
+test("skill generation suppresses competing questions even with the single questions-call flag off", async () => {
+  await withCompose({ disabledFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG] }, async (view) => {
     assert.equal(view.requests.length, 1);
     assert.ok(document.querySelector('[aria-label="AI is thinking"]'));
     assert.equal(view.introWrites.length, 0);

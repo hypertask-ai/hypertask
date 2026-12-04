@@ -7,14 +7,6 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 const root = path.resolve(__dirname, '..');
 const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8');
 
-test('HTPR-8199 follow feedback is a reversible bugfix for everyone', () => {
-  const { default: flag } = loadModule('src/lib/flags/definitions/htpr-8199-follow-shortcut-feedback.ts');
-  assert.equal(flag.key, 'htpr-8199-follow-shortcut-feedback');
-  assert.equal(flag.kind, 'bugfix');
-  assert.equal(flag.defaultMode, 'EVERYONE');
-  assert.equal(flag.releaseRisk.risk, 'small');
-});
-
 test('follow notes name why the follow did nothing', () => {
   const { followNote } = loadModule('src/lib/followers/followNote.ts');
   assert.equal(followNote('Task owner cannot be added as follower.'), 'You own this task, so you already get its updates');
@@ -24,20 +16,21 @@ test('follow notes name why the follow did nothing', () => {
   assert.equal(followNote(undefined), 'Could not follow this task');
 });
 
-test('both follow surfaces show the note only when the flag is on', () => {
+test('both follow surfaces always name the reason', () => {
   for (const file of [
     'src/hooks/General/useFollowerKanban.ts',
     'src/hooks/MultiPages/Tasks/useFollowersPost.ts',
   ]) {
     const source = read(file);
-    assert.match(source, /HTPR_8199_FOLLOW_SHORTCUT_FEEDBACK_FLAG/, `${file} must gate the note`);
-    assert.match(source, /useFlag\(HTPR_8199_FOLLOW_SHORTCUT_FEEDBACK_FLAG\)/, `${file} must read the flag`);
-    assert.match(source, /followNote\(/, `${file} must name the reason`);
+    assert.doesNotMatch(source, /useFlag\(/, `${file} must not gate the note`);
+    assert.match(source, /toast\(followNote\(/, `${file} must name the reason`);
   }
   const boardHook = read('src/hooks/General/useFollowerKanban.ts');
   assert.match(boardHook, /queryClient\.fetchQuery\(\{\n {6}queryKey: \["followersFor:", taskId\]/);
   assert.doesNotMatch(boardHook, /queryClient\.getQueryData\(\["followersFor:"/);
+  assert.match(boardHook, /\n {4}if \(!matchedObject\) \{\n {6}toast\("You do not follow this task"\);/);
 
   const ownerCase = read('src/hooks/MultiPages/Tasks/useFollowersPost.ts');
-  assert.match(ownerCase, /if \(!followsWithNote\) \{\n {6}if \(check\) return;\n {6}if \(parseInt\(task\.userId as string\) === userId\) return;/);
+  assert.doesNotMatch(ownerCase, /followsWithNote/);
+  assert.match(ownerCase, /if \(response\.status === 200\) \{[\s\S]*?toast\("Added as follower"\);/);
 });

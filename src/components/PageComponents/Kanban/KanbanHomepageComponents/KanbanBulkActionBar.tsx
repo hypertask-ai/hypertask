@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useState } from "react";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7260_KANBAN_SELECT_ALL_FLAG } from "@/lib/flags/keys";
-import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 import { BulkActionButtons } from "@/components/PageComponents/MyTasks/MyTasksBulkActionBar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { MOBILE_TARGET } from "@/lib/configs/general.config";
@@ -21,7 +20,6 @@ const phoneBarStyle = { bottom: "calc(var(--mobile-dock-h, 0px) + 16px + env(saf
 const KanbanBulkActionBar = () => {
   const isMobile = useContext(MobileViewContext);
   const selectAllEnabled = useFlag(HTPR_7260_KANBAN_SELECT_ALL_FLAG);
-  const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const [showHint, setShowHint] = useState(false);
   const {
     selectedCount,
@@ -33,7 +31,7 @@ const KanbanBulkActionBar = () => {
   } = useKanbanBulkSelection();
 
   useEffect(() => {
-    if (!mouseMultiselect || isMobile) return;
+    if (isMobile) return;
     if (selectedCount === 0) {
       setShowHint(false);
       return;
@@ -47,7 +45,7 @@ const KanbanBulkActionBar = () => {
     } catch {
       return;
     }
-  }, [isMobile, mouseMultiselect, selectedCount, showHint]);
+  }, [isMobile, selectedCount, showHint]);
 
   if (selectedCount === 0) return null;
 
@@ -67,7 +65,7 @@ const KanbanBulkActionBar = () => {
         {selectedCount} selected
         {failedIds.size > 0 ? ` · ${failedIds.size} failed` : ""}
       </span>
-      {mouseMultiselect && showHint && (
+      {(showHint) && (
         <span className="text-meta text-text-light-gray">
           Ctrl+click or Shift+click for more
         </span>
