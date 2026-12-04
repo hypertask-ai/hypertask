@@ -1,10 +1,10 @@
 import { userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError } from "@/lib/planLimits";
-import type { Prisma, Status } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 import { PriorityConstants } from "@/lib/constants/constants";
 import { slackAccessibleProjectWhere } from "@/lib/slack/projectScope";
-import { taskMcpGetInclude, mapTaskToMcpGetResponse } from "@/lib/mcp/tasks/mappers";
+import { taskMcpGetInclude } from "@/lib/mcp/tasks/mappers";
 import { resolveLabelIds, setTaskLabels } from "@/lib/mcp/tasks/services";
 import prisma from "@/lib/prisma";
 import {
@@ -42,10 +42,10 @@ import { createTaskCore } from "@/utils/controllers/tasks/createTaskCore";
 import { updateTaskSingle } from "@/utils/controllers/tasks/single";
 import { upsertTaskToTurbopuffer } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 import { persistUrlsForComment } from "@/utils/controllers/urls/extractUrlsFromContent";
-import { markdownToHtml } from "@/utils/helperFunctions/markdownToHtml";
-import { sanitizeRichHtml } from "@/utils/helperFunctions/sanitizeRichHtml";
 import generateRank from "@/utils/generateRank";
 import type { IUser } from "@/models/model";
+
+import { mapSlackTask, toActivityUser, toStoredHtml, requiredString, optionalString, optionalStringArray, optionalNumber, requiredPositiveInt, clampLimit, priorityToIndex, priorityTitle, normalizeStatus, normalizeWritableStatus, parseOptionalDate, parseNullableDate, headerBlock } from "@/lib/slack/actionHelpers";
 
 export type SlackAction =
   | { action: "create_task"; params: Record<string, unknown> }
@@ -777,123 +777,4 @@ async function projectMemberIds(projectId: number): Promise<number[]> {
 
 async function isProjectMember(projectId: number, userId: number): Promise<boolean> {
   return (await projectMemberIds(projectId)).includes(userId);
-}
-
-function mapSlackTask(task: any, userId: number): SlackTaskView {
-  const mapped = mapTaskToMcpGetResponse(task, userId);
-  return {
-    boardTitle: mapped.boardTitle,
-    commentCount: mapped.totalComments,
-    dueDate: mapped.dueDate,
-    priority: mapped.priority,
-    projectId: mapped.projectId,
-    section: mapped.section,
-    status: mapped.status,
-    ticketNumber: mapped.ticketNumber,
-    title: mapped.title,
-    uniqueIndex: mapped.uniqueIndex,
-  };
-}
-
-function toActivityUser(actor: SlackActor): IUser {
-  return {
-    ...actor.user,
-    uid: "",
-    joinedAt: new Date(),
-    stripe_customer_id: "",
-    UserSettingId: "",
-    UserSetting: {} as IUser["UserSetting"],
-    photoURL: actor.user.photoURL ?? undefined,
-    displayName: actor.user.displayName ?? undefined,
-  } as IUser;
-}
-
-function toStoredHtml(value: string): string {
-  return sanitizeRichHtml(markdownToHtml(value));
-}
-
-function requiredString(value: unknown, label: string): string {
-  const result = optionalString(value);
-  if (!result) throw new Error(`${label} is required.`);
-  return result;
-}
-
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function optionalStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
-    : [];
-}
-
-function optionalNumber(value: unknown): number | undefined {
-  const number = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(number) ? number : undefined;
-}
-
-function requiredPositiveInt(value: unknown, label: string): number {
-  const number = optionalNumber(value);
-  if (!number || !Number.isInteger(number) || number <= 0) {
-    throw new Error(`${label} must be a positive integer.`);
-  }
-  return number;
-}
-
-function clampLimit(value: unknown, fallback: number): number {
-  const number = optionalNumber(value);
-  return Math.min(Math.max(Math.floor(number ?? fallback), 1), 20);
-}
-
-function priorityToIndex(value?: string): number {
-  if (!value) return 0;
-  const normalized = value.trim().toLowerCase();
-  const match = PriorityConstants.find(
-    (priority) => priority.Priority_Value.toLowerCase() === normalized,
-  );
-  if (!match) throw new Error("Priority must be low, medium, high, urgent, or no priority.");
-  return match.priority_index;
-}
-
-function priorityTitle(value: string): string {
-  const index = priorityToIndex(value);
-  return PriorityConstants.find((priority) => priority.priority_index === index)!.Priority_Value;
-}
-
-function normalizeStatus(value?: string): Status | undefined {
-  if (!value) return undefined;
-  const normalized = value.toLowerCase();
-  if (normalized === "normal") return "Normal";
-  if (normalized === "archive" || normalized === "archived") return "Archive";
-  if (normalized === "deleted") return "Deleted";
-  throw new Error("Status must be Normal, Archive, or Deleted.");
-}
-
-function normalizeWritableStatus(value?: string): Status | undefined {
-  const status = normalizeStatus(value);
-  if (status === "Deleted") {
-    throw new Error("Slack can only set task status to Normal or Archive.");
-  }
-  return status;
-}
-
-function parseOptionalDate(value: unknown): Date | undefined {
-  const raw = optionalString(value);
-  if (!raw) return undefined;
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) throw new Error(`Invalid due date: "${raw}".`);
-  return date;
-}
-
-function parseNullableDate(value: unknown): Date | null {
-  if (value === null || value === "") return null;
-  const raw = requiredString(value, "Due date");
-  const date = new Date(raw);
-  if (Number.isNaN(date.getTime())) throw new Error(`Invalid due date: "${raw}".`);
-  return date;
-}
-
-function headerBlock(text: string): SlackBlock {
-  return { type: "section", text: { type: "mrkdwn", text } };
 }
