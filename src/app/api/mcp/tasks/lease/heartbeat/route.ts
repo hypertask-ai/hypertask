@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -8,8 +10,13 @@ import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tas
 import {
   clampLeaseTtlSeconds,
   isValidLeaseToken,
-  isValidTaskId,
 } from '@/lib/mcp/tasks/lease';
+
+const bodySchema = z.object({
+  task_id: z.number({ error: 'task_id must be a positive integer' }).int({ error: 'task_id must be a positive integer' }).positive({ error: 'task_id must be a positive integer' }).max(2147483647, { error: 'task_id must be a positive integer' }),
+  ttl_seconds: z.number({ error: 'ttl_seconds must be a finite number' }).optional(),
+  lease_token: z.custom<string>(isValidLeaseToken, { error: 'lease_token must be a UUID' }).optional(),
+});
 
 type LeaseRow = {
   taskId: number;
@@ -37,49 +44,16 @@ export async function POST(request: NextRequest) {
   const roleRefusal = await requireAgentWriteRole(ctx);
   if (roleRefusal) return roleRefusal;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { success: false, error: 'Request body must be valid JSON' },
-      { status: 400 }
-    );
+  const body = await readJsonBody<unknown>(request, {
+    invalidJson: () => NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 }),
+    invalidObject: () => NextResponse.json({ success: false, error: 'Request body must be a JSON object' }, { status: 400 }),
+  });
+  if (!body.ok) return body.response;
+  const parsed = bodySchema.safeParse(body.body);
+  if (!parsed.success) {
+    return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
   }
-
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json(
-      { success: false, error: 'Request body must be a JSON object' },
-      { status: 400 }
-    );
-  }
-
-  const { task_id, ttl_seconds, lease_token } = body as {
-    task_id?: unknown;
-    ttl_seconds?: unknown;
-    lease_token?: unknown;
-  };
-  if (!isValidTaskId(task_id)) {
-    return NextResponse.json(
-      { success: false, error: 'task_id must be a positive integer' },
-      { status: 400 }
-    );
-  }
-  if (
-    ttl_seconds !== undefined &&
-    (typeof ttl_seconds !== 'number' || !Number.isFinite(ttl_seconds))
-  ) {
-    return NextResponse.json(
-      { success: false, error: 'ttl_seconds must be a finite number' },
-      { status: 400 }
-    );
-  }
-  if (lease_token !== undefined && !isValidLeaseToken(lease_token)) {
-    return NextResponse.json(
-      { success: false, error: 'lease_token must be a UUID' },
-      { status: 400 }
-    );
-  }
+  const { task_id, ttl_seconds, lease_token } = parsed.data;
 
   try {
     const task = await findTaskByIdentifier(
