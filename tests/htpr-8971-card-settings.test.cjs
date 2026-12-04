@@ -151,7 +151,7 @@ test("a frequently used Board settings does not move or duplicate Card settings"
 
 test("Card settings is a Profile section made only of switches, one per part", () => {
   const nav = loader({
-    "next/navigation": {}, nookies: {}, "@/lib/state": {}, "@/store": {}, "@/lib/demo/isGuestClient": {},
+    "next/navigation": {}, "@/lib/clientCookies": {}, "@/lib/state": {}, "@/store": {}, "@/lib/demo/isGuestClient": {},
     "@tanstack/react-query": {}, "react-hot-toast": {}, "@/lib/searchArchive": {},
     "@/utils/api/global/apiHelpers/getAllProjectsMinimal": {},
   })("src/components/Modals/Settings/settingsNavigation.ts");

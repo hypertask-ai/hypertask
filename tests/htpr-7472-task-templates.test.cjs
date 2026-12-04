@@ -472,7 +472,7 @@ test("shared instruction textarea retains context defaults, fillHeight and contr
 });
 test("settings navigation places templates directly after Custom instructions in Board scope", () => {
   const navigation = loadModule("src/components/Modals/Settings/settingsNavigation.ts", {
-    "next/navigation": {}, "nookies": {}, "@/lib/state": {}, "@/store": {},
+    "next/navigation": {}, "@/lib/clientCookies": {}, "@/lib/state": {}, "@/store": {},
     "@/lib/demo/isGuestClient": {}, "@/lib/searchArchive": {},
     "@/utils/api/global/apiHelpers/getAllProjectsMinimal": {}, "@tanstack/react-query": {},
   });
