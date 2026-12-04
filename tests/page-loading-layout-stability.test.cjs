@@ -443,6 +443,7 @@ function editorPanels(cachedStaticFirst = false) {
   return load("src/components/RTE/TaskDetailEditorPanels.tsx", {
     useFlag: (key) => key === "cached-static-first" && cachedStaticFirst,
 
+    HTPR_7091_STATIC_DESCRIPTION_FIRST_FLAG: "static-first",
     HTPR_7395_CACHED_STATIC_FIRST_FLAG: "cached-static-first",
     HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
     HTPR_7393_COMMENT_INLINE_AI_FLAG: "comment-inline-ai",
