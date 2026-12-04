@@ -22,6 +22,7 @@ import {
 } from "@/models/CreateTaskModalModels/model";
 import { IProject, ITask } from "@/models/model";
 import { purgeLegacyCreateTaskDrafts } from "@/lib/createTaskDraftCleanup";
+import { normalizeCreateTaskFormDate } from "@/lib/createTaskFormDate";
 import {
   currentProjectAtom,
   newTaskCreatedAtom,
