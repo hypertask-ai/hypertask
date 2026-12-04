@@ -5,6 +5,7 @@ import { completePendingStripeCancellation } from "@/lib/pendingStripeSubscripti
 import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
 import type { PinnedApiVersionSubscription } from "@/lib/subscription";
+import { subscriptionStatusGrantsAccess } from "@/lib/subscriptionAccess";
 import { ISubscriptionPlan } from "@/models/model";
 import { convertTimestampToDate } from "@/utils/helperFunctions/helperFunctions";
 import {
@@ -100,6 +101,7 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
   }
 
   assertHeld();
+  const grantsAccess = subscriptionStatusGrantsAccess(subscription.status);
   const activated = await prisma.$transaction(async (tx) => {
     const updatedPlan = await tx.subscriptionPlan.updateMany({
       where: {
@@ -144,9 +146,12 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
       },
     });
 
-    if (updatedTeam.count === 0) throw new SupersededSubscriptionUpdateError();
+    if (updatedTeam.count === 0) {
+      if (grantsAccess) throw new SupersededSubscriptionUpdateError();
+      return false;
+    }
 
-    return true;
+    return grantsAccess;
   }).catch(falseWhenSuperseded);
 
   if (!activated) return;

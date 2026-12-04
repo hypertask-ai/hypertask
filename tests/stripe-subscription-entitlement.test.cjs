@@ -13,6 +13,7 @@ const jiti = require("jiti")(__filename, {
   },
 });
 const entitlementPolicy = jiti(path.join(root, "src/utils/controllers/stripe/webhook/subscriptionEntitlement.ts"));
+const subscriptionAccess = jiti(path.join(root, "src/lib/subscriptionAccess.ts"));
 const { clearStoredSubscriptionEntitlement: clearEntitlement } = jiti(
   path.join(root, "src/lib/clearStoredSubscriptionEntitlement.ts"),
 );
@@ -59,6 +60,7 @@ function loadController(prisma, options = {}) {
       convertTimestampToDate: (timestamp) => new Date(timestamp * 1000),
     },
     "./subscriptionEntitlement": entitlementPolicy,
+    "@/lib/subscriptionAccess": subscriptionAccess,
     "@/lib/clearStoredSubscriptionEntitlement": {
       clearStoredSubscriptionEntitlement: (teamId, subscriptionId, status) =>
         clearEntitlement(teamId, subscriptionId, status, prisma),
@@ -779,4 +781,16 @@ test("a paid monthly-to-yearly change updates price and interval without droppin
   assert.equal(h.storedStatus(), "active");
   assert.equal(h.calls.plans.at(-1).data.priceId, "price_year");
   assert.equal(h.calls.plans.at(-1).data.interval, "year");
+});
+
+test("a superseded non-entitling update persists its status without granting access", async () => {
+  const h = loadSubscriptionUpdated({ activeSubscriptionPlanId: "sub_new", planSubscriptionId: "sub_old", planStatus: "active" });
+  await h.controller(stripeSubscription("sub_old", "unpaid"), stripePlan);
+  assert.equal(h.storedStatus(), "unpaid");
+  assert.equal(h.activeId(), "sub_new");
+  assert.equal(h.calls.users.length, 0);
+  assert.equal(storePlanIdForTeam({
+    id: "customer-team", activeSubscriptionPlanId: null,
+    subscriptionPlan: [{ subscriptionId: "sub_old", subscriptionStatus: h.storedStatus(), priceId: "price_1TMlqDIhmcH60VccRZGW1xK3" }],
+  }), "Free");
 });
