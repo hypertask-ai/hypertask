@@ -179,7 +179,7 @@ export async function classifyMcpAuthFailure(
     return 'invalid_token'
   } catch (error) {
     if (snapshot) boundedMcpAuthLog('[MCP Auth] Failed to classify rejection:', error)
-    else console.error('[MCP Auth] Failed to classify rejection:', error)
+    else console.warn('[MCP Auth] Failed to classify rejection:', error)
     return 'invalid_token'
   }
 }
