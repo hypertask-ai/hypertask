@@ -67,8 +67,10 @@ const RemindMeTaskDetail:React.FC<ArchiveTaskNotificationProps> = (
         <>
 
                 <button
+                    type="button"
+                    aria-label="Snooze"
                     onClick={()=>toggleRemindMeModal()}
-                    className="relative group flex gap-1 items-center"
+                    className={`relative group flex min-h-6 min-w-6 ${headerIconSizeEnabled ? "-m-0.5" : "-m-[3px]"} items-center justify-center gap-1`}
                 >
                     <Tooltip
                         left={-100}

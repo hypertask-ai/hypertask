@@ -7,6 +7,8 @@ import { useTaskTime, useTimerNow } from "@/hooks/Task Detail/useTimeTracking";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import { formatElapsed } from "@/lib/timeDuration";
 import { OPEN_TASK_TIME_LOG_EVENT } from "@/lib/timeLogModal";
+import { MOBILE_TARGET } from "@/lib/configs/general.config";
+import { useMobileView } from "@/lib/contexts/mobileContext";
 import { LocalRightSideInfo, TaskInfoRow, TaskInfoValue } from "../MainPageComponents";
 
 export { formatElapsed, useTimerNow };
@@ -23,6 +25,8 @@ const TaskTime = ({
   timeTrackingEnabled?: boolean;
 }) => {
   const [showTimeLog, setShowTimeLog] = useState(false);
+  const isPhone = useMobileView();
+  const phoneTarget = isPhone ? MOBILE_TARGET : "";
   const timer = useTaskTime(taskId);
   const runningEntry = timer.data?.runningEntry;
   const enabled = timer.data?.enabled ?? timeTrackingEnabled ?? true;
@@ -167,7 +171,7 @@ const TaskTime = ({
                   <span className="relative group inline-flex">
                     <button
                       type="button"
-                      className="text-text-light-gray hover:text-white-black"
+                      className={`text-text-light-gray hover:text-white-black ${phoneTarget}`}
                       disabled={timer.isToggling}
                       onClick={toggle}
                     >
@@ -186,7 +190,7 @@ const TaskTime = ({
                   <span className="relative group inline-flex">
                     <button
                       type="button"
-                      className="text-text-light-gray hover:text-white-black"
+                      className={`text-text-light-gray hover:text-white-black ${phoneTarget}`}
                       onClick={() => setShowTimeLog(true)}
                     >
                       Log time
