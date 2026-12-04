@@ -103,6 +103,17 @@ const useTiptap = ({
   const editorRef = useRef<Editor | null>(null);
   const [initialContent] = useState(defaultContent);
   const editorProps = useMemo(() => {
+    if (mode === "snippet") {
+      return {
+        ...writingAssistanceEditorProps,
+        attributes: {
+          ...writingAssistanceEditorProps.attributes,
+          role: "textbox",
+          "aria-label": "Snippet content",
+        },
+      };
+    }
+
     if (mode !== "read-edit-description") return writingAssistanceEditorProps;
 
     const stickyHeaderOffset = getTaskDetailStickyHeaderOffset();
