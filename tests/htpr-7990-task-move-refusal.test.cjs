@@ -5,12 +5,10 @@ const { loadModule: load } = require('./helpers/loadModule.cjs');
 const types = load('src/lib/mcp/tasks/fields/types.ts');
 const errorMessage = load('src/lib/api/errorMessage.ts');
 const refusal = load('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } });
-let enabled = true;
 const { updateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
   '@/lib/api/errorMessage': errorMessage,
   '@/lib/api/refusal': refusal,
-  '@/lib/flags': { isFeatureEnabled: async () => enabled },
-  '@/lib/flags/definitions/htpr-7990-task-move-refusal': { HTPR_7990_TASK_MOVE_REFUSAL_FLAG: 'htpr-7990-task-move-refusal' },
+  '@/lib/flags': { isFeatureEnabled: async () => true },
 });
 const fields = {
   section: { updateTaskSection },
@@ -49,12 +47,11 @@ const context = {
 };
 const task = { id: 1, projectId: 15, sectionId: 9, status: 'Normal' };
 
-async function withMoveResponse(status, run, flag = true) {
+async function withMoveResponse(status, run) {
   const originalFetch = global.fetch;
   const originalWarn = console.warn;
   const originalError = console.error;
   const errors = [];
-  enabled = flag;
   global.fetch = async (url, options) => {
     assert.equal(url, 'https://app.hypertask.ai/api/tasks/moveTask');
     assert.equal(options.method, 'PUT');
@@ -68,7 +65,6 @@ async function withMoveResponse(status, run, flag = true) {
     global.fetch = originalFetch;
     console.warn = originalWarn;
     console.error = originalError;
-    enabled = true;
   }
 }
 
@@ -109,8 +105,3 @@ test('partial updates keep a successful task and the refused task details', asyn
   });
 });
 
-test('switching the flag off restores the previous error response', async () => {
-  await withMoveResponse(409, async () => {
-    await assert.rejects(persistTaskUpdates(context, [task]), error => error.status === 500);
-  }, false);
-});

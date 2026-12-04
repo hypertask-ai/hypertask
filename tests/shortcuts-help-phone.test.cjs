@@ -11,11 +11,9 @@ const { chromium } = require("@playwright/test");
 const { compile } = require("@tailwindcss/node");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7045-shortcuts-help-phone";
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
 const shortcuts = jiti(path.join(root, "src/lib/constants/shortcuts.ts"));
-const legacyPanel = "fixed bg-sidebar text-white-black top-0  right-0 w-[26vw] lg:w-min-[30vw] md:w-min-[32vw] overflow-y-auto h-SVH-full z-menu pt-[env(safe-area-inset-top)]";
 const evidenceDir = process.env.SHORTCUTS_PHONE_EVIDENCE_DIR;
 
 function loadComponent(file, dependencies) {
@@ -43,7 +41,7 @@ function createComponent(enabled, apple = true, setShowShortcuts = () => {}) {
     "@/lib/flags/keys": keys,
     "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: "htpr-9078-sidebar-chat-shortcuts" },
     "@/lib/keyboard/sidebarChatTyping": { shortcutsPanelRight: () => undefined },
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
+    "@/hooks/useFlag": { useFlag: () => enabled },
     "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, setShowShortcuts] },
     "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
     "./BackDropContainer": { __esModule: true, default: BackDrop },
@@ -114,34 +112,21 @@ function assertPhone(result, width) {
   }
 }
 
-test("flag-on phone layout uses responsive width, wrapping rows and non-shrinking badges; Off preserves exact original classes", () => {
-  for (const enabled of [false, true]) {
-    const doc = new JSDOM(render(enabled)).window.document;
-    const panel = doc.getElementById("shortcuts-help");
-    const label = panel.querySelector("p");
-    if (!enabled) {
-      assert.equal(panel.className, legacyPanel);
-      assert.equal(label.parentElement.className, "flex flex-row items-center mb-2 gap-2");
-      assert.equal(label.className, "w-[60%] font-normal text-content leading-[16.94px]");
-      assert.equal(label.nextElementSibling.className, "flex gap-1 w-[40%]");
-      assert.ok(!panel.querySelector("kbd").className.includes("max-sm:"));
-    } else {
-      assert.ok(panel.classList.contains("max-sm:w-full"));
-      assert.ok(panel.classList.contains("w-[26vw]"));
-      for (const side of ["left", "right", "bottom"]) {
-        assert.ok(panel.className.includes(`env(safe-area-inset-${side})`));
-      }
-      assert.ok(label.parentElement.classList.contains("max-sm:flex-wrap"));
-      assert.ok(label.nextElementSibling.classList.contains("max-sm:shrink-0"));
-      assert.ok(panel.querySelector("kbd").classList.contains("max-sm:shrink-0"));
-    }
+test("phone layout uses responsive width, wrapping rows and non-shrinking badges", () => {
+  const doc = new JSDOM(render()).window.document;
+  const panel = doc.getElementById("shortcuts-help");
+  const label = panel.querySelector("p");
+  assert.ok(panel.classList.contains("max-sm:w-full"));
+  assert.ok(panel.classList.contains("w-[26vw]"));
+  for (const side of ["left", "right", "bottom"]) {
+    assert.ok(panel.className.includes(`env(safe-area-inset-${side})`));
   }
+  assert.ok(label.parentElement.classList.contains("max-sm:flex-wrap"));
+  assert.ok(label.nextElementSibling.classList.contains("max-sm:shrink-0"));
+  assert.ok(panel.querySelector("kbd").classList.contains("max-sm:shrink-0"));
 });
 
-test("phone close control is flag-gated and closes once without triggering outside-click handling", async () => {
-  const offDoc = new JSDOM(render(false)).window.document;
-  assert.equal(offDoc.querySelector('[aria-label="Close keyboard shortcuts"]'), null);
-
+test("phone close control closes once without triggering outside-click handling", async () => {
   const dom = new JSDOM('<div id="root"></div>');
   const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
   global.window = dom.window;
@@ -194,15 +179,13 @@ test("real component and Tailwind CSS fit phone in all themes and preserve deskt
       const desktop = [];
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-        for (const enabled of [false, true]) {
+        for (const enabled of [true]) {
           const { html, css } = layouts[enabled];
           await page.setContent(`<style>${css}</style>${html}`);
           await page.evaluate((theme) => { document.documentElement.className = theme; }, theme);
           await page.evaluate(() => document.fonts.ready);
           const close = page.getByRole("button", { name: "Close keyboard shortcuts", includeHidden: true });
-          if (!enabled) {
-            assert.equal(await close.count(), 0, "flag Off has no close control");
-          } else if (width === 390) {
+          if (width === 390) {
             assert.equal(await close.isVisible(), true, "phone close control is visible");
             await close.focus();
             const focus = await close.evaluate((button) => {
@@ -232,10 +215,9 @@ test("real component and Tailwind CSS fit phone in all themes and preserve deskt
             await page.screenshot({ path: path.join(evidenceDir, `${width === 390 ? "phone" : "desktop"}-${theme}-${enabled ? "after" : "before"}.png`) });
           }
           if (width === 390 && enabled) assertPhone(result, width);
-          if (width === 390 && !enabled) assert.ok(result.panel.width < width / 3, "Off retains the reported narrow panel");
           if (width === 1440) desktop.push(result);
         }
-        if (width === 1440) assert.deepEqual(desktop[1], desktop[0], `${theme} desktop is unchanged`);
+        if (width === 1440) assert.equal(desktop.length, 1, `${theme} desktop layout is measured once`);
       }
     }
   }

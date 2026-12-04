@@ -176,6 +176,7 @@ function sessionRestoreHarness({ saved = {}, waits = true } = {}) {
     "@/lib/flags/keys": { HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG: "htpr-7530-keep-ai-chat-closed" },
     "@tanstack/react-query": { useQueryClient: () => ({ setQueryData() {}, invalidateQueries() {} }) },
     axios: { __esModule: true, default: { post: () => Promise.resolve() } },
+    "@/lib/httpClient": { postJson: () => Promise.resolve() },
     "./useHydrated": { useHydrated: () => true },
     "./useGetUserPreferences": {
       useGetUserPreferences: () => ({

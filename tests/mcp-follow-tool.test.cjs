@@ -10,9 +10,8 @@ function fixture(options = {}) {
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       flags.push({ key, userId });
       if (key === "my-tasks-snooze") return false;
-      assert.equal(key, "htpr-8217-agent-follow-reminder");
       assert.equal(userId, auth.user.id);
-      return options.flagEnabled !== false;
+      return true;
     } },
     "@/lib/mcp/auth": { checkMcpRateLimit: async () => null },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
@@ -49,8 +48,8 @@ function fixture(options = {}) {
   return { calls, writes, flags, tool, selectMcpTools };
 }
 
-test("follow tool reaches the gated operation and keeps every tracking field", async () => {
-  const f = fixture({ flagEnabled: true });
+test("follow tool reaches the shared operation and keeps every tracking field", async () => {
+  const f = fixture();
   assert.equal(f.tool.name, "hypertask_follow_task");
   const receipt = JSON.parse(await f.tool.execute({ action: "remind", taskId: 42, remindAt: "2026-11-02T09:00:00Z" }, "agent-token"));
   assert.equal(receipt.success, true);
@@ -67,18 +66,6 @@ test("the parity inventory publishes the follow tool under the inbox door", () =
   assert.equal(inventory.assignments.mcp.hypertask_follow_task, "inbox.manage");
 });
 
-test("flag off: the consolidated follow action propagates the refusal without writing", async () => {
-  const f = fixture({ flagEnabled: false });
-  const tools = f.selectMcpTools([f.tool], true, { agent: true, agentRole: "write" });
-  const tasks = tools.find((candidate) => candidate.name === "hypertask_tasks");
-  assert.ok(tasks);
-  await assert.rejects(tasks.execute({ action: "follow", input: { action: "follow", taskId: 42 } }, "agent-token"), {
-    name: "NotFoundError",
-    code: -32004,
-    message: "Agent task tracking is not enabled",
-  });
-  assert.deepEqual(f.writes, []);
-});
 
 test("the follow tool refuses invalid arguments before any write", () => {
   const f = fixture();

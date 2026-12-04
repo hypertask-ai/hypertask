@@ -19,7 +19,7 @@
 - `new-subtask-button` With `htpr-8250-new-subtask-button` on (Everyone), the sub-task modal always starts with + Create new sub-task, or Create sub-task plus the typed name. Off shows create only when the search matches nothing.
 - `agent-automatic-ai` With `htpr-8904-agent-automatic-ai` on (Owner + QA), an agent-authored ticket change skips the automatic ticket summary, comment summary, and smart labels. A person's edit on the same board still runs them. Off restores the agent calls.
 - `ctrl-j-write-with-ai` Ctrl+J or Cmd+J in an editable ticket comment, comment edit, or description skips the compose palette and runs the editor's Write with AI toggle. The inline box uses the comment well, the comment-row mic, and a text Rewrite button instead of the purple arrow.
-- `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. Live, `htpr-8997-id-row` (EVERYONE) also puts the ticket ID in that panel under ID; without it the ID sits beside the title and copies on click.
+- `right-column` The ticket side panel keeps Status and Project, shows the other fields only when they have a value, and adds Add field. Add field opens the command list of the empty fields. The ticket ID sits in that panel under ID and copies on click (flag retired; always on).
 - `sticky-title` The ticket title bar stays put and, once the page is scrolled, draws a 1px line under it. On a phone that line uses the border token that stays visible in dark themes. The bar is `src/components/PageComponents/TaskDetail/TopRow/BaseTitleContainer.tsx` and `src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx`.
 - `ai-box-outline` With `htpr-9025-ai-box-outline` on (Owner + QA), the Write with AI box in the description and comment editors gets a 1px outline in the editor border colour. Size and corners stay the same. Off removes that outline.
 
@@ -206,6 +206,7 @@ test covers this flag off.
   not eyeball: the buttons' right edge must stay left of the title's left
   edge at 900, 1024 and 1100px, and the title must not move at 1180px and
   wider or on a phone.
+- Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/TaskDetailPanels.tsx`, `src/components/Modals/LinksModal/index.tsx`, `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx`, `src/components/RTE/Components/TiptapMainContainer.tsx`, `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorState.tsx`.
 
 ### What proof to collect
 
@@ -262,11 +263,10 @@ attachments keep their labels and destinations. Check after reload and at
 
 Ticket ID and title labels are always enabled and respect board read access.
 
-With `htpr-8804-visible-links-first` on (Everyone by default), open Ctrl+O on a ticket
-with visible and offscreen saved links, including in an embedded ticket panel.
-Visible links come first; both groups retain their previous order. A draft
-comment must not promote a matching offscreen saved link. With the flag Off,
-all links retain their previous order. The flag defaults to Everyone.
+Open Ctrl+O on a ticket with visible and offscreen saved links, including in
+an embedded ticket panel. Visible links come first; both groups retain their
+previous order. A draft comment must not promote a matching offscreen saved
+link (flag retired; always on).
 
 ### Background smart labels
 

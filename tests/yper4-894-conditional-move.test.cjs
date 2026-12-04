@@ -40,7 +40,6 @@ test('MCP section dispatcher carries both conditions to the actual move route', 
   const { updateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
     '@/lib/api/errorMessage': { toErrorMessage: (_data, fallback) => fallback },
     '@/lib/flags': { isFeatureEnabled: async () => false },
-    '@/lib/flags/definitions/htpr-7990-task-move-refusal': {},
   });
   const originalFetch = global.fetch;
   let observed;
