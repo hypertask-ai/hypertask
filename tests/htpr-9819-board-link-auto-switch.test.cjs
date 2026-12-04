@@ -36,7 +36,7 @@ function harness() {
       listDeviceSessions: async ({ headers }) => { state.listed++; assert.equal(headers.get("cookie"), "device=signed"); return [{ user: { id: 2 }, session: { token: "second" } }]; },
       setActiveSession: async () => { throw new Error("Board switching must use the client account bridge"); },
     } } },
-    nookies: {}, "@/lib/configs/auth.config": {},
+    "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
     "@/lib/auth/betterAuthClient": { authClient: { multiSession: { setActive: async ({ sessionToken }) => { state.activated.push(sessionToken); return {}; } } } },
     "@/store": {},
     "@/lib/state": { useRecoilState: () => [false, noop], useRecoilValue: () => ({ id: state.userId }), useSetRecoilState: () => noop },

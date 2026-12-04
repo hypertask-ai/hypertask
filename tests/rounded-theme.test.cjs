@@ -177,7 +177,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
       let resolvedPreference;
       const useDarkMode = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
         "next/navigation": { useRouter: () => ({ refresh: () => { refreshes++; } }) },
-        "nookies": { parseCookies: () => ({ theme }), default: { set: (...args) => { written = args; } } },
+        "@/lib/clientCookies": { parseClientCookies: () => ({ theme }), setClientCookie: (...args) => { written = args; } },
         "react": { useEffect: () => {}, useState: () => [dark ? "dark" : "light", () => {}] },
         "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
       "@/hooks/useFlag": { useFlag: key => key === "htpr-8054-graphite-2" || enabled },
@@ -201,7 +201,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
       assert.equal(hook.effectiveTheme, resolvedThemeDomMetadata[expectedTheme].classes.includes("dark") ? "dark" : "light");
       for (const option of themeOptions) {
         hook.switchToTheme(option.value);
-        assert.deepEqual(written, [null, "theme", normalizeThemePreference(option.value, enabled) ?? "system", { maxAge: 600 * 60 * 24 * 7, path: "/" }]);
+        assert.deepEqual(written, ["theme", normalizeThemePreference(option.value, enabled) ?? "system", { maxAge: 600 * 60 * 24 * 7, path: "/" }]);
       }
       assert.equal(refreshes, themeOptions.length);
     }

@@ -59,7 +59,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import nookies from "nookies";
+import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { activeBuiltinViewsAtom, boardLayoutAtom, boardLayoutPreferenceAtom, type BoardLayout } from "@/store";
 import {
@@ -638,8 +638,8 @@ const useKanbanViews = (project: IProject | null) => {
   };
 
   const updateCookieAndURL = (projectId: number, view?: string) => {
-    nookies.destroy(null, "previousBoard");
-    nookies.set(null, "previousBoard", `project-${projectId}|&|${view}`, {
+    destroyClientCookie("previousBoard");
+    setClientCookie("previousBoard", `project-${projectId}|&|${view}`, {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });

@@ -621,7 +621,7 @@ async function sendAfterIntro(session, question) {
     "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) },
     "@/lib/ai/settings/catalog": { settingsScopeFromPath: () => undefined },
     "@/lib/themePreferences": { normalizeThemePreference: () => undefined },
-    "nookies": { parseCookies: () => ({}) },
+    "@/lib/clientCookies": { parseClientCookies: () => ({}) },
     "./aiChatStream": { consumeAiChatStream: async () => {} },
     "@/lib/ai/ticketRowsHistory": { historyContent: (message) => message.content },
     "@/lib/errors/userError": { notifyError: assert.fail },

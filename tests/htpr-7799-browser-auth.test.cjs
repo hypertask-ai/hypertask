@@ -70,7 +70,7 @@ test("server sign-out failures are not reported as successful client sign-out", 
   try {
     global.fetch = async () => ({ ok: false });
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: () => {} } } },
     })("src/lib/auth/accounts.ts");
     assert.equal(await accounts.signOutAllAccounts(), false);
@@ -87,7 +87,7 @@ test("normal sign-out invalidates client auth state and still succeeds", async (
       return { ok: true, json: async () => ({ browserCookiesCleared: true, serverSessionsRevoked: true }) };
     };
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: signal => events.push(signal) } } },
     })("src/lib/auth/accounts.ts");
     assert.equal(await accounts.signOutAllAccounts(), true);
@@ -101,7 +101,7 @@ test("account switching and current-account-only sign-out still preserve the oth
   global.window = { location: { assign: url => events.push(url) } };
   try {
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: {
         getSession: async () => ({ data: { session: { token: "current" } } }),
         multiSession: {
@@ -226,7 +226,7 @@ for (const failure of ["throw", "http-error"]) {
     global.localStorage = { clear: () => events.push("storage-cleared") };
     try {
       const accounts = loader({
-        nookies: {}, "@/lib/configs/auth.config": {},
+        "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
         "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: () => events.push("auth-invalidated") } } },
       })("src/lib/auth/accounts.ts");
       const signout = loader({
