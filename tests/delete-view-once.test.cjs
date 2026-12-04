@@ -83,7 +83,8 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/lib/clientCookies": { destroyClientCookie() {}, setClientCookie() {} },
       "react-hot-toast": { default: Object.assign(() => {}, { success() {} }) },
       "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
-      "axios": { default: { delete: url => { calls.push(url); return pending; }, isAxiosError: error => !!error.response } },
+      "axios": { default: { isAxiosError: error => !!error.response } },
+      "@/lib/httpClient": { deleteJson: url => { calls.push(url); return pending; } },
       "@hello-pangea/dnd": {
         DragDropContext: ({ children }) => children,
         Droppable: ({ children }) => children({ droppableProps: {}, innerRef() {}, placeholder: null }),

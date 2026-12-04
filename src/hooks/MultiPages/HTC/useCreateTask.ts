@@ -1,7 +1,7 @@
 import useCurrentUser from '@/hooks/General/useCurrentUserCheckFromCookies'
 import { IProject } from '@/models/model'
 import { currentProjectAtom } from '@/store'
-import axios from 'axios'
+import { getJson } from '@/lib/httpClient'
 import { useRouter } from 'next/navigation'
 import { useRecoilState } from '@/lib/state'
 
@@ -22,9 +22,7 @@ const useCreateTask = () => {
 
     const getTask=async (taskId:number|null)=>{
         if(!taskId) return
-        const fetchedTask = await axios.get("/api/tasks/single?id="+taskId);
-        console.log("🚀 ~ duplicateTask ~ fetchedTask:", fetchedTask.data)
-        return fetchedTask.data
+        return getJson("/api/tasks/single?id="+taskId)
     }
 
     return {CreateNewTaskGlobally, getTask}

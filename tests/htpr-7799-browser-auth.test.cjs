@@ -129,7 +129,7 @@ for (const cleared of [false, true, "blocked"]) {
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: { default: { delete: async () => {}, post: async () => { throw new Error("sign-out must have one authoritative endpoint"); } } },
+        "@/lib/httpClient": { deleteJson: async () => {}, postJson: async () => { throw new Error("sign-out must have one authoritative endpoint"); } },
         "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => { assert.ok(events.includes("signed-out")); return cleared === "blocked" ? new Promise(() => {}) : cleared; } },
         "@/lib/auth/accounts": { signOutAllAccounts: async () => { events.push("signed-out"); return true; } },
@@ -184,7 +184,7 @@ test("failed browser sign-out leaves local account data intact for retry", async
     "@/lib/state": { useResetRecoilState: () => () => {} },
     "@tanstack/react-query": { useQueryClient: () => ({ clear: () => { cleared = true; } }) },
     "@/hooks/General/useFcmToken": { default: () => ({}) },
-    axios: {}, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
+    "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
     "@/lib/auth/accounts": { signOutAllAccounts: async () => false },
   });
   let reset;
@@ -234,7 +234,7 @@ for (const failure of ["throw", "http-error"]) {
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: {}, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
+        "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => { events.push("read-models-cleared"); return true; } },
         "@/lib/auth/accounts": accounts,
       });

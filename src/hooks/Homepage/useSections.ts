@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState } from "react";
 
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { activeItemAtom, currentProjectAtom } from "@/store";
 import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import { useStore } from "jotai";
@@ -430,12 +430,10 @@ const useSections = ({
   }, [showAddItem, position]);
 
   const handleReset = async () => {
-    const response = await axios.post("/api/section/resetRanks", {
+    await postJson("/api/section/resetRanks", {
       taskIds: items.map((item) => item.id),
     });
-    if (response.status === 200) {
-      router.refresh();
-    }
+    router.refresh();
   };
 
   useEffect(() => {
