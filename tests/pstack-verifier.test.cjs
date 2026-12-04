@@ -761,6 +761,43 @@ test("a recorded off-origin subresource fails the verdict", async () => {
   assert.equal(decide({ model: { verdict: "PASS", notes: "" }, plan: body, evidence: evidence(), binding, checksPassed: true }).verdict, "PASS");
 });
 
+test("Apple emoji PNGs from jsdelivr are quiet subresources", async () => {
+  const { attachGuard, noteForeign } = await load();
+  const origin = "http://127.0.0.1:3100";
+  const emoji = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple/img/apple/64/1f600.png";
+  const noted = [];
+  assert.equal(noteForeign(noted, emoji, origin, "subresource"), true);
+  assert.deepEqual(noted, []);
+  for (const kind of ["navigation", "websocket"]) assert.equal(noteForeign(noted, emoji, origin, kind), true);
+  const recorded = [
+    "https://cdn.jsdelivr.net/npm/other/index.js",
+    "https://cdn.jsdelivr.net.evil.test/npm/emoji-datasource-apple/img/apple/64/1f600.png",
+    "https://cdn.jsdelivr.net/npm/emoji-datasource-apple/img/apple/64/evil.js",
+  ];
+  for (const url of recorded) assert.equal(noteForeign(noted, url, origin, "subresource"), true);
+  assert.deepEqual(noted.map((item) => [item.url, item.kind]), [
+    [emoji, "navigation"],
+    [emoji, "websocket"],
+    ...recorded.map((url) => [url, "subresource"]),
+  ]);
+  const offOrigin = [], calls = [];
+  const rows = [[`${origin}/app`, false], [emoji, false], [recorded[0], false], [emoji, true]];
+  await attachGuard({
+    async route(_pattern, handler) {
+      for (const [url, navigation] of rows) await handler({ request: () => ({ url: () => url, isNavigationRequest: () => navigation }), abort: async () => { calls.push(`abort ${url}`); }, continue: async () => { calls.push(`continue ${url}`); } });
+    },
+    routeWebSocket(_pattern, handler) {
+      handler({ url: () => emoji, close() { calls.push("close ws"); }, connectToServer() { calls.push("open ws"); } });
+    },
+  }, origin, offOrigin);
+  assert.deepEqual(calls, [`continue ${origin}/app`, ...rows.slice(1).map(([url]) => `abort ${url}`), "close ws"]);
+  assert.deepEqual(offOrigin.map((item) => [item.url, item.kind]), [
+    [recorded[0], "subresource"],
+    [emoji, "navigation"],
+    [emoji, "websocket"],
+  ]);
+});
+
 test("status 500 on the first goto fails", async () => {
   const { runPlan, decide } = await load();
   const navigations = [];
