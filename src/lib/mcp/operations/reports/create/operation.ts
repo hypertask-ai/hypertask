@@ -1,3 +1,4 @@
+import { RefusalError, refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -32,14 +33,14 @@ type CreateReportBody = {
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  try {
-    const ctx = await validateMcpAuth(request)
-    if (!ctx) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    const roleRefusal = await requireAgentWriteRole(ctx)
-    if (roleRefusal) return roleRefusal
+  const ctx = await validateMcpAuth(request)
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  const roleRefusal = await requireAgentWriteRole(ctx)
+  if (roleRefusal) return roleRefusal
 
+  try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
         })
 
         if (!report) {
-          throw new Error('Project not found or access denied')
+          throw new RefusalError({ status: 404, reason: 'not_found', field: 'project_id', message: 'Project not found or access denied' })
         }
 
         return {
@@ -175,6 +176,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     if (error instanceof IdempotencyAccessError) return NextResponse.json({ error: error.message }, { status: 404 })
     if (error instanceof IdempotencyInProgressError) {
       return NextResponse.json({ error: error.message }, { status: 409 })
@@ -187,17 +190,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (
-      error instanceof Error &&
-      error.message === 'Project not found or access denied'
-    ) {
-      return NextResponse.json(
-        buildFieldError('not_found', 'project_id', error.message),
-        { status: 404 }
-      )
-    }
-
-    console.error('[MCP Create Report] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

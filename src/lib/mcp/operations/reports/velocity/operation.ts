@@ -52,7 +52,6 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
 
     return NextResponse.json({ success: true, report })
   } catch (error) {
-    console.error('[MCP Velocity Report] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { error: 'Unable to load the board report' },
