@@ -236,9 +236,6 @@ export async function handleHelloRequest(request: NextRequest) {
     const payload = await getHelloPayload(ctx)
     return NextResponse.json({ success: true, ...payload })
   } catch (error) {
-    void import('@/lib/mcp/operationCrashReport').then(({ reportMcpOperationCrash }) => {
-      reportMcpOperationCrash(request, error)
-    })
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }
