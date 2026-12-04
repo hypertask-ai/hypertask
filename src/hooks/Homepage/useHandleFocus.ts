@@ -21,8 +21,8 @@ const useHandleFocus = (filteredSections: ISection[]) => {
     if (!_currentProject) return
     const sectionEls = document.getElementById("sectionsContainer")!.children;
     if (index >= 0 && index < sectionEls.length) {
-      // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-      sectionEls[index].focus();
+      const sectionEl = sectionEls[index];
+      if (sectionEl instanceof HTMLElement) sectionEl.focus();
       setActiveSection(index)
       var ItemId = null;
       const sectionLength = filteredSections[index].items.length
@@ -149,8 +149,8 @@ const useHandleFocus = (filteredSections: ISection[]) => {
       if (filteredSections[i].items.length > 0) {
         const item = filteredSections[i].items[0]
         const sectionEls = document.getElementById("sectionsContainer")!.children;
-        // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-        sectionEls[i].focus()
+        const sectionEl = sectionEls[i];
+        if (sectionEl instanceof HTMLElement) sectionEl.focus()
         updateActiveItemAndItemInView(item.id, _currentProject.id, getActiveSection());
         break;
       }
