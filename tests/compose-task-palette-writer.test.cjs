@@ -136,7 +136,7 @@ for (const ticketQuestions of [true, false]) {
 }
 
 test('non-board page uses previousBoard instead of stale currentProject and reports raw fallback in chat', async (t) => {
-  await withPalette(t, { url: '/settings', previousBoard: 'project-8|&|view', tab: 'compose' }, async ({ type, press, requests, finish, navigations, values }) => {
+  await withPalette(t, { url: '/settings', previousBoard: 'project-8|&|view', tab: 'compose', clientCookies: { parseClientCookies: () => ({ previousBoard: 'project-8|&|view' }), setClientCookie() {}, destroyClientCookie() {} } }, async ({ type, press, requests, finish, navigations, values }) => {
     await type('Raw note');
     await press('Enter', { code: 'Enter' });
     assert.equal(requests[0].body.project.id, 8);

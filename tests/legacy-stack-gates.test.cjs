@@ -44,7 +44,7 @@ test("all dependency import forms and subpaths fail only outside the baseline", 
         const messages = await lint(code, "src/lib/new-client.ts");
         rejects(messages, `no-new-${dependency}-imports`);
         assert.match(messages[0].message, replacement);
-        assert.deepEqual(await lint(code, baseline[dependency][0]), []);
+        if (baseline[dependency].length > 0) assert.deepEqual(await lint(code, baseline[dependency][0]), []);
       }
     }
     assert.deepEqual(await lint(`import client from "${dependency}-other";`, "src/lib/new-client.ts"), []);
@@ -95,9 +95,9 @@ test("existing API allowances report only excess calls in source order", async (
 });
 
 test("baselines are sorted, unique, and contain only existing paths", () => {
-  const lists = [baseline.pagesApi, baseline.axios, baseline.nookies, Object.keys(baseline.taintedConsole)];
-  for (const files of lists) {
-    assert.ok(files.length > 0);
+  assert.deepEqual(baseline.nookies, [], "the nookies baseline stays empty, so every nookies import fails");
+  for (const files of [baseline.pagesApi, baseline.axios, Object.keys(baseline.taintedConsole)]) assert.ok(files.length > 0);
+  for (const files of [baseline.pagesApi, baseline.axios, baseline.nookies, Object.keys(baseline.taintedConsole)]) {
     assert.deepEqual(files, [...new Set(files)].sort());
     for (const file of files) {
       assert.match(file, /^src\//);

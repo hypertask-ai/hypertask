@@ -347,6 +347,7 @@ async function withCompose(options, check) {
     "@/hooks/General/useKeepAiChatClosed": { useKeepAiChatClosed: () => ({ ready: true, keepAiChatClosed: options.keepClosed ?? false }) },
     "next/navigation": { useRouter: () => ({ push: (url) => { navigations.push(url); visible = false; } }) },
     nookies: { parseCookies: () => ({}) },
+    "@/lib/clientCookies": { parseClientCookies: () => ({}), setClientCookie() {}, destroyClientCookie() {} },
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext }, "@/lib/contexts/TaskDetail/TaskProvider": { TaskContext: taskContext },
     "@/components/Common/AttachmentsUpload/FileUploadHandler": { useFileUpload: () => ({ fileItems: [], files: [], fileInputRef: { current: null } }) },
     axios: { default: { get: async () => ({ data: { ...task, title: "", description_: { content: "" }, comments: [], attachments: [] } }) } },

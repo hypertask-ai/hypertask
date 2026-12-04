@@ -3,7 +3,7 @@ import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom, lastUsedBoardsAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, composeTaskQuestionsTaskIdAtom, composeTaskOriginalNoteAtom, showAIChatInterfaceAtom, isAiChatSidebarModeAtom, aiChatAutoOpenSuppressedAtom, aiChatExplicitOpenAtAtom, aiChatNewTicketPathAtom, dockedChatScopeAtom, inViewObjectAtom } from "@/store";
 import { useRouter } from "next/navigation";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { TaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useFileUpload } from "@/components/Common/AttachmentsUpload/FileUploadHandler";
@@ -171,7 +171,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const target = resolveComposeBoardTarget({
     url: typeof window === "undefined" ? "/" : window.location.href,
     focusedTicketBoardId: inView?.taskId ? inView.taskProjectId : undefined,
-    lastUsedBoardId: composeTaskBoardId("/", parseCookies().previousBoard, lastUsedBoards),
+    lastUsedBoardId: composeTaskBoardId("/", parseClientCookies().previousBoard, lastUsedBoards),
     destinationBoardId: destinationProject?.id,
     selectedBoardId: selectedBoardId ?? textBoardId,
   });

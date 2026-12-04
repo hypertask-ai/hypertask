@@ -350,6 +350,11 @@ async function withPalette(t, config, check) {
       if (config.navigate) dom.window.history.pushState({}, '', url);
     } }), usePathname: () => dom.window.location.pathname });
     stub(require.resolve('nookies'), { parseCookies: () => ({ previousBoard: config.previousBoard }) });
+    source('src/lib/clientCookies.ts', config.clientCookies ?? {
+      parseClientCookies: () => ({ previousBoard: config.previousBoard }),
+      setClientCookie() {},
+      destroyClientCookie() {},
+    });
     const shell = ({ children, ...props }) => {
       shells.push(props);
       return React.createElement('section', { 'data-shell': true, className: props.contentClassName }, props.aboveSlot, children, props.bottomSlot);

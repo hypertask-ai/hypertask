@@ -1,6 +1,5 @@
 import { Loader2 } from "lucide-react";
 import { currentProjectAtom } from "@/store";
-import { parseCookies } from "nookies";
 import { useRecoilState } from "@/lib/state";
 import { CommandListProps } from "./HTCTypes";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
