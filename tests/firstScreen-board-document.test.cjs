@@ -36,7 +36,7 @@ mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceCo
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
-const { BOARD_DISPLAY_COOKIE, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
+const { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { readBoardDocument, getServerBoardDocument } = require('../src/lib/firstScreen/serverBoardDocument.ts');
 const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'board', theme: 'porcelain',
   railCollapsed: true, quickTips: true, draftsFirst: false, isMobile: true,
@@ -237,16 +237,32 @@ test('flag on, a cold visit without display preferences renders the board from t
   assert.equal(snapshot.scope.accountId, 985);
   assert.equal(snapshot.display.boardLayout, 'board');
   assert.equal(snapshot.display.theme, 'porcelain');
-  assert.equal(snapshot.display.railCollapsed, false);
+  assert.equal(snapshot.display.railCollapsed, true);
   assert.equal(snapshot.display.quickTips, true);
   assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.display.defaulted, true);
   assert.deepEqual(snapshot.display.board.tableColumns, DEFAULT_TABLE_COLUMNS);
   assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
   assert.equal(snapshot.display.board.railOn, true);
-  assert.equal(snapshot.display.board.openChat, true);
+  assert.equal(snapshot.display.board.openChat, false);
+  assert.equal(snapshot.display.board.keepChatClosed, true);
+  assert.equal(snapshot.display.board.chatWidth, undefined);
   assert.equal(snapshot.display.board.chatPinned, false);
   assert.equal(snapshot.display.board.chatSuppressed, false);
   assert.equal(snapshot.data.projects.updatedProjects[0].tasks[0].title, 'Authorized card');
+});
+
+test('the cold fallback display stays parseable as a saved display without saved geometry', () => {
+  for (const isMobile of [false, true]) {
+    const fallback = defaultBoardDisplay(985, { isMobile });
+    assert.equal(fallback.defaulted, true);
+    assert.equal(fallback.railCollapsed, true);
+    assert.equal(fallback.board.openChat, false);
+    assert.equal(fallback.board.keepChatClosed, true);
+    assert.equal(fallback.board.chatWidth, undefined);
+    assert.equal(fallback.board.chatSidebarMode, undefined);
+    assert.ok(parseBoardDisplay(JSON.stringify(fallback), 985));
+  }
 });
 
 test('flag on, a cold phone visit renders the board without the desktop chat flag or column', async () => {

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "decisions": [
+    {
+      "id": "option-1-ai-auto-release",
+      "decidedDate": "2026-12-03",
+      "decision": "Option 1 AI auto-release is decided and live: classified low-risk, non-visual flags already at Owner + QA auto-release on an unedited live QA pass, while major UI, money, access, permanent deletion, customer email and Valentin's Off stay human-gated.",
+      "liveEvidence": ["src/app/api/mcp/flags/route.ts", ".claude/reference/flags.md"],
+      "reaskPatterns": ["\\b(?:pick|choose|prefer|waiting on|decide)\\b[^.\\n]{0,80}\\boption\\s*1\\b[^.\\n]{0,30}\\boption\\s*2\\b", "\\boption\\s*1\\b[^.\\n]{0,20}\\b(?:or|and|vs\\.?)\\b[^.\\n]{0,20}\\boption\\s*2\\b[^.\\n]{0,80}\\bauto[- ]?release\\b"]
+    },
+    {
+      "id": "flag-deletion-size-exemption",
+      "decidedDate": "2026-12-03",
+      "decision": "Flag removals already count additions-only against the 400-line PR size cap, and a flag retirement batch already caps at 100 flags per run, so deleted flag files need no new exemption.",
+      "liveEvidence": [".github/scripts/pr-size.cjs", ".github/scripts/pr-size-policy.json", "scripts/bulk-retire-flags.mjs"],
+      "reaskPatterns": ["\\b(?:exempt|waive|approve)\\b[^.\\n]{0,60}\\b(?:deleted\\s+)?flag\\b[^.\\n]{0,40}\\b400[- ]?line\\b", "\\b(?:exempt|waive)\\b[^.\\n]{0,40}\\b400[- ]?line\\b[^.\\n]{0,60}\\b(?:deleted\\s+)?flag\\b"]
+    },
+    {
+      "id": "no-wireframe-signoff",
+      "decidedDate": "2026-12-02",
+      "decision": "Visible UI ships behind its ticket's Owner + QA flag with live review notes; no pre-build wireframe sign-off is needed or asked for.",
+      "liveEvidence": [".claude/reference/flags.md", ".github/scripts/feature-flag-gate.mjs", "AGENTS.md"],
+      "reaskPatterns": ["\\b(?:need|needs|needed|require|requires|required|want|awaiting|waiting|please|give|get|send|can you|could you)\\b[^.\\n]{0,40}\\bwireframes?\\b[^.\\n]{0,40}\\b(?:sign[- ]?off|signoff|approval)\\b", "\\b(?:need|needs|needed|require|requires|required|awaiting|waiting|please|give|get|send|can you|could you)\\b[^.\\n]{0,40}\\b(?:sign[- ]?off|signoff|approval)\\b[^.\\n]{0,40}\\bwireframes?\\b"]
+    },
+    {
+      "id": "no-ask-owner-qa-toggle",
+      "decidedDate": "2026-12-02",
+      "decision": "A new flag merges live in its declared default mode; never ask Valentin to switch an Owner + QA flag on for himself or for QA. Only a request to Valentin counts, never a negated or declarative mention.",
+      "liveEvidence": [".claude/reference/flags.md", "AGENTS.md"],
+      "reaskPatterns": ["\\b(?:please|kindly|can you|could you|would you|will you|need you to|are you able to|i(?:'d| would) like you to)\\b(?![^.?!\\n]{0,40}(?:not|never|n't)\\b)[^.?!\\n]{0,60}?\\b(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b", "(?:^|[.?!;\\n]\\s*)(?![^.?!\\n]{0,80}(?:not|never|n't)\\b)(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b[^.?!\\n]{0,60}\\?", "(?<!never\\s)(?<!not\\s)\\bask(?:ing)?\\s+(?:valentin|him|you)\\s+to\\b(?![^.?!\\n]{0,40}(?:not|never|n't)\\b)[^.?!\\n]{0,40}\\b(?:turn|switch|enable|flip|activate)\\b(?:\\s+on\\b)?[^.?!\\n]{0,40}\\bowner\\s*\\+\\s*qa\\b"]
+    },
+    {
+      "id": "no-test-click",
+      "decidedDate": "2026-10-21",
+      "decision": "The test click is retired; safety comes from feature flags, revert and live QA after release.",
+      "liveEvidence": [".claude/reference/flags.md", "docs/ci/11-premerge-evidence.md"],
+      "reaskPatterns": ["\\b(?:can you|could you|please|we need|needed|required|record|do a|run a)\\b[^.\\n]{0,40}\\btest[- ]?click\\b"]
+    }
+  ]
+}

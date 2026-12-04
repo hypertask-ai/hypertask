@@ -6,7 +6,6 @@ import type { ImageModelMiddleware, LanguageModelMiddleware } from "ai";
 
 import { getRedis } from "@/lib/redis";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7079_FAILED_AI_ALLOWANCE_FLAG } from "@/lib/flags/definitions/htpr-7079-failed-ai-allowance";
 import { HTPR_7692_ALLOWANCE_DRIFT_CHECK_FLAG } from "@/lib/flags/definitions/htpr-7692-allowance-drift-check";
 import { HTPR_7687_ALLOWANCE_RESYNC_FLAG } from "@/lib/flags/definitions/htpr-7687-allowance-resync";
 import { isHaiku55Model } from "@/lib/aiModelOptions";
@@ -445,7 +444,7 @@ function inputOnlyMicroUsd(pricing: ModelPricing, prompt: unknown): number {
 
 async function failedCallsCountInputOnly(): Promise<boolean> {
   try {
-    return await isFeatureEnabled(HTPR_7079_FAILED_AI_ALLOWANCE_FLAG, 0);
+    return true;
   } catch {
     return false;
   }

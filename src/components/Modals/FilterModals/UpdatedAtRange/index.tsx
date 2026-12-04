@@ -8,8 +8,6 @@ import {
 } from "@/components/Common/CommonModalComponents";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { endOfDay, format } from "date-fns";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7774_INCLUSIVE_CALENDAR_RANGE_FLAG } from "@/lib/flags/keys";
 import { useCallback, useState } from "react";
 import { ModalBody } from "reactstrap";
 import formatDateDifference from "@/utils/generateTime";
@@ -48,7 +46,6 @@ interface IClosePayload {
 
 const UpdatedAtRangeFilterModal: React.FC<Props> = ({ closeHandler, mode }) => {
   const [selectedScreen, setSelectedScreen] = useState<TScreens>("Sugar");
-  const inclusiveCalendarRange = useFlag(HTPR_7774_INCLUSIVE_CALENDAR_RANGE_FLAG);
 
   const callbackToSwitchScreen = (screen: TScreens) =>
     setSelectedScreen(screen);
@@ -81,7 +78,7 @@ const UpdatedAtRangeFilterModal: React.FC<Props> = ({ closeHandler, mode }) => {
           return;
         }
 
-        const toDate = payload.to && (inclusiveCalendarRange ? endOfDay(payload.to) : payload.to);
+        const toDate = payload.to && endOfDay(payload.to);
         handleClose({
           fromDate: payload.from?.toISOString() ?? null,
           toDate: toDate?.toISOString() ?? null,
@@ -134,7 +131,7 @@ const UpdatedAtRangeFilterModal: React.FC<Props> = ({ closeHandler, mode }) => {
         }
       }
     },
-    [selectedScreen, handleClose, inclusiveCalendarRange]
+    [selectedScreen, handleClose]
   );
 
   const getModeForScreens = useCallback(() => {
@@ -316,7 +313,7 @@ const SugarDateScreen: React.FC<IScreenProps> = ({
               )}
               {option?.date && !displayDateRange && (
                 <span className="text-text-light-gray text-content">
-                  {formatDateDifference(option?.date, !option.default && true)}
+                  {formatDateDifference(option?.date, !option.default)}
                 </span>
               )}
             </ModalRowElementContainer>

@@ -1,9 +1,10 @@
 import { hasFirstScreenDisplayPreferences, type FirstScreenDisplayPreferences } from "./contract";
-import { AI_CHAT_SIDEBAR_DEFAULT_PX, AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
+import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
 import { DEFAULT_TABLE_COLUMNS, TABLE_COLUMN_KEYS } from "@/utils/helperFunctions/Views/TableColumnsHelperFunctions";
 
 export const BOARD_DISPLAY_COOKIE = "ht_board_display_v1";
 export type BoardDisplay = FirstScreenDisplayPreferences & {
+  defaulted?: boolean;
   isMobile: boolean;
   inbox?: { nudgeDismissed: boolean; pushPermission: NotificationPermission; pushEnabled: boolean };
   board: {
@@ -35,13 +36,12 @@ export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolea
   const theme = DISPLAY_THEMES.find((candidate) => candidate === opts.theme) ?? "porcelain";
   return {
     version: 1, accountId, timeZone: "UTC", locale: "en-US", boardLayout: "board", theme,
-    railCollapsed: false, quickTips: true, draftsFirst: false, isMobile,
+    defaulted: true, railCollapsed: true, quickTips: true, draftsFirst: false, isMobile,
     inbox: { nudgeDismissed: false, pushPermission: "default", pushEnabled: false },
     board: {
       railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {},
       tableColumns: [...DEFAULT_TABLE_COLUMNS], tableWidths: {}, tableTitleWrap: true,
-      openChat: true, keepChatClosed: false, chatSuppressed: false, chatPinned: false,
-      ...(isMobile ? {} : { chatWidth: AI_CHAT_SIDEBAR_DEFAULT_PX, chatSidebarMode: true }),
+      openChat: false, keepChatClosed: true, chatSuppressed: false, chatPinned: false,
     },
   };
 }

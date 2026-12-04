@@ -36,8 +36,6 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { isAIChatElementFocused } from "@/lib/keyboard/chatSurfaceFocus";
 import { resolveInboxFocusScroll } from "@/lib/inboxFocusScroll";
 
@@ -60,7 +58,6 @@ const AgentInbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const queryClient = useQueryClient();
   const [globalFocus, setGlobalFocus] = useRecoilState(
@@ -95,13 +92,7 @@ const AgentInbox = ({
     const modalOpenOrCarouselExists =
       document.querySelector(".modal") ||
       document.getElementById("carousel-container");
-    const isAIChatTiptapFocused = agentChatKeys
-      ? isAIChatElementFocused()
-      : Boolean(
-          document
-            .getElementById("ai-chat-tiptap-editor")
-            ?.contains(document.activeElement)
-        );
+    const isAIChatTiptapFocused = isAIChatElementFocused();
 
     if (
       showCommands.show ||
@@ -226,7 +217,6 @@ const AgentInbox = ({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
-    agentChatKeys,
     lastgClick.current,
     ,
     _selectedInbox,

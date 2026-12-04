@@ -31,10 +31,8 @@ function useRedis(redis) {
   stubModule("src/lib/redis.ts", redisModule);
 }
 
-let failedAllowanceFlagOn = true;
 stubModule("src/lib/flags.ts", {
-  isFeatureEnabled: async (key) =>
-    key === "htpr-7079-failed-ai-allowance" ? failedAllowanceFlagOn : false,
+  isFeatureEnabled: async () => false,
 });
 
 function fakeRedis() {
@@ -829,64 +827,6 @@ test("expired reservations remain charged and late settlement cannot double-char
   }
 });
 
-test("failed provider calls conservatively consume their reservation (HTPR-7079 flag off)", async () => {
-  failedAllowanceFlagOn = false;
-  const redis = fakeRedis();
-  useRedis(redis);
-  const previousFetch = global.fetch;
-  global.fetch = async (url) => {
-    const value = String(url);
-    if (value.endsWith("/models")) {
-      return new Response(
-        JSON.stringify({
-          data: [
-            {
-              id: "test/expensive",
-              pricing: { input: "0", output: "0.00005" },
-            },
-          ],
-        }),
-      );
-    }
-    if (value.includes("/report?")) {
-      return new Response(JSON.stringify({ results: [] }));
-    }
-    throw new Error(`Unexpected fetch ${value}`);
-  };
-
-  try {
-    const { createSharedAllowanceMiddleware } = loadTs(
-      "src/app/api/ai/_lib/sharedAllowance.ts",
-    );
-    const middleware = createSharedAllowanceMiddleware({
-      allowanceUsd: 1,
-      gatewayApiKey: "vck_shared",
-      modelSlug: "test/expensive",
-    });
-    const request = () =>
-      middleware.wrapGenerate({
-        params: {
-          maxOutputTokens: 10_000,
-          prompt: [],
-          providerOptions: { gateway: { tags: ["team:failed-team"] } },
-        },
-        model: {},
-        doStream: async () => {
-          throw new Error("unused");
-        },
-        doGenerate: async () => {
-          throw new Error("provider failed after starting");
-        },
-      });
-
-    await assert.rejects(request(), /provider failed after starting/);
-    await assert.rejects(request(), /used its included AI allowance/);
-  } finally {
-    failedAllowanceFlagOn = true;
-    global.fetch = previousFetch;
-  }
-});
-
 test("settlement failures retain the reservation against the cap", async () => {
   const redis = fakeRedis();
   const originalEval = redis.eval;
@@ -1474,8 +1414,7 @@ function htpr7079Setup(modelSlug = "test/priced") {
     redis,
     restore: () => {
       global.fetch = previousFetch;
-      failedAllowanceFlagOn = true;
-    },
+      },
     inputOnly: Math.ceil(mod.modelCostUsd(pricing, inputTokens, 0) * 1_000_000),
     full: mod.estimateReservationMicroUsd({
       maxOutputTokens: HTPR_7079_MAX_OUTPUT,
@@ -1638,23 +1577,3 @@ test("HTPR-7079 unavailable error still releases the reservation to zero", async
   } finally { t.restore(); }
 });
 
-test("HTPR-7079 flag off keeps today's full-reservation settlement", async () => {
-  const t = htpr7079Setup();
-  failedAllowanceFlagOn = false;
-  try {
-    await assert.rejects(
-      t.middleware.wrapGenerate({
-        params: t.params, model: {},
-        doGenerate: async () => { throw new Error("boom"); },
-      }),
-      /boom/,
-    );
-    assert.equal(t.committed(), t.full);
-    const result = await t.middleware.wrapStream({
-      params: t.params, model: {},
-      doStream: streamOf([{ type: "stream-start", warnings: [] }]),
-    });
-    await drain(result.stream);
-    assert.equal(t.committed(), t.full * 2);
-  } finally { t.restore(); }
-});

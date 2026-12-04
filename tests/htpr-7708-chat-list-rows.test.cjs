@@ -9,7 +9,6 @@ const { JSDOM } = require("jsdom");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
-const FLAG = "htpr-7708-chat-list-rows";
 const noop = () => {};
 
 function load(file, mocks = {}) {
@@ -26,7 +25,6 @@ function load(file, mocks = {}) {
   return loaded.exports;
 }
 
-const flag = load("src/lib/flags/definitions/htpr-7708-chat-list-rows.ts");
 const names = [
   "AI chat",
   "Archive these 60 tasks: QASA-1454, QASA-1455, QASA-1456, QASA-1457, QASA-1458",
@@ -34,7 +32,7 @@ const names = [
   "1792812226726848138aiChatOpenNewTickets".repeat(6),
 ];
 
-function rows({ mobile = false, inline, enabled = true, leadingIcon } = {}) {
+function rows({ mobile = false, inline, leadingIcon } = {}) {
   const CommandList = load("src/components/Modals/commands/HTC/CommandList.tsx", {
     "lucide-react": require("lucide-react"),
     "@/store": { currentProjectAtom: {} },
@@ -42,8 +40,6 @@ function rows({ mobile = false, inline, enabled = true, leadingIcon } = {}) {
     "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => ({ id: 7 }) },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "./MobileCommandIcon": { MobileCommandIcon: () => React.createElement("span", { "data-mobile-icon": true }) },
-    "@/hooks/useFlag": { useFlag: key => { assert.equal(key, FLAG); return enabled; } },
-    "@/lib/flags/definitions/htpr-7708-chat-list-rows": flag,
   }).default;
   const commandLists = names.map((name, index) => ({ key: `session:${index}`, name, commandMode: 1, leadingIcon }));
   const html = renderToStaticMarkup(React.createElement("ul", null, React.createElement(CommandList, {
@@ -76,30 +72,15 @@ for (const mobile of [false, true]) {
   });
 }
 
-test("non-inline Ctrl+K rows stay identical with the flag On or Off on desktop and phone", () => {
+test("non-inline Ctrl+K rows keep their original sizing on desktop and phone", () => {
   for (const mobile of [false, true]) {
-    const on = rows({ mobile });
-    const off = rows({ mobile, enabled: false });
+    const dom = rows({ mobile });
     try {
-      assert.equal(on.serialize(), off.serialize());
-      assert.equal(on.window.document.querySelector(".line-clamp-2"), null);
-      const row = on.window.document.querySelector("li");
+      assert.equal(dom.window.document.querySelector(".line-clamp-2"), null);
+      const row = dom.window.document.querySelector("li");
       assert.equal(row.getAttribute("role"), null);
       assert.ok(row.classList.contains(mobile ? "min-h-[52px]" : "h-[36px]"));
       assert.equal(row.querySelector("span.flex-grow").textContent, names[0]);
-    } finally { on.window.close(); off.window.close(); }
-  }
-});
-
-test("flag Off restores legacy inline row sizing and unclamped titles", () => {
-  for (const mobile of [false, true]) {
-    const dom = rows({ mobile, inline: true, enabled: false });
-    try {
-      const row = dom.window.document.querySelector("li");
-      assert.ok(row.classList.contains(mobile ? "min-h-[52px]" : "h-[36px]"));
-      assert.ok(!row.classList.contains("h-auto"));
-      assert.equal(dom.window.document.querySelector(".line-clamp-2"), null);
-      assert.equal(row.getAttribute("role"), "option");
     } finally { dom.window.close(); }
   }
 });
@@ -111,14 +92,6 @@ test("only the sidebar caller opts into inline rows; the phone list cap stays in
   const group = read("src/components/Modals/commands/HTC/CommandGroup.tsx").match(/<CommandList\b[\s\S]*?\/>/);
   assert.ok(group);
   assert.doesNotMatch(group[0], /\binline\b/);
-});
-
-test("row containment flag defaults to Everyone as a low-risk bugfix with Off rollback", () => {
-  assert.equal(flag.default.key, FLAG);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.match(flag.default.releaseRisk.reason, /Off restores/);
 });
 
 for (const mobile of [false, true]) {

@@ -121,6 +121,28 @@ test('preflight ignores deletions on a flag-retirement diff and still counts add
   assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
 });
 
+test('preflight lets a dead workflow and its tests go while still capping additions', (t) => {
+  const workflow = '.github/workflows/retired-guard.yml';
+  const retiredTest = 'tests/retired-guard.test.cjs';
+  const baseFiles = { [workflow]: 600, [retiredTest]: 500 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/pr-guards.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new guard line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
+  const small = gitRepo(t, { [workflow]: null, [retiredTest]: null, 'tests/pr-guards.test.cjs': 400 }, baseFiles);
+  distinctNext(small, 400);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /400 hand-written lines \(cap 400, 1100 .* skipped\)/);
+  const large = gitRepo(t, { [workflow]: null, [retiredTest]: null, 'tests/pr-guards.test.cjs': 401 }, baseFiles);
+  distinctNext(large, 401);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /401 hand-written lines is over the 400-line cap/);
+});
+
 for (const status of ['added', 'modified', undefined, 'renamed']) {
   test(`flag definitions with status ${status} still count toward the cap`, () => {
     const change = { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500 };

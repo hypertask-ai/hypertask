@@ -3,7 +3,6 @@ const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { modal } = require("./helpers/calendar-range-modal.cjs");
 
-const flag = "htpr-7774-inclusive-calendar-range";
 const predicates = load("src/utils/helperFunctions/Views/FilterHelperFunctions.ts", {
   "@/utils/helperFunctions/helperFunctions": {},
   "./ViewsHelperFunctions": {},
@@ -31,15 +30,6 @@ for (const [mode, predicate, field] of modes) {
     assert.equal(payload.fromDate, from.toISOString());
     assert.equal(payload.toDate, new Date(2026, 10, 18, 23, 59, 59, 999).toISOString());
     assert.equal(to.getHours(), 0);
-  });
-
-  test(`${mode} flag off preserves midnight and exact timestamp predicates`, () => {
-    const payload = modal(mode, false).custom({ from: new Date(2026, 10, 17), to: new Date(2026, 10, 18) });
-    assert.equal(predicates[predicate]({ [field]: new Date(2026, 10, 17, 12).toISOString() }, [payload]), true);
-    assert.equal(predicates[predicate]({ [field]: new Date(2026, 10, 18, 12).toISOString() }, [payload]), false);
-    const exact = [{ fromDate: "2026-11-18T10:00:00.000Z", toDate: "2026-11-18T11:00:00.000Z" }];
-    assert.equal(predicates[predicate]({ [field]: "2026-11-18T10:30:00.000Z" }, exact), true);
-    assert.equal(predicates[predicate]({ [field]: "2026-11-18T12:00:00.000Z" }, exact), false);
   });
 }
 
@@ -77,13 +67,4 @@ test("calendar fix leaves natural-language, dynamic, reset and open-ended select
   assert.deepEqual(modal("createdAt").custom({ from }), {
     fromDate: from.toISOString(), toDate: null, selectedDate: from.toISOString(), condition: null, dynamicRange: null,
   });
-});
-
-test("calendar range bugfix defaults to Everyone with a rollback risk declaration", () => {
-  const { default: definition } = load(`src/lib/flags/definitions/${flag}.ts`, {});
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason.length > 0);
 });

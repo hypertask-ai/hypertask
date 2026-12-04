@@ -39,6 +39,9 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7047-sharp-plus-signs", "htpr-7020-tag-full-name", "htpr-7079-failed-ai-allowance", "htpr-7095-reaction-webhook", "htpr-7099-chat-connection-lost", "htpr-7555-persist-size-once",
+  "htpr-7558-slash-search-focus", "htpr-7564-phone-shortcuts-header", "htpr-7571-inbox-ctrlk-close", "htpr-7618-search-rows-fit-pane", "htpr-7708-chat-list-rows", "htpr-7774-inclusive-calendar-range",
+  "htpr-7781-skill-validation", "htpr-7794-stop-closes-stream", "htpr-7772-fullscreen-chat-handoff", "htpr-8093-agent-chat-keys", "htpr-8868-inbox-first-row", "htpr-7870-appearance-heading-once",
   "htpr-7033-cli-install-command", "htpr-7110-app-saved-static-description", "htpr-7116-ticket-stays-open", "htpr-7141-demo-guest-retry", "htpr-7184-not-found-themed", "htpr-7185-delete-task-undo",
   "htpr-7194-task-box-outlines", "htpr-7321-canvas-links", "htpr-7338-ai-writer-stays-visible", "htpr-7349-title-clear-of-nav", "htpr-7397-calendar-loading-shell", "htpr-7473-delete-cancel-closes",
   "htpr-7501-search-server-start", "htpr-7502-search-once", "htpr-7531-escape-own-board", "htpr-7537-first-column-padding", "htpr-7563-search-esc-footer", "htpr-7574-invite-picker-latest-members",

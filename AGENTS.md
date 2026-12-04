@@ -32,6 +32,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 - Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.
+- Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live).
 
 Enforcement: [rule checks](.claude/reference/rule-checks.md).
 

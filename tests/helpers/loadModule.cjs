@@ -9,8 +9,10 @@ const blockingStubs = require("./mcp-task-list-blocking-stubs.cjs");
 const { createAiFundingStub } = require("./ai-funding-stub.cjs");
 const transpileCache = new Map();
 
-function loadModule(file, stubs = {}) {
-  const cache = new Map();
+function loadModule(file, stubs = {}, options = {}) {
+  const cache = options.cache ?? new Map();
+  const globals = options.globals ?? {};
+  const prelude = Object.keys(globals).map((name) => `const ${name} = __harnessGlobals[${JSON.stringify(name)}];`).join("");
   function load(filename) {
     if (cache.has(filename)) return cache.get(filename).exports;
     if (filename.endsWith(".json")) {
@@ -32,7 +34,7 @@ function loadModule(file, stubs = {}) {
       if (transpileCache.size >= 2000) transpileCache.delete(transpileCache.keys().next().value);
       transpileCache.set(transpileKey, source);
     }
-    new Function("require", "module", "exports", "__filename", "__dirname", source)(
+    new Function("require", "module", "exports", "__filename", "__dirname", "__harnessGlobals", prelude ? withPrelude(source, prelude) : source)(
       (specifier) => {
         const listImport = blockingStubs.resolveListImport(specifier);
         if (listImport !== undefined && !(specifier in stubs)) return listImport;
@@ -68,11 +70,16 @@ function loadModule(file, stubs = {}) {
         if (target === path.join(root, "src/lib/flags/keys.ts")) return require("./flag-files.cjs").load("src/lib/flags/keys.ts");
         if (target === path.join(root, "src/lib/flags/definitions.ts")) return require("./flag-files.cjs").load("src/lib/flags/definitions.ts");
         return load(target);
-      }, mod, mod.exports, filename, path.dirname(filename),
+      }, mod, mod.exports, filename, path.dirname(filename), globals,
     );
     return mod.exports;
   }
   return load(path.resolve(root, file));
+}
+
+function withPrelude(source, prelude) {
+  const directive = /^(['"])use strict\1;/.exec(source);
+  return directive ? `${directive[0]}${prelude}${source.slice(directive[0].length)}` : prelude + source;
 }
 
 const stubContexts = new WeakMap();

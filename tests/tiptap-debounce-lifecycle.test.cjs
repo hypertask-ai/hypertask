@@ -49,7 +49,7 @@ test("flush immediately delivers only the latest captured value", async () => {
 
 test("task draft autosave captures HTML while the editor is alive and flushes on unmount", () => {
   const hookSource = readRefactoredSource(
-    path.join(root, "src/hooks/General/useDebounceWithCancel.jsx"),
+    path.join(root, "src/hooks/General/useDebounceWithCancel.ts"),
     "utf8"
   );
   const editorSource = readRefactoredSource(

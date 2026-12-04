@@ -56,7 +56,7 @@ function parseNumstat(text, nameStatusText = '') {
 function countHandWritten(changes) {
   let counted = 0;
   let ignored = 0;
-  const flagRetirement = changes.some((change) => change.status === 'removed' &&
+  const removalWave = changes.some((change) => change.status === 'removed' &&
     change.filenames.length === 1 && removedExcluded(change.filenames[0]));
   for (const change of changes) {
     if (!change.filenames.every(Boolean) || !Number.isSafeInteger(change.lines) || change.lines < 0) {
@@ -64,7 +64,7 @@ function countHandWritten(changes) {
     }
     if (change.filenames.every(excluded) ||
       (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0]))) ignored += change.lines;
-    else if (flagRetirement) {
+    else if (removalWave) {
       counted += change.additions ?? change.lines;
       ignored += change.deletions ?? 0;
     } else counted += change.lines;

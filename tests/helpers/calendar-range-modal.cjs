@@ -5,10 +5,7 @@ const ts = require("typescript");
 const { load } = require("../task-route-loader.cjs");
 
 const modalFile = "src/components/Modals/FilterModals/UpdatedAtRange/index.tsx";
-const flag = "htpr-7774-inclusive-calendar-range";
-const { default: definition } = load(`src/lib/flags/definitions/${flag}.ts`, {});
-
-function modal(mode, enabled = definition.defaultMode === "EVERYONE") {
+function modal(mode) {
   let screen = "Sugar";
   const results = [];
   const stubs = {
@@ -26,8 +23,6 @@ function modal(mode, enabled = definition.defaultMode === "EVERYONE") {
     "@/components/Common/Tooltip": {},
     "@/utils/helperFunctions/Views/FilterHelperFunctions": {},
     "@/hooks/MultiPages/Filters/useDateFilter": {},
-    "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled },
-    "@/lib/flags/keys": { HTPR_7774_INCLUSIVE_CALENDAR_RANGE_FLAG: flag },
   };
   const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../..", modalFile), "utf8"), {
     fileName: modalFile,

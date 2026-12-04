@@ -497,8 +497,7 @@ test('open error retries the same selected agent; outside click and native trans
   await choose(page, a.name)
   await page.getByRole('button', { name: 'Close AI chat', exact: true }).click()
   await expect(page.getByTestId('ai-sidebar')).toBeHidden()
-  if (info.project.name === 'Desktop') await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
-  else await page.getByRole('button', { name: 'AI', exact: true }).click()
+  await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
   if (info.project.name === 'Mobile') {
     await expect(page.getByRole('textbox', { name: `Message ${a.name}`, exact: true })).toBeVisible()
     await choose(page, 'AI chat', undefined, fixture.personalChats.find(chat => chat.lane === info.project.name)!.title)
