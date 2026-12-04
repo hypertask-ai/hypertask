@@ -10,7 +10,6 @@ import { WelcomeScreen } from "@/components/AI_CHAT/WelcomeScreen";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
-import { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-7762-chat-new-session-focus";
 import { useAiChatContext, type ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   buildFullScreenChatPath,
@@ -420,7 +419,6 @@ function CtrlTabSessionSwitch({
 export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const newSessionFocusEnabled = useFlag(HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
@@ -500,10 +498,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
 
     sessionsBeforeNewSession.current = null;
     const path = buildFullScreenChatPath(returnPath, newSession.id);
-    if (!newSessionFocusEnabled) {
-      router.replace(path);
-      return;
-    }
     window.history.replaceState(null, "", path);
     const focusComposer = () => { try { editor?.view.dom.focus(); } catch {} };
     const first = setTimeout(focusComposer, 0);
@@ -514,7 +508,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
       clearTimeout(first);
       clearTimeout(retry);
     };
-  }, [activeSession, editor, newSessionFocusEnabled, returnPath, router, sessions]);
+  }, [activeSession, editor, returnPath, router, sessions]);
 
   useEffect(() => {
     if (fullScreenChatScopeState !== fullScreenChatScope) {
@@ -581,7 +575,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
       sessions.map((session) => session.id)
     );
     const creation = startNewSession();
-    if (!newSessionFocusEnabled) setTimeout(() => { try { editor?.view.dom.focus(); } catch {} }, 0);
     return creation;
   };
 

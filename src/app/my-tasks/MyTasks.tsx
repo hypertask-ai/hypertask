@@ -6,7 +6,6 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
 import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
@@ -131,7 +130,6 @@ const MyTasks = ({
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const boardTabsHidden = useFlag(HTPR_6940_DROP_BOARD_TABS_FLAG);
   const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
@@ -151,7 +149,7 @@ const MyTasks = ({
     activeSplitRef.current = split;
     setActiveSplitState(split);
   }, []);
-  const splitIndex = boardTabsHidden ? 0 : activeSplit;
+  const splitIndex = 0;
 
   const tableColumnsFeatureEnabled = true;
   const [kanbanFiltersOpen, setKanbanFiltersOpen] = useState(false);
@@ -541,7 +539,7 @@ const MyTasks = ({
 
   const updateSplit = useCallback(
     (index: number) => {
-      if (boardTabsHidden) return;
+      return;
       pickedBoard.current = true;
       const sources = groupBy === "time" ? boardSplitSources : filteredSections;
       const nextIndex = Math.max(0, Math.min(index, activeTabs.length - 1));
@@ -562,7 +560,6 @@ const MyTasks = ({
       boardSplitSources,
       sections,
       availableBoards,
-      boardTabsHidden,
       filteredSections,
       groupBy,
       currentUser.id,
@@ -606,7 +603,7 @@ const MyTasks = ({
     const restoreView = entryParams.current.view === null && !pickedView.current &&
       memory.viewId !== undefined && memory.defaultViewId === defaultViewId &&
       (memory.viewId === null || views.some((view) => view.id === memory.viewId));
-    const restoreBoard = !boardTabsHidden && entryParams.current.board === null && !pickedBoard.current && memory.boardId !== undefined;
+    const restoreBoard = false;
     if (restoreView) {
       setActiveViewId(memory.viewId ?? null);
       updateViewConfig(parseMyTasksViewConfig(
@@ -620,7 +617,7 @@ const MyTasks = ({
         ...(restoreBoard ? { boardId: memory.boardId } : {}),
       });
     }
-  }, [activeViewId, boardTabsHidden, currentUser.id, replaceBoardParam, replaceParams, updateViewConfig, viewParam, views]);
+  }, [activeViewId, currentUser.id, replaceBoardParam, replaceParams, updateViewConfig, viewParam, views]);
 
   useEffect(() => {
     if (observedViewParam.current === viewParam) return;
@@ -658,14 +655,7 @@ const MyTasks = ({
         router.back();
         return;
       }
-      if (
-        boardTabsHidden ||
-        event.key !== "Tab" ||
-        activeTabs.length === 0 ||
-        returnIfModalOrInputActive()
-      ) {
-        return;
-      }
+      return;
 
       event.preventDefault();
       const direction = event.shiftKey ? -1 : 1;
@@ -676,7 +666,7 @@ const MyTasks = ({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [activeSplit, activeTabs.length, boardTabsHidden, filterOpen, router, showCommands.show, updateSplit]);
+  }, [activeSplit, activeTabs.length, filterOpen, router, showCommands.show, updateSplit]);
 
   const selectView = (viewId: number | null) => {
     pickedView.current = true;
@@ -909,10 +899,8 @@ const boardTabCounts = useMemo(() => {
   const tabOverdue = (index: number) => splitOverdueCounts[index] ?? 0;
 
   const sectionOverdueCounts = useMemo(
-    () => (boardTabsHidden
-      ? visibleSections.map((section) => countMyTasksOverdue(section.items, new Date()))
-      : undefined),
-    [boardTabsHidden, dateFilterVersion, visibleSections],
+    () => (visibleSections.map((section) => countMyTasksOverdue(section.items, new Date()))),
+    [dateFilterVersion, visibleSections],
   );
 
   const togglePriority = (priority: IPrioritiesConstants) =>
@@ -992,11 +980,7 @@ const boardTabCounts = useMemo(() => {
         />
       </div>
 
-      {!boardTabsHidden && (
-        <div data-testid="my-tasks-splits-desktop" className="hidden @md:block w-full overflow-x-auto scrollbar-none no-scrollbar @md:px-[78px] @lg:px-[73px] mt-4">
-          <div className="flex flex-wrap grow">{splitTitles}</div>
-        </div>
-      )}
+      {false}
 
       <div data-testid="my-tasks-list" className="mt-3 flex-1 min-h-0 w-full">
         <MyTasksBulkSelectionProvider
@@ -1026,11 +1010,7 @@ const boardTabCounts = useMemo(() => {
         </MyTasksBulkSelectionProvider>
       </div>
 
-      {!boardTabsHidden && (
-        <div data-testid="my-tasks-splits-phone" className="flex inbox_footer @md:hidden no-scrollbar scrollbar-none @md:gap-8 w-100 bg-hoverCardBackground h-20 @md:h-8 inbox_title">
-          {splitTitles}
-        </div>
-      )}
+      {false}
       {tableColumnsFeatureEnabled && columnsPickerOpen ? (
         <TableColumnsPicker
           closeHandler={() => setColumnsPickerOpen(false)}
