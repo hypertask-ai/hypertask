@@ -1,7 +1,8 @@
+import { TASK_IDENTITY_CONFLICT_CODE, isTaskIdentityConflict, openObservationGates, openObservationGateMessage, destinationIsDoneColumn, taskUpdatedEvent, type UpdateTaskSingleOptions, type UpdateTaskSingleResult } from "./singleTaskHelpers";
+export { TASK_IDENTITY_CONFLICT_CODE } from "./singleTaskHelpers";
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
-import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { stripForeignTaskRelations } from "@/lib/tasks/sameBoardRelations";
@@ -11,11 +12,10 @@ import { enqueueAgentTaskCompletion } from "@/lib/telemetry/activationOccurrence
 import prisma from "@/lib/prisma";
 import { ITaskUpdateDescriptionActivity } from "@/models/ActivityModels";
 import { IUser } from "@/models/model";
-import { Prisma, Status, type Task } from "@prisma/client";
+import { Prisma, Status } from "@prisma/client";
 import createActivity from "../activities/createActivity";
 import {
   createTaskMovedActivityInTransaction,
-  type TaskMovedActivityProps,
 } from "../activities/createTaskMovedActivity";
 import { sendTaskMoveNotificationIfNeeded } from "../activities/sendTaskMoveNotification";
 import sendNotificationForTask from "../notifications/creation-service/createAndSendNotificationTaskMove";
@@ -46,10 +46,6 @@ import {
   publishAgentWebhookDeliveries,
 } from "@/lib/agentWebhooks/outbox";
 import type { AgentWebhookTaskChanges } from "@/lib/agentWebhooks/events";
-import type {
-  WebhookDelivery,
-  WebhookTaskChanges,
-} from "@/lib/mcp/webhooks/events";
 import {
   hasRequestedTaskStateChange,
   normalizeRequestedTaskMutation,
@@ -71,140 +67,11 @@ import {
 } from "@/lib/tickets/plainLanguageTicket.mjs";
 import { HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG } from "@/lib/flags/definitions/htpr-7933-plain-language-ticket-template";
 
-type UpdateTaskSingleOptions = {
-  saveDeadline?: number;
-  onCommitted?: (result: UpdateTaskSingleResult) => void;
-  teamScope?: AgentTokenTeamScope | null;
-  allowProjectChange?: boolean;
-  onProjectChangedInTx?: (
-    tx: Prisma.TransactionClient,
-    before: Task,
-    after: Task,
-  ) => Promise<void>;
-  skipAutoAssign?: boolean;
-  skipRecurrence?: boolean;
-  trustedCaller?: boolean;
-  expectedDescription?: string;
-  expectedTitle?: string;
-  expectedProjectId?: number;
-  expectedSectionId?: number;
-  expectedUpdatedAt?: Date;
-  expectedAssigneeAgentId?: string;
-  expectedStatus?: Status;
-  taskMovedActivity?: Pick<
-    TaskMovedActivityProps,
-    "fromAgent" | "sendNotification"
-  >;
-};
-
 class TaskDescriptionChangedError extends Error {}
 class TaskTitleChangedError extends Error {}
 class TaskTargetChangedError extends Error {}
 class FlagColumnMismatchError extends Error {}
 class OpenObservationGateError extends Error {}
-
-const DONE_COLUMN_NAME =
-  /^(?:done|complete|completed|shipped|closed|finished|live|released)$/i;
-const OBSERVATION_OPEN_WORD =
-  /\b(?:unfinished|still open|not finished|not done|incomplete|remains open)\b/gi;
-const OBSERVATION_NEGATED_OPEN = /(?:\bno longer|\bnot|\bnever)\s+$/i;
-const OBSERVATION_GATE_LABEL =
-  /^(?:[-*•]\s*)?(?:the\s+|this\s+|our\s+)?(?:full[- ]day\s+)?observation(?:\s+gate)?\b/i;
-const CHECKLIST_ITEM = /<li\b([^>]*)>([\s\S]*?)(?=<\/li>|<li\b|<\/ul>|$)/gi;
-
-function plainText(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function uncheckedObservationItem(html: string): string | null {
-  for (const item of html.matchAll(CHECKLIST_ITEM)) {
-    const checked = /data-checked\s*=\s*["']?([a-z]+)/i.exec(item[1]);
-    if (!checked || checked[1].toLowerCase() === "true") continue;
-    const label = plainText(item[2]);
-    if (/\bobservation\b/i.test(label)) return label;
-  }
-  return null;
-}
-
-function gateLines(html: string): string[] {
-  return html
-    .replace(/<\s*br\s*\/?\s*>/gi, "\n")
-    .replace(/<\/\s*(?:p|div|li|h[1-6]|tr|section|blockquote)\s*>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .split("\n");
-}
-
-function openObservationLine(html: string): string | null {
-  for (const line of gateLines(html)) {
-    const text = line
-      .replace(/&nbsp;|&#160;/gi, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    const label = OBSERVATION_GATE_LABEL.exec(text);
-    if (!label) continue;
-    const statusClause = text.slice(label[0].length).split(/[.;,]/)[0];
-    for (const word of statusClause.matchAll(new RegExp(OBSERVATION_OPEN_WORD.source, "gi"))) {
-      if (!OBSERVATION_NEGATED_OPEN.test(text.slice(0, label[0].length + (word.index ?? 0)))) {
-        return text;
-      }
-    }
-  }
-  return null;
-}
-
-function openObservationGates(...sources: Array<string | null | undefined>): string[] {
-  const gates: string[] = [];
-  for (const source of sources) {
-    if (!source) continue;
-    for (const gate of [uncheckedObservationItem(source), openObservationLine(source)]) {
-      if (gate && !gates.includes(gate)) gates.push(gate);
-    }
-  }
-  return gates;
-}
-
-function openObservationGateMessage(gates: string[]): string {
-  return `Cannot mark this ticket done. The full-day observation gate is still unfinished: ${gates
-    .map((gate) => `"${gate}"`)
-    .join("; ")}.`;
-}
-
-function destinationIsDoneColumn(section: {
-  section_title: string;
-  isDone: boolean | null;
-}): boolean {
-  return section.isDone ?? DONE_COLUMN_NAME.test(section.section_title.trim());
-}
-
-export const TASK_IDENTITY_CONFLICT_CODE = "TASK_IDENTITY_CONFLICT";
-
-function isTaskIdentityConflict(error: unknown): boolean {
-  const target =
-    error instanceof Prisma.PrismaClientKnownRequestError
-      ? error.meta?.target
-      : undefined;
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002" &&
-    Array.isArray(target) &&
-    target.includes("projectId") &&
-    target.includes("uniqueIndex")
-  );
-}
-
-type UpdateTaskSingleResult = {
-  status: number;
-  json: any;
-  oldTask?: any;
-  commentActivity?: any;
-  moveActivity?: Awaited<
-    ReturnType<typeof createTaskMovedActivityInTransaction>
-  > | null;
-};
 
 export async function updateTaskSingle(
   newTask: any,
@@ -785,19 +652,7 @@ export async function updateTaskSingle(
               changes: agentChanges,
             })
           : [];
-        const updatedEvent: WebhookDelivery = {
-          event: "task.updated",
-          data: {
-            task: {
-              id: updatedTask.id,
-              ticketNumber: updatedTask.ticketNumber,
-              projectId: updatedTask.projectId,
-              title: updatedTask.title,
-            },
-            changes: changes as unknown as WebhookTaskChanges,
-            actor: { userId: currentUser.id, agentId: agentId ?? null },
-          },
-        };
+        const updatedEvent = taskUpdatedEvent(updatedTask, changes, currentUser.id, agentId);
         const boardWebhookDeliveryIds = Object.keys(changes).length
           ? await persistBoardWebhookEvent(
               tx,
