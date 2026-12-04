@@ -156,10 +156,12 @@ test('initial and resent links allow only campaign attribution and auth/invite f
       ip: '203.0.113.3', userAgent: 'fixture-agent', utm_timestamp: '2020-01-01',
       targetUrl: 'https://example.test/private', utm_fbclid: 'tracking-id', other: 'metadata',
       token: 'attacker-token', returnTo: 'https://evil.test',
+      absent: null, unset: undefined, extra: { nested: true },
     },
     inviteData: {
       project: 'QA Board', key: 'invite-key', projectId: '123',
       ip: '203.0.113.4', userAgent: 'invite-agent', utm_timestamp: 'stale', token: 'attacker-token',
+      absent: null, unset: undefined, extra: { nested: true },
     },
     returnTo: '/cli-auth/callback?code=fixture',
   }

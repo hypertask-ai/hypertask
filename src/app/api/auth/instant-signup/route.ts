@@ -27,8 +27,8 @@ const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
 
 const instantSignupBodySchema = z.object({
   email: z.string().min(1),
-  utmData: z.record(z.string(), z.string()).catch({}),
-  signupContext: z.unknown(),
+  utmData: z.record(z.string(), z.string().optional().catch(undefined)).default({}).catch({}),
+  signupContext: z.unknown().optional(),
 })
 
 function getJwtSecret() {

@@ -39,10 +39,10 @@ const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
 
 const sendEmailLinkBodySchema = z.object({
   email: z.string().min(1),
-  utmData: z.record(z.string(), z.string()).catch({}),
-  inviteData: z.record(z.string(), z.string().nullish()).catch({}),
+  utmData: z.record(z.string(), z.string().optional().catch(undefined)).default({}).catch({}),
+  inviteData: z.record(z.string(), z.string().nullish().catch(undefined)).default({}).catch({}),
   returnTo: z.string().nullish(),
-  signupContext: z.unknown(),
+  signupContext: z.unknown().optional(),
 })
 
 function getJwtSecret() {

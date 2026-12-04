@@ -148,6 +148,14 @@ test('instant signup rejects a body without a usable email', async () => {
   }
 })
 
+test('instant signup accepts an email without optional metadata', async () => {
+  const { route, signupContexts } = instantSignupRoute()
+  const response = await route.POST(post('/api/auth/instant-signup', { email: 'person@example.test' }))
+  assert.equal(response.status, 200)
+  assert.equal((await body(response)).success, true)
+  assert.deepEqual(signupContexts, [undefined])
+})
+
 test('instant signup accepts utm data and signup context and keeps its success body', async () => {
   const { route, signupContexts } = instantSignupRoute()
   const response = await route.POST(post('/api/auth/instant-signup', {
@@ -171,6 +179,13 @@ test('send email link rejects a body without a usable email', async () => {
     assert.equal(response.status, 400)
     assert.deepEqual(await body(response), { success: false, error: 'Email is required' })
   }
+})
+
+test('send email link accepts an email without optional metadata', async () => {
+  const route = sendEmailLinkRoute({ limited: true, waitTime: 42 })
+  const response = await route.POST(post('/api/auth/send-email-link', { email: 'person@example.test' }))
+  assert.equal(response.status, 429)
+  assert.equal((await body(response)).waitTime, 42)
 })
 
 test('send email link keeps the address check ahead of the rate limit', async () => {
