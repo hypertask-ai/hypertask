@@ -38,7 +38,7 @@ export const POST = taskWriteRoute({
         });
         const projectIds = new Set<number>();
         if (currentTask) projectIds.add(currentTask.projectId);
-        (response.json as any[])?.forEach((relation) => {
+        (response.json as Extract<typeof response.json, unknown[]>)?.forEach((relation) => {
           if (relation.targetTask?.projectId) projectIds.add(relation.targetTask.projectId);
         });
         projectIds.forEach((projectId) => void broadcastBoardChange(projectId));
