@@ -221,7 +221,7 @@ test("the card tag row leaves agent status to the avatar stack", () => {
     "@/lib/agentStatus/chip": load("src/lib/agentStatus/chip.ts"),
     "@/components/Labels/LabelWrapper": { __esModule: true, default: LabelWrapper },
     "@tanstack/react-query": { useQuery: () => ({ data: [] }) },
-    axios: {},
+    "@/lib/httpClient": {},
     "@/lib/timeDuration": {},
     "@/lib/boardTimeTotals": {},
     "@/components/Labels/DueDateLabel": { __esModule: true, default: Empty },

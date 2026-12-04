@@ -47,7 +47,7 @@ async function withButton(fn, backend) {
     assert.fail(`unexpected flag ${name}`);
   }, useFlagReady: () => state.flagReady };
   const buttonModule = load("src/components/PageComponents/Kanban/HeaderComponents/StartPlanButton.tsx", {
-    axios, "next/navigation": { useRouter: () => router },
+    "@/lib/httpClient": { postJsonWithResponse: axios.post }, "next/navigation": { useRouter: () => router },
     "@tanstack/react-query": {
       useQuery: (options) => { query = options; return { data: state.data, isFetching: state.fetching,
         isError: state.isError, error: state.error, refetch: async () => { refetches++; } }; },
@@ -178,7 +178,7 @@ test("paid/comped/internal-comp boards are refused even with stale allowed capab
 test("flagged Free member gets only owner guidance, including legacy entry; owner remains allowed", async () => {
   await withButton(async ({ state, render, renderLegacy, container }) => {
     state.board.team.googleAccount.userId = 99;
-    state.isError = true; state.error = { isAxiosError: true, response: { data: { message: "Only the team owner can update billing" } } };
+    state.isError = true; state.error = { response: { data: { message: "Only the team owner can update billing" } } };
     await render();
     assert.equal(container.querySelector("button"), null);
     assert.equal(container.textContent, "Only the team owner can start a plan");
@@ -365,7 +365,7 @@ for (const selection of ["none", "different team"]) {
       state.board = selection === "none" ? null : { ...freeBoard(), teamId: "other-team", team: { ...freeBoard().team, id: "other-team" } };
       await renderCard();
       await assert.rejects(getQuery().queryFn(), (error) => error.response.status === 403);
-      state.isError = true; state.error = { isAxiosError: true, response: { data: { message: "Only the team owner can update billing" } } };
+      state.isError = true; state.error = { response: { data: { message: "Only the team owner can update billing" } } };
       await renderCard();
       assert.match(container.textContent, /Only the team owner/);
       assert.equal(container.querySelector("button"), null);

@@ -9,7 +9,7 @@ import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from '@/lib/flags/definitions/htp
 import { useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import useCurrentUser from '@/hooks/General/useCurrentUserCheckFromCookies';
-import axios from 'axios';
+import { postJsonWithResponse } from '@/lib/httpClient';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/undoActions/helperFuncs';
 import logo from '@/assets/hypertaskLogoWhite.png';
@@ -148,7 +148,7 @@ function CliAuthContent() {
       ) {
         throw new Error('Invalid CLI callback port');
       }
-      const response = await axios.post('/api/cli/generate-code');
+      const response = await postJsonWithResponse('/api/cli/generate-code');
       const code = response.data.code as string;
       const callbackUrl = `http://localhost:${callbackPort}/callback?code=${encodeURIComponent(code)}`;
 
