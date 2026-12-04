@@ -107,7 +107,6 @@ const sessionsHook = load("src/hooks/MultiPages/AIChat/useAiChatSessions.ts", {
   "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
   "@/hooks/useFlag": { useFlag: () => false },
   "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-  "@/lib/flags/definitions/htpr-7762-chat-new-session-focus": { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG: "htpr-7762-chat-new-session-focus" },
   react: hooks,
   "@/lib/agents/chatViewerState": viewer,
   "@/lib/constants": { default: {} },
@@ -528,7 +527,6 @@ test("sidebar command rows forward mobile context to the shared CommandList", ()
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
       "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
       "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-      "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
       "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
     });
@@ -693,7 +691,6 @@ test("conversation Escape is captured even when the mobile sheet moved focus awa
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-    "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
     "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
   });

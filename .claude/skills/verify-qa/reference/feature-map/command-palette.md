@@ -262,8 +262,8 @@ your created fixtures after the check.
 
 ### New Task board order
 
-With `htpr-8014-compose-board-order` on, Ctrl+J then Ctrl+Shift+B opens the
-existing board picker with recently visited boards first. It reuses the
+Ctrl+J then Ctrl+Shift+B opens the existing board picker with recently
+visited boards first (`htpr-8014-compose-board-order` retired, always on). It reuses the
 persisted navigation history from the sidebar and board shortcuts. Equal
 history values, including boards never visited, sort alphabetically.
 
@@ -274,8 +274,8 @@ names that same board. Repeat by clicking a row. Escape must leave the
 composer destination unchanged; reload must preserve the history. Check an
 empty search and clear it. No task needs creating. Repeat at 1440x900 and
 390x844 in all four themes. Compare picker bounds against the before capture.
-Flag Off preserves API order; the move-existing-task picker stays unchanged
-in either mode. Do not modify shared QA history outside your browser context.
+Moving an existing task keeps the API order. Do not modify shared QA history
+outside your browser context.
 
 ### New Task model picker
 

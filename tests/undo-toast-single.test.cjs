@@ -25,14 +25,10 @@ function load(relativePath, stubs = {}, source = read(relativePath)) {
   );
   return loaded.exports;
 }
-let compactMobileUndo = false;
 const undo = load("src/components/undoToast/index.tsx", {
   "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
   "@/lib/configs/general.config": { MOBILE_TARGET: mobileTarget },
-  "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8097-mobile-undo-toast" && compactMobileUndo },
-  "@/lib/flags/definitions/htpr-8097-mobile-undo-toast": { HTPR_8097_MOBILE_UNDO_TOAST_FLAG: "htpr-8097-mobile-undo-toast" },
-  "@/lib/flags/keys": { HTPR_7657_ONE_TOAST_FLAG: "htpr-7657-one-toast" },
-  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => [] },
+  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
   "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "calc(var(--app-shell-rail-w, 48px) + 8px)" },
 });
 const { useMobileToastAutoDismiss } = load("src/components/undoToast/useMobileToastAutoDismiss.ts");
@@ -107,18 +103,24 @@ for (const mobile of [false, true]) {
     const card = f.card();
     assert.equal(card.style.opacity, "1");
     assert.equal(card.style.transition, "opacity 200ms ease-in-out");
-    for (const token of ["bg-modalBackground", "text-white-black", "font-normal", "border-l-[3px]", "border-hypertasks-header-blue", "rounded-[5px]", "min-h-10", "gap-2"]) assert.ok(card.classList.contains(token));
+    const tokens = mobile
+      ? ["bg-modalBackground", "text-white-black", "rounded-[5px]", "gap-1", "max-w-[110px]", "flex-col"]
+      : ["bg-modalBackground", "text-white-black", "font-normal", "border-l-[3px]", "border-hypertasks-header-blue", "rounded-[5px]", "min-h-10", "gap-2"];
+    for (const token of tokens) assert.ok(card.classList.contains(token));
     const undoButton = card.querySelector('[aria-label="Undo"]');
     assert.equal(undoButton.textContent, "Undo");
-    assert.ok(undoButton.classList.contains("font-normal"));
+    if (!mobile) assert.ok(undoButton.classList.contains("font-normal"));
     assert.ok(undoButton.classList.contains("text-text-light-gray"));
     assert.ok(undoButton.classList.contains("hover:text-white-black"));
     assert.equal(card.querySelector("svg").getAttribute("width"), "14");
     if (mobile) for (const button of card.querySelectorAll("button")) assert.ok(button.classList.contains("min-h-[44px]"));
     const container = card.parentElement.parentElement;
     assert.equal(container.style.left, mobile ? "16px" : "calc(var(--app-shell-rail-w, 48px) + 8px)");
-    assert.equal(card.parentElement.style.bottom, "0px");
-    if (mobile) assert.equal(container.style.bottom, "calc(72px + env(safe-area-inset-bottom))");
+    assert.equal(card.parentElement.style[mobile ? "top" : "bottom"], "0px");
+    if (mobile) {
+      assert.equal(container.style.top, "52%");
+      assert.equal(container.style.bottom, "16px");
+    }
     await f.event(undoButton, "click");
     assert.deepEqual(undone, [[{ id: 2 }, second]]);
     await React.act(async () => hotToast.toast.success("Second default twin", { id: second, toasterId: "default", duration: Infinity }));
@@ -198,35 +200,3 @@ test("the global provider always mounts the named undo toaster and mobile auto-d
   assert.match(globalSource, /useMobileToastAutoDismiss\(SINGLE_UNDO_TOASTER_ID\)/);
   assert.match(toasterMarkup, /<SingleUndoToaster mobile=\{mbl\} appShellRailOn=\{appShellRailOn\} \/>/);
 });
-
-for (const mobile of [true, false]) {
-  test(`compact mobile undo flag preserves actions and desktop placement (${mobile ? "phone" : "desktop"})`, async (t) => {
-    compactMobileUndo = true;
-    t.after(() => { compactMobileUndo = false; });
-    const f = await fixture(t, { mobile });
-    await React.act(async () => hotToast.toast.success("Ordinary notification", { duration: Infinity }));
-    const defaultContainer = document.querySelector('[data-rht-toaster=""]');
-    const ordinaryStyle = defaultContainer.getAttribute("style");
-    const undone = [];
-    const id = await f.show("Undo remove notification", { id: 7 }, async (data, toastId) => undone.push([data, toastId]));
-    const card = f.card();
-    const container = card.parentElement.parentElement;
-    assert.equal(container.style.top, mobile ? "52%" : "16px");
-    assert.equal(container.style.bottom, "16px");
-    assert.equal(card.parentElement.style[mobile ? "top" : "bottom"], "0px");
-    assert.equal(card.classList.contains("max-w-[110px]"), mobile);
-    assert.equal(card.classList.contains("flex-col"), mobile);
-    assert.equal(defaultContainer.getAttribute("style"), ordinaryStyle);
-    assert.ok(defaultContainer.textContent.includes("Ordinary notification"));
-    assert.equal(container.style.left, mobile ? "16px" : "calc(var(--app-shell-rail-w, 48px) + 8px)");
-    for (const button of card.querySelectorAll("button")) {
-      if (mobile) assert.ok(button.classList.contains("min-h-[44px]"));
-    }
-    await f.event(card.querySelector('[aria-label="Undo"]'), "click");
-    assert.deepEqual(undone, [[{ id: 7 }, id]]);
-    await f.event(card.querySelector('[aria-label="Dismiss"]'), "click");
-    assert.equal(f.namedToasts().find((toast) => toast.id === id).visible, false);
-    await f.tick(200);
-    assert.equal(f.card(), null);
-  });
-}

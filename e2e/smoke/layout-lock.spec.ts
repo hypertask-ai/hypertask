@@ -565,7 +565,6 @@ test('layout lock: board card hover keeps content and selection usable', async (
   const response = page.waitForResponse(response => new URL(response.url()).pathname === '/api/flags' && response.ok())
   await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
   const { flags } = await (await response).json() as { flags: Record<string, boolean> }
-  const enabled = flags['htpr-8629-kanban-hover-layout'] === true
   const borderOnly = flags['htpr-8960-border-only-select'] === true
   const card = page.locator(`#task-${fixture.taskId}`)
   const link = card.locator(`a[href="${fixture.detailPath}"]`)
@@ -602,17 +601,13 @@ test('layout lock: board card hover keeps content and selection usable', async (
     await expect(picked).toHaveCount(0)
     return
   }
-  if (enabled) {
-    expect(after!.x).toBeCloseTo(before!.x, 1)
-    const box = await checkbox.boundingBox()
-    expect(box).not.toBeNull()
-    expect(box!.x + box!.width).toBeLessThanOrEqual(after!.x)
-    const columnBox = await card.locator('xpath=ancestor::div[starts-with(@id, "droppable-section-container-")]').boundingBox()
-    expect(columnBox).not.toBeNull()
-    expect(box!.x).toBeGreaterThanOrEqual(columnBox!.x)
-  } else {
-    expect(after!.x).toBeGreaterThan(before!.x)
-  }
+  expect(after!.x).toBeCloseTo(before!.x, 1)
+  const box = await checkbox.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.x + box!.width).toBeLessThanOrEqual(after!.x)
+  const columnBox = await card.locator('xpath=ancestor::div[starts-with(@id, "droppable-section-container-")]').boundingBox()
+  expect(columnBox).not.toBeNull()
+  expect(box!.x).toBeGreaterThanOrEqual(columnBox!.x)
   await checkbox.click()
   await expect(card.locator('button').and(card.getByRole('button', { name: 'Deselect item', exact: true }))).toBeVisible()
   await expect(page).not.toHaveURL(url => url.pathname === fixture.detailPath)

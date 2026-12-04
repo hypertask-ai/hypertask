@@ -69,18 +69,19 @@ Archive the QA task created for the run.
 
 For https://app.hypertask.ai/detail/project-15/8028, use the mobile add button
 or `/new?board=<QA board>`. Put a completed speech transcript into the real
-description editor, then press **Save with task writer**. The ticket flag
-`htpr-8028-mobile-writer-save` keeps the existing phone writer and its source
-form together; the empty command-center writer must not replace the draft.
+description editor, then press **Save with task writer**. The phone writer
+and its source form stay together (`htpr-8028-mobile-writer-save` retired,
+always on); the empty command-center writer must not replace the draft.
 Require a saved task containing the transcript after reload. Repeat with a
 503, blocked writer, and empty writer response: the guarded raw Save must
 keep the original description, attachments, board and form properties.
 A persistence failure must leave the draft available, without retry loops
 or duplicate tasks. Test iPhone and Android sizes with a reduced visual
-viewport, all four themes, desktop unchanged, and flag-off behavior. A
-transcript injected at the speech-output boundary does not prove microphone
-hardware or speech-service accuracy; name that limitation. Archive only the
-QA tasks created by the run.
+viewport, all four themes, and desktop unchanged. A transcript injected at
+the speech-output boundary does not prove microphone hardware or speech-service
+accuracy; name that limitation. Archive only the QA tasks created by the run.
+The modal body lives in
+`src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx`.
 
 Also submit fresh dictation inside the phone writer, including literal angle
 brackets and line breaks. A failed or empty manual response must retain those
@@ -95,6 +96,6 @@ mentions, then press Ctrl+J (Cmd+J on Mac). Require exactly one task save,
 the saved task detail URL, and its AI sidebar. Reload and confirm the same
 title and description. Repeat on phone and with the board's C modal; the
 modal must close without leaving a temporary Back entry. Do not send an AI
-message for this navigation check. The ticket switch
-`htpr-8172-new-task-ai-navigation` preserves this handoff on the standalone
-New Task page; switch-off retains the previous board redirect there.
+message for this navigation check. The handoff holds on the standalone New
+Task page (`htpr-8172-new-task-ai-navigation` retired, always on), so the
+previous board redirect is gone.
