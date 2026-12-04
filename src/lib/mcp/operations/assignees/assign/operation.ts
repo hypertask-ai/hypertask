@@ -469,7 +469,6 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     const identifierResponse = taskIdentifierErrorResponse(err);
     if (identifierResponse) return identifierResponse;
-    console.error("[MCP Assign] Error:", err);
     reportMcpOperationCrash(request, err);
     return NextResponse.json(
       {

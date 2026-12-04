@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusal'
 
 export const LIST_FILTER_KEYS = [
   'section',
@@ -58,9 +59,9 @@ export type AssigneeFilter =
   | { ok: true; kind: 'ids'; userIds: number[] }
   | { ok: false; error: string }
 
-export class ListQueryParseError extends Error {
+export class ListQueryParseError extends RefusalError {
   constructor(message: string) {
-    super(message)
+    super({ status: 400, reason: 'invalid_field', field: 'query', message })
     this.name = 'ListQueryParseError'
   }
 }
