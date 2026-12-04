@@ -3,6 +3,7 @@ import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
+import { readJsonBody } from "@/lib/mcp/readJsonBody";
 
 const authorizationCodeSchema = z.object({
   code: z.string().min(1),
@@ -35,16 +36,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json(
-        { success: false, error: "Internal server error" },
-        { status: 500 }
-      );
-    }
-    const parsed = authorizationCodeSchema.safeParse(body);
+    const bodyResult = await readJsonBody(request, {
+      invalidJson: () =>
+        NextResponse.json(
+          { success: false, error: "Internal server error" },
+          { status: 500 }
+        ),
+      invalidObject: () =>
+        NextResponse.json(
+          { success: false, error: "code is required" },
+          { status: 400 }
+        ),
+    });
+    if (!bodyResult.ok) return bodyResult.response;
+    const parsed = authorizationCodeSchema.safeParse(bodyResult.body);
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "code is required" },
