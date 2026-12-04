@@ -46,3 +46,6 @@ export const patchJson = <T = any>(url: string, body?: unknown, options?: JsonOp
 
 export const deleteJson = <T = any>(url: string, options?: JsonOptions): Promise<T> =>
   readData(requestJson<T>(url, "DELETE", undefined, options));
+
+export const deleteJsonWithResponse = <T = any>(url: string, options?: JsonOptions): Promise<JsonResponse<T>> =>
+  requestJson<T>(url, "DELETE", undefined, options);
