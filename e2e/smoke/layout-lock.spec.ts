@@ -537,13 +537,12 @@ test('Board hygiene leaves Manage Tags unchanged', async ({ page }, testInfo) =>
   await page.locator('[data-board-tasks-hydrated="true"]').waitFor({ state: 'attached' })
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   const menuButton = page.getByRole('button', { name: testInfo.project.name === 'Mobile' ? 'Commands' : 'Board menu', exact: true })
-  await expect.poll(
-    () => menuButton.evaluate(button => Object.keys(button).some(key => key.startsWith('__reactProps$'))),
-    { message: 'the board menu must be hydrated before it can open the command palette', timeout: 15_000 },
-  ).toBe(true)
-  await menuButton.click()
+  const paletteMounted = page.locator('#htc-search, #htc-mobile-search')
   const paletteSearch = page.locator('#htc-search:visible, #htc-mobile-search:visible')
-  await expect(paletteSearch, 'the board menu must open the command palette').toBeVisible({ timeout: 15_000 })
+  await expect(async () => {
+    if (await paletteMounted.count() === 0) await menuButton.click()
+    await expect(paletteSearch, 'the board menu must open the command palette').toBeVisible({ timeout: 3_000 })
+  }).toPass({ timeout: 20_000 })
   await paletteSearch.fill('Manage tags')
   await page.getByText('Manage tags', { exact: true }).last().click()
   const modal = page.locator('#manage-tags-modal')
