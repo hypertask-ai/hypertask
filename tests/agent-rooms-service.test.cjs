@@ -1,9 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const agents = [
   { id: "product", displayName: "Product Bot", photoURL: null },
   { id: "dev-2", displayName: "Dev 2", photoURL: null },
@@ -18,9 +16,10 @@ let routedDeliveries;
 let handledDeliveries;
 let pendingDeliveries;
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 function message(data) {
@@ -151,10 +150,7 @@ async function waitForStoredReply(match, timeoutMs = 2000) {
 }
 stubModule("src/lib/prisma.ts", { default: prisma });
 
-const service = createJiti(path.join(root, "tests/agent-rooms-service-entry.cjs"), {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-})(path.join(root, "src/lib/agents/roomService.ts"));
+const service = loadModule("src/lib/agents/roomService.ts", stubs);
 
 test.beforeEach(() => {
   parent = {
