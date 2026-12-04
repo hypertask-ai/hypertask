@@ -290,7 +290,13 @@ async function isBounceBackNotification(
     take: 50,
   });
   return activities.some(({ activity }) => {
-    const a = activity as any;
+    const a = activity as {
+      type?: unknown;
+      data?: {
+        toSection?: { sectionId?: unknown } | null;
+        newStatus?: unknown;
+      } | null;
+    } | null;
     if (type === "TaskMoved") {
       return a?.type === "TaskMove" && a?.data?.toSection?.sectionId === task.sectionId;
     }
