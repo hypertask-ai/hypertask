@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { hasSubscription } from '@/lib/subscription';
+
+const subscriptionCheckBodySchema = z.object({
+  teamId: z
+    .union([z.string(), z.number()])
+    .refine((value) => Boolean(value))
+    .transform((value) => String(value).trim()),
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const { teamId } = await request.json();
-    
-    if (!teamId) {
+    const parsed = subscriptionCheckBodySchema.safeParse(await request.json().catch(() => null));
+
+    if (!parsed.success) {
       return NextResponse.json({ error: 'Team ID is required' }, { status: 400 });
     }
 
-    const subscriptionStatus = await hasSubscription(teamId);
+    const subscriptionStatus = await hasSubscription(parsed.data.teamId);
     
     return NextResponse.json({ 
       success: true, 
@@ -22,4 +30,4 @@ export async function POST(request: NextRequest) {
       error: 'Subscription check failed' 
     }, { status: 500 });
   }
-} 
+}
