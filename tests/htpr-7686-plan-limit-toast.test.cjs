@@ -83,6 +83,7 @@ test("all modal save modes and phone Save show exactly one server refusal and ke
     const before = structuredClone(formValues);
     const toasts = [];
     const context = {
+      ...require("./helpers/create-view-context.cjs").load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
       showPlanLimitToast: enabled, aiStepTimingEnabled: false, titleGenerationMs: null, formValues, currentUser: { id: 6 },
       parentTaskInfo: undefined, createTaskFromComment: undefined,
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
@@ -139,6 +140,7 @@ test("board refusal signal crosses useSections without clearing quick entry or a
       getNewTaskViewDefaults: () => ({ tags: viewDefaults ? [{}] : [], assignees: [] }),
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
       axios: { post: async () => { throw error; } },
+      ...require("./helpers/create-view-context.cjs").load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
       showPlanLimitToast: enabled, planLimitRefusalMessage, quickAddShowsInColumn: false, toast: { error: text => toasts.push(text) },
       notifyError: (_error, { fallback }) => toasts.push(fallback),
     });
