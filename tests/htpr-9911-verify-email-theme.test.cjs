@@ -14,7 +14,7 @@ const BASE_MOCKS = {
   '@/utils/emailClients': { openGmail() {}, openOutlook() {} },
 };
 
-async function mount(file, mocks, props, check) {
+async function mount(file, mocks, props, check, exportName = 'default') {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://app.hypertask.ai' });
   const globals = {
     window: dom.window,
@@ -26,7 +26,7 @@ async function mount(file, mocks, props, check) {
   let root;
   try {
     for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-    const Component = loadModule(file, { ...BASE_MOCKS, ...mocks }).default;
+    const Component = loadModule(file, { ...BASE_MOCKS, ...mocks })[exportName];
     root = require('react-dom/client').createRoot(dom.window.document.getElementById('root'));
     await React.act(async () => root.render(React.createElement(Component, props)));
     await check({ container: dom.window.document.getElementById('root'), dom });
@@ -56,6 +56,7 @@ test('verify email invite offers free-account copy on theme tokens', async () =>
       assert.match(html, /text-white-black/);
       assert.doesNotMatch(html, DARK_SURFACE);
     },
+    'EmailVerificationContent',
   );
 });
 
