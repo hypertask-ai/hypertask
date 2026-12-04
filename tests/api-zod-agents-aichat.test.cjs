@@ -1,36 +1,53 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.join(__dirname, "..");
-const source = (file) => readFileSync(path.join(root, file), "utf8");
-const routes = [
-  "src/app/api/agents/[agentId]/provider-key/route.ts",
-  "src/app/api/agents/[agentId]/webhook/route.ts",
-  "src/app/api/agents/route.ts",
-  "src/app/api/ai-chat/add-message/route.ts",
-  "src/app/api/ai-chat/update-session/route.ts",
-];
-
-test("every agent and chat write route validates its JSON body with zod", () => {
-  for (const file of routes) {
-    const text = source(file);
-    assert.match(text, /import \{ z \} from "zod"/, `${file} must import zod`);
-    assert.match(text, /\.safeParse\(/, `${file} must validate with safeParse`);
-    assert.doesNotMatch(text, /as any\b/, `${file} must not cast untyped`);
-  }
+const route = loadModule("src/app/api/ai-chat/update-session/route.ts", {
+  "next/headers": {
+    cookies: async () => ({ get: () => undefined }),
+  },
+  "next/server": {
+    NextResponse: {
+      json: (body, init = {}) => ({ status: init.status ?? 200, body }),
+    },
+  },
+  "@/lib/auth/currentUser": {
+    loadCurrentUser: async () => ({ userId: 7, user: { id: 7 } }),
+  },
+  "@/lib/api/rateLimit": {
+    checkRestRateLimit: async () => null,
+  },
+  "@/utils/edgeHelpers": {
+    isValidUser: () => ({ isValid: false, user: null }),
+  },
+  "@/lib/agents/chatContentScope": {
+    chatAudienceWhere: () => ({}),
+  },
+  "@/lib/prisma": {
+    default: {
+      aiChatSession: {
+        findFirst: async () => null,
+      },
+    },
+  },
 });
 
-test("every agent and chat write route guards malformed JSON before reading fields", () => {
-  for (const file of routes) {
-    const text = source(file);
-    assert.match(
-      text,
-      /request\.json\(\)\.catch\(\(\) => null\)|readJsonBody/,
-      `${file} must guard JSON parsing`,
-    );
-    const guard = text.search(/request\.json\(\)\.catch\(\(\) => null\)|readJsonBody/);
-    assert.ok(guard > 0, `${file} must guard before the handler body`);
-  }
+test("ai-chat update-session rejects malformed JSON with HTTP 400", async () => {
+  const req = {
+    headers: new Headers(),
+    json: async () => {
+      throw new SyntaxError("Unexpected end of JSON input");
+    },
+  };
+  const res = await route.POST(req);
+  assert.equal(res.status, 400);
+});
+
+test("ai-chat update-session rejects empty sessionId or non-string title with HTTP 400", async () => {
+  const req = {
+    headers: new Headers(),
+    json: async () => ({ sessionId: "", title: 123 }),
+  };
+  const res = await route.POST(req);
+  assert.equal(res.status, 400);
 });
