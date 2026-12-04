@@ -40,7 +40,7 @@ async function withChat(options, check) {
     getSessionTranscript: async id => { calls.push(["transcript", id]); if (options.transcriptLoad) await options.transcriptLoad; return rows.find(item => item.id === id && item.userId === values.get(atoms.currentUserAtom).id) ?? null; },
     createSessionNext: async (taskId, projectId) => { calls.push(["create", taskId, projectId]); const session = { ...row("explicit-new"), taskId: taskId ?? null, projectId: projectId ?? null, messages: [] }; rows.unshift(session); return response({ success: true, session }); },
   };
-  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/constants": { default: {} }, "@/utils/axiosClient": { default: {} } });
+  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/constants": { default: {} }, "@/lib/api/httpClient": { httpClient: {} } });
   const source = loader({
     "@/tiptap/pm/state": { EditorState: { create: value => value } },
     "@tiptap/pm/state": { EditorState: { create: value => value } },

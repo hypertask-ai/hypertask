@@ -84,6 +84,7 @@ async function fixture(t, failDelete = false) {
     archiveTask: async (id, status) => { assert.equal(id, 101); row.status = status; },
   };
   const actions = load("src/utils/undoActions/helperFuncs.ts", {
+    "@/lib/httpClient": {},
     "@/lib/constants/APIRouteConstants": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
     "../api/global": { default: globalAPIHandlers },

@@ -1,5 +1,5 @@
+import { getJsonWithResponse } from "@/lib/httpClient";
 import { setNotificationSeen } from "@/lib/api/typedClient";
-import axios from "axios"
 
 export const markNotificationSeen = async (notificationId: number | null) => {
     if (!notificationId) return
@@ -15,7 +15,7 @@ export const markAsUnseen = async(itemId:number|null, seen?:boolean,mode?:"byTas
     if (!itemId) return
     try {
         if (mode==="byTaskId"){
-            const response = await axios.get(`/api/notifications/markAsUnseen?taskId=${itemId}`)
+            const response = await getJsonWithResponse(`/api/notifications/markAsUnseen?taskId=${itemId}`)
             return response.data
 
         }

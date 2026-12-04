@@ -80,7 +80,7 @@ test("archiving a blocker survives a warm board refresh, a fresh reload, and exp
       throw new Error(`Unexpected request: ${url}`);
     },
   };
-  const homepage = load("src/utils/api/Homepage/index.ts", { axios: api });
+  const homepage = load("src/utils/api/Homepage/index.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), getJsonWithResponse: (...args) => api.get(...args) } });
   const archiveTask = load("src/utils/api/global/apiHelpers/archiveTask.ts", { "@/lib/httpClient": { postJson: async (url, body) => (await api.post(url, body)).data } }).default;
   const typedClient = load("src/lib/api/typedClient.ts", { axios: api });
   const boards = load("src/hooks/Homepage/useGetBoards.ts", { "@/utils/api/Homepage": homepage, "@/lib/api/typedClient": typedClient });
