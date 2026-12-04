@@ -275,6 +275,7 @@ function roster(enabled) {
     "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/api/rateLimit": { checkRestRateLimit: noop }, "@/lib/agentRuns/service": { browserMutationIsSameOrigin: noop },
+    "@/lib/api/bodySchemas": { agentChatTargetSchema: { safeParse: () => ({ success: false }) }, agentChatSessionSchema: { safeParse: () => ({ success: false }) } },
     "@/lib/agents/runtimeState": {
       readAgentRuntimeSnapshot: async id => { snapshots.push(id); return id === "working" ? { status: "waiting" } : null; },
       filterRuntimeSnapshotToBoards: snapshot => snapshot, classifyRuntimeHealth: snapshot => snapshot.status,

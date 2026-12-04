@@ -13,6 +13,7 @@ import { getAgentTeamIds } from "@/utils/controllers/agents/boardMembers";
 import { isFeatureEnabled } from "@/lib/flags";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
 import { browserMutationIsSameOrigin } from "@/lib/agentRuns/service";
+import { agentChatSessionSchema, agentChatTargetSchema } from "@/lib/api/bodySchemas";
 
 export const runtime = "nodejs";
 const respond = (body: unknown, status = 200) => NextResponse.json(body, {
@@ -114,16 +115,16 @@ export async function POST(request: NextRequest) {
   const limited = await checkRestRateLimit(viewer.userId, "write");
   if (limited) return limited;
   const body = await request.json().catch(() => null);
-  if (!Number.isSafeInteger(body?.projectId) || body.projectId <= 0 || typeof body?.agentId !== "string") {
-    return respond({ error: "projectId and agentId are required" }, 400);
+  const target = agentChatTargetSchema.safeParse(body);
+  if (!target.success) return respond({ error: "projectId and agentId are required" }, 400);
+  const options = agentChatSessionSchema.safeParse(body);
+  if (!options.success || (options.data.newSession && options.data.sessionId)) {
+    return respond({ error: "Choose a new or existing session" }, 400);
   }
-  if ((body.sessionId !== undefined && (typeof body.sessionId !== "string" || !body.sessionId)) ||
-    (body.newSession !== undefined && typeof body.newSession !== "boolean") ||
-    (body.newSession && body.sessionId)) return respond({ error: "Choose a new or existing session" }, 400);
   const access = await openAgentChat({
-    userId: viewer.userId, agentId: body.agentId,
-    sidebarProjectId: body.projectId, actingAgentId: viewer.agentId,
-    sessionId: body.sessionId, newSession: body.newSession,
+    userId: viewer.userId, agentId: target.data.agentId,
+    sidebarProjectId: target.data.projectId, actingAgentId: viewer.agentId,
+    sessionId: options.data.sessionId, newSession: options.data.newSession,
   });
   if (!access.ok) return respond({ error: access.error }, access.status);
   return respond({ success: true, session: access.session });
