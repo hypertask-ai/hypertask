@@ -22,23 +22,20 @@ function loadHook(mocks) {
   return exports.useThreadSettled;
 }
 
-const mocksFor = (ready, on, hydrated) => ({
-  "@/hooks/useFlag": { useFlag: () => on, useFlagReady: () => ready },
+const mocksFor = (hydrated) => ({
   "@/hooks/General/useHydrated": { useHydrated: () => hydrated },
-  "@/lib/flags/keys": { HTPR_7074_TICKET_PAGE_CLS_FLAG: "htpr-7074-ticket-page-cls" },
 });
 
-function settledOnFirstRender({ ready, on, applies = true, hydrated = false }) {
-  const useThreadSettled = loadHook(mocksFor(ready, on, hydrated));
+function settledOnFirstRender({ applies = true, hydrated = false }) {
+  const useThreadSettled = loadHook(mocksFor(hydrated));
   const Probe = () => React.createElement("i", { "data-settled": String(useThreadSettled(applies).settled) });
   return renderToString(React.createElement(Probe)).includes('data-settled="true"');
 }
 
-test("the comment box is held back until the flag is known and On, and never when the fix does not apply", () => {
-  assert.equal(settledOnFirstRender({ ready: false, on: false }), false, "unknown flag: wait, do not paint the box early");
-  assert.equal(settledOnFirstRender({ ready: true, on: true }), false, "flag On: wait for the box to stop moving");
-  assert.equal(settledOnFirstRender({ ready: true, on: false }), true, "flag Off: today's behaviour, immediate");
-  assert.equal(settledOnFirstRender({ ready: false, on: false, applies: false }), true, "cached layout and phone-embedded keep their own path");
+test("the comment box is held back until the thread settles, and never when the fix does not apply", () => {
+  assert.equal(settledOnFirstRender({ hydrated: false }), false, "not hydrated yet: wait, do not paint the box early");
+  assert.equal(settledOnFirstRender({ hydrated: true }), false, "hydrated: wait for the box to stop moving");
+  assert.equal(settledOnFirstRender({ hydrated: false, applies: false }), true, "cached layout and phone-embedded keep their own path");
 });
 
 async function withHarness(t, { hydrated = true, boxTop, rowsFinal = { current: true } }, run) {
@@ -55,7 +52,7 @@ async function withHarness(t, { hydrated = true, boxTop, rowsFinal = { current: 
   global.cancelAnimationFrame = () => { callback = null; };
   t.mock.timers.enable({ apis: ["setTimeout"] });
   try {
-    const useThreadSettled = loadHook(mocksFor(true, true, hydrated));
+    const useThreadSettled = loadHook(mocksFor(hydrated));
     const seen = [];
     const Probe = () => {
       const { settled, slotRef } = useThreadSettled(true, rowsFinal.current);
@@ -160,12 +157,6 @@ test("the hold hides, blocks and removes itself, and adds nothing when settled",
   assert.match(slot, /settled \? \{\} : \{ inert: true, "aria-hidden": true/);
   assert.match(slot, /visibility: "hidden"/);
   assert.match(slot, /display: "contents"/);
-});
-
-test("the CLS fix is a registered bugfix flag", () => {
-  const definition = read("src/lib/flags/definitions/htpr-7074-ticket-page-cls.ts");
-  assert.match(definition, /export const HTPR_7074_TICKET_PAGE_CLS_FLAG = "htpr-7074-ticket-page-cls"/);
-  assert.match(definition, /kind: "bugfix"/);
 });
 
 test("the hard stop runs even when the flags request never answers", () => {

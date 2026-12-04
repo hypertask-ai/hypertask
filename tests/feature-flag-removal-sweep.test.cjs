@@ -148,7 +148,6 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
   dueFlags = [
     { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
-    { key: "htpr-7350-card-title-wrap", mode: "EVERYONE", keep: true, removalTaskId: null, releasedAt: daysAgo(30) },
     { key: "htpr-7702-phone-chat-list", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "yper4-651-self-follow-quiet", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },

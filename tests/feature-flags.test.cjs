@@ -1108,7 +1108,7 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
 });
 
 test("listed related keys cannot mutate registered flag metadata", async () => {
-  const key = flags.HTPR_8251_DESCRIPTION_AI_EDIT_FLAG;
+  const key = flags.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG;
   const first = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
   const expected = [...first.related];
   first.related.length = 0;
@@ -1178,14 +1178,12 @@ test("board scroll restoration no longer has a feature flag", async () => {
   assert.equal((await flags.listFeatureFlagModes()).some((flag) => flag.key === "htpr-6998-board-scroll-restore"), false);
 });
 
-test("ticket page CLS fix is an Everyone-default bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7074_TICKET_PAGE_CLS_FLAG;
-  assert.equal(key, "htpr-7074-ticket-page-cls");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF", updatedAt: new Date() };
+test("ticket page CLS fix is permanent and no longer registered", async () => {
+  const key = "htpr-7074-ticket-page-cls";
+  assert.equal(flags.HTPR_7074_TICKET_PAGE_CLS_FLAG, undefined);
+  assert.equal(flags.FEATURE_FLAG_KEYS.includes(key), false);
+  assert.equal(definitions.some((flag) => flag.key === key), false);
+  assert.equal((await flags.listFeatureFlagModes()).some((flag) => flag.key === key), false);
   assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [false, false, false]);
 });
 

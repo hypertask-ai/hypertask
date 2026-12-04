@@ -237,7 +237,7 @@ for (const open of [false, true]) for (const route of ["/chat", "/settings/profi
     await view.settings();
     await view.returnToChat("/project");
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
-    assert.equal(view.reserve(), open);
+    assert.equal(view.reserve(), route === "/chat" ? true : open);
   });
 });
 

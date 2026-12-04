@@ -3,16 +3,14 @@ const test = require("node:test");
 const path = require("node:path");
 const { load } = require("./task-route-loader.cjs");
 
-function fixture(options = {}) {
+function fixture() {
   const calls = [], writes = [], flags = [];
   const auth = { user: { id: 7 }, agentId: "agent-owner", agentRole: "write" };
   const mocks = {
     "@/utils/controllers/reports/reportService": { REPORT_CAPABILITIES: "Report capabilities" },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      flags.push({ key, userId });
-      assert.equal(key, "htpr-7723-task-waiting-on");
-      assert.equal(userId, auth.user.id);
-      return options.flagEnabled !== false;
+    "@/lib/flags": { isFeatureEnabled: async (key) => {
+      flags.push({ key });
+      assert.fail(`Unexpected flag ${key}`);
     } },
     "@/lib/mcp/auth": { checkMcpRateLimit: async () => null },
     "@/lib/mcp/agents/readRoleGuard": { requireAgentWriteRole: async () => null },
@@ -57,8 +55,8 @@ function fixture(options = {}) {
   return { calls, writes, flags, tool, selectMcpTools };
 }
 
-test("flag on: waiting-on tool reaches the gated operation and keeps all waiting-on fields", async () => {
-  const f = fixture({ flagEnabled: true });
+test("waiting-on tool reaches the operation and keeps all waiting-on fields", async () => {
+  const f = fixture();
   assert.equal(f.tool.name, "hypertask_set_task_waiting_on");
   for (const userId of [9, null]) {
     const receipt = JSON.parse(await f.tool.execute({ taskId: 42, userId }, "agent-token"));
@@ -66,22 +64,7 @@ test("flag on: waiting-on tool reaches the gated operation and keeps all waiting
   }
   assert.deepEqual(f.calls, [9, null].map((userId) => ({ endpoint: "/mcp/tasks/waiting-on", method: "POST", body: { taskId: 42, userId } })));
   assert.deepEqual(f.writes, [9, null].map((userId) => ({ taskId: 42, userId })));
-  assert.deepEqual(f.flags, [9, null].map(() => ({ key: "htpr-7723-task-waiting-on", userId: 7 })));
-});
-
-test("flag off: legacy and consolidated tools propagate the operation refusal without writing", async () => {
-  const f = fixture({ flagEnabled: false });
-  const tools = f.selectMcpTools([f.tool], true, { agent: true, agentRole: "write" });
-  const tasks = tools.find((tool) => tool.name === "hypertask_tasks");
-  assert.ok(tasks);
-  for (const userId of [9, null]) {
-    const refused = { name: "NotFoundError", code: -32004, message: "Task waiting-on is not enabled" };
-    await assert.rejects(f.tool.execute({ taskId: 42, userId }, "agent-token"), refused);
-    await assert.rejects(tasks.execute({ action: "waiting_on", input: { taskId: 42, userId } }, "agent-token"), refused);
-  }
-  assert.equal(f.calls.length, 4);
-  assert.deepEqual(f.flags, Array.from({ length: 4 }, () => ({ key: "htpr-7723-task-waiting-on", userId: 7 })));
-  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.flags, []);
 });
 
 test("waiting-on tool rejects invalid arguments before sending a write", async () => {

@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useFlag, useFlagReady } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_7074_TICKET_PAGE_CLS_FLAG } from "@/lib/flags/keys";
 
 const POSITION_TOLERANCE_PX = 1;
 const STEADY_MS = 300;
@@ -34,14 +32,12 @@ function commentStillLoading(): boolean {
 }
 
 export function useThreadSettled(applies: boolean, rowsFinal = true) {
-  const flagLoaded = useFlagReady(HTPR_7074_TICKET_PAGE_CLS_FLAG);
-  const flagOn = useFlag(HTPR_7074_TICKET_PAGE_CLS_FLAG);
   const hydrated = useHydrated();
   const [settled, setSettled] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const slotRef = useCallback((element: HTMLElement | null) => setSlot(element), []);
-  const waiting = applies && !settled && (!flagLoaded || flagOn);
-  const ready = flagLoaded && hydrated && rowsFinal;
+  const waiting = applies && !settled;
+  const ready = (hydrated) && rowsFinal;
   useEffect(() => {
     if (!waiting || !slot || !rowsFinal) return;
     const timer = setTimeout(() => setSettled(true), MAX_HOLD_MS);
