@@ -6,14 +6,8 @@ import prisma from "@/lib/prisma";
 import { isValidUser } from "@/utils/edgeHelpers";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 
 export const runtime = "nodejs";
-
-const updateSessionSchema = z.object({
-  sessionId: z.string().min(1),
-  title: z.string(),
-});
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,32 +30,22 @@ export async function POST(request: NextRequest) {
     }
 
     let body: Awaited<ReturnType<typeof request.json>>;
+    let jsonError: unknown;
     const result = await readJsonBody<typeof body>({
       json: async () => {
         try {
           body = await request.json();
           return body;
         } catch (error) {
+          jsonError = error;
           throw error;
         }
       },
     } as Request, {
-      invalidJson: () => NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 }),
+      invalidJson: () => { throw jsonError },
       invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
     });
-    if (!result.ok) {
-      return result.response;
-    }
-    {
-      const parsed = updateSessionSchema.safeParse(result.body);
-      if (!parsed.success) {
-        return NextResponse.json(
-          { success: false, error: "sessionId and title are required" },
-          { status: 400 },
-        );
-      }
-      body = parsed.data;
-    }
+    if (result.ok) body = result.body;
     const { sessionId, title } = body;
 
     const existingSession = await prisma.chatSession.findFirst({

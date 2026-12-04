@@ -595,19 +595,63 @@ const baseline = {
   },
   "updateSession": {
     "1": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "": {
-      "status": 400,
-      "text": "{\"success\":false,\"error\":\"Invalid JSON body\"}",
+      "status": 500,
+      "text": "{\"success\":false,\"error\":\"Unexpected end of JSON input\"}",
       "headers": [
         [
           "content-type",
@@ -617,8 +661,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 400,
-      "text": "{\"success\":false,\"error\":\"Invalid JSON body\"}",
+      "status": 500,
+      "text": "{\"success\":false,\"error\":\"Expected property name or '}' in JSON at position 1 (line 1 column 2)\"}",
       "headers": [
         [
           "content-type",
@@ -628,8 +672,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 500,
+      "text": "{\"success\":false,\"error\":\"Cannot destructure property 'sessionId' of 'body' as it is null.\"}",
       "headers": [
         [
           "content-type",
@@ -639,70 +683,334 @@ const baseline = {
       "calls": []
     },
     "true": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "false": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "\"text\"": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "[]": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "[{}]": {
-      "status": 400,
-      "text": "{\"error\":\"Request body must be a JSON object\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     },
     "{}": {
-      "status": 400,
-      "text": "{\"success\":false,\"error\":\"sessionId and title are required\"}",
+      "status": 200,
+      "text": "{\"success\":true,\"session\":{\"id\":\"session-1\",\"userId\":985,\"title\":\"Chat\",\"taskId\":50,\"messages\":[],\"agentId\":null}}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": []
+      "calls": [
+        [
+          "session",
+          [
+            {
+              "where": {
+                "userId": 985,
+                "AND": [
+                  {
+                    "OR": [
+                      {
+                        "agentId": null
+                      },
+                      {
+                        "agent": {
+                          "crossTeamHomeTeamId": null
+                        }
+                      },
+                      {
+                        "agent": {
+                          "userId": 985
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "select": {
+                "id": true
+              }
+            }
+          ]
+        ],
+        [
+          "sessionUpdate",
+          [
+            {
+              "where": {},
+              "data": {
+                "updatedAt": "2026-10-06T08:00:00.000Z"
+              }
+            }
+          ]
+        ]
+      ]
     }
   },
   "addMessage": {
