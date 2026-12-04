@@ -6,8 +6,23 @@ import prisma from "@/lib/prisma";
 import { isValidUser } from "@/utils/edgeHelpers";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 export const runtime = "nodejs";
+
+const updateSessionBodySchema = z.object({
+  sessionId: z
+    .string({ error: "sessionId required" })
+    .trim()
+    .min(1, { error: "sessionId required" }),
+  title: z
+    .string({ error: "title required" })
+    .trim()
+    .min(1, { error: "title required" }),
+});
+
+const rejected = (error: string) =>
+  NextResponse.json({ success: false, error }, { status: 400 });
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,24 +44,16 @@ export async function POST(request: NextRequest) {
       if (limited) return limited;
     }
 
-    let body: Awaited<ReturnType<typeof request.json>>;
-    let jsonError: unknown;
-    const result = await readJsonBody<typeof body>({
-      json: async () => {
-        try {
-          body = await request.json();
-          return body;
-        } catch (error) {
-          jsonError = error;
-          throw error;
-        }
-      },
-    } as Request, {
-      invalidJson: () => { throw jsonError },
-      invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
+    const bodyResult = await readJsonBody<unknown>(request, {
+      invalidJson: () => rejected("Invalid JSON"),
+      invalidObject: () => rejected("Request body must be a JSON object"),
     });
-    if (result.ok) body = result.body;
-    const { sessionId, title } = body;
+    if (!bodyResult.ok) return bodyResult.response;
+    const parsed = updateSessionBodySchema.safeParse(bodyResult.body);
+    if (!parsed.success) {
+      return rejected(parsed.error.issues[0]?.message ?? "Invalid request body");
+    }
+    const { sessionId, title } = parsed.data;
 
     const existingSession = await prisma.chatSession.findFirst({
       where: {
