@@ -1,7 +1,5 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const ts = require("typescript");
-const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 function harness(file, overrides = {}, initialCookie = "") {
@@ -10,8 +8,6 @@ function harness(file, overrides = {}, initialCookie = "") {
     get cookie() { return initialCookie; },
     set cookie(value) { writes.push(value); },
   };
-  const globals = { document };
-  const cookies = loadModule("src/lib/clientCookies.ts", {}, { globals });
   const noop = () => undefined;
   const fallback = new Proxy(noop, { get: (_, key) => key === "__esModule" ? true : fallback });
   const react = {
@@ -21,29 +17,17 @@ function harness(file, overrides = {}, initialCookie = "") {
     useContext: (context) => context.value,
   };
   const jsx = (type, props) => ({ type, props });
-  const modules = {
+  const cookies = loadModule("src/lib/clientCookies.ts", {}, { globals: { document } });
+  const exports = loadModule(file, {
     react: { ...react, default: react },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "@/lib/clientCookies": cookies,
     "@/lib/configs/auth.config": { default: loadModule("src/lib/configs/auth.config.ts").default },
     "@/lib/auth/slimUserCookie": loadModule("src/lib/auth/slimUserCookie.ts"),
+    nookies: { parseCookies: () => { throw new Error("Unexpected legacy cookie dependency"); } },
     ...overrides,
-  };
-  const filename = path.resolve(file);
-  const source = ts.transpileModule(ts.sys.readFile(filename), {
-    fileName: filename,
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  const module = { exports: {} };
-  new Function("require", "module", "exports", "window", "fetch", source)(
-    (name) => {
-      if (name === "nookies") throw new Error("Unexpected legacy cookie dependency");
-      const value = modules[name] ?? fallback;
-      return value === fallback ? value : { __esModule: true, ...value };
-    }, module, module.exports,
-    overrides.window, overrides.fetch,
-  );
-  return { exports: module.exports, writes, cookies };
+  }, { globals: { document, window: overrides.window, fetch: overrides.fetch } });
+  return { exports, writes, cookies };
 }
 
 function elements(tree, predicate) {
