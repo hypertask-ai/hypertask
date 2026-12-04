@@ -2139,15 +2139,19 @@ export function worthAsking(plan, item, head, picked, reuseJudged = false) {
   if (compareLib.loadingOnly(head)) return false;
   return !compareLib.classifyRun(head, item).state.match(/failed|unavailable/);
 }
+function journeyNote(text) {
+  return redact(String(text ?? ""), secretValues()).replace(/\s+/g, " ").trim().slice(0, 160);
+}
 async function askJourney({ plan, item, head, viewport, index, picked, ask, work }) {
   try {
     const { prompt, options } = judgePrompt(plan, item, head, work, viewport, index);
     const parsed = await ask(prompt, { model: picked.model, models: picked.models, ...options }, parseAnswer);
-    console.log(`journey ${item.journey} [${viewport || "plain"}]: ${parsed.verdict} ${parsed.notes}`);
-    return parsed.verdict;
+    const note = journeyNote(parsed.notes);
+    console.log(`journey ${item.journey} [${viewport || "plain"}]: ${parsed.verdict} ${note}`);
+    return { verdict: parsed.verdict, note };
   } catch (error) {
     console.log(`journey ${item.journey} [${viewport || "plain"}]: ${failureText(error, 160)}`);
-    return "UNEVALUATED";
+    return { verdict: "UNEVALUATED", note: "" };
   }
 }
 export async function judgeAskCommand({ work = workDir(), binding = bindingNow(), ask = askVerifier, evidence = null, picked = null } = {}) {
@@ -2164,7 +2168,10 @@ export async function judgeAskCommand({ work = workDir(), binding = bindingNow()
     for (const viewport of planViewports(plan)) {
       const run = (head.journeys ?? []).find((each) => each.journey === item.journey && runViewport(each) === viewport) ?? null;
       if (!matchesViewportEvidence(item, run, viewport) || !worthAsking(plan, forViewport(item, viewport), run, judge, true)) continue;
-      run.judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
+      const judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
+      run.judged = judged.verdict;
+      if (judged.note) run.judgedNote = judged.note;
+      else delete run.judgedNote;
       asked += 1;
     }
   }
@@ -2181,8 +2188,13 @@ export async function judgeJourneys({ plan, evidence, baseEvidence = null, picke
       const selected = forViewport(item, viewport);
       const boundHead = matchesViewportEvidence(item, head, viewport) ? head : null;
       const boundBase = matchesViewportEvidence(item, base, viewport) ? base : null;
-      const judged = worthAsking(plan, selected, boundHead, picked, reuseJudged) ? await askJourney({ plan, item, head, viewport, index, picked, ask: (prompt, options, read) => ask(prompt, { key, ...options }, read), work }) : String(head?.judged ?? "");
-      journeys.push({ journey: item.journey, viewport, plan: selected, head: boundHead ? { ...boundHead, judged } : null, base: boundBase });
+      const judged = worthAsking(plan, selected, boundHead, picked, reuseJudged) ? await askJourney({ plan, item, head, viewport, index, picked, ask: (prompt, options, read) => ask(prompt, { key, ...options }, read), work }) : { verdict: String(head?.judged ?? ""), note: String(head?.judgedNote ?? "") };
+      const judgedHead = boundHead ? { ...boundHead, judged: judged.verdict } : null;
+      if (judgedHead) {
+        if (judged.note) judgedHead.judgedNote = judged.note;
+        else delete judgedHead.judgedNote;
+      }
+      journeys.push({ journey: item.journey, viewport, plan: selected, head: judgedHead, base: boundBase });
     }
   }
   const hasRepro = (plan.journeys ?? []).some((item) => item.journey === "change:repro");
