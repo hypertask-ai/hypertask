@@ -31,5 +31,13 @@ test("an oversized map, a broken link and a phantom gate path are reported", asy
 test("a restored retired stub is reported", async () => {
   const { problems } = await load();
   const seeded = { ".claude/reference/previews.md": "# Previews\n" };
-  assert.match(problems(files(seeded), read(seeded), () => true)[0], /^\.claude\/reference\/previews\.md is retired and must stay deleted\. /);
+  assert.match(problems(files(seeded), read(seeded), (file) => file === ".claude/reference/previews.md")[0], /^\.claude\/reference\/previews\.md is retired and must stay deleted\. /);
+  const retired = { ".claude/skills/RULE-MAP.md": "# Map\n" };
+  assert.match(problems(files(retired), read(retired), (file) => file === ".claude/skills/RULE-MAP.md")[0], /^\.claude\/skills\/RULE-MAP\.md is retired and must stay deleted\. /);
+});
+
+test("a root scratch doc is reported", async () => {
+  const { problems } = await load();
+  const seeded = { "MCP_SERVER_PLAN.md": "# Plan\n" };
+  assert.match(problems(files(seeded), read(seeded), () => false)[0], /^MCP_SERVER_PLAN\.md is a root scratch doc and must not be added\. /);
 });
