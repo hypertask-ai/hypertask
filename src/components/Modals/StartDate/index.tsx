@@ -17,7 +17,7 @@ import { inViewObjectAtom } from "@/store";
 import { useGetSingleTask } from "@/hooks/MultiPages/Tasks/useGetTask";
 import { setStartDateApiHandler } from "@/utils/api/Task Detail";
 import useGetTimeOptions from "@/hooks/General/useGetTimeOptions";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 
 type StartDateMode = "Create" | "Update";
@@ -72,14 +72,15 @@ const StartDateModal: React.FC<Props> = ({
     if (!selected) return;
     const date = selected.date ? new Date(selected.date) : undefined;
     if (mode === "Update" && inViewObject.taskId) {
+      let failure: unknown;
       try {
-        const result = await setStartDateApiHandler(date, inViewObject.taskId, setTaskStartDate);
+        const result = await setStartDateApiHandler(date, inViewObject.taskId, setTaskStartDate, (error) => { failure = error; });
         if (result === undefined) {
-          toast.error("Could not update the start date. Try again.");
+          notifyError(failure ?? new Error("Could not update the start date. Try again."), { action: "update-start-date", fallback: "Could not update the start date. Try again." });
           return;
         }
-      } catch {
-        toast.error("Could not update the start date. Try again.");
+      } catch (error) {
+        notifyError(error, { action: "update-start-date", fallback: "Could not update the start date. Try again." });
         return;
       }
     }

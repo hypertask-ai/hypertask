@@ -518,6 +518,14 @@ jobs:
             node scripts/check-no-comments.mjs
           }
 
+          lane_no_archived_repo() {
+            node scripts/check-no-archived-repo.mjs
+          }
+
+          lane_paid_api_tooling() {
+            node scripts/check-no-paid-api-tooling.mjs
+          }
+
           lane_skip_metadata() {
             node scripts/check-skip-metadata.mjs
           }
@@ -541,6 +549,10 @@ jobs:
             node scripts/check-guarded-writes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
+          lane_no_raw_toast_error() {
+            node scripts/check-no-raw-toast-error.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
           lane_paid_api_cost_notes() {
             node .github/scripts/paid-api-cost-notes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
@@ -557,6 +569,8 @@ jobs:
 
           run_lane board-registration-boundaries
           run_lane github-comments
+          run_lane no-archived-repo
+          run_lane paid-api-tooling
           if [ "$RUN_TESTS" = "true" ]; then
             # Lanes that diff against the base share one fetch here, so no two
             # lanes write to .git at the same time.
@@ -573,6 +587,7 @@ jobs:
             if [ -n "$BASE_SHA" ]; then
               run_lane changed-style-tokens
               run_lane guarded-writes
+              run_lane no-raw-toast-error
               run_lane paid-api-cost-notes
               run_lane feature-map-change
             fi
@@ -1002,6 +1017,10 @@ jobs:
             -w /app \
             ghcr.io/hypertask-ai/ci-node:24-bookworm@sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f \
             timeout --signal=KILL 40m npm run build
+
+      - name: Check startup bundle size ceilings
+        if: steps.scope.outputs.heavy_needed == 'true' && steps.build.outcome == 'success'
+        run: node scripts/speed/check-bundle-budget.mjs --print-json
 
       - name: Prove the production build ran
         if: always()

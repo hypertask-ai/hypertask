@@ -109,7 +109,7 @@ function loadDeleteController(deleteOutcome) {
       },
     ),
     "@/lib/prisma": { __esModule: true, default: {} },
-    "@/models/ActivityModels.ts": {},
+    "@/models/ActivityModels": {},
     "@/models/model": {},
     "@prisma/client": { Status: { Archive: "Archive" } },
     "../activities/createActivity": () => undefined,

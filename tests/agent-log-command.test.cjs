@@ -106,6 +106,10 @@ test("the palette memoizes the registry and keeps selection and theme arguments 
           { context: "Task", kanbanSelectAllEnabled, taskOptions: { showHistory: false, isKanban: false } },
           kanbanSelectAllEnabled,
           roundedEnabled && !isMobile,
+          "",
+          "",
+          false,
+          true,
         ));
       }
     }

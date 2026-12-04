@@ -232,28 +232,8 @@ already. `break-it-review` stays on `[BUGFIX]` pull requests (3707), not on dema
 - The trusted guard checks outside, size and title before it installs the workflow parser, so a badly titled or oversized PR fails the required context in seconds instead of after a full round of checks.
 - Artifacts preserve each head, count and verdict.
 - Artifact name: `pr-size-<PR>-<run>-<attempt>`; retention: 14 days.
-- `pr-size-observation.yml` runs twice a day and posts one comment to HYCI-29.
-- The comment holds the week-one counts: agent PRs measured, how many are over the cap, the biggest, and human PRs.
-- The window is `observation` in `.github/scripts/pr-size-policy.json`.
-- Blocking starts at `blockFrom` in the same file, after the window closes.
-- A run after a successful post does nothing, so the counts are posted once.
-- Only a run created after the window closes counts as that post; earlier runs post nothing.
-- The job reads no pull request on days before the window closes.
+- Blocking started at `blockFrom` in `.github/scripts/pr-size-policy.json`, after the observation window closed.
 - Existing required check contexts stay unchanged.
-
-## Day-one sweep (HYCI-51)
-
-- The block decides on a pull request event, so a big change opened before blocking kept its pass.
-- `pr-size-day-one.yml` runs daily and by `workflow_dispatch` on `production` and measures every open agent change through the same `pr-size.cjs` rule.
-- It publishes no verdict: the workflow has no `statuses` scope, so `pr-guards-trusted.yml` stays the only writer of the required `pr-title` context.
-- For a change over the cap it re-runs the `pr-guards-trusted.yml` run whose payload already carries that head. The guard re-reads the change, rechecks `size-ok` and the human reason, keeps its own per-change ordering, and publishes the result itself.
-- Re-running needs `actions: write` on the run token and nothing else. The label path needed App Issues write, which the CI App is not granted, so it could never trigger the guard; a `github.token` label write starts no workflow run either.
-- A head with no completed guard run cannot be re-decided, so the sweep names it and fails the run instead of leaving the change passing.
-- A change allowed by `size-ok` and a human reason is never re-triggered; a change under the cap keeps its existing verdict.
-- A scheduled run before `blockFrom` reads no pull request; the first run after it sweeps, and a later scheduled run finds its own success and does nothing.
-- A dispatch run always sweeps, so a rehearsal reports what would fail and asks no guard.
-- A change that cannot be measured or re-asked is named on the ticket and never counted as passing. The counts post anyway and the run still fails, so a broken ask leaves a red run and the numbers instead of nothing (HYCI-58).
-- The counts go to HYCI-51 once, keyed on `blockFrom`, with its own key for a rehearsal.
 
 ## Review gate
 
@@ -453,51 +433,6 @@ on `github.token` because required status authorship
 is pinned to the GitHub Actions integration. This changes no repository
 settings, runners, or required checks.
 
-## AI review verdict on the ticket (YPER4-675)
-
-[AI review verdict to ticket](../.github/workflows/ai-review-mirror.yml) copies
-the current GitHub AI Review verdict onto the ticket named by the branch, so the
-review reaches the ticket agent activity and not only the pull request. It
-runs here, not in the private reviewer repository: this repository already owns
-the board token that binds titles and files tickets, while the reviewer's own
-copy was rejected ("Unauthorized") and the failure was hidden by
-`continue-on-error`.
-
-- Wakes on `created` and `edited` pull request comments, and on a manual
-  `workflow_dispatch` with a PR number for a missed round or a backfill.
-- Mirrors only a comment written by the reviewer App account that starts with
-  `APPROVE` or `CONCERNS`, on a same-repository PR to `production`. That account
-  is `hypertask-ai-review[bot]` on a comment event and `hypertask-ai-review` in
-  the REST payload, so both spellings match and nothing else does.
-- Copies only the verdict whose `reviewed-commit` marker equals the current PR
-  head, so a review of an older commit never reaches the ticket as the verdict
-  for what will merge.
-- The concurrency group carries the comment author and never cancels, so an
-  ordinary comment on the same PR cannot cancel the reviewer's delivery.
-- Resolves the branch ticket through MCP tasks, then opens a runtime agent run
-  and posts a `thought` activity. It never posts people comments or falls back
-  to them. Findings remain on the pull request.
-- Identifies each mirrored thought by repository, PR, head, and verdict.
-  It searches newest-first paginated ticket activity before posting, because
-  activity idempotency keys are scoped to a run. An unchanged latest verdict
-  is skipped even after its run closes. Changed verdicts include the previous
-  mirror activity ID in the delivery key, so APPROVE → CONCERNS → APPROVE
-  delivers all three transitions. Concurrent deliveries in one run share the key.
-- A rejected read or post fails the run. A silent skip is exactly the failure
-  this replaces.
-- Both GitHub reads use the same reset-aware retry as the other trusted
-  workflows (`retryGithubRequest` in `.github/scripts/github-rate-limit.mjs`).
-  The installation shares one hourly budget with the whole fleet, and the live
-  failure was a `403` with `x-ratelimit-remaining: 0` resetting 82 seconds
-  later (YPER4-925). Waits are capped at 240 seconds and the budget at 420
-  seconds, inside the job's 10-minute timeout; a wait past the cap fails the run
-  with the GitHub rate limit named, so a lost verdict is never a silent one.
-- Reads the PR number, branch name and comment text as data. The only checkout
-  is the production default branch's `.github/scripts`, sparse, with
-  `persist-credentials: false`, for that retry helper; no candidate code is
-  fetched or run, there is no shell step, and the permissions stay
-  `contents: read` plus `pull-requests: read`.
-
 ## Ticket links from PR titles
 
 The trusted `pr-title` guard links same-repository production PRs to the ticket
@@ -517,6 +452,8 @@ entry for live QA and recovery. Delayed runs can link merged PRs.
 `premerge-evidence` passes every open `production` PR with the exact description `test click removed (Valentin 2026-10-21)`. No screen-path, flag-removal, live-mode, browser-click, `premerge.md` or recording evaluation remains. Valentin removed the test click on 2026-10-21 because it was not helping.
 
 New flag definitions that break the default-mode rules still block merge through the separate required `feature-flag-gate`, not `premerge-evidence`. Before any UI, title or label exemption, `.github/scripts/feature-flag-gate.mjs` requires explicit `defaultMode: "EVERYONE"` for new definitions unless their kind is `bugfix` or `internal`, they declare `releaseRisk.highRisk`, they use `OWNER_ONLY` with a valid `releaseRisk.ownerRequest`, or the definition explicitly uses `OWNER_AND_QA` and that same new flag controls at least one extant changed UI entry through the existing runtime coverage logic. Unrelated or deleted UI files do not qualify. Whole-PR runtime coverage rules still apply. The 2026-11-04 house rule requires visible UI to ship at Owner + QA until independent side-by-side Figma QA passes, before widening the flag to Everyone. The flag-switch API enforces a separate agent and evidence, not automatic validation of Figma screenshots. The gate's trusted registry parser rejects internal flags and high-risk flags whose effective default is Everyone, including bugfix flags with an implicit Everyone default. Eligible new flags defaulting to Everyone remain allowed; high-risk flags defaulting to Owner + QA remain allowed. GitHub reads, commit fetches and parsing failures fail closed in that gate.
+
+`feature-flag-gate` also holds a hard ceiling. `.github/scripts/feature-flag-ceiling.json` starts at 374 flags and `maxFlags` can only fall. A pull request that pushes `src/lib/flags/definitions/` above the ceiling fails with the current count and how many expired flags to retire first; retiring below the ceiling passes, so a sweep can lower `maxFlags` in the same pull request. `[POLISH]` and `[CLEANUP]` join the small-change exemptions for reversible visual polish and tidy-ups under the same 150-line UI budget, and none of `[SPEED]`, `[COST]`, `[POLISH]` or `[CLEANUP]` waives layout hydration files, widened UI exposure, or money, access, permanent deletion and customer email code.
 
 New or changed high-risk metadata also needs matching structured lasting-harm evidence and a concrete scenario, as described in [Feature flags](https://github.com/hypertask-ai/hypertask/blob/production/docs/feature-flags.md). Unchanged legacy metadata is not invalidated. The check validates the declaration, not whether the scenario is true; review remains necessary.
 

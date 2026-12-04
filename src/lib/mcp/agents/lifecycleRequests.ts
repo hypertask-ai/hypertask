@@ -4,6 +4,8 @@ import {
   setOwnedAgentVisibility,
 } from '@/lib/agents/visibility'
 import { clearAgentRuntimeSnapshot } from '@/lib/agents/runtimeState'
+import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_9364_AGENT_SELF_PROFILE_FLAG } from '@/lib/flags/definitions/htpr-9364-agent-self-profile'
 import {
   agentTokenCredentialFields,
   checkMcpRateLimit,
@@ -25,6 +27,7 @@ import {
   type AgentBoardUpdateDatabase,
 } from './updateBoards'
 import {
+  LIFECYCLE_SELECT,
   archiveOwnedAgent,
   launchOwnedAgent,
   renameOwnedAgent,
@@ -33,11 +36,13 @@ import {
   type AgentLifecycleRow,
   type AgentLifecycleRecord,
 } from './lifecycle'
+import { deleteAgentPicture, parseAgentPicture, storeAgentPicture } from './agentPicture'
 
 type AgentPatchBody = {
   revoked?: unknown
   archived?: unknown
   display_name?: unknown
+  picture?: unknown
   add_project_ids?: unknown
   remove_project_ids?: unknown
   visibility?: unknown
@@ -52,6 +57,25 @@ export const agentLifecycleDeps: AgentLifecycleDeps = {
 
 const notFound = () =>
   NextResponse.json({ success: false, error: 'Agent not found' }, { status: 404 })
+
+const SELF_PROFILE_FIELDS = new Set(['display_name', 'picture'])
+
+const isSelfProfileBody = (body: AgentPatchBody) => {
+  const keys = Object.keys(body)
+  return keys.length > 0 && keys.every((key) => SELF_PROFILE_FIELDS.has(key))
+}
+
+const displayNameError = (message: string) =>
+  NextResponse.json(buildFieldError('invalid_field', 'display_name', message), { status: 400 })
+
+function readDisplayName(value: unknown): string | NextResponse {
+  if (typeof value !== 'string') return displayNameError('display_name must be a string')
+  const displayName = value.trim()
+  if (displayName.length < 1 || displayName.length > 60) {
+    return displayNameError('display_name must be between 1 and 60 characters')
+  }
+  return displayName
+}
 
 export async function handleArchiveAgentRequest(
   request: NextRequest,
@@ -196,6 +220,20 @@ export async function handlePatchAgentRequest(
     )
   }
 
+  if (ctx.agentId && isSelfProfileBody(body)) {
+    const ownerId = ctx.user.id
+    const selfProfileEnabled = await isFeatureEnabled(HTPR_9364_AGENT_SELF_PROFILE_FLAG, ownerId)
+    if (selfProfileEnabled) {
+      if (agentId !== ctx.agentId) {
+        return NextResponse.json(
+          { success: false, error: 'Agents can only change their own name and picture' },
+          { status: 403 }
+        )
+      }
+      return updateOwnAgentProfile(ownerId, agentId, body)
+    }
+  }
+
   const wantsLaunch = body.revoked !== undefined
   const wantsArchive = body.archived !== undefined
   const wantsRename = body.display_name !== undefined
@@ -316,16 +354,7 @@ export async function handlePatchAgentRequest(
     }
     const row = await prisma.agent.findFirst({
       where: { id: agentId, userId: ctx.user.id, ...agentScope },
-      select: {
-        id: true,
-        displayName: true,
-        photoURL: true,
-        revokedAt: true,
-        archivedAt: true,
-        runtimeType: true,
-        mcpTokenHash: true,
-        mcpTokenJti: true,
-      },
+      select: LIFECYCLE_SELECT,
     })
     if (!row) return notFound()
     return NextResponse.json({
@@ -362,27 +391,9 @@ export async function handlePatchAgentRequest(
   }
   let displayName: string | undefined
   if (wantsRename) {
-    if (typeof body.display_name !== 'string') {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'display_name',
-          'display_name must be a string'
-        ),
-        { status: 400 }
-      )
-    }
-    displayName = body.display_name.trim()
-    if (displayName.length < 1 || displayName.length > 60) {
-      return NextResponse.json(
-        buildFieldError(
-          'invalid_field',
-          'display_name',
-          'display_name must be between 1 and 60 characters'
-        ),
-        { status: 400 }
-      )
-    }
+    const parsed = readDisplayName(body.display_name)
+    if (parsed instanceof NextResponse) return parsed
+    displayName = parsed
   }
 
   const database: AgentLifecycleDatabase = prisma
@@ -465,4 +476,46 @@ function describe(agent: AgentLifecycleRecord) {
     runtime_type: agent.runtimeType,
     has_token: Boolean(agent.mcpTokenJti),
   }
+}
+
+async function updateOwnAgentProfile(
+  userId: number,
+  agentId: string,
+  body: AgentPatchBody
+): Promise<NextResponse> {
+  const data: { displayName?: string; photoURL?: string } = {}
+  if (body.display_name !== undefined) {
+    const displayName = readDisplayName(body.display_name)
+    if (displayName instanceof NextResponse) return displayName
+    data.displayName = displayName
+  }
+  const picture =
+    body.picture === undefined ? null : parseAgentPicture(body.picture)
+  if (picture && !picture.ok) {
+    return NextResponse.json(
+      buildFieldError('invalid_field', picture.field, picture.message),
+      { status: 400 }
+    )
+  }
+
+  const where = { id: agentId, userId }
+  const existing = await prisma.agent.findFirst({ where, select: { photoURL: true } })
+  if (!existing) return notFound()
+  if (picture) data.photoURL = await storeAgentPicture(agentId, picture.picture)
+
+  let updated = 0
+  try {
+    updated = (await prisma.agent.updateMany({ where, data })).count
+  } finally {
+    if (data.photoURL) {
+      await deleteAgentPicture(agentId, updated === 1 ? existing.photoURL : data.photoURL)
+    }
+  }
+  if (updated !== 1) return notFound()
+  const agent = await prisma.agent.findFirst({ where, select: LIFECYCLE_SELECT })
+  if (!agent) return notFound()
+  return NextResponse.json({
+    success: true,
+    agent: { ...describe(agent), photo_url: agent.photoURL },
+  })
 }

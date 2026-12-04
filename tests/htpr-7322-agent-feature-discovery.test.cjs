@@ -18,16 +18,14 @@ const definitions = definitionKeys.map((key) => ({
   description: `Registry description for ${key}`,
   shippedOn: '2026-10-11',
 }))
+const improvement = { key: 'htpr-999-improvement', kind: 'improvement', description: 'An improvement', shippedOn: '2026-10-10' }
+const unmappedProduct = { key: 'htpr-998-unmapped-product', kind: 'feature', description: 'No verified destination', shippedOn: '2026-10-11' }
 const reader = { user: { id: 47, email: 'reader@example.test' }, agentId: 'read-agent' }
 
 function catalog(availability = {}, registryDefinitions = definitions, discoveryEnabled = true) {
   const users = []
   const mod = load('src/lib/mcp/featureCatalog.ts', {
-    '@/lib/flags/definitions': { FEATURE_FLAG_DEFINITIONS: [
-      ...registryDefinitions,
-      { key: 'htpr-999-improvement', kind: 'improvement', description: 'An improvement', shippedOn: '2026-10-10' },
-      { key: 'htpr-998-unmapped-product', kind: 'feature', description: 'No verified destination', shippedOn: '2026-10-11' },
-    ] },
+    '@/lib/flags/definitions': { FEATURE_FLAG_DEFINITIONS: [...registryDefinitions, improvement, unmappedProduct] },
     '@/lib/flags': {
       featureFlagsForUser: async (userId) => { users.push(userId); return availability },
       isFeatureEnabled: async (key, userId) => {
@@ -221,7 +219,8 @@ test('Decisions guidance stays lightweight and hello does not eagerly load the f
 
 test('hello and tool guidance explain the actual Decisions workflow, not structured records', async () => {
   const hello = load('src/lib/mcp/hello/getHelloPayload.ts', {
-    '@/lib/prisma': { default: { project: { findMany: async () => [] } } },
+    '@/lib/prisma': { default: { project: { findMany: async () => [], findFirst: async () => null }, agent: { findUnique: async () => null } } },
+    '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'read' },
     '@/lib/mcp/auth': {},
     '@/lib/flags': { isFeatureEnabled: async (key) => key === discoveryKey },
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },
@@ -250,13 +249,16 @@ test('hello and tool guidance explain the actual Decisions workflow, not structu
 test('hello advertises feature discovery only when its flag is enabled, and always includes reaction guidance', async () => {
   for (const discoveryEnabled of [false, true]) {
     const hello = load('src/lib/mcp/hello/getHelloPayload.ts', {
-      '@/lib/prisma': { default: { project: { findMany: async () => [] } } },
+      '@/lib/prisma': { default: {
+        project: { findMany: async () => [], findFirst: async () => null },
+        agent: { findUnique: async () => null },
+      } },
       '@/lib/mcp/auth': {},
       '@/lib/flags': { isFeatureEnabled: async (key, userId) => {
         assert.equal(userId, reader.user.id)
-        if (key === 'htpr-7519-login-guided-start') return false
         return key === discoveryKey ? discoveryEnabled : false
       } },
+      '@/lib/mcp/agents/scopes': { getAgentRole: async () => 'read' },
       '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },
     })
     const { capabilities } = await hello.getHelloPayload(reader)

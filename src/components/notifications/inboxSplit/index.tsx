@@ -3,10 +3,6 @@
 import NotificationRow, { AgentBoardAccessDecision , Seen } from "../NotificationRow";
 
 import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-7582-agent-access-request";
-import { HTPR_8142_INBOX_KEYBOARD_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-8142-inbox-keyboard-focus";
-import { HTPR_8868_INBOX_FIRST_ROW_FLAG } from "@/lib/flags/definitions/htpr-8868-inbox-first-row";
-import { HTPR_8148_INBOX_TAB_SELECTION_FLAG } from "@/lib/flags/definitions/htpr-8148-inbox-tab-selection";
-import { HTPR_8083_INBOX_BOUNDARIES_FLAG } from "@/lib/flags/definitions/htpr-8083-inbox-boundaries";
 import { HTPR_7970_BULK_BLOCKED_INBOX_FLAG } from "@/lib/flags/definitions/htpr-7970-bulk-blocked-inbox";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 
@@ -77,10 +73,9 @@ import InboxDraftRow from "@/components/notifications/InboxDraftRow";
 import Tooltip from "@/components/Common/Tooltip";
 import {
   getAdjacentInboxKeyboardRow,
-  jumpToInboxBoundary,
   reconcileInboxKeyboardRow,
 } from "@/lib/inboxKeyboardNavigation";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 interface Props {
   onLoadCallback: () => void;
@@ -197,10 +192,6 @@ const InboxSplit = ({
   const [currentProject, _____] = useRecoilState(currentProjectAtom);
   const boardAccessDecisions = useFlag(HTPR_7582_AGENT_ACCESS_REQUEST_FLAG);
   const boardAccessDecisionCard = boardAccessDecisions ? <AgentBoardAccessDecision /> : null;
-  const inboxKeyboardFocus = useFlag(HTPR_8142_INBOX_KEYBOARD_FOCUS_FLAG);
-  const inboxFirstRow = useFlag(HTPR_8868_INBOX_FIRST_ROW_FLAG);
-  const tabScopedSelection = useFlag(HTPR_8148_INBOX_TAB_SELECTION_FLAG);
-  const inboxBoundaryOrder = useFlag(HTPR_8083_INBOX_BOUNDARIES_FLAG);
   const bulkBlockedInboxFlag = useFlag(HTPR_7970_BULK_BLOCKED_INBOX_FLAG);
   const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
   const bulkBlockedInbox = bulkBlockedInboxFlag && blockedInboxArchive;
@@ -320,7 +311,7 @@ const InboxSplit = ({
         row.item.notificationIndex === globalFocus.currIdx,
     )?.key ?? null;
   const selectedKeyboardRow =
-    inboxFirstRow && activeKeyboardRowKey === null && !resumesPosition
+    (activeKeyboardRowKey === null) && !resumesPosition
       ? keyboardRows[0] ?? null
       : reconcileInboxKeyboardRow(
           keyboardRows,
@@ -381,11 +372,8 @@ const InboxSplit = ({
         <SelectionCheckbox
           className="!border-white-black mr-2"
           alwaysVisible
-          isChecked={tabScopedSelection
-            ? _notifications.length > 0 && _notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)))
-            : isAllSelected}
+          isChecked={_notifications.length > 0 && _notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)))}
           onClick={() => {
-            if (!tabScopedSelection) return selectAllFromAllTabs();
             if (_notifications.every(({ id }) => selectedIdsArray.includes(parseInt(id)))) {
               clearSelection();
             } else {
@@ -550,27 +538,8 @@ const InboxSplit = ({
     ) {
       lastgClick.current = null;
       e.preventDefault();
-      if (inboxBoundaryOrder) {
-        const targetRow = keyboardRows[e.shiftKey ? keyboardRows.length - 1 : 0];
-        if (targetRow) focusKeyboardRow(targetRow, "boundary");
-        return;
-      }
-      const targetIndex = jumpToInboxBoundary(
-        _notifications,
-        e.shiftKey,
-        (rowId) =>
-          Array.from(
-            activeSplitRef.current?.querySelectorAll<HTMLElement>("[id]") ?? [],
-          ).find((element) => element.id === rowId) ?? null,
-      );
-      if (targetIndex !== null) {
-        const targetRow = keyboardRows.find(
-          (row) =>
-            row.item.kind === "notification" &&
-            row.item.notificationIndex === targetIndex,
-        );
-        if (targetRow) focusKeyboardRow(targetRow);
-      }
+      const targetRow = keyboardRows[e.shiftKey ? keyboardRows.length - 1 : 0];
+      if (targetRow) focusKeyboardRow(targetRow, "boundary");
       return;
     }
 
@@ -647,7 +616,7 @@ const InboxSplit = ({
       openTask("audio");
     else if (e.keyCode === KeyCodes.J || e.keyCode === KeyCodes.ARROW_DOWN) {
       e.preventDefault();
-      if (keyboardNavigationStarted.current || !inboxFirstRow) {
+      if (keyboardNavigationStarted.current) {
         const targetRow = getAdjacentInboxKeyboardRow(
           keyboardRows,
           selectedKeyboardRow?.key ?? null,
@@ -665,7 +634,7 @@ const InboxSplit = ({
       !cmdControl
     ) {
       e.preventDefault();
-      if (keyboardNavigationStarted.current || !inboxFirstRow) {
+      if (keyboardNavigationStarted.current) {
         const targetRow = getAdjacentInboxKeyboardRow(
           keyboardRows,
           selectedKeyboardRow?.key ?? null,
@@ -737,7 +706,7 @@ const InboxSplit = ({
           );
         } catch (error) {
           console.error("Inbox archive failed", error);
-          toast.error("Could not archive this notification");
+          notifyError(error, { action: "archive-inbox-notification", fallback: "Could not archive this notification" });
         }
       }
     }
@@ -754,7 +723,6 @@ const InboxSplit = ({
     pointerMovement?: { movementX: number; movementY: number },
   ) => {
     if (
-      inboxKeyboardFocus &&
       (!pointerMovement ||
         (pointerMovement.movementX === 0 && pointerMovement.movementY === 0))
     ) return;
@@ -947,7 +915,6 @@ const InboxSplit = ({
   }, [
     _notifications,
     decisionCommentLinks,
-    inboxBoundaryOrder,
     activeDrafts,
     keyboardRows,
     selectedKeyboardRow?.key,
@@ -1104,7 +1071,7 @@ const InboxSplit = ({
                             )}
                             onMouseEnter={() => handleMouseEnter(globalIndex)}
                             onMouseMove={(event) => {
-                              if (inboxKeyboardFocus) handleMouseEnter(globalIndex, event);
+                              handleMouseEnter(globalIndex, event);
                             }}
                             onMouseLeave={handleMouseLeave}
                             onTouchStart={() => handleTouchStart(globalIndex)}

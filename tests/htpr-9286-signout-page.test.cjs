@@ -143,6 +143,7 @@ test("the shared sign-out leaves for login unless this page asks it to stay", as
     try {
       const load = loader({
         "react-hot-toast": { default: toast },
+        "@/lib/errors/userError": { notifyError: (_error, { fallback }) => toasts.push(fallback) },
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => {} }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
@@ -170,6 +171,7 @@ test("the shared sign-out leaves for login unless this page asks it to stay", as
 });
 
 test("the sign-out still asks the server, so the HttpOnly cookies go, even with no live session", async () => {
+  const toasts = [];
   for (const serverAccepts of [true, false]) {
     const view = mount();
     const oldStorage = global.localStorage;
@@ -184,6 +186,7 @@ test("the sign-out still asks the server, so the HttpOnly cookies go, even with 
     try {
       const load = loader({
         "react-hot-toast": { default: Object.assign(() => {}, { error: () => {} }) },
+        "@/lib/errors/userError": { notifyError: (_error, { fallback }) => toasts.push(fallback) },
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => {} }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },

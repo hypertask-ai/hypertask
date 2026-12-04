@@ -1,0 +1,1 @@
+DELETE FROM "FeatureFlag" WHERE "key" IN ('htpr-7519-login-guided-start', 'htpr-7863-mcp-page-alias', 'htpr-7893-board-alias', 'htpr-7894-task-id-ticket-reference', 'htpr-7895-task-number-alias', 'htpr-7897-mcp-input-fields', 'htpr-7902-team-id', 'htpr-7910-renamed-field-hint', 'htpr-8018-project-page-size', 'htpr-8413-board-team-id');

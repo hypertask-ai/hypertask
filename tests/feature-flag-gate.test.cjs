@@ -282,7 +282,7 @@ test("agent snapshots preserve real flag dataflow and reject unused or fake read
     perFlagLayout(dir);
     const base = commit(git, "base");
     writeFile(dir, "src/lib/mcp/auth/rateLimit.ts", `${prelude}export async function execute() { ${body} }\n`);
-    const result = await evaluate(`HTPR-${ticket} [COST] snapshot behavior`, base, commit(git, name), dir);
+    const result = await evaluate(`HTPR-${ticket} [FEATURE] snapshot behavior`, base, commit(git, name), dir);
     assert.equal(result.pass, expected, `${name}: ${result.reason}`);
   }
 });
@@ -490,17 +490,102 @@ test("App Router route handlers and spec files do not need a flag", async (t) =>
   assert.equal((await evaluate("HTPR-2 [FEATURE] non-ui files", base, head, dir)).pass, true);
 });
 
-test("small BUGFIX and INFRA changes are exempt", async (t) => {
+test("small non-visual SPEED and COST changes skip the flag requirement", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/app/api/widget/route.ts", 'export function GET() { return "old"; }\n');
+  const base = commit(git, "base");
+  writeFile(dir, "src/app/api/widget/route.ts", 'export function GET() { return "new"; }\n');
+  const head = commit(git, "faster route");
+  assert.equal((await evaluate("HTPR-2 [FEATURE] faster route", base, head, dir)).pass, false);
+  for (const tag of ["SPEED", "COST"]) {
+    const result = await evaluate(`HTPR-2 [${tag}] faster route`, base, head, dir);
+    assert.equal(result.pass, true, result.reason);
+    assert.equal(result.ownerReview, "exempt-ui");
+  }
+});
+
+test("small BUGFIX, INFRA, SPEED and COST changes are exempt", async (t) => {
   const { dir, git } = makeRepo(t);
   writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => null;\n");
   const base = commit(git, "base");
   writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => <div />;\n");
   const head = commit(git, "fix");
-  for (const tag of ["BUGFIX", "INFRA"]) {
+  for (const tag of ["BUGFIX", "INFRA", "SPEED", "COST"]) {
     const result = await evaluate(`HTPR-2 [${tag}] fix widget`, base, head, dir);
     assert.equal(result.pass, true);
     assert.equal(result.ownerReview, "exempt-ui");
   }
+});
+
+test("unflagged SPEED changes to first-screen snapshots or the root provider fail the gate", async (t) => {
+  for (const [file, before, after] of [
+    ["src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n", 'export const columns = () => ["saved"];\n'],
+    ["src/utils/Providers.tsx", "export const Providers = () => null;\n", "export const Providers = () => <div />;\n"],
+  ]) {
+    const { dir, git } = makeRepo(t);
+    writeFile(dir, file, before);
+    const base = commit(git, "base");
+    writeFile(dir, file, after);
+    const head = commit(git, "layout snapshot");
+    const result = await evaluate("HTPR-9938 [SPEED] hydrate saved sidebar", base, head, dir);
+    assert.equal(result.pass, false, file);
+    assert.match(result.reason, /OWNER_AND_QA feature flag even on \[SPEED\] pull requests/);
+    assert.match(result.reason, /src\/lib\/firstScreen\/\* and src\/utils\/Providers\.tsx/);
+  }
+});
+
+test("a gated OWNER_AND_QA flag lets a SPEED first-screen change pass", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, defaultMode: "OWNER_AND_QA", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "small", reason: "Changes the hydrated board layout." } } as const;\n`);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9970_FIRST_SCREEN } from "@/lib/flags/keys";\nexport async function columns(userId) { return await isFeatureEnabled(HTPR_9970_FIRST_SCREEN, userId) ? ["saved"] : []; }\n');
+  const head = commit(git, "gate first screen snapshot");
+  const result = await evaluate("HTPR-9970 [SPEED] hydrate saved sidebar", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "feature-gated-ui");
+});
+
+test("an EVERYONE flag cannot gate first-screen layout hydration files", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-9970-first-screen.ts", `export const HTPR_9970_FIRST_SCREEN = "htpr-9970-first-screen";\nexport default { key: HTPR_9970_FIRST_SCREEN, kind: "feature", defaultMode: "EVERYONE", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "First screen snapshot", releaseRisk: { risk: "small", reason: "Changes the hydrated board layout." } } as const;\n`);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9970_FIRST_SCREEN } from "@/lib/flags/keys";\nexport async function columns(userId) { return await isFeatureEnabled(HTPR_9970_FIRST_SCREEN, userId) ? ["saved"] : []; }\n');
+  const head = commit(git, "gate first screen snapshot");
+  const result = await evaluate("HTPR-9970 [SPEED] hydrate saved sidebar", base, head, dir);
+  assert.equal(result.pass, false, result.reason);
+  assert.match(result.reason, /feature flag htpr-9970-first-screen/);
+  assert.match(result.reason, /defaults to EVERYONE/);
+  assert.match(result.reason, /src\/lib\/firstScreen\/boardDisplay\.ts/);
+  assert.match(result.reason, /must set defaultMode: "OWNER_AND_QA"/);
+});
+
+test("BUGFIX changes to first-screen snapshots and the root provider stay exempt", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", "export const columns = () => [];\n");
+  writeFile(dir, "src/utils/Providers.tsx", "export const Providers = () => null;\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/firstScreen/boardDisplay.ts", 'export const columns = () => ["inbox"];\n');
+  writeFile(dir, "src/utils/Providers.tsx", "export const Providers = () => <div />;\n");
+  const head = commit(git, "repair saved sidebar");
+  const result = await evaluate("HTPR-9950 [BUGFIX] restore saved sidebar", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+});
+
+test("pure backend SPEED changes stay exempt", async (t) => {
+  const { dir, git } = makeRepo(t);
+  writeFile(dir, "src/lib/cache.ts", "export const cache = () => 1;\n");
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/cache.ts", "export const cache = () => 2;\n");
+  writeFile(dir, "src/app/api/tasks/route.ts", 'export function GET() { return "new"; }\n');
+  const head = commit(git, "faster cache");
+  const result = await evaluate("HTPR-9971 [SPEED] faster cache reads", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
 });
 
 test("REFACTOR moves over 400 JSX lines without using the new UI budget", async (t) => {
@@ -1733,7 +1818,7 @@ test("new flag risk entries reject invalid labels, blank reasons and unsafe obje
 });
 
 function perFlagLayout(dir) {
-  writeFile(dir, "src/lib/flags/keys.ts", 'export * from "./definitions/index.generated";\n');
+  writeFile(dir, "src/lib/flags/keys.ts", 'export * from "./keys.generated";\n');
   writeFile(dir, "src/lib/flags/definitions.ts", 'import { FLAG_DEFINITIONS } from "./definitions/index.generated";\nexport const FEATURE_FLAG_DEFINITIONS = FLAG_DEFINITIONS;\n');
   writeFile(dir, "src/lib/flags.ts", 'import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";\nconst DEFAULT_FEATURE_FLAG_MODE = "OWNER_AND_QA";\nconst DEFAULT_BUGFIX_FLAG_MODE = "EVERYONE";\nexport const FEATURE_FLAG_KEYS = FEATURE_FLAG_DEFINITIONS.map(({ key }) => key);\n');
   writeFile(dir, "src/lib/flags/definitions/htpr-1-other.ts", 'export const OTHER_FLAG = "htpr-1-other";\nexport default { key: OTHER_FLAG, description: "Fixture", shippedOn: "2026-10-09" } as const;\n');
@@ -2133,7 +2218,7 @@ test("BUGFIX and INFRA cannot drop an existing banner condition (PR 1580)", asyn
   const base = commit(git, "guest banner");
   writeFile(dir, "src/components/Providers.tsx", 'import { Banner } from "./Global/Banner";\nexport const Providers = () => <Banner />;\n');
   const head = commit(git, "banner for everyone");
-  for (const tag of ["BUGFIX", "INFRA"]) {
+  for (const tag of ["BUGFIX", "INFRA", "SPEED", "COST"]) {
     const result = await evaluate(`HTPR-7274 [${tag}] consent`, base, head, dir);
     assert.equal(result.pass, false);
     assert.match(result.reason, /Providers.tsx:Banner condition removed\) without a flag/);
@@ -3243,9 +3328,10 @@ const galleryServerHead = `export async function load(userId: string, items: str
 }
 `;
 
-function retiredFlagsSource(key) {
-  const setLine = key ? `\n  "${key}",` : "";
-  const clientLine = key ? `\n  "${key}": true,` : "";
+function retiredFlagsSource(keys) {
+  const list = (Array.isArray(keys) ? keys : [keys]).filter(Boolean);
+  const setLine = list.map((key) => `\n  "${key}",`).join("");
+  const clientLine = list.map((key) => `\n  "${key}": true,`).join("");
   return `import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";
 const DEFAULT_FEATURE_FLAG_MODE = "OWNER_AND_QA";
 const DEFAULT_BUGFIX_FLAG_MODE = "EVERYONE";
@@ -3300,6 +3386,47 @@ test("a pull request that only removes one flag already on for everyone passes",
   assert.equal(result.pass, true, result.reason);
   assert.equal(result.ownerReview, "exempt-ui");
   assert.equal(result.reason, `This pull request only removes feature flag ${GALLERY_KEY}, already on for everyone.`);
+});
+
+function batchRemovalRepo(t, keys) {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
+  const modes = { "htpr-1-other": "EVERYONE" };
+  const widget = (n, guarded) => guarded
+    ? `import { useCallback } from "react";\nimport { useFlag } from "@/hooks/useFlag";\nimport { RETIRED_${n}_FLAG } from "@/lib/flags/keys";\nexport function Retired${n}({ items, extra }) {\n  const retiredOn = useFlag(RETIRED_${n}_FLAG);\n  const show = useCallback(() => items, [items, retiredOn]);\n  if (!retiredOn) return;\n  if ((retiredOn && items) || extra) return items;\n  return retiredOn && items ? items : null;\n}\n`
+    : `import { useCallback } from "react";\nexport function Retired${n}({ items, extra }) {\n  const show = useCallback(() => items, [items]);\n  if (items || extra) return items;\n  return items ? items : null;\n}\n`;
+  keys.forEach((key, n) => {
+    writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const RETIRED_${n}_FLAG = "${key}";\nexport default { key: RETIRED_${n}_FLAG, description: "Retired", shippedOn: "2026-10-09" } as const;\n`);
+    writeFile(dir, `e2e/smoke/flag-modes/${key}.json`, '{"mode":"EVERYONE"}\n');
+    writeFile(dir, `src/components/Retired${n}.tsx`, widget(n, true));
+    modes[key] = "EVERYONE";
+  });
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`);
+  const base = commit(git, "base");
+  git(["update-ref", "refs/remotes/origin/production", base]);
+  keys.forEach((key, n) => {
+    fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+    fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${key}.json`));
+    writeFile(dir, `src/components/Retired${n}.tsx`, widget(n, false));
+    delete modes[key];
+  });
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(keys));
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes }, null, 2)}\n`);
+  writeFile(dir, "src/prisma/migrations/20261116120000_drop_retired/migration.sql", keys.map((key) => `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`).join(""));
+  return { dir, git, base, head: commit(git, "retire expired switches") };
+}
+
+test("a retirement wave of 100 flags passes and 101 exceeds the batch cap", async (t) => {
+  const keys = (count) => Array.from({ length: count }, (_, n) => `htpr-2-retired-${n}`);
+  const hundred = batchRemovalRepo(t, keys(100));
+  const passed = await evaluate("HTPR-2 [FEATURE] retire expired switches", hundred.base, hundred.head, hundred.dir);
+  assert.equal(passed.pass, true, passed.reason);
+  assert.match(passed.reason, /only removes feature flag htpr-2-retired-0,/);
+  const hundredOne = batchRemovalRepo(t, keys(101));
+  const refused = await evaluate("HTPR-2 [FEATURE] retire expired switches", hundredOne.base, hundredOne.head, hundredOne.dir);
+  assert.equal(refused.pass, false);
+  assert.match(refused.reason, /removes existing feature flag definition htpr-2-retired-0\./);
 });
 
 for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {

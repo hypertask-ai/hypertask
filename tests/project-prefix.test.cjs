@@ -491,7 +491,7 @@ function ui({ enabled = true, ownerId = 6, members = [], mutations = [], posts =
   const stubs = {
     axios: { post: async (...args) => { posts.push(args); return { data: { uniqueIdentifier: "NEW" } }; }, isAxiosError: () => false },
     "@tanstack/react-query": { useQueryClient: () => ({ invalidateQueries: async () => {} }), useQuery: () => ({ data: {}, isLoading: false }), useMutation: options => { mutations.push(options); return { isPending: false, mutate: () => {} }; } },
-    "react-hot-toast": { error: () => {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
     "@/hooks/useFlag": { useFlag: key => { assert.equal(key, flagKey); return enabled; } },
     "@/lib/flags/keys": { HTPR_6868_TICKET_PREFIX_FLAG: flagKey },
     "@/lib/state": { useRecoilValue: () => ({ id: 6 }), useSetRecoilState: () => () => {} },
@@ -520,7 +520,7 @@ test("UI settings row is first, uses the source input pattern and mirrors edit p
   assert.ok(settings.includes(`className="${inputClass.replace("rounded-[5px]", "rounded-[4px]")}"`));
   assert.match(settings, /onBlur=\{savePrefix\}/);
   assert.match(settings, /event.key === "Enter"\) event.currentTarget.blur/);
-  assert.match(settings, /toast.error/);
+  assert.match(settings, /notifyError\(error, \{ action: "update-ticket-prefix"/);
 });
 test("UI hides the new settings control when the flag is off", () => assert.ok(!ui({ enabled: false }).includes("Ticket prefix")));
 test("UI create reuses ModalInput, keeps manual edits and threads the prefix through both create paths", () => {
@@ -565,6 +565,7 @@ test("UI create updates the automatic suggestion until edited and submits the ov
     "@/store": {},
     "@/lib/constants/keyboard-handler": { KeyCodes: { ENTER: 13, TAB: 9, J: 74, K: 75, ARROW_DOWN: 40, ARROW_UP: 38 } },
     "react-hot-toast": { error: message => { throw new Error(message); } },
+    "@/lib/errors/userError": { notifyError: () => {} },
     "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/keys": { HTPR_6868_TICKET_PREFIX_FLAG: flagKey },
     "@/lib/projectPrefix": prefix,
@@ -833,7 +834,8 @@ test("review: feature flag payload is omitted in both command create paths when 
         "@/lib/api/typedClient": {},
         "@/models/enums": {},
         axios: { post: async (url, body) => { posts.push([url, body]); return { data: { id: 15 } }; } },
-        "react-hot-toast": { error: message => { throw new Error(message); } },
+        "react-hot-toast": {},
+        "@/lib/errors/userError": { notifyError: error => { throw error; } },
         "@/utils/api/Homepage": { createTeam: async () => ({ data: { id: "new-team", googleAccountId: "new-account" } }) },
         "@/utils/api/Inbox": {}, "@/lib/tutorial/learnTutorialState": {}, "@/lib/constants": {},
         "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/hooks/Task Detail/useTimeTracking": {},

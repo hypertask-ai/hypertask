@@ -3,9 +3,8 @@ const test = require('node:test');
 const React = require('react');
 const { JSDOM } = require('jsdom');
 const { loadModule } = require('./helpers/loadModule.cjs');
-const flagKey = 'htpr-8139-comment-dictation-scroll';
 
-async function mount(t, enabled) {
+async function mount(t) {
   const dom = new JSDOM('<!doctype html><div id="root"></div><input id="other"><textarea></textarea><div contenteditable="true" id="other-editor"></div>', { url: 'https://app.hypertask.ai' });
   const previous = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, MutationObserver: dom.window.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -40,8 +39,7 @@ async function mount(t, enabled) {
     'next/navigation': { usePathname: () => '/detail/project-7049/42' },
     '@/components/RTE/draftSync': { getTaskDraftContent: () => '' },
     '@/components/RTE/Components/AudioButton': { AudioButton: () => null },
-    '@/hooks/useFlag': { useFlag: key => key === flagKey && enabled },
-    '@/lib/flags/keys': { HTPR_8139_COMMENT_DICTATION_SCROLL_FLAG: flagKey },
+    '@/hooks/useFlag': { useFlag: () => false },
   }).default;
   const { createRoot } = require('react-dom/client');
   const root = createRoot(document.getElementById('root'));
@@ -58,22 +56,20 @@ async function mount(t, enabled) {
   return { events, press: (keyCode, modifiers = {}) => document.dispatchEvent(new window.KeyboardEvent('keydown', { keyCode, ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, ...modifiers })) };
 }
 
-for (const enabled of [true, false]) {
-  test(`desktop dictation reveals the composer before either recorder, flag ${enabled}`, async t => {
-    const view = await mount(t, enabled);
+test('desktop dictation reveals the composer before either recorder', async t => {
+    const view = await mount(t);
     for (const modifiers of [{}, { ctrlKey: false, metaKey: true }]) {
       for (const [key, recorder] of [[68, 'record'], [70, 'record-improve']]) {
         view.events.length = 0;
         assert.equal(view.press(key, modifiers), false);
-        assert.deepEqual(view.events, enabled ? [['scroll', { block: 'center', behavior: 'instant' }], recorder] : [recorder]);
+        assert.deepEqual(view.events, [['scroll', { block: 'center', behavior: 'instant' }], recorder]);
         assert.equal(document.querySelector('[contenteditable]').textContent, 'Existing draft');
       }
     }
-  });
-}
+});
 
 test('dictation shortcuts leave another focused field and the active comment alone', async t => {
-  const view = await mount(t, true);
+  const view = await mount(t);
   for (const selector of ['input', 'textarea', '#other-editor', '#comment button']) {
     document.querySelector(selector).focus();
     view.press(68);
@@ -87,11 +83,4 @@ test('dictation shortcuts leave another focused field and the active comment alo
   document.getElementById('create-comment-audio-button').remove();
   view.press(68);
   assert.deepEqual(view.events, []);
-});
-
-test('scroll restoration is a reversible Everyone bugfix', () => {
-  const flag = loadModule('src/lib/flags/definitions/htpr-8139-comment-dictation-scroll.ts').default;
-  assert.equal(flag.key, flagKey);
-  assert.equal(flag.kind, 'bugfix');
-  assert.equal(flag.defaultMode, 'EVERYONE');
 });

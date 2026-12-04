@@ -28,7 +28,7 @@ import {
   ITaskUpdateDescriptionActivity,
   IAiFeedbackLogActivity,
   ITaskWaitingOnActivity,
-} from "./ActivityModels.ts";
+} from "./ActivityModels";
 import { IFilter, IFilterSettings } from "@/models/Filters/model.js";
 import { TModelProvider } from "@/lib/constants/constants.js";
 import type { TByokProviderKey } from "@/lib/aiProviders";

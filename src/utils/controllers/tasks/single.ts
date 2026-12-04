@@ -9,7 +9,7 @@ import { isTaskSaveTimeout, taskSaveBudget, taskSaveTimeoutResult, taskSaveTrans
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { enqueueAgentTaskCompletion } from "@/lib/telemetry/activationOccurrences";
 import prisma from "@/lib/prisma";
-import { ITaskUpdateDescriptionActivity } from "@/models/ActivityModels.ts";
+import { ITaskUpdateDescriptionActivity } from "@/models/ActivityModels";
 import { IUser } from "@/models/model";
 import { Prisma, Status, type Task } from "@prisma/client";
 import createActivity from "../activities/createActivity";

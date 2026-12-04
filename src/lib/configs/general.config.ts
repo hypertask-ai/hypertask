@@ -1,5 +1,3 @@
-import KeyboardShortcuts from "@/components/sidebars/keyboardShortcuts";
-
 export const generalConfig = {
   hyperAiId: 332,
   defaultNotificationPreference: "direct",

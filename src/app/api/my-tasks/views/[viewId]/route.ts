@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { mergeMyTasksViewConfigUpdate } from "@/lib/myTasks/viewConfigMerge";
 import {
@@ -7,17 +8,25 @@ import {
   serializeMyTasksView,
 } from "@/utils/controllers/tasks/myTasksViews";
 import { authorizeMyTasksViewsRequest } from "../auth";
+import { viewConfigPatchSchema, viewNameSchema } from "../../_lib/schemas";
 
 export const runtime = "nodejs";
+
+const viewUpdateBodySchema = z.object(
+  {
+    name: viewNameSchema.optional(),
+    config: z.unknown().optional(),
+    configPatch: viewConfigPatchSchema.optional(),
+    isDefault: z.boolean({ error: "isDefault must be boolean" }).optional(),
+  },
+  { error: "A JSON body is required" },
+);
 
 const databaseId = (value: string): number | null => {
   if (!/^\d+$/.test(value)) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
 };
-
-const hasOwn = (value: object, key: string) =>
-  Object.prototype.hasOwnProperty.call(value, key);
 
 export async function PATCH(
   request: NextRequest,
@@ -30,50 +39,25 @@ export async function PATCH(
     if (!viewId) {
       return NextResponse.json({ error: "A valid view id is required" }, { status: 400 });
     }
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json({ error: "A JSON body is required" }, { status: 400 });
+    const parsed = viewUpdateBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "A JSON body is required" },
+        { status: 400 },
+      );
     }
 
+    const { name, config: fullConfig, configPatch, isDefault } = parsed.data;
     const data: Prisma.MyTasksViewUpdateManyMutationInput = {};
-    if (hasOwn(body, "name")) {
-      const name = typeof body.name === "string" ? body.name.trim() : "";
-      if (!name || name.length > 80) {
-        return NextResponse.json(
-          { error: "A view name between 1 and 80 characters is required" },
-          { status: 400 },
-        );
-      }
-      data.name = name;
+    if (name !== undefined) data.name = name;
+    if (fullConfig !== undefined && configPatch !== undefined) {
+      return NextResponse.json(
+        { error: "Send config or configPatch, not both" },
+        { status: 400 },
+      );
     }
-    let fullConfig: unknown | undefined;
-    if (hasOwn(body, "config")) {
-      fullConfig = body.config;
-    }
-    let configPatch: Record<string, unknown> | null = null;
-    if (hasOwn(body, "configPatch")) {
-      if (hasOwn(body, "config")) {
-        return NextResponse.json(
-          { error: "Send config or configPatch, not both" },
-          { status: 400 },
-        );
-      }
-      const patch = body.configPatch;
-      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
-        return NextResponse.json(
-          { error: "configPatch must be an object" },
-          { status: 400 },
-        );
-      }
-      configPatch = patch as Record<string, unknown>;
-    }
-    if (hasOwn(body, "isDefault")) {
-      if (typeof body.isDefault !== "boolean") {
-        return NextResponse.json({ error: "isDefault must be boolean" }, { status: 400 });
-      }
-      data.isDefault = body.isDefault;
-    }
-    if (Object.keys(data).length === 0 && fullConfig === undefined && !configPatch) {
+    if (isDefault !== undefined) data.isDefault = isDefault;
+    if (Object.keys(data).length === 0 && fullConfig === undefined && configPatch === undefined) {
       return NextResponse.json({ error: "No supported fields supplied" }, { status: 400 });
     }
 
@@ -91,7 +75,7 @@ export async function PATCH(
         data.config = mergeMyTasksViewConfigUpdate({
           existingConfig: existing.config,
           fullConfig,
-          configPatch,
+          configPatch: configPatch ?? null,
         }) as unknown as Prisma.InputJsonValue;
       }
       if (data.isDefault === true) {

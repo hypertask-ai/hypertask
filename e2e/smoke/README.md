@@ -82,8 +82,8 @@ The query-string realtime override works for automated browsers only on
 across in-app navigation until `?realtime=off`. Production automation remains
 disconnected from hosted realtime even if it adds `?realtime=on`.
 
-`browser-smoke` is required by the production ruleset, the live-ruleset
-assertion, and automerge. A failed or missing result blocks merging.
+`browser-smoke` is required by the production ruleset and the live-ruleset
+assertion. A failed or missing result blocks merging.
 
 ## Layout lock matrix (YPER4-252)
 

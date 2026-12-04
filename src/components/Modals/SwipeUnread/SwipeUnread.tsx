@@ -13,7 +13,7 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import {
   INBOX_QUERY_KEY,
@@ -127,8 +127,11 @@ const SwipeUnread = ({ userId, onClose }: SwipeUnreadProps) => {
         );
         await queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
       }
-    } catch {
-      toast.error("Unable to archive the reviewed notifications");
+    } catch (error) {
+      notifyError(error, {
+        action: "archive-reviewed-notifications",
+        fallback: "Unable to archive the reviewed notifications",
+      });
     } finally {
       onClose();
     }

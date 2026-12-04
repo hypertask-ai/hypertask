@@ -1,6 +1,6 @@
 import { IPriority, IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskPriorityActivity } from "@/models/ActivityModels.ts";
+import { ITaskPriorityActivity } from "@/models/ActivityModels";
 
 interface IProps {
   userObj: IUser;

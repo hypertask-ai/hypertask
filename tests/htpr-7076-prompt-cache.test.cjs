@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
@@ -86,7 +87,8 @@ function tracingHarness() {
   const filename = path.join(root, "src/app/api/ai/_lib/modelProvider.ts");
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loaded = { exports: {} };
-  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: (id) => stubs[id] ?? require(id), process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, setTimeout, clearTimeout, ReadableStream, console });
+  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: requireModule, process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
   return { api: loaded.exports, rows, flush: () => Promise.all(pending.splice(0)) };
 }
 

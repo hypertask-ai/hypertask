@@ -1,0 +1,221 @@
+name: Speed benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Samples per surface and profile (1–20)
+        type: string
+        default: '5'
+      profile:
+        description: Browser profile
+        type: choice
+        options: [desktop, mobile, both]
+        default: both
+      compare_base:
+        description: Compare against current production
+        type: boolean
+        default: true
+      all_flags_on:
+        description: Turn every Owner + QA switch on for both builds
+        type: boolean
+        default: false
+      enforce:
+        description: Fail the comparison when the candidate regresses past a speed ceiling
+        type: boolean
+        default: false
+permissions: { contents: read }
+env:
+  DATABASE_URL: postgresql://browser_smoke:browser_smoke@127.0.0.1:5432/hypertask_smoke
+  REDIS_URL: redis://127.0.0.1:6379
+  SESSION_SECRET: speed-bench-disposable-session-secret
+  JWT_SECRET: speed-bench-disposable-jwt-secret
+  BETTER_AUTH_SECRET: speed-bench-disposable-better-auth-secret
+  BETTER_AUTH_URL: http://127.0.0.1:3100
+  NEXT_PUBLIC_BASEURL: http://127.0.0.1:3100
+  TURBOPUFFER_BASE_URL: http://127.0.0.1:53101
+  TURBOPUFFER_API_KEY: disposable-fixture
+  HT_PREMERGE_AI_STUB: '1'
+  HT_PREMERGE_QUEUE_STUB: '1'
+  FLAG_PROCESS_CACHE_MS: '0'
+  QSTASH_CALLBACK_BASE_URL: http://127.0.0.1:3100
+  QSTASH_AUTO_REGISTER_SWEEP: 'false'
+  NEXT_PUBLIC_PUSHER_KEY: app-key
+  NEXT_PUBLIC_PUSHER_HOST: 127.0.0.1
+  NEXT_PUBLIC_PUSHER_PORT: '6001'
+  NEXT_PUBLIC_PUSHER_USE_TLS: 'false'
+  NEXT_PUBLIC_PUSHER_CLUSTER: mt1
+  PUSHER_APP_ID: app-id
+  PUSHER_KEY: app-key
+  PUSHER_SECRET: app-secret
+  PUSHER_HOST: 127.0.0.1
+  PUSHER_PORT: '6001'
+  PUSHER_USE_TLS: 'false'
+  PUSHER_CLUSTER: mt1
+  BROWSER_SMOKE_STATE_FILE: e2e/smoke/.state/smoke-state.json
+jobs:
+  build:
+    name: build-${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, packages: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ inputs.compare_base && fromJSON('["candidate","base"]') || fromJSON('["candidate"]') }}
+    services:
+      postgres:
+        image: ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825
+        env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.target == 'base' && 'production' || github.sha }}
+          path: app-${{ matrix.target }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '^24.22.1', check-latest: true, cache: npm, cache-dependency-path: 'app-${{ matrix.target }}/package-lock.json' }
+      - id: versions
+        run: |
+          echo "abi=$(node -p 'process.versions.modules')" >> "$GITHUB_OUTPUT"
+          echo "npm=$(npm --version | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles(format('app-{0}/package-lock.json', matrix.target), format('app-{0}/package.json', matrix.target), format('app-{0}/.npmrc', matrix.target), format('app-{0}/src/prisma/schema.prisma', matrix.target), format('app-{0}/prisma.config.ts', matrix.target)) }}
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles(format('app-{0}/package-lock.json', matrix.target), format('app-{0}/next.config.*', matrix.target)) }}-${{ github.sha }}
+          restore-keys: nextjs-${{ runner.os }}-${{ hashFiles(format('app-{0}/package-lock.json', matrix.target), format('app-{0}/next.config.*', matrix.target)) }}-
+      - name: Build
+        working-directory: app-${{ matrix.target }}
+        env: { MODULES_HIT: '${{ steps.modules.outputs.cache-hit }}', TARGET: '${{ matrix.target }}' }
+        run: |
+          if [ "$MODULES_HIT" = true ]; then mv ../node_modules node_modules; else npm ci --prefer-offline --no-audit --no-fund; fi
+          if [ -d ../.next/cache ]; then mkdir -p .next; mv ../.next/cache .next/cache; fi
+          npx prisma generate
+          npm run flags:generate
+          npx prisma migrate deploy
+          npx next build
+          mkdir -p "$RUNNER_TEMP/build"
+          tar --exclude=.next/cache -czf "$RUNNER_TEMP/build/next.tgz" .next
+          jq -n --arg target "$TARGET" --arg revision "$(git rev-parse HEAD)" '{target: $target, revision: $revision}' > "$RUNNER_TEMP/build/revision.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: 'speed-bench-build-${{ matrix.target }}', path: '${{ runner.temp }}/build', if-no-files-found: error, retention-days: 1 }
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, packages: read }
+    services:
+      postgres:
+        image: ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825
+        env: { POSTGRES_DB: hypertask_smoke, POSTGRES_USER: browser_smoke, POSTGRES_PASSWORD: browser_smoke }
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U browser_smoke -d hypertask_smoke" --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: ghcr.io/hypertask-ai/ci-redis:7-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 12
+      soketi:
+        image: ghcr.io/hypertask-ai/ci-soketi:1.6-16-alpine@sha256:5e45fe1adbf2d4ef8022d0126a3c7e4371b7b08f35784b76a2dc353954ee885c
+        env: { SOKETI_DEFAULT_APP_ID: app-id, SOKETI_DEFAULT_APP_KEY: app-key, SOKETI_DEFAULT_APP_SECRET: app-secret }
+        credentials: { username: '${{ github.actor }}', password: '${{ github.token }}' }
+        ports: ['6001:6001']
+        options: --health-cmd "wget --no-verbose --tries=1 --spider http://127.0.0.1:6001" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
+        with: { pattern: speed-bench-build-*, path: '${{ runner.temp }}/builds' }
+      - id: revisions
+        run: |
+          for target in candidate base; do
+            file="$RUNNER_TEMP/builds/speed-bench-build-$target/revision.json"
+            if [ -f "$file" ]; then echo "$target=$(jq -r .revision "$file")" >> "$GITHUB_OUTPUT"; fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { ref: '${{ steps.revisions.outputs.candidate }}', path: app-candidate, persist-credentials: false }
+      - if: inputs.compare_base
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { ref: '${{ steps.revisions.outputs.base }}', path: app-base, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '^24.22.1', check-latest: true, cache: npm, cache-dependency-path: 'app-*/package-lock.json' }
+      - name: Test benchmark helpers
+        working-directory: app-candidate
+        run: node --test tests/speed-bench-ci.test.cjs
+      - id: versions
+        run: |
+          echo "abi=$(node -p 'process.versions.modules')" >> "$GITHUB_OUTPUT"
+          echo "npm=$(npm --version | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: candidate-modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles('app-candidate/package-lock.json', 'app-candidate/package.json', 'app-candidate/.npmrc', 'app-candidate/src/prisma/schema.prisma', 'app-candidate/prisma.config.ts') }}
+      - run: |
+          if [ '${{ steps.candidate-modules.outputs.cache-hit }}' = true ]; then
+            mv node_modules app-candidate/node_modules
+          else
+            cd app-candidate && npm ci --prefer-offline --no-audit --no-fund
+          fi
+      - if: inputs.compare_base
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: base-modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-abi${{ steps.versions.outputs.abi }}-npm${{ steps.versions.outputs.npm }}-${{ hashFiles('app-base/package-lock.json', 'app-base/package.json', 'app-base/.npmrc', 'app-base/src/prisma/schema.prisma', 'app-base/prisma.config.ts') }}
+      - if: inputs.compare_base
+        working-directory: app-base
+        run: if [ '${{ steps.base-modules.outputs.cache-hit }}' = true ]; then mv ../node_modules node_modules; else npm ci --prefer-offline --no-audit --no-fund; fi
+      - name: Seed once and unpack builds
+        id: fixtures
+        env: { ALL_FLAGS_ON: '${{ inputs.all_flags_on }}' }
+        run: |
+          for dir in app-*; do
+            (cd "$dir" && npx prisma generate && npm run flags:generate && tar -xzf "$RUNNER_TEMP/builds/speed-bench-build-${dir#app-}/next.tgz")
+          done
+          cd app-candidate
+          npx prisma migrate deploy
+          node scripts/seed-browser-smoke.mjs --qa-journeys
+          if [ "$ALL_FLAGS_ON" = true ]; then node scripts/seed-browser-smoke.mjs --all-flags-on; fi
+          npx playwright install --with-deps chromium
+      - name: Measure base then candidate on this one machine
+        env:
+          SAMPLES: ${{ inputs.samples }}
+          PROFILE: ${{ inputs.profile }}
+          BOARD_PATH: ${{ steps.fixtures.outputs.board_path }}
+          COMPARE_BASE: ${{ inputs.compare_base }}
+        run: |
+          mkdir -p report
+          state="$GITHUB_WORKSPACE/app-candidate/$BROWSER_SMOKE_STATE_FILE"
+          serving() { [[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/login) == 200 ]]; }
+          measure() {
+            (cd "app-$1" && exec setsid npx next start -H 127.0.0.1 -p 3100 > "$GITHUB_WORKSPACE/report/server-$1.log" 2>&1) &
+            server=$!
+            for attempt in {1..60}; do serving && break; kill -0 "$server"; sleep 2; done
+            serving
+            (cd app-candidate && BENCH_REVISION=$(git -C "../app-$1" rev-parse HEAD) node scripts/speed/bench-ci.mjs --samples "$SAMPLES" --profile "$PROFILE" --board-path "$BOARD_PATH" --state "$state" --out "$GITHUB_WORKSPACE/report/$1.json")
+            kill -- -"$server"
+            for attempt in {1..30}; do curl -s -o /dev/null http://127.0.0.1:3100/login || return 0; sleep 1; done
+            echo "::error::$1 server still answers on port 3100"; return 1
+          }
+          if [ "$COMPARE_BASE" = true ]; then measure base; fi
+          measure candidate
+      - if: inputs.compare_base
+        working-directory: app-candidate
+        env: { ENFORCE: '${{ inputs.enforce }}' }
+        run: |
+          args=(--out ../report/candidate.json --compare ../report/base.json)
+          if [ "$ENFORCE" = 'true' ]; then args+=(--enforce); fi
+          status=0
+          node scripts/speed/bench-ci-report.mjs "${args[@]}" > ../report/comparison.md || status=$?
+          cat ../report/comparison.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: speed-bench-report, path: report, if-no-files-found: warn }

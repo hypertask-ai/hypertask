@@ -9,7 +9,6 @@ const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const providers = load(path.join(root, "src/lib/aiProviders.ts"));
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
-const flag = load(path.join(root, "src/lib/flags/definitions/htpr-7741-byok-enables-provider.ts"));
 
 function moduleWithStubs(file, stubs) {
   const filename = path.join(root, file);
@@ -28,7 +27,7 @@ function moduleWithStubs(file, stubs) {
   return loaded.exports;
 }
 
-function harness({ settings = {}, rows = {}, enabled = true, paid = true, owner = true, failSettings = false } = {}) {
+function harness({ settings = {}, rows = {}, paid = true, owner = true, failSettings = false } = {}) {
   const state = { settings: structuredClone(settings), rows: structuredClone(rows) };
   const handler = moduleWithStubs("src/pages/api/teams/byokKeys.ts", {
     "@/lib/prisma": { __esModule: true, default: { user: { findUnique: async () => ({ id: 985 }) } } },
@@ -41,12 +40,7 @@ function harness({ settings = {}, rows = {}, enabled = true, paid = true, owner 
     "@/utils/controllers/teams/assertTeamByokAccess": {
       assertUserCanManageTeamByok: async () => owner ? { ok: true } : { ok: false, status: 403, message: "Forbidden" },
     },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      assert.equal(key, "htpr-7741-byok-enables-provider");
-      assert.equal(userId, 985);
-      return enabled;
-    } },
-    "@/lib/flags/definitions/htpr-7741-byok-enables-provider": flag,
+    "@/lib/flags": { isFeatureEnabled: async () => true },
     "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" },
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
     "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")),
@@ -175,12 +169,4 @@ test("a failed provider update rolls back the key save in the same transaction",
   assert.equal((await h.post({ provider: "deepseek", apiKey: "fixture-key" })).status, 500);
   assert.deepEqual(h.state.rows, {});
   assert.equal(providers.resolveTeamProviderEnabled(h.state.settings, "deepseek"), false);
-});
-
-test("flag off preserves the old independent provider settings", async () => {
-  const h = harness({ enabled: false });
-  assert.equal((await h.post({ provider: "deepseek", apiKey: "fixture-key" })).status, 200);
-  assert.equal(h.state.rows.deepseek.enabled, true);
-  assert.equal(providers.resolveTeamProviderEnabled(h.state.settings, "deepseek"), false);
-  assert.notEqual(h.model("deepseek-v4.1-flash"), "deepseek-v4.1-flash");
 });

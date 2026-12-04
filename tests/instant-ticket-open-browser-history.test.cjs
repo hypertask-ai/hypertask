@@ -82,6 +82,8 @@ test("real history Back hides the stale ticket without refresh; Forward restores
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: ({ projectId, uniqueIndex }) => React.createElement("article", { id: "cached-detail", "data-task-detail-path": `/detail/project-${projectId}/${uniqueIndex}` },
       React.createElement("h1", { id: "title-input" }, "Cached detail")) },
     "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
+    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton": {},
@@ -167,6 +169,7 @@ test("pending AI header is quiet on ticket routes; resolved titles and other rou
     "@/lib/aiModelOptions": { getMobileAiChatModelLabel: noop },
     "@/lib/state": { useRecoilState: () => [false, noop] },
     "react-hot-toast": { __esModule: true, default: noop },
+    "@/lib/errors/userError": { notifyError: noop },
     "@/store": {},
   }).ChatHeader;
   const render = () => renderToString(React.createElement(Header));

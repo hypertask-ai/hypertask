@@ -134,16 +134,6 @@ test('missing view label is a readable refusal, with warnings across both create
   assert.deepEqual(saved, []);
 });
 
-test('with the flag off the view refusal keeps its old wording', async () => {
-  const { createView, saved } = service({ duplicate: false, labels: [{ id: 'label-ai', value: 'AI' }], viewLabelError: false });
-  await assert.rejects(pipeline(createView, { label_names: ['Management'] }).createView(input), error => {
-    assert.equal(error.code, -32602);
-    assert.equal(error.message, 'Label(s) not found in project: Management');
-    return true;
-  });
-  assert.deepEqual(saved, []);
-});
-
 test('valid label still saves its filter through both create layers', async () => {
   const { createView, saved } = service({ duplicate: false, labels: [{ id: 'label-management', value: 'Management' }] });
   const calls = await capture(async () => {

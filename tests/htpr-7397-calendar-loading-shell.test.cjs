@@ -94,14 +94,3 @@ test("the date-free fallback hydrates across timezones before mounting local cal
 test("without a fallback the original loading div is unchanged", () => {
   assert.equal(renderToString(boundary()), "<div>Loading...</div>");
 });
-
-test("the calendar loading shell flag declares its bugfix key and release risk", () => {
-  const definition = jiti(
-    path.join(root, "src/lib/flags/definitions/htpr-7397-calendar-loading-shell.ts"),
-  );
-  assert.equal(definition.HTPR_7397_CALENDAR_LOADING_SHELL_FLAG, "htpr-7397-calendar-loading-shell");
-  assert.equal(definition.default.key, definition.HTPR_7397_CALENDAR_LOADING_SHELL_FLAG);
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.shippedOn, "2026-10-20");
-  assert.equal(definition.default.releaseRisk.risk, "small");
-});

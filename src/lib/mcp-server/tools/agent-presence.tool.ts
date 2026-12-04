@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_7902_TEAM_ID_FLAG } from '@/lib/flags/definitions/htpr-7902-team-id';
 import { TOOL_METADATA } from '../config/tool-metadata';
 import { PresenceService } from '../lib/services/presence.service';
 import { executeWithService } from '../utils/executeWithService';
@@ -35,10 +33,7 @@ export const agentPresenceTool = {
   },
 };
 
-export async function getAgentPresenceTool(userId: number) {
-  const enabled = await isFeatureEnabled(HTPR_7902_TEAM_ID_FLAG, userId).catch(() => false);
-  if (!enabled) return agentPresenceTool;
-
+export function getAgentPresenceTool() {
   return {
     ...agentPresenceTool,
     parameters: NumericTeamPresenceParameters,

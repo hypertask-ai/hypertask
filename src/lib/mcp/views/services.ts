@@ -5,8 +5,6 @@ import { ValidationError } from '@/lib/mcp-server/utils/errors';
 import { getUniqueSlug, getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfunctions';
 import { matchLabelIds, validateProjectAccess, validateProjectMemberIds } from '@/lib/mcp/tasks/services';
 import { unresolvedLabelMessage } from '@/lib/mcp/labelMessages';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8135_VIEW_LABEL_ERROR_FLAG } from '@/lib/flags/definitions/htpr-8135-view-label-error';
 import { broadcastBoardChange } from '@/lib/realtime/server';
 import { sanitizeBoardFilters } from '@/utils/helperFunctions/Views/BoardFilterSanitizer';
 import { EmptySections, Prisma, SortingMode, SortingOrder, SubtaskSetting, ViewVisibility } from '@prisma/client';
@@ -79,9 +77,7 @@ async function buildLabelsFilterEntry(
     });
     const { ids, unresolved } = matchLabelIds(projectLabels, labelNames);
     if (unresolved.length) {
-        const clearMessage = userId !== undefined
-            && await isFeatureEnabled(HTPR_8135_VIEW_LABEL_ERROR_FLAG, userId);
-        if (clearMessage) {
+        if (userId !== undefined) {
             throw new ValidationError(unresolvedLabelMessage(unresolved, projectLabels));
         }
         throw new ValidationError(

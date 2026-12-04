@@ -25,7 +25,6 @@ function policyProducers(value, context) {
 function assertRequiredUngated(candidate, dependencies = []) {
   const contexts = new Set([
     ...policy.required_checks.contexts,
-    ...policy.required_checks.automerge_also_requires,
     ...policy.policies.production_ruleset.required_status_checks,
     ...dependencies,
   ]);

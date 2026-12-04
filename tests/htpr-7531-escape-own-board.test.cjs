@@ -19,7 +19,7 @@ const compile = (text) => ts.transpileModule(text, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
 }).outputText;
 
-function fixture(previous, { enabled = true, length = 4, navigation = true, projectId = 15, throws = false } = {}) {
+function fixture(previous, { length = 4, navigation = true, projectId = 15, throws = false } = {}) {
   const calls = [];
   const task = { id: 66596, projectId, uniqueIndex: 7539, section: "Done" };
   const window = {
@@ -44,7 +44,6 @@ function fixture(previous, { enabled = true, length = 4, navigation = true, proj
     setArchivedTaskIndexAtom: (index) => calls.push(["archiveIndex", index]),
     updateActiveItemAndItemInView: (id) => calls.push(["active", id]),
     navigate: (...args) => calls.push(args),
-    escapeOwnBoard: enabled,
   };
   const exports = {};
   new Function("exports", ...Object.keys(bindings), compile(`exports.onGoback = ${backHandler};`))(exports, ...Object.values(bindings));
@@ -73,17 +72,6 @@ test("the destination comes from the ticket, not a fixed board number", () => {
   const f = fixture("https://app.hypertask.ai/project?id=15", { projectId: 912 });
   f.back();
   assert.deepEqual(f.navigations(), [["Push", "/project?id=912"]]);
-});
-
-test("flag off keeps the original bare-board and legacy-board behavior", () => {
-  for (const previous of ["/project", "/project-339"]) {
-    const f = fixture("https://app.hypertask.ai" + previous, { enabled: false });
-    f.back();
-    assert.deepEqual(f.navigations(), [["Back"]]);
-  }
-  const f = fixture("https://app.hypertask.ai/project?id=339", { enabled: false });
-  f.back();
-  assert.deepEqual(f.navigations(), [["Push", "/project?id=15"]]);
 });
 
 test("short history still opens the ticket's own board", () => {
@@ -130,14 +118,4 @@ test("Escape dispatches the same corrected back-arrow handler", (t) => {
   });
   keyboard.handleKeyDown({ key: "Escape", keyCode: 27 });
   assert.deepEqual(f.navigations(), [["Push", "/project?id=15"]]);
-});
-
-test("the ticket-specific flag is a low-risk bugfix on for Everyone", () => {
-  const { default: definition, HTPR_7531_ESCAPE_OWN_BOARD_FLAG: key } = require("./helpers/flag-files.cjs").load("src/lib/flags/definitions/htpr-7531-escape-own-board.ts");
-  assert.equal(key, "htpr-7531-escape-own-board");
-  assert.equal(definition.key, key);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.match(read(hookFile), /useFlag\(HTPR_7531_ESCAPE_OWN_BOARD_FLAG\)/);
 });

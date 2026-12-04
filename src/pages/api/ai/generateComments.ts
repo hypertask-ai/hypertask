@@ -5,7 +5,7 @@ import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { IComment } from '@/models/model';
-import { ITaskArchiveActivity, ITaskAssignedActivity, ITaskEstimateActivity, ITaskLabelActivity, ITaskMoveActivity, ITaskPriorityActivity } from '@/models/ActivityModels.ts';
+import { ITaskArchiveActivity, ITaskAssignedActivity, ITaskEstimateActivity, ITaskLabelActivity, ITaskMoveActivity, ITaskPriorityActivity } from '@/models/ActivityModels';
 import { extractTipTapContent } from '@/utils/helperFunctions/multiPages';
 import { getReactionMetadata } from '@/utils/controllers/ai/task/generateCommentsController';
 import { buildTaskPayloadForAI } from '@/utils/controllers/ai/task/buildTaskPayloadForAI';

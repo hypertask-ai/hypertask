@@ -172,6 +172,8 @@ test("my-tasks reconciles while realtime is pending or unavailable", async () =>
           BOARD_EVENT: "board:changed",
           boardChannel: (projectId) => `private-project-${projectId}`,
         },
+        "@/hooks/useFlag": { useFlag: () => false },
+        "@/lib/flags/keys": { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches" },
       },
     );
 

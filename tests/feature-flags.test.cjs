@@ -131,19 +131,6 @@ test("task-writer empty draft and research fix defaults to Everyone and respects
   assert.equal(await flags.isFeatureEnabled(key, 985), false);
 });
 
-test("agent reaction webhook fix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7095_REACTION_WEBHOOK_FLAG;
-  assert.equal(key, "htpr-7095-reaction-webhook");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.shippedOn, "2026-10-10");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7095");
-  assert.deepEqual(await Promise.all([985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 985), false);
-});
-
 test("deleted saved view leaves the tabs fix defaults to Everyone and respects OFF", async () => {
   const key = flags.HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG;
   assert.equal(key, "htpr-7097-deleted-view-leaves-tabs");
@@ -170,17 +157,6 @@ test("task-writer real error fix defaults to Everyone and respects OFF", async (
   assert.equal(await flags.isFeatureEnabled(key, 985), false);
 });
 
-test("Full task tag names default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7020_TAG_FULL_NAME_FLAG;
-  assert.equal(key, "htpr-7020-tag-full-name");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
 test("Ctrl+J deadline extraction defaults Everyone as a bugfix and respects OFF", async () => {
   const key = flags.HTPR_7054_CTRLJ_DUE_DATE_FLAG;
   assert.equal(key, "htpr-7054-ctrlj-due-date");
@@ -191,17 +167,6 @@ test("Ctrl+J deadline extraction defaults Everyone as a bugfix and respects OFF"
   row = { mode: "OFF" };
   assert.equal(await flags.isFeatureEnabled(key, 7), false);
   assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[key], "EVERYONE");
-});
-
-test("Inbox reminder returns default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7064_INBOX_REMIND_RETURNS_FLAG;
-  assert.equal(key, "htpr-7064-inbox-remind-returns");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", async () => {
@@ -217,17 +182,6 @@ test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", as
   assert.equal(await flags.isFeatureEnabled(key, 7), false);
   const snapshot = require("../e2e/smoke/production-flag-modes.json");
   assert.equal(snapshot.modes[key], "EVERYONE");
-});
-
-test("ticket reminders without Inbox items default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7061_REMIND_WITHOUT_INBOX_FLAG;
-  assert.equal(key, "htpr-7061-remind-without-inbox");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF" };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
 test("image chat task refresh is an Everyone bugfix and respects OFF", async () => {
@@ -429,19 +383,6 @@ test("AI feedback is permanent and no longer registered", async () => {
   assert.equal(Object.hasOwn(snapshot.modes, key), false);
 });
 
-test("demo login own-board bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7035_DEMO_LOGIN_OWN_BOARD_FLAG;
-  assert.equal(key, "htpr-7035-demo-login-own-board");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
 test("Ctrl+K column-delete bugfix defaults to Everyone and respects OFF", async () => {
   const key = flags.HTPR_7036_CTRLK_COLUMN_DELETE_KEEPS_CARDS_FLAG;
   assert.equal(key, "htpr-7036-ctrlk-column-delete-keeps-cards");
@@ -464,44 +405,6 @@ test("double-click editing bugfix defaults to Everyone and respects OFF", async 
   assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
   assert.equal(await flags.isFeatureEnabled(key, 7), true);
   row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
-test("last-column delete message bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7040_LAST_COLUMN_DELETE_MESSAGE_FLAG;
-  assert.equal(key, "htpr-7040-last-column-delete-message");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
-test("last-column no-empty-board-flash bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7043_NO_EMPTY_BOARD_FLASH_FLAG;
-  assert.equal(key, "htpr-7043-no-empty-board-flash");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
-test("email signup demo-board bugfix defaults to Everyone and respects OFF", async () => {
-  const key = flags.HTPR_7029_KEEP_DEMO_BOARD_ON_EMAIL_SIGNUP_FLAG;
-  assert.equal(key, "htpr-7029-keep-demo-board-on-email-signup");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
   assert.equal(await flags.isFeatureEnabled(key, 7), false);
 });
 
@@ -1338,19 +1241,6 @@ test("cached Inbox next navigation is permanent and its flag is no longer regist
   assert.equal((await flags.listFeatureFlagModes()).some((flag) => flag.key === "htpr-7001-inbox-next-cached"), false);
 });
 
-test("Ctrl+J chat lease fix defaults to Everyone as a bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7048_CTRLJ_CHAT_LEASE_FLAG;
-  assert.equal(key, "htpr-7048-ctrlj-chat-lease");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 7), false);
-});
-
-
 test("owner userId check requires both the owner id and registered email", async () => {
   assert.equal(await flags.isFeatureFlagOwnerUserId(6), true);
   assert.equal(await flags.isFeatureFlagOwnerUserId(7), false);
@@ -1557,6 +1447,26 @@ test("the Free 2 GB storage cap stays on and its stored EVERYONE row stays for r
       assert.equal(await flags.isFeatureEnabled(key, userId), false);
       assert.equal((await flags.featureFlagsForUser(userId))[key], true);
     }
+  }
+  await assert.rejects(flags.setFeatureFlagMode(key, "OFF"), /Unknown feature flag/);
+  await assert.rejects(flags.setFeatureFlagKeep(key, true), /Unknown feature flag/);
+  listedRows = [];
+});
+
+test("the Free 25 MB file limit stays on and its safety switch is retired", async () => {
+  const key = "htpr-7924-free-file-25mb";
+  assert.equal(definitions.some((entry) => entry.key === key), false);
+  assert.equal(flags.RETIRED_FEATURE_FLAG_KEYS.has(key), true);
+  assert.equal(fs.readFileSync(path.join(root, "src/prisma/migrations/20261203001200_htpr_9569_drop_expired_flag/migration.sql"), "utf8"),
+    `DELETE FROM "FeatureFlag" WHERE "key" = '${key}';\n`);
+  assert.equal(fs.existsSync(path.join(root, "e2e/smoke/flag-modes", `${key}.json`)), false);
+  assert.equal(Object.hasOwn(require("../e2e/smoke/production-flag-modes.json").modes, key), false);
+  assert.equal(fs.readFileSync(path.join(root, "src/lib/planLimits.ts"), "utf8").includes(key), false);
+  listedRows = [{ key, mode: "OFF", updatedAt: new Date() }];
+  assert.equal((await flags.listFeatureFlagModes()).some((entry) => entry.key === key), false);
+  for (const userId of [6, 985, 42]) {
+    assert.equal(await flags.isFeatureEnabled(key, userId), false);
+    assert.equal((await flags.featureFlagsForUser(userId))[key], true);
   }
   await assert.rejects(flags.setFeatureFlagMode(key, "OFF"), /Unknown feature flag/);
   await assert.rejects(flags.setFeatureFlagKeep(key, true), /Unknown feature flag/);

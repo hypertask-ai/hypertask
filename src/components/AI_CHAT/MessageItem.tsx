@@ -1,7 +1,6 @@
 import { useFlag } from "@/hooks/useFlag";
 import AiChatTicketRows from "./AiChatTicketRows";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
-import { HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG } from "@/lib/flags/definitions/htpr-7772-fullscreen-chat-handoff";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { HTPR_7751_OWN_KEY_REJECTED_FLAG } from "@/lib/flags/definitions/htpr-7751-own-key-rejected";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
@@ -385,7 +384,6 @@ const SubMessage = ({ message, ticketGroups }: { message: IChatMessage; ticketGr
   const { agentStatus, togglePopover, showAiChatInterface, openDockedChat } =
     useAiChatContext();
   const isMbl = useContext(MobileViewContext);
-  const handoffEnabled = useFlag(HTPR_7772_FULLSCREEN_CHAT_HANDOFF_FLAG);
   const skillOffersEnabled = useFlag(HTPR_7779_SKILL_OFFERS_FLAG);
 
   const revealNavigationTarget = () => {
@@ -393,7 +391,7 @@ const SubMessage = ({ message, ticketGroups }: { message: IChatMessage; ticketGr
   };
 
   const followInternalLink = () => {
-    if (handoffEnabled && !isMbl && (pathname?.startsWith("/chat") ?? false)) openDockedChat();
+    if ((!isMbl) && (pathname?.startsWith("/chat") ?? false)) openDockedChat();
     revealNavigationTarget();
   };
 

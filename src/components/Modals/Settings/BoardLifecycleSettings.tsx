@@ -9,6 +9,7 @@ import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import ConfirmArchiveBoard from "@/components/Modals/commands/confirmArchiveBoard";
 import ConfirmDeleteBoard from "@/components/Modals/commands/confirmDeleteBoard";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
+import { notifyError } from "@/lib/errors/userError";
 import {
   archivedProjectsForTeam,
   canLeaveBoard,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/boardManagement";
 import type { IProject } from "@/models/model";
 import { currentProjectAtom, currentUserAtom } from "@/store";
-import { getArchivedProjects } from "@/utils/api/archived.ts";
+import { getArchivedProjects } from "@/utils/api/archived";
 import { archiveProjectById, leaveProject } from "@/utils/api/Homepage";
 import SettingsCard from "./SettingsCard";
 import { settingsActionButtonClass } from "./SettingsBillingRow";
@@ -38,8 +39,8 @@ const BoardLifecycleSettings = () => {
   const archivedQuery = useQuery<IProject[]>({
     queryKey: ["settingsArchivedProjects", currentUser?.id],
     queryFn: async () => {
-      const response = await getArchivedProjects(currentUser!.id);
-      return Array.isArray(response.data) ? response.data : [];
+      const archived = await getArchivedProjects(currentUser!.id);
+      return Array.isArray(archived) ? archived : [];
     },
     enabled: Boolean(currentUser?.id),
     refetchOnWindowFocus: false,
@@ -112,8 +113,8 @@ const BoardLifecycleSettings = () => {
       setDialog(null);
       await refreshBoardData(response.data?.firstProject, project.id);
       toast.success(`Left ${project.title ?? project.name}`);
-    } catch {
-      toast.error("Unable to leave this board");
+    } catch (error) {
+      notifyError(error, { action: "leave-board", fallback: "Unable to leave this board" });
     } finally {
       setLeaving(false);
     }
@@ -135,8 +136,8 @@ const BoardLifecycleSettings = () => {
       toast.success(
         `Restored ${archivedProject.title ?? archivedProject.name}`,
       );
-    } catch {
-      toast.error("Unable to restore this board");
+    } catch (error) {
+      notifyError(error, { action: "restore-board", fallback: "Unable to restore this board" });
     } finally {
       setRestoringId(null);
     }

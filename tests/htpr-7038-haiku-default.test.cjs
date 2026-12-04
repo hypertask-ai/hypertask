@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const ai = require("ai");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
@@ -23,10 +24,12 @@ function moduleWithStubs(file, stubs, extra = "") {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const loadedModule = { exports: {} };
+  const processStub = { env: { AI_GATEWAY_API_KEY: "vck_fixture" } };
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => "disabled" } : id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, Response, console });
   vm.runInNewContext(code + extra, {
     module: loadedModule, exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => "disabled" } : id.startsWith("@/") || id.startsWith("./") ? {} : require(id)),
-    process: { env: { AI_GATEWAY_API_KEY: "vck_fixture" } },
+    require: requireModule,
+    process: processStub,
     performance, setTimeout, clearTimeout, ReadableStream, Response, console,
   }, { filename });
   return loadedModule.exports;

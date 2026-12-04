@@ -1263,41 +1263,10 @@ for (const [name, config, requestCount] of [['with a server result', { serverSta
   })
 }
 
-for (const enabled of [true, false]) {
-  for (const query of ['', 'a']) {
-    test(`HTPR-7558 flag ${enabled ? 'on' : 'off'}: a short query ${JSON.stringify(query)} ${enabled ? 'keeps' : 'retains the legacy loss of'} initial writing focus`, async (t) => {
-      let resolveServer
-      let projects = []
-      await withSearch(t, {
-        query,
-        flags: { 'htpr-7558-slash-search-focus': enabled },
-        projects: () => projects,
-        serverStartedSearch: new Promise((resolve) => { resolveServer = resolve }),
-      }, async ({ input, dom, render, state, requests }) => {
-        assert.equal(document.activeElement, enabled ? input() : document.body, 'focus is decided before the server promise settles')
-        await React.act(async () => resolveServer(null))
-        assert.equal(document.activeElement, enabled ? input() : document.body, 'a null server result must not take writing focus')
-        projects = [{ id: 7, title: 'Product Board' }]
-        await render(query)
-        assert.equal(document.activeElement, enabled ? input() : document.body, 'loading the board list must not change focus')
-        assert.equal(requests.length, 0, 'opening search does not submit an empty or one-character query')
-        if (enabled) {
-          await React.act(async () => {
-            Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set.call(document.activeElement, 'focusprobe')
-            document.activeElement.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
-          })
-          assert.equal(input().value, 'focusprobe', 'typing goes into the search box without focus() or a click')
-          assert.equal(state().inputValue, 'focusprobe')
-        }
-      })
-    })
-  }
-}
-
 test('HTPR-7558 keeps Enter result navigation and one-Escape exit after opening an empty search', async (t) => {
   let projects = []
   await withSearch(t, {
-    flags: { 'htpr-7558-slash-search-focus': true, 'htpr-6994-search-esc-leaves': true },
+    flags: { 'htpr-6994-search-esc-leaves': true },
     projects: () => projects,
     serverStartedSearch: Promise.resolve(null),
   }, async ({ input, render, dom, press, requests, complete, state, navigations }) => {
@@ -1329,7 +1298,6 @@ test('HTPR-7558 still starts a populated URL search in result-navigation mode', 
   const projects = []
   await withSearch(t, {
     query: 'Result',
-    flags: { 'htpr-7558-slash-search-focus': true },
     projects: () => projects,
     serverStartedSearch: Promise.resolve(serverSearch()),
   }, async ({ state, requests }) => {
@@ -1341,14 +1309,12 @@ test('HTPR-7558 still starts a populated URL search in result-navigation mode', 
   })
 })
 
-test('HTPR-7618 result rows follow the search pane width only while the bugfix flag is on', async (t) => {
-  for (const enabled of [true, false]) {
-    await withSearch(t, { query: 'login', flags: { 'htpr-7618-search-rows-fit-pane': enabled } }, async ({ complete }) => {
-      await complete()
-      const grid = document.getElementById('task_1').firstElementChild
-      assert.equal(grid.classList.contains('list_container_pane'), enabled)
-      assert.equal(grid.classList.contains('list_container'), !enabled)
-    })
-  }
+test('HTPR-7618 result rows follow the search pane width', async (t) => {
+  await withSearch(t, { query: 'login' }, async ({ complete }) => {
+    await complete()
+    const grid = document.getElementById('task_1').firstElementChild
+    assert.equal(grid.classList.contains('list_container_pane'), true)
+    assert.equal(grid.classList.contains('list_container'), false)
+  })
 })
 

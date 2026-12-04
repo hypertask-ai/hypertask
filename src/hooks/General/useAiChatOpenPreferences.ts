@@ -10,7 +10,8 @@ import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/ht
 import { HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-9245-chat-waits-for-saved-switches";
 import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS, readLocalAiChatAutoOpenPreferences, type AiChatAutoOpenKey, type AiChatAutoOpenPreferences } from "@/lib/aiChat/autoOpenPreferences";
 import { useHydrated } from "./useHydrated";
-import { useGetUserPreferences, type IUserPreferences } from "./useGetUserPreferences";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import { USER_PREFERENCES_QUERY_KEY, useGetUserPreferences, type IUserPreferences } from "./useGetUserPreferences";
 
 let preferenceWrites: Promise<unknown> = Promise.resolve();
 
@@ -18,6 +19,7 @@ const savedAiChatOpenSwitchesQueryKey = (userId: number | undefined) =>
   ["user-preferences", "ai-chat-auto-open", String(userId ?? "anonymous")] as const;
 
 export function useAiChatOpenPreferences() {
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const enabled = useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   const flagReady = useFlagReady(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG);
   const waitsForSavedSwitches = useFlag(HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG);
@@ -28,27 +30,28 @@ export function useAiChatOpenPreferences() {
   const migrated = useMemo(() => hydrated ? readLocalAiChatAutoOpenPreferences() : AI_CHAT_AUTO_OPEN_DEFAULTS, [hydrated, user?.id]);
   const values = user?.id ? { ...migrated, ...saved[user.id] } : migrated;
   const accountCopyHeld = Boolean(user?.id && saved[user.id]);
-  const { isError: savedSwitchesUnavailable } = useGetUserPreferences(savedAiChatOpenSwitchesQueryKey(user?.id), undefined, {
+  const { isError: savedSwitchesUnavailable } = useGetUserPreferences(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user?.id), undefined, {
     enabled: waitsForSavedSwitches && enabled && hydrated && flagReady && !!user?.id && !accountCopyHeld,
   });
   const savedReady = !waitsForSavedSwitches || !user?.id || accountCopyHeld || savedSwitchesUnavailable;
   const setPreference = useCallback((key: AiChatAutoOpenKey, value: boolean) => {
     if (!enabled || !user?.id) return;
     setSaved((previous) => ({ ...previous, [user.id]: { ...migrated, ...previous[user.id], [key]: value } }));
-    queryClient.setQueryData<IUserPreferences>(["user-preferences", "ai-chat-auto-open", String(user.id)], (previous) =>
+    queryClient.setQueryData<IUserPreferences>(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user.id), (previous) =>
       previous ? { ...previous, [key]: value } : previous);
     preferenceWrites = preferenceWrites
       .then(() => axios.post("/api/users/preferences", { [key]: value }))
       .catch(() => {});
-  }, [enabled, user?.id, migrated, setSaved, queryClient]);
+  }, [enabled, user?.id, migrated, setSaved, queryClient, dedupe]);
   return { enabled, flagReady, savedReady, ready: hydrated && flagReady, values, setPreference };
 }
 
 export function useSyncAiChatOpenPreferences() {
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const { enabled, ready } = useAiChatOpenPreferences();
   const user = useRecoilValue(currentUserAtom);
   const [saved, setSaved] = useRecoilState(aiChatAutoOpenPreferencesAtom);
-  const queryKey = useMemo(() => savedAiChatOpenSwitchesQueryKey(user?.id), [user?.id]);
+  const queryKey = useMemo(() => dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user?.id), [dedupe, user?.id]);
   const { data, dataUpdatedAt, isSuccess } = useGetUserPreferences(queryKey, undefined, { enabled: enabled && ready && !!user?.id });
   const attempted = useRef(new Set<string>());
   const applied = useRef<{ userId: number; data: IUserPreferences } | null>(null);

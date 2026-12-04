@@ -3,7 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
-import { useMemo } from "react";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG } from "@/lib/flags/keys";
+import { useMemo, useState } from "react";
 
 export const USER_DRAFTS_QUERY_KEY = (userId: number | undefined) =>
   ["drafts for user:", userId] as const;
@@ -33,16 +35,19 @@ export const useGetUserDrafts = (
   userId: number | undefined,
   initialData?: IUserDraft[]
 ) => {
+  const batchRealtimeZeroDups = useFlag(HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG);
   const document = getInboxDocument(useFirstScreenSurface(userId), userId ?? 0);
+  const [seededAt] = useState(() => Date.now());
   const query = useQuery({
     queryKey: USER_DRAFTS_QUERY_KEY(userId),
     queryFn: getUserDrafts,
     enabled: Boolean(userId),
     refetchOnWindowFocus: true,
-    refetchOnMount: true,
-    ...(document ? { staleTime: 30 * 1000 } : {}),
+    refetchOnMount: batchRealtimeZeroDups && initialData ? false : true,
+    staleTime: batchRealtimeZeroDups || document ? 30 * 1000 : 0,
     gcTime: 60 * 1000 * 60,
     initialData: initialData ?? [],
+    ...(batchRealtimeZeroDups && initialData ? { initialDataUpdatedAt: seededAt } : {}),
   });
 
   const draftTaskIds = useMemo(

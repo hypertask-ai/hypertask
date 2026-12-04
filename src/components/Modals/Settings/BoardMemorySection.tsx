@@ -2,10 +2,10 @@
 
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
 import type { ReactNode } from "react";
 
 import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
+import { notifyError } from "@/lib/errors/userError";
 import { getBoardMemory } from "@/lib/api/typedClient";
 
 import SettingsCard from "./SettingsCard";
@@ -61,7 +61,7 @@ export default function BoardMemorySection() {
         current ? { ...current, enabled } : current,
       );
     },
-    onError: () => toast.error("Unable to update board memory"),
+    onError: (error) => notifyError(error, { action: "update-board-memory", fallback: "Unable to update board memory" }),
   });
   const deleteMutation = useMutation({
     mutationFn: async (source: string) => {
@@ -82,7 +82,7 @@ export default function BoardMemorySection() {
           : current,
       );
     },
-    onError: () => toast.error("Unable to delete this memory"),
+    onError: (error) => notifyError(error, { action: "delete-board-memory", fallback: "Unable to delete this memory" }),
   });
 
   if (!project) return null;

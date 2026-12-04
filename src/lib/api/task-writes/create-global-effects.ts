@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { IAgent, IEstimate, ITask, IUser, IPriority } from "@/models/model";
-import type { ITaskAssignedActivity, ITaskEstimateActivity, ITaskPriorityActivity } from "@/models/ActivityModels.ts";
+import type { ITaskAssignedActivity, ITaskEstimateActivity, ITaskPriorityActivity } from "@/models/ActivityModels";
 import { waitUntil } from "@vercel/functions";
 import prisma from "@/lib/prisma";
 import { assignmentActivityUserSelect } from "@/utils/controllers/activities/createAssignedActivity";

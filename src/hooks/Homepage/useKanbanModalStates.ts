@@ -3,7 +3,7 @@ import { ITask } from "@/models/model";
 import { boardSearchAtom, currentProjectAtom } from "@/store";
 import { useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 export interface ITaskDeleteInfo {
   id: number;
@@ -72,7 +72,7 @@ const useKanbanModalStates = () => {
         } catch (error: any) {
           if (currentProjectIdRef.current !== lookupProjectId) return
           setTaskInfo(undefined)
-          toast.error(error?.message ?? "Unable to load sub-tasks for delete")
+          notifyError(error, { action: "load-subtasks-for-delete", fallback: "Unable to load sub-tasks for delete" })
         }
     }else{
         setShowDeleteTaskModal(false)

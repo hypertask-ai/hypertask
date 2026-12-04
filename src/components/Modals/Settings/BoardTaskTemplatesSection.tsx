@@ -4,6 +4,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7472_TASK_TEMPLATES_FLAG } from "@/lib/flags/keys";
 import { readTaskTemplateDescription, writeTaskTemplateDescription } from "@/lib/taskTemplateEditing";
@@ -49,9 +50,12 @@ const BoardTaskTemplatesSection = () => {
       setEditing(null);
       toast.success("Template saved");
     },
-    onError: (error) => toast.error(axios.isAxiosError(error) && error.response?.status === 409
-      ? "Template changed. Reload before saving."
-      : "Unable to save template"),
+    onError: (error) => notifyError(error, {
+      action: "save-task-template",
+      fallback: axios.isAxiosError(error) && error.response?.status === 409
+        ? "Template changed. Reload before saving."
+        : "Unable to save template",
+    }),
   });
 
   if (!project) return null;

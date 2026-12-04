@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { setMyTasksSnooze } from "@/utils/controllers/tasks/myTasksSnooze";
+import { myTasksIdSchema, snoozeUntilSchema } from "../_lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function optionalFiniteNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null) return undefined;
-  const n = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(n) ? n : undefined;
-}
+const snoozeBodySchema = z.object(
+  {
+    assignmentId: myTasksIdSchema,
+    taskId: myTasksIdSchema,
+    snoozeUntil: snoozeUntilSchema,
+  },
+  { error: "Invalid body" },
+);
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,21 +23,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = (await request.json().catch(() => null)) as {
-      assignmentId?: unknown;
-      taskId?: unknown;
-      snoozeUntil?: unknown;
-    } | null;
-    if (!body || typeof body !== "object") {
-      return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+    const parsed = snoozeBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid body" },
+        { status: 400 },
+      );
     }
 
-    const result = await setMyTasksSnooze({
-      userId,
-      assignmentId: optionalFiniteNumber(body.assignmentId),
-      taskId: optionalFiniteNumber(body.taskId),
-      snoozeUntil: body.snoozeUntil,
-    });
+    const { assignmentId, taskId, snoozeUntil } = parsed.data;
+    const result = await setMyTasksSnooze({ userId, assignmentId, taskId, snoozeUntil });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }

@@ -3104,9 +3104,9 @@ enum DevicePairingState {
 
 model DevicePairing {
   id                 String @id @default(uuid())
-  ownerId            Int
-  codeHash           String @unique @db.VarChar(64)
-  browserHash        String @db.VarChar(64)
+  ownerId            Int?
+  codeHash           String? @unique @db.VarChar(64)
+  browserHash        String? @db.VarChar(64)
   state              DevicePairingState @default(PENDING)
   expiresAt          DateTime
   createdAt          DateTime @default(now())

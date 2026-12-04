@@ -60,11 +60,6 @@ async function helloGuidedStart(
   ctx: McpAuthContext,
   where: Prisma.ProjectWhereInput
 ) {
-  const [{ isFeatureEnabled }, { HTPR_7519_LOGIN_GUIDED_START_FLAG }] = await Promise.all([
-    import('@/lib/flags'),
-    import('@/lib/flags/definitions/htpr-7519-login-guided-start'),
-  ])
-  if (!(await isFeatureEnabled(HTPR_7519_LOGIN_GUIDED_START_FLAG, ctx.user.id))) return {}
   const newestBoard = await prisma.project.findFirst({
     where,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

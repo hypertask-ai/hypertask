@@ -173,6 +173,7 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
   "@/lib/api/typedClient": { getTaskCycle: noop },
   axios: { default: {} },
   "react-hot-toast": { default: {} },
+  "@/lib/errors/userError": { notifyError: () => {} },
   "@tanstack/react-query": { useQueryClient: () => ({}) },
   "@/lib/state": { useRecoilState: () => [{}, noop] },
   "@/components/PageComponents/TaskDetail/MainPageComponents": {
@@ -656,7 +657,7 @@ test("the real quote insertion effect fills the composer before centering it cle
       "@/lib/state": { useSetRecoilState: () => noop },
       "@/store": { showCommandsAtom: {} },
       "@/models/enums": { CommandMode: {} },
-      "react-hot-toast": { default: {} }, axios: { default: {} },
+      "react-hot-toast": { default: {} }, axios: { default: {} }, "@/lib/errors/userError": { notifyError: noop },
       "@/hooks/MultiPages/useClickOutside": { default: noop },
       "../PageComponents/TaskDetail/TopRow/CreateSummaryButton": {},
       "@/lib/constants/aiEvents": {}, "./Components/EmojiGifPicker": {},

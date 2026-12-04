@@ -2,10 +2,10 @@
 
 import { ExternalLink, Lightbulb } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import toast from "react-hot-toast";
 import { useQueryClient } from "@tanstack/react-query";
 
 import RelativeTime from "@/components/Common/RelativeTime";
+import { notifyError } from "@/lib/errors/userError";
 import CommentBodyDesktop from "./CommentContainer/CommentBodyDesktop";
 import styles from "@/styles/tiptap.module.scss";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -56,13 +56,17 @@ const AgentRunActivityRow = ({
         if (response.status === 409) {
           await refreshTaskComments(queryClient, taskId);
         }
-        throw new Error(payload?.error || "Unable to select this option");
+        throw Object.assign(
+          new Error(payload?.error || "Unable to select this option"),
+          { status: response.status, response: { status: response.status, data: payload } },
+        );
       }
       await refreshTaskComments(queryClient, taskId);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to select this option",
-      );
+      notifyError(error, {
+        action: "select-agent-run-option",
+        fallback: "Unable to select this option",
+      });
     } finally {
       setPendingValue(null);
     }

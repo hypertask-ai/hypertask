@@ -30,7 +30,6 @@ const sourceModules = [
   "src/lib/teamComp.ts",
   "src/lib/internalCompTeams.ts",
   "src/lib/flags/definitions/htpr-7686-free-plan-limits.ts",
-  "src/lib/flags/definitions/htpr-7924-free-file-25mb.ts",
   "src/utils/controllers/projects/boardQuota.ts",
   "src/utils/controllers/projects/createProjectWithStableName.ts",
   "src/utils/controllers/projects/archiveProject.ts",
@@ -142,6 +141,11 @@ function fixture(options = {}) {
       updateMany: async () => { effects.push("first-real-task"); return { count: 1 }; },
     },
     task: {
+      updateMany: async ({ where, data }) => {
+        const selected = tasks.filter((task) => taskMatches(task, where));
+        selected.forEach((task) => Object.assign(task, data));
+        return { count: selected.length };
+      },
       count: async (query) => {
         calls.push(["task.count", plain(query)]);
         return tasks.filter((task) => taskMatches(task, query.where)).length;
@@ -189,7 +193,6 @@ function fixture(options = {}) {
     "@/lib/prisma": { default: db },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
       calls.push(["flag", key, userId]);
-      if (key === "htpr-7924-free-file-25mb") return options.raisedFile !== false;
       return key === flag && options.enabled !== false;
     } },
     "@/lib/subscriptionPlans": { allMonthlyPrices: [], allYearlyPrices: [] },
@@ -256,8 +259,8 @@ test("named limits and rollout flag match the approved Free plan", () => {
   const h = fixture();
   assert.equal(h.policy.FREE_PLAN_MAX_BOARDS, 2);
   assert.equal(h.policy.FREE_PLAN_MAX_TICKETS, 250);
-  assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES, 10 * MiB);
-  assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES_RAISED, 25 * MiB);
+  assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES, 25 * MiB);
+  assert.equal(h.policy.FREE_PLAN_MAX_FILE_BYTES_RAISED, undefined);
   const definition = h.load("src/lib/flags/definitions/htpr-7686-free-plan-limits.ts");
   assert.equal(definition.HTPR_7686_FREE_PLAN_LIMITS_FLAG, flag);
   assert.equal(definition.default.defaultMode, "OWNER_AND_QA");
@@ -353,18 +356,12 @@ test("flag Off adds no scope, plan, count or locking queries on any shared guard
   assert.equal(h.calls.some((call) => call[1] === "htpr-7924-free-storage-2gb"), false);
 });
 
-test("file flag Off keeps the 10 MiB Free limit and its message; flag On refuses only above 25 MiB", async () => {
-  const off = fixture({ raisedFile: false });
-  await off.policy.assertFileSizeForProject(15, 10 * MiB, actor);
-  await assert.rejects(off.policy.assertFileSizeForProject(15, 11 * MiB, actor), (error) => {
-    assert.equal(error.limit, "file_size");
-    assert.equal(error.max, 10 * MiB);
-    assert.equal(error.message, "Files on the Free plan can be up to 10 MB. Upgrade to upload bigger files.");
-    return true;
-  });
-  const on = fixture();
-  await on.policy.assertFileSizeForProject(15, 25 * MiB, actor);
-  await refused(on, on.policy.assertFileSizeForProject(15, 26 * MiB, actor), "file_size", teamScope, { bytes: 26 * MiB });
+test("the Free file limit is always 25 MiB with no file flag lookup", async () => {
+  const h = fixture();
+  await h.policy.assertFileSizeForProject(15, 11 * MiB, actor);
+  await h.policy.assertFileSizeForProject(15, 25 * MiB, actor);
+  await refused(h, h.policy.assertFileSizeForProject(15, 26 * MiB, actor), "file_size", teamScope, { bytes: 26 * MiB });
+  assert.equal(h.calls.some((call) => call[1] === "htpr-7924-free-file-25mb"), false);
 });
 
 test("storage cap refuses an upload that would pass 2 GiB and allows one that lands exactly on it", async () => {

@@ -183,6 +183,9 @@ test(`dates permanent typed adoption: legacy helper error swallowing, clear and 
       assert.equal(await api[helper](date, 12, async () => { throw new Error("failure"); }), undefined);
     }
   }
+  const caught = [];
+  assert.equal(await api.setStartDateApiHandler(new Date("2026-10-08T09:00:00Z"), 12, async () => { throw new Error("failure"); }, (error) => caught.push(error.message)), undefined);
+  assert.deepEqual(caught, ["failure"]);
 });
 test(`move permanent typed adoption: optimistic task/board first, same rollback and settling on rejection`, async (t) => {
   const calls = [], originalTask = { id: 12, sectionId: 1, section: "Todo" };
@@ -271,7 +274,7 @@ test(`waiting-on permanent typed adoption: set and clear, same callbacks and err
     setTaskWaitingOn: (...args) => write("typed", ...args),
     axios: { post: (...args) => write("legacy", ...args) },
     queryClient: { invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
-    onClose: (...args) => calls.push(["close", ...args]), toast: { error: (...args) => calls.push(["error", ...args]) },
+    onClose: (...args) => calls.push(["close", ...args]), notifyError: (...args) => calls.push(["error", ...args]),
   });
   for (const user of [{ id: 985 }, { id: 0 }]) {
     calls.length = 0; await fn(user);
@@ -286,18 +289,22 @@ test(`waiting-on permanent typed adoption: set and clear, same callbacks and err
 });
 test(`start-date leaf permanent typed adoption: selected reader and failed writes don't close`, async () => {
   const calls = []; let result = { id: 12 };
+  const failure = new Error("start date rejected");
   const typed = async () => {};
   const fn = declaration("src/components/Modals/StartDate/index.tsx", "enterHandler", {
     filteredOptions: [{ date: "2026-10-08T09:00:00Z" }, { date: undefined }],
     mode: "Update", inViewObject: { taskId: 12 }, setTaskStartDate: typed,
-    setStartDateApiHandler: async (...args) => { calls.push(["write", ...args]); return result; },
-    toast: { error: (...args) => calls.push(["error", ...args]) },
+    setStartDateApiHandler: async (...args) => { calls.push(["write", ...args]); if (result === undefined) args[3]?.(failure); return result; },
+    notifyError: (...args) => calls.push(["error", ...args]),
+    toast: { error: (...args) => calls.push(["toast-error", ...args]) },
     setTimeout: (fn) => fn(), closeHandler: (...args) => calls.push(["close", ...args]),
   });
   await fn(0); assert.equal(calls[0][3], typed);
   assert.deepEqual(calls.at(-1), ["close", new Date("2026-10-08T09:00:00Z")]);
   calls.length = 0; await fn(1); assert.deepEqual(calls.at(-1), ["close", null, true]);
-  calls.length = 0; result = undefined; await fn(0); assert.ok(!calls.some((call) => call[0] === "close"));
+  calls.length = 0; result = undefined; await fn(0);
+  assert.ok(!calls.some((call) => call[0] === "close"));
+  assert.deepEqual(calls.find((call) => call[0] === "error"), ["error", failure, { action: "update-start-date", fallback: "Could not update the start date. Try again." }]);
 });
 
 test(`due-date leaf permanent typed adoption: natural and custom picker pass the same selected reader`, async () => {

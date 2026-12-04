@@ -3,10 +3,10 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { useFlag } from "@/hooks/useFlag";
 import { currentUserAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
-import { useFlag } from "@/hooks/useFlag";
+import { notifyError } from "@/lib/errors/userError";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import {
@@ -88,10 +88,7 @@ const AiModelsSection = () => {
     } catch (error) {
       setRows(previousRows);
       mergeCachedProviders({ providers: previousRows });
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not update AI provider");
+      notifyError(error, { action: "update-ai-provider", fallback: "Could not update AI provider" });
     } finally {
       setSavingProvider(null);
     }
@@ -108,10 +105,7 @@ const AiModelsSection = () => {
       setRows(data.providers);
       mergeCachedProviders(data);
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.message
-        : null;
-      toast.error(message || "Could not update GDPR safe mode");
+      notifyError(error, { action: "update-gdpr-safe-mode", fallback: "Could not update GDPR safe mode" });
     } finally {
       setSavingSafeMode(false);
     }

@@ -7,10 +7,6 @@
     "endsAt": "2026-11-07T22:54:58Z",
     "ticket": "HYCI-29"
   },
-  "dayOne": {
-    "ticket": "HYCI-51",
-    "guardWorkflow": "pr-guards-trusted.yml"
-  },
   "excludedFiles": [
     "package-lock.json",
     "yarn.lock",
@@ -21,5 +17,6 @@
     "config/test-duration-weights.json"
   ],
   "excludedDirectories": ["src/generated/", "tests/fixtures/", ".claude/skills/ship/scripts/fixtures/", "e2e/smoke/__snapshots__/", "e2e/smoke/flag-modes/"],
+  "removedExcludedDirectories": ["src/lib/flags/definitions/", ".github/workflows/"],
   "excludedSuffixes": [".snap", ".generated.ts", ".generated.tsx"]
 }

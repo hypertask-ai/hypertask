@@ -192,7 +192,6 @@ export async function POST(request: NextRequest) {
           ? await storedPageContentType({
               content: body.content as string,
               contentType: contentType as PageContentType,
-              userId: ctx.user.id,
             })
           : undefined,
         mode: mode as PageUpdateMode,

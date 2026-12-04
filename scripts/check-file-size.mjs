@@ -12,7 +12,6 @@ export const LEGACY_MAX_LINES = {
   "src/app/api/ai/_lib/aiFunding.ts": 993,
   "src/app/api/ai/_lib/byokKeys.ts": 1050,
   "src/app/api/ai/_lib/editorAi.ts": 1239,
-  "src/app/api/ai/_lib/modelProvider.ts": 1310,
   "src/app/api/ai/_lib/sharedAllowance.ts": 1499,
   "src/app/api/webhooks/github/route.ts": 963,
   "src/app/chat/Chat.tsx": 886,

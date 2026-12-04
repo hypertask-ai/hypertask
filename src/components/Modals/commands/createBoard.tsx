@@ -17,7 +17,7 @@ import {
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/keys";
 import { normalizeProjectPrefix, suggestProjectPrefix } from "@/lib/projectPrefix";
@@ -129,7 +129,7 @@ const CreateBoard = (props: Props) => {
       if (currentScreen === "Create Board") {
         if (ticketPrefixEnabled) {
           try { normalizeProjectPrefix(ticketPrefix); } catch (error) {
-            toast.error((error as Error).message);
+            notifyError(error, { action: "validate-board-ticket-prefix", fallback: "Invalid ticket prefix", bucket: "user" });
             return;
           }
         }
@@ -145,7 +145,7 @@ const CreateBoard = (props: Props) => {
           );
         } else {
           if (title.length < 4) {
-            toast.error("Board name must be atleast 4 characters long");
+            notifyError(new Error("Board name must be atleast 4 characters long"), { action: "validate-board-name", fallback: "Board name must be atleast 4 characters long", bucket: "user" });
             return;
           }
           setCurrentScreen("Select Team");

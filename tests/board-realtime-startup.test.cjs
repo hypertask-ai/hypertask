@@ -24,7 +24,7 @@ function bindingTarget(properties) {
   };
 }
 
-async function mountBoardRealtime(t, { realtime = false, subscribed = false, seeded = false, url = "https://app.hypertask.ai/project?id=15", intervalMs = 10_000 } = {}) {
+async function mountBoardRealtime(t, { realtime = false, subscribed = false, seeded = false, stopStartupRefetches = false, url = "https://app.hypertask.ai/project?id=15", intervalMs = 10_000 } = {}) {
   const dom = new JSDOM("<div id='root'></div>", {
     url,
     pretendToBeVisual: true,
@@ -64,6 +64,8 @@ async function mountBoardRealtime(t, { realtime = false, subscribed = false, see
   const mocks = {
     react: React,
     "@tanstack/react-query": { useQueryClient: () => queryClient },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9931-stop-startup-refetches" && stopStartupRefetches },
+    "@/lib/flags/keys": { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG: "htpr-9931-stop-startup-refetches" },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/lib/firstScreen/boardDocument": { getBoardDocument: () => seeded ? {} : null },
     "@/lib/realtime/client": {

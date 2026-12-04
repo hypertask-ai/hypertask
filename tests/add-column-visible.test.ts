@@ -84,7 +84,7 @@ test("a failed create reports an error instead of closing silently", () => {
   const start = commands.indexOf("const createColumn = async");
   const createColumn = commands.slice(start, commands.indexOf("const updateBoard", start));
   assert.ok(
-    /catch\s*\(error\)\s*{[\s\S]*toast\.error\("Error creating column"\)/.test(createColumn),
+    /catch\s*\(error\)\s*{[\s\S]*notifyError\(error, \{\s*action: "create-column",\s*fallback: "Error creating column",?\s*\}\)/.test(createColumn),
     "axios rejects on 4xx/5xx, so the rejection must surface to the user",
   );
 });

@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useContext,
   useState,
   useMemo,
@@ -13,7 +14,8 @@ import { useRecoilState } from "@/lib/state";
 import { currentUserAtom, mobileCommentComposerOpenAtom } from "@/store";
 
 import dynamic from "next/dynamic"
-const Tiptap = dynamic(()=>import("@/components/RTE/TipTapTaskDetail"))
+const loadTiptap = () => import("@/components/RTE/TipTapTaskDetail");
+const Tiptap = dynamic(() => import("@/components/RTE/TipTapTaskDetail"))
 import useSaveContent from "@/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
@@ -39,7 +41,7 @@ import { usePathname } from "next/navigation";
 import { getTaskDraftContent } from "@/components/RTE/draftSync";
 import { AudioButton } from "@/components/RTE/Components/AudioButton";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6555_IDLE_COMMENT_MIC_FLAG, HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG, HTPR_8139_COMMENT_DICTATION_SCROLL_FLAG } from "@/lib/flags/keys";
+import { HTPR_6555_IDLE_COMMENT_MIC_FLAG, HTPR_7379_INBOX_ACTIONS_NO_OUTLINE_FLAG, HTPR_9939_INSTANT_TICKET_OPEN_FLAG } from "@/lib/flags/keys";
 
 const MOBILE_DOCK_FALLBACK_HEIGHT = 64;
 
@@ -47,12 +49,7 @@ export function inboxActionsRowClassName(currentId: string | undefined, dropSele
   const rowClassName = "mb-[8px] flex items-center justify-evenly gap-[8px] text-text-light-gray";
   return dropSelectedBoxClass ? rowClassName : `${rowClassName} ${currentId}`;
 }
-
-
-const NewCommentComponent = (
-
-    ) => {
-  
+const NewCommentComponent = () => {
       const {parsedTask:parsed_task, currentTask, setCurrentId, currentId, allowPerks,  forceOpenEdit,setLoading , editMode, draftsFromTQ} = useTaskContext();
       const _parsedTask = useMemo(()=>JSON.parse(parsed_task),[parsed_task])
       const { replyQuote} = useDescriptionAndCommentsContext()
@@ -104,13 +101,13 @@ const NewCommentComponent = (
         Boolean(replyQuote);
       const [hasMountedCommentEditor, setHasMountedCommentEditor] = useState(shouldMountCommentEditor);
       const idleCommentMicEnabled = useFlag(HTPR_6555_IDLE_COMMENT_MIC_FLAG);
-      const dictationScrollEnabled = useFlag(HTPR_8139_COMMENT_DICTATION_SCROLL_FLAG);
+      const instantTicketOpen = useFlag(HTPR_9939_INSTANT_TICKET_OPEN_FLAG);
       const [idleRecording, setIdleRecording] = useState(false);
       const pendingIdleDictationRef = useRef<{
         text: string;
         setContent?: boolean;
       } | null>(null);
-      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor || !_mbl;
+      const shouldRenderCommentEditor = shouldMountCommentEditor || hasMountedCommentEditor || (instantTicketOpen ? false : !_mbl);
 
       const handleTaskOptions = (val:boolean) => setShowTaskOptions(val)
       const resetManualResizeIfEmpty = () => {
@@ -375,14 +372,12 @@ const NewCommentComponent = (
               active!.isContentEditable);
           if (inOtherField) return;
           e.preventDefault();
-          if (dictationScrollEnabled) {
-            tiptapContainerRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
-          }
+          tiptapContainerRef.current?.scrollIntoView({ block: "center", behavior: "instant" });
           anchor.click();
         };
         document.addEventListener("keydown", onKeyDown);
         return () => document.removeEventListener("keydown", onKeyDown);
-      }, [_mbl, dictationScrollEnabled]);
+      }, [_mbl]);
 
       useEffect(() => {
         if (!shouldRenderCommentEditor || currentId !== "comment-input") return;
@@ -453,6 +448,8 @@ const NewCommentComponent = (
                   <div
                       tabIndex={0}
                       onClick={handleOpenCommentEditor}
+                      onFocus={instantTicketOpen && !shouldRenderCommentEditor ? handleOpenCommentEditor : undefined}
+                      onPointerEnter={instantTicketOpen ? loadTiptap : undefined}
                       ref={tiptapContainerRef}
                       id="comment"
                       data-testid="comment-composer"
@@ -464,7 +461,7 @@ const NewCommentComponent = (
                   >
                       <div className="pt-[20px] pb-1 px-[16px] w-full">
                         {shouldRenderCommentEditor ? (
-                          <Tiptap
+                          <Suspense fallback={instantTicketOpen ? <NewCommentPlaceholder isMbl={_mbl} /> : null}><Tiptap
                               key={`comment-input-${_parsedTask.id}`}
                               allowPerks={allowPerks}
                               handleSave={redirectAPI}
@@ -482,7 +479,7 @@ const NewCommentComponent = (
                               className1="mobile_comment_editor"
                               currentTask={_parsedTask}
                               createNewComment={editMode==="comment" || editMode === "new-comment-ai"}
-                          />
+                          /></Suspense>
                         ) : (
                           <NewCommentPlaceholder isMbl={_mbl} />
                         )}

@@ -11,7 +11,7 @@ import { useGetPriorityForTask } from "@/hooks/MultiPages/useGetPriorityForTask"
 import { useGetEstimateForTask } from "@/hooks/MultiPages/useGetEstimateForTask";
 import { useGetAllTaskLabels } from "@/hooks/MultiPages/useGetAllTaskLabels";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG } from "@/lib/flags/keys";
+import { HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG, HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
 import { useUndoContext } from "@/hooks/General/useUndo";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -24,7 +24,7 @@ import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import useUpdateSubtask from "@/hooks/Task Detail/useUpdateSubtask";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import { usePreventFigmaReload } from "@/hooks/Task Detail/usePreventEmbedReload";
-import { useGetTaskShareLinks } from "@/hooks/Task Detail/useGetShareLinks";
+import { taskShareLinkQuery, useGetTaskShareLinks } from "@/hooks/Task Detail/useGetShareLinks";
 import { useTaskRelations } from "@/hooks/Task Detail/useTaskRelations";
 import { useGetSectionsMoveTask } from "@/hooks/MultiPages/useGetSectionsMoveTask";
 import { createTaskDetailInitialScrollGuard } from "@/lib/taskDetailInitialScroll";
@@ -159,8 +159,8 @@ export function useTaskDetailState({
   const {
     copyTaskURL,
     copyTaskFormattedURL,
-    copySharedTaskFormattedURL,
-    copySharedTaskURL,
+    copySharedTaskFormattedURL: copySharedFormatted,
+    copySharedTaskURL: copyShared,
     copyTitleAndTicketNumber,
     copyTicketNumber,
   } = useCopyURL();
@@ -184,13 +184,27 @@ export function useTaskDetailState({
     _parsedTask.id,
     _parsedTask?.estimate
   );
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const { data: sharedLink } = useGetTaskShareLinks(
     _parsedTask.id,
     _parsedTask.projectId,
     currentUser?.id!,
     undefined,
-    nonEssentialReady
+    nonEssentialReady && !dedupe
   );
+  const resolveShareId = async (sharedId: string) => {
+    if (!dedupe) return sharedId;
+    try {
+      const link = await queryClient.fetchQuery({
+        ...taskShareLinkQuery(_parsedTask.id, _parsedTask.projectId, currentUser?.id!),
+        staleTime: 5 * 60 * 1000,
+      });
+      return link?.id ?? "";
+    } catch { return ""; }
+  };
+  const copySharedTaskURL = async (id: string) => copyShared(await resolveShareId(id));
+  const copySharedTaskFormattedURL = async (id: string, title: string, number: string) =>
+    copySharedFormatted(await resolveShareId(id), title, number);
 
   const labelsOnLoad = useFlag(HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG);
   const { data: labelsFromTQ, isRefetching } = useGetAllTaskLabels(

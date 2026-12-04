@@ -86,6 +86,7 @@ async function withTitle(t, { mobile = false, status = 200, id = 42, hydrate = f
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => React.useContext(Context) },
     "@/utils/api/Task Detail": { updateTask: async (body) => { requests.push(body); return { status }; } },
     "react-hot-toast": { default: toast, __esModule: true },
+    "@/lib/errors/userError": { notifyError: (_error, options) => errors.push(options.fallback) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description" },
     "@/store": {},

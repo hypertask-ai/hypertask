@@ -3,17 +3,7 @@ const test = require("node:test");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const flagFile = "src/lib/flags/definitions/htpr-8639-calendar-picker-shortcut.ts";
-
-test("calendar picker shortcut flag is a reversible bugfix for everyone", () => {
-  const { default: flag } = loadModule(flagFile);
-  assert.equal(flag.key, "htpr-8639-calendar-picker-shortcut");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-});
-
-for (const enabled of [true, false]) {
-  test(`calendar due date shortcut and later typing with flag ${enabled ? "on" : "off"}`, () => {
+test("calendar due date shortcut and later typing", () => {
     const dom = new JSDOM("<button>Task</button>");
     const errors = [];
     dom.window.addEventListener("error", (event) => {
@@ -33,8 +23,6 @@ for (const enabled of [true, false]) {
           useCallback: (callback) => callback,
           useEffect: (effect) => { cleanup = effect(); },
         },
-        "@/hooks/useFlag": { useFlag: () => enabled },
-        "@/lib/flags/keys": { HTPR_8639_CALENDAR_PICKER_SHORTCUT_FLAG: "htpr-8639-calendar-picker-shortcut" },
         "@/utils/helperFunctions/helperFunctions": {
           returnIfModalOrInputActive: () => document.activeElement?.tagName === "INPUT",
         },
@@ -65,12 +53,12 @@ for (const enabled of [true, false]) {
       const shortcut = dispatchTyping(task, "d", 68);
       assert.deepEqual(errors, []);
       assert.equal(opened, 1);
-      assert.equal(shortcut.defaultPrevented, enabled);
-      assert.equal(input.value, enabled ? "" : "d");
+      assert.equal(shortcut.defaultPrevented, true);
+      assert.equal(input.value, "");
       const typed = dispatchTyping(input, "m", 77);
       assert.deepEqual(errors, []);
       assert.equal(typed.defaultPrevented, false);
-      assert.equal(input.value, enabled ? "m" : "dm");
+      assert.equal(input.value, "m");
       assert.equal(opened, 1);
     } finally {
       cleanup?.();
@@ -79,4 +67,3 @@ for (const enabled of [true, false]) {
       global.window = previousWindow;
     }
   });
-}

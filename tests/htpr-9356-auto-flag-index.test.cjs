@@ -94,6 +94,19 @@ test("an up-to-date flag index is left alone and a changed flag list rebuilds it
   assert.doesNotMatch(fs.readFileSync(index(root), "utf8"), /THIRD_FLAG/);
 });
 
+test("missing or changed client keys rebuild alongside an up-to-date flag index", (t) => {
+  const root = checkout(t);
+  const keys = path.join(root, "src/lib/flags/keys.generated.ts");
+  assert.equal(ensure(root), true);
+  const expected = fs.readFileSync(keys, "utf8");
+  for (const corrupt of [() => fs.unlinkSync(keys), () => fs.writeFileSync(keys, "")]) {
+    corrupt();
+    assert.equal(ensure(root), true);
+    assert.equal(fs.readFileSync(keys, "utf8"), expected);
+    assert.equal(ensure(root), false);
+  }
+});
+
 test("an up-to-date flag index in a read-only checkout is read without writing anything", (t) => {
   const readOnly = [];
   t.after(() => { for (const directory of readOnly) fs.chmodSync(directory, 0o755); });

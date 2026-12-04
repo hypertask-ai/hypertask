@@ -101,7 +101,7 @@ const declaredStubTargets = [
   'src/components/RTE/Tiptap.ts',
   'src/hooks/General/useAutosizeTextarea.ts',
   'src/hooks/General/useCurrentUserCheckFromCookies.tsx',
-  'src/hooks/General/useDebounce.jsx',
+  'src/hooks/General/useDebounce.ts',
   'src/hooks/General/useGetUserPreferences.tsx',
   'src/hooks/General/useHasDrafts.ts',
   'src/hooks/General/useMobileVisualViewport.ts',

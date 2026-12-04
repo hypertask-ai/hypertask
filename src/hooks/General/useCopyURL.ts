@@ -1,5 +1,6 @@
 import toast from "react-hot-toast";
 import { writeTextToClipboard } from "@/lib/utils/clipboard";
+import { notifyError } from "@/lib/errors/userError";
 
 type UseCopyURLOptions = {
   plainTextOnly?: boolean;
@@ -38,14 +39,14 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
     projectId: number | undefined
   ): Promise<boolean> => {
     if (!uniqueIndex || !projectId) {
-      toast.error("Error copying URL");
+      notifyError(new Error("Error copying URL"), { action: "copy-task-url", fallback: "Error copying URL", bucket: "user" });
       return false;
     }
     const ok = await writeTextToClipboard(
       `${baseURL}/detail/project-${projectId}/${uniqueIndex}`
     );
     if (ok) toast(`Private share link (URL only) copied to clipboard`);
-    else toast.error("Error copying URL");
+    else notifyError(new Error("Error copying URL"), { action: "copy-task-url", fallback: "Error copying URL", bucket: "user" });
     return ok;
   };
 
@@ -56,7 +57,7 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
     projectId: number | undefined
   ): Promise<boolean> => {
     if (!uniqueIndex || !projectId) {
-      toast.error("Error copying URL");
+      notifyError(new Error("Error copying URL"), { action: "copy-task-link", fallback: "Error copying URL", bucket: "user" });
       return false;
     }
     const url = `${baseURL}/detail/project-${projectId}/${uniqueIndex}`;
@@ -66,7 +67,7 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
       const ok = await writeTextToClipboard(`${formattedLinkText} | ${url}`);
       if (ok)
         toast(`Private share link (Title + URL) copied to clipboard`);
-      else toast.error("Error copying link");
+      else notifyError(new Error("Error copying link"), { action: "copy-task-link", fallback: "Error copying link", bucket: "user" });
       return ok;
     }
     const result = await writeRichToClipboard(htmlContent, url);
@@ -74,18 +75,18 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
       toast(`Private share link (Title + URL) copied to clipboard`);
     else if (result === "text")
       toast(`Private share link (URL only) copied to clipboard`);
-    else toast.error("Error copying link");
+    else notifyError(new Error("Error copying link"), { action: "copy-task-link", fallback: "Error copying link", bucket: "user" });
     return result !== false;
   };
 
   const copySharedTaskURL = async (sharedId: string): Promise<boolean> => {
     if (!sharedId) {
-      toast.error("Error copying URL");
+      notifyError(new Error("Error copying URL"), { action: "copy-shared-task-url", fallback: "Error copying URL", bucket: "user" });
       return false;
     }
     const ok = await writeTextToClipboard(`${baseURL}/share?id=${sharedId}`);
     if (ok) toast(`Public share link (URL only) copied to clipboard`);
-    else toast.error("Error copying URL");
+    else notifyError(new Error("Error copying URL"), { action: "copy-shared-task-url", fallback: "Error copying URL", bucket: "user" });
     return ok;
   };
 
@@ -95,7 +96,7 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
     ticketnumber: string
   ): Promise<boolean> => {
     if (!sharedId) {
-      toast.error("Error copying URL");
+      notifyError(new Error("Error copying URL"), { action: "copy-shared-task-link", fallback: "Error copying URL", bucket: "user" });
       return false;
     }
     const url = `${baseURL}/share?id=${sharedId}`;
@@ -105,7 +106,7 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
       const ok = await writeTextToClipboard(`${formattedLinkText} | ${url}`);
       if (ok)
         toast(`Public share link (Title + URL) copied to clipboard`);
-      else toast.error("Error copying link");
+      else notifyError(new Error("Error copying link"), { action: "copy-shared-task-link", fallback: "Error copying link", bucket: "user" });
       return ok;
     }
     const result = await writeRichToClipboard(htmlContent, url);
@@ -113,7 +114,7 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
       toast(`Public share link (Title + URL) copied to clipboard`);
     else if (result === "text")
       toast(`Public share link (URL only) copied to clipboard`);
-    else toast.error("Error copying link");
+    else notifyError(new Error("Error copying link"), { action: "copy-shared-task-link", fallback: "Error copying link", bucket: "user" });
     return result !== false;
   };
 
@@ -125,14 +126,14 @@ const useCopyURL = ({ plainTextOnly = false }: UseCopyURLOptions = {}) => {
       `${ticketNumber.toUpperCase()} | ${title}`
     );
     if (ok) toast(`Task ID and title copied to clipboard`);
-    else toast.error("Error copying");
+    else notifyError(new Error("Error copying"), { action: "copy-task-title", fallback: "Error copying", bucket: "user" });
     return ok;
   };
 
   const copyTicketNumber = async (ticketNumber: string): Promise<boolean> => {
     const ok = await writeTextToClipboard(`${ticketNumber.toUpperCase()}`);
     if (ok) toast(`Task ID copied to clipboard`);
-    else toast.error("Error copying");
+    else notifyError(new Error("Error copying"), { action: "copy-ticket-number", fallback: "Error copying", bucket: "user" });
     return ok;
   };
 

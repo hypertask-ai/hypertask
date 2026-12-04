@@ -77,6 +77,7 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
     "@/utils/undoActions": { undoTaskDelete },
     "@/components/undoToast": undoToast,
     "react-hot-toast": toast,
+    "@/lib/errors/userError": { notifyError() {} },
     "./undoWindow": require("../src/hooks/General/undoWindow.ts"),
   });
   const typedClient = loadModule("src/lib/api/typedClient.ts", { axios: api });

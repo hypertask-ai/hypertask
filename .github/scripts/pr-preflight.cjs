@@ -9,6 +9,8 @@ const excluded = (filename) => policy.excludedFiles.includes(filename) ||
   policy.excludedDirectories.some((directory) => filename.startsWith(directory)) ||
   policy.excludedSuffixes.some((suffix) => filename.endsWith(suffix));
 
+const removedExcluded = (filename) => (policy.removedExcludedDirectories ?? []).some((directory) => filename.startsWith(directory));
+
 function renameNames(path) {
   const braced = /^(.*)\{(.*) => (.*)\}(.*)$/.exec(path);
   if (braced) return [`${braced[1]}${braced[2]}${braced[4]}`, `${braced[1]}${braced[3]}${braced[4]}`];
@@ -16,26 +18,56 @@ function renameNames(path) {
   return plain ? [plain[1], plain[2]] : [path];
 }
 
-function parseNumstat(text) {
-  return text.split('\n').filter(Boolean).map((line) => {
+function parseNumstat(text, nameStatusText = '') {
+  const nulDelimited = text.includes('\0');
+  const records = text.split(nulDelimited ? '\0' : '\n').filter(Boolean);
+  const statuses = nameStatusText.split('\0').filter(Boolean);
+  const statusNames = { D: 'removed', A: 'added', M: 'modified', R: 'renamed' };
+  const changes = [];
+  let statusIndex = 0;
+  for (let index = 0; index < records.length; index += 1) {
+    const line = records[index];
     const [additions, deletions, ...rest] = line.split('\t');
     const path = rest.join('\t');
-    if (!path) throw new Error(`Unreadable git diff line: ${line}`);
-    const filenames = renameNames(path);
+    const filenames = nulDelimited
+      ? (path ? [path] : [records[++index], records[++index]])
+      : renameNames(path);
+    if (!filenames.every(Boolean)) throw new Error(`Unreadable git diff line: ${line}`);
     const lines = (value) => (value === '-' ? 0 : Number(value));
-    return { filenames, lines: lines(additions) + lines(deletions) };
-  });
+    const added = lines(additions);
+    const removed = lines(deletions);
+    const change = { filenames, additions: added, deletions: removed, lines: added + removed };
+    if (nameStatusText) {
+      const code = statuses[statusIndex++] ?? '';
+      const status = statusNames[code[0]];
+      const names = statuses.slice(statusIndex, statusIndex + (code[0] === 'R' ? 2 : 1));
+      statusIndex += names.length;
+      if (!status || names.length !== filenames.length || names.some((name, index) => name !== filenames[index])) {
+        throw new Error('Git diff status and line-count paths do not match.');
+      }
+      change.status = status;
+    }
+    changes.push(change);
+  }
+  if (statusIndex !== statuses.length) throw new Error('Git diff status and line-count lengths do not match.');
+  return changes;
 }
 
 function countHandWritten(changes) {
   let counted = 0;
   let ignored = 0;
+  const removalWave = changes.some((change) => change.status === 'removed' &&
+    change.filenames.length === 1 && removedExcluded(change.filenames[0]));
   for (const change of changes) {
     if (!change.filenames.every(Boolean) || !Number.isSafeInteger(change.lines) || change.lines < 0) {
       throw new Error('Invalid line counts from git diff; no trustworthy size count.');
     }
-    if (change.filenames.every(excluded)) ignored += change.lines;
-    else counted += change.lines;
+    if (change.filenames.every(excluded) ||
+      (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0]))) ignored += change.lines;
+    else if (removalWave) {
+      counted += change.additions ?? change.lines;
+      ignored += change.deletions ?? 0;
+    } else counted += change.lines;
   }
   return { counted, ignored, cap: policy.cap, overCap: counted > policy.cap };
 }
@@ -59,7 +91,15 @@ function titleProblem(title) {
 function diffNumstat(base, cwd) {
   return execFileSync(
     'git',
-    ['diff', '--numstat', '-M', '--no-ext-diff', '--diff-filter=ADMR', `${base}...HEAD`],
+    ['diff', '--numstat', '-z', '-M', '--no-ext-diff', '--diff-filter=ADMR', `${base}...HEAD`],
+    { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+}
+
+function diffNameStatus(base, cwd) {
+  return execFileSync(
+    'git',
+    ['diff', '--name-status', '-z', '-M', '--no-ext-diff', '--diff-filter=ADMR', `${base}...HEAD`],
     { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
 }
@@ -70,7 +110,7 @@ function preflight({ title, base, allowOverCap, cwd = process.cwd() }) {
 
   let size;
   try {
-    size = countHandWritten(parseNumstat(diffNumstat(base, cwd)));
+    size = countHandWritten(parseNumstat(diffNumstat(base, cwd), diffNameStatus(base, cwd)));
   } catch (error) {
     return {
       ok: false,

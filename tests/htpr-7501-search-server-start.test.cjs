@@ -4,7 +4,6 @@ const path = require('node:path')
 const { test } = require('node:test')
 const { createJiti } = require('jiti')
 const root = path.resolve(__dirname, '..')
-const flag = 'htpr-7501-search-server-start'
 
 async function withModules(stubs, run) {
   const cached = new Map(Object.entries(require.cache))
@@ -19,17 +18,8 @@ async function withModules(stubs, run) {
   }
 }
 
-test('the flag is an Everyone improvement', () => {
-  const definition = createJiti(__filename, { interopDefault: true })(path.join(root, 'src/lib/flags/definitions/htpr-7501-search-server-start.ts'))
-  assert.equal(definition.key, flag)
-  assert.equal(definition.kind, 'improvement')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-})
-
-test('the search page starts the server search only on a full page load for the signed-in user with the flag on', async () => {
+test('the search page starts the server search only on a full page load for the signed-in user', async () => {
   const started = []
-  const flagCalls = []
-  let enabled = true
   let rsc = null
   let sessionUserId = 985
   await withModules({
@@ -38,7 +28,7 @@ test('the search page starts the server search only on a full page load for the 
       headers: async () => new Headers(rsc ? { rsc } : {}),
     },
     'src/lib/auth/getSessionUser.ts': { getSessionUser: async () => sessionUserId === null ? null : { userId: sessionUserId } },
-    'src/lib/flags.ts': { isFeatureEnabled: async (key, userId) => { flagCalls.push([key, userId]); return key === flag ? enabled : false } },
+    'src/lib/flags.ts': { isFeatureEnabled: async () => false },
     'src/app/search/SearchComp.tsx': { default: () => null },
     'src/app/search/startServerSearch.ts': { startServerSearch: async (...args) => { started.push(args); return { status: 200 } } },
   }, async (jiti) => {
@@ -51,15 +41,10 @@ test('the search page starts the server search only on a full page load for the 
     rsc = '1'
     assert.equal((await props({ searchTerm: 'Result' })).serverStartedSearch, undefined, 'in-app navigation keeps the page search')
     rsc = null
-    enabled = false
-    assert.equal((await props({ searchTerm: 'Result' })).serverStartedSearch, undefined, 'flag off keeps the page search')
-    enabled = true
-    const before = flagCalls.filter(([key]) => key === flag).length
     for (const identity of [7, null]) {
       sessionUserId = identity
       assert.equal((await props({ searchTerm: 'Result' })).serverStartedSearch, undefined)
     }
-    assert.equal(flagCalls.filter(([key]) => key === flag).length, before, 'a display cookie for another user never starts a search')
     assert.equal(started.length, 1)
   })
 })

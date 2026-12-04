@@ -23,3 +23,7 @@ Test click removed (Valentin 2026-10-21); safety is flags, revert, live QA after
 Existing approved `reason` links remain supported. Review receipts do not authorize switches. A `failure` record only moves Everyone to Owner + QA.
 
 The trusted lead attests to the owner’s request. For lead-authored sources, the API cannot independently verify the original conversation or its provenance.
+
+Option 1 AI auto-release uses `qaPass: "https://app.hypertask.ai/detail/project-15/9914#comment-123"` as the sole evidence field.
+An unedited live QA pass permits only Owner + QA → Everyone for classified `none`/`small` risks without `highRisk`; the audit reason is `ai-qa-pass:<url>`.
+Blocked/waiting tickets, later flag changes, failures, holds, questions, or later owner comments other than clear yes prevent release. Off, Owner-only, high-risk, major new, and unclassified flags remain human-gated.

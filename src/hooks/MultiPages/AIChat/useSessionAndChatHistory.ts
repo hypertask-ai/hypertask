@@ -1,7 +1,7 @@
 import { HTPR_7736_CHAT_FOLLOWS_TASK_FLAG } from "@/lib/flags/definitions/htpr-7736-chat-follows-task";
 import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7783_REMEMBER_CHAT_FLAG, HTPR_7794_STOP_CLOSES_STREAM_FLAG } from "@/lib/flags/keys";
+import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7783_REMEMBER_CHAT_FLAG } from "@/lib/flags/keys";
 import { currentUserAtom, composeTaskChatIntroAtom, composeTaskSkillFollowupAtom, currentProjectAtom, fullScreenChatScopeAtom } from "@/store";
 import type { ApiResponse } from "@/utils/axiosClient";
 import {
@@ -44,7 +44,6 @@ export const useSessionAndChatHistory = (
   windowScoped = false
 ) => {
   const rememberChat = useFlag(HTPR_7783_REMEMBER_CHAT_FLAG);
-  const stopClosesStream = useFlag(HTPR_7794_STOP_CLOSES_STREAM_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const [pendingComposeIntro, setComposeIntro] = useRecoilState(composeTaskChatIntroAtom);
@@ -248,7 +247,7 @@ export const useSessionAndChatHistory = (
             previous.map((session) => {
               if (session.id !== sessionId) return session;
               const previousMessages = session.messages ?? [];
-              const messageIndex = stopClosesStream && updateLastMessage
+              const messageIndex = (updateLastMessage)
                 ? previousMessages.findIndex((previous) => previous.id === message.id)
                 : -1;
               const messages = [...previousMessages];
@@ -272,7 +271,7 @@ export const useSessionAndChatHistory = (
 
             const target = sessionsList[index];
             const prevMessages = target.messages ?? [];
-            const messageIndex = stopClosesStream && updateLastMessage
+            const messageIndex = (updateLastMessage)
               ? prevMessages.findIndex((previous) => previous.id === message.id)
               : -1;
             const nextMessages = [...prevMessages];
@@ -342,7 +341,7 @@ export const useSessionAndChatHistory = (
         console.error("Error adding message to session:", error);
       }
     },
-    [hasRequiredData, currentUser?.uid, isDemo, queryClient, stopClosesStream]
+    [hasRequiredData, currentUser?.uid, isDemo, queryClient]
   );
 
   const updateLastMessageInSessionCache = useCallback(

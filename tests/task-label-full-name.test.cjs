@@ -7,7 +7,6 @@ const { JSDOM } = require("jsdom");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7020-tag-full-name";
 const name = "ui-label-1791505618369-long-tag-name-that-exceeds-the-details-chip-width";
 
 function load(relative, dependencies) {
@@ -24,11 +23,10 @@ function load(relative, dependencies) {
   return exports.default;
 }
 
-test("full task tag name respects its flag", async (t) => {
+test("the full task tag name is readable on hover", async (t) => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
   const saved = new Map();
   let reactRoot;
-  let enabled = false;
   try {
     for (const [key, value] of Object.entries({
       window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement,
@@ -37,12 +35,9 @@ test("full task tag name respects its flag", async (t) => {
       saved.set(key, Object.getOwnPropertyDescriptor(global, key));
       Object.defineProperty(global, key, { configurable: true, writable: true, value });
     }
-    const keys = {
-      HTPR_7020_TAG_FULL_NAME_FLAG: flag,
-    };
     const dependencies = {
-      "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : false },
-      "@/lib/flags/keys": keys,
+      "@/hooks/useFlag": { useFlag: () => false },
+      "@/lib/flags/keys": {},
     };
     const Portal = load("src/components/Common/TooltipPortal.tsx", {});
     const Tooltip = load("src/components/Common/Tooltip.tsx", {
@@ -59,18 +54,10 @@ test("full task tag name respects its flag", async (t) => {
     const container = document.getElementById("root");
     reactRoot = require("react-dom/client").createRoot(container);
     const render = async (props = {}) => React.act(async () => reactRoot.render(
-      React.createElement(Label, { key: String(enabled), labelValue: name, taskDetail: true, fontSize: 13, ...props }),
+      React.createElement(Label, { key: name, labelValue: name, taskDetail: true, fontSize: 13, ...props }),
     ));
     await render();
-    const legacy = container.innerHTML;
-    await t.test("flag off retains the existing chip without a tooltip", () => {
-      assert.equal(container.firstElementChild.title, "");
-      assert.equal(document.querySelector("[data-hover-tooltip-portal]"), null);
-      assert.equal(container.querySelector("span").textContent, name);
-    });
-    enabled = true;
-    await render();
-    await t.test("flag on makes the complete name readable on hover without changing the chip", async () => {
+    await t.test("the complete name is readable on hover without changing the chip", async () => {
       const chip = container.firstElementChild;
       assert.equal(chip.title, "", "no native title so only one tooltip shows");
       assert.equal(chip.style.fontSize, "12px");
@@ -92,7 +79,7 @@ test("full task tag name respects its flag", async (t) => {
       assert.ok(document.body.textContent.includes("renamed-" + name));
       await React.act(async () => chip.dispatchEvent(new window.MouseEvent("mouseleave")));
     });
-    await t.test("non-detail chips and flag-off rollback preserve legacy output and click handling", async () => {
+    await t.test("non-detail chips preserve legacy output and click handling", async () => {
       let clicks = 0;
       await render({ taskDetail: false, stopPropogation: true, onClick: () => clicks++ });
       assert.equal(container.firstElementChild.title, "");
@@ -101,9 +88,6 @@ test("full task tag name respects its flag", async (t) => {
       await React.act(async () => container.firstElementChild.dispatchEvent(event));
       assert.equal(clicks, 1);
       assert.equal(event.defaultPrevented, true);
-      enabled = false;
-      await render();
-      assert.equal(container.innerHTML, legacy);
     });
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount());

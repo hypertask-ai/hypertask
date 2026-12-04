@@ -1,8 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { lockAgentMutationFence } from "@/lib/mcp/tasks/agentMutationFence";
-import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8909_ABANDONED_WORK_FLAG } from "@/lib/flags/definitions/htpr-8909-abandoned-work";
 import { broadcastBoardChange, broadcastTaskChange } from "@/lib/realtime/server";
 import { BOARDS, capacityWarning, decideAbandoned, planBoard, releaseNote, shouldPostCapacityWarning, type AbandonedRow, type BoardSpec, type CommentFact } from "./policy";
 
@@ -80,8 +78,6 @@ async function releaseOne(row: AbandonedRow, board: BoardSpec, sections: Map<str
   }, { timeout: 20_000 });
 }
 export async function sweepAbandonedWork(options: { dryRun?: boolean } = {}) {
-  const enabled = await isFeatureEnabled(HTPR_8909_ABANDONED_WORK_FLAG, FEATURE_FLAG_OWNER_USER_ID);
-  if (!enabled) return { enabled: false, liveRunners: 0, boards: [] };
   const nowMs = Date.now();
   const [sectionRows, runnerRows] = await Promise.all([
     prisma.$queryRaw<Array<{ id: number; projectId: number; title: string }>>`SELECT id, "projectId", "section_title" AS title FROM "Section" WHERE "projectId" IN (15, 4060) AND deleted = false`,

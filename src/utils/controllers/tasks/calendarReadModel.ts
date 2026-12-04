@@ -167,6 +167,7 @@ export const getCalendarReadModel = async ({
           where: {
             relationType: "BlockedBy",
             targetTask: {
+              status: "Normal",
               project: { is: calendarAccessibleProjectWhere(userId) },
             },
           },

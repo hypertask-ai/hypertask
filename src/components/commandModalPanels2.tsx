@@ -3,7 +3,7 @@ import MoveTaskGlobal from "./Modals/MoveTaskToBoard";
 import { type IShowHypertaskHTC } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { IProject } from "@/models/model";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { RECURRENCE_LABELS, RECURRENCE_RULES } from "@/lib/recurrence";
 import Commands from "./Modals/commands/HTC/commands";
 import RemindMeComponent from "./Modals/RemindMe/RemindMeComponent";
@@ -116,8 +116,8 @@ function renderPaletteModalGroup1(context: Context) {
                 if (commandMode === CommandMode.DeclineAsDuplicateOf) {
                   try {
                     await archiveHandler();
-                  } catch {
-                    toast.error("Marked as duplicate, but could not archive the task");
+                  } catch (error) {
+                    notifyError(error, { action: "archive-task-as-duplicate", fallback: "Marked as duplicate, but could not archive the task" });
                   }
                 }
               }}

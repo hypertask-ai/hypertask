@@ -16,6 +16,7 @@ import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import useRenderedViews from "@/hooks/Homepage/Views/useRenderedViews";
 import useViewOrderActions from "@/hooks/Homepage/Views/useViewOrderActions";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import axios from "axios";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { asViewOrder, sortViewsByOrder } from "@/utils/helperFunctions/Views/ViewOrderHelperFunctions";
@@ -174,7 +175,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
             return true
         } catch (error) {
             console.log("🚀 ~ renameSelectedView ~ error:", error)
-            toast.error("Error renaming view");
+            notifyError(error, { action: "rename-view", fallback: "Error renaming view" });
             return false
         } finally {
             setUpdating(false)
@@ -208,7 +209,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
                 return true
             }
             console.log("🚀 ~ deleteSelectedView ~ error:", error)
-            toast.error("Error deleting view");
+            notifyError(error, { action: "delete-view", fallback: "Error deleting view" });
             return false
         } finally {
             deleteInFlightRef.current = false
@@ -240,7 +241,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
         if (!inlineRename || inlineRename.viewId !== view.id) return
         const nextTitle = inlineRename.title
         if (nextTitle.length < 2) {
-            toast.error("View name must be at least 2 characters")
+            notifyError(null, { action: "rename-view", fallback: "View name must be at least 2 characters", bucket: "user" })
             return
         }
         if (nextTitle === view.title) {
@@ -276,7 +277,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
 
     const openEditView = (view: IView) => {
         if (smartSplitMetadataLoading) {
-            toast.error("Smart split details are still loading")
+            notifyError(null, { action: "open-smart-split", fallback: "Smart split details are still loading", bucket: "user" })
             return
         }
         const smartLabel = smartSplitMetadataReady

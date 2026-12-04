@@ -25,8 +25,22 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { ref: "${{ github.sha }}", fetch-depth: 1, persist-credentials: false }
+      - name: Mint the hypertask-ci read token
+        id: ci-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-pull-requests: read
+          permission-statuses: read
       - id: resolve
-        env: { GH_TOKEN: "${{ github.token }}" }
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
         run: node scripts/pstack-verifier.mjs resolve
       - if: steps.resolve.outputs.stop != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -46,10 +60,23 @@ jobs:
       - uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e
         with: { name: "pstack-request-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/request" }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { repository: valentinyeo/token-ladder, ref: 26f7770e33e397ed850e73fa6116e1f3beeb7b27, path: token-ladder, fetch-depth: 1, persist-credentials: false }
+        with: { repository: valentinyeo/token-ladder, ref: 47c51b1319dfa188c02da589eea9997d4b63bf8a, path: token-ladder, fetch-depth: 1, persist-credentials: false }
+      - name: Mint the hypertask-ci read token
+        id: ci-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-pull-requests: read
+          permission-statuses: read
       - id: plan
         env:
           GH_TOKEN: "${{ github.token }}"
+          GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
           PSTACK_VERIFIER_ALT_MODEL: "${{ vars.PSTACK_VERIFIER_ALT_MODEL }}"
           HEAD_SHA: "${{ needs.resolve.outputs.sha }}"
           LADDER_CALL_BIN: "${{ github.workspace }}/token-ladder/ci/ladder-call"
@@ -118,11 +145,24 @@ jobs:
         continue-on-error: true
         with: { name: "pstack-evidence-${{ github.run_id }}-${{ github.run_attempt }}", path: "${{ runner.temp }}/pstack-verifier/evidence" }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { repository: valentinyeo/token-ladder, ref: 26f7770e33e397ed850e73fa6116e1f3beeb7b27, path: token-ladder, fetch-depth: 1, persist-credentials: false }
+        with: { repository: valentinyeo/token-ladder, ref: 47c51b1319dfa188c02da589eea9997d4b63bf8a, path: token-ladder, fetch-depth: 1, persist-credentials: false }
+      - name: Mint the hypertask-ci read token
+        id: ci-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-pull-requests: read
+          permission-statuses: read
       - name: Ask the model about the head journeys
         if: needs.plan.outputs.empty != 'true'
         env:
           GH_TOKEN: "${{ github.token }}"
+          GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
           PSTACK_VERIFIER_ALT_MODEL: "${{ vars.PSTACK_VERIFIER_ALT_MODEL }}"
           HEAD_SHA: "${{ needs.resolve.outputs.sha }}"
           LADDER_CALL_BIN: "${{ github.workspace }}/token-ladder/ci/ladder-call"
@@ -173,6 +213,7 @@ jobs:
         with: { name: "pstack-video-before-${{ github.run_id }}-${{ github.run_attempt }}", retention-days: 7, if-no-files-found: ignore, path: "${{ runner.temp }}/pstack-verifier-base/video" }
       - env:
           GH_TOKEN: "${{ github.token }}"
+          GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
           BEFORE_VIDEO: "${{ steps.before-video.outputs.artifact-url }}"
           AFTER_VIDEO: "${{ needs.drive.outputs.video }}"
           PSTACK_VERIFIER_ALT_MODEL: "${{ vars.PSTACK_VERIFIER_ALT_MODEL }}"

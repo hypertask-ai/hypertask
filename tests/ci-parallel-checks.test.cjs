@@ -16,12 +16,15 @@ const lanes = [
   "github-comments",
   "guarded-writes",
   "lint-overlap-guard",
+  "no-archived-repo",
+  "no-raw-toast-error",
   "oxlint",
   "paid-api-cost-notes",
+  "paid-api-tooling",
   "skip-metadata",
   "typescript",
 ];
-const launchedBeforeTests = ["board-registration-boundaries", "github-comments"];
+const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling"];
 const formerSteps = [
   "Board filter and sort contracts",
   "Changed style tokens",

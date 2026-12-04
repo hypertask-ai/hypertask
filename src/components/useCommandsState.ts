@@ -5,7 +5,7 @@ import { CommandMode } from "@/models/enums";
 import { IAgent, IUser } from "@/models/model";
 import axios from "axios";
 import { useRouter, usePathname } from "next/navigation";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { parseCookies } from "nookies";
 import { useQueryClient } from "@tanstack/react-query";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
@@ -203,7 +203,7 @@ export function useCommandsState(context: Context) {
     if (!isRowTaskProjectFallback || isTaskProjectLoading) return;
     if (isTaskProjectError || !taskProject?.name) {
       resetShowCommands();
-      toast.error("Unable to open command for this task's board");
+      notifyError(new Error("Unable to open command for this task's board"), { action: "open-task-command", fallback: "Unable to open command for this task's board", bucket: "user" });
     }
   }, [
     isRowTaskProjectFallback,
@@ -306,7 +306,7 @@ export function useCommandsState(context: Context) {
     ) {
       return;
     }
-    toast.error(MIXED_BOARD_MESSAGE);
+    notifyError(new Error(MIXED_BOARD_MESSAGE), { action: "mixed-board-bulk-action", fallback: MIXED_BOARD_MESSAGE, bucket: "user" });
     boardCloseHandler();
   }, [bulkActionProjectId, commandMode, hasBulkSelection]);
 

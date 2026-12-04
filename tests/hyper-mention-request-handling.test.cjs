@@ -32,7 +32,7 @@ test("HyperAI mention clients reject missing task context without a request", ()
 
   assert.doesNotMatch(hook, /taskIds\[0\] \?\? -1/);
   assert.equal(
-    (hook.match(/HyperAI could not reply: missing task context/g) || []).length,
+    (hook.match(/notifyError\(new Error\(MISSING_TASK_CONTEXT\), \{ action: "hyperai-reply", fallback: MISSING_TASK_CONTEXT, bucket: "user" \}\)/g) || []).length,
     2,
   );
   assert.ok(
@@ -47,9 +47,9 @@ test("HyperAI mention clients report every failed response and network error", (
   const hook = read("src/hooks/MultiPages/Tasks/useHyperMention.ts");
 
   assert.equal((hook.match(/if \(!response\.ok\)/g) || []).length, 2);
-  assert.match(hook, /data\?\.error \|\| data\?\.message/);
+  assert.match(hook, /notifyError\(\{ status: response\.status, response: \{ status: response\.status, data \} \}/);
   assert.match(hook, /HyperAI could not reply\. Try again\./);
-  assert.equal((hook.match(/toast\.error\(DEFAULT_HYPERAI_ERROR\)/g) || []).length, 2);
+  assert.equal((hook.match(/notifyError\(error, \{ action: "hyperai-reply", fallback: DEFAULT_HYPERAI_ERROR \}\)/g) || []).length, 2);
   assert.doesNotMatch(hook, /if \(response\.status === 403\)/);
 });
 

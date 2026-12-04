@@ -1,9 +1,11 @@
 import { isChunkLoadError } from '@/utils/helperFunctions/isChunkLoadError'
+import { formatErrorBreadcrumbs } from './errorBreadcrumbs'
 
-let sent = 0
+const sent = { client: 0, handled: 0 }
 
 export type ClientErrorPayload = {
   source: string
+  reportSource?: 'client' | 'handled'
   message?: string
   stack?: string
   componentStack?: string
@@ -63,8 +65,9 @@ export function reportClientError(payload: ClientErrorPayload) {
   if (navigator.webdriver === true || /HeadlessChrome/i.test(navigator.userAgent)) return
   if (isChunkLoadError({ message: payload.message })) return
   if (/(?:chrome|moz|safari|ms-browser)-extension:\/\//i.test(diagnostic)) return
-  if (sent >= 3) return
-  sent++
+  const reportSource = payload.reportSource ?? 'client'
+  if (sent[reportSource] >= 3) return
+  sent[reportSource]++
   try {
     const stack = [
       payload.stack,
@@ -72,16 +75,17 @@ export function reportClientError(payload: ClientErrorPayload) {
         ? `Component stack:\n${payload.componentStack}`
         : undefined,
     ].filter(Boolean).join('\n\n')
+    const breadcrumbs = formatErrorBreadcrumbs()
     const extra = Object.fromEntries(
       Object.entries(payload.extra || {})
-        .slice(0, 7)
+        .slice(0, 6)
         .map(([key, value]) => [
           key.slice(0, 64),
           typeof value === 'string' ? value.slice(0, 4000) : value,
         ])
     )
     const body = JSON.stringify({
-      source: 'client',
+      source: reportSource,
       message: payload.message || 'Unknown client error',
       stack: stack || undefined,
       url: window.location.href,
@@ -90,6 +94,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         origin: payload.source,
         userAgent: navigator.userAgent.slice(0, 200),
         ...(payload.digest ? { digest: payload.digest } : {}),
+        ...(breadcrumbs ? { breadcrumbs } : {}),
       },
     })
     if (navigator.sendBeacon) {
@@ -103,7 +108,7 @@ export function reportClientError(payload: ClientErrorPayload) {
         body,
         keepalive: true,
         headers: { 'content-type': 'application/json' },
-      })
+      }).catch(() => {})
     }
   } catch {
   }

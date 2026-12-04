@@ -53,7 +53,7 @@ test("delete failures reset loading and keep the confirmation available for retr
   );
   const deleteCall = handler.indexOf("await deleteItem(");
   const successClose = handler.indexOf("toggleDeleteModal(false)", deleteCall);
-  const failure = handler.indexOf("toast.error(\"Unable to delete task\")", successClose);
+  const failure = handler.indexOf("notifyError(", successClose);
   const finallyBlock = handler.indexOf("finally", failure);
   const loadingReset = handler.indexOf("setLoading(false)", finallyBlock);
 
@@ -88,7 +88,7 @@ test("global Ctrl or Cmd+Z invokes the latest undo outside text editors", () => 
   );
   assert.match(
     undoSource,
-    /toast\.error\("Undo failed\. Please try again\."\)/,
+    /notifyError\(error, \{ action: "undo-action", fallback: "Undo failed\. Please try again\." \}\)/,
   );
   assert.match(undoSource, /isUndoWindowExpired\(pendingUndo, Date\.now\(\)\)/);
   assert.match(

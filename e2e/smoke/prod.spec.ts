@@ -202,7 +202,7 @@ test('docked AI chat follows the viewed board and keeps hand picks board-local',
     page.locator(`[data-board-id="${board.id}"][data-board-tasks-hydrated="true"]`)
   const openChat = async () => {
     if (await sidebar.isVisible()) return
-    await page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true }).click()
+    await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
     await expect(sidebar).toBeVisible()
   }
   const assertScope = async (board: typeof a) => {
@@ -309,7 +309,7 @@ test(`AI chat ${mode} opens by button, shortcut and fullscreen exit`, { tag: [`@
   await page.goto(boardPath, { waitUntil: 'load' })
   await page.locator('[data-ai-chat-ready="true"]').waitFor({ state: 'attached' })
   if (await panel.isVisible()) await closeChat()
-  await page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true }).click()
+  await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
   await expect(panel).toBeVisible()
   await expect(composer).toBeVisible()
   if (mode === 'floating' && !mobile) {
@@ -433,14 +433,13 @@ test('seeded board card opens a ticket and stays open', { tag: ['@id:board-card-
   expect(documentRequests, 'card click must not reload the document').toBe(0)
 })
 
-test('chat opener waits for hydration before accepting its first click', { tag: ['@id:chat-open-hydration'] }, async ({ page }, testInfo) => {
+test('chat opener waits for hydration before accepting its first click', { tag: ['@id:chat-open-hydration'] }, async ({ page }) => {
   test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
-  const mobile = testInfo.project.name === 'Mobile'
   const flags = await (await page.request.get('/api/flags')).json()
   expect(flags.flags['htpr-8038-chat-opener-ready']).toBe(true)
   await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
   await page.locator('[data-ai-chat-ready="true"]').waitFor({ state: 'attached' })
-  const opener = page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true })
+  const opener = page.getByRole('button', { name: 'Open AI chat', exact: true })
   const user = await (await page.request.get('/api/users/getById')).json()
   await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === BOARD_DISPLAY_COOKIE)).toBe(true)
   const cookie = (await page.context().cookies()).find(cookie => cookie.name === BOARD_DISPLAY_COOKIE)

@@ -49,7 +49,7 @@ function fixture({ selected = true, isApple = false } = {}) {
     bulkArchiveUndoAll: false, bulkArchiveInstantHide: false, onArchiveSelectedBatch: undefined,
     isProcessing: false, queryClient: { invalidateQueries() {}, refetchQueries() {} },
     setIsProcessing() {}, setSelectedIds() {}, setFailedIds() {},
-    toast: { success() {}, error() {} },
+    toast: { success() {}, error() {} }, notifyError() {},
     onArchiveTask: task => { archives.push(task.id); cards[2].focus(); }, onArchiveUndo() {},
   };
   Object.assign(env, load(bulkFile, ["runTaskOperation", "archiveSelected"], env));

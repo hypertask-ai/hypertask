@@ -24,7 +24,7 @@ topology:
   repository_default_branch: production
   production_target: "Vercel project hypertasks-prod"
   # Housekeeping workflows (PR guards, push gitleaks, vercel-deploy-log,
-  # vercel-runtime-log, app-smoke-request, parity-contract-trusted, ai-review-mirror) also run on
+  # vercel-runtime-log, app-smoke-request, parity-contract-trusted) also run on
   # ubuntu-latest; their implementation lives in .github/workflows/ and is not
   # duplicated here.
 
@@ -118,54 +118,11 @@ required_checks:
   # verdict is the only required one. Ruleset production-required-checks, id
   # 21854377, and the hourly Required Check Settings monitor both enforce it.
   contexts: [pstack-verifier]
-  automerge_also_requires: [pstack-verifier]
   # The cheap checks still gate a merge through the verifier, which waits for
   # ci-tests, feature-flag-gate, pr-title, next-public-secrets and secret-scan.
   # It reads no review status and no smoke stub, so ai-review, claude-review,
   # app-smoke and browser-smoke are not in this file.
   # claude-review is the legacy reviewer context the review gate still publishes.
-  # automerge_also_requires mirrors the REQUIRED list in automerge.yml.
-
-pr_size_observation:
-  ticket: https://app.hypertask.ai/detail/project-11514/29
-  workflow: .github/workflows/pr-size-observation.yml
-  script: .github/scripts/pr-size-observation.cjs
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "5,35 23 * * *"
-  trusted_code_ref: production
-  runs_on: ubuntu-latest
-  post_target: hypertask_ticket_comment
-  post_count: 1
-  idempotency_key: window_end
-  per_pr_settings_api_reads: 0
-  window_reads: window_pr_list_and_files
-  no_reads_before_window_close: true
-  fail_closed_on: [missing_board_token, unreadable_pull_requests, post_error]
-
-pr_size_day_one:
-  ticket: https://app.hypertask.ai/detail/project-11514/51
-  workflow: .github/workflows/pr-size-day-one.yml
-  script: .github/scripts/pr-size-day-one.cjs
-  required: false
-  triggers: [schedule, workflow_dispatch]
-  cron_utc: "20 0 * * *"
-  trusted_code_ref: production
-  runs_on: ubuntu-latest
-  post_target: hypertask_ticket_comment
-  post_count: 1
-  idempotency_key: block_from
-  sweeps: open_agent_pull_requests
-  publishes: none
-  publisher: .github/workflows/pr-guards-trusted.yml
-  statuses_scope: false
-  trigger: guard_workflow_rerun
-  trigger_workflow: .github/workflows/pr-guards-trusted.yml
-  trigger_permission: actions_write
-  retriggers_allowed_changes: false
-  no_reads_before_block_from: true
-  rehearsal_triggers_no_guard: true
-  fail_closed_on: [missing_board_token, missing_day_one_ticket, no_guard_run_at_head, trigger_error, post_error]
 
 stuck_job_recovery:
   ticket: https://app.hypertask.ai/detail/project-11514/73

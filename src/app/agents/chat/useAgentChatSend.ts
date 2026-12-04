@@ -10,7 +10,7 @@ import { isDockedChatTicketScope } from "@/hooks/MultiPages/AIChat/dockedChatSco
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import type { AgentChatContext } from "@/lib/agents/chatContext";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { MAX_MESSAGE_LENGTH, TChatMessage } from "./agentChatTypes";
 import { bumpRosterChatRecency } from "./rosterSort";
 import type { useAgentChatFeed } from "./useAgentChatFeed";
@@ -118,7 +118,7 @@ export function useAgentChatSend({
         error?: string;
       };
       if (!res.ok || !data.success || !data.message) {
-        throw new Error(data.error ?? "Failed to send message");
+        throw Object.assign(new Error(data.error ?? "Failed to send message"), { status: res.status, response: { status: res.status, data } });
       }
       const sentMessage = data.message;
       if (sessionIdRef.current !== targetSessionId) return;
@@ -146,7 +146,7 @@ export function useAgentChatSend({
         setAwaiting(false);
         setDraft(text);
       }
-      toast.error(e instanceof Error ? e.message : "Failed to send message");
+      notifyError(e, { action: "send-agent-chat-message", fallback: "Failed to send message" });
     } finally {
       if (!embedded || sessionIdRef.current === targetSessionId) {
         sendingRef.current = false;
@@ -185,12 +185,12 @@ export function useAgentChatSend({
     try {
       const res = await fetch(`/api/agent-chat/${targetSessionId}/stop`, { method: "POST", headers: embedded ? { "x-hypertask-sidebar-project": String(embedded.projectId) } : {} });
       const data = (await res.json()) as { success?: boolean; error?: string };
-      if (!res.ok || !data.success) throw new Error(data.error ?? "Failed to stop agent");
+      if (!res.ok || !data.success) throw Object.assign(new Error(data.error ?? "Failed to stop agent"), { status: res.status, response: { status: res.status, data } });
       if (sessionIdRef.current !== targetSessionId) return;
       await loadMessages(targetSessionId);
     } catch (error) {
       if (sessionIdRef.current === targetSessionId) {
-        toast.error(error instanceof Error ? error.message : "Failed to stop agent");
+        notifyError(error, { action: "stop-agent-chat", fallback: "Failed to stop agent" });
       }
     } finally {
       if (sessionIdRef.current === targetSessionId) setStopping(false);
@@ -201,7 +201,7 @@ export function useAgentChatSend({
     const text = draft.trim();
     if (!session || !text || sendingRef.current) return;
     if (text.length > MAX_MESSAGE_LENGTH) {
-      toast.error("Message is too long (8000 characters max)");
+      notifyError(new Error("Message is too long (8000 characters max)"), { action: "validate-agent-chat-message", fallback: "Message is too long (8000 characters max)", bucket: "user" });
       return;
     }
     setDraft("");

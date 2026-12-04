@@ -29,7 +29,6 @@ import {
 import { filterInboxReadModelByProjectAccess } from "@/lib/inboxSync/contract";
 import { isStaleInboxHydration } from "@/lib/inboxSync/hydrationStaleness";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7690_INBOX_HYDRATION_FLOOR_FLAG } from "@/lib/flags/definitions/htpr-7690-inbox-hydration-floor";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
@@ -462,7 +461,6 @@ export const useGetNotifications = (userId: number) => {
     return startedAtRef.current;
   }, [userId]);
   const queryKey = useMemo(() => inboxDataQueryKey(userId), [userId]);
-  const keepHydrationFloor = useFlag(HTPR_7690_INBOX_HYDRATION_FLOOR_FLAG);
   const needsYouEnabled = useFlag(HTPR_9055_NEEDS_YOU_FLAG);
   const selectInbox = useCallback((payload: InboxQueryPayload) => {
     if (needsYouEnabled || !payload.notifications.some((notice) => notice.needsYouEnabled)) return payload;
@@ -578,7 +576,7 @@ export const useGetNotifications = (userId: number) => {
           floorBeforeNetworkRequest:
             revisionFloorBeforeFirstNetworkRequestByAccount.get(userId) ?? null,
           queryRevision: latestQueryRevision,
-          keepFloorBeforeNetworkRequest: keepHydrationFloor,
+          keepFloorBeforeNetworkRequest: true,
         });
         if (hydrationIsStale) {
           throw new Error("Ignored stale cross-tab Inbox hydration");
@@ -614,7 +612,7 @@ export const useGetNotifications = (userId: number) => {
     return () => {
       cancelled = true;
     };
-  }, [getStartedAt, hydrated, keepHydrationFloor, parameter, queryClient, queryKey, userId]);
+  }, [getStartedAt, hydrated, parameter, queryClient, queryKey, userId]);
 
   return query;
 };

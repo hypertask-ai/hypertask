@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   HintKey,
   ModalContainerCustom,
@@ -75,7 +76,10 @@ const AddExistingAgentPicker = ({ projectId, boardName, boardTeamId, onClose }: 
       toast.success(`${selectedAgent.displayName} added to ${boardName}`);
       onClose();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not add agent to board");
+      notifyError(error, {
+        action: "add-agent-to-board",
+        fallback: error instanceof Error ? error.message : "Could not add agent to board",
+      });
     } finally {
       submitting.current = false;
     }

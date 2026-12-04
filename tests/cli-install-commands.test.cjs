@@ -9,7 +9,6 @@ const legacy = require("./fixtures/cli-install/legacy.json");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const key = "htpr-7033-cli-install-command";
 
 function load(file, mocks = {}) {
   if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(file)) return require("./helpers/flag-files.cjs").load(file);
@@ -30,17 +29,6 @@ function load(file, mocks = {}) {
 }
 
 const commands = load("src/lib/onboarding/installCommands.ts");
-const seeds = load("src/lib/demo/guestSeedTasks.ts");
-const flagReads = [];
-let enabled = true;
-const flagsMock = {
-  HTPR_7033_CLI_INSTALL_COMMAND_FLAG: key,
-  isFeatureEnabled: async (flag, userId) => {
-    if (flag !== key) return false;
-    flagReads.push([flag, userId]);
-    return enabled;
-  },
-};
 const taskCalls = [];
 const prisma = {
   section: { create: async ({ data }) => ({ id: 1, ...data }) },
@@ -57,7 +45,6 @@ const mocks = {
   "@/lib/planLimits": { isPlanLimitsEnabled: async () => false, isPlanLimitReachedError: () => false },
   "@/lib/mcp/boards/createBoardFromManifest": {},
   "@/lib/prisma": { default: prisma },
-  "@/lib/flags": flagsMock,
   "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null },
   "@/utils/helperFunctions/helperFunctions": { getSequentialLetters: () => "TEST" },
   "@/lib/subscription": { stripe: {} },
@@ -76,7 +63,6 @@ const mocks = {
 };
 const demo = load("src/lib/demo/provisionGuest.ts", mocks);
 const cli = load("src/components/Modals/Settings/CliSection.tsx", {
-  "@/hooks/useFlag": { useFlag: (flag) => { assert.equal(flag, key); return enabled; } },
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
 });
 
@@ -108,66 +94,29 @@ test("static help contains the real canonical CLI commands and Windows note", ()
   assertCurrent(read("public/llms.txt"));
 });
 
-for (const flag of [true, false]) {
-  test(`server seed flag ${flag ? "on shares commands" : "off keeps byte-identical fixtures"}`, async () => {
-    enabled = flag;
-    flagReads.length = 0;
-    taskCalls.length = 0;
-    await demo.provisionGuestBoard("", { userId: 78, teamId: "team", googleAccountId: "google" });
-    assert.equal(taskCalls.length, 4);
-    const cliText = taskCalls.find((task) => task.title === "Hypertask CLI").description;
-    const mcpText = taskCalls.find((task) => task.title === "Hypertask MCP").description;
-    assert.deepEqual(flagReads, [[key, 78]]);
-    if (flag) {
-      assertCurrent(cliText);
-      assert.match(cliText, /hypertask login/);
-      assert.doesNotMatch(cliText, /login --token|--token|does not sign in today/);
-      assert.ok(mcpText.split(/<[^>]*>/).some((value) => value === commands.MCP_ADD_COMMAND));
-    } else {
-      assert.equal(cliText, legacy.guestCli);
-      assert.equal(mcpText, legacy.guestMcp);
-      assert.deepEqual(seeds.getGuestSeedTasksInProgress(false), seeds.GUEST_SEED_TASKS_IN_PROGRESS);
-    }
-  });
-}
-
-test("Settings useFlag adds only the Windows note and keeps the old markup off", () => {
-  enabled = true;
-  const on = renderToStaticMarkup(React.createElement(cli.default));
-  enabled = false;
-  const off = renderToStaticMarkup(React.createElement(cli.default));
-  assert.ok(on.split(/<[^>]*>/).some((value) => value === commands.CLI_WINDOWS_NOTE));
-  assert.equal(on.replace(`<p class="px-2 text-dense font-medium text-text-light-gray">${commands.CLI_WINDOWS_NOTE}</p>`, ""), off);
-  assert.equal(off, legacy.settingsHtml);
-  assert.ok(off.split(/<[^>]*>/).some((value) => value === commands.CLI_INSTALL_COMMAND));
-  assert.ok(off.includes(commands.CLI_LOGIN_COMMAND));
-  assert.doesNotMatch(off, /Windows/);
+test("server seed shares the canonical CLI commands", async () => {
+  taskCalls.length = 0;
+  await demo.provisionGuestBoard("", { userId: 78, teamId: "team", googleAccountId: "google" });
+  assert.equal(taskCalls.length, 4);
+  const cliText = taskCalls.find((task) => task.title === "Hypertask CLI").description;
+  const mcpText = taskCalls.find((task) => task.title === "Hypertask MCP").description;
+  assertCurrent(cliText);
+  assert.match(cliText, /hypertask login/);
+  assert.doesNotMatch(cliText, /login --token|--token|does not sign in today/);
+  assert.ok(mcpText.split(/<[^>]*>/).some((value) => value === commands.MCP_ADD_COMMAND));
 });
 
-test("ticket flag defaults to Everyone as a bugfix and respects OFF", async () => {
-  let row = null;
-  const registry = load("src/lib/flags.ts", {
-    "@/lib/prisma": { default: { featureFlag: { findUnique: async () => row, findMany: async () => [] } } },
-    "@/lib/auth/getSessionUser": {},
-    "@/lib/agentRuns/model": {},
-  });
-  assert.equal(registry.HTPR_7033_CLI_INSTALL_COMMAND_FLAG, key);
-  assert.equal(registry.defaultFeatureFlagMode(key), "EVERYONE");
-  const entry = (await registry.listFeatureFlagModes()).find((entry) => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(await registry.isFeatureEnabled(key, 77), true);
-  row = { mode: "OFF" };
-  assert.equal(await registry.isFeatureEnabled(key, 77), false);
+test("Settings shows only the Windows note on top of the old markup", () => {
+  const html = renderToStaticMarkup(React.createElement(cli.default));
+  assert.equal(html.replace(`<p class="px-2 text-dense font-medium text-text-light-gray">${commands.CLI_WINDOWS_NOTE}</p>`, ""), legacy.settingsHtml);
+  assert.ok(html.includes(commands.CLI_LOGIN_COMMAND));
 });
 
 test("every dynamic install surface reads the shared constants, not a copied command", async () => {
-  enabled = true;
   const sentinel = { CLI_INSTALL_COMMAND: "shared-install", CLI_LOGIN_COMMAND: "shared-login", CLI_WINDOWS_NOTE: "shared-windows", MCP_ADD_COMMAND: "shared-mcp" };
   const sharedMocks = {
     ...mocks,
     "@/lib/onboarding/installCommands": sentinel,
-    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   };
   taskCalls.length = 0;

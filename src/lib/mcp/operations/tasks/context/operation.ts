@@ -5,8 +5,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 
 import prisma from '@/lib/prisma';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8896_SKIP_TAKEN_WORK_FLAG } from '@/lib/flags/definitions/htpr-8896-skip-taken-work';
 import { loadTaskAgentActivities, mapRelatedTaskContext, relatedTaskContextSelect } from '@/lib/mcp/tasks/relatedTaskContext';
 import { extractPrLinks } from '@/lib/mcp/tasks/extractPrLinks';
 import {
@@ -298,18 +296,12 @@ export async function GET(request: NextRequest) {
         ...legacyPullRequestUrls,
       ]),
     ];
-    const showActiveLog = await isFeatureEnabled(
-      HTPR_8896_SKIP_TAKEN_WORK_FLAG,
+    const agentActivities = await loadTaskAgentActivities(
+      { id: resolvedTask.id, projectId },
       ctx.user.id,
+      relatedTaskAccess,
+      true,
     );
-    const agentActivities = showActiveLog
-      ? await loadTaskAgentActivities(
-          { id: resolvedTask.id, projectId },
-          ctx.user.id,
-          relatedTaskAccess,
-          true,
-        )
-      : undefined;
 
     const reusedKeyCollisions = typeof findReusedKeyCollisions === 'function' && (rawTicketNumber || uniqueIndex != null) ? await findReusedKeyCollisions(ctx.user, [task], { ticketNumbers: rawTicketNumber ? [rawTicketNumber] : undefined, uniqueIndex, projectId: requestedProjectId }, ctx.agentId, undefined, ctx.teamScope) : [];
 

@@ -23,7 +23,7 @@ import SearchChipsInput from "./SearchChipsInput";
 import "./search-autocomplete.css";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import type { ServerStartedSearch } from "@/lib/search/serverStartedSearch";
-import { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7618_SEARCH_ROWS_FIT_PANE_FLAG } from "@/lib/flags/keys";
+import { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG } from "@/lib/flags/keys";
 
 interface IProps {
   _searchTerm: string;
@@ -58,7 +58,6 @@ const SearchComp = ({
   const searchTerm = askAiFullscreenEnabled && askAiFullscreenFlagEnabled
     ? searchParams?.get("searchTerm") ?? _searchTerm
     : _searchTerm;
-  const rowsFitPane = useFlag(HTPR_7618_SEARCH_ROWS_FIT_PANE_FLAG);
   const setAiChatPendingPrompt = useSetRecoilState(aiChatPendingPromptAtom);
   const { openAIChatInterface } = useGlobalUIState();
   const isMbl = useContext(MobileViewContext);
@@ -229,7 +228,7 @@ const SearchComp = ({
                                 isActive={selectedIndex === index}
                                 liRef={liSelectedRef}
                                 snippetParts={matchSnippets[index]}
-                                fitPane={rowsFitPane}
+                                fitPane={true}
                               />
                             </Fragment>
                           );

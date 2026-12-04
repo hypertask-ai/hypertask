@@ -50,12 +50,12 @@ test("the helper and lists built from real definitions pass lint", async () => {
   assert.equal((await lint("const stub = { FEATURE_FLAG_DEFINITIONS: [] };\n")).length, 0);
 });
 
-test("a grandfathered file keeps its one existing list and fails on a second", async () => {
-  const file = "tests/htpr-7132-cold-start.test.cjs";
-  assert.equal((await lint('const stub = { FEATURE_FLAG_DEFINITIONS: [{ key: "fixture" }] };\n', file)).length, 0);
-  const messages = await lint('const one = { FEATURE_FLAG_DEFINITIONS: [{ key: "fixture" }] };\nconst two = { FEATURE_FLAG_DEFINITIONS: [{ key: "other" }] };\n', file);
-  assert.equal(messages.length, 1);
-  assert.match(messages[0].message, /tests\/helpers\/flags\.ts \(stubFlags\)/);
+test("the allowance is gone, so a hand-made flag list fails lint in every test file", async () => {
+  for (const file of ["tests/htpr-7132-cold-start.test.cjs", "tests/htpr-7322-agent-feature-discovery.test.cjs"]) {
+    const messages = await lint('const stub = { FEATURE_FLAG_DEFINITIONS: [{ key: "fixture" }] };\n', file);
+    assert.equal(messages.length, 1, file);
+    assert.match(messages[0].message, /tests\/helpers\/flags\.ts \(stubFlags\)/);
+  }
 });
 
 test("a hand mock of the flag module fails lint outside the helper", async () => {

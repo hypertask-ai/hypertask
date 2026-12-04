@@ -65,7 +65,7 @@ test("the command awaits copying the exact browser URL before reporting success"
   );
   assert.match(
     actionsSource,
-    /else toast\.error\("Unable to copy current page URL"\);\s*} finally {\s*boardCloseHandler\(\);/,
+    /else notifyError\(new Error\("Unable to copy current page URL"\), \{\s*action: "copy-current-page-url",\s*fallback: "Unable to copy current page URL",\s*bucket: "user",\s*\}\);\s*} finally {\s*boardCloseHandler\(\);/,
   );
   assert.doesNotMatch(actionsSource, /getViewFromProject|Private views cannot be shared|No active views/);
   assert.match(copyUrlSource, /import \{ writeTextToClipboard \} from "@\/lib\/utils\/clipboard"/);

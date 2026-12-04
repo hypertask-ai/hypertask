@@ -4,7 +4,6 @@ import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
 import { HTPR_9045_JEV_INBOX_TRIAGE_FLAG } from "@/lib/flags/definitions/htpr-9045-jev-inbox-triage";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { HTPR_8047_INBOX_ZERO_AGENT_ACTIONS_FLAG } from "@/lib/flags/definitions/htpr-8047-inbox-zero-agent-actions";
 import { JEV_TRIAGE_MAX_ITEMS } from "@/lib/ai/jevInboxTriage";
 import { jevInboxTriage } from "@/lib/ai/jevInboxTriageRun";
 import {
@@ -58,7 +57,7 @@ export async function POST(request: Request) {
     evaluationRules,
     new Date(),
     doneTitlesByProject,
-    await isFeatureEnabled(HTPR_8047_INBOX_ZERO_AGENT_ACTIONS_FLAG, session.userId)
+    true
   );
 
   return NextResponse.json(preview);

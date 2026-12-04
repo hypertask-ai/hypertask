@@ -5,7 +5,7 @@ import { normalizeThemePreference } from "@/lib/themePreferences";
 import { parseCookies } from "nookies";
 import { consumeAiChatStream } from "./aiChatStream";
 import { IChatMessage, IAttachment } from "@/models/model";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { mcpAuthorizationHeaders } from "@/lib/mcp/bearerAuth";
 import { extractStreamRefusalMessage } from "@/lib/aiChat/streamRefusal";
 import { isGuestBoardBuild } from "@/lib/demo/guestBoardBuild";
@@ -60,12 +60,12 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
             return createAiChatSend({ ...context, initializeMissingSession: false }, searchHandoff)
               .handleSendMessage(retryContent, options);
           }
-        } catch {
-          toast.error("Could not open AI chat. Your draft is still here.");
+        } catch (error) {
+          notifyError(error, { action: "open-ai-chat", fallback: "Could not open AI chat. Your draft is still here." });
           return false;
         }
       }
-      toast.error("AI chat is still loading. Please try again.");
+      notifyError(new Error("AI chat is still loading. Please try again."), { action: "send-ai-chat-message", fallback: "AI chat is still loading. Please try again.", bucket: "user" });
       return false;
     }
     const preserveComposer = options?.preserveComposer;
@@ -90,8 +90,8 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
         if (!queueSessionId) return false;
         try {
           if (!await persistentQueue.enqueue(queueSessionId, queued, () => processAttachments(queued.html, files))) return false;
-        } catch {
-          toast.error("Could not save the queued message. Your draft is still in the composer.");
+        } catch (error) {
+          notifyError(error, { action: "queue-ai-chat-message", fallback: "Could not save the queued message. Your draft is still in the composer." });
           return false;
         }
       } else {
@@ -168,7 +168,7 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
           parallelStreams.remove(options.sessionId);
           return true;
         }
-        toast.error("AI chat is still loading. Please try again.");
+        notifyError(new Error("AI chat is still loading. Please try again."), { action: "send-ai-chat-message", fallback: "AI chat is still loading. Please try again.", bucket: "user" });
         if (preserveComposer) throw new Error("AI chat session is unavailable");
         return false;
       }

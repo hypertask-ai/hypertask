@@ -188,8 +188,10 @@ const productionAdapter: SeatBillingAdapter = {
     reportError({
       message: `Seat billing failed for team ${teamId}: ${error.message}`,
       stack: error.stack,
-      source: "handled",
-      extra: { teamId },
+      source: "server",
+      teamId,
+      fingerprintKey: "billing:seat-sync",
+      extra: { stage: "seat-billing" },
     }),
 };
 

@@ -7,8 +7,6 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { ModalRowElementContainer } from "@/components/Common/CommonModalComponents";
 import { getCurrentUserFromCookies } from "@/utils/getCurrentUser";
 import { MobileCommandIcon } from "./MobileCommandIcon";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7708_CHAT_LIST_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7708-chat-list-rows";
 
 
 
@@ -17,7 +15,7 @@ const CommandList: React.FC<CommandListProps> = ({ onClickHandler, commandLists,
 
 
     const currentUser = getCurrentUserFromCookies()
-    const chatListRows = useFlag(HTPR_7708_CHAT_LIST_ROWS_FLAG) && inline;
+    const chatListRows = inline;
 
     return (
         <>

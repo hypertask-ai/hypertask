@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { useFlag } from "@/hooks/useFlag";
 import { useRecoilValue } from "@/lib/state";
+import { notifyError } from "@/lib/errors/userError";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
 import { currentUserAtom } from "@/store";
 import SettingsCard from "./SettingsCard";
@@ -210,17 +211,17 @@ const GitHubSection = () => {
             const id = String(option.id);
             const repo = pickerRepos.find((candidate) => candidate.repositoryId === id);
             if (!repo || repo.onOtherBoard) {
-              toast.error("This repository is connected to another board.");
+              notifyError(new Error("This repository is connected to another board."), { action: "select-repository", fallback: "This repository is connected to another board.", bucket: "user" });
               return;
             }
             const removing = selectedIds.includes(id);
             const alreadyConnected = settings.connected.some((candidate) => candidate.repositoryId === id && candidate.provenance === "installed");
             if (!removing && !alreadyConnected && (!settings.canConnect || settings.githubUnavailable)) {
-              toast.error("Only the installer can add repositories while GitHub is available.");
+              notifyError(new Error("Only the installer can add repositories while GitHub is available."), { action: "add-repositories", fallback: "Only the installer can add repositories while GitHub is available.", bucket: "user" });
               return;
             }
             if (!removing && selectedIds.length >= 50) {
-              toast.error("Choose no more than 50 repositories.");
+              notifyError(new Error("Choose no more than 50 repositories."), { action: "choose-repositories", fallback: "Choose no more than 50 repositories.", bucket: "user" });
               return;
             }
             setDraft((current) => current ? {

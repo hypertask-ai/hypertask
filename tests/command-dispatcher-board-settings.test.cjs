@@ -76,6 +76,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
       },
     },
     "react-hot-toast": { error: (message) => errors.push(message) },
+    "@/lib/errors/userError": { notifyError: (error, options) => errors.push(options?.fallback ?? error) },
   });
   const { openSettings } = navigation.useSettingsNavigation();
   let pending;
@@ -85,6 +86,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
     "@/lib/agents/chatPaletteCommands": {},
     "@/hooks/Kanban/mobileBoardGestures": {},
     "react-hot-toast": {},
+    "@/lib/errors/userError": { notifyError: (...args) => errors.push(args) },
     "@/lib/constants": {},
     "@/lib/constants/aiEvents": {},
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
