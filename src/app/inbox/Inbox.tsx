@@ -9,16 +9,7 @@ import { HTPR_9071_INBOX_ZERO_IMAGE_FLAG } from "@/lib/flags/definitions/htpr-90
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
 
-import {
-  FC,
-  ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { FC, ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { ChevronLeft, ChevronRight, Search, Settings2, X } from "lucide-react";
 import {
@@ -33,6 +24,7 @@ import Goback from "@/assets/gobackicon.svg";
 const loadInboxSplit = () => import("@/components/notifications/inboxSplit");
 const ClientInboxSplit = dynamic(loadInboxSplit, { ssr: false });
 const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxSplit"));
+const MobileInboxSplitDock = dynamic(() => import("@/components/notifications/MobileInboxSplitDock"), { ssr: false });
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
@@ -74,7 +66,7 @@ import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import RemindMeInbox from "@/components/notifications/inboxSplit/RemindMeInbox";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG, HTPR_9943_INBOX_SPLIT_AND_FINAL_DUPS_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
@@ -103,7 +95,6 @@ import {
   updateInboxOptimistically,
 } from "@/lib/inboxSync/optimistic";
 import { canWarmPreviousBoardFromInbox } from "@/lib/inboxSync/warmPreviousBoard";
-import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
 import {
   resolveInboxOpeningPosition,
   shouldPreserveNativeInboxTab,
@@ -129,6 +120,7 @@ const Inbox = ({
   const bulkBlockedInbox = blockedInboxArchive;
   const showSelectedCount = useFlag(HTPR_7111_INBOX_SELECTED_COUNT_FLAG);
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
+  const deferInboxAndFinalDups = useFlag(HTPR_9943_INBOX_SPLIT_AND_FINAL_DUPS_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);
   const queryClient = useQueryClient();
   const [inboxDocument] = useState(() => {
@@ -197,8 +189,10 @@ const Inbox = ({
       commandFocusProxy.current.value = "";
     }
   }, [showCommands.show, HypertasksCommands]);
-  useEffect(() => {
+  useEffect(deferInboxAndFinalDups ? () => {} : () => {
     void loadInboxSplit().catch(() => {});
+  }, [deferInboxAndFinalDups]);
+  useEffect(() => {
     document.addEventListener("pointerdown", warmCommands, { capture: true, passive: true });
     document.addEventListener("touchstart", warmCommands, { capture: true, passive: true });
     document.addEventListener("keydown", warmCommands, true);
@@ -1023,10 +1017,8 @@ const Inbox = ({
             >
             {isMbl && (
               <MobileInboxSplitDock
-                tabs={_notificationsTQ?.structuredData?.tabs ?? []}
-                activeIndex={globalFocus.currSplit}
-                onSelect={navigateTabs}
-                trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
+                tabs={_notificationsTQ?.structuredData?.tabs ?? []} activeIndex={globalFocus.currSplit}
+                onSelect={navigateTabs} trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
               />
             )}
             </SplitTabsUnlessInboxZero>

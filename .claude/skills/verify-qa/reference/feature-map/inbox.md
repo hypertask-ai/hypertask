@@ -302,3 +302,10 @@ For Inbox Zero, capture the preview and then the unchanged inbox after Cancel.
 Archive the sandbox inbox row the reminder created.
 Clear any waiting-on person or agent you set, and restore the blocker comment if you cleared one.
 Return each flag to the mode it had before the check.
+
+### Deferred inbox split loading
+
+With `htpr-9943-inbox-split-and-final-dups` on, `src/app/inbox/Inbox.tsx` defers
+`loadInboxSplit()` until a split list renders, and lazy-loads `MobileInboxSplitDock`
+only on phone widths. The Inbox list, Inbox Zero and the phone split tabs behave as before.
+Turn the flag off to restore the eager preload of the split module.

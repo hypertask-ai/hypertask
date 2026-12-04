@@ -7,7 +7,7 @@ import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
-import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG, HTPR_9943_INBOX_SPLIT_AND_FINAL_DUPS_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -133,6 +133,7 @@ const MyTasks = ({
   const searchParams = useSearchParams();
   const boardTabsHidden = useFlag(HTPR_6940_DROP_BOARD_TABS_FLAG);
   const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
+  const deferInboxAndFinalDups = useFlag(HTPR_9943_INBOX_SPLIT_AND_FINAL_DUPS_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -317,12 +318,6 @@ const MyTasks = ({
   useEffect(() => {
     const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);
     window.addEventListener("focus", refreshDateFilters);
-    return () => window.removeEventListener("focus", refreshDateFilters);
-  }, []);
-
-  useEffect(() => {
-    const refreshDateFilters = () => setDateFilterVersion((version) => version + 1);
-    window.addEventListener("focus", refreshDateFilters);
     let timer: number | undefined;
     const scheduleMidnight = () => {
       timer = window.setTimeout(() => {
@@ -346,7 +341,7 @@ const MyTasks = ({
         .sort((a, b) => a - b)
         .join(",")
     : "";
-  useEffect(() => {
+  useEffect(deferInboxAndFinalDups && overdueCountsVersion === 0 ? () => {} : () => {
     const timeZone = browserTimeZone();
     if (!timeZone) return;
     const token = ++overdueCountsFetchToken.current;
@@ -379,6 +374,7 @@ const MyTasks = ({
     overdueCountsVersion,
     overdueViewsKey,
     runningTaskIdsKey,
+    deferInboxAndFinalDups,
   ]);
 
   const activeView = views.find((view) => view.id === activeViewId);

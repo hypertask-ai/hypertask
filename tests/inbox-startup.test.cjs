@@ -97,7 +97,7 @@ function warmFixture({ fetched = true, ready = true, idle = true } = {}) {
     setTimeout: (callback, delay) => { assert.equal(delay, 2000); const id = next++; timers.set(id, callback); return id; },
     clearTimeout: (id) => timers.delete(id),
   };
-  const start = inbox.indexOf("useEffect(() => {\n    void");
+  const start = inbox.indexOf("useEffect(() => {\n    document.addEventListener(\"pointerdown\", warmCommands");
   const end = inbox.indexOf("  const [__notifications", start);
   assert.ok(start >= 0 && end > start);
   const effects = callbacks(inbox.slice(start, end), {
@@ -114,13 +114,34 @@ function warmFixture({ fetched = true, ready = true, idle = true } = {}) {
   return { effects, calls, listeners, frames, idles, timers, advance };
 }
 
-test("split starts at mount in parallel with the read, but commands warm only on intent or after actual content paint", () => {
+function splitPreload(deferInboxAndFinalDups) {
+  const anchor = "useEffect(deferInboxAndFinalDups ? () => {} : () => {";
+  const tail = "}, [deferInboxAndFinalDups]);";
+  const start = inbox.indexOf(anchor);
+  const end = inbox.indexOf(tail, start);
+  assert.ok(start >= 0 && end > start);
+  const calls = [];
+  const [effect] = callbacks(inbox.slice(start, end + tail.length), {
+    deferInboxAndFinalDups,
+    loadInboxSplit: () => { calls.push("split"); return Promise.resolve(); },
+  });
+  effect();
+  return calls;
+}
+
+test("split preloads at mount only while the defer flag is off", () => {
+  assert.deepEqual(splitPreload(false), ["split"]);
+  assert.deepEqual(splitPreload(undefined), ["split"]);
+  assert.deepEqual(splitPreload(true), []);
+});
+
+test("commands warm only on intent or after actual content paint", () => {
   const cold = warmFixture({ fetched: false, ready: false });
   const cleanup = cold.effects[0]();
-  assert.deepEqual(cold.calls, ["split"]);
+  assert.deepEqual(cold.calls, []);
   assert.deepEqual([...cold.listeners.keys()], ["pointerdown", "touchstart", "keydown"]);
   for (const callback of cold.listeners.values()) callback();
-  assert.deepEqual(cold.calls, ["split", "commands", "commands", "commands"]);
+  assert.deepEqual(cold.calls, ["commands", "commands", "commands"]);
   cleanup(); assert.equal(cold.listeners.size, 0);
   for (const [fetched, ready] of [[false, false], [false, true], [true, false]]) {
     const f = warmFixture({ fetched, ready }); f.effects[2]();
