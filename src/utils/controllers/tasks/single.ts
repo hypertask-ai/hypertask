@@ -777,7 +777,7 @@ export async function updateTaskSingle(
     const descriptionChanged =
       requestedMutation.description !== undefined &&
       requestedMutation.description !==
-        ((taskBeforeWrite as any).description_?.content ??
+        (taskBeforeWrite.description_?.content ??
           taskBeforeWrite.description);
     scheduleTaskSummaryGeneration({
       taskId: newTask.id,

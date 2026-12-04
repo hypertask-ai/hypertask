@@ -749,7 +749,7 @@ const notificationGetAll = async (
     const inboxRows = [...quietRows, ...blockedByYouRows].map((notice) => needsYouEnabled ? { ...notice, needsYouEnabled: true } : notice);
 
     const structuredData = getInboxTabs(
-      inboxRows as any,
+      inboxRows,
       splitsNoImportant,
       showImportantSplit
     )
