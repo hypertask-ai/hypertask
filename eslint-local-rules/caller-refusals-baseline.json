@@ -1,10 +1,10 @@
 {
-  "src/lib/mcp/attachments/operation.ts": 0,
   "src/lib/mcp/attachments/storeBatch.ts": 3,
   "src/lib/mcp/auth/verifyJwt.ts": 11,
   "src/lib/mcp/boards/createBoardFromManifest.ts": 9,
   "src/lib/mcp/idempotency/idempotencyStore.ts": 2,
   "src/lib/mcp/operations/comments/operation.ts": 4,
+  "src/lib/mcp/operations/tasks/attachments/operation.ts": 0,
   "src/lib/mcp/operations/tasks/create/operation.ts": 1,
   "src/lib/mcp/operations/tasks/description-restore/operation.ts": 1,
   "src/lib/mcp/operations/tasks/description-versions/operation.ts": 1,
