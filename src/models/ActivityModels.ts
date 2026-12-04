@@ -1,5 +1,5 @@
 import { Status } from "@prisma/client";
-import { IAgent, IEstimate, IPriority, ITaskLabel, IUser } from "./model";
+import { IAgent, IEstimate, IPriority, IUser } from "./model";
 
 export interface ITaskMoveActivity {
   type: "TaskMove";
@@ -191,19 +191,33 @@ export interface ITaskEstimateActivity {
 }
 
 export type TTaskStatus = "Created" | "Assigned" | "Removed";
+export interface ITaskLabelActivityActor {
+  id: number;
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+}
+
+export interface ITaskLabelActivityLabel {
+  id: number;
+  taskId: number;
+  labelId: string;
+  label?: { id: string; value: string } | null;
+}
+
 export interface ITaskLabelActivity {
   type: "TaskLabel";
   status: TTaskStatus;
   data: {
     fromUserId: number;
     fromUserDisplayName: string;
-    fromUser?: IUser;
+    fromUser?: ITaskLabelActivityActor;
     fromAgent?: {
       id: string;
       userId: number;
       displayName: string;
       photoURL?: string | null;
     } | null;
-    toLabel: ITaskLabel;
+    toLabel: ITaskLabelActivityLabel;
   };
 }

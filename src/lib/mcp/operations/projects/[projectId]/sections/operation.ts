@@ -308,15 +308,14 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     )
 
     const projected = listQuery
-      // @ts-expect-error SectionListItem has no string index signature
-      ? tryApplyCollectionQuery(sectionList as Array<Record<string, unknown>>, listQuery, {
+      ? tryApplyCollectionQuery(sectionList, listQuery, {
           searchFields: ['section_title'],
         })
       : null
     if (projected && !projected.ok) return projected.error
     const response: ListSectionsResponse = {
       success: true,
-      sections: (projected?.value.items ?? sectionList) as SectionListItem[],
+      sections: projected?.value.items ?? sectionList,
       projectId,
       nextCursor: projected?.value.nextCursor ?? null,
     }
