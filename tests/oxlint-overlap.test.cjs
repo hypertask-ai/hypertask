@@ -11,6 +11,11 @@ const schema = JSON.parse(readFileSync(join(root, "node_modules/oxlint/configura
 const implemented = new Set(Object.keys(schema.definitions.DummyRuleMap.properties));
 const probePath = "tests/oxlint-overlap-probe.tsx";
 const staysInEslint = /^(?:local|hypertask-ui|hypertask-style|hypertask-tests|tailwindcss|@next|react-hooks|@typescript-eslint)\//;
+const normalizeRuleValue = (value) => {
+  const names = { 2: "error", 1: "warn", 0: "off" };
+  const severity = (level) => names[level] ?? level;
+  return Array.isArray(value) ? [severity(value[0]), ...value.slice(1)] : severity(value);
+};
 
 test("every rule handed to Oxlint exists and no Hypertask rule is handed over", () => {
   const ids = Object.keys(overlap);
@@ -54,7 +59,7 @@ test("supported Next rules retain the preset severity without re-enabling disabl
     .filter(([id]) => implemented.has(id)));
   assert.deepEqual(oxlintConfig.rules, expected);
   for (const id of ["react/display-name", "react/jsx-key", "jsx-a11y/alt-text"]) {
-    assert.deepEqual(overlap[id], preset[id]);
+    assert.deepEqual(normalizeRuleValue(overlap[id]), normalizeRuleValue(preset[id]));
   }
   for (const id of ["react/no-unknown-property", "react/jsx-no-target-blank", "nextjs/no-img-element"]) {
     assert.equal(overlap[id], undefined, `${id} must stay disabled`);
