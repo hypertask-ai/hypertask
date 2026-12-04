@@ -9,9 +9,6 @@ import dynamic from 'next/dynamic';
 import { ModalContainerCustom, ModalHintBar, ModalInput, ModalListContainer, ModalRowElementContainer } from "@/components/Common/CommonModalComponents";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7050_CTRL_O_LINKS_FLAG } from "@/lib/flags/keys";
-import { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-8804-visible-links-first";
 import { prioritizeVisibleLinks } from "./visibleLinks";
 const AttachmentCarousel = dynamic(() => import("@/components/Common/AttachmentsView/AttachmentsCarousel"), { ssr: false })
 interface IProps {
@@ -25,8 +22,6 @@ interface IProps {
   visibleLinks?: Set<string>;
 }
 const LinksModal = ({ display, onClose, currentTaskId, commentId, subTasks, parentTask, relatedTasks = [], visibleLinks }: IProps) => {
-  const visibleLinksFirst = useFlag(HTPR_8804_VISIBLE_LINKS_FIRST_FLAG);
-  const savedLinksEnabled = useFlag(HTPR_7050_CTRL_O_LINKS_FLAG);
   const linksInputRef = useRef<HTMLInputElement>(null)
 
   const [modal, setModal] = useState<boolean>(display);
@@ -95,17 +90,17 @@ const LinksModal = ({ display, onClose, currentTaskId, commentId, subTasks, pare
         responseArray = [...res, ...addSubAndParentTasks()]
       }
 
-      if (visibleLinksFirst && visibleLinks) responseArray = prioritizeVisibleLinks(responseArray, visibleLinks);
+      if (visibleLinks) responseArray = prioritizeVisibleLinks(responseArray, visibleLinks);
 
       const legacyGalleryLinks = res.filter(item => /\.(pdf|png|webp|jpg|jpeg|txt|code|mp4|docx|mov|xlsx|pptx|webm|)$/i.test(item.urlString) && item.urlString.startsWith("https://files.hypertask.app/"));
-      const galleryLinks = savedLinksEnabled ? res.filter(item => item.Attachment || legacyGalleryLinks.includes(item)) : legacyGalleryLinks;
+      const galleryLinks = res.filter(item => item.Attachment || legacyGalleryLinks.includes(item));
       const filteredGalleryAttachment = galleryLinks
         .map(({ urlString, title, attachmentType }) => {
           const extension = urlString.toLowerCase().match(/\.\w+$/) || [''];
           const legacyFileType = /\.(png|webp|jpg|jpeg)$/i.test(extension[0]) ?
             `image/${extension[0].split(".")[1]}` :
             `${extension[0].split(".")[1] === "mp4" || extension[0].split(".")[1] === "mov" || extension[0].split(".")[1] === "webm" ? "video/quicktime" : ""}${extension[0].split(".")[1]}`;
-          const fileType = savedLinksEnabled ? attachmentType || legacyFileType : legacyFileType;
+          const fileType = attachmentType || legacyFileType;
           return { fileSource: urlString, fileType, fileName: title };
         });
       
@@ -115,7 +110,7 @@ const LinksModal = ({ display, onClose, currentTaskId, commentId, subTasks, pare
       setSelectedIndex(0)
     } else{
       let responseArray: IUrl[] = [...addSubAndParentTasks()]
-        if (visibleLinksFirst && visibleLinks) responseArray = prioritizeVisibleLinks(responseArray, visibleLinks);
+        if (visibleLinks) responseArray = prioritizeVisibleLinks(responseArray, visibleLinks);
         setGalleryAttachments([])
         setLinks(responseArray)
         setFilteredLinks(responseArray)
@@ -129,7 +124,7 @@ const LinksModal = ({ display, onClose, currentTaskId, commentId, subTasks, pare
   }
 
   const handleLinkClick = (link: IUrl) => {
-    const isAttachment = savedLinksEnabled ? galleryAttachments.some((attachment: { fileSource: string }) => attachment.fileSource === link.urlString) : link.urlString.startsWith("https://files.hypertask.app/");
+    const isAttachment = galleryAttachments.some((attachment: { fileSource: string }) => attachment.fileSource === link.urlString);
     if (isAttachment) {
       const index = galleryAttachments.findIndex((attachment: { fileSource: string; }) => attachment.fileSource === link.urlString)
       setCurrentIndex(index)

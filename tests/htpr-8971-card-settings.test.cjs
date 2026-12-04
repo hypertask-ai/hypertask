@@ -211,7 +211,6 @@ function preferencesApi() {
     "@/utils/helperFunctions/sanitizeRichHtml": {},
     "@/lib/dictationProvider": {},
     "@/lib/configs/boardSortMode.config": {},
-    "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": {},
     "@/lib/configs/allTasks.config": {},
     "@/models/Calendar/model": {},
   });

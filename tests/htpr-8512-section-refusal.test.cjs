@@ -22,7 +22,6 @@ const { updateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
   '@/lib/api/errorMessage': errorMessage,
   '@/lib/api/refusal': refusal,
   '@/lib/flags': { isFeatureEnabled: async () => true },
-  '@/lib/flags/definitions/htpr-7990-task-move-refusal': { HTPR_7990_TASK_MOVE_REFUSAL_FLAG: 'htpr-7990-task-move-refusal' },
   '@/lib/mcp/boards/sectionLookup': sectionLookup,
 });
 const errors = load('src/lib/mcp-server/utils/errors.ts', {});
