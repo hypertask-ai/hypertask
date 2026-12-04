@@ -20,7 +20,7 @@ for (const [sha, name, lines] of [
 ]) {
   test(`${sha}: the real broken ${name} fails with the keyed-helper fix`, async () => {
     const { newUnkeyedFlagStubFindings } = await rules;
-    const source = readFileSync(join(__dirname, "fixtures/htpr-10106", `${sha}-${name}.txt`), "utf8");
+    const source = readFileSync(join(__dirname, "fixtures/htpr-10106", `${sha}-${name.replace(".test.cjs", ".cjs")}.txt`), "utf8");
     const findings = newUnkeyedFlagStubFindings(null, source, `tests/${name}`);
     assert.deepEqual(findings.map((finding) => [finding.line, finding.message]), lines.map((line) => [line, message]));
     assert.deepEqual(newUnkeyedFlagStubFindings(source, `const unrelated = 1;\n${source}`, `tests/${name}`), []);

@@ -1,6 +1,6 @@
 # HTPR-10106 historical unkeyed flag stubs
 
-These are unchanged test files from broken retirement states, saved with a `.txt`
+These are unchanged test files from broken retirement states, saved without `.test` and with a `.txt`
 suffix so test discovery cannot run them. The regression test passes their contents
 through the new-stub check as additions and asserts the exact offending lines.
 
