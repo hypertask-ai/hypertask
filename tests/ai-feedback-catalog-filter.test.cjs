@@ -2,13 +2,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
-for (const [file, exports] of [['src/lib/prisma.ts', { default: {} }], ['src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null }]]) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+const stubs = {
+  '@/lib/prisma': { default: {} },
+  '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
 }
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-const load = (file) => jiti(path.join(root, file))
+const load = (file) => loadModule(file, stubs)
 const { aiFeedbackSchema } = load('src/lib/aiFeedback/input.ts')
 const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
 const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
