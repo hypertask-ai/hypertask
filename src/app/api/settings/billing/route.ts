@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { z } from "zod";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
 import {
@@ -120,6 +121,18 @@ export async function GET(request: Request) {
   }
 }
 
+const billingBodySchema = z
+  .object({
+    teamId: z.string().trim().catch(""),
+    projectId: z
+      .union([z.string(), z.number()])
+      .transform((value) => String(value).trim())
+      .nullable()
+      .catch(null),
+    billingEmail: z.string().trim().catch(""),
+  })
+  .catch({ teamId: "", projectId: null, billingEmail: "" });
+
 export async function POST(request: Request) {
   const user = await getServerCookieUser();
 
@@ -127,20 +140,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { teamId?: unknown; projectId?: unknown; billingEmail?: unknown };
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json({ message: "Invalid request" }, { status: 400 });
   }
 
-  const teamId = typeof body.teamId === "string" ? body.teamId.trim() : "";
-  const projectId =
-    typeof body.projectId === "string" || typeof body.projectId === "number"
-      ? String(body.projectId).trim()
-      : null;
-  const billingEmail =
-    typeof body.billingEmail === "string" ? body.billingEmail.trim() : "";
+  const { teamId, projectId, billingEmail } = billingBodySchema.parse(rawBody);
 
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });

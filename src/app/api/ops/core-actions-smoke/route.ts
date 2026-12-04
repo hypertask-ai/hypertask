@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 import { checkMcpRateLimit, validateMcpAuth } from "@/lib/mcp/auth";
 import prisma from "@/lib/prisma";
@@ -29,17 +30,14 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const PRODUCTION_ORIGIN = "https://app.hypertask.ai";
 
-type ProbeBody = {
-  projectId?: unknown;
-  taskId?: unknown;
-  baseSectionId?: unknown;
-  altSectionId?: unknown;
-  agentId?: unknown;
-  runId?: unknown;
-};
-
-const positiveInteger = (value: unknown): value is number =>
-  Number.isSafeInteger(value) && Number(value) > 0;
+const probeBodySchema = z.object({
+  projectId: z.number().int().positive().safe(),
+  taskId: z.number().int().positive().safe(),
+  baseSectionId: z.number().int().positive().safe(),
+  altSectionId: z.number().int().positive().safe(),
+  agentId: z.string().min(1),
+  runId: z.string().min(1).regex(CORE_SMOKE_RUN_ID_PATTERN),
+});
 
 export async function POST(request: NextRequest) {
   if (!isProductionCoreSmokeRequest(request.url)) {
@@ -73,26 +71,15 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-  const body = parsed as ProbeBody;
-
-  if (
-    !positiveInteger(body.projectId) ||
-    !positiveInteger(body.taskId) ||
-    !positiveInteger(body.baseSectionId) ||
-    !positiveInteger(body.altSectionId) ||
-    typeof body.agentId !== "string" ||
-    !body.agentId ||
-    typeof body.runId !== "string" ||
-    !body.runId ||
-    !CORE_SMOKE_RUN_ID_PATTERN.test(body.runId)
-  ) {
+  const probe = probeBodySchema.safeParse(parsed);
+  if (!probe.success) {
     return NextResponse.json(
       { success: false, error: "Invalid fixture configuration" },
       { status: 400 },
     );
   }
   const { projectId, taskId, baseSectionId, altSectionId, agentId, runId } =
-    body;
+    probe.data;
 
   const [user, project, task] = await Promise.all([
     prisma.user.findUnique({
