@@ -1,9 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import prisma from '@/lib/prisma'
-import { resolveApiKeyExpiry } from '@/lib/apiKeys'
+import { API_KEY_MAX_EXPIRY_DAYS, resolveApiKeyExpiry } from '@/lib/apiKeys'
 import { apiKeySelect, getApiKeyOwnerFromCookies } from '@/lib/apiKeyAccess'
 
 export const runtime = 'nodejs'
+
+const updateApiKeySchema = z.object({
+  expiresInDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(API_KEY_MAX_EXPIRY_DAYS)
+    .nullable(),
+})
+
+const EXPIRY_ERROR = `expiresInDays must be a whole number of days between 1 and ${API_KEY_MAX_EXPIRY_DAYS}`
 
 export async function DELETE(
   _request: NextRequest,
@@ -78,33 +90,24 @@ export async function PATCH(
       )
     }
 
-    let parsed: unknown
-    try {
-      parsed = await request.json()
-    } catch {
+    const raw: unknown = await request.json().catch(() => null)
+    const parsed = updateApiKeySchema.safeParse(raw)
+    if (!parsed.success) {
+      const missingKey =
+        typeof raw === 'object' &&
+        raw !== null &&
+        !Array.isArray(raw) &&
+        !('expiresInDays' in raw)
       return NextResponse.json(
-        { success: false, error: 'Invalid JSON' },
+        {
+          success: false,
+          error: missingKey ? 'expiresInDays is required' : EXPIRY_ERROR,
+        },
         { status: 400 }
       )
     }
 
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      return NextResponse.json(
-        { success: false, error: 'Body must be a JSON object' },
-        { status: 400 }
-      )
-    }
-
-    const body = parsed as { expiresInDays?: unknown }
-
-    if (!('expiresInDays' in body)) {
-      return NextResponse.json(
-        { success: false, error: 'expiresInDays is required' },
-        { status: 400 }
-      )
-    }
-
-    const expiry = resolveApiKeyExpiry(body.expiresInDays ?? null)
+    const expiry = resolveApiKeyExpiry(parsed.data.expiresInDays)
     if (!expiry.ok) {
       return NextResponse.json(
         { success: false, error: expiry.error },
