@@ -36,8 +36,11 @@ function archiveSettles(page: Page) {
 }
 
 async function sendComment(page: Page, text: string) {
-  const editor = page.getByTestId('comment-composer').locator('.ProseMirror[contenteditable="true"]')
-  await expect(editor).toBeVisible()
+  const composer = page.getByTestId('comment-composer')
+  const editor = composer.locator('.ProseMirror[contenteditable="true"]')
+  await expect(composer, 'the ticket comment box is on screen').toBeVisible()
+  await composer.click()
+  await expect(editor, 'clicking the comment box loads its editor').toBeVisible({ timeout: 15_000 })
   await expect.poll(async () => {
     await editor.click()
     if (!(await editor.innerText()).includes(text)) await page.keyboard.insertText(text)
