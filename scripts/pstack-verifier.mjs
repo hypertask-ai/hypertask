@@ -551,12 +551,17 @@ export function decide({ model = {}, plan, evidence, binding, checksPassed = fal
   if (gated.demoted) return { verdict: gated.verdict, notes: gated.notes.slice(0, 500) };
   return { verdict, notes: String(model.notes ?? "").replace(/\s+/g, " ").trim().slice(0, 500) };
 }
+const APPLE_EMOJI_PNG = /^\/npm\/emoji-datasource-apple\/img\/apple\/[0-9]+\/[0-9a-f-]+\.png$/;
+function quietSubresource(seen) {
+  if (seen.origin === "https://cdn.usefathom.com") return true;
+  return seen.origin === "https://cdn.jsdelivr.net" && APPLE_EMOJI_PNG.test(seen.pathname);
+}
 export function noteForeign(list, url, origin, kind) {
   let abort = true, record = true;
   try {
     const seen = new URL(url);
     const home = seen.origin === new URL(origin).origin;
-    const quiet = kind === "subresource" && seen.origin === "https://cdn.usefathom.com";
+    const quiet = kind === "subresource" && quietSubresource(seen);
     abort = !home;
     record = abort && !quiet;
   } catch { abort = true; record = true; }
