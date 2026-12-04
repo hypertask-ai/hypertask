@@ -288,5 +288,10 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9965 replaces the existing same-origin axios mention read with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/9965"
+  },
+  "src/utils/api/archived.ts:8a319a1c8422434481a2d009e03538299d43c59a90ac368cfd5de0a71b792e49": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9976 replaces the existing same-origin axios archived-items reads with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9976"
   }
 }

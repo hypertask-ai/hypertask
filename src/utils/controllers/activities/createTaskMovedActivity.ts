@@ -1,6 +1,6 @@
 import { IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskMoveActivity } from "@/models/ActivityModels.ts";
+import { ITaskMoveActivity } from "@/models/ActivityModels";
 import { Prisma } from "@prisma/client";
 import {
   classifyTaskMoveCollapse,

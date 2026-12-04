@@ -19,7 +19,7 @@ import { useGetAllInboxArchives, useArchivedInboxMeta } from "@/hooks/Archived/u
 import { useArchivedTasksMeta, useGetAllArchivedTasks } from "@/hooks/Archived/useArchives";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import { ArchivedMeta } from "@/utils/api/archived.ts";
+import { ArchivedMeta } from "@/utils/api/archived";
 import { useArchivedRealtime } from "@/hooks/realtime/useArchivedRealtime";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";

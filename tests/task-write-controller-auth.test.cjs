@@ -275,7 +275,7 @@ function loadUpdateController(
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/api/errorMessage": execute(compile("src/lib/api/errorMessage.ts"), {}),
-    "@/models/ActivityModels.ts": {},
+    "@/models/ActivityModels": {},
     "@/models/model": {},
     "@prisma/client": {
       Prisma: { PrismaClientKnownRequestError },

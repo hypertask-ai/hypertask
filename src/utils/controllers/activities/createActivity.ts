@@ -6,7 +6,7 @@ import {
   ITaskAssignedActivity,
   ITaskArchiveActivity,
   ITaskUpdateDescriptionActivity,
-} from "@/models/ActivityModels.ts";
+} from "@/models/ActivityModels";
 import scheduleTaskSummaryGeneration from "@/pages/api/queues/FAST/generateSummary";
 import { sanitizeAgentCredentials } from "@/lib/agents/publicAgent";
 import {

@@ -1,6 +1,6 @@
 import { ITaskLabel, IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskLabelActivity, TTaskStatus } from "@/models/ActivityModels.ts";
+import { ITaskLabelActivity, TTaskStatus } from "@/models/ActivityModels";
 import type { Prisma } from "@prisma/client";
 
 interface IProps {

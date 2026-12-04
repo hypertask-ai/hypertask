@@ -1,5 +1,5 @@
 import createActivity from "./createActivity";
-import { ITaskAssignedActivity } from "@/models/ActivityModels.ts";
+import { ITaskAssignedActivity } from "@/models/ActivityModels";
 import { Prisma } from "@prisma/client";
 
 export const assignmentActivityUserSelect = {

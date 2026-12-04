@@ -17,7 +17,7 @@ import {
 } from "@/lib/boardManagement";
 import type { IProject } from "@/models/model";
 import { currentProjectAtom, currentUserAtom } from "@/store";
-import { getArchivedProjects } from "@/utils/api/archived.ts";
+import { getArchivedProjects } from "@/utils/api/archived";
 import { archiveProjectById, leaveProject } from "@/utils/api/Homepage";
 import SettingsCard from "./SettingsCard";
 import { settingsActionButtonClass } from "./SettingsBillingRow";
@@ -39,8 +39,8 @@ const BoardLifecycleSettings = () => {
   const archivedQuery = useQuery<IProject[]>({
     queryKey: ["settingsArchivedProjects", currentUser?.id],
     queryFn: async () => {
-      const response = await getArchivedProjects(currentUser!.id);
-      return Array.isArray(response.data) ? response.data : [];
+      const archived = await getArchivedProjects(currentUser!.id);
+      return Array.isArray(archived) ? archived : [];
     },
     enabled: Boolean(currentUser?.id),
     refetchOnWindowFocus: false,
