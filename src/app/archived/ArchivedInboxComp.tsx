@@ -12,7 +12,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 
 import {  INotification, ITask, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
-import { parseCookies } from 'nookies';
+import { parseClientCookies } from "@/lib/clientCookies";
 import {  useQueryClient } from '@tanstack/react-query';
 import {  scrollToCenterIfNearBottom, scrollToCenterIfNearTop } from '@/utils/helperFunctions/helperFunctions';
 import { NotificationProvider, useNotificationContext } from '@/lib/contexts/NotificationContext';
@@ -43,7 +43,7 @@ const ArchivedNotificationsContainer = ({
     if (!_currentUser){
         try {
             
-            const cookies = parseCookies()
+            const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
             

@@ -1,7 +1,7 @@
 "use client";
 import { useAuth } from "@/hooks/General/useAuth";
 import { useEffect } from "react";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import LoginComponent from "../login/LoginComponent";
 
 interface IProps {
@@ -13,18 +13,18 @@ interface IProps {
 const InviteComp = (props: IProps) => {
   useEffect(() => {
     if (props.project) {
-      nookies.set(null, "project", props.project, {
+      setClientCookie("project", props.project, {
         maxAge: 60 * 24 * 7,
         path: "/",
       });
     }
     if (props.projectInvited) {
-      nookies.set(null, "projectInvite", props.projectInvited, {
+      setClientCookie("projectInvite", props.projectInvited, {
         maxAge: 60 * 24 * 7,
         path: "/",
       });
     }
-    nookies.set(null, "inviteKey", props.inviteKey, {
+    setClientCookie("inviteKey", props.inviteKey, {
       maxAge: 60 * 24 * 7,
       path: "/",
     });
