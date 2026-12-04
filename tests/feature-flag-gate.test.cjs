@@ -186,6 +186,33 @@ test("opt-in flags still validate prefix and ceiling", async (t) => {
   assert.match(ceiling.reason, /ceiling/);
 });
 
+test("high-risk content on a generic route still needs a ticket flag", async (t) => {
+  const { dir, git } = makeRepo(t);
+  const route = "src/app/api/sections/view-visibility/route.ts";
+  const base = commit(git, "base");
+  writeFile(dir, route, "export async function GET(where) { return getProjectWhere(where); }\n");
+  const refused = await evaluate("HTPR-1 [FEATURE] section visibility", base, commit(git, "generic route"), dir);
+  assert.equal(refused.pass, false, refused.reason);
+  assert.match(refused.reason, /without a ticket-specific feature flag/);
+  writeFile(dir, route, 'import { isFeatureEnabled } from "@/lib/flags";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport async function GET(where) { return await isFeatureEnabled(OTHER_FLAG, 6) ? getProjectWhere(where) : null; }\n');
+  const gated = await evaluate("HTPR-1 [FEATURE] section visibility", base, commit(git, "gated route"), dir);
+  assert.equal(gated.pass, true, gated.reason);
+  assert.equal(gated.ownerReview, "feature-gated-ui");
+});
+
+test("high-risk gates must default to Owner and QA", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  const route = "src/app/api/billing/route.ts";
+  writeFile(dir, route, 'export function GET() { return "old"; }\n');
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-1-charge.ts", `export const CHARGE_FLAG = "htpr-1-charge";\nexport default { key: CHARGE_FLAG, kind: "feature", defaultMode: "EVERYONE", shippedOn: "${RELEASE_RISK_REQUIRED_FROM}", description: "Charge", releaseRisk: { risk: "small", reason: "Changes billing." } } as const;\n`);
+  writeFile(dir, route, 'import { isFeatureEnabled } from "@/lib/flags";\nimport { CHARGE_FLAG } from "@/lib/flags/keys";\nexport function GET() { return isFeatureEnabled(CHARGE_FLAG) ? "new" : "old"; }\n');
+  const result = await evaluate("HTPR-1 [FEATURE] charge", base, commit(git, "everyone flag"), dir);
+  assert.equal(result.pass, false, result.reason);
+  assert.match(result.reason, /must set defaultMode: "OWNER_AND_QA"/);
+});
+
 test("server-only changes require a changed ticket-specific server gate", async (t) => {
   for (const file of [
     "src/lib/mcp/operations/tasks/purge-waiting-on.ts",
@@ -224,7 +251,7 @@ test("flag gate run log has no debug lines", (t) => {
   const ungated = commit(git, "server feature");
   const refused = spawnSync(process.execPath, [script, title, base, ungated], { cwd: dir, encoding: "utf8" });
   assert.equal(refused.status, 1, refused.stderr);
-  assert.equal(
+  assert.match(
     refused.stdout,
     /^\[FEATURE\] changes money, access, permanent deletion, customer email or root layout hydration code \(src\/app\/api\/billing\/route\.ts\) without a ticket-specific feature flag\./,
   );
@@ -997,7 +1024,7 @@ test("definitions resolve string constants imported from local modules", async (
     'import { OTHER_FLAG } from "@/lib/flags/keys";\nimport { EXTERNAL_FLAG } from "@/lib/external-flags";\nconst FEATURE_FLAG_DEFINITIONS = [\n  { key: OTHER_FLAG },\n  { key: EXTERNAL_FLAG },\n];\nconst DEFAULT_FEATURE_FLAG_MODE: FeatureFlagMode = "OWNER_AND_QA";\n',
   );
   const base = commit(git, "base");
-  writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => <div />;\n");
+  writeFile(dir, "src/components/BillingWidget.tsx", "export const Widget = () => <div />;\n");
   const head = commit(git, "feature");
   const result = await evaluate("HTPR-5 [FEATURE] add widget", base, head, dir);
   assert.equal(result.pass, false);
@@ -1080,19 +1107,19 @@ test("an unused ticket-specific runtime call does not satisfy the gate", async (
   writeFile(dir, "src/lib/flags/keys.ts", 'export const OTHER_FLAG = "htpr-1-other";\nexport const WIDGET_FLAG = "htpr-5-widget";\n');
   writeFile(dir, "src/lib/flags.ts", 'import { OTHER_FLAG, WIDGET_FLAG } from "@/lib/flags/keys";\nconst FEATURE_FLAG_DEFINITIONS = [\n  { key: OTHER_FLAG },\n  { key: WIDGET_FLAG },\n];\nconst DEFAULT_FEATURE_FLAG_MODE = "OWNER_AND_QA";\n');
   const base = commit(git, "base");
-  writeFile(dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { WIDGET_FLAG } from "@/lib/flags/keys";\nexport function Widget() { useFlag(WIDGET_FLAG); return <div />; }\n');
+  writeFile(dir, "src/components/BillingWidget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { WIDGET_FLAG } from "@/lib/flags/keys";\nexport function Widget() { useFlag(WIDGET_FLAG); return <div />; }\n');
   const head = commit(git, "feature");
   assert.equal((await evaluate("HTPR-5 [FEATURE] add widget", base, head, dir)).pass, false);
 
   const emptyBranch = makeRepo(t);
   const emptyBranchBase = commit(emptyBranch.git, "base");
-  writeFile(emptyBranch.dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport function Widget() { if (useFlag(OTHER_FLAG)) {} return <div />; }\n');
+  writeFile(emptyBranch.dir, "src/components/BillingWidget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport function Widget() { if (useFlag(OTHER_FLAG)) {} return <div />; }\n');
   const emptyBranchHead = commit(emptyBranch.git, "empty gate");
   assert.equal((await evaluate("HTPR-1 [FEATURE] add widget", emptyBranchBase, emptyBranchHead, emptyBranch.dir)).pass, false);
 
   const inertBranch = makeRepo(t);
   const inertBranchBase = commit(inertBranch.git, "base");
-  writeFile(inertBranch.dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport function Widget() { if (useFlag(OTHER_FLAG)) { const ignored = 1; } return <div />; }\n');
+  writeFile(inertBranch.dir, "src/components/BillingWidget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport function Widget() { if (useFlag(OTHER_FLAG)) { const ignored = 1; } return <div />; }\n');
   const inertBranchHead = commit(inertBranch.git, "inert gate");
   assert.equal((await evaluate("HTPR-1 [FEATURE] add widget", inertBranchBase, inertBranchHead, inertBranch.dir)).pass, false);
 });
@@ -1311,7 +1338,7 @@ test("a key added only to the registry cannot count as an existing runtime gate"
   const { dir, git } = makeRepo(t);
   const base = commit(git, "base");
   writeFile(dir, "src/lib/flags/keys.ts", 'export const OTHER_FLAG = "htpr-1-other";\nexport const DECOY_FLAG = "htpr-5-decoy";\n');
-  writeFile(dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { DECOY_FLAG } from "@/lib/flags/keys";\nexport const Widget = () => useFlag(DECOY_FLAG) ? <div /> : null;\n');
+  writeFile(dir, "src/components/BillingWidget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { DECOY_FLAG } from "@/lib/flags/keys";\nexport const Widget = () => useFlag(DECOY_FLAG) ? <div /> : null;\n');
   const head = commit(git, "registry-only decoy");
   assert.equal((await evaluate("HTPR-5 [FEATURE] add widget", base, head, dir)).pass, false);
 });
@@ -1343,7 +1370,7 @@ test("parenless new expressions near a gate do not crash the evaluator", async (
 test("statically unreachable helper calls do not count as runtime gates", async (t) => {
   const shortCircuit = makeRepo(t);
   const shortCircuitBase = commit(shortCircuit.git, "base");
-  writeFile(shortCircuit.dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport const Widget = () => false && useFlag(OTHER_FLAG) ? <div /> : null;\n');
+  writeFile(shortCircuit.dir, "src/components/BillingWidget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { OTHER_FLAG } from "@/lib/flags/keys";\nexport const Widget = () => false && useFlag(OTHER_FLAG) ? <div /> : null;\n');
   const shortCircuitHead = commit(shortCircuit.git, "dead short circuit");
   assert.equal((await evaluate("HTPR-1 [FEATURE] add widget", shortCircuitBase, shortCircuitHead, shortCircuit.dir)).pass, false);
 
@@ -1977,7 +2004,7 @@ test("production UI changes do not count against an exempt bugfix repair", async
 test("production's own server gate does not excuse a stale-base repair", async (t) => {
   for (const ownGate of [false, true]) {
     const { dir, git } = makeRepo(t);
-    const chatRoute = "src/app/api/agent-chat/messages/route.ts";
+    const chatRoute = "src/app/api/billing/messages/route.ts";
     writeFile(dir, "src/lib/flags/keys.ts", 'export const OTHER_FLAG = "htpr-1-other";\nexport const CHAT_FLAG = "htpr-2-chat";\n');
     writeFile(dir, "src/lib/flags.ts", 'import { OTHER_FLAG, CHAT_FLAG } from "@/lib/flags/keys";\nconst FEATURE_FLAG_DEFINITIONS = [\n  { key: OTHER_FLAG },\n  { key: CHAT_FLAG },\n];\nconst DEFAULT_FEATURE_FLAG_MODE = "OWNER_AND_QA";\n');
     writeFile(dir, chatRoute, 'export async function POST() {\n  return new Response("base");\n}\n');
@@ -2013,7 +2040,7 @@ test("production's own server gate does not excuse a stale-base repair", async (
     const head = git(["rev-parse", "HEAD"]).trim();
     const result = await evaluate("HTPR-2 [FEATURE] repair the chat window", common, head, dir);
     assert.equal(result.pass, ownGate, result.reason);
-    if (!ownGate) assert.match(result.reason, /changes server behavior/);
+    if (!ownGate) assert.match(result.reason, /without a ticket-specific feature flag/);
   }
 });
 
@@ -2041,12 +2068,12 @@ test("runtime flag keys must come from their own registered definition or a supp
     ["@/lib/flags/definitions/htpr-1-missing", false],
     ["../lib/flags/definitions/htpr-1-missing", false],
   ]) {
-    writeFile(dir, "src/components/Widget.tsx", `import { OTHER_FLAG as ticketFlag } from "${moduleName}";\nimport { useFlag } from "@/hooks/useFlag";\nexport const Widget = () => useFlag(ticketFlag) ? <div>Widget</div> : null;\n`);
+    writeFile(dir, "src/components/BillingWidget.tsx", `import { OTHER_FLAG as ticketFlag } from "${moduleName}";\nimport { useFlag } from "@/hooks/useFlag";\nexport const Widget = () => useFlag(ticketFlag) ? <div>Widget</div> : null;\n`);
     const head = commit(git, `import from ${moduleName}`);
     const result = await evaluate("HTPR-1 [FEATURE] Widget", base, head, dir);
     assert.equal(result.pass, pass, `${moduleName}: ${result.reason}`);
     if (pass) assert.equal(result.ownerReview, "feature-gated-ui");
-    else assert.match(result.reason, /without a feature flag/);
+    else assert.match(result.reason, /without a ticket-specific feature flag/);
   }
 });
 
@@ -2581,7 +2608,7 @@ test("sidebar lazy-runtime gating is visible at the exported entry, not hidden i
     ["old hidden effect branch", 'useEffect(() => { if (!agentSidebarChatsEnabled) return; setSidebarRequested(new URLSearchParams(window.location.search).has("agentSidebar")); }, [agentSidebarChatsEnabled]);', false],
   ]) {
     const fixture = makeRepo(t), base = commit(fixture.git, "base");
-    writeFile(fixture.dir, "src/components/Provider.tsx", `import { useEffect } from "react";
+    writeFile(fixture.dir, "src/components/BillingProvider.tsx", `import { useEffect } from "react";
 import { useFlag } from "@/hooks/useFlag";
 import { OTHER_FLAG } from "@/lib/flags/keys";
 export function Provider() {
@@ -3166,7 +3193,7 @@ test('formatter consumer boundaries preserve action and JavaScript rendering gat
   for (const [name, extension, source, expected] of cases) {
     const { dir, git } = makeRepo(t), base = commit(git, 'base');
     writeFile(dir, 'src/lib/formatter.ts', 'export function format(enabled) { return enabled; }');
-    writeFile(dir, `src/components/Widget.${extension}`, 'import {useFlag} from "@/hooks/useFlag";\nimport {OTHER_FLAG} from "@/lib/flags/keys";\nimport {format} from "@/lib/formatter";\n' + source);
+    writeFile(dir, `src/components/BillingWidget.${extension}`, 'import {useFlag} from "@/hooks/useFlag";\nimport {OTHER_FLAG} from "@/lib/flags/keys";\nimport {format} from "@/lib/formatter";\n' + source);
     assert.equal((await evaluate('HTPR-1 [FEATURE] formatter consumer boundary', base, commit(git, name), dir)).pass, expected, name);
   }
 });

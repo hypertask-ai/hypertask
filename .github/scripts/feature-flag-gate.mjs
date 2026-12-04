@@ -14,6 +14,8 @@ const HIGH_RISK_TOKENS = new Set([
   "delete", "deleted", "deletion", "erase", "purge",
   "email", "emails", "mail", "mailer", "mailers", "smtp",
 ]);
+const HIGH_RISK_CONTENT =
+  /\b(?:stripe|settleSeatBillingWrite|getProjectWhere|projectContentAccessWhere|hasProjectAccess|requireAuth|verifyMcpToken|permanentlyDelete|sendEmail|sendMail|nodemailer|resend)\b|\.delete(?:Many)?\s*\(/i;
 const FLAG_KEY_MODULES = new Set(["@/lib/flags", "@/lib/flags/keys"]);
 const UI_INCLUDE = [
   /^src\/components\//,
@@ -55,6 +57,11 @@ function isUiFile(path) {
 function isHighRiskPath(path) {
   const tokens = path.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
   return tokens.some((token) => HIGH_RISK_TOKENS.has(token));
+}
+
+function hasHighRiskDiffContent(diffBase, headSha, path) {
+  const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
+  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && HIGH_RISK_CONTENT.test(row));
 }
 
 function isServerFile(path) {
@@ -2564,7 +2571,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const uiFiles = changedFiles.filter(isUiFile);
   const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
-  const highRiskFiles = runtimeFiles.filter(isHighRiskPath);
+  const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || hasHighRiskDiffContent(diffBase, headSha, path));
   if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
     try {
       validateFlagCeiling({ baseSha, headSha, changedFiles });
@@ -2702,6 +2709,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     const gatedFiles = new Set();
     const gatedKeys = new Set();
     const layoutGatedKeys = new Set();
+    const highRiskGatedKeys = new Set();
 
     for (const path of runtimeFiles) {
       try {
@@ -2724,6 +2732,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         if (isServerFile(path)) hasServerGate = true;
         const covered = runtimeGateCoveredUiFiles(headSha, path, uiFiles);
         if (layoutHydrationFiles.some((hydrationPath) => covered.has(hydrationPath))) layoutGatedKeys.add(key);
+        if (highRiskFiles.includes(path) || highRiskFiles.some((hr) => covered.has(hr))) highRiskGatedKeys.add(key);
         for (const uiPath of covered) { coveredUiFiles.add(uiPath); gatedFiles.add(uiPath); }
       }
     }
@@ -2741,12 +2750,31 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
       const requiredFiles = [...new Set([...highRiskFiles, ...layoutHydrationFiles])].filter((path) => showAt(headSha, path) != null);
       const ungated = requiredFiles.filter((path) => !gatedFiles.has(path));
       if (ungated.length > 0) {
+        if (ungated.some((path) => layoutHydrationFiles.includes(path))) {
+          return failure(
+            `[${tag}] changes server screen snapshots or the root provider that drive client layout ` +
+            `(${ungated.slice(0, 5).join(", ")}) without a ticket-specific feature flag. ` +
+            "src/lib/firstScreen/* and src/utils/Providers.tsx shape the hydrated board and sidebar for every user, " +
+            `so they need an OWNER_AND_QA feature flag even on [SPEED] pull requests. Define ` +
+            `src/lib/flags/definitions/${ticketPrefix}<name>.ts and call useFlag/isFeatureEnabled.`,
+          );
+        }
         return failure(
           `[${tag}] changes money, access, permanent deletion, customer email or root layout hydration code ` +
           `(${ungated.slice(0, 5).join(", ")}) without a ticket-specific feature flag. Define ` +
           `src/lib/flags/definitions/${ticketPrefix}<name>.ts, gate every changed high-risk file with useFlag/isFeatureEnabled, ` +
           'and set defaultMode: "OWNER_AND_QA" for src/lib/firstScreen/* and src/utils/Providers.tsx.',
         );
+      }
+      for (const key of highRiskGatedKeys) {
+        const defaultMode = headDefinitions.defaultModes.get(key);
+        if (defaultMode !== "OWNER_AND_QA") {
+          return failure(
+            `[${tag}] gates changed high-risk files (${highRiskFiles.slice(0, 5).join(", ")}) with feature flag ${key}, ` +
+            `which defaults to ${defaultMode ?? "an unknown mode"}. High-risk money, access, permanent deletion and ` +
+            'customer email changes must set defaultMode: "OWNER_AND_QA".',
+          );
+        }
       }
       return { pass: true, ownerReview: "feature-gated-ui", reason: `[${tag}] gates every changed high-risk file (${requiredFiles.slice(0, 5).join(", ")}) with ticket-specific feature flag ${[...gatedKeys].join(", ")}.` };
     }
@@ -2765,7 +2793,11 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     }
     if (added.length > 0) {
       const unused = added.filter((key) => !gatedKeys.has(key));
-      if (unused.length > 0) return failure(`New feature flag ${unused[0]} is not called from changed code. New flags must gate the change with useFlag/isFeatureEnabled on an added or modified source line.`);
+      if (unused.length > 0) return failure(`New feature flag ${unused[0]} is not called from changed code. New flags must call useFlag/isFeatureEnabled on an added or modified source line.`);
+      const uncoveredUi = requiredUiFiles.filter((path) => !coveredUiFiles.has(path));
+      if (uncoveredUi.length > 0) {
+        return failure(`[${tag}] adds feature flag ${added[0]} but does not gate every changed UI file (${uncoveredUi.slice(0, 5).join(", ")}) with it.`);
+      }
       return { pass: true, ownerReview: "feature-gated-ui", reason: `[${tag}] calls ticket-specific feature gate ${[...gatedKeys].join(", ")} in changed code.` };
     }
   } catch (error) {
