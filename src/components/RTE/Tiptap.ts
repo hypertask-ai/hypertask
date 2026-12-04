@@ -46,7 +46,8 @@ import { useFlag } from "@/hooks/useFlag";
 import { withMentionBackspaceDeletion } from "./Extensions/DeleteMentionOnBackspace";
 import { LinkableMention } from "./Extensions/LinkableMention";
 import { SafeSplitBlock } from "./Extensions/SafeSplitBlock";
-import { writingAssistanceEditorProps, LocalWritingAssistance, editorAttributesForMode } from "./writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance } from "./writingAssistance";
+import { editorAttributesForMode } from "./editorAccessibility";
 
 const defaultScrollMargin = 5;
 const descriptionCaretTopGutter = 8;
@@ -81,6 +82,7 @@ interface IProps {
   mentionProjectId?: number | null;
   placeholder?: string;
   placeholderOverrideRef?: MutableRefObject<string | null>;
+  ariaLabel?: string;
 }
 const useTiptap = ({
   mode,
@@ -91,6 +93,7 @@ const useTiptap = ({
   mentionProjectId,
   placeholder,
   placeholderOverrideRef,
+  ariaLabel,
 }: IProps) => {
   const skillProjectIdRef = useRef(mentionProjectId);
   skillProjectIdRef.current = mentionProjectId;
@@ -103,7 +106,11 @@ const useTiptap = ({
   const editorRef = useRef<Editor | null>(null);
   const [initialContent] = useState(defaultContent);
   const editorProps = useMemo(() => {
-    const attributes = editorAttributesForMode(mode);
+    const attributes = editorAttributesForMode(
+      mode,
+      ariaLabel,
+      writingAssistanceEditorProps.attributes,
+    );
     if (mode !== "read-edit-description") {
       return { ...writingAssistanceEditorProps, attributes };
     }
@@ -127,7 +134,7 @@ const useTiptap = ({
       },
     };
 
-  }, [mode]);
+  }, [mode, ariaLabel]);
   const [defaultPlaceholder] = useState(
     () =>
       placeholder ??
