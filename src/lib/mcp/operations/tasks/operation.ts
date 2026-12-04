@@ -930,7 +930,7 @@ export async function GET(request: NextRequest) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
     reportMcpOperationCrash(request, error)
-    console.error('[MCP] tasks', {
+    console.warn('[MCP] tasks', {
       user: userObj,
       error,
       message: error instanceof Error ? error.message : String(error),

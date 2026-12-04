@@ -201,7 +201,7 @@ export async function deliverBoardWebhook(
   })
 
   if (failedPermanently) {
-    console.error(
+    console.warn(
       `[board-webhook] delivery failed after ${attemptCount} attempts (${result.statusCode ? `HTTP ${result.statusCode}` : 'no response'})`
     )
   } else {
@@ -249,7 +249,7 @@ export async function sweepBoardWebhookDeliveries(limit = 100): Promise<number> 
     data: { status: 'failed', processingAt: null },
   })
   for (let i = 0; i < exhausted.count; i++) {
-    console.error('[board-webhook] delivery failed after its worker stopped (no response)')
+    console.warn('[board-webhook] delivery failed after its worker stopped (no response)')
   }
 
   const due = await prisma.boardWebhookDelivery.findMany({
