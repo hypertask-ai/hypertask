@@ -513,8 +513,7 @@ function loadService({
     },
   });
   const servicePath = "src/lib/agentRuns/service.ts";
-  delete require.cache[path.join(root, servicePath)];
-  delete require.cache[path.join(root, "src/lib/agentRuns/chatTurn.ts")];
+  for (const p of [servicePath, "src/lib/agentRuns/chatTurn.ts"]) delete require.cache[path.join(root, p)];
   return {
     service: load(servicePath),
     db,
