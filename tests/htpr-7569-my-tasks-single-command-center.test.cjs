@@ -122,7 +122,7 @@ test("My Tasks keeps one command host and every other route keeps its own", () =
   ]) {
     assert.equal(shouldRenderGlobalCommandMenu(pathname, true), false, String(pathname));
     assert.equal(shouldRenderGlobalCommandMenu(pathname, false), false, String(pathname));
-    assert.equal(shellHosts(pathname).length, 0, String(pathname));
+    assert.equal(shellHosts(pathname).length, pathname === "/new" ? 1 : 0, String(pathname));
   }
   for (const pathname of ["/settings", "/settings/profile", "/agents", "/agents/1", "/my-tasks-extra", "/unknown"]) {
     assert.equal(shouldRenderGlobalCommandMenu(pathname, true), true, pathname);

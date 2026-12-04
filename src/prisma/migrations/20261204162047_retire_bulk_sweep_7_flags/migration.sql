@@ -1,4 +1,3 @@
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7559-enter-runs-search';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7569-my-tasks-single-command-center';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7586-one-questions-call';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7657-one-toast';

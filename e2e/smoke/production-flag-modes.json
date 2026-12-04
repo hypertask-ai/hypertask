@@ -84,6 +84,7 @@
     "htpr-7547-search-lazy-closed": "EVERYONE",
     "htpr-7552-agent-code-signin": "OWNER_AND_QA",
     "htpr-7553-email-straight-board": "OWNER_AND_QA",
+    "htpr-7559-enter-runs-search": "EVERYONE",
     "htpr-7560-flag-reader-subscribe": "EVERYONE",
     "htpr-7582-agent-access-request": "OFF",
     "htpr-7585-ctrlj-waits-for-flags": "EVERYONE",

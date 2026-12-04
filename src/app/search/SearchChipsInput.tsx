@@ -2,7 +2,7 @@
 
 import UserAvatar from "@/components/Common/UserAvatar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
+import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
 import { isMobileSearchSubmit, mobileSearchPickerBounds } from "@/lib/search/mobile";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
@@ -40,7 +40,8 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const composingRef = useRef(false);
   const [mobileBounds, setMobileBounds] = useState<(ReturnType<typeof mobileSearchPickerBounds> & { left: number; width: number }) | null>(null);
   const layoutEnabled = layoutRequested;
-  const enterRunsSearchEnabled = (layoutEnabled) && !mobileEnabled;
+  const enterRunsSearchFlagEnabled = useFlag(HTPR_7559_ENTER_RUNS_SEARCH_FLAG);
+  const enterRunsSearchEnabled = enterRunsSearchFlagEnabled && layoutEnabled && !mobileEnabled;
   const labelScopeEnabled = layoutEnabled;
   const escLeavesEnabled = useFlag(HTPR_6994_SEARCH_ESC_LEAVES_FLAG);
   const escFooterText = (escLeavesEnabled) ? 'Esc to go back' : 'Esc to close';

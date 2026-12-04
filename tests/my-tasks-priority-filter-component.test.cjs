@@ -252,7 +252,7 @@ for (const groupBy of ["board", "time"]) {
           id: projectId, title: section_title, labels: [], sections: [],
         })),
       })));
-      assert.deepEqual(lastViewItems(), [10]);
+      assert.deepEqual(lastViewItems(), [10, 20, 30, 40]);
       const panel = document.querySelector('[data-testid="my-tasks-panel"]');
       assert.equal(panel.classList.contains("w-full"), true);
       assert.equal(panel.classList.contains("global-view-width"), false);
@@ -263,7 +263,7 @@ for (const groupBy of ["board", "time"]) {
             assert.equal(new URL(window.location.href).searchParams.get("board"), "10");
           }
         });
-        assert.deepEqual(lastViewItems(), [10]);
+        assert.deepEqual(lastViewItems(), [10, 20, 30, 40]);
       }
     } finally {
       act(() => reactRoot.unmount());

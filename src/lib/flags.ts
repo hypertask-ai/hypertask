@@ -39,7 +39,6 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
-  "htpr-7559-enter-runs-search",
   "htpr-7569-my-tasks-single-command-center",
   "htpr-7586-one-questions-call",
   "htpr-7657-one-toast",
