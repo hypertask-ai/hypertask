@@ -76,6 +76,12 @@ Open `/reminders`. Move with J or K. Press Enter and confirm the ticket opens.
 Press E, or the Remind now check, on a sandbox reminder.
 Confirm the toast Please check your inbox! Then find that item in the inbox.
 
+On an inbox row, open the snooze menu and move through the options with the
+arrow keys. The active option changes background and nothing else, with no size
+or position tween, because `src/components/Modals/RemindMe/RemindMeComponent.tsx`
+animates colour only. With the OS reduce-motion setting on, the highlight and
+the inbox list stop sliding entirely.
+
 ### Decisions
 
 Turn `htpr-7092-decisions` on for the QA account.

@@ -54,7 +54,7 @@ export async function generateViewport() {
   return {
     width: "device-width",
     initialScale: 1,
-    maximumScale: device.isMobile ? 1 : 1.2,
+    maximumScale: device.isMobile ? 1 : 5,
     userScalable: device.isMobile ? false : true,
     minimumScale: device.isMobile ? 1 : 0.5,
     viewportFit: "cover",

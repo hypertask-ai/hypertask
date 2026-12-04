@@ -1,12 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
+const stubs = {};
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 const owner = 6;
@@ -52,15 +51,7 @@ stubModule("src/lib/prisma.ts", {
   },
 });
 
-const jiti = require("jiti")(path.join(root, "tests/agent-owned-resolution.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-
-const { ownedAgentSlugs, resolveOwnedAgent } = jiti(
-  path.join(root, "src/lib/agents/ownedSlugs.ts")
-);
+const { ownedAgentSlugs, resolveOwnedAgent } = loadModule("src/lib/agents/ownedSlugs.ts", stubs);
 
 test("an owner resolves their own agent by id and by slug", async () => {
   assert.deepEqual(await resolveOwnedAgent(owner, agents[0].id), {
