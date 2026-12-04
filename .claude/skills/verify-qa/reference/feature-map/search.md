@@ -14,6 +14,7 @@ Fuzzy-person search is permanent for everyone: typed `from:`/`assignee:` names o
 - `search-once` With `htpr-7502-search-once` on, that full page load does not send the search a second time when the server already started the same query. Off, the page sends the search again.
 - `search-lookups` With `htpr-9015-search-lookups` on, AI search remembers one team route for a minute, reuses the Task Writer ticket search, and skips the memory list when board memory is off. The tickets returned stay the same. Off repeats those lookups.
 - `phone-search-stable` With `htpr-9829-board-mobile-layout-stability` on, phone `/search` (`src/app/search/SearchChipsInput.tsx`) reserves a 44px chip row, and suggestions stay invisible and out of the page flow until their fixed position is measured. Off keeps the 40px row and shows suggestions in place first.
+- `phone-search-dock` Phone `/search` at 390x844 (`src/styles/globals.scss` rule `.mobile-tab-bar-content .search-autocomplete`) ends at the top of the bottom navigation bar and scrolls on its own; the last Recent search, Tip or result row sits fully above the bar and a scroll at the end does not move the page behind. The focused suggestion overlay (`mobileSearchPickerStyle`, `watchMobileDockHeight` in `src/lib/search/mobile.ts`) contains overscroll and re-measures when the bar mounts or changes height, so it never paints over the bar icons. Desktop is unchanged. Proof: `node --test tests/htpr-9882-mobile-search-dock.test.cjs`.
 
 ## How to get to it (user POV)
 
