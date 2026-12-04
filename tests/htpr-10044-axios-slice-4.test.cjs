@@ -23,7 +23,7 @@ test("single ticket reads go through the http client", async () => {
     "@/store": { currentProjectAtom: {} },
     "@/hooks/General/useCurrentUserCheckFromCookies": { default: () => ({ id: 6 }) },
     "@/lib/httpClient": { getJson: async (url) => { calls.push(url); return { id: 42, title: "Ticket" }; } },
-  });
+  }).default();
 
   assert.deepEqual(await getTask(42), { id: 42, title: "Ticket" });
   assert.deepEqual(calls, ["/api/tasks/single?id=42"]);

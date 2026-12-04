@@ -112,7 +112,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       if (repeated) document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
     const count = calls.length;
-    await React.act(async () => settle({ status: 200, data: updatedProjectView }));
+    await React.act(async () => settle(updatedProjectView));
     const closed = !document.querySelector("#confirm-delete-view");
     return { count, calls, errors, closed };
   } finally {
