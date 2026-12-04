@@ -82,7 +82,7 @@ test("archiving a blocker survives a warm board refresh, a fresh reload, and exp
   };
   const homepage = load("src/utils/api/Homepage/index.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), getJsonWithResponse: (...args) => api.get(...args) } });
   const archiveTask = load("src/utils/api/global/apiHelpers/archiveTask.ts", { "@/lib/httpClient": { postJson: async (url, body) => (await api.post(url, body)).data } }).default;
-  const typedClient = load("src/lib/api/typedClient.ts", { axios: api });
+  const typedClient = load("src/lib/api/typedClient.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args) } });
   const boards = load("src/hooks/Homepage/useGetBoards.ts", { "@/utils/api/Homepage": homepage, "@/lib/api/typedClient": typedClient });
   const reconcile = load("src/lib/boardSync/reconcileActiveBoardQuery.ts", { "@/utils/api/Homepage": homepage });
   const store = require("../src/store");
