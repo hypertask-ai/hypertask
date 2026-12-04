@@ -168,7 +168,7 @@ for (const [name, heartbeat, expectedSteps] of [
 ]) {
   test(`${name} stops at ${expectedSteps} completed steps`, async () => {
     let executed = 0;
-    const tools = { fixture_read: ai.tool({
+    const tools = { hypertask_list_tasks: ai.tool({
       inputSchema: z.object({}).strict(),
       execute: async () => { executed++; return { success: true }; },
     }) };
@@ -176,7 +176,7 @@ for (const [name, heartbeat, expectedSteps] of [
       { type: "text-start", id: "text" },
       { type: "text-delta", id: "text", delta: "Reading." },
       { type: "text-end", id: "text" },
-      toolCall("fixture_read", {}),
+      toolCall("hypertask_list_tasks", {}),
     ]) });
     const state = { ...stateFor(model), actingAgent: { id: "fixture-agent" },
       heartbeatExecutionId: heartbeat ? "fixture-heartbeat" : undefined };
@@ -193,13 +193,13 @@ for (const [name, heartbeat, expectedSteps] of [
 
 test("heartbeat empty-stream retry uses only its three remaining steps", async () => {
   let executed = 0;
-  const tools = { fixture_read: ai.tool({
+  const tools = { hypertask_list_tasks: ai.tool({
     inputSchema: z.object({}).strict(),
     execute: async () => { executed++; return { success: true }; },
   }) };
   const model = new MockLanguageModelV4({
     doStream: streamResult([]),
-    doGenerate: () => ({ content: [toolCall("fixture_read", {})], usage,
+    doGenerate: () => ({ content: [toolCall("hypertask_list_tasks", {})], usage,
       finishReason: { unified: "tool-calls" }, warnings: [] }),
   });
   const state = { ...stateFor(model), heartbeatExecutionId: "fixture-heartbeat",

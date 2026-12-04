@@ -73,7 +73,9 @@ function server({ partial = false, throws = false, disconnect = false, complete 
       },
     },
     "@/lib/ai/tools/constants": { MAX_TOOL_STEPS: 3, SSE_HEADERS: { "Content-Type": "text/event-stream" } },
+    "@/lib/ai/tools/deferredTools": { deferredChatTools: (tools) => ({ tools, prepareStep: undefined }) },
     "@/lib/ai/chatStream/errors": {
+      normalizeProviderAuthError: async (error) => error,
       sseFrame: (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
       reportHandledChatError: async (error) => { throw error; },
       includedAllowanceError: () => false,

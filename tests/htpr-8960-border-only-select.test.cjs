@@ -147,7 +147,7 @@ for (const blocked of [false, true]) {
   });
 }
 
-test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click open a new tab", () => {
+test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click toggle selection", () => {
   const h = harness(true);
   try {
     h.render({});
@@ -160,10 +160,10 @@ test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click open a
     assert.deepEqual(h.calls.selected, [[42, true]]);
     for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { ctrlKey: true, shiftKey: true }, { metaKey: true, shiftKey: true }]) {
       h.click(modifier);
-      assert.equal(h.defaultPrevented, false, `${JSON.stringify(modifier)} keeps the new tab`);
+      assert.equal(h.defaultPrevented, true, `${JSON.stringify(modifier)} selects instead of opening a new tab`);
     }
     assert.equal(h.calls.opened, 1);
-    assert.deepEqual(h.calls.selected, [[42, true]]);
+    assert.deepEqual(h.calls.selected, [[42, true], [42, false], [42, false], [42, true], [42, true]]);
   } finally {
     h.close();
   }
@@ -180,8 +180,8 @@ test("flag on: while cards are selected a plain click toggles instead of opening
     assert.deepEqual(h.calls.selected, [[42, false], [42, false]]);
     assert.equal(h.calls.opened, 0);
     h.click({ ctrlKey: true });
-    assert.equal(h.defaultPrevented, false);
-    assert.equal(h.calls.selected.length, 2);
+    assert.equal(h.defaultPrevented, true);
+    assert.equal(h.calls.selected.length, 3);
   } finally {
     h.close();
   }
