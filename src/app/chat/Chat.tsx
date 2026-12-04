@@ -45,61 +45,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const FULL_SCREEN_CHAT_RAIL_MIN_PX = 200;
-const FULL_SCREEN_CHAT_RAIL_MAX_PX = 480;
-
-function clampFullScreenChatRailWidth(width: number) {
-  return Math.max(
-    FULL_SCREEN_CHAT_RAIL_MIN_PX,
-    Math.min(FULL_SCREEN_CHAT_RAIL_MAX_PX, width)
-  );
-}
-
-type HistorySession = ChatContextType["historySessions"][number];
-
-type SessionGroup = {
-  title: "Today" | "Previous 7 days" | "Older";
-  sessions: HistorySession[];
-};
-
-type FullScreenChatScope = number | null;
+import {
+  FULL_SCREEN_CHAT_RAIL_MIN_PX,
+  FULL_SCREEN_CHAT_RAIL_MAX_PX,
+  clampFullScreenChatRailWidth,
+  projectLabel,
+  focusChatComposer,
+  getChatRailSessions,
+  type HistorySession,
+  type FullScreenChatScope,
+} from "./chatRailHelpers";
 
 type ChatProps = {
   initialSessionId?: string;
 };
-
-function projectLabel(project: IProject) {
-  return project.title ?? project.name;
-}
-
-function groupSessions(sessions: HistorySession[]): SessionGroup[] {
-  const now = new Date();
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  ).getTime();
-  const previousSevenDays = startOfToday - 7 * MS_PER_DAY;
-  const groups: SessionGroup[] = [
-    { title: "Today", sessions: [] },
-    { title: "Previous 7 days", sessions: [] },
-    { title: "Older", sessions: [] },
-  ];
-
-  sessions.forEach((session) => {
-    const updatedAt = new Date(session.updatedAt).getTime();
-    if (updatedAt >= startOfToday) {
-      groups[0].sessions.push(session);
-    } else if (updatedAt >= previousSevenDays) {
-      groups[1].sessions.push(session);
-    } else {
-      groups[2].sessions.push(session);
-    }
-  });
-
-  return groups.filter((group) => group.sessions.length > 0);
-}
 
 function FullScreenChatRailResizeHandle() {
   const [widthState, setWidthPx] = useRecoilState(fullScreenChatRailWidthAtom);
@@ -345,13 +304,6 @@ function ChatRailFilterRow({
   );
 }
 
-function focusChatComposer(editor: ChatContextType["editor"]) {
-  const dom = editor?.view?.dom as HTMLElement | undefined;
-  if (!dom || !document.contains(dom)) return false;
-  try { dom.focus({ preventScroll: true }); } catch {}
-  return document.activeElement === dom;
-}
-
 function CtrlTabSessionSwitch({
   groups,
   currentSessionId,
@@ -520,36 +472,9 @@ export default function Chat({ initialSessionId }: ChatProps) {
     setFullScreenChatScope,
   ]);
 
-  const { pinnedSessions, sessionGroups } = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const visibleSessions = railSessions
-      .filter((session) => "hasMessages" in session ? session.hasMessages : (session.messages?.length ?? 0) > 0)
-      .filter((session) =>
-        fullScreenChatScope === null
-          ? true
-          : session.projectId === fullScreenChatScope
-      )
-      .filter((session) => session.title.toLowerCase().includes(query))
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
-    const pinnedSessionIds = new Set(aiChatPinnedSessionIds);
-
-    return {
-      pinnedSessions: visibleSessions.filter((session) =>
-        pinnedSessionIds.has(session.id)
-      ),
-      sessionGroups: groupSessions(
-        visibleSessions.filter((session) => !pinnedSessionIds.has(session.id))
-      ),
-    };
-  }, [
-    aiChatPinnedSessionIds,
-    searchQuery,
-    railSessions,
-    fullScreenChatScope,
-  ]);
+  const { pinnedSessions, sessionGroups } = useMemo(() => getChatRailSessions(
+    railSessions, fullScreenChatScope, aiChatPinnedSessionIds, searchQuery
+  ), [aiChatPinnedSessionIds, searchQuery, railSessions, fullScreenChatScope]);
   const displayedSessionGroups = useMemo(() => [
     ...(pinnedSessions.length > 0
       ? [{ title: "Pinned" as const, sessions: pinnedSessions }]
