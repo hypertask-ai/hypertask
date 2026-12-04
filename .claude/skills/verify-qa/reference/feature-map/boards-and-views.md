@@ -436,3 +436,18 @@ while the Command center stays closed. Press Escape to close. Check the bar in
 Light, AMOLED and Graphite 2. With the flag off the bar keeps today's eight
 round dots and nine tips, including Change Board. The bar is hidden on a
 phone, so a phone check must record it as unreachable, never as a failure.
+
+### First task pointer and connect-agent overlay share one query (HTPR-9943)
+
+With `htpr-9943-inbox-split-and-final-dups` on, open a board as the owner
+with a seeded column holding only the starter task, so both
+`src/components/PageComponents/Kanban/KanbanSectionComponents/FirstTaskPointer.tsx`
+and the connect-agent overlay load on the same board. The network panel shows
+one `/api/projects/first-task-pointer?projectId=<id>` request for that project,
+read from the shared key in `src/lib/firstTaskPointerQuery.ts`, and both
+surfaces still draw from it: **Write your first task here** opens the compose
+palette, and the connect-agent overlay opens when eligible. Close the overlay
+and the pointer keeps its state. Switch projects and exactly one request
+fires per project. With the flag off, the same steps fire two separate
+requests, one for the pointer and one for the overlay, and both surfaces
+behave as before.

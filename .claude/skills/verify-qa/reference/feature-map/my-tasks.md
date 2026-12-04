@@ -102,3 +102,7 @@ and confirm Settings opens. Reload and repeat with the rail expanded.
 The button's size, position and tooltip must stay unchanged. Flag Off
 restores the original unnamed button. On phones, check the existing
 Settings top-bar button remains named and opens Settings.
+
+### Startup overdue-counts dedupe (HTPR-9943)
+
+In `src/app/my-tasks/MyTasks.tsx`, with `htpr-9943-inbox-split-and-final-dups` on, opening `/my-tasks` reuses the initial server overdue counts without firing a duplicate client `overdue-counts` request on first paint; changing views or dates still refreshes overdue counts normally. Flag Off restores the initial mount refetch.
