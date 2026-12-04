@@ -132,15 +132,34 @@ export const PLAN_STEP_LIMIT = 12;
 export function planAction(item) {
   return allowAction(normalizeAction(item));
 }
+function seededBoardPath(value) {
+  const text = String(value ?? "");
+  if (!text.startsWith("/project?")) return text;
+  const [route, ...query] = text.split("?");
+  return `${route}?${query.join("?").replace(/(^|&)id=15(?=&|#|$)/, "$1id={id}")}`;
+}
+function routeExpectText(value) {
+  const text = String(value ?? "").trim();
+  if (!text.startsWith("/") || text.startsWith("//") || /\s/.test(text)) return "";
+  try { return allowPath(text); } catch { return ""; }
+}
+function routeExpect(shaped) {
+  if (typeof shaped?.text !== "string" || shaped.path != null || shaped.url != null || shaped.force != null) return null;
+  const route = routeExpectText(shaped.text);
+  return route ? { path: seededBoardPath(route) } : null;
+}
 export function planExpect(item) {
   const shaped = typeof item === "string" ? { text: item } : item;
+  const route = routeExpect(shaped);
+  if (route) return route;
   return allowExpect(shaped?.text ? { text: shaped.text, force: shaped.force } : shaped);
 }
 export function viewportExpect(item) {
-  return allowExpect(typeof item === "string" ? { text: item } : item);
+  const shaped = typeof item === "string" ? { text: item } : item;
+  return routeExpect(shaped) ?? allowExpect(shaped);
 }
 export function allowAction(action) {
-  if (action?.op === "goto") return { op: "goto", path: allowPath(action.path) };
+  if (action?.op === "goto") return { op: "goto", path: seededBoardPath(allowPath(action.path)) };
   if (action?.op === "click" || action?.op === "fill") {
     const name = action.op === "click" ? action.text : action.label;
     if (name == null) throw new Error("text is not allowed");
@@ -177,7 +196,7 @@ function allowApi(action) {
 export function allowExpect(item) {
   if (typeof item?.text === "string" && item.path == null && item.url == null) return { text: oneLine(item.text, 120), ...forceOnly(item) };
   const target = item?.path ?? item?.url;
-  if (typeof target === "string" && item?.text == null) return { path: allowPath(target) };
+  if (typeof target === "string" && item?.text == null) return { path: seededBoardPath(allowPath(target)) };
   throw new Error("expect is not allowed");
 }
 export function normalizeVerdict(verdict, notes = "") {

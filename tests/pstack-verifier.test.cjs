@@ -726,6 +726,25 @@ test("a failed expect fails even when the model says PASS", async () => {
   const result = decide({ model: { verdict: "PASS", notes: "" }, plan: plan([{ op: "shot", name: "a" }]), evidence: evidence({ expects: [{ ok: false, error: "missing" }] }), binding });
   assert.equal(result.verdict, "FAIL");
 });
+test("a route planned as expect text becomes a path expect", async () => {
+  const { planExpect, viewportExpect } = await load();
+  assert.deepEqual(planExpect("/snippets"), { path: "/snippets" });
+  assert.deepEqual(planExpect({ text: "/snippets" }), { path: "/snippets" });
+  assert.deepEqual(viewportExpect("/inbox"), { path: "/inbox" });
+  assert.deepEqual(viewportExpect({ text: "/inbox" }), { path: "/inbox" });
+  assert.deepEqual(planExpect("Saved"), { text: "Saved" });
+  assert.deepEqual(planExpect("/help command"), { text: "/help command" });
+  assert.deepEqual(planExpect({ text: "/snippets", force: "empty" }), { text: "/snippets", force: "empty" });
+});
+test("a production board 15 path becomes the seeded board placeholder", async () => {
+  const { allowExpect, planAction } = await load();
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=15" }), { op: "goto", path: "/project?id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=15&view=list" }), { op: "goto", path: "/project?id={id}&view=list" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?view=list&id=15" }), { op: "goto", path: "/project?view=list&id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id={id}" }), { op: "goto", path: "/project?id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=151" }), { op: "goto", path: "/project?id=151" });
+  assert.deepEqual(allowExpect({ path: "/project?id=15" }), { path: "/project?id={id}" });
+});
 test("a recorded off-origin subresource fails the verdict", async () => {
   const { attachGuard, decide, noteForeign } = await load();
   const origin = "http://127.0.0.1:3100";
