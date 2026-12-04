@@ -63,7 +63,7 @@ export async function withAdoptedAgentMutationLease<T>(
       try {
         await releaseAdoptedAgentMutationLeases(db)
       } catch (error) {
-        console.error('[agentMutationLeaseAdoption] release failed', error)
+        console.warn('[agentMutationLeaseAdoption] release failed', error)
       }
     }
   })

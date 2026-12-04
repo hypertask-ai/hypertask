@@ -2,9 +2,9 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadModule: load } = require('./helpers/loadModule.cjs');
 
-const types = load('src/lib/mcp/tasks/fields/types.ts');
 const errorMessage = load('src/lib/api/errorMessage.ts');
 const refusal = load('src/lib/api/refusal.ts', { '@/lib/planLimits': { isPlanLimitReachedError: () => false } });
+const types = load('src/lib/mcp/tasks/fields/types.ts', { '@/lib/api/refusal': refusal });
 const { updateTaskSection } = load('src/lib/mcp/tasks/fields/section.ts', {
   '@/lib/api/errorMessage': errorMessage,
   '@/lib/api/refusal': refusal,

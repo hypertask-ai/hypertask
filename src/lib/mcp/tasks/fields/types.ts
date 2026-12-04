@@ -1,3 +1,4 @@
+import { ServerError } from '@/lib/api/refusal';
 import type { McpAuthContext } from '@/lib/mcp/auth';
 import type { McpAgentSummary } from '@/lib/mcp/agents';
 import type { NextRequest, NextResponse } from 'next/server';
@@ -26,7 +27,7 @@ export interface UpdateTaskErrorResponse {
     field?: string;
 }
 
-export class UpdateTaskPersistenceError extends Error {
+export class UpdateTaskPersistenceError extends ServerError {
     constructor(
         readonly response: UpdateTaskErrorResponse,
         readonly status: number = 500,

@@ -1,3 +1,4 @@
+import { forwardedRefusal, ServerError } from '@/lib/api/refusal';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
 export async function updateTaskEstimate(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
@@ -22,9 +23,8 @@ export async function updateTaskEstimate(context: TaskUpdateFieldContext, task: 
         if (!estimateResponse.ok) {
             console.warn(`[MCP Update Task] Failed to update estimate for task ${task.id}`)
             if (strictSideEffectFailures) {
-                throw new Error(
-                    `Estimate update failed: ${estimateResponse.status}`
-                )
+                const message = `Estimate update failed: ${estimateResponse.status}`
+                throw forwardedRefusal(estimateResponse.status, 'invalid_field', message, 'estimate') ?? new ServerError(message)
             }
         }
     }

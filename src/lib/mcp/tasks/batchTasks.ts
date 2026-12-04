@@ -1,3 +1,5 @@
+import { forwardedRefusal, RefusalError, refusalOf, ServerError } from '@/lib/api/refusal'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextRequest, NextResponse } from 'next/server'
@@ -91,7 +93,7 @@ async function assignBatchTaskUsers(input: {
   const allowedMemberIds =
     input.intent === 'unassign' ? [] : await getMemberAndOwner(input.projectId)
   if (typeof allowedMemberIds === 'string') {
-    throw new Error('Could not resolve project members')
+    throw new ServerError('Could not resolve project members')
   }
 
   const allowedSet = new Set<number>(allowedMemberIds)
@@ -100,9 +102,8 @@ async function assignBatchTaskUsers(input: {
       ? []
       : input.userIds.filter((userId) => !allowedSet.has(userId))
   if (invalidUserIds.length > 0) {
-    throw new Error(
-      `User(s) ${invalidUserIds.join(', ')} are not members of this project. Only project owner and members can be assigned.`
-    )
+    throw new RefusalError({ status: 400, reason: 'invalid_field', field: 'assignee',
+      message: `User(s) ${invalidUserIds.join(', ')} are not members of this project. Only project owner and members can be assigned.` })
   }
 
   const currentUser: IUser = {
@@ -130,10 +131,8 @@ async function assignBatchTaskUsers(input: {
       { intent: input.intent }
     )
     if (response.status !== 200) {
-      throw new Error(
-        (response.json as { message?: string }).message ??
-          'Failed to assign users'
-      )
+      const message = (response.json as { message?: string }).message ?? 'Failed to assign users'
+      throw forwardedRefusal(response.status, (response.json as { code?: string }).code ?? 'invalid_field', message, 'assignee') ?? new ServerError(message)
     }
   }
 }
@@ -281,7 +280,9 @@ async function handleBatchUpdateItem(
       const refusal = planLimitResponse(error);
       return { ...refusal.body, task_id: taskId, status: refusal.status };
     }
-    console.error(`[MCP Batch Tasks] Failed to update task ${taskId}:`, error)
+    const refusal = refusalOf(error)
+    if (refusal) return { task_id: taskId, success: false, error: refusal.message, status: refusal.status, code: refusal.reason }
+    reportMcpOperationCrash(request, error)
     return {
       task_id: taskId,
       success: false,

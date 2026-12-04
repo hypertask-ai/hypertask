@@ -18,6 +18,8 @@ export type Refusal =
   | { status: 429; reason: typeof REFUSAL_REASON.rateLimited; retryAfterSeconds?: number; message: string }
   | { status: ForwardedRefusalStatus; reason: string; field?: string; message: string; forwarded: true }
 
+export class ServerError extends Error {}
+
 export class RefusalError extends Error {
   constructor(readonly refusal: Refusal) {
     super(refusal.message)
