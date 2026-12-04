@@ -9,6 +9,31 @@
       "rule": "ci/pr-size-exclusions",
       "owner": "@valentinyeo",
       "expires": "2027-06-03"
+    },
+    "removedExcludedDirectories/docs/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "removedExcludedDirectories/.claude/skills/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "removedExcludedDirectories/.claude/reference/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "removedExcludedDirectories/.claude/agents/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
+    },
+    "removedExcludedDirectories/.claude/rules/": {
+      "rule": "ci/pr-size-exclusions",
+      "owner": "@valentinyeo",
+      "expires": "2027-06-03"
     }
   }
 }

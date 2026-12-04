@@ -232,6 +232,17 @@ test('a workflow retirement ignores the deleted workflow and its dead tests whil
     { counted: 401, ignored: 1100, overCap: true });
 });
 
+test('a retired doc and skill ignore their deleted lines while added lines still reach the cap', () => {
+  const retirement = [
+    file('docs/retired-guide.md', 0, 600, { status: 'removed' }),
+    file('.claude/skills/retired/SKILL.md', 0, 500, { status: 'removed' }),
+  ];
+  assert.deepEqual(reportSize.countChangedFiles([...retirement, file('tests/doc-guards.test.cjs', 400, 0)]),
+    { counted: 400, ignored: 1100, overCap: false });
+  assert.deepEqual(reportSize.countChangedFiles([...retirement, file('tests/doc-guards.test.cjs', 401, 0)]),
+    { counted: 401, ignored: 1100, overCap: true });
+});
+
 test('added and modified flag definitions still count toward the cap', () => {
   for (const status of ['added', 'modified']) {
     assert.deepEqual(reportSize.countChangedFiles([
