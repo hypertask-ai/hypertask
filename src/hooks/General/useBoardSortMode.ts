@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
 import { boardSortModeAtom } from "@/store";
@@ -34,7 +34,8 @@ export const useBoardSortMode = () => {
   const { mutate: saveBoardSortMode } = useMutation({
     mutationKey: BOARD_SORT_MODE_MUTATION_KEY,
     scope: { id: "sidebar-board-sort-mode" },
-    mutationFn: (save: BoardSortModeSave) => axios.post("/api/users/preferences", save),
+    mutationFn: (save: BoardSortModeSave) =>
+      postJsonWithResponse("/api/users/preferences", save),
     onMutate: (save) => {
       if (!("boardSortMode" in save) || !dataUpdatedAt) return;
       void queryClient.cancelQueries(

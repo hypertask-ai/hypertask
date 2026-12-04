@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 import { aiChatAutoOpenPreferencesAtom, currentUserAtom } from "@/store";
@@ -40,7 +40,7 @@ export function useAiChatOpenPreferences() {
     queryClient.setQueryData<IUserPreferences>(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user.id), (previous) =>
       previous ? { ...previous, [key]: value } : previous);
     preferenceWrites = preferenceWrites
-      .then(() => axios.post("/api/users/preferences", { [key]: value }))
+      .then(() => postJson("/api/users/preferences", { [key]: value }))
       .catch(() => {});
   }, [enabled, user?.id, migrated, setSaved, queryClient, dedupe]);
   return { enabled, flagReady, savedReady, ready: hydrated && flagReady, values, setPreference };
@@ -74,7 +74,7 @@ export function useSyncAiChatOpenPreferences() {
     }
     setSaved((previous) => ({ ...previous, [user.id]: next }));
     if (Object.keys(missing).length) {
-      void axios.post("/api/users/preferences", { aiChatOpenIfUnset: missing })
+      void postJson("/api/users/preferences", { aiChatOpenIfUnset: missing })
         .then(() => queryClient.invalidateQueries({ queryKey }))
         .catch(() => {});
     }

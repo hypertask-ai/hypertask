@@ -317,7 +317,7 @@ function preferenceHarness({ legacy = {}, local = {}, server, fail = false } = {
     "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" },
     "./useHydrated": { useHydrated: () => true },
     "@tanstack/react-query": { useQueryClient: () => client },
-    axios: { __esModule: true, default: { post: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } } },
+    "@/lib/httpClient": { postJson: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } },
     "./useGetUserPreferences": { useGetUserPreferences: (queryKey) => {
       assert.deepEqual(queryKey, ["user-preferences", "ai-chat-auto-open", String(s.values.currentUserAtom.id)]);
       return { data: queryData, dataUpdatedAt: updated, isSuccess: !!queryData };

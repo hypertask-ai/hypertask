@@ -65,11 +65,11 @@ function sidebar(options = {}) {
         }
       },
     },
-    axios: { __esModule: true, default: { post: async (url, body) => {
+    "@/lib/httpClient": { postJsonWithResponse: async (url, body) => {
       assert.equal(url, "/api/users/preferences");
       posts.push(body);
       return post ? post(body) : { status: 200, data: { settings: body } };
-    } } },
+    } },
     "@tanstack/react-query": {
       useQueryClient: () => queryClient,
       useIsMutating: (filters) => queryClient.isMutating(filters),
