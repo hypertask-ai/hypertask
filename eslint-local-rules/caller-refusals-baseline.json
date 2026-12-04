@@ -1,4 +1,5 @@
 {
+  "src/lib/mcp/attachments/operation.ts": 0,
   "src/lib/mcp/attachments/storeBatch.ts": 3,
   "src/lib/mcp/auth/verifyJwt.ts": 11,
   "src/lib/mcp/boards/createBoardFromManifest.ts": 9,

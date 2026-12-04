@@ -33,14 +33,14 @@ type CreateReportBody = {
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  try {
-    const ctx = await validateMcpAuth(request)
-    if (!ctx) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    const roleRefusal = await requireAgentWriteRole(ctx)
-    if (roleRefusal) return roleRefusal
+  const ctx = await validateMcpAuth(request)
+  if (!ctx) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  const roleRefusal = await requireAgentWriteRole(ctx)
+  if (roleRefusal) return roleRefusal
 
+  try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
 
