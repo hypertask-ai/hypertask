@@ -19,7 +19,7 @@ import type { LandingPageInput } from "./LandingPageShared";
 import { BoardRenderSnapshot, EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
 export { type LandingPageInput } from "./LandingPageShared";
 
-import nookies from "nookies"
+import { setClientCookie } from "@/lib/clientCookies"
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
@@ -1080,7 +1080,7 @@ useEffect(() => {
     
     const cookieValue = `project-${slugs}|&|${viewToStore || ''}`;
     
-    nookies.set(null, "previousBoard", cookieValue, {
+    setClientCookie("previousBoard", cookieValue, {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
