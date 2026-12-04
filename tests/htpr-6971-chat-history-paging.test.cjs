@@ -40,7 +40,7 @@ async function withHistory(config, check) {
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
     "./useChatSessionSelection": require("./task-route-loader.cjs").load("src/hooks/MultiPages/AIChat/useChatSessionSelection.ts", { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, }),
     '@/hooks/useFlag': { useFlag: (key) => key === flag ? enabled : key === 'htpr-7736-chat-follows-task' ? !!config.followsTask : key === 'htpr-7319-skill-chat-followup' ? !!config.pendingFollowup : key === 'htpr-6929-compose-task-writer' && !!config.compose },
-    '@/lib/state': { useRecoilValue: (atom) => atom === 'user' ? user : atom === 'followup' ? config.pendingFollowup : null, useRecoilState: () => [intro, (next) => { intro = next; }] },
+    '@/lib/state': { useRecoilValue: (atom) => atom === 'user' ? user : atom === 'followup' ? config.pendingFollowup : null, useRecoilState: (atom) => atom === 'intro' ? [intro, (next) => { intro = next; }] : [null, () => {}] },
     '@/store': { currentUserAtom: 'user', composeTaskChatIntroAtom: 'intro', composeTaskSkillFollowupAtom: 'followup' },
     '@/utils/api/ai_chat': { ...wire, AI_Chat_API: api },
     'next/navigation': { usePathname: () => pathname },

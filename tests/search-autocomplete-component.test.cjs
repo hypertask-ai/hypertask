@@ -74,6 +74,9 @@ test('real search input and reused list work keyboard-only', async (t) => {
     await t.test('prefix ghost, arrows, Tab and Enter accept an operator then its value without losing focus', async () => {
       await reset()
       await type('a')
+      assert.equal(document.querySelector('[data-search-ghost]').textContent, '')
+      await press('ArrowDown')
+      await press('ArrowDown')
       assert.equal(document.querySelector('[data-search-ghost]').textContent, 'ssignee:')
       await press('ArrowDown')
       assert.equal(selected().textContent, 'after:')

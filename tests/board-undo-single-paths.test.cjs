@@ -21,7 +21,7 @@ new Function("require", "module", "exports", compile(read("src/components/undoTo
   (key) => ({
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
     "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
-    "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => [] },
+    "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
     "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "48px" },
   }[key] ?? require(key)), undoModule, undoModule.exports,
 );

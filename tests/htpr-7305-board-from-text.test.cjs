@@ -89,8 +89,6 @@ test("a manual chip choice after a text match wins, including after more typing"
     assert.equal(chip().textContent, "Hypertask Product");
     await React.act(async () => chip().click());
     assert.ok(document.querySelector('input[id="input-addTask"]'));
-    await press("ArrowDown", { code: "ArrowDown" });
-    await press("ArrowDown", { code: "ArrowDown" });
     await press("Enter", { code: "Enter" });
     assert.equal(chip().textContent, "Design");
     assert.equal(requests.length, 0);

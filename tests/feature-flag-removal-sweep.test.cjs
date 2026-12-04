@@ -163,7 +163,7 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
     deferred: 0,
   });
   assert.deepEqual(filed.map(({ title }) => title), [
-    "Remove the safety switch for HTPR-7702",
+    "Remove the safety switch for HTPR-7462",
     "Remove the safety switch for YPER4-651",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 7 days")));

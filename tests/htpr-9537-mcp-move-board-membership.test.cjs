@@ -209,7 +209,7 @@ test("the agent token, not the person token, is refused with not a member on an 
   const archived = { status: 400, message: 'Board "Old" is archived, so it cannot take new tickets.' };
   const { status, body, calls } = await move({ accessError: archived });
   assert.equal(status, 403);
-  assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
+  assert.equal(body.message, "This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id 15); your owner approves it in Inbox → Decisions.");
   assert.equal(calls.access, 0);
   assert.deepEqual(calls.moved, []);
 });
@@ -217,7 +217,7 @@ test("the agent token, not the person token, is refused with not a member on an 
 test("an invited membership does not let the agent move onto that board", async () => {
   const { status, body, calls } = await move({ onBoard: true, membershipStatus: "Invited" });
   assert.equal(status, 403);
-  assert.equal(body.message, "This agent is not a member of this board. Ask the board owner to add it.");
+  assert.equal(body.message, "This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id 15); your owner approves it in Inbox → Decisions.");
   assert.equal(calls.access, 0);
   assert.deepEqual(calls.moved, []);
 });
