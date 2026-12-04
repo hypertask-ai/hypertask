@@ -56,9 +56,9 @@ test("six shared lib files pick their union, under half the suite, dropping noth
 });
 
 test("a workflow change selects the test that names it", async () => {
-  const selected = await select([".github/workflows/ai-review-mirror.yml"]);
+  const selected = await select([".github/workflows/outside-pr-guard.yml"]);
   assert.notEqual(selected, "ALL");
-  assert.ok(selected.includes("tests/ai-review-mirror-workflow.test.cjs"));
+  assert.ok(selected.includes("tests/outside-pr-guard-workflow.test.cjs"));
 });
 
 test("a workflow change runs the tests that read it", async () => {

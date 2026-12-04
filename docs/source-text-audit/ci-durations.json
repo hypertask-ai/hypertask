@@ -336,10 +336,6 @@
 5603.9
 ],
 [
-"tests/ai-review-mirror-workflow.test.cjs",
-3740.8
-],
-[
 "tests/ai-usage-persistence-error.test.ts",
 1159.3
 ],
