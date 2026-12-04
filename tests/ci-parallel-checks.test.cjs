@@ -8,6 +8,8 @@ const workflow = () => yaml.load(readFileSync(".github/workflows/ci-tests.yml", 
 const launcherName = "Run independent static checks";
 const lanes = [
   "agent-board-scope",
+  "agent-docs-hygiene",
+  "assignee-agent-identity",
   "board-registration-boundaries",
   "changed-style-tokens",
   "contracts",
@@ -17,6 +19,7 @@ const lanes = [
   "guarded-writes",
   "lint-overlap-guard",
   "no-archived-repo",
+  "no-db-ticket-reads",
   "no-raw-toast-error",
   "oxlint",
   "paid-api-cost-notes",
@@ -24,7 +27,7 @@ const lanes = [
   "skip-metadata",
   "typescript",
 ];
-const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling"];
+const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling", "no-db-ticket-reads", "agent-docs-hygiene"];
 const formerSteps = [
   "Board filter and sort contracts",
   "Changed style tokens",

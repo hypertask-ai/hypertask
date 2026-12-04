@@ -5,7 +5,7 @@
 | --- | --- |
 | Board reads use `hypertask`; writes use `vcc`. | nothing yet |
 | Check `ship-identity` before writing. Never copy credentials. | `.github/workflows/gitleaks.yml` |
-| Never access ticket content through database tools. | nothing yet |
+| Never access ticket content through database tools. | `scripts/check-no-db-ticket-reads.mjs`, `tests/no-db-ticket-reads.test.cjs` |
 | Claim before investigating or coding. Respect active claims. | `.claude/skills/ship/scripts/ship-claim.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
 | Add only your agent. Preserve human assignees. | nothing yet |
 | Branch from `origin/production`; target `production`. | nothing yet |
@@ -42,3 +42,6 @@
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
 | Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |
+| Agent scripts under `.claude/` never query task or comment tables directly | `scripts/check-no-db-ticket-reads.mjs` | `tests/no-db-ticket-reads.test.cjs` |
+| Assignee loops guard `agentId` before treating `userId` as a person | `scripts/check-assignee-agent-identity.mjs` | `tests/assignee-agent-identity.test.cjs` |
+| Agent startup instructions stay within byte budget with live links, real hook paths and no retired stubs | `scripts/check-agent-docs-hygiene.mjs` | `tests/agent-docs-hygiene.test.cjs` |
