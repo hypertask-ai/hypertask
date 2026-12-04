@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusal'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import prisma from '@/lib/prisma'
@@ -20,9 +21,9 @@ export type TeamAgentPresence = {
   }
 }
 
-export class TeamAgentPresenceNotFoundError extends Error {
+export class TeamAgentPresenceNotFoundError extends RefusalError {
   constructor(teamId: string) {
-    super(`Team ${teamId} not found`)
+    super({ status: 404, reason: 'not_found', field: 'team_id', message: `Team ${teamId} not found` })
     this.name = 'TeamAgentPresenceNotFoundError'
   }
 }
