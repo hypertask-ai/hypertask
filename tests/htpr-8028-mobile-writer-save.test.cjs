@@ -8,8 +8,8 @@ const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
 const modalPath = 'src/components/RTE/TiptapCreateTaskModal.tsx';
 const writerPath = 'src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx';
-const source = file => process.env.HTPR_8028_BASE
-  ? execFileSync('git', ['show', `${process.env.HTPR_8028_BASE}:${file}`], { cwd: root, encoding: 'utf8' })
+const source = file => process.env.WRITER_BASE_REF
+  ? execFileSync('git', ['show', `${process.env.WRITER_BASE_REF}:${file}`], { cwd: root, encoding: 'utf8' })
   : fs.readFileSync(path.join(root, file), 'utf8');
 const tree = file => ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function find(node, predicate) {
@@ -28,22 +28,21 @@ function declaration(ast, name) {
 
 test('phone Save with writer uses the existing draft; desktop keeps command routing', () => {
   const ast = tree(modalPath);
-  for (const mobile of [false, true]) for (const enabled of [false, true]) {
+  for (const mobile of [false, true]) {
     const commands = [];
     let writerOpen = false;
     const chain = { selectAll() { return this; }, setHighlight() { return this; }, run() {} };
     const context = {
       isMbl: mobile,
-      HTPR_8028_MOBILE_WRITER_SAVE_FLAG: 'mobile-writer-save', useFlag: key => key === 'mobile-writer-save' ? enabled : true,
       setCommands: value => commands.push(value), CommandMode: { Command: 'command' },
       formValues: { currentProject: { id: 7049 } }, _currentProject: null, closeComposedTaskForm() {},
       editor: { chain: () => chain }, document: { getElementById: () => null }, divIds: {},
       shouldShowAiTaskWriter: false, aiPromptRef: {}, setHasOpenedClassicForm() {}, editMode: 'Description', setEditMode() {},
       setShouldShowAITaskWriter: update => { writerOpen = update(writerOpen); },
     };
-    run(`const mobileWriterSaveFlag = ${declaration(ast, 'mobileWriterSaveFlag')}; const mobileWriterSave = ${declaration(ast, 'mobileWriterSave')}; const newTaskWindow = ${declaration(ast, 'newTaskWindow')}; const toggleAiTaskWriterVisibility = ${declaration(ast, 'toggleAiTaskWriterVisibility')}; const toggleAiTaskWriter = ${declaration(ast, 'toggleAiTaskWriter')}; toggleAiTaskWriter();`, context);
-    assert.equal(writerOpen, mobile && enabled);
-    assert.equal(commands.length, mobile && enabled ? 0 : 1);
+    run(`const mobileWriterSave = ${declaration(ast, 'mobileWriterSave')}; const newTaskWindow = ${declaration(ast, 'newTaskWindow')}; const toggleAiTaskWriterVisibility = ${declaration(ast, 'toggleAiTaskWriterVisibility')}; const toggleAiTaskWriter = ${declaration(ast, 'toggleAiTaskWriter')}; toggleAiTaskWriter();`, context);
+    assert.equal(writerOpen, mobile);
+    assert.equal(commands.length, mobile ? 0 : 1);
   }
 });
 
@@ -101,13 +100,13 @@ for (const failure of ['hasError', 'empty', 'isByokBlocked']) {
 }
 
 test('successful writer, desktop, and absent callback never trigger raw fallback', () => {
-  for (const scenario of ['success', 'desktop', 'flag-off']) {
+  for (const scenario of ['success', 'desktop', 'no-callback']) {
     const { context, render } = failureEffect();
     context.isLoading = true; render(); context.isLoading = false;
     if (scenario === 'success') context.currentDisplayResponse = '<h1>Written title</h1><p>Written description</p>';
     else context.hasError = true;
     if (scenario === 'desktop') context.isMobileCreateFlow = false;
-    if (scenario === 'flag-off') context.onCreateTaskFailure = undefined;
+    if (scenario === 'no-callback') context.onCreateTaskFailure = undefined;
     render(); assert.equal(context.calls, 0);
   }
 });
