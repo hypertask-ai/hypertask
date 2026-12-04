@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -6,6 +7,8 @@ import prisma from '@/lib/prisma'
 import { broadcastInboxChange } from '@/lib/realtime/server'
 
 const MAX_NOTIFICATION_IDS = 100
+const seenSchema = z.object({ notification_ids: z.array(z.unknown()).min(1).max(MAX_NOTIFICATION_IDS) }).passthrough()
+const notificationIdSchema = z.union([z.number(), z.string()]).transform(Number).pipe(z.number().int().positive().max(2147483647))
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -21,10 +24,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
+    const body = await request.json().catch(() => undefined)
+    if (body === undefined) {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON body.' },
         { status: 400 }
@@ -52,15 +53,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const parsed = seenSchema.safeParse(body)
+    if (!parsed.success) return NextResponse.json({ success: false, error: 'notification_ids must be a non-empty array.' }, { status: 400 })
+
     const notificationIds = [
       ...new Set(
-        rawIds
-          .map((value) =>
-            typeof value === 'number' || typeof value === 'string'
-              ? Number(value)
-              : Number.NaN
-          )
-          .filter((id): id is number => Number.isSafeInteger(id) && id > 0)
+        parsed.data.notification_ids.flatMap((value) => {
+          const id = notificationIdSchema.safeParse(value)
+          return id.success ? [id.data] : []
+        })
       ),
     ]
 
