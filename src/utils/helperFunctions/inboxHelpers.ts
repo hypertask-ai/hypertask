@@ -162,11 +162,11 @@ type InboxTabNotification = NeedsYouNotice &
     earnedAt?: string | Date;
     projectId?: number | null;
     task?: NonNullable<NeedsYouNotice["task"]> & {
-      createdAt?: string | Date;
-      updatedAt?: string | Date;
+      createdAt?: string | Date | null;
+      updatedAt?: string | Date | null;
       lastCommentAt?: string | Date | null;
       sectionChangedAt?: string | Date | null;
-      comments?: { createdAt: string | Date }[];
+      comments?: { createdAt: string | Date | null }[];
     } | null;
     project?: NonNullable<NeedsYouNotice["project"]> & {
       title?: string | null;
@@ -237,11 +237,11 @@ export const getInboxTabs = (
           | {
               status?: string;
               section?: string;
-              updatedAt?: string | Date;
-              createdAt?: string | Date;
-              lastCommentAt?: string | Date;
-              comments?: { createdAt: string | Date }[];
-              sectionChangedAt?: string | Date;
+              updatedAt?: string | Date | null;
+              createdAt?: string | Date | null;
+              lastCommentAt?: string | Date | null;
+              comments?: { createdAt: string | Date | null }[];
+              sectionChangedAt?: string | Date | null;
               assignees?: { userId: number; agentId?: string | null }[];
             }
           | undefined;

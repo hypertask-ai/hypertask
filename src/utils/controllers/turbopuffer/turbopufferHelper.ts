@@ -1,4 +1,4 @@
-import type { NamespaceQueryParams, NamespaceWriteParams } from "@turbopuffer/turbopuffer/resources/namespaces";
+import type { NamespaceWriteParams } from "@turbopuffer/turbopuffer/resources/namespaces";
 import { Prisma } from "@prisma/client";
 import { createHash } from "crypto";
 import { TextNode } from "node-html-parser";
@@ -14,24 +14,9 @@ import {
   type TicketSearchQuery,
 } from "@/utils/controllers/search/rankHits";
 import { buildCustomInstructionSearchFilters } from "@/app/api/ai/_lib/boardMemoryContract";
+import type { SearchBm25RankBy, TurbopufferSearchNamespace } from "./turbopufferTypes";
 
-type Bm25Clause = [string, "BM25", string, { last_as_prefix: boolean }];
-export type SearchBm25RankBy = [
-  "Sum",
-  (Bm25Clause | ["Product", [number, Bm25Clause]])[],
-];
-
-type SearchQueryParams = Omit<NamespaceQueryParams, "filters" | "rank_by" | "rerank_by"> & {
-  filters?: unknown[];
-  rank_by?: NamespaceQueryParams["rank_by"] | SearchBm25RankBy;
-  queries?: SearchQueryParams[];
-  rerank_by?: ["RRF"];
-};
-
-type SearchNamespace = ReturnType<typeof turbopuffer.namespace>;
-export type TurbopufferSearchNamespace = SearchNamespace & {
-  query(params: SearchQueryParams): ReturnType<SearchNamespace["query"]>;
-};
+export type { SearchBm25RankBy, TurbopufferSearchNamespace } from "./turbopufferTypes";
 
 export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 const EMBEDDINGS_ENDPOINT = "https://ai-gateway.vercel.sh/v1/embeddings";
