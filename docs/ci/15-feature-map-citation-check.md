@@ -33,13 +33,19 @@ area it touches. The check runs as one lane of the static gates inside
 `ci-tests`, so it costs no extra job, and it reads the pull request diff and the
 map pages in the same checkout. Areas are the first directory under `src/app/`
 or `src/components/`; a changed page covers an area when it cites the area path
-or a changed file in it in backticks. `[BUGFIX]`, `[INFRA]`, `[REFACTOR]` and
-every other tag are exempt. A pull request that breaks the rule fails with a
-message naming
+or a changed file in it in backticks. A pull request that breaks the rule fails
+with a message naming
 `.claude/skills/verify-qa/reference/feature-map/` and the uncovered areas.
+
+`[BUGFIX]`, `[REFACTOR]`, `[POLISH]` and `[CLEANUP]` pull requests must stay
+inside areas the map already cites (HTPR-10042). They pass with no map edit when
+every area they touch is already cited by a page at the head commit, and fail
+naming the uncovered areas when one is not. `[INFRA]` and every other tag stay
+exempt.
 
 The tag can be changed after the pull request is opened, and `ci-tests` does not
 rerun on a title edit, so the same check runs again in the title-sensitive
-`pr-guards-trusted` workflow. It reads the file list and the map pages through
-the pull request API and fails the required `pr-title` context, which keeps a
+`pr-guards-trusted` workflow. It reads the file list and the changed map pages
+through the pull request API, reads the unchanged pages from its pinned
+`production` checkout, and fails the required `pr-title` context, which keeps a
 retag from slipping past the gate.
