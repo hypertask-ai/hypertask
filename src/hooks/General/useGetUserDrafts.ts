@@ -1,6 +1,6 @@
 import { IDraft, IProject, ITask } from "@/models/model";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useFlag } from "@/hooks/useFlag";
@@ -26,7 +26,7 @@ export type IUserDraft = Omit<IDraft, "task"> & {
 };
 
 export const getUserDrafts = async () => {
-  const response = await axios.post("/api/drafts/getUserDrafts");
+  const response = await postJsonWithResponse("/api/drafts/getUserDrafts");
   if (response.status === 200) return response.data as IUserDraft[];
   return [];
 };

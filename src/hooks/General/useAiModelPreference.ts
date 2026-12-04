@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilValue } from "@/lib/state";
 import { useFlag } from "@/hooks/useFlag";
 import { autoDefaultForSurface, preferredPickerOption } from "@/lib/taskWriterPickerAuto";
@@ -69,12 +69,10 @@ export function useAiModelPreference(
   >({
     queryKey: teamAiFeatureModelsQueryKey(currentTeamId, haiku55Enabled, haikuDefaultEnabled),
     enabled: Boolean(currentTeamId),
-    queryFn: async () => {
-      const { data } = await axios.get("/api/teams/aiFeatureModels", {
-        params: { teamId: currentTeamId },
-      });
-      return data;
-    },
+    queryFn: async () =>
+      getJson<Record<string, { model: string | null; effectiveModel: string | null }>>(
+        `/api/teams/aiFeatureModels?teamId=${currentTeamId}`,
+      ),
   });
   const boardDefaultId = boardDefaultOverride === undefined
     ? currentProject?.ai_custom_instructions?.[0]?.model_selected
@@ -182,11 +180,13 @@ export function useAiModelPreference(
         }),
       );
 
-      void axios
-        .post("/api/users/preferences", {
+      void postJsonWithResponse(
+        "/api/users/preferences",
+        {
           aiModelPreferences: { [surface]: validOption.id },
           aiModelPreferencesTeamId: currentTeamId,
-        })
+        },
+      )
         .then((response) => {
           if (response.status === 200 && response.data.settings) {
             queryClient.setQueryData<IUserPreferences>(
@@ -244,7 +244,7 @@ export function useAiThinkingPreference() {
         }),
       );
       pendingThinkingWrite = pendingThinkingWrite
-        .then(() => axios.post("/api/users/preferences", { aiThinkingPreference: next }))
+        .then(() => postJson("/api/users/preferences", { aiThinkingPreference: next }))
         .catch((error) => {
           console.log("useAiThinkingPreference update error:", error);
         });

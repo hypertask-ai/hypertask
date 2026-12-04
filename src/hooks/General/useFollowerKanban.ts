@@ -1,6 +1,6 @@
 import { IProject, ITask, IUser } from "@/models/model";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson, postJsonWithResponse } from "@/lib/httpClient";
 import UpdateKanban from "../MultiPages/useUpdateTaskInBoards";
 import toast from "react-hot-toast";
 import { useRecoilState } from "@/lib/state";
@@ -19,7 +19,7 @@ const useFollowerKanban = () => {
 
   const addFollowerKanban = async (taskId: number) => {
     let task: ITask | undefined;
-    const response = await axios.post(`/api/tasks/getTaskMinimal`, {
+    const response = await postJsonWithResponse(`/api/tasks/getTaskMinimal`, {
       id: taskId,
     });
 
@@ -31,7 +31,7 @@ const useFollowerKanban = () => {
     if (!currentUser.id) return;
     if (!followsWithNote && task.userId === currentUser.id) return;
     try {
-      const follow = await axios.post("/api/follower/createFollower", {
+      const follow = await postJsonWithResponse("/api/follower/createFollower", {
         userId: currentUser.id,
         taskId: task.id,
         mentionById: currentUser.id,
@@ -50,7 +50,7 @@ const useFollowerKanban = () => {
         _currentProject
       );
       try {
-        axios.post("/api/notifications/sendEmailToFollower", {
+        postJson("/api/notifications/sendEmailToFollower", {
           receiver: currentUser.id,
           sender: currentUser?.displayName,
           taskTitle: task.title,
@@ -83,10 +83,9 @@ const useFollowerKanban = () => {
 
     if (matchedObject && matchedObject.id) {
       try {
-        await axios
-          .post("/api/follower/unFollowTask", {
-            id: matchedObject.id,
-          })
+        await postJsonWithResponse("/api/follower/unFollowTask", {
+          id: matchedObject.id,
+        })
           .then((response) => {
             if (response.status === 200) {
               toast("Removed as follower");
