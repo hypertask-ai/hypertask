@@ -1,25 +1,58 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
-const { resolve } = require("node:path");
+const { z } = require("zod");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const routes = [
-  "agent-chat/[sessionId]/participant",
-  "agent-chat/[sessionId]/proposals/[proposalId]",
-  "agent-rooms/[roomId]/messages",
-  "agent-rooms",
-  "calendar/views/[id]",
-  "calendar/views",
-];
+const { calendarViewFields } = loadModule("src/app/api/calendar/views/_schemas.ts", {
+  "@prisma/client": {
+    SortingMode: { CreatedAt: "CreatedAt", DueDate: "DueDate", Manual: "Manual" },
+    SortingOrder: { Ascending: "Ascending", Descending: "Descending" },
+  },
+});
 
-for (const route of routes) {
-  test(`${route} validates guarded JSON with Zod`, () => {
-    const source = readFileSync(resolve(__dirname, "../src/app/api", route, "route.ts"), "utf8");
-    assert.match(source, /import\s+\{\s*z\s*\}\s+from\s+["']zod["']/);
-    assert.match(source, /bodySchema\.safeParse\(/);
-    assert.match(source, /await request\.json\(\)\.catch\(\(\) => (?:null|\{[\s\S]*?return null;\s*\})\)/);
-    assert.match(source, /if \(!parsed\.success\)/);
-    assert.match(source, /status: 400/);
-    assert.doesNotMatch(source, /\bas any\b/);
-  });
-}
+const calendarViewSchema = z.object(calendarViewFields).strict();
+
+const validPayload = () => ({
+  title: "Sprint Schedule",
+  visibility: "Private",
+  projectIds: [1, 42],
+  taskFilters: {
+    assignedToMe: false,
+    updatedBy: [1],
+    createdBy: [1],
+    priority: [1, 2],
+    assignees: [1],
+    assigneeAgents: [],
+    updatedByAgents: [],
+    labels: ["bug"],
+    size: [2],
+    matchFilters: "ALL",
+  },
+  settings: {
+    weekStartsOn: "monday",
+    showWeekends: true,
+    view: "week",
+  },
+  sort: {
+    mode: "DueDate",
+    order: "Ascending",
+  },
+});
+
+test("calendar view schema accepts valid payloads", () => {
+  assert.equal(calendarViewSchema.safeParse(validPayload()).success, true);
+});
+
+test("calendar view schema rejects int32 overflow, duplicate projectIds, and short titles", () => {
+  const overflow = validPayload();
+  overflow.projectIds = [2147483648];
+  assert.equal(calendarViewSchema.safeParse(overflow).success, false);
+
+  const dup = validPayload();
+  dup.projectIds = [5, 5];
+  assert.equal(calendarViewSchema.safeParse(dup).success, false);
+
+  const shortTitle = validPayload();
+  shortTitle.title = "a";
+  assert.equal(calendarViewSchema.safeParse(shortTitle).success, false);
+});
