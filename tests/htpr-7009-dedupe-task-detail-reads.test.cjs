@@ -7,7 +7,7 @@ const axios = require("axios");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
-const reads = jiti(path.join(root, "src/lib/taskDetailReads.ts"));
+const reads = load("src/lib/taskDetailReads.ts", { "@/lib/httpClient": { getJson: async (...args) => (await axios.get(...args)).data } });
 const refresh = jiti(path.join(root, "src/lib/realtime/taskDetailRefresh.ts"));
 const commentsRefresh = jiti(path.join(root, "src/lib/realtime/taskCommentsRefresh.ts"));
 const constants = jiti(path.join(root, "src/lib/constants"));

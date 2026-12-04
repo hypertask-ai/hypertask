@@ -9,7 +9,7 @@ import { useRecoilValue } from "@/lib/state";
 import { useStore } from "jotai";
 import generateRanking from '@/utils/generateRank'
 
-import axios from 'axios';
+import { postJsonWithResponse } from "@/lib/httpClient";
 import UpdateKanban from './useUpdateTaskInBoards';
 import { returnSortedItems } from "@/utils/helperFunctions/helperFunctions";
 import { ITask } from "@/models/model";
@@ -167,7 +167,7 @@ const useAddDeleteTaskInBoards = () => {
         if (task.priority) queryClient.setQueryData(["priority", task.id], task.priority);
         if (task.estimate) queryClient.setQueryData(["estimate", task.id], task.estimate);
       } else {
-        const res = await axios.post("/api/tasks/create", {
+        const res = await postJsonWithResponse("/api/tasks/create", {
           ...item,
           sectionId,
           section,
