@@ -1,4 +1,5 @@
 const test = require('node:test');
+const assert = require('node:assert/strict');
 
 const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 const config = { tab: 'compose', boards: [

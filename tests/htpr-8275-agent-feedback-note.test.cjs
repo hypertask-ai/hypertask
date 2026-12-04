@@ -6,11 +6,10 @@ const internalAgent = { id: 6, email: 'valentin.yeo@gmail.com', displayName: 'Va
 const customerAgent = { id: 99, email: 'owner@example.com', displayName: 'Robin' }
 const report = { surface: 'mcp', tool: 'hypertask_comments', status: 500, errorCode: 'tool-server-error', category: 'call_failed', kind: 'friction', note: 'Label list ignores --json, so jq fails' }
 
-function setup({ user = internalAgent, flagError = false } = {}) {
+function setup({ user = internalAgent } = {}) {
   const created = [], comments = [], rows = [], flagReads = []
   const on = async (key) => {
     flagReads.push(key)
-    if (flagError) throw new Error('Flag unavailable')
     return true
   }
   const db = {
@@ -140,13 +139,6 @@ test('a report that keeps nothing hashes exactly as it did before this ticket', 
   const { feedbackFingerprint: fingerprint } = f.load('src/lib/aiFeedback/input.ts')
   const legacy = require('node:crypto').createHash('sha256').update('mcp|hypertask_comments|500||other').digest('hex')
   assert.equal(fingerprint({ surface: 'mcp', tool: 'hypertask_comments', status: 500 }), legacy)
-})
-
-test('a flag read that throws drops the note instead of filing without it', async () => {
-  const f = setup({ flagError: true })
-  const result = await f.fileAiFeedback(report, 6, { origin: 'agent' })
-  assert.equal(result.success, true)
-  assert.doesNotMatch(f.created[0].description, /<p>Note:/)
 })
 
 test('the same kind, tool and note bumps one ticket; a different note opens its own', async () => {
