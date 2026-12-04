@@ -5,10 +5,9 @@ const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7131-index-new-tickets";
 const noop = async () => undefined;
 
-function harness(enabled, { failIndex = false, denied = false } = {}) {
+function harness({ failIndex = false, denied = false } = {}) {
   const indexed = [], flags = [], background = [];
   let committed = false, descriptionSaved = false, releaseIndex;
   const indexFinished = new Promise((resolve) => { releaseIndex = resolve; });
@@ -48,9 +47,7 @@ function harness(enabled, { failIndex = false, denied = false } = {}) {
       if (key === "htpr-7740-create-response") return true;
       if (key === "yper4-910-agent-writing") return true;
       if (key === "htpr-8798-writing-house-rules") return false;
-      flags.push([key, userId]);
-      assert.equal(key, flagKey);
-      return enabled;
+      return false;
     } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: actor.id }) },
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => actor },
@@ -108,8 +105,7 @@ function harness(enabled, { failIndex = false, denied = false } = {}) {
   return { create, indexed, flags, releaseIndex, background };
 }
 
-for (const enabled of [true, false]) {
-  for (const [kind, variant, extra] of [
+for (const [kind, variant, extra] of [
     ["pages", "API and quick add", {}],
     ["pages", "urgent quick add", { index: 0 }],
     ["pages", "fullscreen", { fullScreenTask: true }],
@@ -120,8 +116,8 @@ for (const enabled of [true, false]) {
     ["core", "recurrence and internal creation", { createDrafts: false, updateTeamActivity: false }],
     ["global-effects", "MCP, REST, task writer and global modal", {}],
   ]) {
-    test(`${kind} ${variant}: flag ${enabled ? "on" : "off"}`, async () => {
-      const fx = harness(enabled);
+    test(`${kind} ${variant}`, async () => {
+      const fx = harness();
       let finished = false;
       const pending = fx.create(kind, extra).then((result) => { finished = true; return result; });
       fx.releaseIndex();
@@ -129,16 +125,14 @@ for (const enabled of [true, false]) {
       await Promise.all(fx.background);
       assert.equal(kind === "core" ? result.task.id : result.status, kind === "core" ? 42 : 200);
       assert.ok(finished);
-      assert.deepEqual(fx.indexed, enabled || kind === "global-effects" ? [42] : []);
-      assert.deepEqual(fx.flags, kind === "global-effects" ? [] : [[flagKey, 985]]);
+      assert.deepEqual(fx.indexed, [42]);
       assert.ok(fx.background.length >= 1, "indexing is protected by waitUntil");
     });
-  }
 }
 
 for (const kind of ["pages", "core"]) {
   test(`${kind} hands indexing to waitUntil instead of making creation wait`, async () => {
-    const fx = harness(true);
+    const fx = harness();
     await fx.create(kind);
     assert.ok(fx.background.length >= 1, "indexing keeps the serverless instance alive via waitUntil");
     for (let i = 0; i < 100 && !fx.indexed.length; i++) await Promise.resolve();
@@ -148,7 +142,7 @@ for (const kind of ["pages", "core"]) {
   });
 
   test(`${kind} search outage does not fail a committed ticket creation`, async () => {
-    const fx = harness(true, { failIndex: true });
+    const fx = harness({ failIndex: true });
     fx.releaseIndex();
     const result = await fx.create(kind);
     await Promise.all(fx.background);
@@ -157,25 +151,12 @@ for (const kind of ["pages", "core"]) {
 }
 
 test("denied creation never indexes a task", async () => {
-  const fx = harness(true, { denied: true });
+  const fx = harness({ denied: true });
   fx.releaseIndex();
   assert.equal((await fx.create("pages")).status, 404);
   await Promise.all(fx.background);
   assert.deepEqual(fx.indexed, []);
   assert.deepEqual(fx.flags, []);
-});
-
-test("bugfix registry definition defaults to Everyone with a release risk", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7131-index-new-tickets.ts", {}).default;
-  assert.equal(definition.key, flagKey);
-  assert.equal(definition.kind, "bugfix");
-  const { defaultFeatureFlagMode } = load("src/lib/flags.ts", {
-    "@/lib/prisma": { default: {} },
-    "@/lib/auth/getSessionUser": { getSessionUser: noop },
-  });
-  assert.equal(defaultFeatureFlagMode(flagKey), "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });
 
 test("all public creation paths converge on the tested creators", () => {

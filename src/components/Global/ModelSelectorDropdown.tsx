@@ -1,7 +1,6 @@
 import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
 import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr-8049-always-use-this-key";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-qwen-max-byok";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
@@ -969,15 +968,12 @@ type AIModelDropDownButtonProps = Omit<
 
 const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const htpr8207ModelsEnabled = useFlag(HTPR_8207_QWEN_MAX_BYOK_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
     ? aiModelOptions
     : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
-  const ticketModelOptions = htpr8207ModelsEnabled
-    ? gatedModelOptions
-    : gatedModelOptions.filter((option) => !isHtpr8207ModelKey(option.modelKey));
+  const ticketModelOptions = gatedModelOptions;
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));

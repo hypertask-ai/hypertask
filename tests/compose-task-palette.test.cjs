@@ -560,13 +560,13 @@ test('HTPR-8996 Shift+Tab from New Task switches back to Search', async (t) => {
   });
 });
 
-for (const modeOutline of [false, true]) for (const mobile of [false, true]) {
-  test(`AMOLED mode outline flag ${modeOutline} preserves tab switching on ${mobile ? 'phone' : 'desktop'}`, async (t) => {
-    await withPalette(t, { modeOutline, mobile }, async ({ press, input, values }) => {
+for (const mobile of [false, true]) {
+  test(`AMOLED mode outline preserves tab switching on ${mobile ? 'phone' : 'desktop'}`, async (t) => {
+    await withPalette(t, { mobile }, async ({ press, input, values }) => {
       const tabs = document.querySelector('[aria-label="Commands mode"]');
       assert.ok(tabs);
       for (const token of ['[outline:var(--outline-floating-panel)]']) {
-        assert.equal(tabs.classList.contains(token), modeOutline);
+        assert.equal(tabs.classList.contains(token), true);
       }
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
@@ -669,13 +669,10 @@ test('HTPR-8260 Ctrl+Enter after a silent or failed dictation never creates a ta
   });
 });
 
-test('HTPR-8141 board tooltip matches platform footer and preserves picker and flag-off behavior', async (t) => {
+test('HTPR-8141 board tooltip matches platform footer and preserves the picker', async (t) => {
   for (const apple of [false, true]) {
-    await withPalette(t, { apple, tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ flags, rerender, type, press, input }) => {
+    await withPalette(t, { apple, tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ type, press, input }) => {
       const before = chip().outerHTML;
-      assert.equal(document.querySelector('[data-tooltip="Change board"]'), null);
-      flags['htpr-8141-board-shortcut-tooltip'] = true;
-      await rerender();
       assert.equal(document.querySelector('[data-tooltip="Change board"]').textContent, apple ? 'CMD+SHIFT+B' : 'CTRL+SHIFT+B');
       assert.equal(chip().outerHTML, before);
       await type('Keep the draft');
@@ -687,10 +684,6 @@ test('HTPR-8141 board tooltip matches platform footer and preserves picker and f
       assert.ok(boardList());
       await press('Escape', { code: 'Escape' });
       assert.equal(input().value, 'Keep the draft');
-      flags['htpr-8141-board-shortcut-tooltip'] = false;
-      await rerender();
-      assert.equal(document.querySelector('[data-tooltip="Change board"]'), null);
-      assert.equal(chip().outerHTML, before);
     });
   }
 });

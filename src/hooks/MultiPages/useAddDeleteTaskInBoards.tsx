@@ -1,7 +1,6 @@
 import { useFlag } from "@/hooks/useFlag";
 import { planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
-import { HTPR_9006_QUICK_ADD_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-9006-quick-add-column";
 import { notifyError } from "@/lib/errors/userError";
 
 import { aiChatNewTicketPathAtom, currentProjectAtom, activeSectionAtom, currentUserAtom } from "@/store";
@@ -38,7 +37,6 @@ interface CreateTaskGloballyParams {
 const useAddDeleteTaskInBoards = () => {
   let showPlanLimitToast = false;
   if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
-  const quickAddShowsInColumn = useFlag(HTPR_9006_QUICK_ADD_COLUMN_FLAG);
   const queryClient = useQueryClient();
   const store = useStore();
   const _currentProject = useRecoilValue(currentProjectAtom)
@@ -117,9 +115,7 @@ const useAddDeleteTaskInBoards = () => {
     console.log("🚀 ~ createItem ~ sections:", sections)
 
 
-    const sectionIndex = quickAddShowsInColumn
-      ? sections.findIndex((sec: { sectionId?: number; id?: number }) => (sec.sectionId ?? sec.id) === sectionId)
-      : _currentProject.sections.findIndex((sec: { sectionId?: number }) => sec.sectionId === sectionId);
+    const sectionIndex = sections.findIndex((sec: { sectionId?: number; id?: number }) => (sec.sectionId ?? sec.id) === sectionId);
     console.log("🚀 ~ createItem ~ sectionIndex:", sectionIndex)
 
     const ranking = generateRanking(
@@ -186,9 +182,7 @@ const useAddDeleteTaskInBoards = () => {
 
         task = res.data;
       }
-      const rememberedTask = quickAddShowsInColumn
-        ? { ...task, sectionId: typeof task.sectionId === "number" ? task.sectionId : sectionId, section: task.section || section }
-        : task;
+      const rememberedTask = { ...task, sectionId: typeof task.sectionId === "number" ? task.sectionId : sectionId, section: task.section || section };
       store.set(aiChatNewTicketPathAtom, `/detail/project-${projectId}/${rememberedTask.uniqueIndex}`);
       try {
       const targetSection = sections[sectionIndex];
@@ -201,7 +195,7 @@ const useAddDeleteTaskInBoards = () => {
       console.log("🚀 ~ createItem ~ updatedSections:", updatedSections);
 
       const boardTasks = allData.updatedProjects[projectToUpdateIndex].tasks;
-      const nextTasks = quickAddShowsInColumn && Array.isArray(boardTasks)
+      const nextTasks = (Array.isArray(boardTasks))
         ? [...boardTasks.filter((row: ITask) => row?.id !== rememberedTask.id), rememberedTask]
         : undefined;
       mutationHandler(projectToUpdateIndex, updatedSections, allData, nextTasks);

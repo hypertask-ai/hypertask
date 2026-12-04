@@ -1,5 +1,4 @@
 import { archiveNotifications, toggleNotificationArchive } from "@/lib/api/typedClient";
-import { HTPR_7970_BULK_BLOCKED_INBOX_FLAG } from "@/lib/flags/definitions/htpr-7970-bulk-blocked-inbox";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import {
@@ -59,8 +58,7 @@ const isWaitingOnSynthetic = (notification: unknown) => {
 
 const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
   const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
-  const bulkBlockedInboxFlag = useFlag(HTPR_7970_BULK_BLOCKED_INBOX_FLAG);
-  const bulkBlockedInbox = bulkBlockedInboxFlag && blockedInboxArchive;
+  const bulkBlockedInbox = blockedInboxArchive;
   const [globalFocus, setGlobalFocus] = useRecoilState(
     globalNotificationFocusAtom,
   );

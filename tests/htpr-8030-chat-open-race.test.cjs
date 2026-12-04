@@ -2,10 +2,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-8030-chat-open-race";
 const noop = () => {};
 
-function opener({ enabled = true, open = false } = {}) {
+function opener({ open = false } = {}) {
   const state = { open };
   const atoms = {
     showAIChatInterfaceAtom: "chat", showQuickTipsAtom: "tips",
@@ -16,8 +15,7 @@ function opener({ enabled = true, open = false } = {}) {
   };
   const load = loader({
     "next/navigation": { usePathname: () => "/project" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled, useFlagReady: () => true },
-    "@/lib/flags/definitions/htpr-8030-chat-open-race": { HTPR_8030_CHAT_OPEN_RACE_FLAG: flag },
+    "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/contexts/Multipages/AI_Agent/chatContext": {
       useOptionalAiChatContext: () => ({
@@ -47,12 +45,10 @@ function opener({ enabled = true, open = false } = {}) {
   } };
 }
 
-for (const enabled of [false, true]) {
-  test(`closed chat opens with flag ${enabled}`, () => {
-    const view = opener({ enabled });
-    try { view.click(); assert.equal(view.state.open, true); } finally { view.close(); }
-  });
-}
+test("closed chat opens", () => {
+  const view = opener();
+  try { view.click(); assert.equal(view.state.open, true); } finally { view.close(); }
+});
 
 test("Open keeps an already-open chat open while published context catches up", () => {
   const view = opener({ open: true });
@@ -64,15 +60,3 @@ test("repeated Open clicks never turn the chat closed", () => {
   try { view.click(); view.click(); assert.equal(view.state.open, true); } finally { view.close(); }
 });
 
-test("flag Off retains the previous toggle during a stale-context window", () => {
-  const view = opener({ enabled: false, open: true });
-  try { view.click(); assert.equal(view.state.open, false); } finally { view.close(); }
-});
-
-test("the rollback flag is a small Everyone bugfix", () => {
-  const definition = loader()("src/lib/flags/definitions/htpr-8030-chat-open-race.ts").default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-});

@@ -18,12 +18,11 @@ function load(file, mocks = {}) {
   return loaded.exports;
 }
 
-const flag = load("src/lib/flags/definitions/htpr-7749-header-icon-size.ts");
 const directory = "src/components/PageComponents/TaskDetail/TaskOptions/";
 const noop = () => {};
 const jsx = (type, props) => ({ type, props: props ?? {} });
 
-function header({ enabled = true, mobile = false, notifications = 1, status = "Normal" } = {}) {
+function header({ mobile = false, notifications = 1, status = "Normal" } = {}) {
   const mocks = {
     "react": {
       useContext: () => mobile,
@@ -51,8 +50,6 @@ function header({ enabled = true, mobile = false, notifications = 1, status = "N
     "@/models/enums": { CommandMode: { Command: "Command" } },
     "@/hooks/MultiPages/HTC/useDarkMode": () => ({ effectiveTheme: "dark" }),
     "@/hooks/Task Detail/useArchiveAndNavigate": () => ({ markAsDone: noop, navigateToNextTask: noop }),
-    "@/hooks/useFlag": { useFlag: (key) => { assert.equal(key, flag.HTPR_7749_HEADER_ICON_SIZE_FLAG); return enabled; } },
-    "@/lib/flags/definitions/htpr-7749-header-icon-size": flag,
     "./ShareTaskButton": "Share",
   };
   const components = {};
@@ -79,7 +76,7 @@ function icon(nodes, type) {
 }
 
 for (const mobile of [false, true]) {
-  test(`flag on uses shared 20px header icons and preserves the mobile command image (${mobile ? "phone" : "desktop"})`, () => {
+  test(`shared 20px header icons preserve the mobile command image (${mobile ? "phone" : "desktop"})`, () => {
     const components = header({ mobile });
     const nodes = elements([
       components.ArchiveTaskNotifications({ selected: true, navigateToNextTask: noop }),
@@ -102,45 +99,20 @@ for (const mobile of [false, true]) {
     else assert.equal(image.className, "h-5 w-5 object-contain");
   });
 
-  test(`flag off keeps the original sizes and stroke classes (${mobile ? "phone" : "desktop"})`, () => {
-    const components = header({ enabled: false, mobile });
-    const nodes = elements([
-      components.ArchiveTaskNotifications({ selected: true, navigateToNextTask: noop }),
-      components.MarkTaskAsDone({ markAsDone: noop }),
-      components.RemindMeTaskDetail({ isHeader: true, navigateToNextTask: noop }),
-      components.HTCButton({}),
-    ]);
-    for (const type of ["Archive", "CircleCheck"]) {
-      assert.equal(icon(nodes, type).size, 20);
-      assert.match(icon(nodes, type).className, /\bkeep-stroke\b/);
-    }
-    const clock = icon(nodes, "Clock");
-    assert.equal(clock.size, 18);
-    assert.equal(clock.className, "h-[18px] w-[18px] task-option-icon text-[#696b6e] hover:text-[#95999e]");
-    assert.doesNotMatch(clock.className, /\bkeep-stroke\b/);
-    for (const type of ["Archive", "CircleCheck", "Clock"]) assert.equal(icon(nodes, type).strokeWidth, 1.75);
-    const image = icon(nodes, "Image");
-    assert.equal(image.width, mobile ? 18 : 16);
-    assert.equal(image.height, mobile ? 14 : 16);
-    assert.equal(image.className, undefined);
-  });
-}
-
-for (const enabled of [false, true]) {
-  test(`the desktop header wires all four controls with flag ${enabled ? "on" : "off"}`, () => {
-    const { TaskOptions } = header({ enabled });
+  test(`the desktop header wires all four controls`, () => {
+    const { TaskOptions } = header();
     const nodes = elements(TaskOptions());
     assert.equal(icon(nodes, "Archive").size, 20);
     assert.equal(icon(nodes, "CircleCheck").size, 20);
-    assert.equal(icon(nodes, "Clock").size, enabled ? 20 : 18);
-    assert.equal(icon(nodes, "Image").width, enabled ? 20 : 16);
-    assert.equal(icon(nodes, "Image").height, enabled ? 20 : 16);
-    assert.equal(icon(nodes, "Image").className, enabled ? "h-5 w-5 object-contain" : undefined);
+    assert.equal(icon(nodes, "Clock").size, 20);
+    assert.equal(icon(nodes, "Image").width, 20);
+    assert.equal(icon(nodes, "Image").height, 20);
+    assert.equal(icon(nodes, "Image").className, "h-5 w-5 object-contain");
     assert.equal(nodes.filter((node) => node.type === "Share").length, 1);
   });
 
-  test(`the phone header preserves its existing controls with flag ${enabled ? "on" : "off"}`, () => {
-    const { TaskOptions } = header({ enabled, mobile: true });
+  test(`the phone header preserves its existing controls`, () => {
+    const { TaskOptions } = header({ mobile: true });
     const nodes = elements(TaskOptions());
     assert.equal(icon(nodes, "CircleCheck").size, 20);
     assert.equal(nodes.filter((node) => node.type === "Share").length, 1);
@@ -173,16 +145,4 @@ test("archived tasks retain the archived indicator", () => {
   const props = icon(elements(MarkTaskAsDone({ markAsDone: noop })), "CircleCheck");
   assert.equal(props.size, 20);
   assert.match(props.className, /\btask-archived-indicator\b/);
-});
-
-test("bugfix flag is on for Everyone with the requested shipped date and release-risk reason", () => {
-  const definition = flag.default;
-  assert.equal(flag.HTPR_7749_HEADER_ICON_SIZE_FLAG, "htpr-7749-header-icon-size");
-  assert.equal(definition.key, flag.HTPR_7749_HEADER_ICON_SIZE_FLAG);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-24");
-  assert.match(definition.description, /20px header size/);
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });

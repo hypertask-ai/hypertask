@@ -7,7 +7,6 @@ const query = require("@tanstack/react-query");
 const { loader } = require("./helpers/htpr-7260-ui.cjs");
 const { load } = require("./task-route-loader.cjs");
 const navigation = load("src/lib/aiChat/chatNavigationState.ts", {});
-const flag = "htpr-7783-remember-chat";
 const atoms = Object.fromEntries(["currentUserAtom", "currentProjectAtom", "fullScreenChatScopeAtom", "composeTaskChatIntroAtom", "composeTaskSkillFollowupAtom", "showAIChatInterfaceAtom", "aiChatAutoOpenPageAtom", "aiChatNewTicketPathAtom", "aiChatAutoOpenSuppressedAtom", "aiChatPinnedAtom", "recentChatBoardIdsAtom", "aiChatBoardSessionMapAtom", "aiChatExplicitOpenAtAtom", "isAiChatSidebarModeAtom", "showMentionListAtom", "inViewObjectAtom", "dockedChatScopeAtom", "dockedChatScopePickedOnBoardAtom", "aiChatPendingPromptAtom"].map(name => [name, name]));
 const response = data => ({ data });
 const row = (id, projectId = 15, userId = 985) => ({ id, projectId, userId, taskId: null, agentId: null, title: id, createdAt: new Date(), updatedAt: new Date(`2026-10-24T${id === "explicit-new" ? "13" : id === "newest" ? "12" : "11"}:00:00.000Z`), messages: [{ id: `${id}-message`, role: "assistant", content: `History ${id}`, createdAt: new Date() }] });
@@ -46,8 +45,8 @@ async function withChat(options, check) {
     "@/tiptap/pm/state": { EditorState: { create: value => value } },
     "@tiptap/pm/state": { EditorState: { create: value => value } },
     "@/store": atoms, "@/lib/state": state,
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? !!options.noEmptyChats : key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-8088-manual-chat" ? !!options.manualChat : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === flag ? options.enabled !== false : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : key === "htpr-6936-ask-ai-fullscreen", useFlagReady: () => true },
-    "@/lib/flags/keys": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", HTPR_7783_REMEMBER_CHAT_FLAG: flag, HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats", HTPR_6936_ASK_AI_FULLSCREEN_FLAG: "htpr-6936-ask-ai-fullscreen" },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-9021-no-empty-chats" ? !!options.noEmptyChats : key === "htpr-6929-compose-task-writer" ? !!options.compose : key === "htpr-8088-manual-chat" ? !!options.manualChat : key === "htpr-7736-chat-follows-task" ? !!options.followsTask : key === "htpr-6971-chat-history-paging" ? options.paged : key === "htpr-7518-agent-sidebar-chats" ? !!options.agentSidebar : key === "htpr-6936-ask-ai-fullscreen", useFlagReady: () => true },
+    "@/lib/flags/keys": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats", HTPR_6936_ASK_AI_FULLSCREEN_FLAG: "htpr-6936-ask-ai-fullscreen" },
     "@/lib/aiChat/chatNavigationState": navigation,
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => nativeSidebar },
     "next/dynamic": { default: () => () => null },
@@ -242,25 +241,6 @@ for (const open of [false, true]) for (const route of ["/chat", "/settings/profi
   });
 });
 
-test("flag off retains newest-session initialization after remount", async () => {
-  await withChat({ paged: true, fullscreen: true, enabled: false }, async view => {
-    await React.act(async () => { await view.history().selectSession("older"); }); await view.flush();
-    assert.equal(view.history().currentSession.id, "older");
-    await view.settings(); await view.returnToChat();
-    assert.equal(view.history().currentSession.id, "newest");
-  });
-});
-
-test("the bugfix flag defaults to Everyone and documents rollback risk", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7783-remember-chat.ts", {}).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-24");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-});
-
 test("corrupt or blocked browser storage does not prevent using chat", async () => {
   await withChat({ paged: true, fullscreen: true }, async view => {
     const key = navigation.chatNavigationKey(985, 15, undefined, true);
@@ -441,15 +421,6 @@ for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: pending 
   });
 });
 
-for (const paged of [false, true]) test(`${paged ? "paged" : "legacy"}: flag-off New chat retains the production scope reset`, async () => {
-  await withChat({ paged, enabled: false, dockedScope: 25 }, async view => {
-    await React.act(async () => { await view.resolver().startNewSession(); }); await view.flush();
-    assert.equal(view.chatState().dockedChatScope, null);
-    assert.equal(view.history().currentSession.id, paged ? "newest" : "explicit-new");
-    assert.equal(view.calls.filter(([type]) => type === "create").length, 1);
-  });
-});
-
 
 test("following tickets keeps the chosen conversation with remembered navigation", async () => {
   await withChat({ paged: true, followsTask: true }, async view => {
@@ -462,19 +433,6 @@ test("following tickets keeps the chosen conversation with remembered navigation
     assert.equal(view.chatState().navigationKey, key);
     assert.equal(view.history().currentSession.id, "older");
     assert.equal((await view.resolver().ensureSessionForCurrentBoard(0)).id, "older");
-    assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
-  });
-});
-
-for (const hasTicketSession of [false, true]) test(`flag-off manual ticket chat ${hasTicketSession ? "uses its ticket conversation" : "does not substitute a general conversation"}`, async () => {
-  const rows = [row("newest"), ...(hasTicketSession ? [{ ...row("older"), taskId: 43 }] : [])];
-  await withChat({ paged: false, enabled: false, manualChat: true, rows }, async view => {
-    await view.set(atoms.inViewObjectAtom, { taskId: 43 });
-    await view.visit("/detail/project-15/43");
-    assert.equal(view.chatState().navigationKey, null);
-    assert.equal(view.chatState().taskId, 43);
-    const session = await view.resolver().ensureSessionForCurrentBoard(0);
-    assert.equal(session?.id, hasTicketSession ? "older" : undefined);
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
 });
@@ -586,8 +544,8 @@ test("legacy Compose intent replaces an unrelated active session without ticket 
   });
 });
 
-for (const enabled of [true, false]) test(`no-empty-chats on ${enabled ? "remembered" : "latest-chat"} navigation: opening the board creates nothing and the first send creates one chat`, async () => {
-  await withChat({ paged: true, enabled, noEmptyChats: true, rows: [] }, async view => {
+test("no-empty-chats on remembered navigation: opening the board creates nothing and the first send creates one chat", async () => {
+  await withChat({ paged: true, noEmptyChats: true, rows: [] }, async view => {
     assert.equal(view.chatState().showWelcomeScreen, true);
     assert.equal(view.chatState().isSessionPending, false);
     assert.equal(view.history().currentSession, undefined);
@@ -616,12 +574,12 @@ test("no-empty-chats: lookups never create, only an explicit new chat or a send 
 
 test("no-empty-chats: history hides chats that have no messages", async () => {
   const blank = { ...row("blank"), messages: [] };
-  await withChat({ paged: true, enabled: false, noEmptyChats: true, rows: [blank, row("newest"), row("older")] }, async view => {
+  await withChat({ paged: true, noEmptyChats: true, rows: [blank, row("newest"), row("older")] }, async view => {
     assert.deepEqual(view.chatState().historySessions.map(item => item.id), ["newest", "older"]);
     assert.equal(view.history().currentSession.id, "newest");
     assert.equal(view.calls.filter(([type]) => type === "create").length, 0);
   });
-  await withChat({ paged: true, enabled: false, noEmptyChats: false, rows: [blank, row("newest"), row("older")] }, async view => {
+  await withChat({ paged: true, noEmptyChats: false, rows: [blank, row("newest"), row("older")] }, async view => {
     assert.deepEqual(view.chatState().historySessions.map(item => item.id).sort(), ["blank", "newest", "older"]);
   });
 });

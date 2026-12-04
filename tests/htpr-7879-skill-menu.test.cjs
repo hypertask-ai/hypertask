@@ -4,7 +4,6 @@ const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const tiptap = require("@tiptap/react");
 const { Extension } = require("@tiptap/core");
 
-const flag = "htpr-7879-skill-menu";
 const sidebarFlag = "htpr-7800-skill-runs-in-sidebar";
 const keys = {
   HTPR_7480_COMMENT_SKILL_RUN_FLAG: "comment-skills",
@@ -15,7 +14,7 @@ const boardSkills = [
   { slug: "minimalist-review", name: "Minimalist review", enabled: true, projectId: 15 },
 ];
 
-async function withEditor({ chat = false, enabled = true, sidebar = true, inline = true, execution = true, boardPageId = 7049 } = {}, run) {
+async function withEditor({ chat = false, sidebar = true, inline = true, execution = true, boardPageId = 7049 } = {}, run) {
   const view = mount();
   const globals = {
     fetch: async url => {
@@ -44,7 +43,7 @@ async function withEditor({ chat = false, enabled = true, sidebar = true, inline
       ...options,
       extensions: options.extensions.filter(extension => ["starterKit", "slashCommands"].includes(extension.name)),
     }) },
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled ?? undefined : key === sidebarFlag ? sidebar : key === "inline-ai" ? inline : key === "comment-skills" ? execution : false },
+    "@/hooks/useFlag": { useFlag: key => key === sidebarFlag ? sidebar : key === "inline-ai" ? inline : key === "comment-skills" ? execution : false },
     "@/lib/flags/keys": keys,
     "@/models/enums": { CommandMode: { Command: "command" } },
     "@/lib/state": { useRecoilState: () => [boardPageId == null ? undefined : { id: boardPageId }, () => {}], useSetRecoilState: () => () => {} },
@@ -160,13 +159,4 @@ test("Enter selects a board skill instead of inserting a newline and retains sid
     assert.deepEqual(sends, [[123, "/minimalist-review ", ""]]);
     assert.equal(editor.getHTML(), "<p></p>");
   });
-});
-
-test("rollback does not hide slash menus or depend on sidebar execution being enabled", async () => {
-  for (const enabled of [false, null]) for (const sidebar of [false, true]) {
-    await withEditor({ enabled, sidebar, boardPageId: 15 }, async ({ type, menu }) => {
-      await type("/");
-      assert.match(menu().textContent, /\/minimalist-review/);
-    });
-  }
 });

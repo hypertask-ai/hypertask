@@ -1,7 +1,6 @@
 import prisma from '@/lib/prisma'
 import { HTPR_7536_PLAIN_AI_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7536-plain-ai-feedback'
 import { HTPR_8797_FEEDBACK_HOUSE_PARTS_FLAG } from '@/lib/flags/definitions/htpr-8797-feedback-house-parts'
-import { HTPR_8275_AGENT_FEEDBACK_NOTE_FLAG } from '@/lib/flags/definitions/htpr-8275-agent-feedback-note'
 import { HTPR_9581_FEEDBACK_PR_REPEAT_FLAG } from '@/lib/flags/definitions/htpr-9581-feedback-pr-repeat'
 import { accountCategory } from '@/lib/telemetry/accountCategory'
 import { PriorityConstants } from '@/lib/constants/constants'
@@ -148,7 +147,6 @@ async function agentNoteAllowed(userId?: number): Promise<boolean> {
   if (userId === undefined) return false
   try {
     const { isFeatureEnabled } = await import('@/lib/flags')
-    if (!await isFeatureEnabled(HTPR_8275_AGENT_FEEDBACK_NOTE_FLAG, userId)) return false
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } })
     return user ? accountCategory(user) === 'internal' : false
   } catch {

@@ -471,9 +471,7 @@ test("a shared test fixture run, not compiled, still runs every file that loads 
     "tests/htpr-6891-phone-task-writer-sheet.test.cjs",
     "tests/htpr-7305-board-from-text.test.cjs",
     "tests/htpr-7306-ctrlj-footer-one-line.test.cjs",
-    "tests/htpr-7307-ctrlj-footer-clickable.test.cjs",
     "tests/htpr-7652-ctrlj-enter-queue.test.cjs",
-    "tests/htpr-7656-ctrlj-skill-menu.test.cjs",
     "tests/htpr-7675-ctrlj-enter-before-text-renders.test.cjs",
   ];
   for (const host of hosts) assert.ok(selected.includes(host), `${host} requires the changed fixture`);

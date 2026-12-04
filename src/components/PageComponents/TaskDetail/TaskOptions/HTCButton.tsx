@@ -7,8 +7,6 @@ import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useDarkMode from "@/hooks/MultiPages/HTC/useDarkMode";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7749_HEADER_ICON_SIZE_FLAG } from "@/lib/flags/definitions/htpr-7749-header-icon-size";
 
 const HTCButton = ({
   isKanban = false,
@@ -17,7 +15,7 @@ const HTCButton = ({
   isKanban?: boolean;
   htcButtonCallback?: () => void;
 }) => {
-  const headerIconSizeEnabled = useFlag(HTPR_7749_HEADER_ICON_SIZE_FLAG) && !isKanban;
+  const headerIconSizeEnabled = !isKanban;
   const [_, setShowCommands] = useRecoilState(showCommandsAtom);
   const isMobile = useContext(MobileViewContext);
   const { effectiveTheme } = useDarkMode();

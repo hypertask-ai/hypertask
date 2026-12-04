@@ -1,6 +1,5 @@
 "use client";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8035_NEW_TASK_FILL_FLAG } from "@/lib/flags/definitions/htpr-8035-new-task-fill";
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 
 import Link from "next/link";
@@ -129,7 +128,6 @@ const AppShellRail = ({
     defaultIconClass = "[.graphite-2_&]:hidden";
   }
   const settingsAccessibleName = useFlag(HTPR_8146_SETTINGS_NAME_FLAG);
-  const newTaskFill = useFlag(HTPR_8035_NEW_TASK_FILL_FLAG);
   const inboxRowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
   const pagesScreen = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
@@ -378,7 +376,7 @@ const AppShellRail = ({
           aria-label="New Task"
           onClick={() => setShowCommands({ show: true, mode: CommandMode.Command, paletteTab: "compose" })}
           className={`group relative hidden h-[34px] shrink-0 items-center gap-2 ${graphite2Enabled ? "rounded-[4px]" : "rounded-[5px]"} ${
-            newTaskFill ? "bg-white-black text-white-black-inverted" : "bg-shadcn-primary text-primary-foreground"
+            "bg-white-black text-white-black-inverted"
           } hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary md:flex ${
             wide ? "w-full justify-start px-[10px]" : "w-[36px] justify-center"
           }`}

@@ -3,10 +3,9 @@ const test = require("node:test");
 const { QueryClient } = require("@tanstack/react-query");
 const { load } = require("./task-route-loader.cjs");
 
-const key = "htpr-7970-bulk-blocked-inbox";
 const blocked = id => ({ id: String(-id), taskId: id, waitingOnSynthetic: true, type: "TaskReminder", userId: 985 });
 const regular = (id, taskId) => ({ id: String(id), taskId, type: "Comment", userId: 985 });
-function fixture(t, { enabled = true, rows = [blocked(42), blocked(43)], failTask = null, typed = false } = {}) {
+function fixture(t, { rows = [blocked(42), blocked(43)], failTask = null, typed = false } = {}) {
   const queryClient = new QueryClient();
   const queryKey = ["inbox", "data", 985];
   const payload = notifications => ({ notifications, structuredData: { tabs: [{ project: "All" }], data: [notifications] } });
@@ -21,7 +20,7 @@ function fixture(t, { enabled = true, rows = [blocked(42), blocked(43)], failTas
   t.mock.method(global, "fetch", fetch);
   const mocks = {
     "@/lib/api/typedClient": { archiveNotifications: async body => { requests.push({ body, typed: true }); return { status: 200, data: {} }; }, toggleNotificationArchive: async body => { requests.push({ body, typed: true }); return { ok: body.taskId !== failTask }; } },
-    "@/hooks/useFlag": { useFlag: flag => flag === key ? enabled : flag === "htpr-7840-blocked-inbox-archive" || (typed && flag === "htpr-6979-typed-writes") },
+    "@/hooks/useFlag": { useFlag: flag => flag === "htpr-7840-blocked-inbox-archive" || (typed && flag === "htpr-6979-typed-writes") },
     "@/lib/flags/keys": { HTPR_6979_TYPED_WRITES_FLAG: "htpr-6979-typed-writes" },
     "@/store": {},
     "@/lib/state": { useRecoilState: () => [{ currSplit: 0, currIdx: 0 }, () => {}], useRecoilValue: () => ({ id: 985 }), useSetRecoilState: () => () => {} },
@@ -62,14 +61,6 @@ test("mixed selection archives each blocked task once and keeps ordinary bulk", 
   assert.equal(f.undos[0][0].syntheticNotifications.length, 1);
 });
 
-test("flag off leaves synthetic rows alone and preserves regular bulk", async t => {
-  const f = fixture(t, { enabled: false, rows: [blocked(42), regular(702, 44)] });
-  await f.handler.bulkArchiveNotifications(f.rows, "Notification", () => {});
-  assert.equal(f.requests.length, 1);
-  assert.deepEqual(f.requests[0].body.notificationIds.map(row => row.notificationId), [702]);
-  assert.deepEqual(f.cached().map(row => row.id), ["-42"]);
-});
-
 test("failed synthetic archives are reconciled and never get an undo toggle", async t => {
   const f = fixture(t, { failTask: 43 });
   await f.handler.bulkArchiveNotifications(f.rows, "Notification", () => {});
@@ -98,14 +89,6 @@ test("synthetic-only undo does not send an empty bulk restore", async t => {
   assert.equal(requests.length, 1);
   assert.ok(requests[0].includes("id=-42"));
 });
-
-test("the bugfix defaults to Everyone", () => {
-  const flag = load(`src/lib/flags/definitions/${key}.ts`, {}).default;
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});
-
 
 test("one failed synthetic undo cannot skip unrelated restores", async t => {
   const requests = [];

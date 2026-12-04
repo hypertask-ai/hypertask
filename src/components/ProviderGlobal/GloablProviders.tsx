@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG , HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG , HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG , HTPR_7406_DESKTOP_SERVER_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -440,7 +440,7 @@ export default function GlobalProvider({
   const { keepChatClosed, ready: chatAutoOpenReady } = useKeepChatClosed();
   const [reserveBoardChat, setReserveBoardChat] = useState(() =>
     firstScreen?.scope.route === "/project" && pathname?.startsWith("/project") === true &&
-    firstScreen.flags.values[HTPR_7406_DESKTOP_SERVER_BOARD_FLAG] === true &&
+    true === true &&
     !aiChatOpenSwitchesEnabled && !mbl && authenticatedUserId !== null && chatAutoOpenReady && !keepChatClosed &&
     (aiChatPinned || (openAiChatByDefault && !aiChatAutoOpenSuppressed))
   );
@@ -613,7 +613,7 @@ export default function GlobalProvider({
     isAgentChatPath(pathname);
   const commentComposerOpen = useRecoilValue(mobileCommentComposerOpenAtom);
   let reserveFlaggedBoardChat = false;
-  if (useFlag(HTPR_7406_DESKTOP_SERVER_BOARD_FLAG) && !aiChatOpenSwitchesEnabled) reserveFlaggedBoardChat = reserveBoardChat;
+  if (!aiChatOpenSwitchesEnabled) reserveFlaggedBoardChat = reserveBoardChat;
   const { sidebarWidthPx, showMobileShellPath, showMobileTabBar, showMobileBottomInset, showMobileBottomNav } = usePageLoadReservations({
     mbl,
     pathname,

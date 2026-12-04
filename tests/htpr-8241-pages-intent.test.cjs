@@ -59,7 +59,6 @@ function loadPanel({ flags = { pages: true, standalone: true, hold: true }, crea
     },
     '@/lib/flags/definitions/htpr-7309-pages-screens': { HTPR_7309_PAGES_SCREENS_FLAG: 'pages' },
     '@/lib/flags/definitions/htpr-7298-standalone-pages': { HTPR_7298_STANDALONE_PAGES_FLAG: 'standalone' },
-    '@/lib/flags/definitions/htpr-8241-pages-intent-hold': { HTPR_8241_PAGES_INTENT_HOLD_FLAG: 'hold' },
     '@/lib/pages/intents': intents,
     '@/lib/pages/browser': {
       listBrowserPages: async () => {
@@ -159,28 +158,6 @@ test('New page held before the panel mounts creates one page, and a remount crea
     const again = await mountPanel({ created });
     assert.deepEqual(created, [true]);
     await again.unmount();
-  } finally {
-    dom.restore();
-  }
-});
-
-test('with the flag off a held click is ignored, waiting for nothing to arrive', async () => {
-  const dom = withDom();
-  reset();
-  try {
-    const created = [];
-    const fetched = [];
-    intents.requestPagesIntent('link', SURFACE);
-    intents.requestPagesIntent('new', SURFACE);
-    const panel = await mountPanel({
-      flags: { pages: true, standalone: true, hold: false },
-      created,
-      requested: fetched,
-    });
-    assert.equal(panel.picker(), null);
-    assert.deepEqual(created, []);
-    assert.deepEqual(fetched, []);
-    await panel.unmount();
   } finally {
     dom.restore();
   }
