@@ -12,6 +12,24 @@ export const writingAssistanceEditorProps = Object.freeze({
   }),
 });
 
+const editorAriaLabels: Partial<Record<string, string>> = {
+  snippet: "Snippet content",
+  "create-comment": "Comment",
+  "read-edit-comments": "Edit comment",
+  "read-edit-description": "Description",
+};
+
+export const editorAttributesForMode = (mode: string, ariaLabel?: string) => {
+  const label = ariaLabel ?? editorAriaLabels[mode];
+  if (!label) return writingAssistanceEditorProps.attributes;
+  return {
+    ...writingAssistanceEditorProps.attributes,
+    role: "textbox",
+    "aria-multiline": "true",
+    "aria-label": label,
+  };
+};
+
 const lowerCaseLetter = /^\p{Ll}$/u;
 const sentenceStart = /(?:^|[.!?]["'”’)\]}]*\s+)[\s"'“‘(\[{]*$/u;
 const abbreviationBeforeCursor =

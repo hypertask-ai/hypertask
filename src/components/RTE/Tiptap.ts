@@ -46,7 +46,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { withMentionBackspaceDeletion } from "./Extensions/DeleteMentionOnBackspace";
 import { LinkableMention } from "./Extensions/LinkableMention";
 import { SafeSplitBlock } from "./Extensions/SafeSplitBlock";
-import { writingAssistanceEditorProps, LocalWritingAssistance } from "./writingAssistance";
+import { writingAssistanceEditorProps, LocalWritingAssistance, editorAttributesForMode } from "./writingAssistance";
 
 const defaultScrollMargin = 5;
 const descriptionCaretTopGutter = 8;
@@ -103,23 +103,16 @@ const useTiptap = ({
   const editorRef = useRef<Editor | null>(null);
   const [initialContent] = useState(defaultContent);
   const editorProps = useMemo(() => {
-    if (mode === "snippet") {
-      return {
-        ...writingAssistanceEditorProps,
-        attributes: {
-          ...writingAssistanceEditorProps.attributes,
-          role: "textbox",
-          "aria-label": "Snippet content",
-        },
-      };
+    const attributes = editorAttributesForMode(mode);
+    if (mode !== "read-edit-description") {
+      return { ...writingAssistanceEditorProps, attributes };
     }
-
-    if (mode !== "read-edit-description") return writingAssistanceEditorProps;
 
     const stickyHeaderOffset = getTaskDetailStickyHeaderOffset();
 
     return {
       ...writingAssistanceEditorProps,
+      attributes,
       scrollThreshold: {
         top: stickyHeaderOffset,
         right: 0,
@@ -134,7 +127,7 @@ const useTiptap = ({
       },
     };
 
-  }, []);
+  }, [mode]);
   const [defaultPlaceholder] = useState(
     () =>
       placeholder ??
