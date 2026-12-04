@@ -131,6 +131,7 @@ function world({ agentId = "agent-1", ctxRole, dbRole, flag = "on" }) {
         "@/lib/mcp/auth": auth,
         "@/lib/mcp/agents/scopes": scopes,
         "@/lib/mcp/agents/readRoleGuard": guard,
+        "@/lib/api/refusal": { refusalOf: () => null, refusalResponse: () => null },
         zod: require("zod"),
         ...extra,
       };
