@@ -1,3 +1,4 @@
+import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import type { MoveTaskComment } from "@/lib/api/contracts/taskWrites";
 import globalConstants from "@/lib/constants";
 import { IComment, IDraft, IProject, ITask, IUser } from "@/models/model";
@@ -5,7 +6,6 @@ import { activeItemAtom, currentUserAtom, inViewObjectAtom, lastUsedBoardsAtom }
 import { buildProjectSurfaceUrl, getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import nookies from "nookies";
 import { setLastBoardTeam } from "@/lib/lastBoardTeam";
 import { getNextRouterAwareHistoryState } from "@/lib/navigation/nextHistoryState";
 import {
@@ -64,12 +64,12 @@ export const useProjectQuery = () => {
     if (project?.teamId) setLastBoardTeam(project.teamId);
 
     if (updateBoardCookie) {
-      nookies.destroy(null, "previousBoard");
+      destroyClientCookie("previousBoard");
       const cookieValue =
         activeView && activeView.type === "Applied"
           ? `project-${projectId}|&|${activeView.view.slug}`
           : `project-${projectId}|&|${undefined}`;
-      nookies.set(null, "previousBoard", cookieValue, {
+      setClientCookie("previousBoard", cookieValue, {
         maxAge: 600 * 60 * 24 * 7,
         path: "/",
       });

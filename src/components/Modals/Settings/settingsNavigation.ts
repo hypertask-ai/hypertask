@@ -1,7 +1,7 @@
 "use client";
 
+import { parseClientCookies } from "@/lib/clientCookies";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { parseCookies } from "nookies";
 import { useCallback } from "react";
 import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import {
@@ -318,7 +318,7 @@ const consumeSettingsReturnTo = () => {
 export const getLastBoardOrHomePath = () => {
   if (typeof window === "undefined") return "/";
 
-  const previousBoard = parseCookies().previousBoard;
+  const previousBoard = parseClientCookies().previousBoard;
 
   if (!previousBoard) return "/";
 

@@ -57,7 +57,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
       useSearchParams: () => new URLSearchParams(query),
       useRouter: () => ({ push: (href) => pushes.push(href) }),
     },
-    nookies: { parseCookies: () => ({}) },
+    "@/lib/clientCookies": { parseClientCookies: () => ({}) },
     react: { useCallback: (callback) => callback },
     "@/lib/state": {
       useRecoilValue: (atom) => state.get(atom),

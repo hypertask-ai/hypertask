@@ -1,3 +1,4 @@
+import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import {
   defaultOptions,
   moveColumns,
@@ -5,7 +6,6 @@ import {
 } from "@/lib/constants/InteractiveOnboarding/constants";
 import { useEffect, useCallback } from "react";
 import { updateUserSettingTutorial } from "@/lib/serverActions";
-import nookies, { parseCookies } from "nookies";
 import axios from "axios";
 import { getSharedTaskRoute } from "@/lib/constants/APIRouteConstants";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
@@ -94,7 +94,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
       setShowExit(true);
     }
 
-    const onboardingReturn = parseCookies()?.onboarding_return;
+    const onboardingReturn = parseClientCookies()?.onboarding_return;
     if (onboardingReturn) {
       return onboardingReturn;
     }
@@ -185,8 +185,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
 
           setCurrentUser((prev: any) => {
             const updatedUser = { ...prev, UserSetting: { ...newSetting } };
-            nookies.set(
-              null,
+            setClientCookie(
               "nookies_user",
               JSON.stringify(slimUserForCookie(updatedUser)),
               {

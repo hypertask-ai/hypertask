@@ -1,7 +1,7 @@
 "use client";
 
+import { setClientCookie } from "@/lib/clientCookies";
 import axios from "axios";
-import nookies from "nookies";
 import { useState } from "react";
 
 import useFcmToken from "@/hooks/General/useFcmToken";
@@ -63,8 +63,7 @@ export function useNotificationNudge() {
             notification: true,
           },
         };
-        nookies.set(
-          null,
+        setClientCookie(
           "nookies_user",
           JSON.stringify(slimUserForCookie(nextUser)),
           {

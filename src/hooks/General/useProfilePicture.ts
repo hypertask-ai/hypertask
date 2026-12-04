@@ -1,3 +1,4 @@
+import { setClientCookie } from "@/lib/clientCookies";
 import { updateProfilePictureRoute } from "@/lib/constants/APIRouteConstants";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import { IUser } from "@/models/model";
@@ -8,7 +9,6 @@ import {
   cropToCircle,
 } from "@/utils/helperFunctions/helperFunctions";
 import axios from "axios";
-import nookies from "nookies";
 import { ChangeEvent, useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { useRecoilState } from "@/lib/state";
@@ -72,7 +72,7 @@ export const useProfilePicture = (_currentUser: IUser | null) => {
   };
 
   const updateUserStateAndCookie = (user: any) => {
-    nookies.set(null, "nookies_user", JSON.stringify(slimUserForCookie(user)), {
+    setClientCookie("nookies_user", JSON.stringify(slimUserForCookie(user)), {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
