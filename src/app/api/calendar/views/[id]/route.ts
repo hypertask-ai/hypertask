@@ -1,8 +1,8 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isCalendarViewPatchInput } from "@/models/Calendar/model";
 import {
   calendarViewSelect,
   canAccessEveryCalendarProject,
@@ -10,7 +10,14 @@ import {
   serializeCalendarView,
 } from "../_lib";
 
+import { calendarViewFields } from "../_schemas";
+
 export const runtime = "nodejs";
+
+const bodySchema = z.object(calendarViewFields).strict().partial().refine(
+  (value) => Object.keys(value).length > 0 &&
+    (value.visibility !== "Public" || value.projectIds === undefined || value.projectIds.length > 0),
+);
 
 export async function PATCH(
   request: NextRequest,
@@ -43,21 +50,25 @@ export async function PATCH(
       );
     }
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
+    let invalidJson = false;
+    const rawBody = await request.json().catch(() => {
+      invalidJson = true;
+      return null;
+    });
+    if (invalidJson) {
       return NextResponse.json(
         { success: false, error: "Invalid JSON" },
         { status: 400 },
       );
     }
-    if (!isCalendarViewPatchInput(body)) {
+    const parsed = bodySchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "Invalid calendar view update" },
         { status: 400 },
       );
     }
+    const body = parsed.data;
 
     const nextVisibility = body.visibility ?? existing.visibility;
     const nextProjectIds = body.projectIds ?? existing.projectIds;

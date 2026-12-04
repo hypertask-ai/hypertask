@@ -1,3 +1,4 @@
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { NextRequest, NextResponse } from "next/server";
@@ -10,6 +11,11 @@ import {
 export const runtime = "nodejs";
 
 const MAX_DRAFT_LENGTH = 8000;
+const bodySchema = z.object({
+  draft: z.string().max(MAX_DRAFT_LENGTH).nullable().optional(),
+  read: z.boolean().optional(),
+  lastReadAt: z.unknown().optional(),
+}).strict();
 
 export async function PATCH(
   request: NextRequest,
@@ -24,24 +30,22 @@ export async function PATCH(
 
     const { sessionId } = await params;
     const body = await request.json().catch(() => null);
-    const hasDraft =
-      typeof body === "object" && body !== null && "draft" in body;
-    const draft = hasDraft ? (body as { draft: unknown }).draft : null;
-    if (hasDraft && draft !== null && typeof draft !== "string") {
-      return NextResponse.json(
-        { success: false, error: "Draft must be text or null" },
-        { status: 400 }
-      );
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) {
+      const draftIssue = parsed.error.issues.find((issue) => issue.path[0] === "draft");
+      let error = "Nothing to update";
+      if (draftIssue) {
+        error = draftIssue.code === "too_big"
+          ? `Draft must be at most ${MAX_DRAFT_LENGTH} characters`
+          : "Draft must be text or null";
+      }
+      return NextResponse.json({ success: false, error }, { status: 400 });
     }
-    if (typeof draft === "string" && draft.length > MAX_DRAFT_LENGTH) {
-      return NextResponse.json(
-        { success: false, error: `Draft must be at most ${MAX_DRAFT_LENGTH} characters` },
-        { status: 400 }
-      );
-    }
+    const hasDraft = "draft" in parsed.data;
+    const draft = parsed.data.draft;
     const nextDraft =
       typeof draft === "string" && draft.trim() !== "" ? draft : null;
-    const markRead = body?.read === true;
+    const markRead = parsed.data.read === true;
     if (!hasDraft && !markRead) {
       return NextResponse.json(
         { success: false, error: "Nothing to update" },

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { withAgentScopeRequest, prepareAgentScope } from "@/lib/auth/agentScope";
 import prisma from "@/lib/prisma";
@@ -18,6 +19,7 @@ import {
 export const runtime = "nodejs";
 
 const CONFIRM_LEASE_MS = 60_000;
+const bodySchema = z.object({ action: z.enum(["confirm", "dismiss"]) }).strict();
 
 async function confirmProposal(
   request: NextRequest,
@@ -32,13 +34,15 @@ async function confirmProposal(
 
     const { sessionId, proposalId } = await params;
     const body = await request.json().catch(() => null);
-    const action = body?.action;
-    if (action !== "confirm" && action !== "dismiss") {
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "action must be confirm or dismiss" },
         { status: 400 }
       );
     }
+
+    const { action } = parsed.data;
 
     const access = await loadUserAgentChatSession({
       sessionId,
