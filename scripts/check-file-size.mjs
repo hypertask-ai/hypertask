@@ -38,7 +38,7 @@ export const LEGACY_MAX_LINES = {
   "src/components/sidebars/leftSidebar.tsx": 975,
   "src/hooks/Calendar/useCalendarView.ts": 1246,
   "src/hooks/General/tutorialSteps.ts": 1069,
-  "src/hooks/General/useScenes.ts": 1092,
+  "src/hooks/General/useScenes.ts": 943,
   "src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts": 1020,
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts": 941,
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts": 1160,
