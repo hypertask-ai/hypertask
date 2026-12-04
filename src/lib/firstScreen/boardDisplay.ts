@@ -3,8 +3,7 @@ import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
 import { DEFAULT_TABLE_COLUMNS, TABLE_COLUMN_KEYS } from "@/utils/helperFunctions/Views/TableColumnsHelperFunctions";
 
 export const BOARD_DISPLAY_COOKIE = "ht_board_display_v1";
-export type BoardDisplay = FirstScreenDisplayPreferences & {
-  defaulted?: boolean;
+export type BoardDisplaySurface = {
   isMobile: boolean;
   inbox?: { nudgeDismissed: boolean; pushPermission: NotificationPermission; pushEnabled: boolean };
   board: {
@@ -24,6 +23,12 @@ export type BoardDisplay = FirstScreenDisplayPreferences & {
   };
 };
 
+export type SavedCookieBoardDisplay = FirstScreenDisplayPreferences & BoardDisplaySurface & { displaySource: "cookie" };
+export type ServerFallbackBoardDisplay = FirstScreenDisplayPreferences & BoardDisplaySurface & { displaySource: "server-default" };
+export type BoardDisplay = SavedCookieBoardDisplay | ServerFallbackBoardDisplay;
+
+export const isSavedCookieDisplay = (display: BoardDisplay): display is SavedCookieBoardDisplay => display.displaySource === "cookie";
+
 const DISPLAY_THEMES = ["porcelain", "graphite", "graphite-2", "amoled", "dia"] as const;
 const MOBILE_USER_AGENT = /Mobi|Android|iPhone|iPad|iPod/i;
 
@@ -31,12 +36,12 @@ export function requestShowsMobile(requestHeaders: { get(name: string): string |
   return requestHeaders.get("sec-ch-ua-mobile") === "?1" || MOBILE_USER_AGENT.test(requestHeaders.get("user-agent") ?? "");
 }
 
-export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolean; theme?: string } = {}): BoardDisplay {
+export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolean; theme?: string } = {}): ServerFallbackBoardDisplay {
   const isMobile = opts.isMobile === true;
   const theme = DISPLAY_THEMES.find((candidate) => candidate === opts.theme) ?? "porcelain";
   return {
     version: 1, accountId, timeZone: "UTC", locale: "en-US", boardLayout: "board", theme,
-    defaulted: true, railCollapsed: true, quickTips: true, draftsFirst: false, isMobile,
+    displaySource: "server-default", railCollapsed: true, quickTips: true, draftsFirst: false, isMobile,
     inbox: { nudgeDismissed: false, pushPermission: "default", pushEnabled: false },
     board: {
       railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {},
@@ -49,10 +54,10 @@ export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolea
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const identifier = (value: string) => /^[a-zA-Z0-9_:-]{1,100}$/.test(value);
-export function parseBoardDisplay(value: string | undefined, accountId: number, { desktopChat = false }: { desktopChat?: boolean } = {}): BoardDisplay | null {
+export function parseBoardDisplay(value: string | undefined, accountId: number, { desktopChat = false }: { desktopChat?: boolean } = {}): SavedCookieBoardDisplay | null {
   try {
     if (!value || value.length > 3800) return null;
-    const display = JSON.parse(value) as BoardDisplay;
+    const display = JSON.parse(value) as FirstScreenDisplayPreferences & BoardDisplaySurface;
     if (!hasFirstScreenDisplayPreferences(display, accountId) || typeof display.isMobile !== "boolean" || !record(display.board)) return null;
     const b = display.board;
     if (![b.railOn, b.showEmptyViewTabs, b.tableTitleWrap, b.openChat, b.chatSuppressed, b.chatPinned].every(v => typeof v === "boolean") ||
@@ -67,7 +72,7 @@ export function parseBoardDisplay(value: string | undefined, accountId: number, 
         (b.chatSidebarMode !== undefined && typeof b.chatSidebarMode !== "boolean")) return null;
     if (!display.isMobile && (b.chatPinned || (b.openChat && !b.chatSuppressed)) &&
         (!desktopChat || b.chatWidth === undefined || b.chatSidebarMode === undefined)) return null;
-    return display;
+    return { ...display, displaySource: "cookie" };
   } catch {
     return null;
   }

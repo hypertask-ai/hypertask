@@ -38,6 +38,7 @@
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
 | Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Access checks run inside the save they protect: guards take the `guardedWrite` transaction client, never the global `prisma`; Stripe seat writes go through `settleSeatBillingWrite`; a change fails only on violations it adds | `scripts/check-guarded-writes.mjs`, `eslint-local-rules/guarded-writes.mjs` | `tests/htpr-9843-guarded-writes-lint.test.cjs`, `.github/workflows/ci-tests.yml`, `hypertask-guarded-write/no-guard-client-cast` |
+| Server fallback first-screen snapshots never seed browser-persisted preference atoms | `src/lib/firstScreen/boardDisplay.ts`, `src/utils/Providers.tsx` | `tests/htpr-9961-display-type-boundary.test.cjs` |
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
