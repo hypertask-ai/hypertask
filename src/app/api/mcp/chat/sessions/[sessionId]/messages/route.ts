@@ -28,7 +28,7 @@ const ACTIVITY_CONTEXT_LIMIT = 10
 const messageBodySchema = z.object({
   text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
   replyToMessageId: z.string().trim().min(1),
-  proposal: z.unknown(),
+  proposal: z.unknown().optional(),
 })
 
 function requireAgentToken(ctxAgentId: string | null): NextResponse | null {

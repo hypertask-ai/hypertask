@@ -121,6 +121,8 @@ export async function GET(request: Request) {
   }
 }
 
+const MAX_BILLING_EMAIL_LENGTH = 254
+
 const billingBodySchema = z
   .object({
     teamId: z.string().trim().catch(""),
@@ -151,6 +153,10 @@ export async function POST(request: Request) {
 
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });
+  }
+
+  if (billingEmail.length > MAX_BILLING_EMAIL_LENGTH) {
+    return NextResponse.json({ message: "Invalid email address" }, { status: 400 });
   }
 
   if (!billingEmail.match(emailPattern)) {
