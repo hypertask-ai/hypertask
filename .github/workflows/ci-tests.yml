@@ -169,7 +169,7 @@ jobs:
           from pathlib import Path
           files = Path(os.environ['RUNNER_TEMP'], 'changed-files.txt').read_text().splitlines()
           needed = os.environ['BUILD_NEEDED'] == 'true' or not files or any(
-              not (f.startswith('docs/') or (f.endswith('.md') and not f.startswith('src/'))) for f in files)
+              f == 'AGENTS.md' or f.startswith('.claude/reference/') or not (f.startswith('docs/') or (f.endswith('.md') and not f.startswith('src/'))) for f in files)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write(f"needed={str(needed).lower()}\n")
           PY
@@ -531,7 +531,7 @@ jobs:
           }
 
           lane_assignee_agent_identity() {
-            node scripts/check-assignee-agent-identity.mjs
+            node scripts/check-assignee-agent-identity.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
           lane_agent_docs_hygiene() {
@@ -584,7 +584,6 @@ jobs:
           run_lane no-archived-repo
           run_lane paid-api-tooling
           run_lane no-db-ticket-reads
-          run_lane assignee-agent-identity
           run_lane agent-docs-hygiene
           if [ "$RUN_TESTS" = "true" ]; then
             # Lanes that diff against the base share one fetch here, so no two
@@ -603,6 +602,7 @@ jobs:
               run_lane changed-style-tokens
               run_lane guarded-writes
               run_lane no-raw-toast-error
+              run_lane assignee-agent-identity
               run_lane paid-api-cost-notes
               run_lane feature-map-change
             fi

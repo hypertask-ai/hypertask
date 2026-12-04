@@ -27,7 +27,7 @@ const lanes = [
   "skip-metadata",
   "typescript",
 ];
-const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling", "no-db-ticket-reads", "assignee-agent-identity", "agent-docs-hygiene"];
+const launchedBeforeTests = ["board-registration-boundaries", "github-comments", "no-archived-repo", "paid-api-tooling", "no-db-ticket-reads", "agent-docs-hygiene"];
 const formerSteps = [
   "Board filter and sort contracts",
   "Changed style tokens",
