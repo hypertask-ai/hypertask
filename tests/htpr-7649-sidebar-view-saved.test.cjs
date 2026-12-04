@@ -450,7 +450,7 @@ test("preferences query carries the saved choice from bootstrap or its API fallb
 test("sidebar wiring preserves the existing persisted atom and first-screen seeds", () => {
   assert.match(read("src/components/sidebars/leftSidebar.tsx"), /\[boardSortMode, setBoardSortMode\] = useBoardSortMode\(\)/);
   assert.match(read("src/components/sidebars/leftSidebar.tsx"), /onSortChange=\{setBoardSortMode\}/);
-  assert.match(read("src/store/index.ts"), /boardSortModeAtom = atom<[\s\S]*?default: "teams",\s*effects_UNSTABLE: \[persistAtom\]/);
+  assert.match(read("src/store/workspaceViewAtoms.ts"), /boardSortModeAtom = atom<[\s\S]*?default: "teams",\s*effects_UNSTABLE: \[persistAtom\]/);
   assert.doesNotMatch(read("src/utils/Providers.tsx"), /boardSortModeAtom/);
   assert.match(read("src/prisma/schema.prisma"), /boardSortMode\s+String\?/);
   assert.equal(read("src/prisma/migrations/20261023090000_sidebar_board_sort_mode/migration.sql").trim(), 'ALTER TABLE "UserSetting" ADD COLUMN "boardSortMode" TEXT;');
