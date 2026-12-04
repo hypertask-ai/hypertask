@@ -18,7 +18,8 @@ const installationBodySchema = z.object({
 });
 const teamIdSchema = z.string().trim().min(1);
 const defaultProjectIdSchema = z.union([z.number(), z.string()])
-  .pipe(z.coerce.number().int().positive().max(2147483647)).nullable();
+  .transform((value) => (typeof value === "string" && value.trim() === "" ? Number.NaN : Number(value)))
+  .pipe(z.number().int().positive().max(2147483647)).nullable();
 
 export async function GET(request: NextRequest) {
   const access = await getAuthorizedTeam(request.nextUrl.searchParams.get("teamId"));
