@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_8046_ARCHIVE_SAFE_FLAG } from "@/lib/flags/definitions/htpr-8046-archive-safe";
@@ -20,6 +21,22 @@ import {
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const inboxZeroExecuteBodySchema = z.object({
+  rules: z.object({
+    threshold: z.number(),
+    categories: z.record(z.string(), z.boolean()),
+    keep: z.record(z.string(), z.boolean()),
+    safeUpdates: z
+      .object({
+        taskIds: z.array(z.number()),
+        agentOnly: z.boolean(),
+      })
+      .optional(),
+    jevNotificationIds: z.array(z.number()).optional(),
+  }),
+  previewVersion: z.string().optional(),
+});
 
 const loadPreview = async (
   userId: number,
@@ -70,23 +87,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Invalid JSON body" }, { status: 400 });
+  const parsed = inboxZeroExecuteBodySchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    return NextResponse.json({ message: "Invalid Inbox Zero rules" }, { status: 400 });
   }
 
-  const input = body as { rules?: unknown; previewVersion?: unknown } | null;
-  const rules = parseInboxZeroRules(input?.rules);
+  const rules = parseInboxZeroRules(parsed.data.rules);
   if (!rules) {
     return NextResponse.json({ message: "Invalid Inbox Zero rules" }, { status: 400 });
   }
   if (rules.safeUpdates && !(await isFeatureEnabled(HTPR_8046_ARCHIVE_SAFE_FLAG, session.userId))) {
     return NextResponse.json({ message: "Archive safe is unavailable" }, { status: 404 });
   }
-  const requestedPreviewVersion =
-    typeof input?.previewVersion === "string" ? input.previewVersion : null;
+  const requestedPreviewVersion = parsed.data.previewVersion ?? null;
   if (!requestedPreviewVersion) {
     return previewChanged(session.userId, rules);
   }

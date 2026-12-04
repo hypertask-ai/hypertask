@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
@@ -10,20 +11,20 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const inboxZeroUndoBodySchema = z.object({
+  notificationIds: z.array(z.unknown()),
+});
+
 export async function POST(request: Request) {
   const session = await getSessionUser(request.headers);
   if (!session) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { notificationIds?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Invalid JSON body" }, { status: 400 });
-  }
-
-  if (!body || typeof body !== "object" || !Array.isArray(body.notificationIds)) {
+  const parsed = inboxZeroUndoBodySchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
     return NextResponse.json(
       { message: "notificationIds must be an array" },
       { status: 400 }
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
 
   const notificationIds = Array.from(
     new Set(
-      body.notificationIds.filter(
+      parsed.data.notificationIds.filter(
         (id): id is number => Number.isInteger(id) && Number(id) > 0
       )
     )
