@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
 import { generateCustomerPortalLink } from "@/lib/subscription";
@@ -8,6 +9,11 @@ import { createConfiguredBillingPortalSession, getValidatedBillingPortalConfigur
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const billingPortalBodySchema = z.object({
+  teamId: z.string().default(""),
+  intent: z.string().optional(),
+});
 
 export async function GET() {
   const user = await getServerCookieUser();
@@ -33,17 +39,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ message: "Invalid request" }, { status: 400 });
+  const parsed = billingPortalBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    const missingTeamId = parsed.error.issues.some((issue) => issue.path[0] === "teamId");
+    return NextResponse.json(
+      { message: missingTeamId ? "teamId required" : "Invalid request" },
+      { status: 400 },
+    );
   }
-
-  if (!body || typeof body !== "object") {
-    return NextResponse.json({ message: "Invalid request" }, { status: 400 });
-  }
-  const teamId = "teamId" in body && typeof body.teamId === "string" ? body.teamId.trim() : "";
+  const teamId = parsed.data.teamId.trim();
   if (!teamId) {
     return NextResponse.json({ message: "teamId required" }, { status: 400 });
   }
@@ -75,7 +79,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "No billing account" }, { status: 400 });
   }
 
-  if ("intent" in body && body.intent === "settings-billing-portal") {
+  if (parsed.data.intent === "settings-billing-portal") {
     if (!(await isFeatureEnabled(HTPR_7980_STRIPE_PORTAL_BILLING_FLAG, user.id))) {
       return NextResponse.json({ message: "Billing portal is not available" }, { status: 403 });
     }
