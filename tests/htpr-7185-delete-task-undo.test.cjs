@@ -125,6 +125,7 @@ async function fixture(t, failDelete = false) {
     "@/components/undoToast": undoToast,
   });
   const paletteModule = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
+    "@/lib/httpClient": {},
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },
     "@/hooks/General/useCopyURL": { default: () => ({}) },
     "next/navigation": { usePathname: () => "/detail/project-42/7" },

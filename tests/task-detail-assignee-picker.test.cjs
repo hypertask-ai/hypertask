@@ -142,7 +142,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
   const useReactions = load("src/hooks/Task Detail/CommentAndDescriptionHooks/useDescriptionReactions.ts", {
     "@/lib/constants/constants": {}, "@/lib/constants/TaskDetail": {}, "@/store": {},
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => state },
-    "axios": { default: { post: () => new Promise(resolve => { resolveReaction = resolve; }) } },
+    "@/lib/httpClient": { postJson: () => new Promise(resolve => { resolveReaction = resolve; }) },
     "@/lib/realtime/taskDetailRefresh": refresh,
     "@/lib/state": { useRecoilState: () => [user, noop] },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -219,7 +219,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
       await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     },
     async startReaction() { await React.act(async () => { pendingReaction = state.reactions.emojiClickHandlerDescriptionr({ unified: "1f44d" }); }); },
-    async completeReaction() { await React.act(async () => { resolveReaction({ data: [{ emoji: "thumbs-up" }] }); await pendingReaction; }); },
+    async completeReaction() { await React.act(async () => { resolveReaction([{ emoji: "thumbs-up" }]); await pendingReaction; }); },
     async refreshMembers() { members = { ...members }; await React.act(async () => state.setCurrentTask(current => ({ ...current }))); },
     checked: () => Boolean(document.querySelector("[data-checked]")),
     async refresh() { await React.act(async () => {
