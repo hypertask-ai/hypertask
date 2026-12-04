@@ -479,9 +479,9 @@ test("a standalone TypeScript script that fails fails the shard", (t) => {
   const directory = fixture(t, {
     "broken.test.ts": `console.error('assertion 2 failed'); process.exit(1);`,
   });
-  const { status, stderr } = run(directory, ["tests/broken.test.ts"]);
+  const { status, stdout } = run(directory, ["tests/broken.test.ts"]);
   assert.equal(status, 1);
-  assert.match(stderr, /assertion 2 failed/);
+  assert.match(stdout, /assertion 2 failed/);
 });
 
 test("failed isolated files still publish partial evidence and preserve failure status", (t) => {
