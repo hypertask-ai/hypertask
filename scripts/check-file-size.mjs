@@ -54,7 +54,6 @@ export const LEGACY_MAX_LINES = {
   "src/models/model.ts": 1268,
   "src/store/index.ts": 825,
   "src/utils/controllers/assignees/assign.ts": 1240,
-  "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,
   "src/utils/controllers/taskDetail/load.ts": 820,
   "src/utils/controllers/tasks/single.ts": 1093,
   "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1499,
