@@ -217,7 +217,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
               !ignoreItems.includes(item.type ?? "") && (
                 <button
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex w-full items-center gap-[5px] rounded-[4px] border-0 px-2 py-1 text-left leading-[150%] ${
+                  className={`flex w-full items-center gap-[5px] rounded-[4px] border-0 px-2 py-1 text-left leading-normal ${
                     index === selectedIndex
                       ? "bg-[var(--bg-editor-mention-selected)]"
                       : ""

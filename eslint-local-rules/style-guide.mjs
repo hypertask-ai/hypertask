@@ -85,10 +85,23 @@ function attributeStrings(node, names) {
   return names.has(attributeName(node)) ? staticStrings(node.value) : [];
 }
 
+function classChunks(node) {
+  return attributeStrings(node, new Set(["className"]));
+}
+
+function chunkTokens(value) {
+  return value.split(/\s+/).filter(Boolean);
+}
+
 function classTokens(node) {
-  return attributeStrings(node, new Set(["className"]))
-    .flatMap((value) => value.split(/\s+/))
-    .filter(Boolean);
+  return classChunks(node).flatMap(chunkTokens);
+}
+
+function hasBootstrapBorder(node) {
+  return classChunks(node).some((chunk) => {
+    const tokens = chunkTokens(chunk);
+    return tokens.includes("border") && tokens.includes("border-transparent");
+  });
 }
 
 const noRawTailwindColors = {
@@ -191,8 +204,7 @@ const noForbiddenUtilities = {
     return {
       JSXAttribute(node) {
         const tokens = classTokens(node);
-        const bases = new Set(tokens.map((token) => utilityBase(token).base));
-        if (bases.has("border") && bases.has("border-transparent")) {
+        if (hasBootstrapBorder(node)) {
           context.report({ node, messageId: "bootstrapBorder" });
         }
         for (const token of tokens) {
