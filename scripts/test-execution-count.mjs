@@ -37,7 +37,7 @@ export function combineCounters(...counters) {
   return { ...totals, executed: totals.pass + totals.fail };
 }
 
-export function executionFailure(counted, selected) {
-  if (counted.executed > 0) return null;
+export function executionFailure(counted, selected, { standaloneScripts = 0 } = {}) {
+  if (counted.executed > 0 || standaloneScripts > 0) return null;
   return `No test executed: ${selected} test file(s) selected, ${counted.skipped} skipped, 0 passed or failed. Skipped tests cannot prove a code change.`;
 }
