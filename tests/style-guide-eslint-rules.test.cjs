@@ -79,6 +79,19 @@ test("rejects forbidden outlines, gradients, radii, and shadows", async () => {
   assert.deepEqual(valid, []);
 });
 
+test("rejects bare border with border-transparent, the Bootstrap collision from PR #4167", async () => {
+  const invalid = await lint('<button className="flex border border-transparent px-2" />;');
+  assert.deepEqual(invalid.map((message) => message.messageId), ["bootstrapBorder"]);
+  assert.match(invalid[0].message, /Use 'border-0' or 'border-\[1px\] border-transparent' instead/);
+
+  const conditional = await lint('<button className={`border ${active ? "border-transparent" : ""}`} />;');
+  assert.deepEqual(conditional.map((message) => message.messageId), ["bootstrapBorder"]);
+
+  for (const className of ["flex border-0 px-2", "border-[1px] border-border-self-comment", "border-[1px] border-transparent"]) {
+    assert.deepEqual(await lint(`<button className="${className}" />;`), [], className);
+  }
+});
+
 test("rejects arbitrary corner sizes and names the approved replacements", async () => {
   const tokens = [
     "rounded-[5px]",

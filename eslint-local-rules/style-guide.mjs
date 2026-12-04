@@ -138,9 +138,13 @@ const noUnapprovedColorLiterals = {
   },
 };
 
-function forbiddenUtility(token, filename) {
+function utilityBase(token) {
   const importantFree = token.replace(/(^|:)!/, "$1").replace(/!$/, "");
-  const base = importantFree.split(/:(?![^\[]*\])/).at(-1);
+  return { importantFree, base: importantFree.split(/:(?![^\[]*\])/).at(-1) };
+}
+
+function forbiddenUtility(token, filename) {
+  const { importantFree, base } = utilityBase(token);
   const radius = base.match(/^rounded(?:-(?:[trblse]|ss|se|ee|es|tl|tr|br|bl))?-\[(.+)\]$/)
     || base.match(/^\[(?:--[\w-]*radius[\w-]*|border(?:-(?:top-left|top-right|bottom-left|bottom-right|start-start|start-end|end-start|end-end))?-radius):(.+)\]$/);
   if (radius && !/^(?:0|0px|2px|4px|var\(--radius-[\w-]+\))$/.test(radius[1])) {
@@ -176,6 +180,7 @@ const noForbiddenUtilities = {
     messages: {
       forbiddenUtility: "Remove forbidden {{kind}} utility '{{className}}' and use the style-guide pattern.",
       forbiddenRadius: "Corners are 0, 2 or 4px only: use rounded-[2px] or rounded-[4px] instead of '{{className}}'.",
+      bootstrapBorder: "Bare 'border' triggers Bootstrap's !important border color and overrides 'border-transparent'. Use 'border-0' or 'border-[1px] border-transparent' instead.",
     },
   },
   create(context) {
@@ -185,7 +190,12 @@ const noForbiddenUtilities = {
     const radii = [];
     return {
       JSXAttribute(node) {
-        for (const token of classTokens(node)) {
+        const tokens = classTokens(node);
+        const bases = new Set(tokens.map((token) => utilityBase(token).base));
+        if (bases.has("border") && bases.has("border-transparent")) {
+          context.report({ node, messageId: "bootstrapBorder" });
+        }
+        for (const token of tokens) {
           const kind = forbiddenUtility(token, filename);
           if (!kind) continue;
           const report = {

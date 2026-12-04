@@ -14,6 +14,7 @@
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
 - `comment-mic-pattern` With `htpr-8926-comment-mic-pattern` on, the desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time. Off restores the previous microphone, Send row, and recording controls.
 - `one-send-inbox` With `htpr-8962-one-send-clears-inbox` on, the desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left. Off restores the extra Send actions, including Ctrl+Shift+Enter for an inbox task.
+- `mention-and-emoji-pickers` In the comment box and the description, `@` opens the mention picker (`src/components/RTE/MentionList.tsx`) and `:` opens the emoji picker (`src/components/RTE/EmojiList.tsx`). Rows have no visible border in any theme, section labels (People, Agents, Tasks) sit apart from the rows, and the last row is not clipped.
 - `person-hover-card` Hovering a comment author, a description author, or a person or agent mention does not open the person card. Keyboard focus, and a tap that is not a mouse hover, can still open it. Escape still closes it.
 
 ## How to get to it (user POV)
@@ -47,9 +48,13 @@ $H fill '#comment-input .ProseMirror[contenteditable="true"]' 'qa probe note'
 Send with Ctrl+Enter (Cmd+Enter on Apple). Require `POST /api/comments/create`
 200, the text visible outside the composer, and
 `[data-testid="ticket-comment"]` count increased. Reload and require the same
-comment, same formatting. For a mention type `@` and require `.mention_container`
+comment, same formatting. For a mention type `@` and require `[data-testid="rte-mention-list"]`
 to open with a People and an Agents group; a saved mention renders
-`a[data-type="mention"]` or `span[data-type="mention"]`.
+`a[data-type="mention"]` or `span[data-type="mention"]`. Screenshot the open
+picker in Graphite 2, AMOLED and Porcelain: no row may show a border, the
+section labels have space above and beside them, and ArrowDown moves the
+highlight. Type `:smi` and check `[data-testid="rte-emoji-list"]` the same way.
+Any change to either picker file needs these screenshots.
 
 Clean up through the product APIs and
 `.claude/skills/verify-qa/scripts/fixture-cleanup <state> <taskId>`:
@@ -110,6 +115,10 @@ mouse hover, and the card can open. Escape closes it.
 - Attachment styling regressions: border mismatch against the comment card
   ([HTPR-6474](https://app.hypertask.ai/detail/project-15/6474), two rounds, `#684` and `#675`), selected-attachment background
   ([HTPR-6552](https://app.hypertask.ai/detail/project-15/6552)), light-theme comment separation ([HTPR-6554](https://app.hypertask.ai/detail/project-15/6554)).
+- Mention and emoji picker rows showed bright borders after
+  [#4167](https://github.com/hypertask-ai/hypertask/pull/4167): a bare `border` utility hits Bootstrap's
+  `.border { border-color: ... !important }` and beats `border-transparent`
+  ([HTPR-10006](https://app.hypertask.ai/detail/project-15/10006)). `no-forbidden-utilities` now rejects that pair.
 - Direct task closing after posting a comment when it should stay open
   ([HTPR-6559](https://app.hypertask.ai/detail/project-15/6559)).
 

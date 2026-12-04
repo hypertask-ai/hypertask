@@ -72,11 +72,12 @@ export const EmojiList = forwardRef<EmojiListRef, EmojiListProps>(
         props.items.length>0&&
 
         <div
+          data-testid="rte-emoji-list"
           style={{ fontWeight:"600"}}
           className={`relative px-[9px] rounded-[4px] bg-containerBackground border-[1px] border-light-black-border-1  py-[15px] text-content`}>
           {props.items.map((item, index) => (
             <button
-              className={`flex w-full items-center gap-[5px] rounded-[4px] border border-transparent px-[6px] py-[3px] text-left text-white-black ${index === selectedIndex ? 'bg-active-mentionList text-white' : ''}`}
+              className={`flex w-full items-center gap-[5px] rounded-[4px] border-0 px-2 py-1 text-left text-white-black ${index === selectedIndex ? 'bg-active-mentionList text-white' : ''}`}
               key={index}
               onClick={() => selectItem(index)}
             >
