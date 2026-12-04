@@ -1,3 +1,4 @@
+import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
 import { useCallback, useEffect } from "react";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { keyboard_shortcuts as ks, matchesShortcut } from "@/lib/utils/keyboardShortcuts";
@@ -247,7 +248,7 @@ export function useCalendarKeyboard({
 
     if (matchesShortcut(event, ks.calendar.go_back)) {
       event.preventDefault();
-      const nav = (window as any).navigation;
+      const nav = (window as Window & { navigation?: NavigationHistoryLike }).navigation;
       const canGoBackInApp =
         typeof nav?.currentEntry?.index === "number"
           ? nav.currentEntry.index > 0
