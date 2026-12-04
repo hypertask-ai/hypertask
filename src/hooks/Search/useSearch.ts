@@ -5,7 +5,7 @@ import { useFlag } from "@/hooks/useFlag";
 import { isServerSearchFor, type ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useGetAllProjectsMinimal } from "../MultiPages/useGetAllProjectsMinimal";
@@ -146,7 +146,7 @@ export function useSearch(
       search.projectIds.join() === projects.map((item) => item.id).join()) {
       return { status: 200, data: search.data };
     }
-    return axios.post(searchDocumentsRoute, {
+    return postJsonWithResponse(searchDocumentsRoute, {
       projectIds: projects.map((item) => item.id),
       searchQuery: _searchTerm,
       archive: defaultSearchArchiveStatus(showArchived),
@@ -305,7 +305,7 @@ export function useSearch(
           showArchived
         )
       );
-      const response = await axios.post(searchDocumentsRoute, {
+      const response = await postJsonWithResponse(searchDocumentsRoute, {
         projectIds: searchProjects.map((item) => item.id),
         searchQuery: searchTerm,
         archive: defaultSearchArchiveStatus(showArchived),
