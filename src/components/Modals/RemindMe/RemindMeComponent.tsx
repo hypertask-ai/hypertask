@@ -401,7 +401,7 @@ const DropDownButton = ({
             {options.map((option, index) => (
               <li
                 key={`ai-option-label-${index}`}
-                className={`mx-1.5 flex h-[36px] cursor-pointer items-center justify-between gap-1 rounded-sm px-3 text-dense transition-all duration-75 ${
+                className={`mx-1.5 flex h-[36px] cursor-pointer items-center justify-between gap-1 rounded-sm px-3 text-dense transition-colors duration-75 ${
                   isActive === index ? "bg-active-modal-element" : ""
                 }`}
                 onMouseOver={() => setIsActive(index)}
