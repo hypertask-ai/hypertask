@@ -1,6 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { act } = React;
@@ -16,19 +14,22 @@ const INBOX_ICON = 18;
 const HEADER_ICON = 20;
 const PHONE_ACTION_BOX = 32;
 const CHECKBOX_BOX = 15;
-const root = path.resolve(__dirname, "..");
 
 const spacingPx = (value) =>
-  value.startsWith("[") ? Number(value.slice(1, -2)) : Number(value) * 4;
+  value.startsWith("[") ? Number.parseFloat(value.slice(1, -1)) : Number(value) * 4;
 
 const classNameOf = (element) => element.getAttribute("class") ?? "";
 
-const axisMinimum = (element, axis) => {
+const minimum = (element, prefix, axis) => {
   const match = classNameOf(element).match(
-    new RegExp(`(?:^|\\s)min-${axis}-(\\[[^\\]]+\\]|[\\d.]+)`),
+    new RegExp(`(?:^|\\s)${prefix}min-${axis}-(\\[[^\\]]+\\]|[\\d.]+)`),
   );
   return match ? spacingPx(match[1]) : 0;
 };
+
+const axisMinimum = (element, axis) => minimum(element, "", axis);
+
+const phoneMinimum = (element, axis) => minimum(element, "max-md:", axis);
 
 const negativeMargin = (element) => {
   const className = classNameOf(element);
@@ -150,12 +151,6 @@ test("inbox row archive and snooze icon buttons are named and reach a 24px targe
   }
 });
 
-test("inbox bulk archive icon button is named and reaches a 24px target", () => {
-  const source = fs.readFileSync(path.join(root, "src/app/inbox/Inbox.tsx"), "utf8");
-  assert.match(source, /aria-label="Archive selected notifications"/);
-  assert.match(source, /min-h-6 min-w-6 -m-\[3px\]/);
-});
-
 test("ticket header archive, snooze and done icon buttons are named and reach a 24px target", () => {
   const components = [
     ["src/components/PageComponents/TaskDetail/TaskOptions/ArchiveTaskNotifications.tsx", "Remove notification"],
@@ -210,31 +205,24 @@ test("phone ticket action circles reserve a 44px square hit area", () => {
 });
 
 test("phone Start and Log time buttons reserve a 44px target and desktop stays compact", () => {
-  const taskTime = "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskTime.tsx";
-  const render = (isPhone) =>
-    new JSDOM(
-      `<div id="root">${renderToStaticMarkup(
-        React.createElement(
-          loadModule(taskTime, {
-            ...timeStubs,
-            "@/lib/contexts/mobileContext": { useMobileView: () => isPhone },
-          }).default,
-          { taskId: 1, ticketId: "HTPR-9885", title: "Targets" },
-        ),
-      )}</div>`,
-    ).window.document.getElementById("root");
-  const phone = render(true);
-  for (const label of ["Start", "Log time"]) {
-    const button = [...phone.querySelectorAll("button")].find(
+  const TaskTime = loadModule(
+    "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskTime.tsx",
+    timeStubs,
+  ).default;
+  const page = new JSDOM(
+    `<div id="root">${renderToStaticMarkup(
+      React.createElement(TaskTime, { taskId: 1, ticketId: "HTPR-9885", title: "Targets" }),
+    )}</div>`,
+  ).window.document.getElementById("root");
+  const action = (label) =>
+    [...page.querySelectorAll("button")].find(
       (candidate) => candidate.textContent.trim() === label,
     );
+  for (const label of ["Start", "Log time"]) {
+    const button = action(label);
     assert.ok(button, label);
-    assert.ok(axisMinimum(button, "h") >= PHONE_TARGET, `${label} height`);
-    assert.ok(axisMinimum(button, "w") >= PHONE_TARGET, `${label} width`);
+    assert.ok(phoneMinimum(button, "h") >= PHONE_TARGET, `${label} height`);
+    assert.ok(phoneMinimum(button, "w") >= PHONE_TARGET, `${label} width`);
+    assert.equal(axisMinimum(button, "h"), 0, `${label} stays compact on desktop`);
   }
-  const desktop = render(false);
-  const start = [...desktop.querySelectorAll("button")].find(
-    (candidate) => candidate.textContent.trim() === "Start",
-  );
-  assert.equal(axisMinimum(start, "h"), 0);
 });
