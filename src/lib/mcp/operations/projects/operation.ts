@@ -250,7 +250,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('Error listing projects:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

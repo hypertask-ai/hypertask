@@ -213,7 +213,6 @@ export async function PATCH(
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error updating section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -300,7 +299,6 @@ export async function DELETE(
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error deleting section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
