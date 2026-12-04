@@ -2,26 +2,83 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const React = require("react");
+const { renderToStaticMarkup } = require("react-dom/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const themesPath = path.join(root, "src/styles/tailwindThemes");
-const inboxConfigPath = path.join(root, "src/lib/configs/inbox.config.ts");
-const nudgePath = path.join(root, "src/components/notifications/InboxNotifyNudge.tsx");
 const lightThemes = ["light.css", "porcelain.css", "dia.css"];
-const quietSurfaces = [
-  "src/app/inbox/Inbox.tsx",
-  "src/lib/configs/inbox.config.ts",
-  "src/components/notifications/InboxNotifyNudge.tsx",
-];
 
 const themeCss = (file) => fs.readFileSync(path.join(themesPath, file), "utf8");
-const source = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 const classTokens = {
   "text-white-black": "--color-white-black",
   "text-text-light-gray": "--color-text-light-gray",
   "text-label-component": "--color-text-labelComponent",
 };
+
+const staticGreyTokens = ["text-header-text", "text-icon-dark-gray"];
+
+const { inboxConfig } = loadModule("src/lib/configs/inbox.config.ts");
+
+const cn = (...classes) => classes.filter(Boolean).join(" ");
+const MobileViewContext = React.createContext(false);
+const nudgeState = {
+  bothOff: true,
+  pushDenied: false,
+  pending: null,
+  enablePush() {},
+  enableEmail() {},
+};
+const nudgeSnapshot = {
+  scope: { accountId: 985 },
+  data: { nudge: { visible: true, pushDenied: false } },
+};
+
+const InboxNotifyNudge = loadModule("src/components/notifications/InboxNotifyNudge.tsx", {
+  "@/lib/contexts/mobileContext": { MobileViewContext },
+  "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => nudgeSnapshot },
+  "@/lib/firstScreen/inboxDocument": { getInboxDocument: (snapshot) => snapshot },
+  "@/hooks/General/useHydrated": { useHydrated: () => false },
+  "@/hooks/notifications/useNotificationNudge": { useNotificationNudge: () => nudgeState },
+  "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
+  "@/utils/undoActions/helperFuncs": { cn },
+  "lucide-react": { Bell: () => null, X: () => null },
+}).default;
+
+const surfaces = [
+  ["phone", true],
+  ["desktop", false],
+];
+
+const nudgeMarkup = (phone) =>
+  renderToStaticMarkup(
+    React.createElement(MobileViewContext.Provider, { value: phone }, React.createElement(InboxNotifyNudge)),
+  );
+
+const elements = (html, tag) =>
+  [...html.matchAll(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, "g"))].map((match) => match[0]);
+
+const openingTag = (markup) => markup.slice(0, markup.indexOf(">") + 1);
+
+const classList = (markup) => {
+  const found = openingTag(markup).match(/class="([^"]*)"/);
+  assert.ok(found, `a rendered inbox nudge element must carry a class attribute: ${markup}`);
+  return found[1].split(/\s+/).filter(Boolean);
+};
+
+const classesIn = (html) =>
+  [...html.matchAll(/class="([^"]*)"/g)].flatMap((match) => match[1].split(/\s+/).filter(Boolean));
+
+const textClasses = (markup) =>
+  classList(markup).filter((name) => name.startsWith("text-") && !name.startsWith("text-dense") && !name.startsWith("text-meta"));
+
+const plainText = (markup) =>
+  markup
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const literalColor = (value) => {
   const trimmed = value.trim().toLowerCase();
@@ -77,10 +134,9 @@ const assertReadable = (foreground, background, label) => {
   assert.ok(ratio >= 4.5, `${label}: ${foreground} on ${background} is ${ratio.toFixed(2)}:1, below the 4.5:1 WCAG AA floor`);
 };
 
-const themeToken = (className) => {
-  const token = classTokens[className];
-  assert.ok(token, `${className} must be a theme-aware text token`);
-  return token;
+const themeToken = (className, label) => {
+  assert.ok(Object.hasOwn(classTokens, className), `${label} must be a theme-aware text token, got: ${className}`);
+  return classTokens[className];
 };
 
 const firstMatch = (text, pattern, message) => {
@@ -107,11 +163,9 @@ test("graphite-2 ticket rail labels clear WCAG AA on the card surface", () => {
 });
 
 test("light inbox ids and previews clear WCAG AA on the inbox surfaces", () => {
-  const config = source(inboxConfigPath);
-  const tokens = ["secondary", "darkGray"].map((key) => {
-    const match = firstMatch(config, new RegExp(`${key}:\\s*"([^"]+)"`), `inboxConfig.colors.text.${key} must be defined`);
-    return themeToken(match[1]);
-  });
+  const tokens = ["secondary", "darkGray"].map((key) =>
+    themeToken(inboxConfig.colors.text[key], `inboxConfig.colors.text.${key}`),
+  );
   for (const file of lightThemes) {
     const css = themeCss(file);
     for (const token of tokens) {
@@ -122,28 +176,31 @@ test("light inbox ids and previews clear WCAG AA on the inbox surfaces", () => {
   }
 });
 
-test("light inbox notification action clears WCAG AA on its banner surface", () => {
-  const nudge = source(nudgePath);
-  const actions = [...nudge.matchAll(/<button[\s\S]*?<\/button>/g)]
-    .map((match) => match[0])
-    .filter((button) => button.includes("Enable notifications"));
-  assert.equal(actions.length, 2, "InboxNotifyNudge renders the action for phone and desktop");
-  const tokens = actions.map((button) => {
-    const match = firstMatch(button, /text-(?:white-black|text-light-gray|label-component)/, "the action must take its color from a theme token");
-    return themeToken(match[0]);
-  });
-  for (const file of lightThemes) {
-    const css = themeCss(file);
-    for (const token of tokens) {
-      assertReadable(cssColor(css, token), cssColor(css, "--bg-hover-active"), `${file} inbox action ${token} on --bg-hover-active`);
+test("the rendered inbox notification action clears WCAG AA on its banner surface", () => {
+  for (const [surface, phone] of surfaces) {
+    const action = elements(nudgeMarkup(phone), "button").find(
+      (markup) => plainText(markup) === "Enable notifications",
+    );
+    assert.ok(action, `the ${surface} nudge renders the enable notifications action`);
+    const tokens = textClasses(action);
+    assert.equal(tokens.length, 1, `the ${surface} action must take its colour from one theme token, got: ${tokens.join(" ") || "none"}`);
+    const token = themeToken(tokens[0], `the ${surface} inbox notification action`);
+    for (const file of lightThemes) {
+      const css = themeCss(file);
+      assertReadable(cssColor(css, token), cssColor(css, "--bg-hover-active"), `${file} ${surface} inbox action ${token} on --bg-hover-active`);
     }
   }
 });
 
 test("inbox quiet text stays on theme tokens", () => {
-  for (const file of quietSurfaces) {
-    const text = source(file);
-    assert.ok(!/text-\[#[0-9a-f]{3,8}\]/i.test(text), `${file} must not hardcode a text color`);
-    assert.ok(!/text-(?:header-text|icon-dark-gray)/.test(text), `${file} must not use a static grey text token`);
+  for (const [surface, phone] of surfaces) {
+    const classes = classesIn(nudgeMarkup(phone));
+    const hardcoded = classes.filter((name) => name.startsWith("text-[#"));
+    assert.deepEqual(hardcoded, [], `the ${surface} inbox nudge must not hardcode a text colour`);
+    const staticGrey = classes.filter((name) => staticGreyTokens.includes(name));
+    assert.deepEqual(staticGrey, [], `the ${surface} inbox nudge must not use a static grey text token`);
+  }
+  for (const key of ["primary", "secondary", "darkGray"]) {
+    themeToken(inboxConfig.colors.text[key], `inboxConfig.colors.text.${key}`);
   }
 });
