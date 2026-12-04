@@ -138,7 +138,7 @@ needs older context.
 
 The real phone-width screenshot itself is the proof; a desktop-width
 screenshot is not evidence for a mobile ticket, full stop (this cost a real
-regression once, see `verify-on-phone/SKILL.md`). Reload after any state
+regression once, see `verify-hypertask/SKILL.md`). Reload after any state
 change and reshoot to confirm it held at that viewport.
 
 ### Cleanup
