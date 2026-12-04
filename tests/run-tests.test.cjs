@@ -455,6 +455,35 @@ test("one executed test is enough to keep a partially skipped selection green", 
   assert.doesNotMatch(stderr, /No test executed/);
 });
 
+test("a standalone TypeScript script that passes proves the shard ran", (t) => {
+  const directory = fixture(t, {
+    "agent-visibility.test.ts": `console.log('all assertions passed');`,
+  });
+  const { status, stdout, stderr } = run(directory, ["tests/agent-visibility.test.ts"]);
+  assert.equal(status, 0, stderr);
+  assert.match(stdout, /all assertions passed/);
+  assert.doesNotMatch(stderr, /No test executed/);
+});
+
+test("a TypeScript file whose node:test cases all skip still fails the run", (t) => {
+  const directory = fixture(t, {
+    "all-skipped.test.ts": `import('node:test').then(({ default: test }) => { test('hidden change', { skip: 'never runs' }, () => { throw Error('must not run'); }); });`,
+  });
+  const { status, stdout, stderr } = run(directory, ["tests/all-skipped.test.ts"]);
+  assert.equal(status, 1);
+  assert.match(stderr, /No test executed: 1 test file\(s\) selected, 1 skipped/);
+  assert.doesNotMatch(stdout, /must not run/);
+});
+
+test("a standalone TypeScript script that fails fails the shard", (t) => {
+  const directory = fixture(t, {
+    "broken.test.ts": `console.error('assertion 2 failed'); process.exit(1);`,
+  });
+  const { status, stderr } = run(directory, ["tests/broken.test.ts"]);
+  assert.equal(status, 1);
+  assert.match(stderr, /assertion 2 failed/);
+});
+
 test("failed isolated files still publish partial evidence and preserve failure status", (t) => {
   const directory = fixture(t, {
     "action-archive-cache.test.cjs": `require('node:test')('failure fixture', () => { throw Error('fixture failed'); });`,
