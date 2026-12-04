@@ -51,7 +51,8 @@ export async function POST(request: NextRequest) {
   if (!body.ok) return body.response;
   const parsed = bodySchema.safeParse(body.body);
   if (!parsed.success) {
-    return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    const issue = parsed.error.issues[0];
+    return NextResponse.json({ success: false, ...(issue?.path[0] === 'task_id' ? { code: 'invalid_field' } : {}), error: issue?.message ?? 'Invalid request body' }, { status: 400 });
   }
   const { task_id, ttl_seconds, lease_token } = parsed.data;
 
