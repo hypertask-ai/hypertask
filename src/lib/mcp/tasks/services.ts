@@ -321,8 +321,8 @@ export async function setTaskLabels(
 
             for (const taskLabel of removedTaskLabels) {
                 await createLabelActivity({
-                    userObj: userObj as any,
-                    toTaskLabel: taskLabel as any,
+                    userObj,
+                    toTaskLabel: taskLabel,
                     taskId,
                     status: 'Removed',
                     fromAgent,
@@ -337,8 +337,8 @@ export async function setTaskLabels(
                 include: { label: true }
             });
             await createLabelActivity({
-                userObj: userObj as any,
-                toTaskLabel: taskLabel as any,
+                userObj,
+                toTaskLabel: taskLabel,
                 taskId,
                 status: 'Assigned',
                 fromAgent,
@@ -404,8 +404,8 @@ export async function mutateTaskLabels(
             changed = true;
             if (taskLabel) {
                 await createLabelActivity({
-                    userObj: userObj as any,
-                    toTaskLabel: taskLabel as any,
+                    userObj,
+                    toTaskLabel: taskLabel,
                     taskId,
                     status: 'Removed',
                     fromAgent,
@@ -422,8 +422,8 @@ export async function mutateTaskLabels(
             });
             changed = true;
             await createLabelActivity({
-                userObj: userObj as any,
-                toTaskLabel: taskLabel as any,
+                userObj,
+                toTaskLabel: taskLabel,
                 taskId,
                 status: 'Assigned',
                 fromAgent,

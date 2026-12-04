@@ -469,9 +469,8 @@ export async function GET(request: NextRequest) {
       success: true,
       skill_context: await getMcpSkillContext(ctx, task.projectId, comments.filter(comment => comment.activity == null).map(comment => comment.text)),
       comments: (listQuery?.fields.length
-        // @ts-expect-error CommentItem has no string index signature
-        ? projectRows(commentList as Array<Record<string, unknown>>, listQuery.fields)
-        : commentList) as CommentItem[],
+        ? projectRows(commentList, listQuery.fields)
+        : commentList),
       total,
       limit: pageLimit,
       offset: cursorId ? 0 : offset,

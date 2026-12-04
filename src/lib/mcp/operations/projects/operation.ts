@@ -240,9 +240,8 @@ export async function GET(request: NextRequest) {
     const response: ListProjectsResponse = {
       success: true,
       projects: (listQuery?.fields.length
-        // @ts-expect-error ProjectListItem has no string index signature
-        ? projectRows(projectList as Array<Record<string, unknown>>, listQuery.fields)
-        : projectList) as ProjectListItem[],
+        ? projectRows(projectList, listQuery.fields)
+        : projectList),
       total,
       limit,
       offset: cursorId ? 0 : offset,

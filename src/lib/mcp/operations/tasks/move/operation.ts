@@ -341,7 +341,15 @@ export async function POST(request: NextRequest) {
       stripe_customer_id: "",
       joinedAt: new Date(),
       UserSettingId: "",
-      UserSetting: {} as any,
+      UserSetting: {
+        id: "",
+        userId: userObj.id,
+        notification: true,
+        favorites: [],
+        onboardingTourStatus: false,
+        onboardingTutorialStatus: false,
+        trialStatus: false,
+      },
     };
 
     const result = await withAdoptedAgentMutationLease(
