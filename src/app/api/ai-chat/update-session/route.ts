@@ -36,22 +36,23 @@ export async function POST(request: NextRequest) {
     }
 
     let body: Awaited<ReturnType<typeof request.json>>;
-    let jsonError: unknown;
     const result = await readJsonBody<typeof body>({
       json: async () => {
         try {
           body = await request.json();
           return body;
         } catch (error) {
-          jsonError = error;
           throw error;
         }
       },
     } as Request, {
-      invalidJson: () => { throw jsonError },
+      invalidJson: () => NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 }),
       invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
     });
-    if (result.ok) {
+    if (!result.ok) {
+      return result.response;
+    }
+    {
       const parsed = updateSessionSchema.safeParse(result.body);
       if (!parsed.success) {
         return NextResponse.json(
