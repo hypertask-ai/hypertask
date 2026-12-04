@@ -15,6 +15,9 @@ import {
 } from "@/lib/agentRuns/model";
 import { checkMcpRateLimit } from "@/lib/mcp/auth";
 import { normalizeIdempotencyKey } from "@/lib/mcp/idempotency/idempotencyStore";
+import { z } from "zod";
+
+const activityBodySchema = z.record(z.string(), z.unknown());
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -94,9 +97,13 @@ export async function POST(
       );
     }
 
-    const input = parseAgentRunActivityInput(
+    const parsedBody = activityBodySchema.safeParse(
       await request.json().catch(() => null),
     );
+    if (!parsedBody.success) {
+      throw new AgentRunActivityInputError("request body must be an object");
+    }
+    const input = parseAgentRunActivityInput(parsedBody.data);
     const idempotencyKey = normalizeIdempotencyKey(
       request.headers.get("Idempotency-Key"),
     );
