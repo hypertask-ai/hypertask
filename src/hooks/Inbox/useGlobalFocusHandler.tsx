@@ -15,9 +15,8 @@ import {
 } from "@/utils/helperFunctions/helperFunctions";
 import { useUndoContext } from "../General/useUndo";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { ReminderConditions } from "@prisma/client";
-import axiosClient from "@/utils/axiosClient";
 import { realtimeEchoHeaders } from "@/lib/realtime/client";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { inboxDataQueryKey } from "./useGetNotifications";
@@ -87,7 +86,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
     if (cmdControl === "Remind") {
       removeElementFromState(notification_reminder, undoHandler, cmdControl);
       try {
-        await axios.post("/api/queues/inboxReminder", notification_reminder);
+        await postJson("/api/queues/inboxReminder", notification_reminder);
       } finally {
         await reconcileInbox();
       }

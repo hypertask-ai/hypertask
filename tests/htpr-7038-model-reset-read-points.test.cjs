@@ -145,10 +145,10 @@ test("server saved-choice readers are covered, and the UI fetches the shared pre
   ].sort());
   const requested = [];
   const hook = load("src/hooks/General/useGetUserPreferences.tsx", {
-    axios: { __esModule: true, default: { get: async (url) => {
+    "@/lib/httpClient": { getJsonWithResponse: async (url) => {
       requested.push(url);
       return { status: 200, data: { settings: { aiChatOpenTickets: true } } };
-    } } },
+    } },
     "@/lib/appShellBootstrap/client": { consumeEarlyAppShellBootstrapSlice: async () => null },
   });
   const preferences = await hook.fetchUserPreference(false);

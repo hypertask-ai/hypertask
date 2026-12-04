@@ -8,7 +8,7 @@ interface HUser {
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { IProject, ITaskShare, IUser } from "@/models/model";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilState } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import useCurrentUser from "./useCurrentUserCheckFromCookies";
@@ -393,7 +393,7 @@ export const AuthProvider = ({
     
   };
   const joinProjectFromShareURL = async (userId: number, shareId: string) => {
-    const response = await axios.post(addUserToTeamFromShareRoute, {
+    const response = await postJsonWithResponse(addUserToTeamFromShareRoute, {
       userId,
       shareId,
     });
@@ -481,7 +481,7 @@ export const AuthProvider = ({
     inviteKey: string
   ) => {
     if (!userId || !projectId || !inviteKey) return null;
-    const response = await axios.post("/api/members/invite", {
+    const response = await postJsonWithResponse("/api/members/invite", {
       projectId: parseInt(projectId),
       userId: userId,
       invokeInvite: true,
