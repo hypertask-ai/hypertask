@@ -61,7 +61,7 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
       throw new Error(`Unexpected request: ${url}`);
     },
   };
-  const homepage = loadModule("src/utils/api/Homepage/index.ts", { axios: api });
+  const homepage = loadModule("src/utils/api/Homepage/index.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), getJsonWithResponse: (...args) => api.get(...args) } });
   const archiveTask = loadModule("src/utils/api/global/apiHelpers/archiveTask.ts", { "@/lib/httpClient": { postJson: async (url, body) => (await api.post(url, body)).data } }).default;
   const globalAPI = { archiveTask };
   const { undoTaskDelete } = loadModule("src/utils/undoActions/helperFuncs.ts", { "../api/global": globalAPI });

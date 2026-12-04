@@ -1,6 +1,6 @@
 type JsonOptions = Omit<RequestInit, "method" | "body">;
 
-export type JsonResponse<T> = { data: T; status: number; headers: Headers };
+export type JsonResponse<T> = { data: T; status: number; statusText: string; headers: Headers };
 
 async function requestJson<T>(url: string, method: string, body: unknown, options: JsonOptions = {}): Promise<JsonResponse<T>> {
   const headers = new Headers(options.headers);
@@ -24,7 +24,7 @@ async function requestJson<T>(url: string, method: string, body: unknown, option
       response: { status: response.status, data },
     });
   }
-  return { data: data as T, status: response.status, headers: response.headers };
+  return { data: data as T, status: response.status, statusText: response.statusText, headers: response.headers };
 }
 
 const readData = async <T>(request: Promise<JsonResponse<T>>): Promise<T> => (await request).data;

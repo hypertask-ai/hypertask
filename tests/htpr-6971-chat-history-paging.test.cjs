@@ -6,7 +6,7 @@ const React = require('react');
 const query = require('@tanstack/react-query');
 const { JSDOM } = require('jsdom');
 const apiFile = 'src/utils/api/ai_chat/aiChatHelpers.ts';
-const wire = load(apiFile, { '@/lib/constants': { default: { getAllAiChatSessionsRoute: '/api/ai-chat/all-sessions' } }, '@/utils/axiosClient': { default: {} } });
+const wire = load(apiFile, { '@/lib/constants': { default: { getAllAiChatSessionsRoute: '/api/ai-chat/all-sessions' } }, '@/lib/api/httpClient': { httpClient: {} } });
 const response = (data) => ({ data, status: 200, headers: {}, config: {}, statusText: 'OK' });
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 
@@ -234,7 +234,7 @@ test('client API negotiates only explicit page/detail calls and accepts both wir
   let rollback = false;
   const api = load(apiFile, {
     '@/lib/constants': { default: { getAllAiChatSessionsRoute: '/api/ai-chat/all-sessions' } },
-    '@/utils/axiosClient': { default: { get: async (url, config) => { calls.push([url, config]); return response(config?.params?.sessionId && !rollback ? { success: true, session: row } : { success: true, sessions: [row] }); } } },
+    '@/lib/api/httpClient': { httpClient: { get: async (url, config) => { calls.push([url, config]); return response(config?.params?.sessionId && !rollback ? { success: true, session: row } : { success: true, sessions: [row] }); } } },
   });
   await api.AI_Chat_API.getAllSessions();
   assert.equal(calls[0][1], undefined);

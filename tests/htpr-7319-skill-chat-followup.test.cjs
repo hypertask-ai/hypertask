@@ -316,7 +316,7 @@ async function withCompose(options, check) {
   };
   const rows = [{ id: "session-43", title: "Chat", userId: 985, taskId: 43, projectId: 15, createdAt: new Date(), updatedAt: new Date(), messages: [] }];
   const response = (data) => ({ data, status: 200, headers: {}, config: {}, statusText: "OK" });
-  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) }, "@/lib/constants": { default: {} }, "@/utils/axiosClient": { default: {} } });
+  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) }, "@/lib/constants": { default: {} }, "@/lib/api/httpClient": { httpClient: {} } });
   const historyApi = {
     ...wire,
     AI_Chat_API: {
