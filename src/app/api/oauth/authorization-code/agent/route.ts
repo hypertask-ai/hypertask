@@ -35,7 +35,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const parsed = authorizationCodeSchema.safeParse(await request.json());
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Internal server error" },
+        { status: 500 }
+      );
+    }
+    const parsed = authorizationCodeSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "code is required" },
