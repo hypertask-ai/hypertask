@@ -1,15 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const SELF_FOLLOW_FLAG = "yper4-651-self-follow-quiet";
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(
-  path.join(root, "tests/agent-description-mention-invocation.test.cjs"),
-  { interopDefault: true, alias: { "@": path.join(root, "src") } }
-);
 
 const {
   buildAgentInvocationSelector,
@@ -18,25 +11,12 @@ const {
   claimPendingAgentInvocation,
   DirectReplyAlreadyHandledError,
   AgentInvocationNotPendingError,
-} = jiti(
-  path.join(root, "src/utils/controllers/comments/agentInvocationCorrelation.ts")
-);
+} = loadModule("src/utils/controllers/comments/agentInvocationCorrelation.ts");
 
 const {
   getAddCommentInputSchema,
   getAddCommentCrudInputSchema,
-} = jiti(path.join(root, "src/lib/mcp-server/validations/comment.validation.ts"));
-
-const followerJavascript = ts.transpileModule(fs.readFileSync(
-  path.join(root, "src/utils/controllers/followers/createFollowerService.ts"),
-  "utf8",
-), {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
+} = loadModule("src/lib/mcp-server/validations/comment.validation.ts");
 
 function loadCreateFollowerService() {
   const agentMentionCalls = [];
@@ -71,19 +51,10 @@ function loadCreateFollowerService() {
       checkIfBoardMember: async () => 200,
     },
   };
-  const loadedModule = { exports: {} };
-
-  new Function("module", "exports", "require", followerJavascript)(
-    loadedModule,
-    loadedModule.exports,
-    (request) => {
-      if (modules[request]) return modules[request];
-      throw new Error(`Unexpected import: ${request}`);
-    },
-  );
+  const loadedModule = loadModule("src/utils/controllers/followers/createFollowerService.ts", modules);
 
   return {
-    createFollowerService: loadedModule.exports.createFollowerService,
+    createFollowerService: loadedModule.createFollowerService,
     agentMentionCalls,
   };
 }
