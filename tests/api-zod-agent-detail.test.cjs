@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
-
 function harness({ session = { userId: 7, agentId: null }, missing = false, runtimeType = "NATIVE" } = {}) {
   const calls = [];
   const agent = { id: "target-agent", userId: 7, runtimeType, revokedAt: null, archivedAt: null,
@@ -91,8 +90,7 @@ test("PATCH keeps exact field errors and performs no writes", async () => {
     [{ prompt: "x".repeat(8001) }, "Instructions are too long (max 8000 chars)"],
     [{ modelOptionId: 3 }, "Unknown model"], [{ modelOptionId: "missing" }, "Unknown model"],
     [{ modelOptionId: "blocked" }, "Unknown model"], [{ postsToImportant: "false" }, "Invalid postsToImportant"],
-    [{ revoke: "true" }, "Invalid revoke"], [{ revoked: null }, "Invalid revoked"],
-  ];
+    [{ revoke: "true" }, "Invalid revoke"], [{ revoked: null }, "Invalid revoked"]];
   for (const [body, error] of cases) await expectError(harness(), body, 400, error);
   await expectError(harness({ runtimeType: "EXTERNAL" }), { prompt: 3 }, 400, "Only native agents accept instructions");
   await expectError(harness({ runtimeType: "EXTERNAL" }), { modelOptionId: null }, 400, "Only native agents run on a pinned model");
@@ -137,6 +135,5 @@ test("PATCH preserves revoke aliases, explicit enable and runtime invalidation",
   }
   const h = harness();
   assert.equal((await h.request({ revoked: false })).status, 200);
-  assert.equal(h.agent.revokedAt, null);
-  assert.equal(h.calls.some(([kind]) => kind === "write"), false);
+  assert.deepEqual([h.agent.revokedAt, h.calls.some(([kind]) => kind === "write")], [null, false]);
 });
