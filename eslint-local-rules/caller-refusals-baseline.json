@@ -2,13 +2,8 @@
   "src/lib/mcp/auth/verifyJwt.ts": 11,
   "src/lib/mcp/boards/createBoardFromManifest.ts": 9,
   "src/lib/mcp/operations/comments/operation.ts": 4,
-  "src/lib/mcp/operations/tasks/attachments/operation.ts": 0,
   "src/lib/mcp/operations/tasks/operation.ts": 1,
   "src/lib/mcp/operations/tasks/search/operation.ts": 1,
-  "src/lib/mcp/tasks/agentMutationFence.ts": 0,
-  "src/lib/mcp/tasks/fields/section.ts": 0,
   "src/lib/mcp/tasks/services.ts": 10,
-  "src/lib/mcp/views/nativeBoardSettings.ts": 18,
-  "src/lib/mcp/views/services.ts": 23,
   "src/lib/mcp/webhooks/outboxDelivery.ts": 2
 }
