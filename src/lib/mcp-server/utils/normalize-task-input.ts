@@ -2,7 +2,18 @@
 import { z } from 'zod';
 import { parseHypertaskUrl } from './task-parser';
 
-function coerceTaskIdInput<T extends Record<string, any>>(obj: T): void {
+type NormalizableTaskFields = Record<string, unknown> & {
+  id?: unknown;
+  task_id?: unknown;
+  unique_index?: unknown;
+  project_id?: unknown;
+  target_project_id?: unknown;
+  target_section_id?: unknown;
+  ticket_number?: unknown;
+  section_id?: unknown;
+};
+
+function coerceTaskIdInput(obj: NormalizableTaskFields): void {
   if (obj.task_id !== undefined) {
     if (Array.isArray(obj.task_id)) {
       obj.task_id = obj.task_id.map((id: unknown) =>
@@ -26,10 +37,10 @@ function coerceTaskIdInput<T extends Record<string, any>>(obj: T): void {
   }
 }
 
-export function normalizeTaskInput<T extends Record<string, any>>(
+export function normalizeTaskInput<T extends Record<string, unknown>>(
   input: T
 ): T {
-  const normalized = { ...input };
+  const normalized: NormalizableTaskFields = { ...input };
   const id = typeof normalized.id === 'string' ? parseInt(normalized.id, 10) : normalized.id;
   if (id !== undefined && normalized.task_id === undefined) {
     normalized.task_id = id;
@@ -99,7 +110,7 @@ export function normalizeTaskInput<T extends Record<string, any>>(
 
   if (Array.isArray(normalized.task_id) && normalized.task_id.length > 0) {
     const urlIndices: number[] = [];
-    normalized.task_id.forEach((id: any, index: number) => {
+    normalized.task_id.forEach((id: unknown, index: number) => {
       if (typeof id === 'string') {
         const urlParse = parseHypertaskUrl(id);
         if (urlParse && urlParse.projectId && urlParse.uniqueIndex) {
@@ -109,7 +120,7 @@ export function normalizeTaskInput<T extends Record<string, any>>(
     });
   }
 
-  return normalized;
+  return normalized as T;
 }
 
 export function extractTicketNumber(text: string): string | null {
@@ -134,8 +145,8 @@ export function extractTicketNumber(text: string): string | null {
   return null;
 }
 
-export function normalizeCreateTaskInput<T extends Record<string, any>>(input: T): T {
-  const normalized = { ...input };
+export function normalizeCreateTaskInput<T extends Record<string, unknown>>(input: T): T {
+  const normalized: NormalizableTaskFields = { ...input };
   if (normalized.project_id !== undefined) {
     normalized.project_id =
       typeof normalized.project_id === 'string'
@@ -148,7 +159,7 @@ export function normalizeCreateTaskInput<T extends Record<string, any>>(input: T
         ? parseInt(normalized.section_id, 10)
         : normalized.section_id;
   }
-  return normalized;
+  return normalized as T;
 }
 
 export function isHypertaskUrl(value: unknown): boolean {
