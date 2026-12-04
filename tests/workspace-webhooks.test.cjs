@@ -355,13 +355,13 @@ test("accepted Settings surface exposes six filters and read-only agent controls
 });
 
 test("new mention and unassignment events are persisted at their domain transactions", () => {
-  const assignments = read("src/utils/controllers/assignees/assign.ts");
+  const { assigneeWebhookEvent } = require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts");
   const comments = read("src/utils/controllers/comments/persistComment.ts");
 
-  assert.equal(
-    (assignments.match(/const unassignedEvent: WebhookDelivery = \{\s*event: "task\.unassigned"/g) ?? []).length,
-    3,
-  );
+  const task = { id: 1, ticketNumber: "HTPR-1", projectId: 15, title: "Task" };
+  const event = assigneeWebhookEvent("unassigned", task, 1, 6, "agent-1", 7);
+  assert.equal(event.event, "task.unassigned");
+  assert.deepEqual(event.data.assignee, { userId: 6, agentId: "agent-1" });
   assert.match(
     comments,
     /if \(mentionedAgentIds\.length > 0\)[\s\S]*?event: "comment\.mention"[\s\S]*?persistBoardWebhookEvents/,

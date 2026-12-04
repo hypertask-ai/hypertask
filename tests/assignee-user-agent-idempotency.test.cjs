@@ -22,7 +22,7 @@ const load = (javascript, stubs) => {
   new Function("module", "exports", "require", javascript)(
     mod,
     mod.exports,
-    (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
+    (request) => stubs[request] ?? (request === "./assignHelpers" ? require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts") : request === "@/lib/identity" ? identity : require(request)),
   );
   return mod.exports;
 };
