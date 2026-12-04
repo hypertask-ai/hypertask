@@ -106,7 +106,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
     <main className="min-h-[100svh] w-full bg-[#000000] text-white">
       <div
         id="login-top"
-        className="flex h-[100svh] min-h-[620px] w-full overflow-hidden bg-[#000000]"
+        className="flex min-h-[100svh] w-full"
       >
         <section
           aria-label="Sign in"
@@ -131,7 +131,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
             </span>
           </div>
 
-          <div className="flex flex-1 items-center justify-center">
+          <div className="flex flex-1 items-center justify-center py-8">
             <div className={cn("login-modal flex w-full max-w-[400px] flex-col text-center", layoutStable && "min-h-[531px]")}>
               {isAuthenticating ? (
                 <div
