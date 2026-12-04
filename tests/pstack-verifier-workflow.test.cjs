@@ -554,7 +554,7 @@ test("the judge asks the model first, then re-drives failed side journeys agains
   assert.equal(steps[baseDrive].if, "steps.base-plan.outputs.needed == 'true'");
   assert.equal(steps[baseDrive]["continue-on-error"], true);
   assert.equal(steps[baseDrive].env.PSTACK_PLAN_FILE, "${{ runner.temp }}/pstack-verifier/plan/base-plan.json");
-  assert.match(String(steps[baseDrive].run), /base-evidence\.json/);
+  assert.match(String(steps[baseDrive].run), /base-evidence-fallback\.json/);
   assert.equal(strings(trusted.jobs.drive).some((value) => value.includes("candidate-base") || value.includes("base-plan")), false);
 });
 
