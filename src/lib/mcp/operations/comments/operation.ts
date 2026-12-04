@@ -1,4 +1,3 @@
-import { RefusalError, ServerError } from '@/lib/api/refusalError'
 import { getMcpSkillContext } from '@/lib/mcp/skills/context'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { agentWritingPolicyEnabled, enforceAgentWriting } from '@/lib/agents/writingEnforcement'
@@ -176,13 +175,9 @@ export type AddCommentResponse = {
 
 type AgentLogEntry = { principal: AgentLogPrincipal; text: string }
 
-class AgentLogUnavailableError extends ServerError {}
+class AgentLogUnavailableError extends Error {}
 
-class AgentLogBoardMemberError extends RefusalError {
-  constructor(message: string) {
-    super({ status: 403, reason: 'forbidden', message })
-  }
-}
+class AgentLogBoardMemberError extends Error {}
 
 const COMMENT_LIST_FIELDS = [
   'id',
@@ -487,7 +482,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
-    console.warn('Error getting comments:', error)
+    console.error('Error getting comments:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -1214,7 +1209,7 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       )
     }
-    console.warn('Error adding comment:', error)
+    console.error('Error adding comment:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

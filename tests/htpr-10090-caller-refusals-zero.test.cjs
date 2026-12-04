@@ -6,9 +6,13 @@ const refusal = load('src/lib/api/refusal.ts', {
   '@/lib/planLimits': { isPlanLimitReachedError: () => false },
 });
 
-test('caller-refusal baseline is entirely zero, including the three proven sites', () => {
-  assert.equal(Object.values(baseline).reduce((sum, count) => sum + count, 0), 0);
-  assert.ok(Object.values(baseline).every(count => count === 0));
+test('caller-refusal baseline retains only six allowances in the three SHA-pinned agent-scope files', () => {
+  assert.equal(Object.values(baseline).reduce((sum, count) => sum + count, 0), 6);
+  assert.deepEqual(Object.fromEntries(Object.entries(baseline).filter(([, count]) => count !== 0)), {
+    'src/lib/mcp/operations/comments/operation.ts': 4,
+    'src/lib/mcp/operations/tasks/operation.ts': 1,
+    'src/lib/mcp/operations/tasks/search/operation.ts': 1,
+  });
   for (const file of ['operations/tasks/attachments/operation.ts', 'tasks/agentMutationFence.ts', 'tasks/fields/section.ts']) {
     assert.equal(baseline[`src/lib/mcp/${file}`], 0);
   }

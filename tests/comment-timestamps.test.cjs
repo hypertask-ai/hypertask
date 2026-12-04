@@ -22,7 +22,6 @@ function load(relativePath, modules = {}) {
   }).outputText
   const loadedModule = { exports: {} }
   new Function('module', 'exports', 'require', 'Date', javascript)(loadedModule, loadedModule.exports, (name) => {
-    if (name === '@/lib/api/refusalError') return require('./helpers/loadModule.cjs').loadModule('src/lib/api/refusalError.ts')
     if (name === '@/lib/api/refusal') return require('./task-route-loader.cjs').load('src/lib/api/refusal.ts', {})
     if (name === './agentChatterRouting') return load('src/lib/mcp/operations/comments/agentChatterRouting.ts')
     if (name === './agentLog') return load('src/lib/mcp/operations/comments/agentLog.ts')

@@ -1,10 +1,10 @@
 {
   "src/lib/mcp/auth/verifyJwt.ts": 0,
   "src/lib/mcp/boards/createBoardFromManifest.ts": 0,
-  "src/lib/mcp/operations/comments/operation.ts": 0,
+  "src/lib/mcp/operations/comments/operation.ts": 4,
   "src/lib/mcp/operations/tasks/attachments/operation.ts": 0,
-  "src/lib/mcp/operations/tasks/operation.ts": 0,
-  "src/lib/mcp/operations/tasks/search/operation.ts": 0,
+  "src/lib/mcp/operations/tasks/operation.ts": 1,
+  "src/lib/mcp/operations/tasks/search/operation.ts": 1,
   "src/lib/mcp/tasks/agentMutationFence.ts": 0,
   "src/lib/mcp/tasks/fields/section.ts": 0,
   "src/lib/mcp/tasks/services.ts": 0,

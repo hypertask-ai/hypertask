@@ -25,7 +25,6 @@ function loadRoute(comments) {
     },
   };
   const stubs = {
-    "@/lib/api/refusalError": require("./loadModule.cjs").loadModule("src/lib/api/refusalError.ts"),
     ...require("./stub-map.cjs").waitingActivityStubs,
     "@/lib/mcp/skills/context": require("./mcp-skill-context.cjs"),
     "@/utils/controllers/projects/getAllIncludes": {},
