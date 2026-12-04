@@ -8,7 +8,5 @@
   "src/lib/mcp/tasks/agentMutationFence.ts": 0,
   "src/lib/mcp/tasks/fields/section.ts": 0,
   "src/lib/mcp/tasks/services.ts": 10,
-  "src/lib/mcp/views/nativeBoardSettings.ts": 18,
-  "src/lib/mcp/views/services.ts": 23,
   "src/lib/mcp/webhooks/outboxDelivery.ts": 2
 }
