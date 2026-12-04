@@ -4,7 +4,7 @@
   },
   ".github/scripts/pr-size-policy.json": {
     "rule": "ci/pr-size-exclusions",
-    "keys": ["excludedFiles", "excludedDirectories", "excludedSuffixes", "removedExcludedDirectories"]
+    "keys": ["excludedFiles", "excludedDirectories", "excludedSuffixes", "removedExcludedDirectories", "removedExcludedSuffixes"]
   },
   "eslint-local-rules/caller-refusals-baseline.json": {
     "rule": "caller-refusals/boundary"
