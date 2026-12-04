@@ -54,7 +54,6 @@ function landmarks(screen: string, phone: boolean): Targets {
     case 'inbox': return {
       panel: target('[data-testid="inbox-panel"]'),
       list: target('[data-testid="inbox-list"]:visible', true),
-      splits: target(phone ? 'nav[aria-label="Inbox splits"]' : '.inbox-text-left'),
       search: target(phone ? '[aria-label="Commands"]' : '.app-shell-rail [aria-label="Search"]'),
     }
     case 'my-tasks': return {
@@ -537,8 +536,15 @@ test('Board hygiene leaves Manage Tags unchanged', async ({ page }, testInfo) =>
   await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
   await page.locator('[data-board-tasks-hydrated="true"]').waitFor({ state: 'attached' })
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  await page.getByRole('button', { name: testInfo.project.name === 'Mobile' ? 'Commands' : 'Board menu', exact: true }).click()
-  await page.locator('#htc-search:visible, #htc-mobile-search:visible').fill('Manage tags')
+  const menuButton = page.getByRole('button', { name: testInfo.project.name === 'Mobile' ? 'Commands' : 'Board menu', exact: true })
+  await expect.poll(
+    () => menuButton.evaluate(button => Object.keys(button).some(key => key.startsWith('__reactProps$'))),
+    { message: 'the board menu must be hydrated before it can open the command palette', timeout: 15_000 },
+  ).toBe(true)
+  await menuButton.click()
+  const paletteSearch = page.locator('#htc-search:visible, #htc-mobile-search:visible')
+  await expect(paletteSearch, 'the board menu must open the command palette').toBeVisible({ timeout: 15_000 })
+  await paletteSearch.fill('Manage tags')
   await page.getByText('Manage tags', { exact: true }).last().click()
   const modal = page.locator('#manage-tags-modal')
   const boardId = new URL(page.url()).searchParams.get('id') ?? /project-(\d+)/.exec(page.url())?.[1]

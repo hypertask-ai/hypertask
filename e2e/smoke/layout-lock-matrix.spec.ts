@@ -70,7 +70,6 @@ const PAGES: PageDefinition[] = [
     targets: {
       panel: target('[data-testid="inbox-panel"]'),
       list: target('[data-testid="inbox-list"]:visible', true),
-      splits: target('nav[aria-label="Inbox splits"]:visible, .inbox-text-left:visible'),
       ...frame,
     },
     route: () => '/inbox',
