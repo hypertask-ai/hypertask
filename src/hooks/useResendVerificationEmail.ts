@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import axios from 'axios';
+import { postJson } from '@/lib/httpClient';
 
 interface UseResendVerificationEmailReturn {
   isResending: boolean;
@@ -21,15 +21,15 @@ export const useResendVerificationEmail = (): UseResendVerificationEmailReturn =
     setErrorMessage('');
     
     try {
-      const response = await axios.post('/api/auth/send-email-link', {
+      const response = await postJson('/api/auth/send-email-link', {
         email,
       });
 
-      if (response.data.success) {
+      if (response.success) {
         alert('Verification email sent! Please check your inbox.');
         setErrorMessage('');
       } else {
-        setErrorMessage(response.data.error || 'Failed to resend email');
+        setErrorMessage(response.error || 'Failed to resend email');
       }
     } catch (error: any) {
       console.error('Resend error:', error);
