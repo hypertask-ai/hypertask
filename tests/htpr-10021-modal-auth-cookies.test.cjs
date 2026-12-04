@@ -17,11 +17,13 @@ function harness(file, overrides = {}, initialCookie = "") {
     useContext: (context) => context.value,
   };
   const jsx = (type, props) => ({ type, props });
+  const storeExports = new Proxy({}, { get: (_, key) => ({ key: String(key) }) });
   const cookies = loadModule("src/lib/clientCookies.ts", {}, { globals: { document } });
   const exports = loadModule(file, {
     react: { ...react, default: react },
     "react/jsx-runtime": { jsx, jsxs: jsx, Fragment: "Fragment" },
     "@/lib/clientCookies": cookies,
+    "@/store": storeExports,
     "@/lib/configs/auth.config": { default: loadModule("src/lib/configs/auth.config.ts").default },
     "@/lib/auth/slimUserCookie": loadModule("src/lib/auth/slimUserCookie.ts"),
     nookies: { parseCookies: () => { throw new Error("Unexpected legacy cookie dependency"); } },
@@ -153,9 +155,7 @@ for (const theme of ["", "theme=graphite", "theme=unknown"]) {
     const routes = [];
     const user = { id: 42, displayName: "A & B", UserSetting: { snippets: ["large"] } };
     const h = harness("src/hooks/General/useAuth.tsx", {
-      "@/lib/state": { useRecoilState: () => [null, () => {}], recoilPersist: () => ({ persistAtom: () => {} }) },
-      "@/state": { recoilPersist: () => ({ persistAtom: () => {} }) },
-      "recoil-persist": { recoilPersist: () => ({ persistAtom: () => {} }) },
+      "@/lib/state": { useRecoilState: () => [null, () => {}] },
       "./useCurrentUserCheckFromCookies": { default: () => user },
       "@/lib/contexts/mobileContext": { MobileViewContext: { value: false } },
       "@/lib/contexts/mobileBlockingContext": { useMobileBlocking: () => ({ showMobileOverlay() {} }) },
