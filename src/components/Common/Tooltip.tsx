@@ -5,7 +5,7 @@ interface Props {
     bottom:number;
     left:number;
     text:string;
-    keyCombination:readonly (string | null)[];
+    keyCombination:readonly (string | false | null | undefined)[];
     groupHoverId?:string;
     shouldReAdjustToViewport?:boolean
     portal?:boolean;
