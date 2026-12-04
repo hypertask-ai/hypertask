@@ -137,7 +137,7 @@ export const generateCommentsHandler = async (taskId: number, commentIds: number
     let comment_text = '';
     let comment_created_by;
     if (comment.activity) {
-      comment_text = getActivityText((comment as any)) ?? ""
+      comment_text = getActivityText({ activity: comment.activity as unknown as IComment["activity"] }) ?? ""
       comment_created_by = "Activity Log"
     }
     else {
@@ -226,7 +226,7 @@ async function getComments(taskId: number, commentIdsToGet: number[], userId: nu
   }
 }
 
-const getActivityText = (comment: IComment) => {
+const getActivityText = (comment: Pick<IComment, "activity">) => {
   const activity = comment.activity
   if (!activity) return
   var text_to_return = "";

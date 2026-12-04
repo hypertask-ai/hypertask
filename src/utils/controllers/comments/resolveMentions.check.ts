@@ -1,7 +1,7 @@
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { injectMentionSpans, normalizeMentionSpans } from "./resolveMentions.ts";
+import { createRequire } from "node:module";
+const { injectMentionSpans, normalizeMentionSpans } = createRequire(import.meta.url)("./resolveMentions.ts") as typeof import("./resolveMentions");
 
 const injectNormalizedMentions = (text: string, members: Parameters<typeof normalizeMentionSpans>[1]) =>
   injectMentionSpans(normalizeMentionSpans(text, members), members);

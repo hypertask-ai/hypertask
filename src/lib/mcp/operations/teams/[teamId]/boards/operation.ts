@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { agentScopeEnforced, recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -299,7 +300,8 @@ export async function POST(
       const refusal = planLimitResponse(error)
       return NextResponse.json({ ...refusal.body, ...(correlationId && { correlationId }) }, { status: refusal.status })
     }
-    console.error('[MCP Create Board] Error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

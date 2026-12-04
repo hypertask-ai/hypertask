@@ -130,7 +130,7 @@ export default  async function handler(
         }
         await createLabelActivity({
           userObj,
-          toTaskLabel: labelToCheck as any,
+          toTaskLabel: labelToCheck,
           taskId,
           status: "Created",
           transaction: tx,

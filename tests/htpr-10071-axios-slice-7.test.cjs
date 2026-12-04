@@ -27,6 +27,25 @@ test("JSON calls preserve status, payload, headers, credentials and abort signal
   assert.equal(calls[1].options.body, undefined);
 });
 
+test("metadata reads preserve taskId, cancellation and satellite cache values through fetch", async t => {
+  const { QueryClient } = require("@tanstack/react-query");
+  const { fetchTaskDetailMeta } = loadModule("src/lib/taskDetailReads.ts");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  t.after(() => client.clear());
+  const data = { priority: 2, estimate: 5, labels: [7], followers: [985] };
+  t.mock.method(global, "fetch", async (url, options) => {
+    assert.equal(url, "/api/tasks/detailMeta?taskId=42");
+    assert.equal(options.method, "GET");
+    assert.ok(options.signal instanceof AbortSignal);
+    assert.equal(options.signal.aborted, false);
+    return new Response(JSON.stringify(data));
+  });
+  assert.deepEqual(await fetchTaskDetailMeta(client, 42), data);
+  for (const [field, prefix] of [["priority", "priority"], ["estimate", "estimate"], ["labels", "taskLabels"], ["followers", "followersFor:"]]) {
+    assert.deepEqual(client.getQueryData([prefix, 42]), data[field]);
+  }
+});
+
 test("shared client plan refusals keep the server message", async t => {
   t.mock.method(global, "fetch", async () => new Response(JSON.stringify({ code: "PLAN_LIMIT_REACHED", message: "Team is full" }), { status: 402 }));
   await assert.rejects(postJsonWithResponse("/api/tasks/create", {}), error => planLimitRefusalMessage(error) === "Team is full");

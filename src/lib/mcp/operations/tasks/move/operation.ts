@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -406,7 +407,8 @@ export async function POST(request: NextRequest) {
     }
     const identifierResponse = taskIdentifierErrorResponse(err);
     if (identifierResponse) return identifierResponse;
-    console.error("[MCP Move Task] Error:", err);
+    const refusal = refusalOf(err);
+    if (refusal) return refusalResponse(refusal);
     reportMcpOperationCrash(request, err);
     return NextResponse.json(
       {

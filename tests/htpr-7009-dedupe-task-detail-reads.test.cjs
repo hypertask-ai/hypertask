@@ -18,6 +18,7 @@ function load(file, mocks, source = fs.readFileSync(path.join(root, file), "utf8
   const exports = {};
   new Function("require", "exports", js)(name => {
     if (name in mocks) return mocks[name];
+    if (name === "@/lib/taskDetailReads") return reads;
     if (name.startsWith("@/")) return jiti(path.join(root, "src", name.slice(2)));
     return require(name);
   }, exports);

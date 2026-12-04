@@ -45,10 +45,11 @@ function service({ duplicate = true, labels = [], viewLabelError = true } = {}) 
   return { createView, saved };
 }
 
-function pipeline(create, filters) {
+function pipeline(create, filters, reports = []) {
   const { POST } = load('src/lib/mcp/operations/view/operation.ts', {
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
-    '@/lib/mcp/operationCrashReport': {},
+    '@/lib/planLimits': { isPlanLimitReachedError: () => false },
+    '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (...args) => reports.push(args) },
     '@/lib/mcp/routeWrapper': {
       wrapMcpRoute: handler => handler,
       checkMcpRouteRateLimit: async () => null,
@@ -104,13 +105,15 @@ test('duplicate title stays a caller refusal, with warnings across both create l
   assert.deepEqual(calls.map(call => call.level), ['warn', 'warn']);
 });
 
-test('unexpected create failure still reaches the server-error stream', async () => {
+test('unexpected create failure reaches the shared crash reporter', async () => {
   const failure = new Error('database unavailable');
-  const calls = await capture(async () => {
-    await assert.rejects(pipeline(async () => { throw failure; }).createView(input),
+  const reports = [];
+  await capture(async () => {
+    await assert.rejects(pipeline(async () => { throw failure; }, undefined, reports).createView(input),
       { message: 'database unavailable' });
   });
-  assert.ok(calls.some(call => call.level === 'error' && call.args.includes(failure))); 
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0][1], failure);
 });
 
 test('successful create still returns the saved view', async () => {
