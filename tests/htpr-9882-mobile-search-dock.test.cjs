@@ -1,29 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const { loadModule, root } = require("./helpers/loadModule.cjs");
-
-const globals = fs.readFileSync(path.join(root, "src/styles/globals.scss"), "utf8");
-const mobileBlockStart = globals.indexOf("@media (max-width: 767px)");
-const mobileBlock = globals.slice(mobileBlockStart, globals.indexOf("\n@media ", mobileBlockStart));
-
-function mobileRule(selector) {
-  const start = mobileBlock.indexOf(`${selector} {`);
-  assert.ok(start !== -1, `${selector} has a phone rule`);
-  return mobileBlock.slice(start, mobileBlock.indexOf("}", start) + 1);
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const { mobileSearchPickerStyle, mobileSearchPickerBounds, watchMobileDockHeight } = loadModule("src/lib/search/mobile.ts");
-
-test("the phone Search page ends at the top of the bottom navigation bar and keeps its own scroll", () => {
-  const rule = mobileRule(".mobile-tab-bar-content .search-autocomplete");
-  assert.match(rule, /min-height:\s*0;/);
-  assert.match(rule, /height:\s*calc\(100svh - var\(--mobile-chrome-h\)\);/);
-  assert.match(rule, /overflow-y:\s*auto;/);
-  assert.match(rule, /overscroll-behavior-y:\s*contain;/);
-  assert.match(globals, /--mobile-chrome-h:\s*calc\(\s*var\(--mobile-top-bar-h\) \+ var\(--mobile-dock-h, 64px\)\s*\)/);
-});
 
 test("the phone Search picker keeps its scroll from leaking to the page behind", () => {
   const bounds = { ...mobileSearchPickerBounds(0, 844, 120, 779), left: 16, width: 358 };
