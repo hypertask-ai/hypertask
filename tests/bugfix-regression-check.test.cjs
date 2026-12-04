@@ -411,9 +411,7 @@ test("the report-only workflow is gone and the replay library it shared with rep
   const root = path.join(__dirname, "..");
   assert.equal(existsSync(path.join(root, ".github/workflows/bugfix-regression.yml")), false);
   const policy = yaml.load(readFileSync(path.join(root, "docs/ci-policy.yml"), "utf8"));
-  for (const list of [policy.required_checks.contexts, policy.required_checks.automerge_also_requires]) {
-    assert.ok(!list.includes("bugfix-regression"), "a deleted report is not a required context");
-  }
+  assert.ok(!policy.required_checks.contexts.includes("bugfix-regression"), "a deleted report is not a required context");
   assert.equal(policy.bugfix_regression.mode, "deleted");
   assert.equal(policy.bugfix_regression.replaced_by, "repro_first");
 });

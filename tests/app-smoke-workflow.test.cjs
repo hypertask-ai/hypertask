@@ -192,7 +192,6 @@ test("app smoke validates the head before isolated build and route checks", asyn
   assert.match(workflow, /persist-credentials: false/);
   assert.match(workflow, /PR: \$\{\{ needs\.validate\.outputs\.pr \}\}/);
   assert.match(workflow, /-f context=app-smoke/);
-  assert.match(workflow, /gh workflow run automerge\.yml .* -f pr="\$PR"/);
   const parsedSmoke = JSON.parse(workflowJson);
   for (const [id, job] of Object.entries(parsedSmoke.jobs)) {
     const steps = id === "validate" ? job.steps.filter((step) => step.id !== "ci-token") : job.steps;
@@ -361,13 +360,6 @@ test("app smoke validates the head before isolated build and route checks", asyn
   assert.match(npmProxy, /net\.connect\(443, registry/);
 });
 
-test("auto-merge waits for app smoke and runs when it completes", async () => {
-  const workflow = await readFile(".github/workflows/automerge.yml", "utf8");
-
-  assert.match(workflow, /workflows: \["CI Tests", "Revert Guard"\]/);
-  assert.match(workflow, /REQUIRED="pstack-verifier"/);
-});
-
 test("required-check drift monitoring is hourly, production-only and outside PR CI", async () => {
   const ciWorkflow = await readFile(".github/workflows/ci-tests.yml", "utf8");
   const ciSteps = yaml.load(ciWorkflow).jobs["ci-prepare"].steps;
@@ -457,20 +449,11 @@ test("required-check drift monitoring is hourly, production-only and outside PR 
   );
 });
 
-test("CI policy requires only the verifier and automerge mirrors it", async () => {
+test("CI policy requires only the verifier", async () => {
   const policy = yaml.load(await readFile("docs/ci-policy.yml", "utf8"));
 
   assert.equal(policy.topology.repository_default_branch, "production");
   assert.deepEqual(policy.required_checks.contexts, ["pstack-verifier"]);
-  const automerge = await readFile(".github/workflows/automerge.yml", "utf8");
-  const automergeRequired = [...automerge.matchAll(/REQUIRED="(?:\$REQUIRED )?([^"]+)"/g)]
-    .flatMap((match) => match[1].split(" "))
-    .sort();
-  assert.deepEqual(
-    [...policy.required_checks.automerge_also_requires].sort(),
-    automergeRequired,
-    "automerge_also_requires must mirror the REQUIRED list in automerge.yml",
-  );
   assert.deepEqual(policy.policies.production_ruleset.required_status_checks, ["pstack-verifier"]);
 });
 

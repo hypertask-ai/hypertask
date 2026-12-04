@@ -411,7 +411,6 @@ echo "$*" >> "$CALLS"
 case "$*" in
   "api repos/hypertask-ai/hypertask/pulls/1517") cat "$PULL_FIXTURE" ;;
   "api --method POST repos/hypertask-ai/hypertask/statuses/"*) echo '{}' ;;
-  "workflow run automerge.yml "*) exit 0 ;;
   *) echo "unexpected gh call: $*" >&2; exit 9 ;;
 esac
 `, { mode: 0o755 });
@@ -443,13 +442,12 @@ esac
     assert.equal(result.status, 0, `${label}: ${result.stdout}${result.stderr}`);
     const calls = fs.readFileSync(callsFile, "utf8");
     if (!fixture.expected) {
-      assert.doesNotMatch(calls, /statuses\/|workflow run/, label);
+      assert.doesNotMatch(calls, /statuses\//, label);
       continue;
     }
     assert.match(calls, new RegExp(`statuses/${sha} -f state=${fixture.expected} -f context=app-smoke`), label);
     assert.ok(calls.includes(`-f description=${fixture.description}`), label);
     assert.ok(calls.indexOf("pulls/1517") < calls.indexOf("statuses/"), label);
-    assert.match(calls, /workflow run automerge\.yml/, label);
   }
 });
 
