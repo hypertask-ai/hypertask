@@ -325,7 +325,6 @@ export async function GET(request: NextRequest) {
                 .sort((left, right) => right.total - left.total),
         })
     } catch (error) {
-        console.error('[MCP] inbox/composition', error)
         reportMcpOperationCrash(request, error)
         return NextResponse.json(
             { success: false, error: 'Failed to load inbox composition' },
