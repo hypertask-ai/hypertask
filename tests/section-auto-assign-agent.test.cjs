@@ -221,7 +221,7 @@ test("moving into an agent-configured section uses the agent-only assignment pat
     new Function("module", "exports", "require", javascript)(
       mod,
       mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
+      (request) => stubs[request] ?? (request === "./assignHelpers" ? require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts") : request === "@/lib/identity" ? identity : require(request)),
     );
     return mod.exports;
   };
@@ -495,7 +495,7 @@ test("creating a task in an agent-configured column auto-assigns the agent", asy
     new Function("module", "exports", "require", javascript)(
       mod,
       mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
+      (request) => stubs[request] ?? (request === "./assignHelpers" ? require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts") : request === "@/lib/identity" ? identity : require(request)),
     );
     return mod.exports;
   };
@@ -610,7 +610,7 @@ test("a missing task does not trigger column auto-assignment", async () => {
     new Function("module", "exports", "require", javascript)(
       mod,
       mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
+      (request) => stubs[request] ?? (request === "./assignHelpers" ? require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts") : request === "@/lib/identity" ? identity : require(request)),
     );
     return mod.exports;
   };
@@ -658,7 +658,7 @@ test("an archived task does not trigger column auto-assignment", async () => {
     new Function("module", "exports", "require", javascript)(
       mod,
       mod.exports,
-      (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
+      (request) => stubs[request] ?? (request === "./assignHelpers" ? require("./task-route-loader.cjs").load("src/utils/controllers/assignees/assignHelpers.ts") : request === "@/lib/identity" ? identity : require(request)),
     );
     return mod.exports;
   };

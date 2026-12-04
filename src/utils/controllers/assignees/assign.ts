@@ -1,9 +1,11 @@
 import { userIdSchema, type AgentId, type UserId, type AssigneeIdentity } from "@/lib/identity";
+import { assigneeAgentSelect, assigneeWebhookEvent, isAssigneeUniqueIndexError, type AssigneeIntent, type AssigneeOptions, type AssigneeWhere, type ICreateAssigneeProps, type IRemoveAssigneeProps, type IRemoveMatchingAssigneesProps } from "./assignHelpers";
+export { isAssigneeUniqueIndexError } from "./assignHelpers";
+export type { AssigneeIntent } from "./assignHelpers";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { sendDataNewCommentFCM } from "../FCM";
 import { IAssignees, IFCMReqBody, ITask, IUser } from "@/models/model";
 import prisma from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
 import createAssignedActivity, {
   assignmentActivityUserSelect,
 } from "../activities/createAssignedActivity";
@@ -24,34 +26,11 @@ import {
   persistBoardWebhookEvent,
   publishBoardWebhookDeliveries,
 } from "@/lib/mcp/webhooks/outbox";
-import type { WebhookDelivery } from "@/lib/mcp/webhooks/events";
 import {
   AgentMutationLeaseConflictError,
   assertAgentAssignmentChangeAllowed,
   cancelAgentMutationLeaseForHumanOverride,
 } from "@/lib/mcp/tasks/agentMutationFence";
-
-export type AssigneeIntent = "assign" | "unassign" | "toggle";
-
-const assigneeAgentSelect = {
-  id: true,
-  userId: true,
-  photoURL: true,
-  displayName: true,
-} satisfies Prisma.AgentSelect;
-
-const ASSIGNEE_UNIQUE_INDEXES = [
-  "Assignees_taskId_userId_person_key",
-  "Assignees_taskId_agentId_key",
-] as const;
-
-export function isAssigneeUniqueIndexError(error: unknown): boolean {
-  if ((error as { code?: string } | null)?.code !== "P2002") return false;
-  const metaText = JSON.stringify(
-    (error as { meta?: unknown } | null)?.meta ?? ""
-  );
-  return ASSIGNEE_UNIQUE_INDEXES.some((name) => metaText.includes(name));
-}
 
 const assigneesAssign = async (
   currentUser: IUser,
@@ -59,13 +38,7 @@ const assigneesAssign = async (
   taskId: number,
   agentId?: AgentId,
   agentAssignerId?: AgentId,
-  options?: {
-    intent?: AssigneeIntent;
-    teamScope?: AgentTokenTeamScope | null;
-    expectedProjectId?: number;
-    expectedSectionId?: number | null;
-    allowHumanOverride?: boolean;
-  }
+  options?: AssigneeOptions
 ) => {
   try {
     const intent: AssigneeIntent = options?.intent ?? "toggle";
@@ -127,31 +100,11 @@ const assigneesAssign = async (
       user: {
         select: assignmentActivityUserSelect,
       },
-      agent: {
-        select: {
-          id: true,
-          userId: true,
-          photoURL: true,
-          displayName: true,
-        },
-      },
-      agentAssigner: {
-        select: {
-          id: true,
-          userId: true,
-          photoURL: true,
-          displayName: true,
-        },
-      },
+      agent: { select: assigneeAgentSelect },
+      agentAssigner: { select: assigneeAgentSelect },
     } as const;
 
-    let assigneeWhere:
-      | ({ taskId: number } & AssigneeIdentity)
-      | {
-          taskId: number;
-          userId: UserId;
-          OR: Array<{ agentId: null } | { agent: { userId: number } }>;
-        };
+    let assigneeWhere: AssigneeWhere;
     if (agentId) {
       assigneeWhere = { taskId, agentId };
     } else if (intent === "unassign") {
@@ -362,27 +315,6 @@ const assigneesAssign = async (
 
 export default assigneesAssign;
 
-interface ICreateAssigneeProps {
-  afterAppDomain: string;
-  devices: any;
-  taskId: number;
-  userId: UserId;
-  task: {
-    id: number;
-    projectId: number;
-    title: string;
-    ticketNumber: string | null;
-  };
-  currentUser: IUser;
-  agentId?: AgentId;
-  agentAssignerId?: AgentId;
-  assigneeIntent: "Assigned" | "Unassigned";
-  expectedProjectId?: number;
-  expectedSectionId?: number | null;
-  allowHumanOverride?: boolean;
-  teamScope?: AgentTokenTeamScope | null;
-  allowNonNormalLeaseAdoption?: boolean;
-}
 const createAssignee = async ({
   afterAppDomain,
   devices,
@@ -504,20 +436,9 @@ const createAssignee = async ({
           },
         })
       : [];
-    const assignedEvent: WebhookDelivery = {
-      event: "task.assigned",
-      data: {
-        task: {
-          id: taskId,
-          ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
-          title: task.title,
-        },
-        action: "assigned",
-        assignee: { userId, agentId: agentId ?? null },
-        actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-      },
-    };
+    const assignedEvent = assigneeWebhookEvent(
+      "assigned", task, taskId, userId, agentId, currentUser.id, agentAssignerId,
+    );
     const boardWebhookDeliveryIds = await persistBoardWebhookEvent(
       tx,
       task.projectId,
@@ -632,42 +553,6 @@ const createAssignee = async ({
   return { ...result, activityCommentId };
 };
 
-interface IRemoveAssigneeProps extends ICreateAssigneeProps {
-  skipNotificationCleanup?: boolean;
-  assign: {
-    id: number;
-    assignerId: number | null;
-    taskId: number;
-    userId: number;
-    agentId: string | null;
-    assignedAt: Date;
-    user: {
-      id: number;
-      displayName?: string | null;
-      email: string;
-      photoURL?: string | null;
-    };
-    agent: {
-      id: string;
-      userId: number;
-      displayName: string;
-      photoURL?: string | null;
-    } | null;
-    agentAssigner: {
-      id: string;
-      userId: number;
-      displayName: string;
-      photoURL?: string | null;
-    } | null;
-  };
-}
-
-interface IRemoveMatchingAssigneesProps extends ICreateAssigneeProps {
-  skipNotificationCleanup?: boolean;
-  assigns: IRemoveAssigneeProps["assign"][];
-  agentIds?: AgentId[];
-}
-
 export const removeMatchingAssignees = async ({
   afterAppDomain,
   devices,
@@ -775,20 +660,9 @@ export const removeMatchingAssignees = async ({
             })
           : null
       );
-      const unassignedEvent: WebhookDelivery = {
-        event: "task.unassigned",
-        data: {
-          task: {
-            id: taskId,
-            ticketNumber: task.ticketNumber,
-            projectId: task.projectId,
-            title: task.title,
-          },
-          action: "unassigned",
-          assignee: { userId: assign.userId, agentId: assign.agentId ?? null },
-          actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-        },
-      };
+      const unassignedEvent = assigneeWebhookEvent(
+        "unassigned", task, taskId, assign.userId, assign.agentId, currentUser.id, agentAssignerId,
+      );
       boardWebhookDeliveryIds.push(
         ...(await persistBoardWebhookEvent(tx, task.projectId, unassignedEvent))
       );
@@ -922,20 +796,9 @@ const removeAssignee = async ({
           },
         })
       : null;
-    const unassignedEvent: WebhookDelivery = {
-      event: "task.unassigned",
-      data: {
-        task: {
-          id: taskId,
-          ticketNumber: task.ticketNumber,
-          projectId: task.projectId,
-          title: task.title,
-        },
-        action: "unassigned",
-        assignee: { userId, agentId: assign.agentId ?? null },
-        actor: { userId: currentUser.id, agentId: agentAssignerId ?? null },
-      },
-    };
+    const unassignedEvent = assigneeWebhookEvent(
+      "unassigned", task, taskId, userId, assign.agentId, currentUser.id, agentAssignerId,
+    );
     const boardWebhookDeliveryIds = await persistBoardWebhookEvent(
       tx,
       task.projectId,
@@ -1142,23 +1005,9 @@ export const clearHumanAssignees = async (
               for (const removedUserId of [
                 ...new Set(current.map((assign) => assign.userId)),
               ]) {
-                const unassignedEvent: WebhookDelivery = {
-                  event: "task.unassigned",
-                  data: {
-                    task: {
-                      id: taskId,
-                      ticketNumber: task.ticketNumber,
-                      projectId: task.projectId,
-                      title: task.title,
-                    },
-                    action: "unassigned",
-                    assignee: { userId: removedUserId, agentId: null },
-                    actor: {
-                      userId: currentUser.id,
-                      agentId: agentAssignerId ?? null,
-                    },
-                  },
-                };
+                const unassignedEvent = assigneeWebhookEvent(
+                  "unassigned", task, taskId, removedUserId, null, currentUser.id, agentAssignerId,
+                );
                 boardWebhookDeliveryIds.push(
                   ...(await persistBoardWebhookEvent(
                     tx,
