@@ -1,0 +1,12 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7137-bulk-archive-undo-all';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7534-writing-questions';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7601-only-viewed-ticket-questions';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7677-board-card-data-once';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7857-heartbeat-step-cap';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7862-chat-deferred-tools';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8199-follow-shortcut-feedback';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8250-new-subtask-button';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8427-kanban-archive-shortcut';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8881-board-view-filters';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8928-bulk-archive-instant-hide';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8976-mouse-multiselect';

@@ -7,7 +7,6 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7614_SELECTED_CARD_BORDER_FLAG, HTPR_9070_STILL_FOCUS_BAR_FLAG } from "@/lib/flags/keys";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
-import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 interface ITaskDraggableContainer {
   children: ReactNode;
   selectionControl?: ReactNode;
@@ -44,7 +43,6 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
   const isMbl = useContext(MobileViewContext);
   const selectedCardBorder = useFlag(HTPR_7614_SELECTED_CARD_BORDER_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const stillFocusBar = useFlag(HTPR_9070_STILL_FOCUS_BAR_FLAG);
   const selectionLine = selectedCardBorder
     ? "!outline-solid !outline-1 !-outline-offset-1 !outline-hypertasks-purple"
@@ -132,7 +130,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
         onSelectToggle &&
         (event.shiftKey ||
           selectionMode ||
-          (mouseMultiselect && (event.ctrlKey || event.metaKey)))
+          ((event.ctrlKey || event.metaKey)))
           ? onSelectToggle(event)
           : openDetail()
       }
@@ -161,7 +159,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
           const shiftSelects =
             onSelectToggle && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && event.button === 0;
           const modifierSelects =
-            mouseMultiselect && onSelectToggle && (event.metaKey || event.ctrlKey) && !event.altKey && event.button === 0;
+            (onSelectToggle) && (event.metaKey || event.ctrlKey) && !event.altKey && event.button === 0;
           if (shiftSelects || modifierSelects) {
             event.preventDefault();
             return;
