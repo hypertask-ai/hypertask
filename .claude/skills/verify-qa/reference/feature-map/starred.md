@@ -5,7 +5,7 @@
 - `starred-tasks-and-comments` Starred tasks and comments.
 - `pinned-page` `/pinned` (`src/app/pinned/page.tsx`) lists public comment pins. A signed-out visit goes to `/login`. Your Pins is this account's pins. Team Pins is other people's public pins on boards this account can open. The count sits beside each tab. Tab moves to the other list. Shift+Tab returns to Your Pins. Escape goes back.
 - `agent-comment-pin-and-star` With `htpr-8218-comment-pin-star` on, an agent with a write role can pin or star a comment it can read. Pin stores a public marker. Star stores a private marker for that agent. The same call again removes that agent's marker. A person's pin or star stays as it is. Off answers that comment pin and star are not enabled. The flag reads EVERYONE live, so the off sentence is the committed test, not a live run.
-- `agent-follow-star-remind` With `htpr-8217-agent-follow-reminder` on, an agent can follow, unfollow, star, unstar, or remind on a ticket it can open. `POST /api/mcp/tasks/follow` takes `action` and an integer `taskId`. `remind` also needs `remindAt` as an ISO date time. `read` returns whether that agent is following, whether the ticket is starred, and `remindAt`. A write needs the agent write role. Off answers that agent task tracking is not enabled. Follow, star, and reminder in the app stay on their own controls.
+- `agent-follow-star-remind` An agent can follow, unfollow, star, unstar, or remind on a ticket it can open (flag retired; always on). `POST /api/mcp/tasks/follow` takes `action` and an integer `taskId`. `remind` also needs `remindAt` as an ISO date time. `read` returns whether that agent is following, whether the ticket is starred, and `remindAt`. A write needs the agent write role. Off answers that agent task tracking is not enabled. Follow, star, and reminder in the app stay on their own controls.
 
 ## How to get to it (user POV)
 
@@ -49,7 +49,7 @@ ht-verify click "text=\"Your Pins\""
 ht-verify press "Control+Shift+P" --wait 1500   # Your Pins 1 -> 0, still 0 after reload
 ```
 
-With `htpr-8218-comment-pin-star` on, pin a readable comment, then pin it again. The states come back pinned, then unpinned. Star it the same way and confirm a person's star on that comment does not change. With `htpr-8217-agent-follow-reminder` on, follow, star, and remind one throwaway task, then `read` it. Unfollow and unstar it. Both flags read EVERYONE live, so the off answer is proven by `tests/htpr-8218*` and `tests/htpr-8217*`, never by switching a production flag. The agent call itself needs an agent token: verified-unreachable without one; the route answers 401 for a cookie-only run.
+With `htpr-8218-comment-pin-star` on, pin a readable comment, then pin it again. The states come back pinned, then unpinned. Star it the same way and confirm a person's star on that comment does not change. Follow, star, and remind one throwaway task, then `read` it. Unfollow and unstar it. Both flags read EVERYONE live, so the off answer is proven by `tests/htpr-8218*` and `tests/htpr-8217*`, never by switching a production flag. The agent call itself needs an agent token: verified-unreachable without one; the route answers 401 for a cookie-only run.
 
 ### Hands-free drive on production
 

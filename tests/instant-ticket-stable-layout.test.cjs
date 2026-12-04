@@ -43,7 +43,6 @@ const common = {
   "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/lib/taskDetail/initialTicketPosition": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/initialTicketPosition.ts")),
   "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
-  "@/lib/flags/definitions/htpr-8997-id-row": { HTPR_8997_ID_ROW_FLAG: "htpr-8997-id-row" },
   "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable", HTPR_6967_TYPED_TASK_READS_FLAG: "htpr-6967-typed-task-reads" },
   "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
 };
@@ -206,7 +205,6 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
   "@/lib/recurrence": { RECURRENCE_LABELS: {} },
   "@/components/Modals/CyclePicker": { default: () => null },
   "@/lib/waitingOn": { formatWaitingOnAge: () => null, WAITING_ON_OVERDUE_MS: 1000 },
-  "@/lib/flags/definitions/htpr-8917-agent-waiting-person": { HTPR_8917_AGENT_WAITING_PERSON_FLAG: "htpr-8917-agent-waiting-person" },
   "@/lib/pullRequests/githubPullRequests": { derivePullRequestDisplayState: () => "merged" },
   "@/components/PageComponents/TaskDetail/pullRequestBadge": { pullRequestBadgeByState: { merged: { color: "purple", label: "Merged" } } },
   "@prisma/client": { CustomFieldType: {} },

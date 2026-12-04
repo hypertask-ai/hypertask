@@ -33,7 +33,6 @@ import {
   isBoardSortMode,
   type BoardSortMode,
 } from "@/lib/configs/boardSortMode.config";
-import { HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG } from "@/lib/flags/definitions/htpr-7649-sidebar-view-saved";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { isAiThinkingEffort } from "@/lib/aiThinkingPreference";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
@@ -284,9 +283,7 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      if (await isFeatureEnabled(HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG, user.id)) {
-        data.boardSortMode = body.boardSortMode;
-      }
+      data.boardSortMode = body.boardSortMode;
     }
     let boardSortModeIfUnset: BoardSortMode | undefined;
     if (body.boardSortModeIfUnset !== undefined) {
@@ -296,9 +293,7 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-      if (await isFeatureEnabled(HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG, user.id)) {
-        boardSortModeIfUnset = body.boardSortModeIfUnset;
-      }
+      boardSortModeIfUnset = body.boardSortModeIfUnset;
     }
     if (body.allTasksDateRange !== undefined) {
       if (!isAllTasksDateRange(body.allTasksDateRange)) {

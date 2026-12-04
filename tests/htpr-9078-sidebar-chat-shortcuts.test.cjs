@@ -191,7 +191,7 @@ test("the shortcuts panel keeps the chat width only while the fix is on", () => 
       react: React,
       "lucide-react": require("lucide-react"),
       "@/lib/flags/keys": {
-        HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG: "htpr-7045-shortcuts-help-phone",
+        HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG: "htpr-9620-account-switch-shortcut",
       },
       "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: flagKey },
       "@/lib/keyboard/sidebarChatTyping": typing,

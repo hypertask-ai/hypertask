@@ -8,7 +8,7 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
+let cookieValues = {}, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, cardStability = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
@@ -22,7 +22,7 @@ mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -49,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  assigneeFix = undefined; cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -160,9 +160,8 @@ test('the board document is still allowed without the ticket flag and never prod
   assert.equal(await getServerTicketShell(), null);
 });
 
-test('server first paint applies the URL human assignee filter by default and honors flag Off', async () => {
-  for (const flag of [undefined, true, false]) {
-    reset(); assigneeFix = flag;
+test('server first paint applies the URL human assignee filter by default', async () => {
+    reset();
     const column = { ...fixture.project.section[0], visibility: true };
     const defaultView = {
       id: 'default-view', slug: 'all-tasks', board_columns_view: [column],
@@ -188,8 +187,7 @@ test('server first paint applies the URL human assignee filter by default and ho
     assert.ok(snapshot);
     const project = snapshot.data.projects.updatedProjects[0];
     assert.equal(project.project_view.user_project_views[0].appliedView.id, humanView.id);
-    assert.deepEqual(project.filteredSections.flatMap(section => section.items.map(task => task.id)), flag === false ? [1, 2] : [2]);
-  }
+    assert.deepEqual(project.filteredSections.flatMap(section => section.items.map(task => task.id)), [2]);
 });
 
 test('flag on, a display cookie without card parts gets the saved card parts from the server', async () => {
