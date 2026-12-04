@@ -54,7 +54,6 @@ export async function GET(
       playbook: project.playbook ?? null,
     })
   } catch (error) {
-    console.error('[MCP Board Playbook] GET Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
@@ -109,7 +108,6 @@ export async function PUT(
 
     return NextResponse.json({ success: true, projectId, playbook: parsed.value })
   } catch (error) {
-    console.error('[MCP Board Playbook] PUT Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }

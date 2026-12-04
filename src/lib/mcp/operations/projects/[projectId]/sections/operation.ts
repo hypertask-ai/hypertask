@@ -181,7 +181,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error creating section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -322,7 +321,6 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('Error listing sections:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
