@@ -120,7 +120,7 @@ test('assignee assignment preserves the existing user payload and response', asy
       withMcpRouteMutationLease: (_prisma, _scope, mutation) => mutation(),
     },
     'next/server': { NextResponse: { json: (body, init) => ({ body, status: init.status }) } },
-    '@/lib/mcp/agents': { getMcpSessionAgentSummary: async () => null },
+    '@/lib/mcp/agents': { getMcpSessionAgentSummary: async () => null, mcpVisibleAgentSelect: () => ({}) },
     '@/lib/mcp/tasks/mappers': {},
     '@/lib/prisma': { default: {
       task: { findMany: async () => [{ id: 1, projectId: 15 }] },
