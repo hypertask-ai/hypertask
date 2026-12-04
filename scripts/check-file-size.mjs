@@ -44,7 +44,7 @@ export const LEGACY_MAX_LINES = {
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts": 941,
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts": 1160,
   "src/hooks/Task Detail/useTaskDetailGlobalStates.ts": 877,
-  "src/lib/agentRuns/service.ts": 805,
+  "src/lib/agentRuns/service.ts": 800,
   "src/lib/ai/prompts/definitions.ts": 1441,
   "src/lib/aiModelOptions.ts": 948,
   "src/lib/contexts/TaskDetail/AITaskWriterContext.tsx": 802,
