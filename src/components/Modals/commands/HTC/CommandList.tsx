@@ -70,7 +70,7 @@ const HTC_Command: React.FC<THTC_Command> = ({ name, keyboardCommands, isNew, is
             <span className={clampName ? "min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" : "flex flex-grow items-center"} >
                 {name}
                 {isNew && (
-                    <span className="ml-2 rounded-sm bg-hypertasks-purple px-[5px] py-[2px] text-micro font-medium leading-none text-white">
+                    <span className="ml-2 rounded-sm bg-label-span px-[5px] py-[2px] text-micro font-medium leading-none text-white-black">
                         New
                     </span>
                 )}

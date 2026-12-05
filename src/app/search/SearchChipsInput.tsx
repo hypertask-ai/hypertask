@@ -436,7 +436,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
         className={`grid w-full min-w-0 ${mobileEnabled ? "min-h-[44px] " : ""}grid-cols-1 gap-1 py-2 text-left text-dense text-white-black ${row.email ? '@md:grid-cols-2 @md:gap-4' : ''}${labelScopeEnabled && row.count === 0 ? ' opacity-50' : ''}`}>
         {tip ? <span><strong className="block font-semibold">{tip.example}</strong><span className="text-meta text-text-light-gray">{tip.meaning}</span></span>
           : recent ? <span className="flex min-w-0 flex-wrap items-center gap-1 break-words">{recent.chips.map((chip, i) => <span key={i} className={`min-w-0 max-w-full break-all rounded-sm px-2 py-1 text-micro ${searchFilterColour(chip.operator)}`}>{chipText(chip)}</span>)}<span className="min-w-0 break-all">{recent.text}</span></span>
-          : row.kind === 'ai' ? <span className="flex min-w-0 gap-2"><span className="shrink-0 font-semibold text-hypertasks-ai-purple">Ask AI</span><span className="min-w-0 break-words">{row.name}</span></span>
+          : row.kind === 'ai' ? <span className="flex min-w-0 gap-2"><span className="shrink-0 font-semibold text-text-light-gray">Ask AI</span><span className="min-w-0 break-words">{row.name}</span></span>
           : <span className="flex min-w-0 items-center gap-2 break-words">{row.email && <UserAvatar name={row.name} size={20} alt="" />}<span className="min-w-0 break-words">{matched(row.name)}</span>{labelScopeEnabled && row.count !== undefined && <span className="ml-auto shrink-0 text-right text-meta text-text-light-gray">{row.count}</span>}</span>}
         {row.email && <span className="min-w-0 break-all text-meta text-text-light-gray">{matched(row.email)}</span>}
       </button>
