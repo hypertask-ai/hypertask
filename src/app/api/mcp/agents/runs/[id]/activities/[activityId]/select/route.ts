@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -10,12 +11,14 @@ import {
   AgentRunActivityInputError,
   AgentRunNotActiveError,
   AgentRunSelectionConflictError,
-  parseAgentRunSelection,
+  AGENT_RUN_ACTIVITY_OPTION_MAX_LENGTH,
 } from "@/lib/agentRuns/model";
 import { checkMcpRateLimit } from "@/lib/mcp/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const selectionSchema = z.object({ value: z.string().trim().min(1).max(AGENT_RUN_ACTIVITY_OPTION_MAX_LENGTH) }).strict();
 
 const noStore = (
   body: Record<string, unknown>,
@@ -62,9 +65,13 @@ export async function POST(
       return noStore({ success: false, error: "Cross-origin request rejected" }, 403);
     }
 
-    const selectedValue = parseAgentRunSelection(
-      await request.json().catch(() => null),
-    );
+    const parsed = selectionSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      throw new AgentRunActivityInputError(parsed.error.issues.some((issue) => issue.code === "invalid_type" || issue.code === "unrecognized_keys")
+        ? "value is required"
+        : `value must be 1 to ${AGENT_RUN_ACTIVITY_OPTION_MAX_LENGTH} characters`);
+    }
+    const selectedValue = parsed.data.value;
     const { id, activityId } = await params;
     const result =
       id.trim() && activityId.trim()
