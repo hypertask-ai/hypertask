@@ -1,0 +1,10 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7050-ctrl-o-links';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7045-shortcuts-help-phone';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7649-sidebar-view-saved';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7725-saved-view-assignee';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7990-task-move-refusal';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8217-agent-follow-reminder';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8804-visible-links-first';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8962-one-send-clears-inbox';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8987-chat-blocker-read';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8997-id-row';

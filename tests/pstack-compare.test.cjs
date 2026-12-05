@@ -297,3 +297,59 @@ test("at most four failed side journeys are excused against production and the r
   assert.match(phoneRegression.notes, /area:p1 \[phone\]: failed at step 1/);
   assert.match(phoneRegression.notes, /area:p1 \[desktop\] also fails on production/);
 });
+
+test("a judge-only failure names the judge's saved reason", () => {
+  const noted = decideHeadOnly({ journeys: [okHead({ head: okRun({ judged: "FAIL", judgedNote: "the comment box never appeared" }) })] });
+  assert.match(noted.notes, /area:inbox: the judge failed it \(the comment box never appeared\)/);
+  const nested = decideHeadOnly({ journeys: [okHead({ head: okRun({ judged: { verdict: "FAIL", notes: "the reply button was disabled" } }) })] });
+  assert.match(nested.notes, /the judge failed it \(the reply button was disabled\)/);
+  const bare = decideHeadOnly({ journeys: [okHead({ head: okRun({ judged: "FAIL" }) })] });
+  assert.match(bare.notes, /area:inbox: the judge failed it$/);
+});
+
+test("a failing step and a failing expect each name the action, the expect and the error", () => {
+  const step = decideHeadOnly({
+    journeys: [okHead({ head: okRun({
+      steps: [{ action: { op: "goto", path: "/inbox" }, ok: true }, { action: { op: "fill", label: "Comment" }, ok: false, error: "not actionable" }],
+      expects: [],
+    }) })],
+  });
+  assert.match(step.notes, /area:inbox: failed at step 2 \(fill "Comment": not actionable\)/);
+  const expect = decideHeadOnly({
+    journeys: [okHead({ head: okRun({
+      steps: [{ action: { op: "goto", path: "/inbox" }, ok: true }],
+      expects: [{ expect: { text: "Inbox" }, ok: true }, { expect: { text: "Board" }, ok: false, error: "text not visible" }],
+    }) })],
+  });
+  assert.match(expect.notes, /area:inbox: failed at step 3 \(see "Board": text not visible\)/);
+});
+
+test("a tail failure caused by off-origin traffic names the blocked request", () => {
+  const steps = Array.from({ length: 6 }, () => ({ action: { op: "goto", path: "/inbox" }, ok: true }));
+  const run = okRun({ steps, expects: [], offOrigin: [{ url: "https://cdn.jsdelivr.net/npm/emoji-datasource-apple/img/apple/64/1f600.png", kind: "subresource" }] });
+  const result = decideHeadOnly({ journeys: [{ journey: "change:repro", viewport: "desktop", head: run }] });
+  assert.equal(result.verdict, "FAIL");
+  assert.match(result.notes, /change:repro \[desktop\]: failed at step 7 \(off-origin subresource https:\/\/cdn\.jsdelivr\.net\/npm\/emoji-datasource-apple\/img\/apple\/64\/1f600\.png\)/);
+});
+
+test("a tail failure caused by a bad navigation names the status and the url", () => {
+  const run = okRun({ navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 502 }] });
+  const result = decideHeadOnly({ journeys: [okHead({ head: run })] });
+  assert.equal(result.verdict, "FAIL");
+  assert.match(result.notes, /area:inbox: failed at step 3 \(navigation HTTP 502 on http:\/\/127\.0\.0\.1:3000\/inbox\)/);
+});
+
+test("a tail failure with no navigation at all says so, and a bare failure adds no empty brackets", () => {
+  const noNav = decideHeadOnly({ journeys: [okHead({ head: okRun({ navigations: [] }) })] });
+  assert.match(noNav.notes, /area:inbox: failed at step 3 \(no page navigation recorded\)/);
+  const bare = decideHeadOnly({ journeys: [okHead({ head: okRun({ steps: [{ ok: false }], expects: [] }) })] });
+  assert.match(bare.notes, /area:inbox: failed at step 1$/);
+  assert.doesNotMatch(bare.notes, /\(/);
+});
+
+test("a long error is capped and keeps the message prefix readable", () => {
+  const run = okRun({ steps: [{ action: { op: "click", text: "Comment" }, ok: false, error: "x".repeat(400) }] });
+  const result = decideHeadOnly({ journeys: [okHead({ head: run })] });
+  assert.match(result.notes, /area:inbox: failed at step 1 \(click "Comment": xxx/);
+  assert.ok(result.notes.length < 260, result.notes);
+});

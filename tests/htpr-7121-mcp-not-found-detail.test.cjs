@@ -84,9 +84,6 @@ function loadPost({ flagOn, knownLabelIds }) {
   Module._load = function (request, parent, isMain) {
     if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
     if (request in stubs) return stubs[request];
-    if (request.startsWith("@/lib/flags/definitions/htpr-7121")) {
-      return { HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG: "htpr-7121-mcp-not-found-detail" };
-    }
     if (request.startsWith("@/")) return jiti(path.join(root, "src", request.slice(2)));
     return originalLoad.call(this, request, parent, isMain);
   };
@@ -100,7 +97,7 @@ function loadPost({ flagOn, knownLabelIds }) {
 
 const request = (labels) => ({ body: { labels }, headers: { get: () => null } });
 
-test("unknown label ids return a 404 that names them (flag on)", async () => {
+test("unknown label ids return a 404 that names them", async () => {
   const { POST, created } = loadPost({ flagOn: true, knownLabelIds: ["a"] });
   const res = await POST(request(["a", "zzz", "yyy"]));
   assert.equal(res.status, 404);
@@ -117,7 +114,7 @@ test("known labels still create the ticket", async () => {
   assert.equal(created(), 1);
 });
 
-test("label names resolve to ids before the ticket is created (flag on)", async () => {
+test("label names resolve to ids before the ticket is created", async () => {
   const { POST, created, createdLabels } = loadPost({ flagOn: true, knownLabelIds: ["a", "b"] });
   const res = await POST(request(["name a", "b"]));
   assert.equal(res.status, 200);
@@ -125,9 +122,3 @@ test("label names resolve to ids before the ticket is created (flag on)", async 
   assert.deepEqual(createdLabels(), ["a", "b"]);
 });
 
-test("flag off keeps the old path (no pre-check)", async () => {
-  const { POST, created } = loadPost({ flagOn: false, knownLabelIds: [] });
-  const res = await POST(request(["zzz"]));
-  assert.equal(res.status, 200);
-  assert.equal(created(), 1);
-});

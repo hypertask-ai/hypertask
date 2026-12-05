@@ -22,7 +22,7 @@ function load(file, dependencies) {
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
 
-function renderRail({ wide = false, apple = false, settingsNamed = true, graphite2 = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
+function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
   const updates = [];
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
@@ -53,10 +53,9 @@ function renderRail({ wide = false, apple = false, settingsNamed = true, graphit
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" ? inboxRowFill : key === "htpr-8054-graphite-2" ? graphite2 : key === "htpr-8146-settings-name" ? settingsNamed : false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" ? inboxRowFill : key === "htpr-8054-graphite-2" ? graphite2 : false },
     "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
     "@/lib/flags/definitions/htpr-7309-pages-screens": { HTPR_7309_PAGES_SCREENS_FLAG: "screens" },
-    "@/lib/flags/definitions/htpr-8146-settings-name": { HTPR_8146_SETTINGS_NAME_FLAG: "htpr-8146-settings-name" },
     "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
     "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: "htpr-8264-inbox-row-fill" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
@@ -141,17 +140,10 @@ test("New Task is available across sidebar routes with platform-correct tooltip"
 
 for (const wide of [false, true]) {
   test(`Settings has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
-    const on = renderRail({ wide });
-    const off = renderRail({ wide, settingsNamed: false });
-    const trigger = (rail) => rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
-    assert.equal(trigger(on).props["aria-label"], "Settings");
-    assert.equal(trigger(off).props["aria-label"], undefined);
-    assert.equal(trigger(on).props.className, trigger(off).props.className);
-    assert.equal(trigger(on).props.tabIndex, trigger(off).props.tabIndex);
-    trigger(on).props.onClick();
-    trigger(off).props.onClick();
-    assert.deepEqual(on.navigation, ["settings"]);
-    assert.deepEqual(off.navigation, ["settings"]);
-    assert.equal(on.html.replace(' aria-label="Settings"', ""), off.html);
+    const rail = renderRail({ wide });
+    const trigger = rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
+    assert.equal(trigger.props["aria-label"], "Settings");
+    trigger.props.onClick();
+    assert.deepEqual(rail.navigation, ["settings"]);
   });
 }

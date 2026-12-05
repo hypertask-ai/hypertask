@@ -138,10 +138,12 @@ export interface ListProjectMembersResponse {
   success: boolean;
   members: (ProjectMember|ProjectAgent)[];
   projectId: number;
+  project_id?: number | string;
 }
 export interface AddProjectMemberResponse {
   success: boolean;
   projectId: number;
+  project_id?: number | string;
 }
 export interface CreateLabelResponse {
   success: boolean;
@@ -575,7 +577,7 @@ export class ProjectService {
         correlationId
       );
 
-      const responseProjectId = response?.projectId ?? (response as any)?.project_id;
+      const responseProjectId = response?.projectId ?? response?.project_id;
       if (responseProjectId != null && Number(responseProjectId) !== validatedInput.project_id) {
         logger.error('Project members response projectId mismatch (HTPR-3035)', {
           correlationId,
@@ -623,7 +625,7 @@ export class ProjectService {
         correlationId
       );
 
-      const responseProjectId = response?.projectId ?? (response as any)?.project_id;
+      const responseProjectId = response?.projectId ?? response?.project_id;
       if (responseProjectId != null && Number(responseProjectId) !== validatedInput.project_id) {
         logger.error('Project member response projectId mismatch (HTPR-3035)', {
           correlationId,

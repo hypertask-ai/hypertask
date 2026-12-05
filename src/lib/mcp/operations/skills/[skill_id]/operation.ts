@@ -1,3 +1,4 @@
+import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -41,6 +42,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const skill = await loadSkill(auth.userId, context, auth);
     return NextResponse.json({ success: true, skill: { ...skill, status: skill.enabled ? "enabled" : "disabled" } });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, auth);
   }
 
@@ -71,6 +74,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       : await write(prisma);
     return NextResponse.json({ success: true, skill: updated });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, auth);
   }
 
@@ -89,6 +94,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     else await remove(prisma);
     return NextResponse.json({ success: true });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, auth);
   }
 
@@ -110,7 +117,7 @@ async function authenticate(request: NextRequest, requiresWrite = false) {
 async function loadSkill(userId: number, context: RouteContext, principal: import("@/lib/rag/retrieveBoardKnowledge").BoardKnowledgePrincipal) {
   const { skill_id: rawId } = await context.params;
   const id = Number(rawId);
-  if (!Number.isInteger(id) || id <= 0) throw new Error("Invalid skill id");
+  if (!Number.isInteger(id) || id <= 0) throw new RefusalError({ status: 400, reason: "invalid_field", field: "skill_id", message: "Invalid skill id" });
   return getAccessibleSkill(userId, id, principal);
 }
 
@@ -118,21 +125,21 @@ function parseUpdateFields(input: z.infer<typeof updateSchema>, currentSlug: str
   const data: Record<string, string | null> = {};
   if (input.name !== undefined) {
     const name = input.name.trim();
-    if (!name) throw new Error("Skill name is required");
+    if (!name) throw new RefusalError({ status: 400, reason: "missing_field", field: "name", message: "Skill name is required" });
     data.name = name;
   }
   if (input.slug !== undefined) {
     const slug = slugifySkill(input.slug);
-    if (!slug) throw new Error("Skill slug is required");
+    if (!slug) throw new RefusalError({ status: 400, reason: "missing_field", field: "slug", message: "Skill slug is required" });
     data.slug = slug;
   } else if (!currentSlug) {
-    throw new Error("Skill slug is required");
+    throw new RefusalError({ status: 400, reason: "missing_field", field: "slug", message: "Skill slug is required" });
   }
   if (input.body !== undefined) {
     const body = input.body.trim();
-    if (!body) throw new Error("Skill body is required");
+    if (!body) throw new RefusalError({ status: 400, reason: "missing_field", field: "body", message: "Skill body is required" });
     if (Buffer.byteLength(body, "utf8") > MAX_SKILL_BODY_BYTES) {
-      throw new Error("Skill body exceeds the 64KB limit");
+      throw new RefusalError({ status: 413, reason: "payload_too_large", field: "body", message: "Skill body exceeds the 64KB limit" });
     }
     data.body = body;
   }

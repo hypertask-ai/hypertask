@@ -3,7 +3,7 @@ import { ComponentType, useState } from "react";
 import { ToggleSwitch, ToggleSwitchProps } from "../Single section items";
 import { currentUserAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 
 const EmailNotificationSidebar = ({
@@ -17,7 +17,7 @@ const EmailNotificationSidebar = ({
   );
 
   const updateUserStateAndCookie = (user: any) => {
-    nookies.set(null, "nookies_user", JSON.stringify(slimUserForCookie(user)), {
+    setClientCookie("nookies_user", JSON.stringify(slimUserForCookie(user)), {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });

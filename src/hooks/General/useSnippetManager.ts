@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import {
@@ -26,10 +26,10 @@ const useSnippetManager = () => {
 
   const savePreferences = useMutation({
     mutationFn: async (nextSnippets: ISnippet[]) => {
-      const response = await axios.post("/api/users/preferences", {
+      const settings = await postJson("/api/users/preferences", {
         snippets: nextSnippets,
       });
-      return response.data.settings as IUserPreferences;
+      return settings.settings as IUserPreferences;
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(USER_PREFERENCES_QUERY_KEY, settings);

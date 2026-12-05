@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { Bell, X } from "lucide-react";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { usePathname } from "next/navigation";
 import { useContext, useEffect, useRef, useState } from "react";
 
@@ -204,8 +204,7 @@ const NotificationPromoteBanner = () => {
             notification: true,
           },
         };
-        nookies.set(
-          null,
+        setClientCookie(
           "nookies_user",
           JSON.stringify(slimUserForCookie(nextUser)),
           {

@@ -1,9 +1,6 @@
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
-import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
-import { HTPR_8427_KANBAN_ARCHIVE_SHORTCUT_FLAG } from "@/lib/flags/definitions/htpr-8427-kanban-archive-shortcut";
 import { useFlag } from "@/hooks/useFlag";
 import { BoardCardDataProvider } from "../KanbanTaskComponents/BoardCardData";
-import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7677-board-card-data-once";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
 
 import React, { useCallback, useContext, useMemo, useRef, useState } from "react";
@@ -112,8 +109,6 @@ const HomePage = ({
 ) => {
   const { secondaryStartupEnabled } = useBoardStartup();
   const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG);
-  const archiveShortcutAlwaysRuns = useFlag(HTPR_8427_KANBAN_ARCHIVE_SHORTCUT_FLAG);
-  const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
   const store = useStore();
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom);
   const getFocusedTaskId = useCallback(
@@ -488,7 +483,6 @@ const HomePage = ({
       removeFromListWithStatus,
     } = latestRef.current;
     const now = new Date().getTime();
-    if (!archiveShortcutAlwaysRuns && lastgClick.current && now - lastgClick.current < 5000) return
 
     const sectionIndex = _sections.findIndex(
       (sec) => sec.section_title === section
@@ -504,7 +498,7 @@ const HomePage = ({
       undefined,
       archiveFocusOrder ? { focusSections: displaySections } : undefined,
     )
-  }, [archiveShortcutAlwaysRuns, lastgClick, updateParentTask]);
+  }, [lastgClick, updateParentTask]);
 
   const deleteTaskHandler = async(response: boolean) =>{
     if (!response) {
@@ -899,7 +893,6 @@ const HomePage = ({
     : null;
 
   const connectOverlay = useConnectAgentOverlay(_currentProject.id, currentUser.id);
-  const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const pointerTaskIds = useMemo(() => {
     if ((_currentProject.tasks?.length ?? 0) > 1) return null;
     const ids = new Set((_currentProject.tasks ?? []).map((task) => task.id));
@@ -976,7 +969,7 @@ const HomePage = ({
       items={bulkSelectionItems}
       onArchiveTask={archiveTaskForBulk}
       onArchiveSelectedBatch={
-        bulkArchiveInstantHide ? archiveSelectedBatchForBulk : undefined
+        archiveSelectedBatchForBulk
       }
       onArchiveUndo={(tasks) => registerArchiveUndo(
         `Undo archive of ${tasks.length} tasks`,
@@ -1053,10 +1046,8 @@ const HomePage = ({
     </KanbanBulkSelectionProvider>
   );
   return (
-    boardCardDataOnce ? (
+    (
       <BoardCardDataProvider project={_currentProject} enabled>{board}</BoardCardDataProvider>
-    ) : (
-      <BoardCardDataProvider project={_currentProject} enabled={false}>{board}</BoardCardDataProvider>
     )
   );
 };

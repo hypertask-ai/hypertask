@@ -1,7 +1,7 @@
 
 import { IAnnouncement } from "@/models/Announcements/model";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { consumeEarlyAppShellBootstrapSlice } from "@/lib/appShellBootstrap/client";
 import { useHydrated } from "@/hooks/General/useHydrated";
 
@@ -38,8 +38,8 @@ const getUserAnnouncements = async(userId:number|undefined):Promise<IAnnouncemen
             userId,
         )
         if (Array.isArray(bootstrapped)) return bootstrapped
-        const response = await axios.get(`/api/users/announcements/getUserAnnouncements?userId=${userId}`)
-        return response.data
+        const response = await getJson(`/api/users/announcements/getUserAnnouncements?userId=${userId}`)
+        return response
     } catch (error) {
         console.log("🚀 ~ getUserAnnouncements ~ error:", error)
     }

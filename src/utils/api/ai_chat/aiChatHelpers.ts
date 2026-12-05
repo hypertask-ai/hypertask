@@ -1,8 +1,7 @@
 import { sidebarChatHeaders } from "@/lib/agents/chatViewerState";
 import globalConstants from "@/lib/constants";
 import { IChatMessage, IChatSession } from "@/models/model";
-import axiosClient, { ApiResponse, isCancel } from "@/utils/axiosClient";
-import { AxiosRequestConfig, InternalAxiosRequestConfig } from "axios";
+import { httpClient, type ApiResponse, type HttpRequestConfig, isCancel } from "@/lib/api/httpClient";
 
 type TAISendMessage = {
   message: string;
@@ -66,7 +65,7 @@ type TUpdateChatSessionResponse = {
   success: boolean;
   session: IChatSession;
 };
-const activeMessageRequests = new Map<string, AxiosRequestConfig>();
+const activeMessageRequests = new Map<string, HttpRequestConfig>();
 
 const getMessageKey = (sessionId: string) => `message-${sessionId}`;
 
@@ -75,25 +74,25 @@ export const AI_Chat_API = {
     sessionId: string,
     message: IChatMessage
   ): Promise<ApiResponse<{ message: IChatMessage }>> => {
-    return axiosClient.post<
+    return httpClient.post<
       { message: IChatMessage },
       { sessionId: string; message: IChatMessage }
     >(globalConstants.addMessageToSessionRoute, { sessionId, message }, { headers: sidebarChatHeaders(sessionId) });
   },
 
   getAllSessions: async (): Promise<ApiResponse<TAllChatSessionsResponse>> => {
-    return axiosClient.get<TAllChatSessionsResponse>(
+    return httpClient.get<TAllChatSessionsResponse>(
       globalConstants.getAllAiChatSessionsRoute
     );
   },
 
   getSessionPage: async (options: ChatSessionScope & { cursor?: string; limit?: number; emptyOnly?: boolean } = {}, signal?: AbortSignal): Promise<ApiResponse<TChatSessionsWireResponse>> =>
-    axiosClient.get<TChatSessionsWireResponse>(globalConstants.getAllAiChatSessionsRoute, {
+    httpClient.get<TChatSessionsWireResponse>(globalConstants.getAllAiChatSessionsRoute, {
       params: { compat: "htpr-6924", limit: 30, ...options }, signal,
     }),
 
   getSessionTranscript: async (sessionId: string, signal?: AbortSignal, sidebarProjectId?: number): Promise<IChatSession | null> => {
-    const response = await axiosClient.get<{ success: boolean; session: IChatSession } | TAllChatSessionsResponse>(
+    const response = await httpClient.get<{ success: boolean; session: IChatSession } | TAllChatSessionsResponse>(
       globalConstants.getAllAiChatSessionsRoute,
       { params: { compat: "htpr-6924", sessionId }, signal, headers: sidebarProjectId ? { "x-hypertask-sidebar-project": String(sidebarProjectId) } : sidebarChatHeaders(sessionId) }
     );
@@ -105,7 +104,7 @@ export const AI_Chat_API = {
   createSessionNext: async (taskId?: number, projectId?: number): Promise<
     ApiResponse<TCreateChatSessionNextResponse>
   > => {
-    return axiosClient.post<
+    return httpClient.post<
       TCreateChatSessionNextResponse,
       { taskId?: number; projectId?: number }
     >(globalConstants.createAiChatSessionNextRoute, {
@@ -118,7 +117,7 @@ export const AI_Chat_API = {
     sessionId: string,
     title: string
   ): Promise<ApiResponse<TUpdateChatSessionResponse>> => {
-    return axiosClient.post<
+    return httpClient.post<
       TUpdateChatSessionResponse,
       { sessionId: string; title: string }
     >(globalConstants.updateAiChatSessionRoute, { sessionId, title });
@@ -127,7 +126,7 @@ export const AI_Chat_API = {
   deleteSession: async (
     sessionId: string
   ): Promise<ApiResponse<{ message: string }>> => {
-    return axiosClient.delete<{ message: string }>(
+    return httpClient.delete<{ message: string }>(
       globalConstants.deleteAiChatSessionRoute,
       { params: { delete: sessionId } }
     );
@@ -136,17 +135,17 @@ export const AI_Chat_API = {
   sendMessage: async (payload: TAISendMessage): Promise<ApiResponse<any>> => {
     AI_Chat_API.cancelOngoingMessageRequest(payload.session_id);
 
-    const config: AxiosRequestConfig = {
+    const config: HttpRequestConfig = {
     };
 
-    const response = await axiosClient.post<any, TAISendMessage>(
+    const response = await httpClient.post<any, TAISendMessage>(
       globalConstants.sendAiChatMessageRoute,
       payload,
       config
     );
 
     const requestKey = getMessageKey(payload.session_id);
-    activeMessageRequests.set(requestKey, response.config);
+    activeMessageRequests.set(requestKey, response.config as HttpRequestConfig);
 
     return response;
   },
@@ -156,8 +155,8 @@ export const AI_Chat_API = {
     const config = activeMessageRequests.get(requestKey);
 
     if (config) {
-      const canceled = axiosClient.cancelRequest(
-        config as InternalAxiosRequestConfig
+      const canceled = httpClient.cancelRequest(
+        config
       );
       if (canceled) {
         activeMessageRequests.delete(requestKey);
@@ -172,8 +171,8 @@ export const AI_Chat_API = {
     let cancelCount = 0;
 
     activeMessageRequests.forEach((config, key) => {
-      const canceled = axiosClient.cancelRequest(
-        config as InternalAxiosRequestConfig
+      const canceled = httpClient.cancelRequest(
+        config
       );
       if (canceled) {
         cancelCount++;
@@ -185,7 +184,7 @@ export const AI_Chat_API = {
   },
 
   cancelAllChatRequests: () => {
-    return axiosClient.cancelRequestsMatching(/\/chat|\/ai/);
+    return httpClient.cancelRequestsMatching(/\/chat|\/ai/);
   },
 };
 

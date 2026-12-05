@@ -275,7 +275,7 @@ export async function applyAiLabelVerdict({
       });
       await createLabelActivity({
         userObj: actor,
-        toTaskLabel: taskLabel as any,
+        toTaskLabel: taskLabel,
         taskId,
         status: "Assigned",
         transaction: tx,
@@ -288,7 +288,7 @@ export async function applyAiLabelVerdict({
       });
       await createLabelActivity({
         userObj: actor,
-        toTaskLabel: taskLabel as any,
+        toTaskLabel: taskLabel,
         taskId,
         status: "Removed",
         transaction: tx,

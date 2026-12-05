@@ -41,7 +41,7 @@ export default  async function handler(
     console.log("🚀 ~ reminders:", reminders)
     return res.status(200).json(reminders)
   } catch (error) {
-      console.log(error)
+      console.error("[reminders/getAll] request failed")
       return res.status(500).json(error)
   }
 }

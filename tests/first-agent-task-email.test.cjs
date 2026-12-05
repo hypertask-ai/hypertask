@@ -290,9 +290,8 @@ function inviteEffect(overrides = {}) {
   const context = {
     searchParams: new URLSearchParams(overrides.params ?? "id=15&invite=1&view=default"),
     useSetRecoilState: () => (value) => calls.push(value), showCommandsAtom: {},
-    useRecoilState: () => [{ show: false, mode: 0 }, (value) => calls.push(value)], useFlag: () => false,
-    HTPR_7885_INVITE_LINK_DIALOG_FLAG: "htpr-7885-invite-link-dialog",
-    useState: (initial) => [initial, () => {}],
+    useRecoilState: () => [overrides.command ?? { show: false, mode: 0 }, (value) => calls.push(value)],
+    useState: () => [overrides.attempts ?? 0, () => {}],
     useRecoilValue: () => ({ id: overrides.atomProjectId ?? 15 }), currentProjectAtom: {},
     useRef: () => overrides.ref ?? { current: null },
     isMblForChat: false,
@@ -310,9 +309,12 @@ function inviteEffect(overrides = {}) {
   return JSON.parse(JSON.stringify(calls));
 }
 
-test("invite param opens existing dialog once without the removed email flag and keeps board URL state", () => {
+test("invite param opens the invite dialog on desktop, then consumes it and keeps board URL state", () => {
   assert.deepEqual(inviteEffect(), [
     { show: true, mode: "existing-invite-command" },
+    { show: true, mode: "existing-invite-command" },
+  ]);
+  assert.deepEqual(inviteEffect({ attempts: 1, command: { show: true, mode: "existing-invite-command" } }), [
     { state: { preserved: true }, url: "/project?id=15&view=default" },
   ]);
   for (const overrides of [

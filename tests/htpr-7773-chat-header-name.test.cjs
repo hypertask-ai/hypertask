@@ -20,10 +20,8 @@ function load(file, mocks = {}) {
   return loaded.exports;
 }
 
-const flag = load("src/lib/flags/definitions/htpr-7773-chat-header-name.ts");
-
 for (const mobile of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} header follows the active chat without changing agent titles or flag-Off behavior`, async () => {
+  test(`${mobile ? "phone" : "desktop"} header follows the active chat without changing agent titles`, async () => {
     const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
     const globals = ["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"];
     const previous = globals.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
@@ -35,7 +33,6 @@ for (const mobile of [false, true]) {
     const chats = ["triage done column", "Release checklist"].map((title, index) => ({
       id: `chat-${index}`, title, createdAt: stamp, updatedAt: stamp,
     }));
-    let enabled = true;
     const noop = () => {};
     const state = {
       runningSessionIds: [], sessions: chats, currentSession: chats[0], currentAiOption: {}, isSidebarMode: true,
@@ -48,10 +45,9 @@ for (const mobile of [false, true]) {
       "lucide-react": require("lucide-react"),
       "date-fns": require("date-fns"),
       "next/navigation": { usePathname: () => "/chat", useRouter: () => ({ push: noop }), useSearchParams: () => new URLSearchParams() },
-      "@/hooks/useFlag": { useFlag: (key) => key === flag.HTPR_7773_CHAT_HEADER_NAME_FLAG && enabled },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
       "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging" },
-      "@/lib/flags/definitions/htpr-7773-chat-header-name": flag,
       "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
       "@/lib/flags/definitions/htpr-7316-chat-scope-ticket": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
       "./AI_Tiptap_Container": { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
@@ -105,11 +101,9 @@ for (const mobile of [false, true]) {
       await render();
       assert.equal(title().textContent, "AI chat");
       state.currentSession = chats[0];
-      enabled = false;
       await render();
-      assert.equal(title().textContent, "AI chat");
+      assert.equal(title().textContent, "triage done column");
 
-      enabled = true;
       for (const kind of ["external-agent", "native-agent"]) {
         sidebarChats = { ...sidebarChats, target: { kind, agent: { displayName: "Product Lead" } } };
         await render();
@@ -117,17 +111,14 @@ for (const mobile of [false, true]) {
       }
 
       sidebarChats = undefined;
-      for (const flagEnabled of [true, false]) {
-        enabled = flagEnabled;
-        for (const chat of chats) {
-          state.currentSession = chat;
-          await render();
-          assert.equal(title().textContent, chat.id === "chat-0" ? "triage done column" : "Release checklist");
-        }
-        state.currentSession = undefined;
+      for (const chat of chats) {
+        state.currentSession = chat;
         await render();
-        assert.equal(title().textContent, "AI Chat");
+        assert.equal(title().textContent, chat.id === "chat-0" ? "triage done column" : "Release checklist");
       }
+      state.currentSession = undefined;
+      await render();
+      assert.equal(title().textContent, "AI Chat");
     } finally {
       await React.act(async () => renderer.unmount());
       for (const [key, descriptor] of previous) {

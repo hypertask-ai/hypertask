@@ -101,6 +101,14 @@ test("a lane that executed nothing fails, a lane with one pass does not", async 
   assert.equal(executionFailure(passed.finish(), 2), null);
 });
 
+test("a passing standalone script satisfies the executed-test check", async () => {
+  const { createExecutionCounter, executionFailure } = await loadCounter();
+  const silent = createExecutionCounter();
+  silent.push("all assertions passed\n");
+  assert.match(executionFailure(silent.finish(), 1), /No test executed: 1 test file\(s\) selected/);
+  assert.equal(executionFailure(silent.finish(), 1, { standaloneScripts: 1 }), null);
+});
+
 test("stdout and stderr counters stay separate and combine into one total", async () => {
   const { combineCounters, createExecutionCounter } = await loadCounter();
   const stdout = createExecutionCounter();

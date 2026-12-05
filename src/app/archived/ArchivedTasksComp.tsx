@@ -10,7 +10,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 
 import {  ITask, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
-import { parseCookies } from 'nookies';
+import { parseClientCookies } from "@/lib/clientCookies";
 import { Check } from 'lucide-react';
 import {  useQueryClient } from '@tanstack/react-query';
 
@@ -40,7 +40,7 @@ const ArchivedTasksContainer = ({
     if (!_currentUser){
         try {
             
-            const cookies = parseCookies()
+            const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
             

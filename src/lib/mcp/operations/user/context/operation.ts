@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { agentWithinTeamWhere } from "@/lib/mcp/managementKeyTeamScope"
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -34,7 +35,6 @@ export interface UserContextResponse {
 
 export async function GET(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  let userObj: {id: number, email: string} | null = null
   try {
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
@@ -44,7 +44,6 @@ export async function GET(request: NextRequest) {
     }
 
     const user = ctx.user
-    userObj = user
 
     let agentSummary: {
       id: string;
@@ -194,11 +193,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('[MCP] user/context', {
-      user: userObj,
-      error,
-      message: error instanceof Error ? error.message : String(error),
-    })
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

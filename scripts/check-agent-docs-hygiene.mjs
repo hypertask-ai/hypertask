@@ -7,15 +7,28 @@ import { pathToFileURL } from "node:url";
 export const AGENTS_MAX_BYTES = 3400;
 
 export const BANNED_FILES = [
+  ".claude/reference/ci.md",
+  ".claude/reference/cli.md",
+  ".claude/reference/github-pr-reads.md",
   ".claude/reference/previews.md",
+  ".claude/reference/workflow.md",
+  ".claude/skills/CHANGELOG.md",
+  ".claude/skills/RULE-MAP.md",
+  ".claude/skills/RULES-product.md",
+  ".claude/skills/artifact-wireframe/SKILL.md",
+  ".claude/skills/design-lead/SKILL.md",
+  ".claude/skills/figma-design/SKILL.md",
   ".claude/skills/verify-on-phone/SKILL.md",
   ".claude/skills/verify-visual/SKILL.md",
   "CONTEXT.md",
   "GATES-HYCI-205.md",
+  "docs/writing/i-have-adhd.md",
+  "docs/writing/unslop.md",
 ];
 
 const STARTUP_MAP = "AGENTS.md";
 const REFERENCE = /^\.claude\/reference\/[^/]+\.md$/;
+export const BANNED_ROOT_DOC = /^[^/]+_(?:PLAN|SPEC|IMPLEMENTATION|GUIDE|SETUP|SYSTEM|USAGE)\.md$/;
 const LINK = /\[[^\]]*\]\(([^)\s]+)\)/g;
 const ENFORCEMENT = /`((?:\.claude\/hooks|scripts|eslint-local-rules|\.github\/scripts|\.github\/workflows)\/[^`]+)`/g;
 
@@ -26,6 +39,10 @@ const targets = (text) => [...text.matchAll(LINK)].map((match) => match[1]).filt
 export function problems(files, read, exists = (file) => existsSync(join(root, file))) {
   const found = [];
   for (const path of files) {
+    if (BANNED_ROOT_DOC.test(path)) {
+      found.push(`${path} is a root scratch doc and must not be added. Put lasting docs in docs/ or encode the rule in code.`);
+      continue;
+    }
     if (path === STARTUP_MAP) {
       const bytes = Buffer.byteLength(read(path));
       if (bytes > AGENTS_MAX_BYTES) found.push(`${STARTUP_MAP} is ${bytes} bytes, over the ${AGENTS_MAX_BYTES}-byte budget. Cut a rule or point at its reference file.`);
@@ -47,8 +64,8 @@ export function problems(files, read, exists = (file) => existsSync(join(root, f
 }
 
 export function check(dir = root) {
-  const listed = execFileSync("git", ["ls-files", "-z", STARTUP_MAP, ".claude/reference"], { cwd: dir, encoding: "utf8" });
-  return problems(listed.split("\0").filter((path) => path && existsSync(join(dir, path))), (path) => readFileSync(join(dir, path), "utf8"), (file) => existsSync(join(dir, file)));
+  const listed = execFileSync("git", ["ls-files", "-z", "*.md", ".claude/reference"], { cwd: dir, encoding: "utf8" });
+  return problems(listed.split("\0").filter((path) => path && (!path.includes("/") || REFERENCE.test(path)) && existsSync(join(dir, path))), (path) => readFileSync(join(dir, path), "utf8"), (file) => existsSync(join(dir, file)));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

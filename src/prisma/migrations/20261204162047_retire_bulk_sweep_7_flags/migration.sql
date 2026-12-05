@@ -1,0 +1,17 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7569-my-tasks-single-command-center';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7586-one-questions-call';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7657-one-toast';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7685-chat-follows-board';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7702-phone-chat-list';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7762-chat-new-session-focus';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7773-chat-header-name';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7775-saved-url-view';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7801-inbox-visible-order';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7885-invite-link-dialog';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8028-mobile-writer-save';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8014-compose-board-order';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8097-mobile-undo-toast';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8172-new-task-ai-navigation';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-6940-drop-board-tabs';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8471-board-refusal-next-step';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8629-kanban-hover-layout';

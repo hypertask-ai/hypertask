@@ -10,8 +10,6 @@ function loadTitleContainer({ mobile = false } = {}) {
     react: React,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.flat().filter(Boolean).join(" ") },
     "@/lib/contexts/mobileContext": { MobileViewContext },
-    "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-8955-chat-over-title": { HTPR_8955_CHAT_OVER_TITLE_FLAG: "htpr-8955-chat-over-title" },
   }).default;
 }
 

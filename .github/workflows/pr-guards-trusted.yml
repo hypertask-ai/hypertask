@@ -104,8 +104,9 @@ jobs:
         with:
           script: |
             const pr = JSON.parse(process.env.PR_METADATA);
-            const { evaluate, formatFailure, mapFolder, enforcedTags, tagOf } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/feature-map-change-guard.mjs`);
-            if (!enforcedTags.includes(tagOf(pr.title))) {
+            const { evaluate, formatFailure, mapFolder, enforcedTags, coverageTags, tagOf, mapPagesAt } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/feature-map-change-guard.mjs`);
+            const tag = tagOf(pr.title);
+            if (!enforcedTags.includes(tag) && !coverageTags.includes(tag)) {
               core.info(`Skipping feature map check; the title tag is not enforced.`);
               core.setOutput('sha', pr.head.sha);
               return;
@@ -119,14 +120,19 @@ jobs:
               core.setFailed(`The changed-file list is incomplete (${files.length} of ${pr.changed_files}); the feature map cannot be checked.`);
               return;
             }
-            const pages = changed.filter(file => file.status !== 'removed' && file.path.startsWith(`${mapFolder}/`) && file.path.endsWith('.md'));
+            const pages = changed.filter(file => file.path.startsWith(`${mapFolder}/`) && file.path.endsWith('.md'));
             const texts = [];
             for (const page of pages) {
+              if (page.status === 'removed') {
+                texts.push(page);
+                continue;
+              }
               const { data } = await github.rest.repos.getContent({ ...context.repo, path: page.path, ref: pr.head.sha });
               texts.push({ ...page, text: Buffer.from(data.content, 'base64').toString('utf8') });
             }
             const changedFiles = files.flatMap(file => file.previous_filename && file.previous_filename !== file.filename ? [file.filename, file.previous_filename] : [file.filename]);
-            const result = evaluate({ title: pr.title, changedFiles, mapPages: texts });
+            const existingMapPages = coverageTags.includes(tag) ? mapPagesAt('HEAD', { cwd: process.env.GITHUB_WORKSPACE, changedPages: texts }) : [];
+            const result = evaluate({ title: pr.title, changedFiles, mapPages: texts, existingMapPages });
             if (!result.ok) {
               core.setFailed(formatFailure(result));
               return;

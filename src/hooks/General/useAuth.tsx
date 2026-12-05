@@ -1,6 +1,6 @@
 
 import { createContext, useContext, useState, useEffect, useRef } from "react";
-import nookies from "nookies";
+import { parseClientCookies, setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 
 interface HUser {
   id: number;
@@ -8,7 +8,7 @@ interface HUser {
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { IProject, ITaskShare, IUser } from "@/models/model";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilState } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import useCurrentUser from "./useCurrentUserCheckFromCookies";
@@ -219,7 +219,7 @@ export const AuthProvider = ({
       return;
     }
 
-    if (isValidUser(nookies.get(null)[authConfig.cookies.user]).isValid) {
+    if (isValidUser(parseClientCookies()[authConfig.cookies.user]).isValid) {
       return;
     }
 
@@ -234,7 +234,7 @@ export const AuthProvider = ({
 
       const { hasProjects } = await response.json();
 
-      if (isValidUser(nookies.get(null)[authConfig.cookies.user]).isValid) {
+      if (isValidUser(parseClientCookies()[authConfig.cookies.user]).isValid) {
         window.location.assign(
           hasProjects === false ? '/onboarding' : authConfig.redirect.afterLogin
         );
@@ -393,7 +393,7 @@ export const AuthProvider = ({
     
   };
   const joinProjectFromShareURL = async (userId: number, shareId: string) => {
-    const response = await axios.post(addUserToTeamFromShareRoute, {
+    const response = await postJsonWithResponse(addUserToTeamFromShareRoute, {
       userId,
       shareId,
     });
@@ -417,8 +417,7 @@ export const AuthProvider = ({
 
   const setUserCookieAndAtom = async (user: IUser) => {
     const transformedUser = transformUserObject(user);
-    nookies.set(
-      null,
+    setClientCookie(
       authConfig.cookies.user,
       JSON.stringify(slimUserForCookie(transformedUser)),
       {
@@ -434,12 +433,11 @@ export const AuthProvider = ({
     user: IUser,
     view?: string
   ) => {
-    const existingCookies = nookies.get(null);
+    const existingCookies = parseClientCookies();
     const existingTheme = existingCookies.theme;
 
     if (prevBoardId) {
-      nookies.set(
-        null,
+      setClientCookie(
         authConfig.cookies.previousBoard,
         `project-${prevBoardId}|&|${view}`,
         {
@@ -450,8 +448,7 @@ export const AuthProvider = ({
     }
 
     if (!existingTheme) {
-      nookies.set(
-        null,
+      setClientCookie(
         authConfig.cookies.theme,
         authConfig.cookies.defaultTheme,
         {
@@ -484,7 +481,7 @@ export const AuthProvider = ({
     inviteKey: string
   ) => {
     if (!userId || !projectId || !inviteKey) return null;
-    const response = await axios.post("/api/members/invite", {
+    const response = await postJsonWithResponse("/api/members/invite", {
       projectId: parseInt(projectId),
       userId: userId,
       invokeInvite: true,
@@ -570,7 +567,7 @@ export const useAuth = () => {
 };
 
 export const deleteFunnelCookies = (ctx = null) => {
-  nookies.destroy(ctx, authConfig.cookies.funnel);
-  nookies.destroy(ctx, authConfig.cookies.funnelTutorialCompleted);
-  nookies.destroy(ctx, authConfig.cookies.isFunnelUser);
+  destroyClientCookie(authConfig.cookies.funnel);
+  destroyClientCookie(authConfig.cookies.funnelTutorialCompleted);
+  destroyClientCookie(authConfig.cookies.isFunnelUser);
 };

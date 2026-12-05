@@ -10,10 +10,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { CustomFieldType } from '@prisma/client';
 import axios from 'axios';
 import React from 'react'
-import { useFlag } from '@/hooks/useFlag';
 import BlockerChip, { BlockerTaskChip, type BlockerUser } from './BlockerChip';
 import { useBoardCardData } from './BoardCardData';
-import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from '@/lib/flags/definitions/htpr-7677-board-card-data-once';
 import { cardLabels } from '@/lib/kanban/cardLabels';
 import { cn } from '@/utils/undoActions/helperFuncs';
 
@@ -41,9 +39,8 @@ type TaskTimeOnCard = {
 }
 
 const TaskTagsRow:React.FC<ITaskTopRow> = (props) => {
-      const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG)
       const boardCardData = useBoardCardData(props.task.projectId)
-      if (!boardCardDataOnce || !boardCardData) return <TaskTagsRowWithOwnTimers {...props} />
+      if (!boardCardData) return <TaskTagsRowWithOwnTimers {...props} />
       return (
         <TaskTagsRowContent
           {...props}

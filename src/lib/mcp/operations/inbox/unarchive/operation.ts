@@ -76,7 +76,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('Error unarchiving inbox notifications:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

@@ -2,8 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-8471-board-refusal-next-step";
-
 class StubResponse {
   constructor(body, status) {
     this.body = body;
@@ -17,7 +15,7 @@ class StubResponse {
   }
 }
 
-function loadCreateRoute({ flagOn }) {
+function loadCreateRoute() {
   const calls = { created: 0, flagChecks: [] };
   const route = load("src/lib/mcp/operations/tasks/create/operation.ts", {
     "next/server": { NextResponse: StubResponse },
@@ -71,11 +69,10 @@ function loadCreateRoute({ flagOn }) {
     "@/lib/flags": {
       isFeatureEnabled: async (key) => {
         calls.flagChecks.push(key);
-        return flagOn;
+        return false;
       },
     },
     "@/lib/flags/definitions/htpr-7121-mcp-not-found-detail": { HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG: "htpr-7121-mcp-not-found-detail" },
-    "@/lib/flags/definitions/htpr-8471-board-refusal-next-step": { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG: FLAG },
     "@/lib/prisma": { default: { label: { findMany: async () => [] } } },
   });
   return { POST: route.POST, calls };
@@ -83,19 +80,8 @@ function loadCreateRoute({ flagOn }) {
 
 const request = () => ({ body: { title: "CI idea" }, headers: { get: () => null } });
 
-test("the flag is a client-safe bugfix definition that keeps the everyone default", () => {
-  const definitions = require("./helpers/flag-files.cjs");
-  const definition = definitions.load("src/lib/flags/definitions/htpr-8471-board-refusal-next-step.ts");
-  assert.equal(definition.HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG, FLAG);
-  assert.equal(definition.default.key, FLAG);
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.defaultMode, undefined);
-  assert.equal(definition.default.releaseRisk.risk, "small");
-  assert.equal(definition.default.releaseRisk.highRisk, undefined);
-});
-
 test("a non-member agent is told the request tool and the board it must request", async () => {
-  const { POST, calls } = loadCreateRoute({ flagOn: true });
+  const { POST, calls } = loadCreateRoute();
   const response = await POST(request());
   assert.equal(response.status, 403);
   assert.equal(response.body.code, "forbidden");
@@ -105,13 +91,5 @@ test("a non-member agent is told the request tool and the board it must request"
   assert.match(response.body.message, /Inbox/);
   assert.doesNotMatch(response.body.message, /Ask the board owner to add it/);
   assert.equal(calls.created, 0);
-  assert.deepEqual(calls.flagChecks, ["htpr-8798-writing-house-rules", FLAG]);
-});
-
-test("flag off restores the old refusal word for word", async () => {
-  const { POST, calls } = loadCreateRoute({ flagOn: false });
-  const response = await POST(request());
-  assert.equal(response.status, 403);
-  assert.equal(response.body.message, "This agent is not a member of this board. Ask the board owner to add it.");
-  assert.equal(calls.created, 0);
+  assert.deepEqual(calls.flagChecks, ["htpr-8798-writing-house-rules"]);
 });

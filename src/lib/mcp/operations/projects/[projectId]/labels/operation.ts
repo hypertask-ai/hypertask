@@ -197,7 +197,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       { status: 201 }
     )
   } catch (error) {
-    console.error('[MCP Create Label] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

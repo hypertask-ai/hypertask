@@ -493,7 +493,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     useFlag: () => true,
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
-    HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
     HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability",

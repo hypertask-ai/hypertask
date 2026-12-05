@@ -1,39 +1,25 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const reads = [];
 const board = { id: 15, section: [], project_view: [] };
-stubModule("src/lib/prisma.ts", {
-  __esModule: true,
-  default: {
-    user: { findUnique: async () => ({ id: 6 }) },
-    project: { findFirst: async (args) => { reads.push(args); return board; } },
+const loaded = loadModule("src/utils/controllers/projects/getFirst.ts", {
+  "@/lib/prisma": {
+    __esModule: true,
+    default: {
+      user: { findUnique: async () => ({ id: 6 }) },
+      project: { findFirst: async (args) => { reads.push(args); return board; } },
+    },
   },
+  "@/utils/helperFunctions/Views/BoardFilterSanitizer": { sanitizeProjectBoardFilters: (project) => project },
+  "@/lib/savedViews/boardDefaultSubtasks": { boardDefaultShowsSubtasks: async () => false },
+  "@/utils/controllers/projects/getAllIncludes": {
+    projectContentAccessWhere: (userId) => ({ ownerId: userId }),
+    getProjectWhere: (userId) => ({ ownerId: userId, teamId: { not: null } }),
+  },
+  "./getAll": { getProjectViewInclude: () => true },
 });
-stubModule("src/utils/helperFunctions/Views/BoardFilterSanitizer.ts", { sanitizeProjectBoardFilters: (project) => project });
-stubModule("src/lib/savedViews/boardDefaultSubtasks.ts", { boardDefaultShowsSubtasks: async () => false });
-stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
-  projectContentAccessWhere: (userId) => ({ ownerId: userId }),
-  getProjectWhere: (userId) => ({ ownerId: userId, teamId: { not: null } }),
-});
-stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => true });
-stubModule("src/utils/controllers/projects/create.ts", { createProjectViewAndCreateDefault: async () => {} });
-stubModule("src/utils/controllers/projects/getAll.ts", { getProjectViewInclude: () => true });
-
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-const loaded = jiti(path.join(root, "src/utils/controllers/projects/getFirst.ts"));
 const getFirst = typeof loaded === "function" ? loaded : loaded.default;
 
 test.beforeEach(() => { reads.length = 0; });

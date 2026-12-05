@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useResetRecoilState } from "@/lib/state";
 import useFcmToken from "@/hooks/General/useFcmToken";
-import axios from "axios";
+import { deleteJson } from "@/lib/httpClient";
 import { ALL_UTM_COOKIE_NAMES } from "@/lib/constants/utm";
 import { showAIChatInterfaceAtom } from "@/store";
 import { signOutAllAccounts } from "@/lib/auth/accounts";
@@ -20,7 +20,7 @@ export const useSignout = (
   const handleHardReset = async (): Promise<boolean> => {
     if (fcmToken) {
       try {
-        await axios.delete(`/api/users/addDevice?fcmToken=${fcmToken}`, { timeout: 2_000 });
+        await deleteJson(`/api/users/addDevice?fcmToken=${fcmToken}`, { signal: AbortSignal.timeout(2_000) });
       } catch {
       }
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { Check, ChevronDown } from "lucide-react";
 import { IProject, ITeam } from "@/models/model";
 import { currentProjectAtom } from "@/store";
@@ -38,7 +38,7 @@ const SettingsBoardPicker = () => {
       } as ITeam,
     } as IProject);
 
-    nookies.set(null, "previousBoard", `project-${board.id}|&|undefined`, {
+    setClientCookie("previousBoard", `project-${board.id}|&|undefined`, {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });

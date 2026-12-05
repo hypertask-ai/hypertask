@@ -1,5 +1,6 @@
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { statusUpdateSchema } from "@/lib/api/bodySchemas";
 import {
   generateStatusUpdateReport,
   StatusUpdateBoardNotFoundError,
@@ -21,8 +22,8 @@ async function generateStatusUpdate(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  const projectId = Number(body?.projectId);
-  if (!Number.isInteger(projectId) || projectId <= 0) {
+  const parsed = statusUpdateSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
       { error: "projectId is required" },
       { status: 400 }
@@ -31,11 +32,11 @@ async function generateStatusUpdate(request: NextRequest) {
 
   try {
     const update = await generateStatusUpdateReport({
-      projectId,
+      projectId: parsed.data.projectId,
       userId: session.userId,
       actingAgentId: session.agentId ?? null,
       teamScope: session.teamScope,
-      range: body?.range,
+      range: parsed.data.range,
     });
     return NextResponse.json({
       success: true,

@@ -1,17 +1,17 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
 
-const root = path.resolve(__dirname, "..");
 let allowed;
 let queries;
 let countError;
 let guardHeaders;
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 stubModule("src/lib/flags.ts", {
@@ -32,14 +32,7 @@ stubModule("src/lib/prisma.ts", {
   },
 });
 
-const jiti = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-  interopDefault: true,
-});
-const { GET, dynamic, runtime } = jiti(
-  path.join(root, "src/app/api/admin/agents/zero-board-count/route.ts"),
-);
+const { GET, dynamic, runtime } = loadModule("src/app/api/admin/agents/zero-board-count/route.ts", stubs);
 
 function request() {
   return new NextRequest("https://app.hypertask.ai/api/admin/agents/zero-board-count");

@@ -12,7 +12,7 @@ import {
 } from "@/store";
 import type { ArchiveBoardScope } from "@/store";
 import { ITask, IUser } from "@/models/model";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { FiChevronDown, FiSearch, FiX } from "react-icons/fi";
 import dynamic from "next/dynamic";
 import { useGetAllInboxArchives, useArchivedInboxMeta } from "@/hooks/Archived/useGetAllInboxArchives";
@@ -67,7 +67,7 @@ const getCurrentUser = (currentUser: IUser): IUser | null => {
     if (currentUser) return currentUser;
 
     try {
-        const cookies = parseCookies();
+        const cookies = parseClientCookies();
         return JSON.parse(cookies.nookies_user);
     } catch {
         return null;

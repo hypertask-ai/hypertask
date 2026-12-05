@@ -2,8 +2,6 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-8217-agent-follow-reminder";
-
 function fixture(options = {}) {
   const calls = [], flags = [], guarded = [];
   const auth = options.noAuth ? null : { user: { id: 7 }, agentId: "agent-owner", agentRole: "write" };
@@ -48,7 +46,6 @@ test("an agent follows a ticket and the door answers with the read-back state", 
   assert.deepEqual(f.calls.map(({ action, taskId }) => ({ action, taskId })), [{ action: "follow", taskId: 42 }]);
   assert.equal(f.calls[0].currentUser.id, 7);
   assert.equal(f.calls[0].agentId, "agent-owner");
-  assert.deepEqual(f.flags, [{ key: FLAG, userId: 7 }]);
   assert.deepEqual(f.guarded, ["agent-owner"]);
 });
 
@@ -72,13 +69,6 @@ test("a read never needs the write role and never asks for a mutation lease", as
   const f = fixture();
   await f.post({ action: "read", taskId: 42 });
   assert.deepEqual(f.guarded, []);
-});
-
-test("the agent flag off refuses the door before any write", async () => {
-  const f = fixture({ flagEnabled: false });
-  const response = await f.post({ action: "follow", taskId: 42 });
-  assert.equal(response.status, 404);
-  assert.deepEqual(f.calls, []);
 });
 
 test("an unknown action, a bad task id and remind without a date are refused with 400", async () => {

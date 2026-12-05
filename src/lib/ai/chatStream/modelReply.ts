@@ -19,7 +19,6 @@ import { ToolExecution } from "@/lib/ai/chatStream/types";
 import { MAX_TOOL_STEPS } from "@/lib/ai/tools/constants";
 import { deferredChatTools } from "@/lib/ai/tools/deferredTools";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7857_HEARTBEAT_STEP_CAP_FLAG, HTPR_7862_CHAT_DEFERRED_TOOLS_FLAG } from "@/lib/flags/keys";
 
 import { selectModel } from "@/lib/ai/chatStream/models";
 import { userThinkingChoice } from "@/lib/ai/chatStream/thinkingChoice";
@@ -32,15 +31,11 @@ import type { StreamState } from "./streamState";
 export async function generateModelReply(state: StreamState, inputs: { instructions: string; messages: ModelMessage[]; tools: ToolSet; toolExecutions: ToolExecution[]; onContent?: (content: string) => void }) {
   const { dbUser, heartbeatExecutionId, contextTaskId, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent } = state;
   const { instructions, messages, tools, toolExecutions } = inputs;
-  const heartbeatStepCapEnabled = Boolean(heartbeatExecutionId) &&
-    await isFeatureEnabled(HTPR_7857_HEARTBEAT_STEP_CAP_FLAG, dbUser.id);
+  const heartbeatStepCapEnabled = Boolean(heartbeatExecutionId);
   const maxToolSteps = heartbeatStepCapEnabled ? 4 : MAX_TOOL_STEPS;
   let completedHeartbeatSteps = 0;
-  const deferredToolsEnabled = await isFeatureEnabled(HTPR_7862_CHAT_DEFERRED_TOOLS_FLAG, dbUser.id);
-  const toolDiscovery = deferredToolsEnabled ? deferredChatTools(tools) : { tools };
-  const modelInstructions = deferredToolsEnabled
-    ? `${instructions}\n\nOnly the listed tools are immediately available. For other actions, find the tool with hypertask_search_tools, then call hypertask_describe_tool with its exact name before calling it. Describing a tool does not execute the requested action.`
-    : instructions;
+  const toolDiscovery = deferredChatTools(tools);
+  const modelInstructions = `${instructions}\n\nOnly the listed tools are immediately available. For other actions, find the tool with hypertask_search_tools, then call hypertask_describe_tool with its exact name before calling it. Describing a tool does not execute the requested action.`;
 
   const handleModelError = async (error: unknown) => {
     error = await normalizeProviderAuthError(error, dbUser.id);

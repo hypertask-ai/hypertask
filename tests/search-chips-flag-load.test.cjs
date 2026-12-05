@@ -53,6 +53,7 @@ test('URL searches preserve operators and chip keyboard ownership', async (t) =>
       ] }, tabs: ['All'] } } : { status: 204 }
     }
     require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: { post }, post } }
+    stub('src/lib/httpClient.ts', { postJsonWithResponse: post })
     const navigationPath = require.resolve('next/navigation')
     stubs.push([navigationPath, require.cache[navigationPath]])
     require.cache[navigationPath] = { id: navigationPath, filename: navigationPath, loaded: true, exports: { useRouter: () => ({ replace() {}, push() {}, back() { backs++ } }) } }

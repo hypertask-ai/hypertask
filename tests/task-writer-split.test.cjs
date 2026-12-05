@@ -92,6 +92,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
   const composer = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": ticketTypes,
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
     axios: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: project => ({ projectId: project.id }) },

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { createCustomerIfNull } from "@/lib/subscription";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
@@ -7,21 +8,21 @@ import hasTeamOwnerOrProjectAdminAccess from "@/utils/controllers/teams/hasTeamO
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const ensureCustomerBodySchema = z.object({
+  teamId: z.string().min(1),
+});
+
 export async function POST(request: Request) {
   const user = await getServerCookieUser();
   if (!user?.id || !user.email) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  let teamId: string | undefined;
-  try {
-    teamId = (await request.json())?.teamId;
-  } catch {
-    teamId = undefined;
-  }
-  if (!teamId) {
+  const parsed = ensureCustomerBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json({ error: "teamId is required" }, { status: 400 });
   }
+  const teamId = parsed.data.teamId;
 
   const team = await prisma.team.findFirst({
     where: { id: teamId },

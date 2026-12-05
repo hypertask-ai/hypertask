@@ -198,10 +198,11 @@ test("single GET and DELETE use the real controller's full relation query and pe
     parentTask: { ...fullTask.parentTask, projectId: 15, subTasks: fullTask.parentTask.subTasks.map(row => ({ ...row, projectId: 15 })) },
   };
   let deletion = "success";
-  new Function("prisma", "permanentlyDeleteTask", "stripForeignTaskRelations", "exports", compiled)(
+  new Function("prisma", "permanentlyDeleteTask", "stripForeignTaskRelations", "singleTaskReadInclude", "exports", compiled)(
     { task: { findUnique: async query => { queries.push(query); return task; } } },
     async (...args) => { deletes.push(args); return deletion; },
-    load("src/lib/tasks/sameBoardRelations.ts", {}).stripForeignTaskRelations, exports,
+    load("src/lib/tasks/sameBoardRelations.ts", {}).stripForeignTaskRelations,
+    load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts").singleTaskReadInclude, exports,
   );
   assert.deepEqual(await exports.getTaskSingle(42), { status: 200, json: task });
   assert.deepEqual(queries, [{ where: { id: 42 }, include: {
