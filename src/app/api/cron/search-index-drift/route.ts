@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
-import { FEATURE_FLAG_OWNER_USER_ID, isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9016_COMMENT_COPY_LABELS_FLAG } from "@/lib/flags/definitions/htpr-9016-comment-copy-labels";
+import { FEATURE_FLAG_OWNER_USER_ID } from "@/lib/flags";
 import { getRedis } from "@/lib/redis";
 import {
   commentCopyDrifted,
@@ -50,19 +49,18 @@ export async function GET(request: NextRequest) {
   const redis = await getRedis();
   const state = readState(await redis.get(DRIFT_STATE_KEY));
   const today = new Date().toISOString().slice(0, 10);
-  const labels = await isFeatureEnabled(HTPR_9016_COMMENT_COPY_LABELS_FLAG, FEATURE_FLAG_OWNER_USER_ID);
   if (driftPassRecorded(state.results, today)) {
     const recorded = state.results.find((pass) => pass.date === today)?.found ?? 0;
-    const posted = await publishCount(state, recorded, today, labels);
+    const posted = await publishCount(state, recorded, today, true);
     if (posted.countPostedOn !== state.countPostedOn) await redis.set(DRIFT_STATE_KEY, JSON.stringify(posted));
     console.log(`[search-index-drift] pass complete drift ${recorded} already recorded for ${today}`);
     return NextResponse.json({ skipped: "pass recorded today", today, drift: recorded, results: posted.results });
   }
   const result = await runIndexDriftRepair(state, {
-    commentDrift: labels ? commentCopyDrifted : commentCopyDriftedByEditClock,
+    commentDrift: commentCopyDrifted,
   });
   const finished = result.passComplete && result.passFound != null
-    ? await publishCount(result.state, result.passFound, today, labels)
+    ? await publishCount(result.state, result.passFound, today, true)
     : result.state;
   await redis.set(DRIFT_STATE_KEY, JSON.stringify(finished));
   const progress = `scanned ${result.scanned} reindexed ${result.reindexed} cursor ${result.state.afterId} found ${result.state.found} failed ${result.failed.length}`;

@@ -21,7 +21,7 @@ import SwipeableCommentRow from "./SwipeableCommentRow";
 import { Reply } from "lucide-react";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
-import { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG, HTPR_7611_COMMENT_PARTS_ONE_PASS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG } from "@/lib/flags/keys";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import CommentReactionsInOnePass from "./CommentReactions";
@@ -87,7 +87,7 @@ const CommentsContainer = () => {
   const doubleClickToEdit = useFlag(HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG);
   const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const isBlocker = blockerCommentEnabled && !comment.activity && currentTask?.blockerCommentId === Number(comment.id);
-  const CommentReactions = useFlag(HTPR_7611_COMMENT_PARTS_ONE_PASS_FLAG) ? CommentReactionsInOnePass : CommentReactionsLoadedLater;
+  const CommentReactions = CommentReactionsInOnePass;
   const bind = useDoubleTap(handleDoubleTap, 200, {
     onSingleTap: handleSingleTap,
     shouldHandleEvent: doubleClickToEdit

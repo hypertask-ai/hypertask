@@ -39,6 +39,19 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7042-neon-work-avoidance",
+  "htpr-7480-comment-skill-run",
+  "htpr-7611-comment-parts-one-pass",
+  "htpr-7659-archive-every-send",
+  "htpr-7792-reply-inbox",
+  "htpr-8826-blocked-by-me-list",
+  "htpr-9017-smart-page-search",
+  "htpr-9399-archived-board-tickets",
+  "htpr-9016-comment-copy-labels",
+  "htpr-9071-inbox-zero-image",
+  "htpr-9078-sidebar-chat-shortcuts",
+  "htpr-9245-chat-waits-for-saved-switches",
+  "htpr-9276-unlink-pull-request",
   "htpr-7569-my-tasks-single-command-center",
   "htpr-7586-one-questions-call",
   "htpr-7657-one-toast",
