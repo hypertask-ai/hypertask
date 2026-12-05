@@ -184,6 +184,8 @@ async function releaseHardDeleteClaim(claim: HardDeleteClaim) {
 }
 
 const ATOMIC_TASK_CHILD_DELETES: AtomicChildDelete[] = [
+  (tx, taskIds) => tx.readStatus.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.notification.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.reaction.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.attachment.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.comment.deleteMany({ where: { taskId: { in: taskIds } } }),
@@ -194,7 +196,6 @@ const ATOMIC_TASK_CHILD_DELETES: AtomicChildDelete[] = [
   (tx, taskIds) => tx.drafts.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.assignees.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.follower.deleteMany({ where: { taskId: { in: taskIds } } }),
-  (tx, taskIds) => tx.notification.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.description.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.taskSharing.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) =>
@@ -206,14 +207,13 @@ const ATOMIC_TASK_CHILD_DELETES: AtomicChildDelete[] = [
   (tx, taskIds) => tx.savedContent.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.taskMute.deleteMany({ where: { taskId: { in: taskIds } } }),
   (tx, taskIds) => tx.customFieldValue.deleteMany({ where: { taskId: { in: taskIds } } }),
-  (tx, taskIds) => tx.readStatus.deleteMany({ where: { taskId: { in: taskIds } } }),
 ];
 
 async function deleteClaimedTaskTreeAtomically(
   claim: HardDeleteClaim,
 ): Promise<"success" | "error"> {
   const { taskIds, claimedAt } = claim;
-  let notificationOwners: { taskId: number; userId: number }[] = [];
+  let notificationOwners: { taskId: number | null; userId: number }[] = [];
   try {
     notificationOwners = await prisma.$transaction(
       async (tx) => {
@@ -294,6 +294,7 @@ async function deleteClaimedTaskTreeAtomically(
   }
   const ownersByTask = new Map<number, number[]>();
   for (const { taskId, userId } of notificationOwners) {
+    if (taskId == null) continue;
     ownersByTask.set(taskId, [...(ownersByTask.get(taskId) ?? []), userId]);
   }
   for (const [taskId, userIds] of ownersByTask) {
