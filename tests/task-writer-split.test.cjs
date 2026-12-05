@@ -306,7 +306,7 @@ test("actual composer send caches every saved ticket and publishes the complete 
     files: [], showProgress: false, composer: { current: null }, setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {},
     setError(error) { if (error) throw new Error(error); }, taskContextRef: { current: null }, newTaskWindow: true, destinationProject: board,
     window: { location: { pathname: "/project", href: "https://app.hypertask.ai/project?id=15" } }, inView: null,
-    fastComposeOpen: false, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false,
+    fastComposeOpen: false, queryClient: {}, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false,
     user: { id: 985 }, currentProject: board, mounted: { current: true }, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, inlineAgentImages: false, applyWriterProperties: false, skillFollowupEnabled: false, actionChipsEnabled: true,
     createComposedTask: async () => result,
     createTaskGlobally: body => cache.push(body.task), mobile: false, onCreated() {},
