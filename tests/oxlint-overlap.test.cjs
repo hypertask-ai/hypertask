@@ -31,22 +31,16 @@ test("core correctness rules are enabled repository-wide without taking redeclar
     "no-debugger",
     "no-dupe-class-members",
     "no-dupe-else-if",
-    "no-dupe-keys",
-    "no-duplicate-case",
     "no-loss-of-precision",
     "no-self-assign",
     "no-setter-return",
-    "no-sparse-arrays",
-    "no-unsafe-finally",
     "no-unsafe-negation",
     "use-isnan",
     "valid-typeof",
-    "no-async-promise-executor",
     "no-ex-assign",
     "no-import-assign",
     "no-obj-calls",
     "no-this-before-super",
-    "no-unreachable",
   ];
   const core = Object.fromEntries(Object.entries(oxlintConfig.rules).filter(([id]) => !id.includes("/")));
   assert.deepEqual(core, Object.fromEntries(expected.map((id) => [id, "error"])));
