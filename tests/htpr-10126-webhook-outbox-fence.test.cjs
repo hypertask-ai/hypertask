@@ -44,6 +44,7 @@ const loadAgent = ({ ok = true, fenceMiss = false, graftMiss = false } = {}) => 
         assert.ok(where.processingAt instanceof Date, "the row is re-read under its own lease");
         return row;
       },
+      findUnique: async () => row,
       deleteMany: async () => ({ count: 0 }),
       findMany: async () => [],
     },
@@ -53,7 +54,7 @@ const loadAgent = ({ ok = true, fenceMiss = false, graftMiss = false } = {}) => 
         return { count: 1 };
       },
     },
-    $transaction: async (operation) => operation(prisma),
+    $transaction: async (operation) => Array.isArray(operation) ? Promise.all(operation) : operation(prisma),
   };
   const module = load(
     ["src/lib/prisma.ts", "src/lib/webhooks/credentialScope.ts", "src/lib/mcp/webhooks/delivery.ts",
