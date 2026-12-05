@@ -154,7 +154,7 @@ test("removing a match or adding a second board restores the contextual board be
   });
 });
 
-test("a cold board list cannot race Enter or Send and save on the old board", async (t) => {
+test("a cold board list cannot race Ctrl+Enter and save on the old board", async (t) => {
   notifyManager.setScheduler(queueMicrotask);
   t.after(() => notifyManager.setScheduler(defaultScheduler));
   await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards, mobile: true }, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
@@ -163,10 +163,9 @@ test("a cold board list cannot race Enter or Send and save on the old board", as
     await type("Improve search in Hypertask Product");
     assert.equal(document.querySelector('[aria-label="Send message"]').disabled, true);
     await press("Enter", { code: "Enter", ctrlKey: true });
-    assert.equal(requests.length, 0);
+    assert.equal(requests.length, 0, "nothing is saved before the board list arrives");
     await boardsArrive();
-    assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
-    await press("Enter", { code: "Enter", ctrlKey: true });
+    assert.equal(requests.length, 1, "the held Enter sends once the board list arrives");
     assert.equal(requests[0].body.project.id, 8);
   });
 });

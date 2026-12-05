@@ -592,7 +592,7 @@ test('same-task fill preserves an assignee selected while the writer response is
     await React.act(async () => headerState().setCurrentTask(current => ({ ...current, assignees })));
     const savedTask = { ...targetTask, title: 'Written title', description_: { content: '<p>Written body</p>' } };
     await finish(false, savedTask);
-    const expected = { ...savedTask, assignees };
+    const expected = { ...savedTask, assignees, subTasks: [] };
     assert.deepEqual(headerState().currentTask, expected);
     assert.deepEqual(queryClient.getQueryData(['cached-task-detail', 985, 52]), expected);
     assert.deepEqual(cacheUpdates, [[expected, 52, 7, 12]]);

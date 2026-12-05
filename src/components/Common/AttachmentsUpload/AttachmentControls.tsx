@@ -369,7 +369,7 @@ export const DesktopAttachment = ({
       {!isRecording && mode === "create-comment" && showDeleteComment === true && discardDraftButton}
       <div
         className={`flex gap-2 items-center ${
-          micPattern || (mode === "create-comment") ? "ml-auto" : isRecording ? "flex-1 w-full" : ""
+          micPattern ? "ml-auto" : isRecording ? "flex-1 w-full" : ""
         }`}
       >
         {!isRecording && mode !== "read-edit-comments" && (

@@ -564,9 +564,7 @@ for (const mobile of [false, true]) {
     await withPalette(t, { mobile }, async ({ press, input, values }) => {
       const tabs = document.querySelector('[aria-label="Commands mode"]');
       assert.ok(tabs);
-      for (const token of ['[outline:var(--outline-floating-panel)]']) {
-        assert.equal(tabs.classList.contains(token), true);
-      }
+      assert.equal(tabs.classList.contains('[outline:var(--outline-floating-panel)]'), mobile, 'phone keeps the floating tabs outline, desktop tabs sit inside the palette panel');
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
       assert.ok(input());

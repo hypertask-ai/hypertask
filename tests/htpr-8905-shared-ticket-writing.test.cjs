@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const { assertAgentWriting, AgentWritingError, AGENT_WRITING_RULES } = load("src/lib/agents/writing.ts", {});
 
@@ -52,7 +53,12 @@ function appCreate() {
     isAgentAssignee: () => false,
   };
   const stubs = {
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({
+      "htpr-7054-ctrlj-due-date": true,
+      "htpr-7471-writer-board-format": true,
+      "htpr-7513-writer-project-labels": true,
+      "htpr-9010-task-writer-brain-tag": true,
+    }),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/api/task-writes/create-global-effects": effects,
     "./create-global-effects": effects,
