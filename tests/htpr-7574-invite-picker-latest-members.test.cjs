@@ -90,7 +90,7 @@ async function withInvitePicker(run) {
       prefixInviteForProject: "board-invite",
       useGetBoardInviteURL: () => ({ data: { inviteLink: "https://example.test/invite" } }),
     });
-    stubModule("axios", { default: { post: unexpected } });
+    stubModule("src/lib/httpClient.ts", { postJsonWithResponse: unexpected });
     stubModule("@tanstack/react-query", {
       useQueryClient: () => ({ refetchQueries: unexpected }),
     });
