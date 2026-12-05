@@ -11,11 +11,6 @@ const schema = JSON.parse(readFileSync(join(root, "node_modules/oxlint/configura
 const implemented = new Set(Object.keys(schema.definitions.DummyRuleMap.properties));
 const probePath = "tests/oxlint-overlap-probe.tsx";
 const staysInEslint = /^(?:local|hypertask-ui|hypertask-style|hypertask-tests|tailwindcss|@next|react-hooks|@typescript-eslint)\//;
-const normalizeRuleValue = (value) => {
-  const names = { 2: "error", 1: "warn", 0: "off" };
-  const severity = (level) => names[level] ?? level;
-  return Array.isArray(value) ? [severity(value[0]), ...value.slice(1)] : severity(value);
-};
 
 test("every rule handed to Oxlint exists and no Hypertask rule is handed over", () => {
   const ids = Object.keys(overlap);
@@ -53,13 +48,15 @@ test("ESLint turns off exactly the rules Oxlint owns", async () => {
 test("supported Next rules retain the preset severity without re-enabling disabled rules", async () => {
   const { default: nextConfigs } = await import("eslint-config-next/core-web-vitals");
   const preset = Object.assign({}, ...nextConfigs.map((block) => block.rules ?? {}));
+  const staysDisabled = ["@next/next/no-html-link-for-pages", "@next/next/no-img-element"];
   const expected = Object.fromEntries(Object.entries(preset)
-    .filter(([id]) => id.startsWith("@next/next/") && id !== "@next/next/no-img-element")
+    .filter(([id]) => id.startsWith("@next/next/") && !staysDisabled.includes(id))
     .map(([id, value]) => [id.replace("@next/next/", "nextjs/"), value])
     .filter(([id]) => implemented.has(id)));
   assert.deepEqual(oxlintConfig.rules, expected);
-  for (const id of ["react/display-name", "react/jsx-key", "jsx-a11y/alt-text"]) {
-    assert.deepEqual(normalizeRuleValue(overlap[id]), normalizeRuleValue(preset[id]));
+  for (const id of ["react/display-name", "react/jsx-key", "jsx-a11y/alt-text", "nextjs/no-html-link-for-pages"]) {
+    assert.equal(overlap[id], undefined, `${id} must stay owned by ESLint`);
+    assert.notEqual(preset[id.replace("nextjs/", "@next/next/")], "off", `${id} must stay enabled for ESLint`);
   }
   for (const id of ["react/no-unknown-property", "react/jsx-no-target-blank", "nextjs/no-img-element"]) {
     assert.equal(overlap[id], undefined, `${id} must stay disabled`);
