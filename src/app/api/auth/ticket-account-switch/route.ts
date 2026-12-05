@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import {
   ACCOUNT_SWITCH_GUARD,
@@ -67,18 +68,24 @@ async function deviceAccounts(request: Request): Promise<DeviceAccount[]> {
   return accounts;
 }
 
+const accountSwitchJsonBodySchema = z.object({
+  projectSlug: z.unknown().optional(),
+  uniqueIndex: z.unknown().optional(),
+  projectId: z.unknown().optional(),
+});
+
+const accountSwitchProjectId = z.number().int().positive().max(2_147_483_647);
+
 async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: number }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
-    try {
-      const body: unknown = await request.json();
-      const record = body && typeof body === "object" ? body as { projectSlug?: unknown; uniqueIndex?: unknown; projectId?: unknown } : {};
-      const projectId = typeof record.projectId === "number" && Number.isSafeInteger(record.projectId) && record.projectId > 0
-        ? record.projectId : undefined;
-      return { locator: ticketDetailFields(record.projectSlug, record.uniqueIndex), page: false, projectId };
-    } catch {
-      return { locator: null, page: false };
-    }
+    const parsed = accountSwitchJsonBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return { locator: null, page: false };
+    return {
+      locator: ticketDetailFields(parsed.data.projectSlug, parsed.data.uniqueIndex),
+      page: false,
+      projectId: accountSwitchProjectId.safeParse(parsed.data.projectId).data,
+    };
   }
   if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
     try {

@@ -35,7 +35,6 @@ export async function GET(request: NextRequest) {
       connections: await listOwnedConnections(ctx.user.id),
     });
   } catch (error) {
-    console.error("[Admin Connections] Failed to list connections:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Failed to list connections" },

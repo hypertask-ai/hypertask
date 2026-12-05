@@ -76,7 +76,7 @@ test('calendar/connections/custom-fields/CLI/raw-profile routes are not charged 
 test('existing chat transport rejects 429 rather than returning empty history or successful deletion', async () => {
   const error = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: JSON.parse(text429) } });
   const api = load('src/utils/api/ai_chat/aiChatHelpers.ts', {
-    '@/utils/axiosClient': { default: { get: async () => { throw error; }, post: async () => { throw error; }, delete: async () => { throw error; } } },
+    '@/lib/api/httpClient': { httpClient: { get: async () => { throw error; }, post: async () => { throw error; }, delete: async () => { throw error; } } },
     '@/lib/constants': { default: {} },
   });
   for (const action of [() => api.AI_Chat_API.getAllSessions(), () => api.AI_Chat_API.deleteSession('session-1'), () => api.AI_Chat_API.createSessionNext()]) {

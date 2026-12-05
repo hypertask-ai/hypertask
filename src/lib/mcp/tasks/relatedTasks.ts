@@ -1,3 +1,5 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
@@ -83,7 +85,7 @@ function mapRelatedTask(row: TurbopufferTaskRow): RelatedTask {
 }
 
 export async function handleRelatedTasksGet(
-  _request: NextRequest,
+  request: NextRequest,
   ctx: McpAuthContext,
   input: RelatedTasksGetInput,
   dependencies: RelatedTasksDependencies = { searchTasks }
@@ -152,13 +154,15 @@ export async function handleRelatedTasksGet(
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
-    console.error('[MCP Related Tasks] GET failed:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
+    reportMcpOperationCrash(request, error)
     return errorResponse('Internal server error', 500)
   }
 }
 
 export async function handleRelatedTasksPost(
-  _request: NextRequest,
+  request: NextRequest,
   ctx: McpAuthContext,
   body: unknown,
   dependencies: RelatedTasksDependencies = { searchTasks }
@@ -209,7 +213,9 @@ export async function handleRelatedTasksPost(
       related: (await scopeRelatedRows(ctx, rows)).slice(0, limit).map(mapRelatedTask),
     })
   } catch (error) {
-    console.error('[MCP Related Tasks] POST failed:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
+    reportMcpOperationCrash(request, error)
     return errorResponse('Internal server error', 500)
   }
 }

@@ -201,6 +201,7 @@ const shared = {
 };
 const installRoute = load("src/app/api/github/install/route.ts", {
   ...shared,
+  zod: require("zod"),
   "@/lib/api/rateLimit": {
     checkRestRateLimit: async () => (world.rateLimited ? nextServer.NextResponse.json({}, { status: 429 }) : null),
   },

@@ -9,20 +9,9 @@ const { z } = require("zod");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { fsCache: false });
 const { renderPrompt } = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
-const flagModule = load(path.join(root, "src/lib/flags/definitions/htpr-7534-writing-questions.ts"));
-const flag = "htpr-7534-writing-questions";
-const legacyInstructions = `The user just created a ticket in Hypertask, a project management tool, and the AI chat sidebar opens next to it. Suggest what would make THIS ticket better.
 
-Produce 2 to 4 short prompts the user can click to send to their AI assistant. The assistant can read and edit this ticket and the board.
-- Mix two kinds: questions that settle an open decision or a missing fact in the ticket ("Which boards get this first?", "Who signs off the copy?"), and improvement proposals the assistant can apply ("Add steps to reproduce the empty sidebar", "Split the phone fix into its own ticket").
-- Every prompt names ONE concrete detail of this ticket: a word, feature, screen, number, person or open question from its title or description. If you cannot anchor it, leave it out.
-- Prefer gaps a reviewer would flag: unclear scope, missing acceptance criteria, unanswered open questions, vague wording, missing reproduction steps for a bug, a ticket that bundles two jobs.
-- Never repeat what the ticket already says well. Never suggest generic actions like "Summarize this ticket", "What are the next steps?" or "Add more detail".
-- Max 9 words each, verb-first or a blunt question, no hedging ("Should I", "Can you"). Say "this ticket" instead of its own number.
-- Output STRICT JSON, nothing else: {"questions":["...","..."]}`;
-
-function harness(enabled) {
-  const calls = [], flagCalls = [], reports = [];
+function harness() {
+  const calls = [], reports = [];
   const task = {
     id: 7534, userId: 985, projectId: 15, title: "Make checkout better", section: "Todo", status: "Normal",
     project: { teamId: "fixture-team", team: { aiProviderSettings: {} } },
@@ -44,7 +33,7 @@ function harness(enabled) {
     },
     zod: { z },
     "next/server": { NextResponse: { json: (body, options) => Response.json(body, options) } },
-    "@/lib/flags": { HTPR_7534_WRITING_QUESTIONS_FLAG: flagModule.HTPR_7534_WRITING_QUESTIONS_FLAG, isFeatureEnabled: async (...args) => { if (args[0] !== flag) return false; flagCalls.push(args); return enabled; } },
+    "@/lib/flags": { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG: "htpr-7319-skill-chat-followup", HTPR_7979_ACTION_CHIPS_FLAG: "htpr-7979-action-chips", isFeatureEnabled: async () => false },
     "@/lib/ai/prompts/registry": { renderPrompt },
     "@/app/api/ai/_lib/modelProvider": {
       resolveAiModel: () => model, configureAiModelUsage: () => {},
@@ -74,15 +63,14 @@ function harness(enabled) {
     require: (id) => { assert.ok(id in stubs, `Unexpected route dependency: ${id}`); return stubs[id]; },
   }, { filename });
   return {
-    calls, flagCalls, reports, model,
+    calls, reports, model,
     post: (kind) => loaded.exports.POST({ json: async () => ({ taskId: task.id, ...(kind ? { kind } : {}) }) }),
   };
 }
 
-test("flag on: new-ticket instructions ask only for anchored writing and format improvements", async () => {
-  const h = harness(true);
+test("new-ticket instructions ask only for anchored writing and format improvements", async () => {
+  const h = harness();
   await h.post("new-ticket");
-  assert.deepEqual(h.flagCalls, [[flag, 985]]);
   assert.deepEqual(h.reports, []);
   assert.equal(h.calls.length, 1);
   const { instructions, prompt, model } = h.calls[0];
@@ -101,49 +89,23 @@ test("flag on: new-ticket instructions ask only for anchored writing and format 
   assert.equal(prompt, "NEW TICKET TITLE: Make checkout better\nCOLUMN: Todo\nDESCRIPTION:\nImprove checkout quickly.");
 });
 
-test("flag off: the legacy subject-oriented instructions and input prompt are byte-for-byte unchanged", async () => {
-  const h = harness(false);
-  await h.post("new-ticket");
-  assert.deepEqual(h.flagCalls, [[flag, 985]]);
+test("the writing prompt keeps structured question trimming and the four-chip limit", async () => {
+  const h = harness();
+  const response = await h.post("new-ticket");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { questions: ["Replace 'better' with precise wording", "Shorten the title", "Flag missing acceptance criteria", "Flag the missing affected screen"] });
+  assert.equal(h.calls[0].maxOutputTokens, 500);
+  assert.equal(h.calls[0].maxRetries, 2);
   assert.deepEqual(h.reports, []);
-  assert.equal(h.calls.length, 1);
-  assert.equal(h.calls[0].instructions, legacyInstructions);
-  assert.equal(h.calls[0].prompt, "NEW TICKET TITLE: Make checkout better\nCOLUMN: Todo\nDESCRIPTION:\nImprove checkout quickly.");
 });
 
-test("both flag states preserve structured question trimming and the four-chip limit", async () => {
-  for (const enabled of [false, true]) {
-    const h = harness(enabled);
-    const response = await h.post("new-ticket");
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { questions: ["Replace 'better' with precise wording", "Shorten the title", "Flag missing acceptance criteria", "Flag the missing affected screen"] });
-    assert.equal(h.calls[0].maxOutputTokens, 500);
-    assert.equal(h.calls[0].maxRetries, 2);
+test("next-move requests keep the context prompt", async () => {
+  for (const kind of [undefined, "next-move"]) {
+    const h = harness();
+    const response = await h.post(kind);
+    assert.equal(h.calls[0].instructions, renderPrompt("task-questions-context-1"));
+    assert.match(h.calls[0].prompt, /TASK TITLE: Make checkout better/);
+    assert.equal((await response.json()).questions.length, 5);
     assert.deepEqual(h.reports, []);
   }
-});
-
-test("next-move requests, including the default kind, never consult the writing flag or change instructions", async () => {
-  for (const enabled of [false, true]) {
-    for (const kind of [undefined, "next-move"]) {
-      const h = harness(enabled);
-      const response = await h.post(kind);
-      assert.deepEqual(h.flagCalls, []);
-      assert.equal(h.calls[0].instructions, renderPrompt("task-questions-context-1"));
-      assert.match(h.calls[0].prompt, /TASK TITLE: Make checkout better/);
-      assert.equal((await response.json()).questions.length, 5);
-      assert.deepEqual(h.reports, []);
-    }
-  }
-});
-
-test("the auto-discovered flag is a low-risk improvement enabled for Everyone", () => {
-  assert.equal(flagModule.HTPR_7534_WRITING_QUESTIONS_FLAG, flag);
-  const definition = flagModule.default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-  assert.equal(definition.releaseRisk.highRisk, undefined);
 });

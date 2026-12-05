@@ -17,6 +17,7 @@ import { checkAgentBoardDelegation } from '@/lib/mcp/agents/delegatedAccess'
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { hasManagementWritePermission } from '@/lib/mcp/managementPermissions'
 import { agentWithinTeamWhere } from '@/lib/mcp/managementKeyTeamScope'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import prisma from '@/lib/prisma'
 import { getAccessibleAgentBoard } from '@/utils/controllers/agents/boardMembers'
 import { NextRequest, NextResponse } from 'next/server'
@@ -146,7 +147,7 @@ export async function handleArchiveAgentRequest(
       agent: describe(archived.agent),
     })
   } catch (error) {
-    console.error('[MCP Archive Agent] Error:', error)
+    reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }
@@ -312,7 +313,7 @@ export async function handlePatchAgentRequest(
           { status: error.status }
         )
       }
-      console.error('[MCP Update Agent Boards] Error:', error)
+      reportMcpOperationCrash(request, error)
       return NextResponse.json(
         { success: false, error: 'Internal server error' },
         { status: 500 }

@@ -3,14 +3,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-8090-assignee-inbox";
 let entry = 0;
 
-async function deliver({ flagOn = true, kind = "qa", agentId = "own-agent", assigned = true, directReply = null, dedupe = false } = {}) {
+async function deliver({ kind = "qa", agentId = "own-agent", assigned = true, directReply = null, dedupe = false } = {}) {
   const flagsPath = path.join(root, "src/lib/flags.ts");
   require.cache[flagsPath] = {
     id: flagsPath, filename: flagsPath, loaded: true,
-    exports: { isFeatureEnabled: async (key) => key === flag ? flagOn : true },
+    exports: { isFeatureEnabled: async () => true },
   };
   const jiti = require("jiti")(path.join(root, `tests/8090-${++entry}.cjs`), {
     interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false,
@@ -85,7 +84,6 @@ for (const kind of ["qa", "done", "question"]) {
 }
 
 for (const [name, options] of [
-  ["flag off", { flagOn: false }],
   ["untyped chatter", { kind: null }],
   ["owner not assigned as a person", { assigned: false }],
   ["human self-comment", { agentId: null }],

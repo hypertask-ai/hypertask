@@ -1,13 +1,13 @@
+import { postJson } from "@/lib/httpClient"
 import { ISection } from "@/models/model"
-import axios from "axios"
 
 export const getAllManageColumnsAPI = async (projectId:number|null|undefined, userId:number) => {
     console.log("🚀 ~ getAllManageColumnsAPI ~ projectId:", projectId)
     if (!projectId) return false
     try {
 
-        const response = await axios.post(`/api/section/getProjectSections`, { userId, projectId})
-        return response.data as ISection[]
+        const response = await postJson<ISection[]>(`/api/section/getProjectSections`, { userId, projectId})
+        return response
     } catch (error) {
         console.log("🚀 ~ getAllManageColumnsAPI ~ error:", error)
         

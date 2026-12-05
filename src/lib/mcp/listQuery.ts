@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusalError'
 
 export const LIST_FILTER_KEYS = [
   'section',
@@ -58,9 +59,9 @@ export type AssigneeFilter =
   | { ok: true; kind: 'ids'; userIds: number[] }
   | { ok: false; error: string }
 
-export class ListQueryParseError extends Error {
+export class ListQueryParseError extends RefusalError {
   constructor(message: string) {
-    super(message)
+    super({ status: 400, reason: 'invalid_field', message, forwarded: true })
     this.name = 'ListQueryParseError'
   }
 }
@@ -404,10 +405,10 @@ export function assertKnownProjectionFields(
   throw new ListQueryParseError(hint ? `${message}. ${hint}` : message)
 }
 
-export function projectRows<T extends Record<string, unknown>>(
+export function projectRows<T extends object>(
   rows: T[],
   fields: string[],
-): Array<Record<string, unknown>> {
+): T[] {
   if (fields.length === 0) return rows
   return rows.map((row) => {
     const projected: Record<string, unknown> = {}
@@ -415,7 +416,7 @@ export function projectRows<T extends Record<string, unknown>>(
       const value = pickPath(row as Record<string, unknown>, field)
       if (value !== undefined) projected[field] = value
     }
-    return projected
+    return projected as T
   })
 }
 
@@ -448,11 +449,13 @@ function compareSortValues(left: unknown, right: unknown): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-export function applyCollectionQuery<T extends Record<string, unknown>>(
+export type CollectionQueryResult<T> = { items: T[]; total: number; nextCursor: string | null }
+
+export function applyCollectionQuery<T extends object>(
   items: T[],
   listQuery: ParsedListQuery,
   options: { searchFields: string[]; idField?: string } = { searchFields: [] },
-): { items: Array<Record<string, unknown>>; total: number; nextCursor: string | null } {
+): CollectionQueryResult<T> {
   const idField = options.idField ?? 'id'
   let filtered = items.slice()
 
@@ -526,7 +529,7 @@ export function applyCollectionQuery<T extends Record<string, unknown>>(
       : null
 
   return {
-    items: projectRows(page as Array<Record<string, unknown>>, listQuery.fields),
+    items: projectRows(page, listQuery.fields),
     total,
     nextCursor: nextCursor || null,
   }

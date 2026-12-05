@@ -1,5 +1,5 @@
-import axios from "axios";
 import { notifyError } from "@/lib/errors/userError";
+import { putJson } from "@/lib/httpClient";
 
 let pendingMoves = 0;
 export const pendingBoardMoves = () => pendingMoves;
@@ -13,7 +13,7 @@ export default async function moveTaskHandler(
 ) {
   pendingMoves += 1;
   try {
-    const response = await axios.put("/api/tasks/moveTask", {
+    await putJson("/api/tasks/moveTask", {
       section_title: section_title,
       sectionId: newSecId,
       taskId: taskId,
@@ -21,7 +21,7 @@ export default async function moveTaskHandler(
       projectId: projectId,
     });
 
-    return response.status >= 200 && response.status < 300;
+    return true;
   } catch (error: any) {
     notifyError(error, { action: "move-task", fallback: "Unable to move task" });
     return false;

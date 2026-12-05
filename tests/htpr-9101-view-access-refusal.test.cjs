@@ -8,6 +8,7 @@ const deniedMessage = 'User does not have permission to create tasks in this pro
 
 function fixture({ denied = false, failure } = {}) {
   const writes = [];
+  const reports = [];
   const accessCalls = [];
   const view = {
     id: viewId, userId: 985, title: 'Existing view', visibility: 'Public',
@@ -30,7 +31,8 @@ function fixture({ denied = false, failure } = {}) {
   const stubs = {
     '@/lib/prisma': { default: prisma },
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
-    '@/lib/mcp/operationCrashReport': {},
+    '@/lib/planLimits': { isPlanLimitReachedError: () => false },
+    '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (...args) => reports.push(args) },
     '@/lib/mcp/routeWrapper': {
       wrapMcpRoute: handler => handler,
       checkMcpRouteRateLimit: async () => null,
@@ -61,6 +63,7 @@ function fixture({ denied = false, failure } = {}) {
   stubs['@/lib/mcp/views/services'] = load('src/lib/mcp/views/services.ts', stubs);
   const { PATCH } = load('src/lib/mcp/operations/view/[viewId]/operation.ts', stubs);
   return {
+    reports,
     writes,
     accessCalls,
     patch: () => PATCH(
@@ -101,7 +104,7 @@ test('authorized view update still persists the requested setting', async t => {
   assert.deepEqual(logged, []);
 });
 
-test('unexpected database errors still reach the crash log', async t => {
+test('unexpected database errors reach the shared crash reporter', async t => {
   const logged = [];
   t.mock.method(console, 'error', (...args) => logged.push(args));
   const failure = new Error('Database unavailable');
@@ -109,6 +112,8 @@ test('unexpected database errors still reach the crash log', async t => {
   const response = await f.patch();
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { success: false, error: 'Database unavailable' });
-  assert.deepEqual(logged, [['Error updating view:', failure]]);
+  assert.deepEqual(logged, []);
+  assert.equal(f.reports.length, 1);
+  assert.equal(f.reports[0][1], failure);
   assert.deepEqual(f.writes, []);
 });

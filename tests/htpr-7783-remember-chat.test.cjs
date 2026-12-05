@@ -15,7 +15,7 @@ async function withChat(options, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/chat" });
   const previous = new Map(["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(global, key)]));
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, navigator: dom.window.navigator, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })) Object.defineProperty(global, key, { configurable: true, writable: true, value });
-  const values = new Map([[atoms.currentUserAtom, { id: 985, uid: "qa" }], [atoms.currentProjectAtom, { id: 15 }], [atoms.fullScreenChatScopeAtom, options.fullscreen ? (options.allBoards ? null : 15) : null], [atoms.recentChatBoardIdsAtom, []], [atoms.aiChatBoardSessionMapAtom, {}], [atoms.showAIChatInterfaceAtom, !options.panel], [atoms.dockedChatScopeAtom, options.dockedScope ?? null], [atoms.aiChatPendingPromptAtom, options.pendingPrompt ?? null]]);
+  const values = new Map([[atoms.currentUserAtom, { id: 985, uid: "qa" }], [atoms.currentProjectAtom, { id: 15 }], [atoms.fullScreenChatScopeAtom, options.fullscreen ? (options.allBoards ? null : 15) : null], [atoms.recentChatBoardIdsAtom, []], [atoms.aiChatBoardSessionMapAtom, {}], [atoms.showAIChatInterfaceAtom, !options.panel], [atoms.dockedChatScopeAtom, options.dockedScope ?? null], [atoms.dockedChatScopePickedOnBoardAtom, options.dockedScope != null ? { boardId: 15 } : null], [atoms.aiChatPendingPromptAtom, options.pendingPrompt ?? null]]);
   const listeners = new Set();
   const set = (atom, next) => { const value = typeof next === "function" ? next(values.get(atom) ?? null) : next; if (Object.is(value, values.get(atom))) return; values.set(atom, value); listeners.forEach(fn => fn()); };
   const setters = new Map();
@@ -40,7 +40,7 @@ async function withChat(options, check) {
     getSessionTranscript: async id => { calls.push(["transcript", id]); if (options.transcriptLoad) await options.transcriptLoad; return rows.find(item => item.id === id && item.userId === values.get(atoms.currentUserAtom).id) ?? null; },
     createSessionNext: async (taskId, projectId) => { calls.push(["create", taskId, projectId]); const session = { ...row("explicit-new"), taskId: taskId ?? null, projectId: projectId ?? null, messages: [] }; rows.unshift(session); return response({ success: true, session }); },
   };
-  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/constants": { default: {} }, "@/utils/axiosClient": { default: {} } });
+  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/constants": { default: {} }, "@/lib/api/httpClient": { httpClient: {} } });
   const source = loader({
     "@/tiptap/pm/state": { EditorState: { create: value => value } },
     "@tiptap/pm/state": { EditorState: { create: value => value } },
@@ -237,7 +237,7 @@ for (const open of [false, true]) for (const route of ["/chat", "/settings/profi
     await view.settings();
     await view.returnToChat("/project");
     assert.equal(view.values.get(atoms.showAIChatInterfaceAtom), open);
-    assert.equal(view.reserve(), open);
+    assert.equal(view.reserve(), route === "/chat" ? true : open);
   });
 });
 

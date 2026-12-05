@@ -3,7 +3,7 @@
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom } from "@/store";
 import { useRouter } from "next/navigation";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 
 const Success = () => {
   const [_currentProject, _] = useRecoilState(currentProjectAtom);
@@ -12,7 +12,7 @@ const Success = () => {
     if (_currentProject?.id) {
       router.push(`/project?id=${_currentProject?.id}`);
     } else {
-      const cookies = parseCookies();
+      const cookies = parseClientCookies();
       const previousBoard = cookies.previousBoard;
       
       if (previousBoard) {

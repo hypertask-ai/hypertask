@@ -110,7 +110,7 @@ export default  async function handler(
       if (sent) await enqueueOutsideSaveAndProcessSoon(() => enqueueInviteSent(prisma, invite, "email", invite.userId));
       return res.status(200).json({message:"Success!"})
   } catch (error) {
-      console.log(error)
+      console.error("[invite/reSendInvite] request failed")
       return res.status(500).json(error)
   }
 }

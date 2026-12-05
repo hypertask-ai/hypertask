@@ -150,6 +150,7 @@ for (const enabled of [false, true]) {
       global.fetch = async () => ({ ok: true, headers: new Headers(), text: async () => `<h1 id="ai-generated-task-title">Compare screenshot</h1><p>Compare the layout.</p>${enabled ? `<img src="${image.replaceAll("&", "&amp;")}">` : ""}` });
       try {
         const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
+          "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
           axios: { default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
           "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
           "@/lib/createTaskAttachmentUploads": {

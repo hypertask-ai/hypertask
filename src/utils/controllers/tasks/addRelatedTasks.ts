@@ -134,7 +134,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
                 data: {
                   sourceTaskId: currentTask.id,
                   targetTaskId: taskToFind.id,
-                  relationType: relationType as any,
+                  relationType: relationType,
                 },
                 include: {
                   targetTask: true,
@@ -152,7 +152,7 @@ export const addRelatedTasks = async (relations: any, userId: number, agentId?: 
                   id: existingRelation.id,
                 },
                 data: {
-                  relationType: relationType as any,
+                  relationType: relationType,
                 },
                 include: {
                   targetTask: true,

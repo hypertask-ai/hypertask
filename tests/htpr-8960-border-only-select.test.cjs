@@ -93,12 +93,12 @@ test("flag on: no checkbox at rest, on hover, selected or while selecting, and c
   }
 });
 
-test("flag off: checkbox and pl-7 shift behave as before", () => {
+test("flag off: checkbox and selected pl-7 shift behave as before", () => {
   const h = harness(false);
   try {
     h.render({});
     assert.ok(h.container.querySelector("button[aria-label='Select item']"));
-    assert.ok(h.link.classList.contains("group-hover/kanban-selection:pl-7"));
+    assert.ok(!h.link.classList.contains("group-hover/kanban-selection:pl-7"));
     assert.ok(!h.link.classList.contains("pl-7"));
     h.render({ selected: true, selectionMode: true });
     assert.ok(h.container.querySelector("button[aria-label='Deselect item']"));
@@ -147,7 +147,7 @@ for (const blocked of [false, true]) {
   });
 }
 
-test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click open a new tab", () => {
+test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click toggle selection", () => {
   const h = harness(true);
   try {
     h.render({});
@@ -160,10 +160,10 @@ test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click open a
     assert.deepEqual(h.calls.selected, [[42, true]]);
     for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { ctrlKey: true, shiftKey: true }, { metaKey: true, shiftKey: true }]) {
       h.click(modifier);
-      assert.equal(h.defaultPrevented, false, `${JSON.stringify(modifier)} keeps the new tab`);
+      assert.equal(h.defaultPrevented, true, `${JSON.stringify(modifier)} selects instead of opening a new tab`);
     }
     assert.equal(h.calls.opened, 1);
-    assert.deepEqual(h.calls.selected, [[42, true]]);
+    assert.deepEqual(h.calls.selected, [[42, true], [42, false], [42, false], [42, true], [42, true]]);
   } finally {
     h.close();
   }
@@ -180,8 +180,8 @@ test("flag on: while cards are selected a plain click toggles instead of opening
     assert.deepEqual(h.calls.selected, [[42, false], [42, false]]);
     assert.equal(h.calls.opened, 0);
     h.click({ ctrlKey: true });
-    assert.equal(h.defaultPrevented, false);
-    assert.equal(h.calls.selected.length, 2);
+    assert.equal(h.defaultPrevented, true);
+    assert.equal(h.calls.selected.length, 3);
   } finally {
     h.close();
   }

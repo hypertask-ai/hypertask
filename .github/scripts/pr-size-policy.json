@@ -18,5 +18,6 @@
   ],
   "excludedDirectories": ["src/generated/", "tests/fixtures/", ".claude/skills/ship/scripts/fixtures/", "e2e/smoke/__snapshots__/", "e2e/smoke/flag-modes/"],
   "removedExcludedDirectories": ["src/lib/flags/definitions/", ".github/workflows/"],
+  "removedExcludedSuffixes": [".md"],
   "excludedSuffixes": [".snap", ".generated.ts", ".generated.tsx"]
 }

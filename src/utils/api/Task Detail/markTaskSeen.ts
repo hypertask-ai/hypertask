@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 
 export type TaskSeenRequestState = {
   key: string | null;
@@ -23,11 +23,11 @@ const sendTaskSeenRequest = async (
   commentIds: Array<number | string>
 ) => {
   if (commentIds.length > 0) {
-    await axios.post("/api/comments/updateSeen", { commentIds, taskId });
+    await postJsonWithResponse("/api/comments/updateSeen", { commentIds, taskId });
     return;
   }
 
-  await axios.post("/api/notifications/getByTask", { taskId });
+  await postJsonWithResponse("/api/notifications/getByTask", { taskId });
 };
 
 export function markTaskSeen(

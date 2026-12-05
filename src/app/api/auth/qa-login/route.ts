@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 import { isOwnerOrQaUserId } from "@/lib/flags";
 import prisma from "@/lib/prisma";
@@ -34,6 +35,19 @@ function invalidCredentials() {
   );
 }
 
+const qaLoginBodySchema = z.object({
+  email: z.string().max(320),
+  password: z.string().min(1),
+});
+
+function invalidBody() {
+  logQaLogin("invalid_body");
+  return NextResponse.json(
+    { success: false, error: "Email and password are required" },
+    { status: 400 },
+  );
+}
+
 export async function POST(request: NextRequest) {
   if (!isQaLoginConfigured()) {
     return new NextResponse(null, { status: 404 });
@@ -62,31 +76,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let email = "";
-  let password = "";
-  try {
-    const body = (await request.json()) as {
-      email?: unknown;
-      password?: unknown;
-    };
-    email = typeof body.email === "string" ? body.email : "";
-    password = typeof body.password === "string" ? body.password : "";
-  } catch {
-    logQaLogin("invalid_body");
-    return NextResponse.json(
-      { success: false, error: "Email and password are required" },
-      { status: 400 },
-    );
-  }
+  const parsed = qaLoginBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return invalidBody();
 
-  const normalizedEmail = normalizeQaLoginEmail(email);
-  if (!normalizedEmail || !password || normalizedEmail.length > 320) {
-    logQaLogin("invalid_body");
-    return NextResponse.json(
-      { success: false, error: "Email and password are required" },
-      { status: 400 },
-    );
-  }
+  const normalizedEmail = normalizeQaLoginEmail(parsed.data.email);
+  if (!normalizedEmail || !parsed.data.password || normalizedEmail.length > 320) return invalidBody();
 
   const attempt = await claimQaLoginAttempt(normalizedEmail, clientIp);
   if (!attempt.allowed) {
@@ -97,7 +91,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!(await qaLoginCredentialsMatch(normalizedEmail, password, config))) {
+  if (!(await qaLoginCredentialsMatch(normalizedEmail, parsed.data.password, config))) {
     logQaLogin("invalid");
     return invalidCredentials();
   }

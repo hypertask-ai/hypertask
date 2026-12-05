@@ -27,7 +27,6 @@ export const GET = wrapMcpRoute(async (request: NextRequest) => {
       features: await getFeatureCatalog(ctx.user.id),
     }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
-    console.error('[MCP Features] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }

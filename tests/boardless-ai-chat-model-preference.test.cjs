@@ -31,6 +31,11 @@ const stub = (relativePath, exports) => {
   const filename = path.join(root, relativePath);
   require.cache[filename] = { id: filename, filename, loaded: true, exports };
 };
+stub("src/lib/httpClient.ts", {
+  getJson: async (url) => fullTeams[new URL(url, "https://app.hypertask.ai").searchParams.get("teamId")],
+  postJson: async (url, body) => { writes.push({ url, body }); return { status: 200, data: {} }; },
+  postJsonWithResponse: async (url, body) => { writes.push({ url, body }); return { status: 200, data: {} }; },
+});
 stub("src/lib/state.tsx", {
   useRecoilValue: (atom) => atom === currentProjectAtom ? project : { id: 42 },
   useSetRecoilState: () => () => {},

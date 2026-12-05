@@ -10,7 +10,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 import {  IReminder, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
 import axios from 'axios';
-import { parseCookies } from 'nookies';
+import { parseClientCookies } from "@/lib/clientCookies";
 import { ArrowLeft, Check } from 'lucide-react';
 import {  useQueryClient } from '@tanstack/react-query';
 import { scrollToCenterIfNearBottom, scrollToCenterIfNearTop } from '@/utils/helperFunctions/helperFunctions';
@@ -31,7 +31,7 @@ const ReminderPageComponent = ({
     if (!_currentUser){
         try {
             
-            const cookies = parseCookies()
+            const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
             console.log("🚀 ~ file: archived.tsx:40 ~ _currentUser:", _currentUser)
         } catch (error) {

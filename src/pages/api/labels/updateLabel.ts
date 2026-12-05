@@ -210,7 +210,7 @@ export default async function handler(
       return res.status(200).json(deleted);
     }
   } catch (error) {
-    console.log(error);
+    console.error("[labels/updateLabel] request failed");
     if (error instanceof LabelMutationError) {
       return res.status(error.status).json({ message: error.message });
     }
@@ -258,7 +258,7 @@ const filterAndRemoveTags = async (
           id: viewToUpdate.id,
         },
         data: {
-          board_filters: sanitizeBoardFilters(newBoardFilter) as any,
+          board_filters: sanitizeBoardFilters(newBoardFilter) as unknown as Prisma.InputJsonValue,
         },
       });
     }

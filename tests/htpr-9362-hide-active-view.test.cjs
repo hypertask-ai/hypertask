@@ -153,10 +153,6 @@ function renderedIds(hideOpenView) {
     "./useOrderedViews": { __esModule: true, default: () => [home, builtin.getBuiltinView(blockedId)] },
     "@/hooks/Task Detail/useTimeTracking": { useBoardRunningTimers: () => ({ timers: new Map() }) },
     "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9362-hide-active-view" && hideOpenView },
-    "@/lib/flags/keys": {
-      HTPR_8826_BLOCKED_BY_ME_LIST_FLAG: "htpr-8826-blocked-by-me-list",
-      HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG: "htpr-7725-saved-view-assignee",
-    },
   }).default;
   return hook(project()).renderedViews.map((view) => view.id);
 }

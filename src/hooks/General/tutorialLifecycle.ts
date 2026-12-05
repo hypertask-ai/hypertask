@@ -6,7 +6,7 @@ import {
 } from "@/lib/constants/InteractiveOnboarding/constants";
 import { useEffect, useCallback } from "react";
 import { updateUserSettingTutorial } from "@/lib/serverActions";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { getSharedTaskRoute } from "@/lib/constants/APIRouteConstants";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import type { TutorialContext } from "./tutorialActions";
@@ -104,7 +104,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
     }
 
     try {
-      const res = await axios.post(`${getSharedTaskRoute}?shareId=${shareId}`);
+      const res = await postJsonWithResponse(`${getSharedTaskRoute}?shareId=${shareId}`);
 
       if (res.status === 200) {
         return `/detail/project-${res.data.taskShared.projectId}/${res.data.taskShared.task.uniqueIndex}`;

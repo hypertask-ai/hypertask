@@ -1,5 +1,5 @@
 import { consumeEarlyAppShellBootstrapSlice } from "@/lib/appShellBootstrap/client";
-import axios from "axios"
+import { getJson } from "@/lib/httpClient"
 
 export const getAllProjectsMinimal = async (mode?:"ExtraMinimal") => {
         try {
@@ -7,8 +7,8 @@ export const getAllProjectsMinimal = async (mode?:"ExtraMinimal") => {
                 const bootstrapped = await consumeEarlyAppShellBootstrapSlice<unknown[]>("projects");
                 if (Array.isArray(bootstrapped)) return bootstrapped;
             }
-            const AllProjectsMinimal = await axios.get(`/api/projects/getAllMinimal?mode=${mode}`)
-            return AllProjectsMinimal.data;
+            const AllProjectsMinimal = await getJson(`/api/projects/getAllMinimal?mode=${mode}`)
+            return AllProjectsMinimal;
         } catch (error) {
             console.error("Error getting Assignees and Members:", error);
             throw error;
@@ -19,8 +19,8 @@ export const getAllProjectsMinimal = async (mode?:"ExtraMinimal") => {
 
 export const getAllTeamMembers = async (teamId:string) => {
     try {
-        const allTeamMembers = await axios.get(`/api/members/getAllTeamMembers?teamId=${teamId}`)
-        return allTeamMembers.data;
+        const allTeamMembers = await getJson(`/api/members/getAllTeamMembers?teamId=${teamId}`)
+        return allTeamMembers;
     } catch (error) {
         console.error("Error getting Assignees and Members:", error);
         throw error;

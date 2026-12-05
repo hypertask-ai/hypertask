@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { buildFieldError } from '@/lib/mcp/fieldError'
@@ -82,7 +83,7 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
       const message = (write.data as { message?: unknown; error?: unknown } | null)
       const text = typeof message?.message === 'string' ? message.message : typeof message?.error === 'string' ? message.error : `Task ${kind} failed`
       if (write.status >= 500) {
-        console.error(`[MCP ${kind} task] internal write failed`, write.status, text)
+        reportMcpOperationCrash(request, new ServerError(text))
         return NextResponse.json({ success: false, error: `Task ${kind} failed` }, { status: 502 })
       }
       return NextResponse.json({ success: false, error: text }, { status: write.status })
@@ -96,7 +97,8 @@ export async function putAwayTask(request: NextRequest, kind: PutAwayKind) {
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error)
     if (identifierResponse) return identifierResponse
-    console.error(`/api/mcp/tasks/${kind}`, error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }

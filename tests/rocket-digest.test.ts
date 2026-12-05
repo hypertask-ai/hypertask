@@ -139,7 +139,7 @@ test("entrySummary drops the internal flag link and the ticket template fields",
 test("entrySummary drops a bare link, including an admin flag link with no label", () => {
   assert.equal(
     entrySummary(
-      '<p><a href="https://app.hypertask.ai/admin/flags/htpr-8997-id-row">https://app.hypertask.ai/admin/flags/htpr-8997-id-row</a></p><p>What&#x27;s wrong or wanted: The ticket ID left the properties column.</p>',
+      '<p><a href="https://app.hypertask.ai/admin/flags/htpr-8928">https://app.hypertask.ai/admin/flags/htpr-8928</a></p><p>What&#x27;s wrong or wanted: The ticket ID left the properties column.</p>',
     ),
     "The ticket ID left the properties column.",
   );

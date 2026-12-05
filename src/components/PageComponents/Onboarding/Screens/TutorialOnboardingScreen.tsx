@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { GetStartedButton } from "../GetStartedButton";
 
 interface ITutorialOnboardingScreen {
@@ -31,7 +31,7 @@ export const TutorialOnboardingScreen: React.FC<ITutorialOnboardingScreen> = ({
       id: teamId,
       resumeKey: "launch-screen",
     });
-    nookies.set(null, "onboarding_return", `/onboarding?${returnParams.toString()}`, {
+    setClientCookie("onboarding_return", `/onboarding?${returnParams.toString()}`, {
       maxAge: 60 * 60,
       path: "/",
     });

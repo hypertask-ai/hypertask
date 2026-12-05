@@ -91,7 +91,7 @@ function makeFlow(t, {
     "@/utils/helperFunctions/helperFunctions": {},
     "../General/useUndo": { useUndoContext: () => ({ performActionAndStoreUndoData: () => {} }) },
     "next/navigation": nextNavigation,
-    axios: {},
+    "@/lib/httpClient": {},
     "@prisma/client": {},
     "@/utils/axiosClient": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },

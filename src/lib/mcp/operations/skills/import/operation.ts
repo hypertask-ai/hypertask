@@ -1,3 +1,4 @@
+import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { withScopedProjectWrite } from "@/app/api/ai/_lib/customInstructions";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
       ? parsed.filter((skill) => input.slugs?.includes(skill.slug))
       : parsed;
     if (input.dry_run) return NextResponse.json({ success: true, skills: parsed });
-    if (selected.length === 0) throw new Error("Select at least one skill to import");
+    if (selected.length === 0) throw new RefusalError({ status: 400, reason: "invalid_field", field: "slugs", message: "Select at least one skill to import" });
 
     const writes = (db: import("@prisma/client").Prisma.TransactionClient) => selected.map((skill) => {
         const data = {
@@ -72,6 +73,8 @@ export async function POST(request: NextRequest) {
       : await prisma.$transaction(writes(prisma));
     return NextResponse.json({ success: true, skills, total: skills.length });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 

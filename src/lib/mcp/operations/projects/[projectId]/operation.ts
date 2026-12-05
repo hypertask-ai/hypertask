@@ -52,7 +52,6 @@ export async function PATCH(
     const { id, title, name } = result.json
     return NextResponse.json({ success: true, project: { id, title, name } })
   } catch (error) {
-    console.error('Error renaming board:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'An unexpected error occurred while renaming the board' },

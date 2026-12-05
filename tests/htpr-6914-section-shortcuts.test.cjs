@@ -22,7 +22,7 @@ test("active column shortcuts survive rerenders without changing the active colu
     "@/hooks/useFlag": { useFlag: () => false, useFlagLoaded: () => true },
     "@/lib/flags/keys": {},
     react: React,
-    axios: {},
+    "@/lib/httpClient": { postJson: async () => ({}) },
     "@/store": {},
     "@/lib/state": { useRecoilState: () => React.useState({ id: 15 }), useSetRecoilState: () => () => {} },
     jotai: { useStore: () => ({ get: () => null }) },

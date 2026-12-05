@@ -206,7 +206,7 @@ test('account-specific sign-out makes no client revocation call and a failed swi
   t.mock.method(global, 'fetch', async () => { throw new Error('signOutCurrentAccount must not call fetch') })
   global.window = { location: { assign: (url) => h.events.push(`navigate:${url}`) } }
   const { signOutCurrentAccount } = load('src/lib/auth/accounts.ts', {
-    nookies: {}, '@/lib/configs/auth.config': {},
+    "@/lib/clientCookies": {}, '@/lib/configs/auth.config': {},
     '@/lib/auth/betterAuthClient': { authClient: {
       getSession: async () => ({ data: { session: { token: 'A' } } }),
       multiSession: {

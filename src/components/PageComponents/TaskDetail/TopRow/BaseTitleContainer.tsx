@@ -1,8 +1,6 @@
 import React, { ReactNode, useContext } from 'react';
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8955_CHAT_OVER_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8955-chat-over-title";
 
 interface BaseTitleContainerProps {
   dataAttribute: string;
@@ -32,8 +30,7 @@ const BaseTitleContainer: React.FC<BaseTitleContainerProps> = ({
   clearDesktopNavigation = false,
 }) => {
   const _mbl = useContext(MobileViewContext);
-  const chatOverTitle = useFlag(HTPR_8955_CHAT_OVER_TITLE_FLAG);
-  const zIndex = zIndexOverride ?? (chatOverTitle ? "var(--z-sticky)" : 50);
+  const zIndex = zIndexOverride ?? ("var(--z-sticky)");
 
   const baseContainerClasses = cn(
     "flex flex-col sm:sticky text-white-black top-0 bg-inherit w-[100%] ",

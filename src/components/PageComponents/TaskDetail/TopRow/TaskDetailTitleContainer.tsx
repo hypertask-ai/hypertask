@@ -8,8 +8,6 @@ import SubTaskLink from './SubtaskLink';
 import BaseTitleContainer from './BaseTitleContainer';
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import MobileTaskDueDate from "./MobileTaskDueDate";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8997_ID_ROW_FLAG } from "@/lib/flags/definitions/htpr-8997-id-row";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import Tooltip from "@/components/Common/Tooltip";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
@@ -24,7 +22,6 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
   const { currentTask, parsedTask, cachedLayout } = useTaskContext();
   const _mbl = useContext(MobileViewContext);
   const [isScrolled, setIsScrolled] = useState(false);
-  const idRowFlag = useFlag(HTPR_8997_ID_ROW_FLAG);
   const { copyTicketNumber } = useCopyURL();
   const isApple = useDeviceContext();
   const ticketNumber = currentTask?.ticketNumber?.toUpperCase();
@@ -63,22 +60,6 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
         titleRowContent={
           <>
             <TaskTitle />
-            {!idRowFlag && ticketNumber && (
-              <span
-                data-task-ticket-id
-                onClick={() => void copyTicketNumber(ticketNumber)}
-                className="relative group shrink-0 cursor-pointer whitespace-nowrap text-meta text-text-light-gray hover:text-white-black"
-              >
-                {ticketNumber}
-                <Tooltip
-                  portal
-                  left={0}
-                  bottom={-40}
-                  text="Copy task ID"
-                  keyCombination={[isApple ? "CMD" : "CTRL", "SHIFT", "I"]}
-                />
-              </span>
-            )}
             <TaskOptions />
           </>
         }

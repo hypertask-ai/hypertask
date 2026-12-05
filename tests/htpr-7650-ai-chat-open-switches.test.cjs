@@ -16,7 +16,6 @@ function load(file, mocks = {}) {
   } }).outputText;
   new Function("require", "module", "exports", "window", js)((name) => {
     if (Object.hasOwn(mocks, name)) return mocks[name];
-    if (name === "@/lib/flags/definitions/htpr-8052-fullscreen-chat-return") return { HTPR_8052_FULLSCREEN_CHAT_RETURN_FLAG: "htpr-8052-fullscreen-chat-return" };
     if (name === flagFile) return { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: flag };
     if (name === "@/lib/flags/definitions/htpr-8038-chat-opener-ready") return { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" };
     if (name === "@/lib/flags/definitions/htpr-8088-manual-chat") return { HTPR_8088_MANUAL_CHAT_FLAG: "htpr-8088-manual-chat" };
@@ -86,7 +85,7 @@ function pageHarness(values = defaults, options = {}) {
     "@/lib/flags/keys": {},
     "@/lib/aiChat/guestAutoOpen": guestAutoOpen,
     react: h.react, "@/lib/state": s.state, "@/store": atoms,
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : key === "htpr-8052-fullscreen-chat-return" ? options.fullscreenReturn !== false : options.stabilize !== false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8088-manual-chat" ? Boolean(options.manualChat) : options.stabilize !== false },
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) },
     "./useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled, ready: true, flagReady: true, values }), useSyncAiChatOpenPreferences() {} },
     "./useKeepChatClosed": { useKeepChatClosed: () => ({ keepChatClosed: Boolean(options.keepClosed), ready: true }) },
@@ -318,7 +317,7 @@ function preferenceHarness({ legacy = {}, local = {}, server, fail = false } = {
     "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" },
     "./useHydrated": { useHydrated: () => true },
     "@tanstack/react-query": { useQueryClient: () => client },
-    axios: { __esModule: true, default: { post: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } } },
+    "@/lib/httpClient": { postJson: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } },
     "./useGetUserPreferences": { useGetUserPreferences: (queryKey) => {
       assert.deepEqual(queryKey, ["user-preferences", "ai-chat-auto-open", String(s.values.currentUserAtom.id)]);
       return { data: queryData, dataUpdatedAt: updated, isSuccess: !!queryData };
@@ -392,7 +391,7 @@ function preferencesApi(enabled, body, stored = { aiChatOpenNewTickets: null, ai
     "@/lib/aiThinkingPreference": empty, "@/lib/flags/definitions/htpr-9004-thinking-effort": empty,
     "@/utils/helperFunctions/sanitizeRichHtml": empty, "@/lib/dictationProvider": empty,
     "@/lib/configs/allTasks.config": empty, "@/models/Calendar/model": empty,
-    "@/lib/configs/boardSortMode.config": empty, "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": empty,
+    "@/lib/configs/boardSortMode.config": empty,
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
     "@/lib/flags/definitions/htpr-9019-saved-model-auto": empty,
   });
@@ -547,16 +546,6 @@ test("preferences reader selects all switches and upgrades pre-release cached pr
     const response = await controller.fetchUserPreferenceController(7);
     assert.equal(response.status, 200);
     for (const key of policy.AI_CHAT_AUTO_OPEN_KEYS) assert.equal(response.res[key], cached ? null : defaults[key]);
-  }
-});
-
-test("fullscreen return flag Off retains the saved automatic-opening choice", () => {
-  for (const phone of [false, true]) {
-    const h = pageHarness(allOff, { fullscreenReturn: false });
-    h.navigate("/chat", phone);
-    h.manualOpen();
-    h.navigate("/my-tasks", phone);
-    assert.equal(h.values.showAIChatInterfaceAtom, false);
   }
 });
 

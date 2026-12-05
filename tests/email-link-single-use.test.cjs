@@ -258,6 +258,7 @@ function makeClientAliases(harness, token) {
       return { data }
     } },
   }
+  aliases['@/lib/httpClient'] = { postJson: async (...args) => (await aliases.axios.post(...args)).data }
   aliases['@/hooks/useEmailVerificationStatus'] = loadTs('src/hooks/useEmailVerificationStatus.ts', aliases)
   aliases['@/hooks/useResendVerificationEmail'] = { useResendVerificationEmail: () => ({}) }
   aliases['@/components/EmailVerification/EmailVerificationContent'] = { EmailVerificationContent: () => React.createElement('div', null, 'Pending') }

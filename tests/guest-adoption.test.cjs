@@ -1,24 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function loadTs(relativePath) {
-  const jiti = require("jiti")(
-    path.join(root, "tests/guest-adoption-jiti.cjs"),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-    }
-  );
-  return jiti(path.join(root, relativePath));
-}
-
-const telemetryPath = path.join(root, "src/lib/telemetry/activationOccurrences.ts");
-require.cache[telemetryPath] = { id: telemetryPath, filename: telemetryPath, loaded: true, exports: { captureActivationOccurrence: async () => null } };
-
-const { shouldAdoptGuest } = loadTs(
+const { shouldAdoptGuest } = loadModule(
   "src/utils/controllers/demo/adoptGuestBoards.ts"
 );
 

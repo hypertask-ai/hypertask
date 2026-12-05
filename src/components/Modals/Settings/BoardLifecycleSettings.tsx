@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
-import nookies from "nookies";
+import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import ConfirmArchiveBoard from "@/components/Modals/commands/confirmArchiveBoard";
@@ -76,8 +76,7 @@ const BoardLifecycleSettings = () => {
       if (firstProject?.id) {
         setCurrentProject(firstProject);
         const replacementPath = `/project?id=${firstProject.id}`;
-        nookies.set(
-          null,
+        setClientCookie(
           "previousBoard",
           `project-${firstProject.id}|&|undefined`,
           {
@@ -87,7 +86,7 @@ const BoardLifecycleSettings = () => {
         );
         rememberSettingsReturnTo(replacementPath);
       } else {
-        nookies.destroy(null, "previousBoard", { path: "/" });
+        destroyClientCookie("previousBoard", { path: "/" });
         rememberSettingsReturnTo("/");
         setCurrentProject(null);
       }

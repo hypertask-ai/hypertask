@@ -2,7 +2,7 @@ import type { SessionStreams } from "@/lib/aiChat/sessionStreams";
 import { sidebarChatHeaders } from "@/lib/agents/chatViewerState";
 import { settingsScopeFromPath } from "@/lib/ai/settings/catalog";
 import { normalizeThemePreference } from "@/lib/themePreferences";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { consumeAiChatStream } from "./aiChatStream";
 import { IChatMessage, IAttachment } from "@/models/model";
 import { notifyError } from "@/lib/errors/userError";
@@ -254,7 +254,7 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
 
     let chatSurface = isFullScreenChat ? "fullscreen" : "sidebar";
     if (typeof navigator !== "undefined" && /\bHypertaskApp\b/.test(navigator.userAgent)) chatSurface = "desktop";
-    const savedTheme = surface === "settings" && !session.agentId ? parseCookies().theme : undefined;
+    const savedTheme = surface === "settings" && !session.agentId ? parseClientCookies().theme : undefined;
     const payload = {
       message: content,
       aiFeature: "aiChat",

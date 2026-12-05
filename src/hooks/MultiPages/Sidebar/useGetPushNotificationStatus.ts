@@ -1,7 +1,6 @@
 
 import { fetchPushNotificationStatus } from "@/utils/api/global/pushNotifications";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
 
 export const prefixKeyUseGetPushStatus = "push-notification-status"
 export const useGetPushNotificationStatus = (fcmToken:string|undefined|null, initialData?:any) => {

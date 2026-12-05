@@ -166,7 +166,6 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ dra
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('[MCP PATCH Draft] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -245,7 +244,6 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ dr
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('[MCP DELETE Draft] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

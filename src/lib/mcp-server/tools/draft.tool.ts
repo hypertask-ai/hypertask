@@ -21,6 +21,7 @@ export const draftTool = {
     const normalizedArgs = action === 'create' || action === 'list' ? normalizeTaskInput(rawArgs) : rawArgs;
 
     const validatedInput = validateAndSanitizeDraftCrudInput(normalizedArgs);
+    const validatedAction = validatedInput.action;
 
     return executeWithService(
       context,
@@ -71,7 +72,7 @@ export const draftTool = {
           return { success: true, message: result.message };
         }
 
-        throw new Error(`Unknown action: ${(validatedInput as any).action}`);
+        throw new Error(`Unknown action: ${validatedAction}`);
       },
       validatedInput
     );

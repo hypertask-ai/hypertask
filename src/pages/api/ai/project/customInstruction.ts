@@ -51,7 +51,7 @@ export default async function handler(
               stage: "load",
               error,
               });
-            console.log(error);
+            console.error("[ai/project/customInstruction] request failed");
             return res.status(500).json(error);
         }
     }
@@ -173,7 +173,7 @@ export default async function handler(
               stage: "update",
               error,
               });
-            console.log(error)
+            console.error("[ai/project/customInstruction] request failed")
             return res.status(500).json(error)
         }
     }

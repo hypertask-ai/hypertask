@@ -110,7 +110,6 @@ export async function GET(request: NextRequest) {
     const customFields = await getCustomFieldsForProject(projectId);
     return NextResponse.json({ success: true, projectId, customFields });
   } catch (error) {
-    console.error("[MCP Custom Fields] List error:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },
@@ -215,7 +214,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof CustomFieldValidationError) {
       return validationError(error.message, error.field, "invalid_value");
     }
-    console.error("[MCP Custom Fields] Create error:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },

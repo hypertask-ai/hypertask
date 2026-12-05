@@ -22,9 +22,9 @@ function loadHook({ flagOn, calls }) {
   };
   const mocks = {
     "@tanstack/react-query": { useQueryClient: () => queryClient },
-    axios: { delete: async () => ({ status: 200, data: projectView }) },
+    "@/lib/httpClient": { deleteJson: async () => projectView },
     "react-hot-toast": { __esModule: true, default: {} },
-    nookies: { __esModule: true, default: {} },
+    "@/lib/clientCookies": {},
     "next/navigation": { useRouter: () => ({ replace() {} }) },
     "@/lib/state": {
       useRecoilState: () => [undefined, () => {}],

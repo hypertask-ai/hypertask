@@ -1,0 +1,11 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7074-ticket-page-cls';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7121-mcp-not-found-detail';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7350-card-title-wrap';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7723-task-waiting-on';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8090-assignee-inbox';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7780-docs-routing';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8052-fullscreen-chat-return';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8146-settings-name';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8251-description-ai-edit';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7868-empty-field-labels';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8955-chat-over-title';

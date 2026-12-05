@@ -32,14 +32,11 @@ function loadAccountsModule(authClient, options = {}) {
 
   const accountModule = { exports: {} };
   const mockRequire = (request) => {
-    if (request === "nookies") {
+    if (request === "@/lib/clientCookies") {
       return {
-        __esModule: true,
-        default: {
-          destroy: (...args) => cookieDeletes.push(args),
-          set: (...args) => cookieWrites.push(args),
-        },
-        parseCookies: () => cookies,
+        destroyClientCookie: (...args) => cookieDeletes.push(args),
+        setClientCookie: (...args) => cookieWrites.push(args),
+        parseClientCookies: () => cookies,
       };
     }
     if (request === "@/lib/configs/auth.config") {
@@ -85,6 +82,16 @@ const baseClient = (overrides = {}) => ({
   },
   signOut:
     overrides.signOut ?? (async () => ({ data: { success: true } })),
+});
+
+test("add-account flag preserves its value, lifetime, and deletion path", (t) => {
+  const accounts = loadAccountsModule(baseClient());
+  t.after(accounts.restore);
+  accounts.addAccount();
+  assert.deepEqual(accounts.cookieWrites, [["add_account", "1", { maxAge: 600, path: "/" }]]);
+  assert.deepEqual(accounts.assignedPaths, ["/login"]);
+  accounts.clearAddAccountFlag();
+  assert.deepEqual(accounts.cookieDeletes, [["add_account", { path: "/" }]]);
 });
 
 test("listAccounts maps valid Better Auth device sessions", async (t) => {

@@ -232,6 +232,32 @@ test('a workflow retirement ignores the deleted workflow and its dead tests whil
     { counted: 401, ignored: 1100, overCap: true });
 });
 
+test('a retired doc and skill ignore their deleted lines while added lines still reach the cap', () => {
+  const retirement = [
+    file('docs/retired-guide.md', 0, 600, { status: 'removed' }),
+    file('.claude/skills/retired/SKILL.md', 0, 500, { status: 'removed' }),
+    file('STALE_PLAN.md', 0, 300, { status: 'removed' }),
+  ];
+  assert.deepEqual(reportSize.countChangedFiles([...retirement, file('tests/doc-guards.test.cjs', 400, 0)]),
+    { counted: 400, ignored: 1400, overCap: false });
+  assert.deepEqual(reportSize.countChangedFiles([...retirement, file('tests/doc-guards.test.cjs', 401, 0)]),
+    { counted: 401, ignored: 1400, overCap: true });
+});
+
+test('deleted operational files still count even beside a deleted doc', () => {
+  const doc = file('docs/retired-guide.md', 0, 600, { status: 'removed' });
+  assert.deepEqual(reportSize.countChangedFiles([
+    doc,
+    file('.claude/skills/ship/scripts/collector.mjs', 0, 250, { status: 'removed' }),
+    file('docs/ci-policy.yml', 0, 200, { status: 'removed' }),
+    file('scripts/retired-tool.sh', 0, 100, { status: 'removed' }),
+  ]), { counted: 550, ignored: 600, overCap: true });
+  assert.deepEqual(reportSize.countChangedFiles([
+    doc,
+    file('scripts/retired-tool.py', 400, 401),
+  ]), { counted: 801, ignored: 600, overCap: true });
+});
+
 test('added and modified flag definitions still count toward the cap', () => {
   for (const status of ['added', 'modified']) {
     assert.deepEqual(reportSize.countChangedFiles([

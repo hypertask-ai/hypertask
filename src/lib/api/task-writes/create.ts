@@ -17,7 +17,10 @@ import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllInclude
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
 
 const schema = z.custom<Record<string, any>>(
-  (body) => !!((body as any)?.fullScreenTask || ((body as any)?.title && (body as any)?.projectId)),
+  (body) => {
+    const fields = body as { fullScreenTask?: unknown; title?: unknown; projectId?: unknown } | null | undefined;
+    return !!(fields?.fullScreenTask || (fields?.title && fields?.projectId));
+  },
 );
 
 export const POST = taskWriteRoute({

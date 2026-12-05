@@ -279,6 +279,7 @@ function harness(options = {}) {
   });
   const composer = moduleWithStubs("src/lib/ai/composeTask.ts", {
     "@/lib/media/browserRenderableImage": {},
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 7, section: "Inbox", ranking: "a" }) },
     axios: { __esModule: true, default: { get: async () => ({ data: { sectionId: 7, section: "Inbox", ranking: "a" } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: (project) => ({ projectId: project.id }) },

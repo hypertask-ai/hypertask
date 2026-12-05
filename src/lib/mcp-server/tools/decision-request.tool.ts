@@ -19,6 +19,7 @@ export const decisionRequestTool = {
     const normalizedArgs =
       action === 'create' || action === 'list' ? normalizeTaskInput(rawArgs) : rawArgs
     const validatedInput = validateAndSanitizeDecisionRequestCrudInput(normalizedArgs)
+    const validatedAction = validatedInput.action
 
     return executeWithService(
       context,
@@ -72,7 +73,7 @@ export const decisionRequestTool = {
           return { success: true, decision_request: result.decision_request }
         }
 
-        throw new Error(`Unknown action: ${(validatedInput as any).action}`)
+        throw new Error(`Unknown action: ${validatedAction}`)
       },
       validatedInput
     )

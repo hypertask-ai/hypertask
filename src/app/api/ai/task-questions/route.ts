@@ -9,7 +9,7 @@ import { getAiDefaultModelContext, resolveAutomaticAiModel , getTeamGatewayApiKe
 import { reportError } from "@/lib/errors/reportError";
 import { cachedInstructionsForUser } from "@/app/api/ai/_lib/promptCache";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
-import { HTPR_7534_WRITING_QUESTIONS_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7979_ACTION_CHIPS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7979_ACTION_CHIPS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -282,7 +282,7 @@ async function taskQuestions(request: NextRequest, actionChipsFlag: boolean) {
     });
     const newTicket = parsedBody.data.kind === "new-ticket";
     const actionChips = newTicket && !skillContext && actionChipsFlag;
-    const writingQuestions = newTicket && !actionChips && await isFeatureEnabled(HTPR_7534_WRITING_QUESTIONS_FLAG, viewer.id);
+    const writingQuestions = newTicket && !actionChips;
     const boardRules = (task.project.ai_custom_instructions?.[0]?.customInstruction ?? "").trim().slice(0, MAX_BOARD_RULES);
     const result = await generateText({
       experimental_download: downloadWithoutBrotli,

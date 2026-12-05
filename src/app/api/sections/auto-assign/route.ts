@@ -4,6 +4,7 @@ import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { isAgentOnBoard } from "@/utils/controllers/agents/boardMembers";
 import { boardAgentVisibilityWhere } from "@/lib/agents/visibility";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { sectionAutoAssignSchema } from "@/lib/api/bodySchemas";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
@@ -16,27 +17,19 @@ export async function POST(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => null);
-  const sectionId = Number(body?.sectionId);
-  const autoAssignUserId =
-    body?.autoAssignUserId == null ? null : Number(body.autoAssignUserId);
-  const autoAssignAgentId =
-    body?.autoAssignAgentId == null ? null : String(body.autoAssignAgentId);
-
-  if (
-    !Number.isInteger(sectionId) ||
-    sectionId <= 0 ||
-    (autoAssignUserId !== null &&
-      (!Number.isInteger(autoAssignUserId) || autoAssignUserId <= 0)) ||
-    (autoAssignAgentId !== null && autoAssignAgentId.trim().length === 0) ||
-    (autoAssignUserId !== null && autoAssignAgentId !== null)
-  ) {
-    return NextResponse.json(
+  const invalidSelection = () =>
+    NextResponse.json(
       {
         success: false,
         error: "sectionId and one valid auto-assign member, agent, or clear selection are required",
       },
       { status: 400 }
     );
+  const parsed = sectionAutoAssignSchema.safeParse(body);
+  if (!parsed.success) return invalidSelection();
+  const { sectionId, autoAssignUserId, autoAssignAgentId } = parsed.data;
+  if (autoAssignUserId !== null && autoAssignAgentId !== null) {
+    return invalidSelection();
   }
 
   const section = await (prisma.section as any).findFirst({
