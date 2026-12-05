@@ -219,7 +219,7 @@ const TitleContainer: React.FC<ITitleContainer> = ({ notification, className, ta
                         className={cn(
                             inboxConfig.bulkSelectionStyling.taskTitle(isIbxSlctd),
                             'xs:whitespace-pre-wrap sm:whitespace-nowrap',
-                            flipMentionHierarchy && !isIbxSlctd && 'font-normal text-[#8E9093]'
+                            flipMentionHierarchy && !isIbxSlctd && 'font-normal text-label-component'
                         )}>
                         {
                             task.title ?? ""

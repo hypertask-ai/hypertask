@@ -101,7 +101,7 @@ export const TaskDetailTipsConstants: ITips[] = [
   },
   {
     key: ["M"],
-    hint: "change status(move)",
+    hint: "change status (move)",
   },
   {
     key: ["P"],
