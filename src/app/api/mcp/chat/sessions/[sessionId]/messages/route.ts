@@ -3,6 +3,7 @@ import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIn
 import { TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
@@ -23,6 +24,12 @@ import { agentChatContextPayload, readableAgentChatContextIds } from '@/lib/agen
 const MAX_MESSAGE_LENGTH = 8000
 const TRANSCRIPT_LIMIT = 50
 const ACTIVITY_CONTEXT_LIMIT = 10
+
+const messageBodySchema = z.object({
+  text: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
+  replyToMessageId: z.string().trim().min(1),
+  proposal: z.unknown().optional(),
+})
 
 function requireAgentToken(ctxAgentId: string | null): NextResponse | null {
   if (ctxAgentId) return null
@@ -129,12 +136,6 @@ export async function GET(
   })(request)
 }
 
-type PostChatMessageBody = {
-  text?: unknown
-  replyToMessageId?: unknown
-  proposal?: unknown
-}
-
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
@@ -155,22 +156,23 @@ export async function POST(
     const tokenAgentId = ctx.agentId as string
 
     const { sessionId } = await params
-    const body = (await request.json().catch(() => null)) as PostChatMessageBody | null
-    const text = typeof body?.text === 'string' ? body.text.trim() : ''
-    if (!text || text.length > MAX_MESSAGE_LENGTH) {
+    const body = messageBodySchema.safeParse(
+      await request.json().catch(() => null)
+    )
+    if (!body.success) {
+      const [field] = body.error.issues[0]?.path ?? []
       return NextResponse.json(
-        { success: false, error: 'text must be 1 to 8000 characters' },
+        {
+          success: false,
+          error:
+            field === 'replyToMessageId'
+              ? 'replyToMessageId is required'
+              : 'text must be 1 to 8000 characters',
+        },
         { status: 400 }
       )
     }
-    const replyToMessageId =
-      typeof body?.replyToMessageId === 'string' ? body.replyToMessageId.trim() : ''
-    if (!replyToMessageId) {
-      return NextResponse.json(
-        { success: false, error: 'replyToMessageId is required' },
-        { status: 400 }
-      )
-    }
+    const { text, replyToMessageId, proposal } = body.data
 
     const access = await loadAgentTokenChatSession({
       principal: { userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope },
@@ -228,7 +230,7 @@ export async function POST(
       })
     }
 
-    const parsedProposal = parseChatTicketProposal(body?.proposal)
+    const parsedProposal = parseChatTicketProposal(proposal)
     if (parsedProposal.error) {
       return NextResponse.json(
         { success: false, error: parsedProposal.error },
