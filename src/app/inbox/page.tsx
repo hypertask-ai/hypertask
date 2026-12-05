@@ -77,7 +77,8 @@ export default async function InboxPage(
 
   return (
     <InboxZeroProvider initialIsInboxZero={firstScreen?.data.isInboxZero}>
-      <div className="relative min-h-screen inbox-page-shell">
+      <main className="relative min-h-screen inbox-page-shell">
+        <h1 className="sr-only">Inbox</h1>
         <div className="relative z-10">
           <BoardDocumentBoundary route="/inbox" fallback={<>Loading...</>}>
             <Inbox
@@ -88,7 +89,7 @@ export default async function InboxPage(
             />
           </BoardDocumentBoundary>
         </div>
-      </div>
+      </main>
     </InboxZeroProvider>
   );
 }

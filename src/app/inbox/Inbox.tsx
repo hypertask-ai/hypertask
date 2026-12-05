@@ -922,7 +922,7 @@ const Inbox = ({
               }
             >
               {showInboxSearch && (
-                <div className="mx-4 mt-3 flex items-center justify-center gap-2 self-start border-b border-light-black-border-1 bg-inherit p-2 font-normal text-meta text-header-text outline-none">
+                <div className="mx-4 mt-3 flex items-center justify-center gap-2 self-start border-b border-light-black-border-1 bg-inherit p-2 font-normal text-meta text-label-component outline-none">
                   <Search size={14} strokeWidth={1.75} />
                   <input
                     autoFocus
@@ -1042,7 +1042,7 @@ const Inbox = ({
                 borderRadius: 20,
                 justifyContent: "center",
               }}
-              className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-[#8E9093] `}
+              className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-label-component `}
             >
               <Image src={Goback} alt="icon" width={28} height={28} />
               <span>Back</span>
@@ -1217,7 +1217,9 @@ const ButtonGroup = ({
         }`}
       >
         <button
-          className="relative group"
+          type="button"
+          aria-label="Archive selected notifications"
+          className="relative group flex min-h-6 min-w-6 -m-[3px] items-center justify-center"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();

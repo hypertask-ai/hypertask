@@ -1,30 +1,24 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const { test } = require("node:test");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const jiti = createJiti(__filename, { interopDefault: true });
-const policy = jiti(path.join(root, "src/lib/ai/chatAlerts/policy.ts"));
+const policy = loadModule("src/lib/ai/chatAlerts/policy.ts");
 
 const loggedErrors = [];
 
 function load(file, modules, environment = "production") {
-  const loadedModule = { exports: {} };
-  const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (name) => {
+  return loadModule(file, new Proxy(modules, {
+    has(target, name) {
       assert.ok(Object.hasOwn(modules, name), `Unexpected runtime dependency: ${name}`);
-      return modules[name];
+      return Reflect.has(target, name);
     },
+  }), { globals: {
     process: { env: { VERCEL_ENV: environment } },
     console: { warn: () => {}, error: (...args) => loggedErrors.push(args.join(" ")) },
-  }, { filename: file });
-  return loadedModule.exports;
+  } });
 }
 
 function serviceHarness({ environment = "production", deliveryError = false, processingError = false } = {}) {

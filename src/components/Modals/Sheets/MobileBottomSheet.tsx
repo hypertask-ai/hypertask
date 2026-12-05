@@ -90,7 +90,7 @@ export const MobileBottomSheet = ({
       containerStyle={containerStyle}
     >
       <SheetScroller
-        className={cn("min-h-0 flex-1 overflow-y-auto no-scrollbar", contentClassName)}
+        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain no-scrollbar", contentClassName)}
       >
         {children}
       </SheetScroller>

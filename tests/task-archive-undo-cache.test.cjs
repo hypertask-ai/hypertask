@@ -80,7 +80,7 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
     "@/lib/errors/userError": { notifyError() {} },
     "./undoWindow": require("../src/hooks/General/undoWindow.ts"),
   });
-  const typedClient = loadModule("src/lib/api/typedClient.ts", { axios: api });
+  const typedClient = loadModule("src/lib/api/typedClient.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args) } });
   const boards = loadModule("src/hooks/Homepage/useGetBoards.ts", { "@/utils/api/Homepage": homepage, "@/lib/api/typedClient": typedClient });
   const reconcile = loadModule("src/lib/boardSync/reconcileActiveBoardQuery.ts", { "@/utils/api/Homepage": homepage });
   const store = require("../src/store");

@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { crossTeamAgentsEnabled, ownerTeamWhere } from "@/lib/agents/crossTeam";
 import { maskAgentProviderKey } from "@/lib/agents/maskAgentProviderKey";
@@ -18,6 +19,14 @@ import {
   ensureDefaultTeamAgent,
   lockTeamAgentSeed,
 } from "@/utils/controllers/agents/ensureDefaultTeamAgent";
+
+const createAgentSchema = z.object({
+  displayName: z.string(),
+  photoURL: z.string().optional(),
+  projectId: z.coerce.number().int().positive().max(2147483647),
+  runtimeType: z.enum(["NATIVE", "EXTERNAL"]).optional(),
+  prompt: z.string().optional(),
+});
 
 async function getCurrentUser(request: NextRequest) {
   const session = await getSessionUser(request.headers);
@@ -231,24 +240,29 @@ export async function POST(request: NextRequest) {
   }
   const currentUserId = user.id;
 
-  let body: {
-    displayName?: unknown;
-    photoURL?: unknown;
-    projectId?: unknown;
-    runtimeType?: unknown;
-    prompt?: unknown;
-  };
-  try {
-    body = await request.json();
-  } catch {
+  const body: unknown = await request.json().catch(() => null);
+  if (body === null) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
 
-  const displayName =
-    typeof body.displayName === "string" ? body.displayName.trim() : "";
+  const parsed = createAgentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          String(parsed.error.issues[0]?.path[0]) === "projectId"
+            ? "projectId is required"
+            : "Invalid agent payload",
+      },
+      { status: 400 },
+    );
+  }
+
+  const displayName = parsed.data.displayName.trim();
   if (!displayName || displayName.length > 200) {
     return NextResponse.json(
       { success: false, error: "displayName is required (max 200 chars)" },
@@ -256,31 +270,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const rawPhotoURL = parsed.data.photoURL;
   const photoURL =
-    typeof body.photoURL === "string" && body.photoURL.length > 0
-      ? body.photoURL.trim()
-      : undefined;
+    rawPhotoURL && rawPhotoURL.length > 0 ? rawPhotoURL.trim() : undefined;
 
-  const runtimeType = body.runtimeType === "NATIVE" ? "NATIVE" : "EXTERNAL";
-  let prompt: string | undefined;
-  if (runtimeType === "NATIVE" && typeof body.prompt === "string") {
-    const p = body.prompt.trim();
-    if (p.length > 8000) {
-      return NextResponse.json(
-        { success: false, error: "Instructions are too long (max 8000 chars)" },
-        { status: 400 },
-      );
-    }
-    prompt = p.length > 0 ? p : undefined;
-  }
-
-  const projectId = Number(body.projectId);
-  if (!Number.isInteger(projectId) || projectId < 1) {
+  const runtimeType = parsed.data.runtimeType ?? "EXTERNAL";
+  const promptText = parsed.data.prompt?.trim();
+  if (runtimeType === "NATIVE" && promptText && promptText.length > 8000) {
     return NextResponse.json(
-      { success: false, error: "projectId is required" },
+      { success: false, error: "Instructions are too long (max 8000 chars)" },
       { status: 400 },
     );
   }
+  const prompt = runtimeType === "NATIVE" && promptText ? promptText : undefined;
+  const projectId = parsed.data.projectId;
 
   const project = await getAccessibleAgentBoard(projectId, currentUserId);
   if (!project) {
