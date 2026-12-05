@@ -395,7 +395,7 @@ function attributesOnly(full, attributes, id) {
   return row;
 }
 
-function driftCron({ labels }) {
+function driftCron() {
   const notes = [];
   const comments = [];
   const tasks = [];
@@ -420,10 +420,6 @@ function driftCron({ labels }) {
     "@prisma/client": { Prisma: { DbNull: null } },
     "@/lib/flags": {
       FEATURE_FLAG_OWNER_USER_ID: 6,
-      isFeatureEnabled: async () => labels,
-    },
-    "@/lib/flags/definitions/htpr-9016-comment-copy-labels": {
-      HTPR_9016_COMMENT_COPY_LABELS_FLAG: "htpr-9016-comment-copy-labels",
     },
     "@/lib/redis": {
       getRedis: async () => ({
@@ -486,7 +482,7 @@ test("a finished pass posts the drift count on the ticket once", async (t) => {
   process.env.CRON_SECRET = "drift-secret";
   t.after(() => { process.env.CRON_SECRET = previous; });
   const today = new Date().toISOString().slice(0, 10);
-  const { route, notes, comments, tasks, lookedUp, dropPostMarker } = driftCron({ labels: true });
+  const { route, notes, comments, tasks, lookedUp, dropPostMarker } = driftCron();
   const denied = await route.GET(cronRequest(null));
   assert.equal(denied.status, 401);
   assert.deepEqual(notes, []);
@@ -508,18 +504,4 @@ test("a finished pass posts the drift count on the ticket once", async (t) => {
   assert.equal(retried.body.skipped, "pass recorded today");
   assert.equal(notes.length, 1);
   assert.deepEqual(lookedUp.at(-1).commentText, { startsWith: "Search index drift ", contains: ` on ${today}` });
-});
-
-test("the old edit-clock comparison still rewrites comment copies when the flag is off", async (t) => {
-  const previous = process.env.CRON_SECRET;
-  process.env.CRON_SECRET = "drift-secret";
-  t.after(() => { process.env.CRON_SECRET = previous; });
-  const { route, notes, comments } = driftCron({ labels: false });
-  const result = await route.GET(cronRequest("drift-secret"));
-  assert.equal(result.body.passFound, 1);
-  assert.deepEqual(comments, [11]);
-  assert.deepEqual(notes, []);
-  const again = await route.GET(cronRequest("drift-secret"));
-  assert.equal(again.body.skipped, "pass recorded today");
-  assert.deepEqual(notes, []);
 });

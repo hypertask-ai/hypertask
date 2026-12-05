@@ -192,12 +192,6 @@ async function main() {
     assert.equal(linkedBody.task.pullRequests[0].displayState, 'green')
     assert.equal(linkedBody.task.pullRequests[0].updatedAt, '2026-09-01T12:00:00.000Z')
 
-    let flagMode = 'EVERYONE'
-    prismaMock.featureFlag.findUnique = async (args: Record<string, any>) =>
-      args.where.key === 'htpr-9276-unlink-pull-request'
-        ? { mode: flagMode }
-        : null
-
     const cleared = await executeTaskUpdate({
       request,
       ctx,
@@ -224,19 +218,6 @@ async function main() {
     })
     assert.equal(clearedByEmpty.response.status, 200)
     assert.equal(unlinkCalls.length, 1)
-
-    unlinkCalls.length = 0
-    flagMode = 'OFF'
-    const refusedClear = await executeTaskUpdate({
-      request,
-      ctx,
-      requestBody: { task_id: 1, pull_request_url: null },
-      unlinkPullRequest,
-    })
-    assert.equal(refusedClear.response.status, 400)
-    assert.equal((await refusedClear.response.json()).field, 'pull_request_url')
-    assert.equal(unlinkCalls.length, 0)
-    flagMode = 'EVERYONE'
 
     const conflict = await executeTaskUpdate({
       request,
