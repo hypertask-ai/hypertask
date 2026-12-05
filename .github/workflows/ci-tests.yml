@@ -561,6 +561,10 @@ jobs:
             node scripts/check-guarded-writes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
+          lane_flag_stubs() {
+            node scripts/check-flag-stubs.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
           lane_no_raw_toast_error() {
             node scripts/check-no-raw-toast-error.mjs "$BASE_SHA" "$HEAD_SHA"
           }
@@ -601,6 +605,7 @@ jobs:
             if [ -n "$BASE_SHA" ]; then
               run_lane changed-style-tokens
               run_lane guarded-writes
+              run_lane flag-stubs
               run_lane no-raw-toast-error
               run_lane assignee-agent-identity
               run_lane paid-api-cost-notes

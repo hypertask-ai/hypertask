@@ -897,7 +897,7 @@ test('permanent commenter highlights omit the operator without injecting HTML', 
 test('commenter tip, people email, grey completion and exact person chip reuse the layout picker', async (t) => {
   await withSearch(t, {}, async ({ input, type, press, tick, complete, options, requests, lookups, navigations }) => {
     await React.act(async () => input().focus())
-    assert.ok(options().some((row) => row.textContent === 'commenter:@HichamCommented by this person'))
+    assert.ok(options().some((row) => row.textContent === 'commenter:@alexCommented by this person'))
     await type('comm')
     assert.equal(document.querySelector('[data-search-ghost]').textContent, 'enter:')
     await press('Tab')

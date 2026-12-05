@@ -137,12 +137,12 @@ const SearchComp = ({
 
   const content = (
     <>
-      <div
+      <main
         suppressHydrationWarning
-        onClick={(e) => setSelectedIndex(null)}
-        autoFocus={false}
+        onClick={() => setSelectedIndex(null)}
         className={cn(`py-9 min-h-screen bg-containerBackground flex-col rounded-[4px] my-0 global-view-width flex items-center  search-input  ${styles.links_modal}`, 'search-autocomplete')}
       >
+        <h1 className="sr-only">Search</h1>
         <div className={cn('w-full px-0', appShellRailOn && 'pl-[64px] @xl:pl-0')}>
           <SearchChipsInput
             value={inputValue}
@@ -239,7 +239,7 @@ const SearchComp = ({
               )}
             </>
         </div>
-      </div>
+      </main>
       {showCommands.show && (
         <>
           <textarea
@@ -487,7 +487,7 @@ const SplitTitle = ({
         <span className="footer_tags">{tab.project}</span>
 
         {tab.length > 0 && (
-          <p className="font-normal footer_tags text-micro ">{tab.length}</p>
+          <p className="font-normal footer_tags text-micro tabular-nums">{tab.length}</p>
         )}
       </div>
     </div>

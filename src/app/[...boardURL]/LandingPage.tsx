@@ -1245,10 +1245,11 @@ function renderLandingSection(context: ReturnType<typeof useLandingSection>, boa
 
 return (
   <>
-  <div
+  <main
      id="kanban-page-container"
      className={appShellRailOn ? `app-shell-rail-on ${showQuickTips ? "app-shell-quick-tips-on" : ""} flex flex-col gap-[16px] [overflow-anchor:none]` : " flex flex-col gap-[16px] [overflow-anchor:none]"}
      >
+          <h1 className="sr-only">{_currentProject?.title ?? _currentProject?.name ?? "Board"}</h1>
           <KanbanModalsProvider>
             {appShellRailOn ? (
               <BoardDocumentBoundary fallback={<div className={boardControlsHeight ? "h-[60px] shrink-0" : "h-[56px] shrink-0"} aria-label="Loading Board controls" />}>
@@ -1349,7 +1350,7 @@ return (
           </div>
   
           </KanbanModalsProvider>
-  </div>
+  </main>
     </>
 
 );
