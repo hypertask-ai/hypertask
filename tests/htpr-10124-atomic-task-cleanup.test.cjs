@@ -5,7 +5,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG = "htpr-10124-atomic-task-cleanup";
 const ROOT = 1;
 const CHILD_TASK = 2;
-const CHILD_TABLES = ["reaction", "attachment", "comment", "taskLabel", "priority", "estimate", "reminder", "drafts", "assignees", "follower", "notification", "description", "taskSharing", "taskRelations", "task_Summary", "taskReadState", "savedContent", "taskMute", "customFieldValue", "readStatus"];
+const CHILD_TABLES = ["readStatus", "notification", "reaction", "attachment", "comment", "taskLabel", "priority", "estimate", "reminder", "drafts", "assignees", "follower", "description", "taskSharing", "taskRelations", "task_Summary", "taskReadState", "savedContent", "taskMute", "customFieldValue"];
 
 const inList = (cond, value) => (cond?.in ? cond.in.includes(value) : cond === value);
 
@@ -70,7 +70,7 @@ function harness({ flagEnabled, failOn = null, staleLock = false } = {}) {
         findMany: async ({ where }) => live.rows[table].filter((row) => childMatch(row, where)),
         deleteMany: async ({ where }) => {
           calls.push(`${via}:${table}.deleteMany`);
-          if (failOn === table && via === "tx") throw new Error(`${table} delete failed`);
+          if (failOn === table) throw new Error(`${table} delete failed`);
           const before = live.rows[table].length;
           live.rows[table] = live.rows[table].filter((row) => !childMatch(row, where));
           return { count: before - live.rows[table].length };
