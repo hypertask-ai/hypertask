@@ -186,7 +186,7 @@ Record the account, scope, existing ticket count, returned ticket identifiers an
 
 ### Cancellation and failed-payment admission
 
-`node --test tests/stripe-subscription-entitlement.test.cjs tests/failed-payment-plan-gate.test.cjs tests/htpr-7686-free-plan-limits.test.cjs tests/seat-billing-concurrency.test.cjs` covers scheduled cancellation retaining Pro, terminal and unpaid events becoming Free, replay, legitimate payment recovery, monthly/yearly updates, retained data and skipped seat billing. These tests exercise the real status policies with persistence/provider boundaries replaced; they do not prove Stripe delivery.
+`node --test tests/stripe-subscription-entitlement.test.cjs tests/has-subscription-expiration.test.cjs tests/failed-payment-plan-gate.test.cjs tests/htpr-7686-free-plan-limits.test.cjs tests/seat-billing-concurrency.test.cjs` covers scheduled cancellation retaining Pro, terminal and unpaid events becoming Free, replay, legitimate payment recovery, monthly/yearly updates, retained data, skipped seat billing, and the `htpr-9926-subscription-state-guards` (`OWNER_AND_QA`) upgrade rollback and locked expiration guards. These tests exercise the real status policies with persistence/provider boundaries replaced; they do not prove Stripe delivery.
 
 Legacy board admission follows the shared paid-access policy. Active, trialing, past_due, replacement paid subscriptions and explicit comps retain admission. The existing newer Free-plan rollout still bypasses that legacy precheck; do not alter that rollout to manufacture a live test.
 
