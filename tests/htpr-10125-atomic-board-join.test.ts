@@ -42,29 +42,39 @@ function setup(flagOn = true) {
     state.teamMembers += 1;
     return { created: true, member: { user: { displayName: "Team User" } } };
   };
+  let lockTail = Promise.resolve();
   h.mocks["@/lib/syncSeatBilling"].mutateAndSyncSeatBilling = async (_teamId: string, mutate: any) => {
-    const mutation = await mutate(() => {});
-    if (mutation.sync) state.syncs += 1;
-    return { value: mutation?.value, billing: "OK" };
+    const previous = lockTail;
+    let release!: () => void;
+    lockTail = new Promise((resolve) => { release = resolve; });
+    await previous;
+    try {
+      const mutation = await mutate(() => {});
+      if (mutation.sync) state.syncs += 1;
+      return { value: mutation?.value, billing: "OK" };
+    } finally {
+      release();
+    }
   };
   h.mocks["@/lib/flags"].isFeatureEnabled = async (key: string) => {
     flagChecks.push(key);
     return flagOn && key === HTPR_10125_ATOMIC_BOARD_JOIN_FLAG;
   };
   const invite = (over: Row = {}) =>
-    h.invites.push({ id: "inv", key: "inv", userId: 789, projectId: 15, expired: false, uses: 1, emails: [], ...over });
+    h.invites.push({ id: "inv", key: "inv", userId: 789, projectId: 15, project, expired: false, uses: 1, emails: [], ...over });
   const team = (already: boolean) => {
     h.prisma.member_Team.findFirst = async () => (already ? { status: "Accepted" } : null);
     h.prisma.member_Team.findUnique = async () => ({ status: already ? "Accepted" : null });
   };
   const openTeam = () => {
-    let joined = false;
-    h.prisma.member_Team.findFirst = async () => (joined ? { status: "Accepted" } : null);
-    h.prisma.member_Team.findUnique = async () => ({ status: joined ? "Accepted" : null });
-    h.mocks["@/lib/teamMembership"].ensureTeamMembership = async () => {
-      joined = true;
-      state.teamMembers += 1;
-      return { created: true, member: { user: { displayName: "Team User" } } };
+    const joinedUsers = new Set<number>();
+    h.prisma.member_Team.findFirst = async ({ where }: Row) => (joinedUsers.has(where.userId) ? { status: "Accepted" } : null);
+    h.prisma.member_Team.findUnique = async ({ where }: Row) => ({ status: joinedUsers.has(where.userId_teamId.userId) ? "Accepted" : null });
+    h.mocks["@/lib/teamMembership"].ensureTeamMembership = async ({ userId }: Row) => {
+      const created = !joinedUsers.has(userId);
+      joinedUsers.add(userId);
+      if (created) state.teamMembers += 1;
+      return { created, member: { user: { displayName: "Team User" } } };
     };
   };
   const accept = () => h.load("src/utils/controllers/members/invite.ts").default;
