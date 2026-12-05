@@ -107,7 +107,6 @@ const sessionsHook = load("src/hooks/MultiPages/AIChat/useAiChatSessions.ts", {
   "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
   "@/hooks/useFlag": { useFlag: () => false },
   "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-  "@/lib/flags/definitions/htpr-7762-chat-new-session-focus": { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG: "htpr-7762-chat-new-session-focus" },
   react: hooks,
   "@/lib/agents/chatViewerState": viewer,
   "@/lib/constants": { default: {} },
@@ -282,11 +281,6 @@ test("hidden-tab awaiting polling skips embedded chats only and still polls lega
 });
 
 test("old agent links redirect only to an eligible board and otherwise retain the legacy chat", async () => {
-  const ts = require("typescript");
-  const compiled = ts.transpileModule(read("src/app/agents/chat/page.tsx"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: "page.tsx",
-  }).outputText;
   for (const { query, board, enabled = true, agentId = null, expected } of [
     { query: { agent: "agent-a" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
     { query: { agent: "known" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
@@ -318,11 +312,12 @@ test("old agent links redirect only to an eligible board and otherwise retain th
       "./AgentChatClient": "legacy-agent-chat",
       "./AgentRoomClient": "legacy-agent-rooms",
     };
-    const exports = {};
-    new Function("require", "exports", compiled)((specifier) => {
-      assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
-      return mocks[specifier];
-    }, exports);
+    const exports = loadChatComponent("src/app/agents/chat/page.tsx", new Proxy(mocks, {
+      has(target, specifier) {
+        assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
+        return Reflect.has(target, specifier);
+      },
+    }));
     const result = await exports.default({ searchParams: Promise.resolve(query) });
     if (expected.startsWith("/project")) {
       assert.equal(result, expected);
@@ -528,7 +523,6 @@ test("sidebar command rows forward mobile context to the shared CommandList", ()
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
       "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
       "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-      "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
       "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
     });
@@ -693,7 +687,6 @@ test("conversation Escape is captured even when the mobile sheet moved focus awa
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "htpr-7688-past-chats-first" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-    "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
     "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
   });

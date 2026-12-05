@@ -28,7 +28,7 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Agent and person ids stay distinct in assign, mention and lifecycle code.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
 - A ticket number never changes after creation.
-- Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off.
+- Feature flags are opt-in: only money, access, deletion, email, or root hydration changes require an Owner + QA flag; routine changes ship directly.
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 - Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.

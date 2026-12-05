@@ -68,7 +68,7 @@ export default function OAuthSuccessPage() {
     <div
       className={cn(
         "min-h-[100svh] w-full flex items-center justify-center",
-        "bg-[#0a0012] text-white",
+        "bg-pageBackground text-white-black",
         "p-8"
       )}
     >
@@ -76,17 +76,17 @@ export default function OAuthSuccessPage() {
         <Image
           src="/loginLogoMain.png"
           alt="Hypertask logo"
-          className="object-contain mb-3"
+          className="object-contain mb-3 invert dark:invert-0"
           width={48}
           height={48}
         />
 
         <div className="flex flex-row items-center justify-center gap-3 mb-2">
-          <h1 className="text-heading font-semibold text-white text-left">
+          <h1 className="text-heading font-semibold text-white-black text-left">
             {"You're almost there"}
           </h1>
         </div>
-        <p className="text-gray-400 text-content mb-6">
+        <p className="text-text-light-gray text-content mb-6">
           {redirectUri
             ? "Your MCP client will now be able to access this account."
             : "Return to your MCP client to finish setup, or stay in Hypertask."}
@@ -95,25 +95,25 @@ export default function OAuthSuccessPage() {
         {redirectUri ? (
           <>
             {bindError && (
-              <p className="text-red-400 text-meta mb-3">{bindError}</p>
+              <p className="text-pull-request-checks-red text-meta mb-3">{bindError}</p>
             )}
 
             {isRedirecting ? (
               <>
                 <div className="mb-6">
-                  <p className="text-gray-400 text-content mb-4">
+                  <p className="text-text-light-gray text-content mb-4">
                     Returning to your client…
                   </p>
                   <div className="flex items-center justify-center">
-                    <div className="w-6 h-6 border-2 border-[#6C47FF] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-6 h-6 border-2 border-shadcn-primary border-t-transparent rounded-full animate-spin" />
                   </div>
                 </div>
                 <button
                   onClick={handleContinueToApp}
                   className={cn(
                     "w-full py-3 px-6",
-                    "bg-[#6C47FF] hover:bg-[#5a3ed6]",
-                    "text-white font-medium rounded-lg",
+                    "bg-shadcn-primary",
+                    "text-primary-foreground font-medium rounded-lg hover:opacity-80",
                     "transition-colors"
                   )}
                 >
@@ -128,8 +128,8 @@ export default function OAuthSuccessPage() {
                   disabled={primaryDisabled}
                   className={cn(
                     "w-full py-3 px-6 mb-3",
-                    "bg-[#6C47FF] hover:bg-[#5a3ed6]",
-                    "text-white font-medium rounded-lg",
+                    "bg-shadcn-primary",
+                    "text-primary-foreground font-medium rounded-lg hover:opacity-80",
                     "transition-colors",
                     primaryDisabled && "opacity-50 cursor-not-allowed"
                   )}
@@ -146,8 +146,8 @@ export default function OAuthSuccessPage() {
                   disabled={isRedirecting}
                   className={cn(
                     "w-full py-3 px-6",
-                    "bg-transparent border border-gray-600 hover:border-gray-500",
-                    "text-gray-400 hover:text-white font-medium rounded-lg",
+                    "bg-transparent border border-border-light-gray-thin hover:border-text-light-gray",
+                    "text-text-light-gray hover:text-white-black font-medium rounded-lg",
                     "transition-colors",
                     isRedirecting && "opacity-50 cursor-not-allowed"
                   )}
@@ -162,8 +162,8 @@ export default function OAuthSuccessPage() {
             onClick={handleContinueToApp}
             className={cn(
               "w-full max-w-[288px] py-3 px-6",
-              "bg-[#6C47FF] hover:bg-[#5a3ed6]",
-              "text-white font-medium rounded-lg",
+              "bg-shadcn-primary",
+              "text-primary-foreground font-medium rounded-lg hover:opacity-80",
               "transition-colors"
             )}
           >

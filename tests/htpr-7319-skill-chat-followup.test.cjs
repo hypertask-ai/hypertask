@@ -327,7 +327,7 @@ async function withCompose(options, check) {
       addMessage: async (_id, message) => { persisted.push(message); const stored = { ...message, id: "server-intro-43" }; rows[0] = { ...rows[0], messages: [stored] }; return response({ message: stored }); },
     },
   };
-  const dockedChatScope = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", { ...basic, "@/lib/flags/definitions/htpr-7685-chat-follows-board": { HTPR_7685_CHAT_FOLLOWS_BOARD_FLAG: "htpr-7685-chat-follows-board" } });
+  const dockedChatScope = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", basic);
   const historyMocks = { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, "./useChatSessionSelection": require("./task-route-loader.cjs").load("src/hooks/MultiPages/AIChat/useChatSessionSelection.ts", { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, }), ...basic, "next/navigation": { usePathname: () => "/detail/project-15/7319" }, "@/utils/api/ai_chat": historyApi, "./useDockedChatScope": dockedChatScope };
   const paged = load("src/hooks/MultiPages/AIChat/usePagedChatHistory.ts", { ...historyMocks, "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null } });
   const { useSessionAndChatHistory } = load("src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts", { ...historyMocks, "./usePagedChatHistory": paged });
@@ -423,7 +423,7 @@ async function withCompose(options, check) {
 
 for (const paged of [false, true]) {
   test(`Compose opens before follow-up resolves with TypingIndicator, survives modal unmount, then persists one escaped intro and cached chips (${paged ? "paged" : "legacy"})`, async () => {
-    await withCompose({ paged, extraFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG] }, async (view) => {
+    await withCompose({ paged }, async (view) => {
       assert.deepEqual(view.navigations, ["/detail/project-15/7319"]);
       assert.equal(view.get(view.atoms.showAIChatInterfaceAtom), true);
       assert.equal(document.querySelector("[data-compose-task-writer]"), null);
@@ -486,8 +486,8 @@ test("missing follow-up output restores the normal intro and one ordinary questi
   });
 });
 
-test("skill generation suppresses competing questions even with the single questions-call flag off", async () => {
-  await withCompose({ disabledFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG] }, async (view) => {
+test("skill generation suppresses competing questions", async () => {
+  await withCompose({}, async (view) => {
     assert.equal(view.requests.length, 1);
     assert.ok(document.querySelector('[aria-label="AI is thinking"]'));
     assert.equal(view.introWrites.length, 0);

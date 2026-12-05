@@ -1,4 +1,4 @@
-import { RefusalError } from '@/lib/api/refusal'
+import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal'
 import { AgentWritingError } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isFeatureEnabled } from '@/lib/flags'
@@ -264,7 +264,7 @@ export async function resolveLabelIds(
 
     const { ids, unresolved } = matchLabelIds(projectLabels, labels);
     if (unresolved.length > 0) {
-        throw new Error(unresolvedLabelMessage(unresolved, projectLabels));
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: unresolvedLabelMessage(unresolved, projectLabels), forwarded: true });
     }
 
     return ids;
@@ -488,7 +488,7 @@ export async function createTask(data: {
         await enforceAgentWriting(userId, agentId, { title, description }, {}, { create: true, houseRules: true });
     }
     if (!projectUniqueIdentifier) {
-        throw new Error('Project identifier is required');
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project identifier is required', forwarded: true });
     }
 
     let tags: { id: string }[] = [];
@@ -503,7 +503,7 @@ export async function createTask(data: {
         const validIds = new Set(validLabels.map(l => l.id));
         const invalidIds = labelIds.filter(id => !validIds.has(String(id)));
         if (invalidIds.length > 0) {
-            throw new Error(`Label(s) not found in project: ${invalidIds.join(', ')}`);
+            throw new RefusalError({ status: 400, reason: 'invalid_field', message: `Label(s) not found in project: ${invalidIds.join(', ')}`, forwarded: true });
         }
         tags = validLabels.map(l => ({ id: l.id }));
     }
@@ -519,7 +519,7 @@ export async function createTask(data: {
     });
 
     if (!user) {
-        throw new Error('User not found');
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'User not found', forwarded: true });
     }
 
     const priority = priorityIndex > 0 
@@ -595,12 +595,10 @@ export async function createTask(data: {
     if (assigneeIds && assigneeIds.length > 0) {
         const memberCheck = await validateProjectMemberIds(projectId, assigneeIds);
         if (memberCheck.error) {
-            throw new Error(memberCheck.error.message);
+            throw new RefusalError({ status: 400, reason: 'invalid_field', message: memberCheck.error.message, forwarded: true });
         }
         if (memberCheck.invalidIds.length > 0) {
-            throw new Error(
-                `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be assigned.`
-            );
+            throw new RefusalError({ status: 400, reason: 'invalid_field', message: `User(s) ${memberCheck.invalidIds.join(', ')} are not members of this project and cannot be assigned.`, forwarded: true });
         }
         assigneesMinimal = await prisma.user.findMany({
             where: {
@@ -653,17 +651,20 @@ export async function createTask(data: {
 
     if (!response.ok) {
         const errorData = await response.json().catch(() => ({ message: 'Failed to create task' }));
-        throw Object.assign(
-            new Error(errorData.message || errorData.error || `API call failed with status ${response.status}`),
+        const message = errorData.message || errorData.error || `API call failed with status ${response.status}`;
+        const error = forwardedRefusal(response.status, errorData.code ?? 'invalid_field', message) ?? new ServerError(message);
+        Object.assign(
+            error,
             errorData,
             { status: response.status, statusCode: response.status },
         );
+        throw error;
     }
 
     const result = await response.json();
     
     if (result.error) {
-        throw new Error(result.message || 'Failed to create task');
+        throw new ServerError(result.message || 'Failed to create task');
     }
 
     const taskWithDescription = await prisma.task.findUnique({
@@ -672,7 +673,7 @@ export async function createTask(data: {
     });
 
     if (!taskWithDescription) {
-        throw new Error('Task was created but could not be retrieved');
+        throw new ServerError('Task was created but could not be retrieved');
     }
 
     const imageUrls =
@@ -698,7 +699,7 @@ export async function createTask(data: {
                 userId,
             });
         } catch (error) {
-            console.error('[mcp-task-create] feedback Slack line failed', { taskId: taskWithDescription.id, error });
+            console.warn('[mcp-task-create] feedback Slack line failed', { taskId: taskWithDescription.id, error });
         }
     })());
 

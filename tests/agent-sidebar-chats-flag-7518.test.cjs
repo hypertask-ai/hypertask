@@ -2,20 +2,19 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
+const load = loadModule;
 const definitionModule = load(path.join(root, "src/lib/flags/definitions/htpr-7518-agent-sidebar-chats.ts"));
 
 const definition = definitionModule.default ?? definitionModule;
 let flagMode = null;
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-require.cache[prismaPath] = { id: prismaPath, filename: prismaPath, loaded: true, exports: { default: {
+const prisma = { default: {
   featureFlag: { findUnique: async () => flagMode ? { mode: flagMode } : null },
   user: { findUnique: async ({ where }) => ({ email: where.id === 985 ? "valentin@hypertask.ai" : where.id === 6 ? "valentin.yeo@gmail.com" : "person@example.invalid" }) },
-} } };
-const flags = load(path.join(root, "src/lib/flags.ts"));
+} };
+const flags = load("src/lib/flags.ts", { "@/lib/prisma": prisma });
 
 test("all four modes honor the owner, QA and ordinary user boundary", async () => {
   for (const [mode, expected] of [
@@ -23,7 +22,7 @@ test("all four modes honor the owner, QA and ordinary user boundary", async () =
     ["OWNER_ONLY", [true, false, false]], ["OWNER_AND_QA", [true, true, false]], ["EVERYONE", [true, true, true]],
   ]) {
     flagMode = mode;
-    assert.deepEqual(await Promise.all([6, 985, 7].map((id) => flags.isFeatureEnabled(definition.key, id, { ...require.cache[prismaPath].exports.default }))), expected, String(mode));
+    assert.deepEqual(await Promise.all([6, 985, 7].map((id) => flags.isFeatureEnabled(definition.key, id, { ...prisma.default }))), expected, String(mode));
   }
   flagMode = null;
 });

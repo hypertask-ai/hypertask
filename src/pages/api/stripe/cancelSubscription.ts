@@ -61,7 +61,7 @@ export default async function checkoutsSessionHandler(
         console.log("🚀 ~ file: cancelSubscription.ts:35 ~ yearlySubscription:", yearlySubscription)
       return res.status(200).json({message:"Success"});
     } catch (e) {
-      console.error(e, `Stripe  error`);
+      console.error("[stripe/cancelSubscription] request failed");
    
       return res.status(500).end();
     }

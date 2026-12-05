@@ -21,7 +21,7 @@ export default async function handler(
   try {
     return res.status(200).json(await getUserDrafts(userId));
   } catch (error) {
-    console.log(error);
+    console.error("[drafts/getUserDrafts] request failed");
     return res.status(500).json(error);
   }
 }

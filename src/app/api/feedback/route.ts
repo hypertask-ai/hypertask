@@ -292,8 +292,8 @@ export async function POST(request: NextRequest) {
           throw new Error(`assign failed with status ${result.status}`);
         }
         if (recipientId === user.id) {
-          const assign = (result.json as any).body?.find(
-            (a: any) => a.userId === user.id && !a.agentId
+          const assign = result.json.body?.find(
+            (a) => a.userId === user.id && !a.agentId
           );
           await prisma.notification.create({
             data: {

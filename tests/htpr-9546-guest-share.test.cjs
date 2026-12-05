@@ -65,7 +65,7 @@ function followerNames(rows) {
 const taskDetailApi = load("src/utils/api/Task Detail/index.ts", {
   "@/models/model": {},
   "@prisma/client": {},
-  axios: { default: { post: async () => Promise.reject(new Error("refused")), get: async () => ({}) } },
+  "@/lib/httpClient": { postJsonWithResponse: async () => Promise.reject(new Error("refused")), getJsonWithResponse: async () => ({}) },
   "@/utils/api/global/apiHelpers/getTaskDetailMeta": {
     hasSessionCookie: () => false,
     getTaskDetailMeta: async () => ({}),
