@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { postJsonWithResponse } from "@/lib/httpClient";
+import axios from "axios";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useRecoilValue } from "@/lib/state";
@@ -26,7 +26,7 @@ export function TeamStartPlanButton({ teamId }: { teamId?: string }) {
 }
 
 export async function requestCheckout(body: unknown): Promise<string> {
-  const response = await postJsonWithResponse("/api/stripe/session/checkout", body);
+  const response = await axios.post("/api/stripe/session/checkout", body);
   const url = response.data?.url;
   if (typeof url !== "string" || !url.trim()) {
     throw new Error("Checkout is not ready. Please try again.");
@@ -35,9 +35,8 @@ export async function requestCheckout(body: unknown): Promise<string> {
 }
 
 function checkoutError(error: unknown): string {
-  const message = (error as { response?: { data?: { message?: unknown } } } | null)?.response?.data?.message;
-  if (typeof message === "string") {
-    return message;
+  if (axios.isAxiosError(error) && typeof error.response?.data?.message === "string") {
+    return error.response.data.message;
   }
   return error instanceof Error ? error.message : "Could not start checkout. Please try again.";
 }
@@ -69,7 +68,7 @@ export function StartPlanButton({ project, teamId, compact = false }: {
   const access = useQuery<PlanAccess>({
     queryKey: ["start-plan-access", currentUser?.id, billing?.teamId, boardUrl],
     enabled: eligibleBoard && Boolean(boardUrl),
-    queryFn: async () => (await postJsonWithResponse("/api/stripe/session/checkout", { ...body, action: "preview" })).data,
+    queryFn: async () => (await axios.post("/api/stripe/session/checkout", { ...body, action: "preview" })).data,
     retry: false,
     staleTime: 0,
     refetchInterval: (query) => query.state.data?.finishing ? 2000 : false,

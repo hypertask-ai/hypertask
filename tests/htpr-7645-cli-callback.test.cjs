@@ -52,9 +52,9 @@ async function withPage(query, check, { agentCodeSignIn = false, theme = 'light'
       '@/hooks/General/useCurrentUserCheckFromCookies': {
         __esModule: true, default: () => ({ id: 42, email: 'fixture@example.test' }),
       },
-      '@/lib/httpClient': {
-        postJsonWithResponse: async (url) => { minted.push(url); return { data: { code } }; },
-      },
+      axios: { __esModule: true, default: {
+        post: async (url) => { minted.push(url); return { data: { code } }; },
+      } },
       'react-hot-toast': { toast: { success() {}, error: (message) => errors.push(message) } },
       '@/utils/undoActions/helperFuncs': { cn: (...values) => values.join(' ') },
       '@/assets/hypertaskLogoWhite.png': { __esModule: true, default: 'fixture.png' },
