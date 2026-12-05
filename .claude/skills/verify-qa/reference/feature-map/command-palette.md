@@ -26,6 +26,7 @@
 - `ctrlk-tabs-on-top` With `htpr-8943-ctrlk-tabs-on-top` on and `htpr-8931-ctrlk-integrated-tabs` on, those tabs stay above the search box, so they do not jump when you switch to New Task.
 - `ctrlk-no-footer` With `htpr-8947-ctrlk-no-footer` on, Search hides the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
 - `ctrlk-filled-search` With `htpr-8954-ctrlk-filled-search` on, and both tab flags on, the search box uses the same fill as the New Task box and drops the lines above and below it.
+- `ctrlk-neutral-chrome` The Command menu's New badge and the Search Ask AI row label use neutral theme tokens, never purple. The palette frame and the phone comment box use 4px corners. The palette list and the phone sheet contain their own scroll, so the page behind does not move. Code: `src/components/Modals/commands/HTC/`, `src/components/commandModalPanels2.tsx`, `src/components/Modals/Sheets/MobileBottomSheet.tsx`, `src/app/search/SearchChipsInput.tsx`.
 
 ### Instant row highlight
 

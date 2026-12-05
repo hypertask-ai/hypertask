@@ -785,7 +785,7 @@ const Commands = (props: Props) => {
         ariaLabel="Commands mode"
         disabled={writing}
         buttonClassName="rounded-[4px]"
-        className={integratedTabsFlag && integratedTabs ? "flex-none" : `flex-none rounded-[5px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
+        className={integratedTabsFlag && integratedTabs ? "flex-none" : `flex-none rounded-[4px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
       />
     </div>
   ) : null;
@@ -796,7 +796,7 @@ const Commands = (props: Props) => {
   }} /> : null;
 
   const searchInput = (
-    <div className="flex items-center gap-2.5 rounded-[4px] px-4 ring-1 ring-inset ring-hypertasks-purple">
+    <div className="flex items-center gap-2.5 rounded-[4px] px-4 ring-1 ring-inset ring-container-outline">
       <Search strokeWidth={1.75} size={16} className="shrink-0 text-text-light-gray" />
       <ModalInput
         ref={setInputRef}
@@ -875,7 +875,7 @@ const Commands = (props: Props) => {
         modalClassName="pr-[var(--ht-ai-sidebar-width,0px)]"
         contentClassName={cn(
           "shadow-floating",
-          !isDemo && !isInteractive ? "rounded-[5px] overflow-visible" : "rounded-[5px] overflow-hidden",
+          !isDemo && !isInteractive ? "rounded-[4px] overflow-visible" : "rounded-[4px] overflow-hidden",
         )}
       >
         {isInteractive && (
@@ -888,7 +888,7 @@ const Commands = (props: Props) => {
         )}
 
         {!(integratedTabsFlag && integratedTabs) && modeSwitch}
-        <ModalBody className="  p-0 rounded-[5px]" data-build={buildId}>
+        <ModalBody className="  p-0 rounded-[4px]" data-build={buildId}>
           {integratedTabsFlag && integratedTabs && (isCompose || tabsOnTopFlag) && modeSwitch}
           {compose}
           {!isCompose && <>
