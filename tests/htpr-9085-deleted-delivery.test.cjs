@@ -28,6 +28,7 @@ function harness({ removeAt, ok = true, attemptCount = 0, authorized = true, per
         return row;
       },
       findUnique: async () => exists ? { ...row } : null,
+      findFirst: async () => exists ? { ...row } : null,
     },
     agentWebhookSubscription: {
       updateMany: async () => ({ count: exists ? 1 : 0 }),
@@ -36,7 +37,7 @@ function harness({ removeAt, ok = true, attemptCount = 0, authorized = true, per
         return {};
       },
     },
-    $transaction: async (operations) => Promise.all(operations),
+    $transaction: async (operations) => Array.isArray(operations) ? Promise.all(operations) : operations(db),
   };
   const worker = load("src/lib/agentWebhooks/delivery.ts", {
     "@/lib/prisma": { default: db },
