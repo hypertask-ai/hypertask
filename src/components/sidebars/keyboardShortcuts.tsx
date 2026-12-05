@@ -124,8 +124,8 @@ const KeyboardShortcuts = () => {
     <BackDropContainer className={"max-sm:!z-toast"}>
       <div
         id={DIV_ID_CONSTANTS.keyboardShortcuts}
-        style={{ fontSize: 14, right: shortcutsPanelRight(true) }}
-        className={`${panelClassName} max-sm:w-full max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[env(safe-area-inset-bottom)]`}
+        style={{ right: shortcutsPanelRight(true) }}
+        className={`${panelClassName} text-content max-sm:w-full max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[env(safe-area-inset-bottom)]`}
       >
         <div className={"max-sm:flex max-sm:items-start"}>
           <input

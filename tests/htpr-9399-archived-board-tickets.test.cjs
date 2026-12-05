@@ -5,7 +5,7 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 function flagState(enabled) {
   return { isFeatureEnabled: async () => enabled };
 }
-const flags = flagState(false);
+const flags = flagState(true);
 
 function createHarness(board) {
   const writes = [];

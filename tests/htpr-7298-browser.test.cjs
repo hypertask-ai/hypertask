@@ -163,7 +163,14 @@ function harness(options = {}) {
     '@/lib/flags': { isFeatureEnabled: async (_key) => options.flag !== false },
     '@/lib/turbopuffer': { default: { namespace: () => ({ query: async () => ({ rows: [] }) }) }, turbopufferNamespaces: { page: { name: 'pages' } } },
     '@/utils/controllers/projects/getAllIncludes': access,
-    '@/utils/controllers/turbopuffer/turbopufferHelper': { convertToPlain: (value) => value, upsertPageToTurbopuffer: async () => {}, deletePageFromTurbopuffer: async () => {} },
+    '@/utils/controllers/turbopuffer/turbopufferHelper': {
+      convertToPlain: (value) => value,
+      upsertPageToTurbopuffer: async () => {},
+      deletePageFromTurbopuffer: async () => {},
+      buildProjectFilter: (projectIds) => projectIds.length ? ['projectId', 'In', projectIds] : null,
+      embedQueryForSearch: async () => null,
+      getMultiQueryRows: (response) => response.results?.[0]?.rows ?? [],
+    },
     '@/utils/helperFunctions/markdownToHtml': { markdownToHtml: (value) => value },
     '@/utils/helperFunctions/sanitizeRichHtml': { sanitizeRichHtml: (value) => value },
   });
