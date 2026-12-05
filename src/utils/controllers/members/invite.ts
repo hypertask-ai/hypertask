@@ -1,6 +1,6 @@
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
 import { enqueueMemberJoined } from "@/lib/telemetry/inviteAnalytics";
-import { LogType, PrismaClient, Status } from "@prisma/client";
+import { LogType, Prisma, PrismaClient, Status } from "@prisma/client";
 import { CreateLogInput } from "@/models/model";
 import createLog from "../logs/createLog";
 
@@ -8,8 +8,20 @@ import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
 import { ensureTeamMembership } from "@/lib/teamMembership";
 import { updateTrial } from "./updateTrial";
-import { mutateAndSyncSeatBilling } from "@/lib/syncSeatBilling";
+import { mutateAndSyncSeatBilling, type SeatBillingMutation } from "@/lib/syncSeatBilling";
 import { HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, isFeatureEnabled } from "@/lib/flags";
+
+type AtomicJoinOutcome =
+  | { kind: "already" | "expired" | "invalid" }
+  | {
+      kind: "joined";
+      member: Prisma.MemberGetPayload<{
+        include: { user: true; project: { include: { team: true } } };
+      }>;
+      analyticsKey: string;
+      addedTeamSeat: boolean;
+      teamMemberDisplayName?: string;
+    };
 
 
 const membersInvite = async (userId:number, projectId:number, inviteKey?:string) => {
@@ -119,9 +131,9 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                 if (atomicJoin && project.teamId && project.team) {
                     const teamId = project.teamId;
                     const team = project.team;
-                    const { value: outcome } = await mutateAndSyncSeatBilling(teamId, async (assertHeld) => {
+                    const { value: outcome } = await mutateAndSyncSeatBilling<AtomicJoinOutcome>(teamId, async (assertHeld) => {
                         assertHeld();
-                        return prisma.$transaction(async (tx) => {
+                        return prisma.$transaction<SeatBillingMutation<AtomicJoinOutcome>>(async (tx) => {
                             assertHeld();
                             const alreadyMember = await tx.member.findFirst({
                                 where: { projectId, userId, agentId: null }
@@ -232,11 +244,13 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                     member = outcome.member;
                     processAnalyticsIntentSoon(outcome.analyticsKey);
 
-                    if ((team.subscriptionPlan?.length ?? 0) > 0 || !team.stripe_customer_id) {
-                        await updateTrial(userId).catch((error) => {
+                    if ((team.subscriptionPlan?.length ?? 0) > 0) {
+                        try {
+                            await updateTrial(userId);
+                            trialStatus = true;
+                        } catch (error) {
                             console.error("[membersInvite] failed to update trial after join:", error);
-                        });
-                        trialStatus = true;
+                        }
                     }
 
                     if (outcome.addedTeamSeat) {
