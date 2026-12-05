@@ -4,11 +4,11 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 process.env.STRIPE_SECRET_KEY ??= "sk_test_has_subscription";
 
-const HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG = "htpr-9926-subscription-state-guards";
+const HTPR_9926_PLAN_STATE_GUARDS_FLAG = "htpr-9926-plan-state-guards";
 let guardEnabled = true;
 const { hasSubscription } = loadModule("src/lib/subscription.ts", {
   "@/lib/prisma": { default: {} },
-  "@/lib/flags": { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG, isFeatureEnabled: async (key) => key === HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG && guardEnabled },
+  "@/lib/flags": { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled: async (key) => key === HTPR_9926_PLAN_STATE_GUARDS_FLAG && guardEnabled },
   "@/lib/seatBillingLock": { withTeamSeatBillingLock: async () => { throw new Error("default seat-billing lock must not be used in tests"); } },
 });
 

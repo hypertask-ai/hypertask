@@ -18,7 +18,7 @@ const { clearStoredSubscriptionEntitlement: clearEntitlement } = jiti(
   path.join(root, "src/lib/clearStoredSubscriptionEntitlement.ts"),
 );
 const { storePlanIdForTeam } = jiti(path.join(root, "src/app/api/ai/_lib/planGate.ts"));
-const HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG = "htpr-9926-subscription-state-guards";
+const HTPR_9926_PLAN_STATE_GUARDS_FLAG = "htpr-9926-plan-state-guards";
 const controllerSource = fs.readFileSync(
   path.join(
     root,
@@ -68,9 +68,9 @@ function loadController(prisma, options = {}) {
         clearEntitlement(teamId, subscriptionId, status, prisma),
     },
     "@/lib/flags": {
-      HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG,
+      HTPR_9926_PLAN_STATE_GUARDS_FLAG,
       isFeatureEnabled: async (key) =>
-        key === HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG && guardEnabled,
+        key === HTPR_9926_PLAN_STATE_GUARDS_FLAG && guardEnabled,
     },
   };
   const mod = { exports: {} };

@@ -1,7 +1,7 @@
 import type { Prisma, SubscriptionPlanStatus } from "@prisma/client";
 
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
-import { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { completePendingStripeCancellation } from "@/lib/pendingStripeSubscriptionCancellation";
 import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
@@ -103,7 +103,7 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
 
   assertHeld();
   const guardEnabled = await isFeatureEnabled(
-    HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG,
+    HTPR_9926_PLAN_STATE_GUARDS_FLAG,
     teamToPayFor.googleAccount.userId,
   );
 

@@ -11,7 +11,7 @@ import { allMonthlyPrices, allYearlyPrices } from "./subscriptionPlans";
 import { planKindFromStripePriceId } from "./planFromStripePriceId";
 import { stripeCustomerName } from "@/lib/stripeCustomerName";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
-import { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
 
 export const stripe = new Stripe(String(process.env.STRIPE_SECRET_KEY), {
@@ -134,7 +134,7 @@ export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = h
       })
     : null;
   const customerId = team?.stripe_customer_id;
-  const guardEnabled = await isFeatureEnabled(HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG, team?.googleAccount?.userId ?? 0);
+  const guardEnabled = await isFeatureEnabled(HTPR_9926_PLAN_STATE_GUARDS_FLAG, team?.googleAccount?.userId ?? 0);
   if (!team || !customerId) return freeSubscriptionState();
 
   let activeSubscription = await activeStripeSubscription(deps.stripe, customerId);
