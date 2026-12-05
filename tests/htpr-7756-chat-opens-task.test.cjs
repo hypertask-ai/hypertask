@@ -120,7 +120,7 @@ for (const enabled of [true, false]) {
     assert.deepEqual(result.tasks, [{ ...task, blockingTasks: [] }]);
     assert.equal(Object.hasOwn(result, "navigation_emitted"), false);
     assert.deepEqual(h.events, []);
-    assert.deepEqual(h.flags, [[flag, user.id]]);
+    assert.deepEqual(h.flags, []);
   });
 }
 
