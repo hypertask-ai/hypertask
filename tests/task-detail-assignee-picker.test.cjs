@@ -133,7 +133,6 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
     ...common, "@prisma/client": {}, "@/utils/helperFunctions/hasFigmaEmbed": { hasFigmaEmbed: () => false },
     "axios": { default: { post: async () => assert.fail("Unexpected blocker write") } },
     "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
-    "@/lib/flags/definitions/htpr-8804-visible-links-first": { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG: "htpr-8804-visible-links-first" },
     "@/components/Modals/LinksModal/visibleLinks": {},
   }, "useTaskDetailCommentActions");
   const useNavigation = load("src/app/detail/[...slug]/useTaskDetailNavigationActions.tsx", {
@@ -143,7 +142,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
   const useReactions = load("src/hooks/Task Detail/CommentAndDescriptionHooks/useDescriptionReactions.ts", {
     "@/lib/constants/constants": {}, "@/lib/constants/TaskDetail": {}, "@/store": {},
     "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => state },
-    "axios": { default: { post: () => new Promise(resolve => { resolveReaction = resolve; }) } },
+    "@/lib/httpClient": { postJson: () => new Promise(resolve => { resolveReaction = resolve; }) },
     "@/lib/realtime/taskDetailRefresh": refresh,
     "@/lib/state": { useRecoilState: () => [user, noop] },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -220,7 +219,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
       await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
     },
     async startReaction() { await React.act(async () => { pendingReaction = state.reactions.emojiClickHandlerDescriptionr({ unified: "1f44d" }); }); },
-    async completeReaction() { await React.act(async () => { resolveReaction({ data: [{ emoji: "thumbs-up" }] }); await pendingReaction; }); },
+    async completeReaction() { await React.act(async () => { resolveReaction([{ emoji: "thumbs-up" }]); await pendingReaction; }); },
     async refreshMembers() { members = { ...members }; await React.act(async () => state.setCurrentTask(current => ({ ...current }))); },
     checked: () => Boolean(document.querySelector("[data-checked]")),
     async refresh() { await React.act(async () => {

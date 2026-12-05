@@ -20,7 +20,10 @@ import { SESSION_COOKIE, verifySession } from "@/lib/auth/session";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 
 const route = taskWriteRoute({
-  schema: z.custom<Record<string, any>>((body) => !!((body as any)?.taskId && (body as any)?.status)),
+  schema: z.custom<Record<string, any>>((body) => {
+    const fields = body as { taskId?: unknown; status?: unknown } | null | undefined;
+    return !!(fields?.taskId && fields?.status);
+  }),
   validationMessage: "Missing required field",
   operation: async ({ taskId, status, agentId, column }, session, request) => {
     const target = z.object({ projectId: z.number().int().positive(), sectionId: z.number().int().positive() }).optional().safeParse(column);

@@ -1,8 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { logDesktopCliAuthorization } from "@/lib/auth/desktopCliTokenUser";
 import prisma from '@/lib/prisma';
 import type { ProductToursData } from '@/lib/tours';
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+
+const tourBodySchema = z.object({
+  tourId: z.string().min(1),
+  completed: z.boolean().optional(),
+  skipped: z.boolean().optional(),
+});
 
 export async function POST(request: NextRequest) {
   const session = await getSessionUser(request.headers);
@@ -14,16 +21,15 @@ export async function POST(request: NextRequest) {
   let status = 500;
 
   try {
-    const { tourId, completed, skipped } = await request.json() as {
-      tourId?: string;
-      completed?: boolean;
-      skipped?: boolean;
-    };
-
-    if (!tourId) {
+    const parsed = tourBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
       status = 400;
-      return NextResponse.json({ message: 'tourId is required' }, { status });
+      const message = parsed.error.issues[0].path[0] === "tourId"
+        ? 'tourId is required'
+        : 'Invalid request';
+      return NextResponse.json({ message }, { status });
     }
+    const { tourId, completed, skipped } = parsed.data;
 
     const userSetting = await prisma.userSetting.findUnique({
       where: { userId: userId },

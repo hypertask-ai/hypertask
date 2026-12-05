@@ -2,7 +2,7 @@
 import { useLayoutEffect } from 'react'
 import useCurrentUserCheckFromCookies from '@/hooks/General/useCurrentUserCheckFromCookies'
 import { useRouter } from 'next/navigation'
-import { destroyCookie } from 'nookies'
+import { destroyClientCookie } from '@/lib/clientCookies'
 
 const Page = () => {
   const currentUser = useCurrentUserCheckFromCookies()
@@ -12,10 +12,10 @@ const Page = () => {
     if (currentUser) {
       console.error('🚨 User reached root route - this should not happen. Logging out user.')
       
-      destroyCookie(null, 'nookies_user')
-      destroyCookie(null, 'previousBoard')
-      destroyCookie(null, 'theme')
-      destroyCookie(null, 'signup_source')
+      destroyClientCookie('nookies_user', { path: '/' })
+      destroyClientCookie('previousBoard', { path: '/' })
+      destroyClientCookie('theme', { path: '/' })
+      destroyClientCookie('signup_source', { path: '/' })
       
       if (typeof window !== 'undefined') {
         localStorage.clear()

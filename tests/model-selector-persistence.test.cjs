@@ -24,6 +24,12 @@ const stub = (filename, exports) => {
   require.cache[filename] = { id: filename, filename, loaded: true, exports };
 };
 const stubSource = (file, exports) => stub(path.join(root, file), exports);
+const httpWrites = [];
+stubSource("src/lib/httpClient.ts", {
+  getJson: async () => ({}),
+  postJson: async (url, body) => { httpWrites.push(body); return { status: 200, data: {} }; },
+  postJsonWithResponse: async (url, body) => { httpWrites.push(body); return { status: 200, data: {} }; },
+});
 stubSource("src/lib/state.tsx", {
   useRecoilValue: () => ({ teamId: "fixture-team" }),
   useSetRecoilState: () => () => {},
@@ -72,7 +78,8 @@ async function withPicker(run, { preferenceHook = false, initialFlags, mobile = 
   });
   const originalGet = axios.get;
   const originalPost = axios.post;
-  const writes = [];
+  httpWrites.length = 0;
+  const writes = httpWrites;
   axios.get = async () => ({ data: {} });
   axios.post = async (_url, body) => { writes.push(body); return { status: 200, data: {} }; };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

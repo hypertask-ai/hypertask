@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7856-summary-context";
 const access = { ownerId: 985 };
 const task = {
   id: 42,
@@ -20,18 +19,9 @@ const task = {
   })),
 };
 
-function contextLoader({ summary = task.Task_Summary, readable = true, enabled = true } = {}) {
+function contextLoader({ summary = task.Task_Summary, readable = true } = {}) {
   const queries = [];
   const context = load("src/app/api/ai/_lib/currentTaskContext.ts", {
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "htpr-8987-chat-blocker-read") return false;
-      assert.equal(key, flag);
-      assert.equal(userId, 985);
-      return enabled;
-    } },
-    "@/lib/flags/definitions/htpr-8987-chat-blocker-read": {
-      HTPR_8987_CHAT_BLOCKER_READ_FLAG: "htpr-8987-chat-blocker-read",
-    },
     "@/lib/prisma": { default: { task: { findMany: async (query) => {
       queries.push(query);
       return readable ? [{ ...task, Task_Summary: summary, comments: task.comments.slice(0, query.select.comments.take) }] : [];
@@ -83,7 +73,7 @@ async function modelTurn(context) {
 }
 
 test("chat model-turn boundary sends stored summary and precisely the latest 20 of 200 comments", async () => {
-  const h = contextLoader({ enabled: true });
+  const h = contextLoader();
   const prompt = await modelTurn(h);
   assertCompact(prompt);
   assert.equal(h.queries[0].select.comments.take, 20);
@@ -92,7 +82,7 @@ test("chat model-turn boundary sends stored summary and precisely the latest 20 
 });
 
 test("Task Writer keeps full context even when the flag is on and a summary exists", async () => {
-  const h = contextLoader({ enabled: true });
+  const h = contextLoader();
   const context = await h.loadCurrentTaskContext([42], 985, undefined, { role: "primary", projectId: 15, fullTicketContext: true });
   assert.match(context, /<h2>Original requirement<\/h2>/);
   assert.equal((context.match(/- Reader: Comment /g) || []).length, 200);
@@ -101,7 +91,7 @@ test("Task Writer keeps full context even when the flag is on and a summary exis
 
 for (const summary of [[], [{ content: "  " }], [{ content: null }]]) {
   test(`missing summary preserves description text and recent comments: ${JSON.stringify(summary)}`, async () => {
-    const h = contextLoader({ summary, enabled: true });
+    const h = contextLoader({ summary });
     const context = await h.loadCurrentTaskContext([42], 985, undefined, {});
     assert.match(context, /Ticket description .*Original requirement Keep full HTML for edits\./);
     assert.doesNotMatch(context, /<h2>/);
@@ -110,7 +100,7 @@ for (const summary of [[], [{ content: "  " }], [{ content: null }]]) {
 }
 
 test("compact loader preserves denied access and skips absent ticket context", async () => {
-  const h = contextLoader({ readable: false, enabled: true });
+  const h = contextLoader({ readable: false });
   assert.equal(await h.loadCurrentTaskContext([42], 985, undefined, { projectId: 15 }), "");
   assert.deepEqual(h.queries[0].where.project, { ...access, id: 15 });
   assert.equal(await h.loadCurrentTaskContext([], 985, undefined, {}), "");
@@ -118,7 +108,7 @@ test("compact loader preserves denied access and skips absent ticket context", a
 });
 
 test("compact formatting bounds raw fixtures and keeps empty tickets readable", () => {
-  const { formatTaskContext } = contextLoader({ enabled: true });
+  const { formatTaskContext } = contextLoader();
   assertCompact(formatTaskContext(task, "primary", true));
   const context = formatTaskContext({ ...task, Task_Summary: [], description_: null, comments: [] }, "related", true);
   assert.match(context, /RELATED TICKET/);

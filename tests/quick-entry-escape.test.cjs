@@ -46,7 +46,7 @@ test("quick-entry Escape cancels only the card, discards its text, and never sub
     "@/lib/flags/keys": {},
     "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center" },
     "react-hot-toast": { default: () => {} },
-    "axios": { default: { post: () => assert.fail("cancellation must not write") } },
+    "@/lib/httpClient": { postJson: () => assert.fail("cancellation must not write") },
   };
   function load(relativePath) {
     const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {

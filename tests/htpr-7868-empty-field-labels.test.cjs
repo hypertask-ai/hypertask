@@ -4,14 +4,10 @@ const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-7868-empty-field-labels";
 const noop = () => {};
 const marker = (name) => () => React.createElement("i", { "data-part": name });
 const mobile = React.createContext(false);
-let flagOn = true;
-
-const flagModule = loadModule("src/lib/flags/definitions/htpr-7868-empty-field-labels.ts");
-const useFlag = { useFlag: (key) => key === FLAG && flagOn };
+const useFlag = { useFlag: () => false };
 const sharedRows = {
   ClickableSpan: ({ title }) => React.createElement("span", { "data-empty": title }, title),
   LocalRightSideInfo: ({ title }) => React.createElement("label", null, title),
@@ -107,32 +103,18 @@ const render = (Component, props = {}, isMobile = false) =>
 const emptyTask = { id: 42, projectId: 15, title: "Empty", section: "Bugs", project: { title: "Board" } };
 const panelProps = (currentTask, estimate_) => ({ currentTask, _parsedTask: currentTask, followers: [], sectionsForProjectTQ: [], labelsFromTQ: [], estimate_, removeRelationHandler: noop });
 
-test("flag is an improvement that defaults to Everyone", () => {
-  assert.equal(flagModule.HTPR_7868_EMPTY_FIELD_LABELS_FLAG, FLAG);
-  assert.equal(flagModule.default.key, FLAG);
-  assert.equal(flagModule.default.kind, "improvement");
-  assert.equal(flagModule.default.defaultMode, "EVERYONE");
-});
-
 test("ticket panel hides empty due date and size rows", () => {
-  for (const on of [true, false]) {
-    flagOn = on;
-    const html = render(panel, panelProps(emptyTask));
-    assert.doesNotMatch(html, /Due date|Task size|No due date|No size|data-empty="-"/);
-  }
+  const html = render(panel, panelProps(emptyTask));
+  assert.doesNotMatch(html, /Due date|Task size|No due date|No size|data-empty="-"/);
 });
 
-test("the saved no-size placeholder reads No size with the flag on and a dash with it off", () => {
-  flagOn = true;
+test("the saved no-size placeholder reads No size", () => {
   assert.doesNotMatch(render(panel, panelProps(emptyTask, { estimate_index: 0 })), /Task size/);
   modalForm = { estimate: { estimate_index: 0 } };
   assert.match(render(modal), /<span data-empty="No size">No size<\/span>/);
-  flagOn = false;
-  assert.match(render(modal), /<span data-empty="-">-<\/span>/);
 });
 
-test("ticket panel shows real values untouched with the flag on", () => {
-  flagOn = true;
+test("ticket panel shows real values untouched", () => {
   const html = render(panel, panelProps({ ...emptyTask, dueDate: "2026-12-01" }, { estimate_index: 3 }));
   assert.match(html, /<time>2026-12-01<\/time>/);
   assert.match(html, /<span data-empty="Medium">Medium<\/span>/);
@@ -140,7 +122,6 @@ test("ticket panel shows real values untouched with the flag on", () => {
 });
 
 test("new task window says No due date and No size when both are empty", () => {
-  flagOn = true;
   modalForm = {};
   const html = render(modal);
   assert.match(html, /<span data-empty="No due date">No due date<\/span>/);
@@ -148,17 +129,11 @@ test("new task window says No due date and No size when both are empty", () => {
   assert.doesNotMatch(html, /data-empty="-"/);
 });
 
-test("new task window keeps the dash with the flag off and real values with it on", () => {
-  flagOn = false;
-  modalForm = {};
-  const off = render(modal);
-  assert.doesNotMatch(off, /No due date|No size/);
-  assert.equal(off.match(/data-empty="-"/g).length, 2);
-  flagOn = true;
+test("new task window keeps real values when they are set", () => {
   modalForm = { dueDate: new Date("2026-12-01T00:00:00Z"), estimate: { estimate_index: 3 } };
-  const on = render(modal);
-  assert.doesNotMatch(on, /No due date|No size/);
-  assert.match(on, /<span data-empty="Medium">Medium<\/span>/);
+  const html = render(modal);
+  assert.doesNotMatch(html, /No due date|No size/);
+  assert.match(html, /<span data-empty="Medium">Medium<\/span>/);
 });
 
 test("the new empty labels use the same muted style as No Priority on phones", () => {

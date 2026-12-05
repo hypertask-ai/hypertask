@@ -115,6 +115,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
   const { editor } = useTiptap({
     mode: "read-edit-description",
     defaultContent: page.contentHtml,
+    ariaLabel: "Page content",
   });
 
   const openImageGallery = useCallback((

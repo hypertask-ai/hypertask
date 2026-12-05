@@ -13,7 +13,6 @@ import { ArrowLeft, Menu, Plus, Settings, Square, SquareCheck, Trash2 } from "lu
 
 import { ModalBody, ModalFooter, ModalHeader } from "reactstrap";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
-import { parseCookies } from "nookies";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetAllManageColumns } from "@/hooks/MultiPages/useGetAllManageColumns";
 import globalConstants from "@/lib/constants";

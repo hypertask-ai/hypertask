@@ -330,10 +330,10 @@ test('board chip without a current or remembered board lets the user pick before
     assert.equal(chip().textContent, 'Choose a board');
     await press('B', boardKey());
     await press('Enter', { code: 'Enter' });
-    assert.equal(chip().textContent, 'QA Sandbox');
+    assert.equal(chip().textContent, 'Design');
     await type('Create on the chosen board');
     await press('Enter', { code: 'Enter' });
-    assert.equal(requests[0].body.project.id, 7);
+    assert.equal(requests[0].body.project.id, 9);
   });
 });
 

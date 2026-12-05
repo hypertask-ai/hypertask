@@ -1,11 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 process.env.NEXT_PUBLIC_BASEURL = "https://app.hypertask.ai";
 
-const root = path.resolve(__dirname, "..");
 let authContext;
 let activeWebhook;
 let pendingRows;
@@ -14,9 +12,10 @@ let rawQueries;
 let chatAllEnabled;
 let heartbeatReads;
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 function sqlText(args) {
@@ -144,11 +143,7 @@ stubModule("src/lib/agents/chatTicketProposal.ts", {
   serializeChatTicketProposal: () => null,
 });
 
-const load = (relativePath, entry) =>
-  createJiti(path.join(root, `tests/${entry}.cjs`), {
-    alias: { "@": path.join(root, "src") },
-    interopDefault: true,
-  })(path.join(root, relativePath));
+const load = (relativePath) => loadModule(relativePath, stubs);
 
 const pendingRoute = load(
   "src/app/api/mcp/chat/pending/route.ts",

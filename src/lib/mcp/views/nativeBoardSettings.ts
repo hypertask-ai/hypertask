@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusalError';
 import prisma from '@/lib/prisma';
 import { sanitizeBoardFilters } from '@/utils/helperFunctions/Views/BoardFilterSanitizer';
 
@@ -69,33 +70,33 @@ function validateTypedPayload(type: string, item: Record<string, unknown>) {
 }
 
 export function normalizeNativeBoardFilters(value: unknown) {
-  if (!isRecord(value)) throw new Error('board_filters must be an object');
+  if (!isRecord(value)) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters must be an object', forwarded: true });
   if (value.matchFilters !== 'ALL' && value.matchFilters !== 'ANY') {
-    throw new Error("board_filters.matchFilters must be 'ALL' or 'ANY'");
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: "board_filters.matchFilters must be 'ALL' or 'ANY'", forwarded: true });
   }
   if (!Array.isArray(value.addedFilters) || value.addedFilters.length > 20) {
-    throw new Error('board_filters.addedFilters must contain at most 20 filters');
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters.addedFilters must contain at most 20 filters', forwarded: true });
   }
   const seenTypes = new Set<string>();
   for (const entry of value.addedFilters) {
     if (!isRecord(entry) || typeof entry.type !== 'string' || !FILTER_TYPES.has(entry.type)) {
-      throw new Error('board_filters contains an unsupported filter type');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters contains an unsupported filter type', forwarded: true });
     }
     if (seenTypes.has(entry.type)) {
-      throw new Error(`board_filters contains duplicate ${entry.type} filters`);
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: `board_filters contains duplicate ${entry.type} filters`, forwarded: true });
     }
     seenTypes.add(entry.type);
     if (!Array.isArray(entry.searchPayload) || entry.searchPayload.length > 100) {
-      throw new Error('Each board filter must contain at most 100 values');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Each board filter must contain at most 100 values', forwarded: true });
     }
     if (entry.type === 'Assignees' && entry.searchPayload.length === 0) {
-      throw new Error('board_filters.Assignees must contain at least one assignee');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters.Assignees must contain at least one assignee', forwarded: true });
     }
     if (entry.type === 'DueDate' && entry.searchPayload.length !== 1) {
-      throw new Error('board_filters.DueDate must contain exactly one value');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters.DueDate must contain exactly one value', forwarded: true });
     }
     if (entry.searchPayload.some((item) => !isRecord(item))) {
-      throw new Error(`board_filters.${entry.type} values must be objects`);
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: `board_filters.${entry.type} values must be objects`, forwarded: true });
     }
     if (
       entry.type === 'Labels' &&
@@ -104,7 +105,7 @@ export function normalizeNativeBoardFilters(value: unknown) {
         return typeof id !== 'string' || id.length === 0;
       })
     ) {
-      throw new Error('board_filters.Labels values must contain label ids');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters.Labels values must contain label ids', forwarded: true });
     }
     if (
       entry.type === 'Assignees' &&
@@ -114,39 +115,39 @@ export function normalizeNativeBoardFilters(value: unknown) {
           !(typeof id === 'number' && Number.isSafeInteger(id) && id > 0);
       })
     ) {
-      throw new Error('board_filters.Assignees values must contain member or agent ids');
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters.Assignees values must contain member or agent ids', forwarded: true });
     }
     if (
       entry.searchPayload.some((item) =>
         !validateTypedPayload(entry.type as string, item as Record<string, unknown>))
     ) {
-      throw new Error(`board_filters.${entry.type} contains an invalid value`);
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: `board_filters.${entry.type} contains an invalid value`, forwarded: true });
     }
     if (entry.match !== undefined && entry.match !== 'ALL' && entry.match !== 'ANY' && !(entry.type === 'Labels' && entry.match === 'HIDE')) {
-      throw new Error("Each board filter match must be 'ALL' or 'ANY'");
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: "Each board filter match must be 'ALL' or 'ANY'", forwarded: true });
     }
     if (
       entry.match === 'ALL' &&
       entry.type !== 'Labels' &&
       entry.type !== 'Assignees'
     ) {
-      throw new Error(`board_filters.${entry.type} only supports match 'ANY'`);
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: `board_filters.${entry.type} only supports match 'ANY'`, forwarded: true });
     }
   }
   const sanitized = sanitizeBoardFilters(value);
   if (JSON.stringify(sanitized).length > 64_000) {
-    throw new Error('board_filters is too large');
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'board_filters is too large', forwarded: true });
   }
   return sanitized;
 }
 
 export async function canonicalBoardColumns(projectId: number, visibleSectionIds: unknown) {
   if (!Array.isArray(visibleSectionIds)) {
-    throw new Error('visible_section_ids must be an array');
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'visible_section_ids must be an array', forwarded: true });
   }
   if (visibleSectionIds.some((id) =>
     typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)) {
-    throw new Error('visible_section_ids must contain positive integers');
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'visible_section_ids must contain positive integers', forwarded: true });
   }
   const ids = [...new Set(visibleSectionIds as number[])];
   const sections = await prisma.section.findMany({
@@ -156,7 +157,7 @@ export async function canonicalBoardColumns(projectId: number, visibleSectionIds
   });
   const existing = new Set(sections.map((section) => section.id));
   const missing = ids.find((id) => !existing.has(id));
-  if (missing !== undefined) throw new Error(`section ${missing} does not belong to this board`);
+  if (missing !== undefined) throw new RefusalError({ status: 400, reason: 'invalid_field', message: `section ${missing} does not belong to this board`, forwarded: true });
   const visible = new Set(ids);
   return sections.map((section) => ({
     ...section,

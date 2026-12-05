@@ -192,8 +192,9 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
 
   return (
     <div
+      data-testid="rte-mention-list"
       style={{ WebkitOverflowScrolling: "touch" }}
-      className="relative max-h-[min(18rem,calc(100dvh_-_24px))] w-[280px] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation rounded-[4px] border-border-self-comment bg-mentionList p-[3px] text-content text-text-light-gray shadow-customshadow-1 scrollbar-none sm:w-[500px]"
+      className="relative max-h-[min(18rem,calc(100dvh_-_24px))] w-[280px] overflow-y-auto overscroll-contain touch-pan-y touch-manipulation rounded-[4px] border-[1px] border-border-self-comment bg-mentionList p-1.5 text-content text-text-light-gray shadow-customshadow-1 scrollbar-none sm:w-[500px]"
       onWheel={(e) => e.stopPropagation()}
       onTouchMove={touchMoveHandler}
     >
@@ -207,7 +208,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
           <React.Fragment key={index}>
             {ignoreItems.includes(item?.type ?? "") && (item.count ?? 0) > 0 ? (
               <h1
-                className="text-white-black"
+                className="px-2 pb-1 pt-2 text-meta font-semibold text-white-black first:pt-1"
                 id={`mention-button-${index}`}
               >
                 {item.name}
@@ -216,7 +217,7 @@ const MentionList = forwardRef<MentionListRef, MentionListProps>((props, ref) =>
               !ignoreItems.includes(item.type ?? "") && (
                 <button
                   onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex w-full items-center gap-[5px] rounded-[4px] border border-transparent px-[6px] py-[3px] text-left ${
+                  className={`flex w-full items-center gap-[5px] rounded-[4px] border-0 px-2 py-1 text-left leading-normal ${
                     index === selectedIndex
                       ? "bg-[var(--bg-editor-mention-selected)]"
                       : ""

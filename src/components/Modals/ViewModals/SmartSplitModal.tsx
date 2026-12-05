@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Sparkles, Trash2, X } from "lucide-react";
 import { ModalBody, ModalFooter } from "reactstrap";
 import toast from "react-hot-toast";
-import nookies from "nookies";
+import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import { notifyError } from "@/lib/errors/userError";
 
 import {
@@ -48,9 +48,9 @@ const SmartSplitModal = ({ projectId, view, label, onClose }: Props) => {
   const updateActiveViewUrl = (slug?: string | null) => {
     const activeViewId = currentProject?.project_view?.user_project_views[0]?.appliedView?.id;
     if (!view || activeViewId !== view.id) return;
-    nookies.destroy(null, "previousBoard", { path: "/" });
+    destroyClientCookie("previousBoard", { path: "/" });
     if (slug) {
-      nookies.set(null, "previousBoard", `project-${projectId}|&|${slug}`, {
+      setClientCookie("previousBoard", `project-${projectId}|&|${slug}`, {
         maxAge: 600 * 60 * 24 * 7,
         path: "/",
       });

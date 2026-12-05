@@ -900,8 +900,7 @@ export async function GET(request: NextRequest) {
 
     const presentedTasks = taskList.map((task) => withTaskPresentation(task))
     const projectedTasks = listQuery?.fields.length
-      // @ts-expect-error TaskListItem has no string index signature
-      ? projectRows(presentedTasks as Array<Record<string, unknown>>, listQuery.fields)
+      ? projectRows(presentedTasks, listQuery.fields)
       : presentedTasks
 
     const nextCursor =
@@ -911,7 +910,7 @@ export async function GET(request: NextRequest) {
 
     const response: ListTasksResponse = {
       success: true,
-      tasks: projectedTasks as TaskListItem[],
+      tasks: projectedTasks,
       total,
       limit,
       offset: usesCursor ? 0 : offset,

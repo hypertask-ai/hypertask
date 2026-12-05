@@ -90,7 +90,6 @@ function harness({ switches = {}, saved = {}, waits = true, user = { id: 7 }, pa
   const flags = {
     "htpr-7650-ai-chat-open-switches": true,
     "htpr-8038-chat-opener-ready": true,
-    "htpr-8052-fullscreen-chat-return": true,
     "htpr-7530-keep-ai-chat-closed": true,
     "htpr-7983-free-mode-signup": true,
     [WAITS]: waits,
@@ -177,6 +176,7 @@ function sessionRestoreHarness({ saved = {}, waits = true } = {}) {
     "@/lib/flags/keys": { HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG: "htpr-7530-keep-ai-chat-closed" },
     "@tanstack/react-query": { useQueryClient: () => ({ setQueryData() {}, invalidateQueries() {} }) },
     axios: { __esModule: true, default: { post: () => Promise.resolve() } },
+    "@/lib/httpClient": { postJson: () => Promise.resolve() },
     "./useHydrated": { useHydrated: () => true },
     "./useGetUserPreferences": {
       useGetUserPreferences: () => ({

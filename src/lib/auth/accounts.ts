@@ -1,6 +1,6 @@
 "use client";
 
-import nookies, { parseCookies } from "nookies";
+import { parseClientCookies, setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import authConfig from "@/lib/configs/auth.config";
 import { authClient } from "@/lib/auth/betterAuthClient";
 import type { ForceSignOutResult } from "@/lib/auth/session";
@@ -55,7 +55,7 @@ export const listAccounts = async (): Promise<SwitchAccount[]> =>
 
 export const getActiveAccountId = (): number | null => {
   try {
-    const c = parseCookies();
+    const c = parseClientCookies();
     if (!c?.[authConfig.cookies.user]) return null;
     const u = JSON.parse(c[authConfig.cookies.user]);
     return u?.id ?? null;
@@ -66,7 +66,7 @@ export const getActiveAccountId = (): number | null => {
 
 export const getCurrentAccount = (): SwitchAccount | null => {
   try {
-    const c = parseCookies();
+    const c = parseClientCookies();
     const raw = c?.[authConfig.cookies.user];
     if (!raw) return null;
     const u = JSON.parse(raw);
@@ -162,7 +162,7 @@ export const signOutAllAccounts = async (): Promise<boolean> => {
 
 export const addAccount = (): void => {
   if (typeof window === "undefined") return;
-  nookies.set(null, ADD_ACCOUNT_COOKIE, "1", {
+  setClientCookie(ADD_ACCOUNT_COOKIE, "1", {
     maxAge: 60 * 10,
     path: authConfig.cookies.options.path,
   });
@@ -171,7 +171,7 @@ export const addAccount = (): void => {
 
 export const clearAddAccountFlag = (): void => {
   if (typeof window === "undefined") return;
-  nookies.destroy(null, ADD_ACCOUNT_COOKIE, {
+  destroyClientCookie(ADD_ACCOUNT_COOKIE, {
     path: authConfig.cookies.options.path,
   });
 };

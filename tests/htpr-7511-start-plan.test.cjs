@@ -77,8 +77,11 @@ async function withButton(fn, backend) {
     "@/lib/flags/keys": {},
     "next/navigation": { useRouter: () => router },
   });
+  const jsonClient = {
+    postJson: async (url, body) => url === "/api/projects/getAll" ? [freeBoard()] : (await axios.post(url, body)).data,
+  };
   const trialHook = load("src/hooks/General/useTrial.ts", {
-    axios, "next/navigation": { useRouter: () => router },
+    "@/lib/httpClient": jsonClient, "next/navigation": { useRouter: () => router },
     "@/lib/constants/APIRouteConstants": { CHECKOUT_SESSION_API_ENDPOINT: "/api/stripe/session/checkout" },
     "@/lib/constants/constants": { createCheckoutParam: (teamInfo, plan, selectedTime, mode, returnUrl, cancelUrl) => ({
       teamId: teamInfo.teamId, stripe_customer_id: teamInfo.stripe_customer_id, googleAccountId: teamInfo.googleAccountId,

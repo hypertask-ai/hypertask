@@ -1,3 +1,4 @@
+import { forwardedRefusal, RefusalError, ServerError } from '@/lib/api/refusal';
 import { agentIdSchema } from "@/lib/identity";
 import prisma from "@/lib/prisma";
 import { clearHumanAssignees } from "@/utils/controllers/assignees/assign";
@@ -21,10 +22,9 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                     ctx.teamScope
                 );
                 if (clearResult.status !== 200) {
-                    throw new Error(
-                        (clearResult.json as { message?: string }).message ??
-                            'Failed to clear assignees'
-                    );
+                    const message = (clearResult.json as { message?: string }).message ??
+                            'Failed to clear assignees';
+                    throw forwardedRefusal(clearResult.status, (clearResult.json as { code?: string }).code ?? 'invalid_field', message, 'assignee') ?? new ServerError(message);
                 }
             }
             return { success: true, taskId: task.id };
@@ -51,7 +51,7 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
 
                 const mcpAuthorization = request.headers.get('Authorization')
                 if (!mcpAuthorization?.startsWith('Bearer ')) {
-                    throw new Error('Missing Authorization for assignee update');
+                    throw new RefusalError({ status: 401, reason: 'unauthorized', message: 'Missing Authorization for assignee update' });
                 }
                 const assignUrl = `${baseUrl}/api/mcp/assignees/assign`;
                 const assignResponse = await fetch(assignUrl, {
@@ -71,11 +71,10 @@ export async function updateTaskAssignees(context: TaskUpdateFieldContext, task:
                     const errorData = await assignResponse
                         .json()
                         .catch(() => ({ error: `Failed to ${intent} users` }));
-                    throw new Error(
-                        (errorData as { error?: string; message?: string }).error ||
+                    const message = (errorData as { error?: string; message?: string }).error ||
                             (errorData as { message?: string }).message ||
-                            `${intent === 'assign' ? 'Assign' : 'Unassign'} failed: ${assignResponse.status}`
-                    );
+                            `${intent === 'assign' ? 'Assign' : 'Unassign'} failed: ${assignResponse.status}`;
+                    throw forwardedRefusal(assignResponse.status, (errorData as { code?: string } | null)?.code ?? 'invalid_field', message, 'assignee') ?? new ServerError(message);
                 }
                 await assignResponse.json().catch(() => null);
             } catch (assignErr) {

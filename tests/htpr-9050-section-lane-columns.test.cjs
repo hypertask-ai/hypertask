@@ -29,7 +29,6 @@ function loadUpdate(sectionLookup, flagOn) {
   return load('src/lib/mcp/tasks/fields/section.ts', {
     '@/lib/api/errorMessage': load('src/lib/api/errorMessage.ts', {}),
     '@/lib/flags': { isFeatureEnabled: async () => flagOn },
-    '@/lib/flags/definitions/htpr-7990-task-move-refusal': { HTPR_7990_TASK_MOVE_REFUSAL_FLAG: 'htpr-7990-task-move-refusal' },
     '@/lib/mcp/boards/sectionLookup': sectionLookup,
   });
 }

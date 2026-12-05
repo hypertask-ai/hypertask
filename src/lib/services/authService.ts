@@ -1,6 +1,7 @@
+import type { UserSetting } from '@prisma/client'
 import update_or_create_user from '@/utils/controllers/users/update_or_create_user'
 import { IProject, ITaskShare } from '@/models/model'
-import nookies from 'nookies'
+import { parseClientCookies, setClientCookie } from '@/lib/clientCookies'
 import { slimUserForCookie } from '@/lib/auth/slimUserCookie'
 import { getThemeCookieOptions } from '@/lib/auth/themeCookie'
 import authConfig from '@/lib/configs/auth.config'
@@ -59,11 +60,12 @@ export class AuthService {
         }
       }
       
+      const settings = (userData as { UserSetting?: Pick<UserSetting, 'onboardingTourStatus' | 'trialStatus'> | null }).UserSetting
       console.log(`✅ User updated successfully (${source}):`, {
         id: userData.id,
         email: userData.email,
-        onboardingTourStatus: (userData as any).UserSetting?.onboardingTourStatus,
-        trialStatus: (userData as any).UserSetting?.trialStatus,
+        onboardingTourStatus: settings?.onboardingTourStatus,
+        trialStatus: settings?.trialStatus,
         isNewUser: userUpdateResult.res.isNewUser
       })
 
@@ -94,24 +96,23 @@ export class AuthService {
     view?: string
   ): Promise<void> {
     if (prevBoard?.id) {
-      nookies.set(null, 'previousBoard', `project-${prevBoard.id}|&|${view || ''}`, {
+      setClientCookie('previousBoard', `project-${prevBoard.id}|&|${view || ''}`, {
         maxAge: 600 * 60 * 24 * 7,
         path: '/',
       })
     }
 
-    const existingTheme = nookies.get(null)[authConfig.cookies.theme]
+    const existingTheme = parseClientCookies()[authConfig.cookies.theme]
     const themeToSeed = themeCookieSeedValue(existingTheme)
     if (themeToSeed) {
-      nookies.set(
-        null,
+      setClientCookie(
         authConfig.cookies.theme,
         themeToSeed,
         getThemeCookieOptions()
       )
     }
 
-    nookies.set(null, 'nookies_user', JSON.stringify(slimUserForCookie(userData)), {
+    setClientCookie('nookies_user', JSON.stringify(slimUserForCookie(userData)), {
       maxAge: 600 * 60 * 24 * 7,
       path: '/',
     })

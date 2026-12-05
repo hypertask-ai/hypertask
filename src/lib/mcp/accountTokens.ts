@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 
+import { RefusalError } from "@/lib/api/refusal";
 import {
   createMcpToken,
   revokeOwnedTokenByJti,
@@ -7,9 +8,14 @@ import {
 } from "@/lib/mcp/auth";
 import prisma from "@/lib/prisma";
 
-export class InvalidAccountMcpTokenError extends Error {
+export class InvalidAccountMcpTokenError extends RefusalError {
   constructor() {
-    super("Provide a valid, unexpired account MCP token owned by this account");
+    super({
+      status: 400,
+      reason: "invalid_field",
+      field: "token",
+      message: "Provide a valid, unexpired account MCP token owned by this account",
+    });
     this.name = "InvalidAccountMcpTokenError";
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 
 import {
   getGithubConnectPrincipal,
@@ -15,24 +16,27 @@ import { createGithubInstallAttempt } from "@/lib/github/oauthState";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const installBodySchema = z.object({
+  projectId: z.union([
+    z.number(),
+    z.string().regex(/^[1-9][0-9]{0,9}$/).transform(Number),
+  ]).pipe(z.number().int().positive().max(2147483647)),
+});
+
 async function readProjectId(request: NextRequest): Promise<number | null> {
-  let value: unknown;
+  let body: unknown;
   try {
     const contentType = request.headers.get("content-type") ?? "";
     if (contentType.startsWith("application/json")) {
-      const body = (await request.json()) as { projectId?: unknown } | null;
-      value = body?.projectId;
+      body = await request.json().catch(() => null);
     } else if (contentType.startsWith("application/x-www-form-urlencoded")) {
-      value = (await request.formData()).get("projectId");
+      body = { projectId: (await request.formData()).get("projectId") };
     }
   } catch {
     return null;
   }
-  const projectId =
-    typeof value === "string" && /^[1-9][0-9]{0,9}$/.test(value) ? Number(value) : value;
-  return typeof projectId === "number" && Number.isSafeInteger(projectId) && projectId > 0
-    ? projectId
-    : null;
+  const parsed = installBodySchema.safeParse(body);
+  return parsed.success ? parsed.data.projectId : null;
 }
 
 export async function POST(request: NextRequest) {

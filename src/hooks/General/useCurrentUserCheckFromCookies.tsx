@@ -1,7 +1,7 @@
 "use client"
 import { currentUserAtom } from "@/store";
 import { isValidUser } from "@/utils/edgeHelpers";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
 
@@ -13,7 +13,7 @@ const useCurrentUser = (authenticatedUserId?: number | null) => {
   
   useLayoutEffect(() => {
     try {
-      const cookies = parseCookies();
+      const cookies = parseClientCookies();
       const { isValid, user } = isValidUser(cookies?.nookies_user);
       
       if (

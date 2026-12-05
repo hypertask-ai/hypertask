@@ -144,6 +144,7 @@ async function composeTask() {
   const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": load("src/lib/ai/taskWriterTicketType.ts", {}),
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 1 }) },
     axios: { default: { get: async () => ({ data: { sectionId: 1 } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: () => ({ projectId: 15 }) },

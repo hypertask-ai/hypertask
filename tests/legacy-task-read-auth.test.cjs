@@ -43,7 +43,7 @@ function harness(userId = 42) {
       resolveTicketUrls: async (urls, userId) => { calls.push(["content", [urls, userId]]); return urls; },
     },
     "@/utils/controllers/drafts/getDraftsController": { default: async (...args) => { calls.push(["content", args]); return []; } },
-    "@/lib/flags": { HTPR_7050_CTRL_O_LINKS_FLAG: "htpr-7050-ctrl-o-links", isFeatureEnabled: async () => false },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/errors/reportError": { reportError: async () => {} },
     "@/utils/helperFunctions/multiPages": {},
     "@/utils/controllers/ai/task/generateCommentsController": {},

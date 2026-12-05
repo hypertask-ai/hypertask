@@ -78,6 +78,13 @@ function commonMocks(calls) {
     "../RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleCreateTaskGlobally: (...args) => calls.push(args) }) },
     "@/lib/constants": { default: {} },
     "@/lib/errors/userError": { notifyError: () => {} },
+    "@/lib/httpClient": {
+      getJson: async () => ({}),
+      postJson: async () => ({}),
+      putJson: async () => ({}),
+      deleteJson: async () => ({}),
+      postJsonWithResponse: async () => ({ data: {}, status: 200, headers: new Headers() }),
+    },
     "react-hot-toast": { default: () => {} },
   };
 }

@@ -1,3 +1,4 @@
+import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -46,11 +47,11 @@ export async function GET(request: NextRequest) {
     const projectIdValue = request.nextUrl.searchParams.get("project_id");
     const projectId = projectIdValue ? Number(projectIdValue) : undefined;
     if (projectIdValue && (!Number.isInteger(projectId) || Number(projectId) <= 0)) {
-      throw new Error("project_id must be a positive integer");
+      throw new RefusalError({ status: 400, reason: "invalid_field", field: "project_id", message: "project_id must be a positive integer" });
     }
     if (!projectId && ctx.teamScope != null
       && !await isFeatureEnabled(HTPR_7663_SCOPED_AGENT_SKILLS_FLAG, userId).catch(() => false)) {
-      throw new Error("Account-global skills access denied");
+      throw new RefusalError({ status: 403, reason: "forbidden", message: "Account-global skills access denied" });
     }
     if (projectId) await assertProjectAccess(userId, projectId, ctx.agentId, ctx.teamScope);
 
@@ -69,6 +70,8 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json({ success: true, skills: skills.map(skill => ({ ...skill, status: skill.enabled ? "enabled" : "disabled" })), total: skills.length });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 
@@ -102,6 +105,8 @@ export async function POST(request: NextRequest) {
       : await write(prisma);
     return NextResponse.json({ success: true, skill }, { status: 201 });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     return skillErrorResponse(error, { userId, agentId: ctx.agentId, teamScope: ctx.teamScope });
   }
 
@@ -115,11 +120,11 @@ function parseCreateInput(input: z.infer<typeof createSchema>) {
   const name = input.name?.trim() || "";
   const slug = slugifySkill(input.slug || name);
   const body = input.body?.trim() || "";
-  if (!name) throw new Error("Skill name is required");
-  if (!slug) throw new Error("Skill slug is required");
-  if (!body) throw new Error("Skill body is required");
+  if (!name) throw new RefusalError({ status: 400, reason: "missing_field", field: "name", message: "Skill name is required" });
+  if (!slug) throw new RefusalError({ status: 400, reason: "missing_field", field: "slug", message: "Skill slug is required" });
+  if (!body) throw new RefusalError({ status: 400, reason: "missing_field", field: "body", message: "Skill body is required" });
   if (Buffer.byteLength(body, "utf8") > MAX_SKILL_BODY_BYTES) {
-    throw new Error("Skill body exceeds the 64KB limit");
+    throw new RefusalError({ status: 413, reason: "payload_too_large", field: "body", message: "Skill body exceeds the 64KB limit" });
   }
   return {
     name,

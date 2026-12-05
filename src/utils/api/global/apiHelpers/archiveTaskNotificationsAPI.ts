@@ -1,4 +1,3 @@
-import axios from "axios"
 import { realtimeEchoHeaders } from "@/lib/realtime/client"
 
 export const archiveTaskNotification = async (taskId:number,currentUserId:number,) => {

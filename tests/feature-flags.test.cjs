@@ -169,32 +169,22 @@ test("Ctrl+J deadline extraction defaults Everyone as a bugfix and respects OFF"
   assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[key], "EVERYONE");
 });
 
-test("Ctrl+O ticket sources default to Everyone as a bugfix and respect OFF", async () => {
-  const key = flags.HTPR_7050_CTRL_O_LINKS_FLAG;
-  assert.equal(key, "htpr-7050-ctrl-o-links");
-  const entry = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.equal(await flags.isFeatureEnabled(key, 7), true);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled(key, 6), false);
+test("Ctrl+O ticket sources is permanent and its flag is gone", async () => {
+  const key = "htpr-7050-ctrl-o-links";
+  assert.equal(flags.HTPR_7050_CTRL_O_LINKS_FLAG, undefined);
+  assert.equal(flags.FEATURE_FLAG_KEYS.includes(key), false);
+  assert.equal(definitions.some(entry => entry.key === key), false);
+  assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === key), false);
   assert.equal(await flags.isFeatureEnabled(key, 7), false);
-  const snapshot = require("../e2e/smoke/production-flag-modes.json");
-  assert.equal(snapshot.modes[key], "EVERYONE");
 });
 
-test("phone shortcuts help is an Everyone-default bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG;
-  assert.equal(key, "htpr-7045-shortcuts-help-phone");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.equal(entry.ticketUrl, "https://app.hypertask.ai/detail/project-15/7045");
-  assert.equal(flags.defaultFeatureFlagMode(key), "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 2343, 7].map((id) => flags.isFeatureEnabled(key, id))), [true, true, true, true]);
-  row = { mode: "OFF", updatedAt: new Date() };
-  assert.deepEqual(await Promise.all([6, 985, 2343, 7].map((id) => flags.isFeatureEnabled(key, id))), [false, false, false, false]);
+test("phone shortcuts help is permanent and its flag is gone", async () => {
+  const key = "htpr-7045-shortcuts-help-phone";
+  assert.equal(flags.HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, undefined);
+  assert.equal(flags.FEATURE_FLAG_KEYS.includes(key), false);
+  assert.equal(definitions.some(entry => entry.key === key), false);
+  assert.equal((await flags.listFeatureFlagModes()).some(entry => entry.key === key), false);
+  assert.equal(await flags.isFeatureEnabled(key, 985), false);
 });
 
 test("sign-in expiry copy is an Everyone bugfix including anonymous recipients and respects OFF", async () => {
@@ -1108,7 +1098,7 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
 });
 
 test("listed related keys cannot mutate registered flag metadata", async () => {
-  const key = flags.HTPR_8251_DESCRIPTION_AI_EDIT_FLAG;
+  const key = flags.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG;
   const first = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
   const expected = [...first.related];
   first.related.length = 0;
@@ -1178,14 +1168,12 @@ test("board scroll restoration no longer has a feature flag", async () => {
   assert.equal((await flags.listFeatureFlagModes()).some((flag) => flag.key === "htpr-6998-board-scroll-restore"), false);
 });
 
-test("ticket page CLS fix is an Everyone-default bugfix and respects OFF", async () => {
-  const key = flags.HTPR_7074_TICKET_PAGE_CLS_FLAG;
-  assert.equal(key, "htpr-7074-ticket-page-cls");
-  const entry = (await flags.listFeatureFlagModes()).find((flag) => flag.key === key);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [true, true, true]);
-  row = { mode: "OFF", updatedAt: new Date() };
+test("ticket page CLS fix is permanent and no longer registered", async () => {
+  const key = "htpr-7074-ticket-page-cls";
+  assert.equal(flags.HTPR_7074_TICKET_PAGE_CLS_FLAG, undefined);
+  assert.equal(flags.FEATURE_FLAG_KEYS.includes(key), false);
+  assert.equal(definitions.some((flag) => flag.key === key), false);
+  assert.equal((await flags.listFeatureFlagModes()).some((flag) => flag.key === key), false);
   assert.deepEqual(await Promise.all([6, 985, 7].map((userId) => flags.isFeatureEnabled(key, userId))), [false, false, false]);
 });
 

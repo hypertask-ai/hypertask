@@ -159,7 +159,7 @@ export interface IUserPicture {
 export interface IUserSetting {
   id: string;
   userId: number;
-  user: IUser;
+  user?: IUser;
   notification: boolean;
   shareReadReceipts?: boolean;
   favorites: IFavorites[];

@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusal';
 import { createHash, randomUUID } from 'node:crypto';
 import { getRedis } from '@/lib/redis';
 
@@ -7,9 +8,13 @@ const LOCK_ACQUIRE_TIMEOUT_MS = 5_000;
 const LOCK_RETRY_INTERVAL_MS = 100;
 const LOCK_OPERATION_SAFETY_MS = 15_000;
 
-export class AttachmentTargetLockLostError extends Error {
+export class AttachmentTargetLockLostError extends RefusalError {
   constructor() {
-    super('Attachment target lock ownership was lost');
+    super({
+      status: 409,
+      reason: 'attachment_target_lock_lost',
+      message: 'Attachment target lock ownership was lost',
+    });
     this.name = 'AttachmentTargetLockLostError';
   }
 }
@@ -56,7 +61,11 @@ export const withAttachmentTargetLock: AttachmentTargetLock = async (
     if (!acquired) await sleep(LOCK_RETRY_INTERVAL_MS);
   }
   if (!acquired) {
-    throw new Error('Another attachment upload is already in progress for this target');
+    throw new RefusalError({
+      status: 409,
+      reason: 'attachment_target_locked',
+      message: 'Another attachment upload is already in progress for this target',
+    });
   }
 
   let ownershipLost = false;

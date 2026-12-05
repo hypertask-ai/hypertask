@@ -64,8 +64,7 @@ function fixture(options = {}) {
       if (key === "htpr-7724-blocker-comment") return options.blockerFlagEnabled !== false;
       if (key === "htpr-8205-agent-clear-blocker") return options.clearFlagEnabled === true;
       if (key === "htpr-8917-agent-waiting-person") return options.agentWaitingFlag === true;
-      assert.equal(key, "htpr-7723-task-waiting-on");
-      return options.flagEnabled !== false;
+      assert.fail(`Unexpected flag ${key}`);
     } },
     "@/lib/flags/keys": { HTPR_7665_AGENT_READ_ROLE_GUARD_FLAG: "htpr-7665-agent-read-role-guard" },
     "@/lib/mcp/auth": {
@@ -123,19 +122,6 @@ function fixture(options = {}) {
   };
 }
 
-for (const userId of [9, null]) {
-  test(`flag off: MCP refuses ${userId === null ? "clearing" : "setting"} waiting-on before reads or side effects`, async () => {
-    const f = fixture({ flagEnabled: false, ctx: { user: { id: 23 } } });
-    const response = await f.post({ taskId: 42, userId });
-    assert.equal(response.status, 404);
-    assert.deepEqual(await response.json(), { success: false, error: "Task waiting-on is not enabled" });
-    assert.deepEqual(f.flags, [{ key: "htpr-7723-task-waiting-on", userId: 23 }]);
-    for (const calls of [f.access, f.members, f.writes, f.activities, f.boards, f.inboxes, f.leases]) {
-      assert.deepEqual(calls, []);
-    }
-  });
-}
-
 test("now refused: read-role agents cannot write or look up task content", async () => {
   const f = fixture({ ctx: { agentRole: "read" } });
   const response = await f.post({ taskId: 42, userId: 9 });
@@ -147,8 +133,8 @@ test("now refused: read-role agents cannot write or look up task content", async
   assert.deepEqual(f.leases, []);
 });
 
-test("flag on: an owner agent sets a board member then clears through the shared write", async () => {
-  const f = fixture({ flagEnabled: true });
+test("an owner agent sets a board member then clears through the shared write", async () => {
+  const f = fixture();
   const response = await f.post({ taskId: 42, userId: 9 });
   assert.equal(response.status, 200);
   const result = await response.json();
@@ -169,10 +155,7 @@ test("flag on: an owner agent sets a board member then clears through the shared
   assert.equal(f.members.length, 1);
   assert.equal(f.activities[1].activityBody.data.waitingOnDisplayName, null);
   assert.deepEqual(f.inboxes.slice(2), [[9, { originUserId: 7 }]]);
-  assert.deepEqual(f.flags, [
-    { key: "htpr-7723-task-waiting-on", userId: 7 },
-    { key: "htpr-7723-task-waiting-on", userId: 7 },
-  ]);
+  assert.deepEqual(f.flags, []);
 });
 
 for (const option of ["ownerDenied", "scopeDenied", "deleted"]) {
@@ -199,8 +182,8 @@ test("now refused: a target outside board membership returns 400", async () => {
   assert.deepEqual(f.inboxes, []);
 });
 
-test("flag off: the existing session and Pages route retain coercion, raw receipts, activity and broadcasts", async () => {
-  const f = fixture({ flagEnabled: false });
+test("the existing session and Pages route retain coercion, raw receipts, activity and broadcasts", async () => {
+  const f = fixture();
   const response = await f.session({ taskId: "42", userId: "9" });
   assert.equal(response.status, 200);
   const receipt = await response.json();
@@ -354,18 +337,7 @@ for (const blockerCommentId of ["101", 0, -1, 1.5, 2 ** 40, false, {}]) {
 
 for (const userId of [9, null]) {
   for (const blockerCommentId of [101, null]) {
-    test(`now refused: waiting-on flag off blocks combined userId=${userId} and blockerCommentId=${blockerCommentId}`, async () => {
-      const f = fixture({ flagEnabled: false });
-      const response = await f.post({ taskId: 42, userId, blockerCommentId });
-      assert.equal(response.status, 404);
-      assert.deepEqual(await response.json(), { success: false, error: "Task waiting-on is not enabled" });
-      assert.deepEqual(f.flags, [{ key: "htpr-7723-task-waiting-on", userId: 7 }]);
-      assert.equal(f.task.waitingOnUserId, 8);
-      assert.equal(f.task.blockerCommentId, null);
-      for (const calls of [f.access, f.commentReads, f.members, f.writes, f.activities, f.boards, f.inboxes, f.taskChanges, f.leases]) assert.deepEqual(calls, []);
-    });
-
-    test(`still allowed: both flags on permit combined userId=${userId} and blockerCommentId=${blockerCommentId}`, async () => {
+    test(`combined userId=${userId} and blockerCommentId=${blockerCommentId} land in one write`, async () => {
       const f = fixture();
       const response = await f.post({ taskId: 42, userId, blockerCommentId });
       assert.equal(response.status, 200);
@@ -375,17 +347,14 @@ for (const userId of [9, null]) {
       assert.equal(f.writes.length, 1);
       assert.equal(f.writes[0].data.waitingOnUserId, userId);
       assert.equal(f.writes[0].data.blockerCommentId, blockerCommentId);
-      assert.deepEqual(f.flags, [
-        { key: "htpr-7723-task-waiting-on", userId: 7 },
-        { key: "htpr-7724-blocker-comment", userId: 7 },
-      ]);
+      assert.deepEqual(f.flags, [{ key: "htpr-7724-blocker-comment", userId: 7 }]);
     });
   }
 }
 
 for (const blockerCommentId of [101, null]) {
-  test(`still allowed: waiting-on flag off permits marker-only blockerCommentId=${blockerCommentId}`, async () => {
-    const f = fixture({ flagEnabled: false });
+  test(`marker-only blockerCommentId=${blockerCommentId} leaves the waiting person alone`, async () => {
+    const f = fixture();
     f.task.blockerCommentId = 102;
     const response = await f.post({ taskId: 42, blockerCommentId });
     assert.equal(response.status, 200);

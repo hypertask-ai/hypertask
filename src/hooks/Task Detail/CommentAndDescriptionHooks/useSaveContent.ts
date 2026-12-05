@@ -929,8 +929,8 @@ export default function useSaveContent() {
   const addRelationsHandler = async (relations: any) => {
     const response = await addRelations(relations);
     if (response) {
-      // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
       setCurrentTask((prev) => {
+        if (!prev) return prev;
         return {
           ...prev,
           relatedFromTasks: [

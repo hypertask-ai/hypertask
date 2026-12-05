@@ -14,12 +14,17 @@ import {
 } from '@/pages/api/queues/inboxQueue'
 import { nextReminderRevision } from '@/utils/controllers/reminders/revision'
 import { syncMyTasksSnoozeFromReminder } from '@/utils/controllers/tasks/myTasksSnooze'
+import { RefusalError } from '@/lib/api/refusal'
 
 const MAX_NOTIFICATION_IDS = 100
 const MAX_REMINDER_DELAY_MS = 366 * 24 * 60 * 60 * 1000
 const REMINDER_LOCK_CLASS = 1_446_420_610
 
-class ReminderSelectionConflict extends Error {}
+class ReminderSelectionConflict extends RefusalError {
+  constructor(message: string) {
+    super({ status: 409, reason: 'inbox_selection_changed', message })
+  }
+}
 
 function notificationId(value: unknown): number | null {
   if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : null
@@ -249,7 +254,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof ReminderSelectionConflict) {
       return NextResponse.json({ success: false, error: error.message }, { status: 409 })
     }
-    console.error('Error archiving inbox notifications:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

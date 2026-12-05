@@ -174,7 +174,7 @@ test("successful removal replaces the remembered return route", () => {
   );
   assert.match(
     lifecycle,
-    /nookies\.destroy\(null, "previousBoard", \{ path: "\/" \}\);\s+rememberSettingsReturnTo\("\/"\)/,
+    /destroyClientCookie\("previousBoard", \{ path: "\/" \}\);\s+rememberSettingsReturnTo\("\/"\)/,
   );
 });
 

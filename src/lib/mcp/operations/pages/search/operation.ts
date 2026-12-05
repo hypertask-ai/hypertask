@@ -65,7 +65,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ pages })
   } catch (error) {
-    console.error('[MCP Search Pages] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

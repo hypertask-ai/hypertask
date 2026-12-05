@@ -3,7 +3,7 @@ import { IProject } from '@/models/model'
 import axios from 'axios'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useState } from 'react'
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { notifyError } from "@/lib/errors/userError"
 import { cn } from '@/utils/undoActions/helperFuncs'
 import { companyRoleOptions, companySizeOptions } from '@/lib/constants/constants'
@@ -62,7 +62,7 @@ const CreateTeamOnboardingScreen = () => {
                 router.replace(`/onboarding?${onboardingParams.toString()}`)
 
                 if (prevBoard?.id) {
-                    nookies.set(null, 'previousBoard', `project-${prevBoard.id}|&|${undefined}`,{
+                    setClientCookie('previousBoard', `project-${prevBoard.id}|&|${undefined}`,{
                         maxAge: 600 * 60 * 24 * 7,
                         path: '/',
                     })

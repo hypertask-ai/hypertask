@@ -10,6 +10,7 @@ import {
   requestGoogleCalendarDisconnect,
   setGoogleCalendarSyncEnabled,
 } from "@/lib/googleCalendar/connection";
+import { calendarSyncSchema } from "@/lib/api/bodySchemas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -43,20 +44,15 @@ export async function PATCH(request: NextRequest) {
   if ("response" in auth) return auth.response;
   if (auth.source !== "cli-bearer" && !trustedMutationOrigin(request))
     return noStore({ error: "Forbidden" }, 403);
-  let body: unknown;
+  const parsed = calendarSyncSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) return noStore({ error: "Invalid request" }, 400);
   try {
-    body = await request.json();
-  } catch {
-    return noStore({ error: "Invalid request" }, 400);
-  }
-  const syncEnabled =
-    body && typeof body === "object" && "syncEnabled" in body
-      ? (body as { syncEnabled?: unknown }).syncEnabled
-      : undefined;
-  if (typeof syncEnabled !== "boolean")
-    return noStore({ error: "Invalid request" }, 400);
-  try {
-    const found = await setGoogleCalendarSyncEnabled(auth.userId, syncEnabled);
+    const found = await setGoogleCalendarSyncEnabled(
+      auth.userId,
+      parsed.data.syncEnabled,
+    );
     return found
       ? noStore({ success: true })
       : noStore({ error: "Google Calendar is not connected" }, 404);

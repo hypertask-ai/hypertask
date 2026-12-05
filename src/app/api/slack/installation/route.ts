@@ -2,6 +2,7 @@ import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 import { getServerCookieUser } from "@/lib/auth/serverUser";
 import prisma from "@/lib/prisma";
@@ -10,6 +11,15 @@ import { hasTeamMembershipAccess } from "@/utils/controllers/teams/hasTeamMember
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+const installationBodySchema = z.object({
+  teamId: z.unknown().optional(),
+  defaultProjectId: z.unknown().optional(),
+});
+const teamIdSchema = z.string().trim().min(1);
+const defaultProjectIdSchema = z.union([z.number(), z.string()])
+  .transform((value) => (typeof value === "string" && value.trim() === "" ? Number.NaN : Number(value)))
+  .pipe(z.number().int().positive().max(2147483647)).nullable();
 
 export async function GET(request: NextRequest) {
   const access = await getAuthorizedTeam(request.nextUrl.searchParams.get("teamId"));
@@ -31,27 +41,26 @@ export async function PATCH(request: NextRequest) {
 }
 
 async function updateInstallation(request: NextRequest) {
-  let body: { defaultProjectId?: unknown; teamId?: unknown };
-  try {
-    body = (await request.json()) as typeof body;
-  } catch {
+  const parsed = installationBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
+  const body = parsed.data;
 
   const access = await getAuthorizedTeam(body.teamId);
   if (access instanceof NextResponse) return access;
 
   const actingAgentId = (await getSessionUser(request.headers))?.agentId;
 
-  let defaultProjectId: number | null = null;
-  if (body.defaultProjectId !== null) {
-    defaultProjectId = Number(body.defaultProjectId);
-    if (!Number.isSafeInteger(defaultProjectId) || defaultProjectId <= 0) {
-      return NextResponse.json(
-        { error: "Valid defaultProjectId required" },
-        { status: 400 },
-      );
-    }
+  const projectId = defaultProjectIdSchema.safeParse(body.defaultProjectId);
+  if (!projectId.success) {
+    return NextResponse.json(
+      { error: "Valid defaultProjectId required" },
+      { status: 400 },
+    );
+  }
+  const defaultProjectId = projectId.data;
+  if (defaultProjectId !== null) {
     const project = await prisma.project.findFirst({
       where: {
         AND: [
@@ -83,14 +92,12 @@ async function updateInstallation(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  let body: { teamId?: unknown };
-  try {
-    body = (await request.json()) as { teamId?: unknown };
-  } catch {
+  const parsed = installationBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const access = await getAuthorizedTeam(body.teamId);
+  const access = await getAuthorizedTeam(parsed.data.teamId);
   if (access instanceof NextResponse) return access;
 
   await prisma.slackInstall.deleteMany({ where: { teamId: access.teamId } });
@@ -102,10 +109,11 @@ async function getAuthorizedTeam(teamIdValue: unknown) {
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const teamId = typeof teamIdValue === "string" ? teamIdValue.trim() : "";
-  if (!teamId) {
+  const parsed = teamIdSchema.safeParse(teamIdValue);
+  if (!parsed.success) {
     return NextResponse.json({ error: "teamId required" }, { status: 400 });
   }
+  const teamId = parsed.data;
   if (!(await hasTeamMembershipAccess(user.id, teamId))) {
     return NextResponse.json({ error: "Team access denied" }, { status: 403 });
   }

@@ -45,6 +45,11 @@ const moduleMocks = {
   "@/hooks/useConnectAgentOverlay": { useConnectAgentOverlay: () => ({ blocked: false }) },
   "@/components/PageComponents/Onboarding/AgentConnectCard": { AgentConnectCard: noopComponent },
   "nookies": { __esModule: true, default: { set: noop } },
+  "@/lib/clientCookies": {
+    parseClientCookies: () => ({}),
+    setClientCookie: noop,
+    destroyClientCookie: noop,
+  },
   "next/navigation": {
     useRouter: () => ({ replace: noop }),
     useSearchParams: () => searchParams,

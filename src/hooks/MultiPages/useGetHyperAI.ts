@@ -5,7 +5,7 @@ import {
 import { useFlag } from "@/hooks/useFlag";
 import { getHyperRoute } from "@/lib/constants/APIRouteConstants";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { consumeEarlyAppShellBootstrapSlice } from "@/lib/appShellBootstrap/client";
 
 export const useGetHyperAI = (
@@ -32,8 +32,8 @@ export const getHyperObject = async () => {
     const bootstrapped =
       await consumeEarlyAppShellBootstrapSlice<Record<string, unknown>>("hyperAi");
     if (bootstrapped && !Array.isArray(bootstrapped)) return bootstrapped;
-    const hyper = await axios.get(getHyperRoute);
-    return hyper.data;
+    const hyper = await getJson(getHyperRoute);
+    return hyper;
   } catch (error) {
     console.log("🤔 ~ getHyperObject ~ error:", error);
     throw error;

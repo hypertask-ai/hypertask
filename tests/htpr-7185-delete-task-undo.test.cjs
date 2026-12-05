@@ -46,10 +46,7 @@ function boardActions(env) {
 const undoToast = load("src/components/undoToast/index.tsx", {
   "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
   "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
-  "@/hooks/useFlag": { useFlag: () => false },
-  "@/lib/flags/definitions/htpr-8097-mobile-undo-toast": { HTPR_8097_MOBILE_UNDO_TOAST_FLAG: "htpr-8097-mobile-undo-toast" },
-  "@/lib/flags/keys": { HTPR_7657_ONE_TOAST_FLAG: "htpr-7657-one-toast" },
-  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => [] },
+  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
   "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "48px" },
 });
 const undoWindow = load("src/hooks/General/undoWindow.ts", {});
@@ -84,6 +81,7 @@ async function fixture(t, failDelete = false) {
     archiveTask: async (id, status) => { assert.equal(id, 101); row.status = status; },
   };
   const actions = load("src/utils/undoActions/helperFuncs.ts", {
+    "@/lib/httpClient": {},
     "@/lib/constants/APIRouteConstants": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
     "../api/global": { default: globalAPIHandlers },
@@ -125,6 +123,7 @@ async function fixture(t, failDelete = false) {
     "@/components/undoToast": undoToast,
   });
   const paletteModule = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
+    "@/lib/httpClient": {},
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },
     "@/hooks/General/useCopyURL": { default: () => ({}) },
     "next/navigation": { usePathname: () => "/detail/project-42/7" },

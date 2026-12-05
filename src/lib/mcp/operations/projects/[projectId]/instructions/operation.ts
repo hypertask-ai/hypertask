@@ -1,3 +1,4 @@
+import { RefusalError, refusalOf, refusalResponse } from "@/lib/api/refusal";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { haiku55ModelEnabled } from "@/app/api/ai/_lib/planGate";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -21,7 +22,7 @@ const updateSchema = z.object({
 function parseProjectId(raw: string): number {
   const projectId = Number(raw);
   if (!Number.isInteger(projectId) || projectId <= 0) {
-    throw new Error("projectId must be a positive integer");
+    throw new RefusalError({ status: 400, reason: "invalid_field", field: "projectId", message: "projectId must be a positive integer" });
   }
   return projectId;
 }
@@ -52,6 +53,8 @@ export async function GET(
       ...instruction, model_selected: selected.id, source_selected: selected.source,
     } : instruction });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     const message =
       error instanceof Error ? error.message : "Failed to read custom instructions";
     const status = message.includes("access denied") ? 403 : 400;
@@ -125,6 +128,8 @@ export async function PUT(
 
     return NextResponse.json({ success: true, instruction });
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     const message =
       error instanceof Error ? error.message : "Failed to update custom instructions";
     const status = message.includes("access denied") ? 403 : 400;
