@@ -12,6 +12,7 @@ const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const cache = jiti(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
 const flags = jiti(path.join(root, "src/lib/flags/keys.ts"));
+const source = fs.readFileSync(path.join(root, "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx"), "utf8");
 const historyScript = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf8").match(/id="ht-cached-task-history"\s+dangerouslySetInnerHTML=\{\{\s+__html: "([^"]+)"/)?.[1];
 assert.ok(historyScript);
 const parent = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Parent title", description_: { content: "Parent body" } };
