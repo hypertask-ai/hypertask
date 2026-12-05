@@ -166,23 +166,22 @@ test("top positioning cancels an existing bottom scroll", () => {
 test("mark-on-leave updates object and legacy-array caches, including beacon leave", () => {
   const source = ts.createSourceFile("comments.ts", fs.readFileSync(path.join(root, "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts"), "utf8"), ts.ScriptTarget.Latest, true);
   let callback;
-  let normalize;
+  const { normalizeCommentsQueryPayload } = load(path.join(root, "src/hooks/Task Detail/CommentAndDescriptionHooks/commentAndDescriptionHelpers.ts"));
   const visit = node => {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "markTaskReadOnLeave") callback = node.initializer.arguments[0].getText(source);
-    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "normalizeCommentsQueryPayload") normalize = node.initializer.getText(source);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  const js = ts.transpileModule(`const normalizeCommentsQueryPayload = ${normalize}; return ${callback};`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const js = ts.transpileModule(`return ${callback};`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   for (const beacon of [false, true]) for (const legacy of [false, true]) {
     const comments = [{ id: "77" }];
     const original = legacy ? comments : { comments, lastReadAt: null, agentRunActivities: [], extra: "preserved" };
     let payload = original;
     const requests = [];
-    const markRead = new Function("isShareView", "currentUser", "currentTask", "queryClient", "globalConstants", "EMPTY_AGENT_RUN_ACTIVITIES", "EMPTY_COMMENTS", "navigator", "fetch", js)(
+    const markRead = new Function("isShareView", "currentUser", "currentTask", "queryClient", "globalConstants", "normalizeCommentsQueryPayload", "navigator", "fetch", js)(
       false, { id: 985 }, { id: 42 },
       { setQueryData: (key, update) => { assert.deepEqual(key, ["comments", 42]); payload = update(payload); } },
-      { CommentsTQPrefixKey: "comments" }, [], [],
+      { CommentsTQPrefixKey: "comments" }, normalizeCommentsQueryPayload,
       { sendBeacon: (...args) => { requests.push(args); return true; } },
       (...args) => { requests.push(args); return Promise.resolve(); },
     );
