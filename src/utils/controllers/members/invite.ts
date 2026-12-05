@@ -9,6 +9,7 @@ import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
 import { ensureTeamMembership } from "@/lib/teamMembership";
 import { updateTrial } from "./updateTrial";
 import { mutateAndSyncSeatBilling } from "@/lib/syncSeatBilling";
+import { HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, isFeatureEnabled } from "@/lib/flags";
 
 
 const membersInvite = async (userId:number, projectId:number, inviteKey?:string) => {
@@ -112,6 +113,148 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                 })
                 console.log("🚀 ~ membersInvite ~ ownsTheTeam:", ownsTheTeam)
                 console.log("🚀 ~ file: invite.ts:100 ~ membersInvite ~ member_teamCheck:", member_teamCheck)
+
+                const atomicJoin = await isFeatureEnabled(HTPR_10125_ATOMIC_BOARD_JOIN_FLAG, ownsTheTeam?.googleAccount?.userId ?? project.ownerId);
+
+                if (atomicJoin && project.teamId && project.team) {
+                    const teamId = project.teamId;
+                    const team = project.team;
+                    const { value: outcome } = await mutateAndSyncSeatBilling(teamId, async (assertHeld) => {
+                        assertHeld();
+                        return prisma.$transaction(async (tx) => {
+                            assertHeld();
+                            const alreadyMember = await tx.member.findFirst({
+                                where: { projectId, userId, agentId: null }
+                            });
+                            if (alreadyMember || project.ownerId === userId) {
+                                return { value: { kind: "already" as const }, sync: false };
+                            }
+
+                            const currentInvite = await tx.invite.findFirst({
+                                where: { id: fetchedInvite.id, projectId: Number(projectId) }
+                            });
+                            if (!currentInvite || currentInvite.expired || currentInvite.uses === 0) {
+                                return { value: { kind: "expired" as const }, sync: false };
+                            }
+                            if (currentInvite.expiresAt && currentInvite.expiresAt <= new Date()) {
+                                return { value: { kind: "invalid" as const }, sync: false };
+                            }
+
+                            const claimed = currentInvite.uses > 0
+                                ? await tx.invite.updateMany({
+                                    where: { id: currentInvite.id, expired: false, uses: currentInvite.uses },
+                                    data: {
+                                        uses: currentInvite.uses - 1,
+                                        expired: currentInvite.uses === 1,
+                                        emails: { push: user.email }
+                                    }
+                                })
+                                : await tx.invite.updateMany({
+                                    where: { id: currentInvite.id, expired: false },
+                                    data: {
+                                        uses: { decrement: 1 },
+                                        emails: { push: user.email }
+                                    }
+                                });
+                            if (claimed.count === 0) {
+                                return { value: { kind: "expired" as const }, sync: false };
+                            }
+
+                            const isTeamOwner = ownsTheTeam?.googleAccount?.userId === userId;
+                            let addedTeamSeat = false;
+                            let teamMemberDisplayName: string | undefined;
+                            if (!isTeamOwner) {
+                                const existingTeamMember = await tx.member_Team.findFirst({
+                                    where: { userId, teamId, status: "Accepted" }
+                                });
+                                if (!existingTeamMember) {
+                                    const { member: member_team, created } = await ensureTeamMembership({
+                                        teamId,
+                                        userId,
+                                        googleAccountId: team.googleAccountId,
+                                    }, tx.member_Team as unknown as Parameters<typeof ensureTeamMembership>[1]);
+                                    if (created) {
+                                        addedTeamSeat = true;
+                                        teamMemberDisplayName = member_team?.user?.displayName ?? undefined;
+                                        await tx.team.updateMany({
+                                            where: { id: teamId },
+                                            data: { totalSeats: { increment: 1 } }
+                                        });
+                                    }
+                                }
+                                const acceptedTeamMember = await tx.member_Team.findUnique({
+                                    where: { userId_teamId: { userId, teamId } },
+                                    select: { status: true }
+                                });
+                                if (acceptedTeamMember?.status !== "Accepted") {
+                                    throw new Error("team_membership_not_accepted");
+                                }
+                            }
+
+                            await tx.notification.updateMany({
+                                where: {
+                                    notification_invite: {
+                                        inviteId: fetchedInvite.id
+                                    }
+                                },
+                                data: { seen: true }
+                            });
+
+                            const createdMember = await tx.member.create({
+                                data: { userId, projectId },
+                                include: {
+                                    user: true,
+                                    project: { include: { team: true } }
+                                }
+                            });
+                            const analyticsKey = await enqueueMemberJoined(tx, createdMember.id, userId, projectId, fetchedInvite.id, fetchedInvite.userId);
+                            assertHeld();
+                            return {
+                                value: {
+                                    kind: "joined" as const,
+                                    member: createdMember,
+                                    analyticsKey,
+                                    addedTeamSeat,
+                                    teamMemberDisplayName
+                                },
+                                sync: Boolean(addedTeamSeat && team.stripe_customer_id)
+                            };
+                        });
+                    });
+
+                    if (outcome.kind === "expired" || outcome.kind === "already") {
+                        return({status:101, json:[]})
+                    }
+                    if (outcome.kind === "invalid") {
+                        return({status:403, json:{message:"Invite not valid for this board"}})
+                    }
+
+                    member = outcome.member;
+                    processAnalyticsIntentSoon(outcome.analyticsKey);
+
+                    if ((team.subscriptionPlan?.length ?? 0) > 0 || !team.stripe_customer_id) {
+                        await updateTrial(userId)
+                        trialStatus = true;
+                    }
+
+                    if (outcome.addedTeamSeat) {
+                        createLog({
+                            log:`${outcome.teamMemberDisplayName} joined Team "${team.title}"`,
+                            type:LogType.Team,
+                            status:Status.Normal,
+                            LoggedById:userId
+                        })
+                    }
+                    createLog({
+                        log:`${member?.user?.displayName} accepted an invitation for "${project.title}"`,
+                        type:LogType.Invite,
+                        status:Status.Normal,
+                        LoggedById:userId
+                    })
+
+                    return({status:200, json:{member, trialStatus}})
+                }
+
                 var PaymentResponse: "Awaiting" | "FREE" | "OK"  = "Awaiting";
                 
                 if (project.teamId && project.team?.stripe_customer_id && !member_teamCheck && ownsTheTeam?.googleAccount.userId!==userId){
