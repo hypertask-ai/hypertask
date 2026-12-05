@@ -1,7 +1,7 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
 const { NextRequest } = require("next/server");
 
 const root = path.resolve(__dirname, "..");
@@ -12,14 +12,10 @@ const calls = [];
 const reports = [];
 class StubBoardMemoryProjectAccessError extends Error {}
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 stubModule("src/app/api/ai/_lib/editorAi.ts", {
@@ -55,10 +51,8 @@ stubModule("src/app/api/ai/_lib/boardMemory.ts", {
   },
 });
 
-const jiti = createJiti(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-});
+const cache = new Map();
+const jiti = (file) => loadModule(file, stubs, { cache });
 const route = jiti(path.join(root, "src/app/api/ai/project/memory/route.ts"));
 const { BoardMemoryBusyError, BoardMemoryRateLimitError } = jiti(
   path.join(root, "src/app/api/ai/_lib/boardMemoryGuards.ts"),

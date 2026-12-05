@@ -1,3 +1,4 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,7 +7,6 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { flushSync } = require("react-dom");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -89,13 +89,12 @@ function fixture(t, { cachedParent = true, coldViewer = false, stableChildren = 
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": coldViewer ? viewer : { __esModule: true, default: Detail },
   };
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(name => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  const Navigation = exports.default;
+  const Navigation = loadModule("src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx", new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(name in target, `Unexpected dependency: ${name}`);
+      return Reflect.has(target, name);
+    },
+  })).default;
   const render = () => {
     const navigation = React.createElement(Navigation, { accountId: 2343 }, children);
     renderer.render(outerSuspense ? React.createElement(React.Suspense, { fallback: React.createElement("h1", null, "Outer fallback") }, navigation) : navigation);
