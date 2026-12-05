@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { waitUntil } from '@vercel/functions'
 import { maybeSendWelcomeEmail } from '@/lib/onboarding/emails/welcome'
@@ -29,22 +30,24 @@ import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
 
+const verifyCodeBodySchema = z.object({
+  code: z.string().min(1),
+  email: z.string().min(1),
+  abTestVariant: z.string().nullish(),
+})
+
 export async function POST(request: NextRequest) {
   try {
-    const { code, email, abTestVariant } = await request.json()
+    const parsed = verifyCodeBodySchema.safeParse(await request.json())
 
-    if (
-      !code ||
-      typeof code !== 'string' ||
-      !email ||
-      typeof email !== 'string'
-    ) {
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'Email and verification code are required' },
         { status: 400 }
       )
     }
 
+    const { code, email, abTestVariant } = parsed.data
     const normalizedEmail = email.trim().toLowerCase()
     if (!normalizedEmail || normalizedEmail.length > 320) {
       return NextResponse.json(
@@ -305,7 +308,7 @@ function getRedirectUrl(
   user: Pick<AuthUser, 'UserSetting'> | null | undefined,
   prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>>,
   isMobile: boolean,
-  abTestVariant?: string,
+  abTestVariant?: string | null,
   view?: string,
   sharedTask?: ITaskShare,
   isNewUser?: boolean

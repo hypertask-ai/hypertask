@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import type { Prisma } from '@prisma/client'
 import { waitUntil } from '@vercel/functions'
 import { maybeSendWelcomeEmail } from '@/lib/onboarding/emails/welcome'
@@ -25,6 +26,12 @@ import { revokeOtherUserSessions } from '@/lib/auth/sessionRevocation'
 
 type AuthUser = Prisma.UserGetPayload<{ include: { UserSetting: true } }>
 
+const verifyEmailTokenBodySchema = z.object({
+  token: z.string().min(1),
+  abTestVariant: z.string().nullish(),
+  shouldSkipInteractive: z.boolean().optional(),
+})
+
 const JWT_ISSUER = process.env.JWT_ISSUER || 'hypertask'
 const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 const JWT_VERIFICATION_AUDIENCE = process.env.JWT_VERIFICATION_AUDIENCE || 'email-verification'
@@ -39,14 +46,16 @@ function getJwtSecret() {
 
 export async function POST(request: NextRequest) {
   try {
-    const { token, abTestVariant, shouldSkipInteractive } = await request.json()
+    const parsed = verifyEmailTokenBodySchema.safeParse(await request.json())
 
-    if (!token || typeof token !== 'string') {
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'Token is required' },
         { status: 400 }
       )
     }
+
+    const { token, abTestVariant, shouldSkipInteractive } = parsed.data
 
     const skipInteractive = shouldSkipInteractive !== undefined 
       ? shouldSkipInteractive 
@@ -296,7 +305,7 @@ function getRedirectUrl(
   user: Pick<AuthUser, 'UserSetting'> | null | undefined,
   prevBoard: Awaited<ReturnType<typeof resolveLoginBoard>>,
   isMobile: boolean,
-  abTestVariant?: string,
+  abTestVariant?: string | null,
   view?: string,
   sharedTask?: ITaskShare,
   isNewUser?: boolean
