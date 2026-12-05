@@ -171,7 +171,7 @@ export async function deliverBoardWebhook(
   const failedPermanently = nextDelay == null
   const failedAt = new Date()
   const nextAttemptAt = new Date(failedAt.getTime() + (nextDelay ?? 0) * 1000)
-  await prisma.$transaction(async (tx) => {
+  const recorded = await prisma.$transaction(async (tx) => {
     const fenced = await tx.boardWebhookDelivery.updateMany({
       where: { id: delivery.id, processingAt: now },
       data: {
@@ -184,7 +184,7 @@ export async function deliverBoardWebhook(
         error: result.error,
       },
     })
-    if (fenced.count === 0) return
+    if (fenced.count === 0) return false
     await tx.boardWebhookAttempt.create({
       data: {
         deliveryId: delivery.id,
@@ -198,7 +198,10 @@ export async function deliverBoardWebhook(
       where: { id: delivery.subscriptionId },
       data: { lastDeliveryAt: failedAt, lastDeliveryOk: false },
     })
+    return true
   })
+
+  if (!recorded) return { status: 'skipped' }
 
   if (failedPermanently) {
     console.warn(
