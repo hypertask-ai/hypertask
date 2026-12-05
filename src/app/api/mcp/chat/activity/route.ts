@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { chatContentScopeWhere } from "@/lib/agents/chatContentScope";
 import prisma from "@/lib/prisma";
 import { broadcastChatSession } from "@/lib/agents/chatBroadcast";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,10 @@ export const dynamic = "force-dynamic";
 const MAX_ACTIVITY_LENGTH = 2000;
 const ACTIVITY_ID_PREFIX = "loop-activity-";
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+const activityBodySchema = z.object({
+  text: z.string().trim().min(1).max(MAX_ACTIVITY_LENGTH),
+  clientMessageId: z.string().regex(CLIENT_ID_PATTERN),
+});
 
 function requireAgentToken(ctxAgentId: string | null): NextResponse | null {
   if (ctxAgentId) return null;
@@ -37,25 +42,19 @@ export async function POST(request: NextRequest) {
     if (agentGate) return agentGate;
     const tokenAgentId = ctx.agentId as string;
 
-    const body = (await request.json().catch(() => null)) as {
-      text?: unknown;
-      clientMessageId?: unknown;
-    } | null;
-    const text = typeof body?.text === "string" ? body.text.trim() : "";
-    if (!text || text.length > MAX_ACTIVITY_LENGTH) {
-      return NextResponse.json(
-        { success: false, error: `text must be 1 to ${MAX_ACTIVITY_LENGTH} characters` },
-        { status: 400 }
+    const parsedBody = activityBodySchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsedBody.success) {
+      const textFailed = parsedBody.error.issues.some(
+        (issue) => issue.path[0] !== "clientMessageId",
       );
+      const error = textFailed
+        ? `text must be 1 to ${MAX_ACTIVITY_LENGTH} characters`
+        : "clientMessageId must be 8 to 64 letters, digits, dashes or underscores";
+      return NextResponse.json({ success: false, error }, { status: 400 });
     }
-    const clientMessageId =
-      typeof body?.clientMessageId === "string" ? body.clientMessageId : "";
-    if (!CLIENT_ID_PATTERN.test(clientMessageId)) {
-      return NextResponse.json(
-        { success: false, error: "clientMessageId must be 8 to 64 letters, digits, dashes or underscores" },
-        { status: 400 }
-      );
-    }
+    const { text, clientMessageId } = parsedBody.data;
 
     const agent = await prisma.agent.findFirst({
       where: { id: tokenAgentId, revokedAt: null },

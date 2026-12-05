@@ -5,13 +5,20 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { loadAgentTokenRoom } from "@/lib/agents/roomAccess";
 import {
+  AGENT_ROOM_MAX_MESSAGE_LENGTH,
   AgentRoomError,
   createAgentRoomReply,
   listAgentRoom,
 } from "@/lib/agents/roomService";
+import { z } from "zod";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const roomReplyBodySchema = z.looseObject({
+  text: z.string().trim().min(1).max(AGENT_ROOM_MAX_MESSAGE_LENGTH),
+  replyToMessageId: z.string().trim().min(1),
+});
 
 async function roomAgent(
   request: NextRequest,
@@ -85,18 +92,26 @@ export async function POST(
   const roleRefusal = await requireAgentWriteRole(auth.ctx);
   if (roleRefusal) return roleRefusal;
   try {
-    const body = await request.json().catch(() => null);
+    const parsedBody = roomReplyBodySchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsedBody.success) {
+      const textFailed = parsedBody.error.issues.some(
+        (issue) => issue.path[0] !== "replyToMessageId",
+      );
+      const error = textFailed
+        ? `text must be 1 to ${AGENT_ROOM_MAX_MESSAGE_LENGTH} characters`
+        : "replyToMessageId is required";
+      return NextResponse.json({ success: false, error }, { status: 400 });
+    }
+    const { text, replyToMessageId, ticketNumber } = parsedBody.data;
     const result = await createAgentRoomReply({
       roomId,
       agentId: auth.agentId,
       principal: auth.principal,
-      text: typeof body?.text === "string" ? body.text : "",
-      replyToMessageId:
-        typeof body?.replyToMessageId === "string"
-          ? body.replyToMessageId
-          : "",
-      ticketNumber:
-        typeof body?.ticketNumber === "string" ? body.ticketNumber : null,
+      text,
+      replyToMessageId,
+      ticketNumber: typeof ticketNumber === "string" ? ticketNumber : null,
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
