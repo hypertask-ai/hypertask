@@ -124,11 +124,12 @@ function createPageReplay({ corpus, tokenize }) {
   const rows = pageDocuments(corpus);
   const index = buildPageIndex(rows, tokenize);
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const state = { flagOn: false, trace: [] };
+  const state = { indexMatches: false, trace: [] };
   const cache = new Map();
 
   function execute(plan) {
     state.trace.push({ plan: JSON.parse(JSON.stringify(plan)) });
+    if (!state.indexMatches) return { rows: [] };
     if (!plan.queries) return { rows: ranked(plan) };
     if (plan.rerank_by?.[0] !== "RRF") throw new Error("Unsupported fixture fusion");
     throw new Error("Page hybrid replay needs embeddings, which this fixture set does not carry");
@@ -173,7 +174,6 @@ function createPageReplay({ corpus, tokenize }) {
   const stubs = {
     "@prisma/client": {},
     "@/lib/prisma": { default: prisma, __esModule: true },
-    "@/lib/flags": { isFeatureEnabled: async () => state.flagOn },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": () => load("src/utils/controllers/turbopuffer/turbopufferHelper.ts"),
     "@/utils/controllers/search/rankHits": () => load("src/utils/controllers/search/rankHits.ts"),
@@ -224,7 +224,7 @@ function createPageReplay({ corpus, tokenize }) {
     rows,
     trace: state.trace,
     async retrieve({ query, mode }) {
-      state.flagOn = mode === "index";
+      state.indexMatches = mode === "index";
       state.trace.length = 0;
       const result = await load("src/utils/controllers/pages/pageService.ts").searchPages({
         query,

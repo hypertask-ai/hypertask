@@ -9,8 +9,6 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const commentDir = "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/";
-const flagKey = "htpr-7611-comment-parts-one-pass";
-const suspendForever = () => { throw new Promise(() => {}); };
 
 function compile(source, mocks) {
   const exports = {};
@@ -22,7 +20,7 @@ function compile(source, mocks) {
   return exports;
 }
 
-function renderComment(flagOn) {
+function renderComment() {
   const comment = { id: 7, text: "<p>Long thread comment</p>" };
   const marker = (name) => () => React.createElement("span", { "data-part": name });
   const mocks = {
@@ -31,7 +29,6 @@ function renderComment(flagOn) {
     "@/lib/contexts/CommentsContext": { useCommentsContext: () => ({ comment, i: 0, isStacked: false }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/styles/tiptap.module.scss": { __esModule: true, default: {} },
-    "next/dynamic": { __esModule: true, default: () => suspendForever },
     "@/lib/state": { useRecoilValue: () => ({}), useRecoilState: () => [{ id: 985 }, () => {}] },
     "@/store": {},
     "@/models/enums": { CommandMode: {} },
@@ -40,7 +37,7 @@ function renderComment(flagOn) {
     "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
     "@/lib/constants/TaskDetail": {},
     "lucide-react": { Reply: () => null },
-    "@/hooks/useFlag": { useFlag: (key) => flagOn && key === flagKey },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
     "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
     "@/lib/taskDetailEditTarget": compile(read("src/lib/taskDetailEditTarget.ts"), {}),
@@ -59,25 +56,16 @@ function renderComment(flagOn) {
   return renderToString(React.createElement(Comments));
 }
 
-test("now refused: with the flag on, a comment no longer renders empty while its reactions code loads", () => {
-  const html = renderComment(true);
+test("a comment renders its body, author, text, options and reactions in one pass", () => {
+  const html = renderComment();
   for (const part of ["body", "author", "text", "options", "reactions"]) assert.match(html, new RegExp(`data-part="${part}"`), part);
 });
 
-test("flag off keeps today's behaviour: the lazily loaded reactions hold the whole comment body back", () => {
-  const html = renderComment(false);
-  assert.doesNotMatch(html, /data-part="text"/);
-  assert.match(html, /data-testid="ticket-comment"/);
-});
-
-test("emoji options follow the same flag in the comment toolbar", () => {
-  const source = read(`${commentDir}CommentOptions.tsx`);
-  assert.match(source, /import EmojiOptionsInOnePass from "\.\/EmojiOptionsComp";/);
-  assert.match(source, /const EmojiOptionsComp = useFlag\(HTPR_7611_COMMENT_PARTS_ONE_PASS_FLAG\) \? EmojiOptionsInOnePass : EmojiOptionsLoadedLater;/);
-});
-
-test("flag ships as a bugfix on Everyone", () => {
-  const definition = read("src/lib/flags/definitions/htpr-7611-comment-parts-one-pass.ts");
-  assert.match(definition, /kind: "bugfix"/);
-  assert.match(definition, /defaultMode: "EVERYONE"/);
+test("reactions and emoji options load with the comment instead of behind a lazy boundary", () => {
+  const comments = read(`${commentDir}CommentsContainer.tsx`);
+  assert.match(comments, /import CommentReactions from "\.\/CommentReactions";/);
+  assert.doesNotMatch(comments, /next\/dynamic/);
+  const options = read(`${commentDir}CommentOptions.tsx`);
+  assert.match(options, /import EmojiOptionsComp from "\.\/EmojiOptionsComp";/);
+  assert.doesNotMatch(options, /next\/dynamic/);
 });

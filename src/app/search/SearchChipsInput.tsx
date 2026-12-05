@@ -3,7 +3,7 @@
 import UserAvatar from "@/components/Common/UserAvatar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
-import { isMobileSearchSubmit, mobileSearchPickerBounds } from "@/lib/search/mobile";
+import { isMobileSearchSubmit, mobileSearchPickerBounds, mobileSearchPickerStyle, watchMobileDockHeight } from "@/lib/search/mobile";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { MentionListRows } from "@/components/AI_CHAT/MentionListComp";
@@ -109,10 +109,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       ? selectedRow.name.slice(completion.value.length) : '';
 
   const mobileOverlay = mobileEnabled && focused && Boolean(value.trim() || open);
-  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? {
-    position: 'fixed', top: mobileBounds.top, left: mobileBounds.left, width: mobileBounds.width,
-    height: mobileBounds.height, marginTop: 0, overflowY: 'auto', overflowX: 'hidden', zIndex: 301,
-  } : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
+  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? mobileSearchPickerStyle(mobileBounds) : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
 
   useEffect(() => {
     if (!mobileOverlay) { setMobileBounds(null); return; }
@@ -139,12 +136,14 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(containerRef.current!);
+    const stopWatchingDock = watchMobileDockHeight(document.documentElement, measure);
     viewport?.addEventListener('resize', measure);
     viewport?.addEventListener('scroll', measure);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', onScroll, true);
     return () => {
       observer.disconnect();
+      stopWatchingDock();
       viewport?.removeEventListener('resize', measure);
       viewport?.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
@@ -480,7 +479,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
           enterKeyHint="search"
           autoComplete="off"
           placeholder={chips.length ? "" : searchConfig.elementIds.input.placeholder}
-          className="relative w-full bg-transparent text-subheading font-medium text-white-black outline-none [&::-webkit-search-cancel-button]:appearance-none"
+          className="relative w-full rounded-sm bg-transparent text-subheading font-medium text-white-black outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary [&::-webkit-search-cancel-button]:appearance-none"
           value={text}
           onChange={change}
           onCompositionStart={mobileEnabled ? () => { composingRef.current = true; setComposing(true); } : undefined}

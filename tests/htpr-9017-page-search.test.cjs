@@ -2,8 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadModule } = require('./helpers/loadModule.cjs');
 
-const FLAG_KEY = 'htpr-9017-smart-page-search';
-
 const pageRow = (overrides) => ({
   id: 1, publicId: 'page-public-1', title: 'Indexed title', contentText: 'Indexed text',
   projectId: 15, task: { id: 500 }, parentPageId: null, updatedAt: new Date('2026-11-10T00:00:00.000Z'), ...overrides,
@@ -35,14 +33,9 @@ function loadPageService({ indexRows = [], findMany } = {}) {
   return { service, calls };
 }
 
-function loadPageSearch({ query, keywordOnly = false, flagOn = true } = {}) {
+function loadPageSearch({ query, keywordOnly = false } = {}) {
   const queries = [];
-  const flags = [];
   const pageSearch = loadModule('src/utils/controllers/turbopuffer/pageSearch.ts', {
-    '@/lib/flags': { isFeatureEnabled: async (key, userId) => {
-      flags.push({ key, userId });
-      return flagOn;
-    } },
     '@/lib/turbopuffer': {
       default: { namespace: (name) => ({ query: async (request) => {
         queries.push({ name, request });
@@ -56,7 +49,7 @@ function loadPageSearch({ query, keywordOnly = false, flagOn = true } = {}) {
       getMultiQueryRows: (response) => response.results?.[0]?.rows ?? [],
     },
   });
-  return { pageSearch, queries, flags };
+  return { pageSearch, queries };
 }
 
 const args = { query: 'quarterly planning notes', projectIds: [15], userId: 985, standalonePagesEnabled: true };
@@ -72,11 +65,10 @@ test('no viewer keeps the literal database match and never reads the page index'
   assert.deepEqual(pages.map((page) => page.id), [3]);
 });
 
-test('the flag off means the reader never asks the index', async () => {
-  const { pageSearch, queries, flags } = loadPageSearch({ flagOn: false, query: () => ({ rows: [] }) });
+test('a signed-in reader always asks the page index', async () => {
+  const { pageSearch, queries } = loadPageSearch({ query: () => ({ rows: [] }) });
   assert.deepEqual(await pageSearch.searchPagesInTurbopuffer({ searchQuery: 'planning notes', projectIds: [15], userId: 985 }), []);
-  assert.deepEqual(flags, [{ key: FLAG_KEY, userId: 985 }]);
-  assert.equal(queries.length, 0);
+  assert.equal(queries.length, 1);
 });
 
 test('index hits are rehydrated in index order from current rows, keeping every access filter', async () => {
@@ -126,9 +118,9 @@ test('an empty index answer or fully filtered hits fall back to todays literal p
 });
 
 test('page search asks the index for the mixed ticket search shape, bounded to 50', async () => {
-  const { pageSearch, queries, flags } = loadPageSearch({ query: () => ({ results: [{ rows: [{ id: 4, title: 'A' }, { id: 5, title: 'B' }] }] }) });
+  const { pageSearch, queries } = loadPageSearch({ query: () => ({ results: [{ rows: [{ id: 4, title: 'A' }, { id: 5, title: 'B' }] }] }) });
   const rows = await pageSearch.searchPagesInTurbopuffer({ searchQuery: '  planning notes  ', projectIds: [15], userId: 985 });
-  assert.deepEqual(flags, [{ key: FLAG_KEY, userId: 985 }]);
+  assert.equal(queries.length, 1);
   const request = queries[0].request;
   assert.equal(queries[0].name, 'pages');
   assert.equal(request.rerank_by[0], 'RRF');
