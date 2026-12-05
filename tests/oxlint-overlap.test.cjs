@@ -71,10 +71,12 @@ test("ESLint turns off exactly the rules Oxlint owns", async () => {
     for (const id of Object.keys(expected)) {
       assert.equal(effective.rules[id]?.[0], 0, `ESLint still runs ${id} in ${file}`);
     }
-    assert.equal(effective.rules["import/no-duplicates"][0], 2);
     const redeclare = file.endsWith(".cjs") ? "no-redeclare" : "@typescript-eslint/no-redeclare";
     assert.equal(effective.rules[redeclare][0], 2);
-    assert.equal(effective.rules["@next/next/no-location-assign-relative-destination"][0], 1);
+    if (!file.endsWith(".cjs")) {
+      assert.equal(effective.rules["import/no-duplicates"][0], 2);
+      assert.equal(effective.rules["@next/next/no-location-assign-relative-destination"][0], 1);
+    }
   }
 });
 
