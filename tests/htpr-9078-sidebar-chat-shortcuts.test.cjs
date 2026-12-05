@@ -197,6 +197,6 @@ test("the shortcuts panel sits beside the open chat", () => {
   }).default;
   const panel = new JSDOM(renderToStaticMarkup(React.createElement(Component))).window.document.getElementById("shortcuts-help");
   assert.equal(panel.style.right, typing.shortcutsPanelRight(true));
-  assert.equal(panel.style.fontSize, "14px");
+  assert.ok(panel.className.includes("text-content"));
   assert.ok(panel.className.includes("right-0"));
 });
