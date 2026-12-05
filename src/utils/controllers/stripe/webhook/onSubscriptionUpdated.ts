@@ -1,6 +1,7 @@
 import type { Prisma, SubscriptionPlanStatus } from "@prisma/client";
 
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
+import { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { completePendingStripeCancellation } from "@/lib/pendingStripeSubscriptionCancellation";
 import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
@@ -101,8 +102,14 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
   }
 
   assertHeld();
+  const guardEnabled = await isFeatureEnabled(
+    HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG,
+    teamToPayFor.googleAccount.userId,
+  );
+
+  assertHeld();
   const grantsAccess = subscriptionStatusGrantsAccess(subscription.status);
-  const activated = await prisma.$transaction(async (tx) => {
+  const activate = async (tx: Prisma.TransactionClient) => {
     const updatedPlan = await tx.subscriptionPlan.updateMany({
       where: {
         subscriptionId: subscription.id,
@@ -147,12 +154,13 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
     });
 
     if (updatedTeam.count === 0) {
-      if (grantsAccess) throw new SupersededSubscriptionUpdateError();
+      if (grantsAccess && guardEnabled) throw new SupersededSubscriptionUpdateError();
       return false;
     }
 
     return grantsAccess;
-  }).catch(falseWhenSuperseded);
+  };
+  const activated = guardEnabled ? await prisma.$transaction(activate).catch(falseWhenSuperseded) : await activate(prisma);
 
   if (!activated) return;
 

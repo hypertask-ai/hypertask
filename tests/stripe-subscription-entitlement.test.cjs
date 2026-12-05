@@ -18,6 +18,9 @@ const { clearStoredSubscriptionEntitlement: clearEntitlement } = jiti(
   path.join(root, "src/lib/clearStoredSubscriptionEntitlement.ts"),
 );
 const { storePlanIdForTeam } = jiti(path.join(root, "src/app/api/ai/_lib/planGate.ts"));
+const { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG } = jiti(
+  path.join(root, "src/lib/flags/definitions/htpr-9926-subscription-state-guards.ts"),
+);
 const controllerSource = fs.readFileSync(
   path.join(
     root,
@@ -46,6 +49,7 @@ const checkoutSuccessJavascript = ts.transpileModule(checkoutSuccessSource, {
 }).outputText;
 
 function loadController(prisma, options = {}) {
+  const guardEnabled = options.guardEnabled ?? true;
   const withTeamSeatBillingLock =
     options.withTeamSeatBillingLock ?? (async (_teamId, run) => run(() => {}));
   const completePendingStripeCancellation =
@@ -64,6 +68,11 @@ function loadController(prisma, options = {}) {
     "@/lib/clearStoredSubscriptionEntitlement": {
       clearStoredSubscriptionEntitlement: (teamId, subscriptionId, status) =>
         clearEntitlement(teamId, subscriptionId, status, prisma),
+    },
+    "@/lib/flags": {
+      HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG,
+      isFeatureEnabled: async (key) =>
+        key === HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG && guardEnabled,
     },
   };
   const mod = { exports: {} };
@@ -309,6 +318,7 @@ function loadSubscriptionUpdated({
   planSubscriptionId = "sub_1",
   planStatus = "active",
   hasPlan = true,
+  guardEnabled,
   withTeamSeatBillingLock,
   completePendingStripeCancellation,
 }) {
@@ -396,6 +406,7 @@ function loadSubscriptionUpdated({
   };
 
   const controller = loadController(prisma, {
+    guardEnabled,
     withTeamSeatBillingLock,
     completePendingStripeCancellation,
   });
@@ -793,4 +804,13 @@ test("a superseded non-entitling update persists its status without granting acc
     id: "customer-team", activeSubscriptionPlanId: null,
     subscriptionPlan: [{ subscriptionId: "sub_old", subscriptionStatus: h.storedStatus(), priceId: "price_1TMlqDIhmcH60VccRZGW1xK3" }],
   }), "Free");
+});
+
+test("with the guards flag Off a superseded update keeps its plan change without rollback", async () => {
+  const h = loadSubscriptionUpdated({ activeSubscriptionPlanId: "sub_replacement", planSubscriptionId: "sub_old", planStatus: "active", guardEnabled: false });
+  await h.controller(stripeSubscription("sub_old", "past_due"), stripePlan);
+  assert.equal(h.storedStatus(), "past_due");
+  assert.equal(h.activeId(), "sub_replacement");
+  assert.equal(h.calls.plans.length, 1);
+  assert.equal(h.calls.users.length, 0);
 });
