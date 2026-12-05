@@ -20,7 +20,6 @@ import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-772
 
 import { CommandMode } from "@/models/enums";
 import { useArchiveColumn } from "@/hooks/Kanban/useArchiveColumn";
-import { HTPR_7907_COLUMN_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7907-column-archive";
 import { MoveToColumn } from "./commandModals";
 import ConfirmDialog from "./Modals/Common Modals/ConfirmDialog";
 
@@ -65,7 +64,6 @@ import "./Modals/commands/HTC/AllCommands";
 
 
 const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHTCProps) => {
-  const columnArchiveEnabled = useFlag(HTPR_7907_COLUMN_ARCHIVE_FLAG);
   const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const agentSidebarChatsFlag = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   let agentSidebarChatsEnabled = false;
@@ -103,7 +101,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
     contextOptions, callbackHandler,
     ...(kanbanSelectAllEnabled ? { kanbanSelectAllEnabled: true } : {}),
   });
-  const columnArchive = useArchiveColumn({ enabled: columnArchiveEnabled, active: columnArchiveEnabled && showCommands.show && commandMode === CommandMode.ArchiveColumn, projectId: _currentProject?.id, userId: currentUser.id, onClose: boardCloseHandler });
+  const columnArchive = useArchiveColumn({ enabled: true, active: (showCommands.show) && commandMode === CommandMode.ArchiveColumn, projectId: _currentProject?.id, userId: currentUser.id, onClose: boardCloseHandler });
   const {
   setRecurrenceHandler, saveTaskTemplateHandler, openTaskTemplateHandler, generateStatusUpdateHandler, toggleStalenessHandler,
   toggleAutoArchiveHandler, updateAutoAssignHandler, toggleStalenessViewHandler, sortByStalenessHandler, acceptTaskHandler,
@@ -202,7 +200,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
 
   return (
     <>
-      {columnArchiveEnabled && commandMode === CommandMode.ArchiveColumn && _currentProject && (
+      {(commandMode === CommandMode.ArchiveColumn) && _currentProject && (
         columnArchive.state.kind === "pick" ? (
           <MoveToColumn
             mode="CreatingTask"

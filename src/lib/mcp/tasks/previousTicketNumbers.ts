@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9542_MOVED_TICKET_OLD_KEY_FLAG } from "@/lib/flags/definitions/htpr-9542-moved-ticket-old-key";
 import prisma from "@/lib/prisma";
 
 type NamedTask = {
@@ -86,7 +84,7 @@ export async function previousTicketNumbersFor(
 ): Promise<Map<number, string[]> | undefined> {
   let enabled = false;
   try {
-    enabled = await isFeatureEnabled(HTPR_9542_MOVED_TICKET_OLD_KEY_FLAG, userId);
+    enabled = true;
   } catch {
     enabled = false;
   }

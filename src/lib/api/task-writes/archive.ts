@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7907_COLUMN_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7907-column-archive";
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -28,7 +26,7 @@ const route = taskWriteRoute({
   operation: async ({ taskId, status, agentId, column }, session, request) => {
     const target = z.object({ projectId: z.number().int().positive(), sectionId: z.number().int().positive() }).optional().safeParse(column);
     if (!target.success) return NextResponse.json({ message: "Invalid column" }, { status: 400 });
-    if (target.data && (status !== "Archive" || !await isFeatureEnabled(HTPR_7907_COLUMN_ARCHIVE_FLAG, session.userId))) {
+    if (target.data && (status !== "Archive")) {
       return NextResponse.json({ message: "Column archive is unavailable" }, { status: 403 });
     }
     const actingUserId = session.userId;
