@@ -67,7 +67,7 @@ const SplitTitle = ({
           size={7}
           aria-hidden="true"
           className={`fill-current ${
-            showUnreadDot ? "text-[#5896F1]" : "hidden"
+            showUnreadDot ? "text-view-control-active" : "hidden"
           }  w-new-notification`}
           strokeWidth={1.75}
           fill="currentColor"

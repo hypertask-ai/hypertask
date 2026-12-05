@@ -19,7 +19,7 @@ export const TaskInfoLabel: React.FC<TaskInfoLabelProps> = ({
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const layout = cn(
     _mbl ? "w-[88px] shrink-0 text-meta" : "w-[25%] @sm:w-1/2",
-    "text-[#8E9093] font-medium",
+    "text-text-light-gray font-medium",
     className
   );
 

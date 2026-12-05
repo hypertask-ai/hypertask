@@ -118,7 +118,7 @@ const BoardSaveView = ({
       </div>
 
       <div  className=' gap-3 hidden lg:flex  text-content  font-medium'>
-        <button type="button" onClick={toggleSaveViewsModal} className="text-[#E28C28] cursor-pointer relative group rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary">
+        <button type="button" onClick={toggleSaveViewsModal} className="text-unsaved-view cursor-pointer relative group rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary">
           Save View
           <Tooltip
             left={-10}
