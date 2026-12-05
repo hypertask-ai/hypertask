@@ -1,31 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
 
-const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(
-  path.join(root, "src/lib/aiModelPreferences.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const preferenceModule = { exports: {} };
-new Function("module", "exports", javascript)(
-  preferenceModule,
-  preferenceModule.exports,
-);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const {
   getAiModelPreferenceIds,
   mergeAiModelPreferenceUpdates,
   teamAiFeatureModelsQueryKey,
-} = preferenceModule.exports;
+} = loadModule("src/lib/aiModelPreferences.ts");
 
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 

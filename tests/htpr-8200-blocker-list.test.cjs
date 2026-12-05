@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { load } = require('./task-route-loader.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 const path = require('node:path')
 const jiti = require('jiti')(__filename, { interopDefault: true, alias: { '@': path.resolve(__dirname, '../src') } })
 const { getProjectListingWhere } = jiti('../src/utils/controllers/projects/getAllIncludes.ts')
@@ -29,10 +30,10 @@ function task(id, changes = {}) {
     status: 'Normal', waitingOnUserId: 6, comments: [], ...changes,
   }
 }
-function fixture({ ctx = { user: { id: 6 }, agentId: null, teamScope: null }, enabled = true, rows = [] } = {}) {
+function fixture({ ctx = { user: { id: 6 }, agentId: null, teamScope: null }, rows = [] } = {}) {
   const queries = []
   const { getBlockers } = load('src/lib/mcp/operations/inbox/list/blockers.ts', {
-    '@/lib/flags': { isFeatureEnabled: async () => enabled },
+    '@/lib/flags': stubFlags({ 'htpr-8917-agent-waiting-person': true }),
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere },
     '@/lib/prisma': { default: { task: { findMany: async (query) => { queries.push(query); return rows.filter((row) => matches(row, query.where)).map((row) => ({
       ...row,
@@ -64,7 +65,7 @@ test('inbox list entrypoint wraps, rate limits and authenticates before dispatch
     '@/utils/controllers/notifications/getAll': { default: () => {} },
     '@/utils/controllers/notifications/getStructuredInboxForAgent': { getStructuredInboxForAgent: () => {} },
     '@/lib/prisma': { default: {} },
-    '@/lib/flags': { isFeatureEnabled: async () => false },
+    '@/lib/flags': stubFlags({}),
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere: () => ({}) },
     '@/lib/configs/general.config': { generalConfig: {} },
   })

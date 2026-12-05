@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
@@ -120,7 +120,7 @@ const MembersSection = () => {
 
     setIsSavingDomains(true);
     try {
-      await axios.post("/api/teams/updateAllowedDomains", {
+      await postJsonWithResponse("/api/teams/updateAllowedDomains", {
         teamId: team.id,
         domains: next,
       });
@@ -151,7 +151,7 @@ const MembersSection = () => {
 
     setIsSavingName(true);
     try {
-      const response = await axios.post("/api/teams/changeTeamName", {
+      const response = await postJsonWithResponse("/api/teams/changeTeamName", {
         updatedTitle: title.trim(),
         teamId: team.id,
       });
@@ -184,7 +184,7 @@ const MembersSection = () => {
 
     setRemovingMemberId(member.id);
     try {
-      const response = await axios.post("/api/members/removeTeamMember", {
+      const response = await postJsonWithResponse("/api/members/removeTeamMember", {
         teamId: team.id,
         userId: member.id,
       });
