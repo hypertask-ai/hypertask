@@ -1,24 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let loadId = 0;
-
-const stub = (file, exports) => {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-
-const load = (files, mocks, entry) => {
-  for (const file of files) delete require.cache[path.join(root, file)];
-  for (const [file, exports] of Object.entries(mocks)) stub(file, exports);
-  const jiti = require("jiti")(
-    path.join(root, `tests/htpr-10126-webhook-outbox-${++loadId}.cjs`),
-    { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
-  );
-  return jiti(path.join(root, entry));
-};
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const loadAgent = ({ ok = true, fenceMiss = false, graftMiss = false } = {}) => {
   const updates = [];
@@ -56,22 +38,18 @@ const loadAgent = ({ ok = true, fenceMiss = false, graftMiss = false } = {}) => 
     },
     $transaction: async (operation) => Array.isArray(operation) ? Promise.all(operation) : operation(prisma),
   };
-  const module = load(
-    ["src/lib/prisma.ts", "src/lib/webhooks/credentialScope.ts", "src/lib/mcp/webhooks/delivery.ts",
-      "src/lib/agentWebhooks/queue.ts", "src/lib/agentWebhooks/delivery.ts"],
-    {
-      "src/lib/prisma.ts": { default: prisma },
-      "src/lib/webhooks/credentialScope.ts": { webhookCredentialAllows: async () => true },
-      "src/lib/mcp/webhooks/delivery.ts": {
-        postSignedWebhook: async () => ({ ok, statusCode: ok ? 200 : 503, error: ok ? null : "boom" }),
-      },
-      "src/lib/agentWebhooks/queue.ts": {
-        queueAgentWebhookDelivery: async (...args) => queued.push(args),
-      },
+  const delivery = loadModule("src/lib/agentWebhooks/delivery.ts", {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/webhooks/credentialScope": { webhookCredentialAllows: async () => true },
+    "@/lib/webhooks/signingKeyStore": { openWebhookSigningKey: (value) => value },
+    "@/lib/mcp/webhooks/delivery": {
+      postSignedWebhook: async () => ({ ok, statusCode: ok ? 200 : 503, error: ok ? null : "boom" }),
     },
-    "src/lib/agentWebhooks/delivery.ts",
-  );
-  return { module, updates, health, queued };
+    "./queue": {
+      queueAgentWebhookDelivery: async (...args) => queued.push(args),
+    },
+  });
+  return { delivery, updates, health, queued };
 };
 
 const loadBoard = ({ fenceMiss = false } = {}) => {
@@ -98,34 +76,30 @@ const loadBoard = ({ fenceMiss = false } = {}) => {
     webhookSubscription: { update: async ({ data }) => data },
     $transaction: async (operation) => operation(prisma),
   };
-  const module = load(
-    ["src/lib/prisma.ts", "src/lib/webhooks/credentialScope.ts", "src/lib/mcp/webhooks/delivery.ts",
-      "src/lib/mcp/webhooks/queue.ts", "src/lib/mcp/webhooks/outboxDelivery.ts"],
-    {
-      "src/lib/prisma.ts": { default: prisma },
-      "src/lib/webhooks/credentialScope.ts": { webhookCredentialAllows: async () => true },
-      "src/lib/mcp/webhooks/delivery.ts": {
-        postSignedWebhook: async () => ({ ok: false, statusCode: 503, error: "boom", durationMs: 5 }),
-      },
-      "src/lib/mcp/webhooks/queue.ts": {
-        queueBoardWebhookDelivery: async (...args) => queued.push(args),
-      },
+  const delivery = loadModule("src/lib/mcp/webhooks/outboxDelivery.ts", {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/webhooks/credentialScope": { webhookCredentialAllows: async () => true },
+    "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
+    "./delivery": {
+      postSignedWebhook: async () => ({ ok: false, statusCode: 503, error: "boom", durationMs: 5 }),
     },
-    "src/lib/mcp/webhooks/outboxDelivery.ts",
-  );
-  return { module, queued };
+    "./queue": {
+      queueBoardWebhookDelivery: async (...args) => queued.push(args),
+    },
+  });
+  return { delivery, queued };
 };
 
 test("a delivery is claimed only while it has attempts and no live lease", async () => {
-  const { module, updates } = loadAgent();
-  await module.deliverAgentWebhook("d1");
+  const { delivery, updates } = loadAgent();
+  await delivery.deliverAgentWebhook("d1");
 
   const claim = updates.find(({ data }) => data.status === "processing");
   assert.ok(claim, "deliverAgentWebhook must claim through updateMany");
   assert.deepEqual(claim.where.status, { in: ["pending", "retrying"] });
   assert.deepEqual(
     claim.where.attemptCount,
-    { lt: module.AGENT_WEBHOOK_MAX_ATTEMPTS },
+    { lt: delivery.AGENT_WEBHOOK_MAX_ATTEMPTS },
     "an exhausted row can never be claimed",
   );
 });
@@ -133,18 +107,18 @@ test("a delivery is claimed only while it has attempts and no live lease", async
 test("a failure write that lost its lease is skipped and writes no health", async (t) => {
   const errors = [];
   t.mock.method(console, "error", (...args) => errors.push(args));
-  const { module, health, queued } = loadAgent({ ok: false, fenceMiss: true });
+  const { delivery, health, queued } = loadAgent({ ok: false, fenceMiss: true });
 
-  assert.deepEqual(await module.deliverAgentWebhook("d1"), { status: "skipped" });
+  assert.deepEqual(await delivery.deliverAgentWebhook("d1"), { status: "skipped" });
   assert.deepEqual(health, [], "the stale worker must not report subscription health");
   assert.deepEqual(queued, [], "the stale worker must not enqueue a retry");
   assert.deepEqual(errors, [], "the stale worker must not report a dead delivery");
 });
 
 test("a late 2xx is still recorded while the row is open", async () => {
-  const { module, updates, health } = loadAgent({ ok: true, fenceMiss: true });
+  const { delivery, updates, health } = loadAgent({ ok: true, fenceMiss: true });
 
-  assert.deepEqual(await module.deliverAgentWebhook("d1"), { status: "delivered", statusCode: 200 });
+  assert.deepEqual(await delivery.deliverAgentWebhook("d1"), { status: "delivered", statusCode: 200 });
   const graft = updates.find(({ where }) => where.status?.notIn);
   assert.deepEqual(
     graft.where.status,
@@ -156,15 +130,15 @@ test("a late 2xx is still recorded while the row is open", async () => {
 });
 
 test("a late 2xx for a closed row revives nothing", async () => {
-  const { module, health } = loadAgent({ ok: true, fenceMiss: true, graftMiss: true });
+  const { delivery, health } = loadAgent({ ok: true, fenceMiss: true, graftMiss: true });
 
-  assert.deepEqual(await module.deliverAgentWebhook("d1"), { status: "skipped" });
+  assert.deepEqual(await delivery.deliverAgentWebhook("d1"), { status: "skipped" });
   assert.deepEqual(health, []);
 });
 
 test("the sweep spends an attempt on a stale lease and fails exhausted rows", async () => {
-  const { module, updates } = loadAgent();
-  await module.sweepAgentWebhookDeliveries();
+  const { delivery, updates } = loadAgent();
+  await delivery.sweepAgentWebhookDeliveries();
 
   const reclaim = updates.find(({ where }) => where.status === "processing");
   assert.ok(reclaim, "the sweep must reclaim stale processing rows");
@@ -172,12 +146,12 @@ test("the sweep spends an attempt on a stale lease and fails exhausted rows", as
 
   const exhausted = updates.find(({ data }) => data.status === "failed");
   assert.ok(exhausted, "rows at the attempt limit must stop retrying");
-  assert.deepEqual(exhausted.where.attemptCount, { gte: module.AGENT_WEBHOOK_MAX_ATTEMPTS });
+  assert.deepEqual(exhausted.where.attemptCount, { gte: delivery.AGENT_WEBHOOK_MAX_ATTEMPTS });
 });
 
 test("a board failure write that lost its lease does not enqueue a retry", async () => {
-  const { module, queued } = loadBoard({ fenceMiss: true });
+  const { delivery, queued } = loadBoard({ fenceMiss: true });
 
-  assert.deepEqual(await module.deliverBoardWebhook("d1"), { status: "skipped" });
+  assert.deepEqual(await delivery.deliverBoardWebhook("d1"), { status: "skipped" });
   assert.deepEqual(queued, []);
 });
