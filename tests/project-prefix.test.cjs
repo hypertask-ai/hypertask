@@ -546,7 +546,7 @@ test("UI create updates the automatic suggestion until edited and submits the ov
   const helpers = load("src/utils/undoActions/helperFuncs.ts", {
     "@/lib/constants/APIRouteConstants": {}, "@/lib/realtime/client": {},
     clsx: require("clsx"), "tailwind-merge": require("tailwind-merge"),
-    axios: {}, "../api/global": {},
+    "@/lib/httpClient": {}, "../api/global": {},
   });
   const Common = load("src/components/Common/CommonModalComponents/index.tsx", {
     "@/utils/undoActions/helperFuncs": helpers,

@@ -69,7 +69,7 @@ const InboxNotifyNudge = () => {
             type="button"
             className={cn(
               MOBILE_TARGET,
-              "text-dense font-semibold text-hypertasks-green disabled:cursor-wait disabled:opacity-50"
+              "text-dense font-semibold text-white-black disabled:cursor-wait disabled:opacity-50"
             )}
             disabled={pending !== null}
             onClick={denied ? enableEmail : enablePush}
@@ -122,7 +122,7 @@ const InboxNotifyNudge = () => {
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
         <button
           type="button"
-          className="text-dense font-semibold text-hypertasks-green underline-offset-2 hover:underline focus-visible:outline-none disabled:cursor-wait disabled:opacity-50"
+          className="text-dense font-semibold text-white-black underline-offset-2 hover:underline focus-visible:outline-none disabled:cursor-wait disabled:opacity-50"
           disabled={pending !== null}
           onClick={denied ? enableEmail : enablePush}
         >

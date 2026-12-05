@@ -19,7 +19,7 @@ const handler: NextApiHandler = async (
       const response = await changeScrollSetting(userId, setting);
       return res.status(200).json(response);
     } catch (error) {
-      console.log(error);
+      console.error("[users/scrollSettings/changeScrollSetting] request failed");
       return res.status(400).json({ message: JSON.stringify(error) });
     }
   } else {

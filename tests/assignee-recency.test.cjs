@@ -1,26 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const filename = path.join(__dirname, "..", "src/lib/assigneeRecency.ts");
-const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const loaded = new Module(filename);
-loaded.filename = filename;
-loaded._compile(javascript, filename);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const {
   readRecentAssigneeKeys,
   recordRecentAssigneeUse,
   sortAssigneeOptionsByRecency,
-} = loaded.exports;
+} = loadModule("src/lib/assigneeRecency.ts");
 
 const createStorage = () => {
   const values = new Map();

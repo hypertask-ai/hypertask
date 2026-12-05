@@ -1,9 +1,9 @@
+import { getJsonWithResponse, postJsonWithResponse } from "@/lib/httpClient";
 import { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
 export { type BoardTasksPayload, BOARD_TASKS_KEY, hydrateBoardSections, hydrateBoardWithPayload, isBoardPayloadHydrated } from "@/lib/firstScreen/boardPayload";
 import { IProject, ISection, ITask, IUser, IView } from "@/models/model";
-import axios from "axios";
 import type { getBoardDetail } from "@/lib/api/typedClient";
-import axiosClient from "@/utils/axiosClient";
+import { httpClient } from "@/lib/api/httpClient";
 import { expandInboxApiResponse } from "@/utils/helperFunctions/helperFunctions";
 import {
     requireSidebarTeams,
@@ -27,7 +27,7 @@ export const getAllTeamsForLSidebar = async(body:any| null) => {
             if (Array.isArray(bootstrapped)) return requireSidebarTeams(bootstrapped);
         } catch {
         }
-        const response = await axiosClient.post(SIDEBAR_TEAMS_PATH, body)
+        const response = await httpClient.post(SIDEBAR_TEAMS_PATH, body)
         return requireSidebarTeams(response.data);
     }
     else{
@@ -37,40 +37,40 @@ export const getAllTeamsForLSidebar = async(body:any| null) => {
 }
 
 export const getCurrentUserById = async(_id:number)=>{
-    const response = axios.get(`/api/users/getById`, )
+    const response = getJsonWithResponse(`/api/users/getById`, )
     return response;
 }
 
 
 export const getAllTeamsMinimal = async(body:any)=>{
-    const response = axios.post(`/api/teams/getAllMinimal`, body)
+    const response = postJsonWithResponse(`/api/teams/getAllMinimal`, body)
     return response;
 }
 
 export const updateBoardName = async(body:any)=>{
-    return axios.post ("/api/projects/update", body)
+    return postJsonWithResponse ("/api/projects/update", body)
 }
 
 
 export const archiveProjectById = async(body:any)=>{
-    return axios.post ("/api/projects/archive", body)
+    return postJsonWithResponse ("/api/projects/archive", body)
 }
 
 export const leaveProject = async(body:any)=>{
-    return axios.post ("/api/projects/leave", body)
+    return postJsonWithResponse ("/api/projects/leave", body)
 }
 
 
 export const createTeam = async(body:any)=>{
-    return axios.post(`/api/teams/create`,body)
+    return postJsonWithResponse(`/api/teams/create`,body)
 }
 
 export const deleteProject = async(body:any)=>{
-    return axios.post(`/api/projects/delete`,body)
+    return postJsonWithResponse(`/api/projects/delete`,body)
 }
 
 export const getFirstProject = async() =>{
-    return axios.get("/api/projects/getFirst")
+    return getJsonWithResponse("/api/projects/getFirst")
 }
 
 export type NotificationCount = {
@@ -79,7 +79,7 @@ export type NotificationCount = {
 }
 
 export const getNotificationCount = async (userId: number): Promise<NotificationCount> => {
-    const response = await axios.get(`/api/notifications/getCount?userId=${userId}`)
+    const response = await getJsonWithResponse(`/api/notifications/getCount?userId=${userId}`)
     return response.data
 }
 
@@ -123,7 +123,7 @@ export const fetchBoardTasks = async (
         if (typedRead) {
             res = await typedRead({ projectId, userId }, signal)
         } else {
-            res = await axios.post(`/api/projects/boardTasks`,
+            res = await postJsonWithResponse(`/api/projects/boardTasks`,
                 { projectId, userId },
                 { signal },
             )
@@ -224,7 +224,7 @@ export const getAllProjects = async(
     if (earlyProjects === undefined) {
       markBoardReadinessPhase("projectsFallbackStart", readinessTraceScope)
       try {
-        response = await axios.post(`/api/projects/getAll`,{
+        response = await postJsonWithResponse(`/api/projects/getAll`,{
             userId:user.id,
             projectId:slugs,
           },
@@ -288,7 +288,7 @@ export const getAllProjects = async(
 }
 
 export const getAllNotifications = async (userId:number)=>{
-    const response = await axios.get(`/api/notifications/getAll?userId=${userId}`)
+    const response = await getJsonWithResponse(`/api/notifications/getAll?userId=${userId}`)
 
  
     return expandInboxApiResponse(response.data)
@@ -298,25 +298,25 @@ export const getInboxAccessibleProjectIds = async (): Promise<{
     accountId: number
     projectIds: number[]
 }> => {
-    const response = await axios.get<{ accountId: number; projectIds: number[] }>(
+    const response = await getJsonWithResponse<{ accountId: number; projectIds: number[] }>(
         "/api/notifications/access"
     )
     return response.data
 }
 
 export const getAgentNotifications = async (agentId: string) => {
-    const response = await axios.get(`/api/agents/${agentId}/notifications`)
+    const response = await getJsonWithResponse(`/api/agents/${agentId}/notifications`)
     const { notifications, structuredData } = response.data
     return expandInboxApiResponse({ notifications, structuredData })
 }
 
 export const getAllProjectsMinimal = async ()=>{
-    const response = await axios.get(`/api/projects/getFavorites`)
+    const response = await getJsonWithResponse(`/api/projects/getFavorites`)
     return response.data
 }
 
 
 export const getProjectInviteURL=async(projectId:number, userId: number)=>{
-    const response  = await axios.get(`/api/invite/generatePublicInvite?projectId=${projectId}&userId=${userId}`)
+    const response  = await getJsonWithResponse(`/api/invite/generatePublicInvite?projectId=${projectId}&userId=${userId}`)
     return response.data
 }
