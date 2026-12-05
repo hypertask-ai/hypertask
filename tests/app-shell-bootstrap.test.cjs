@@ -3,30 +3,17 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.join(__dirname, "..");
 const read = (relativePath) =>
   fs.readFileSync(path.join(root, relativePath), "utf8");
 
-const clientSource = read("src/lib/appShellBootstrap/client.ts");
-const clientJavascript = ts.transpileModule(clientSource, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const clientModule = { exports: {} };
-new Function("exports", "module", clientJavascript)(
-  clientModule.exports,
-  clientModule,
-);
-
 const {
   buildEarlyAppShellBootstrapScript,
   consumeEarlyAppShellBootstrapSlice,
   waitForEarlyAppShellBootstrap,
-} = clientModule.exports;
+} = loadModule("src/lib/appShellBootstrap/client.ts");
 
 const successfulPayload = {
   accountId: 6,
