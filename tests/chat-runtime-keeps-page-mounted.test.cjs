@@ -1,11 +1,10 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const chatContextModule = { exports: {} };
@@ -26,14 +25,7 @@ const moduleMocks = {
 };
 
 function load(relativePath, target) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => moduleMocks[specifier] ?? require(specifier),
-    target,
-    target.exports,
-  );
+  Object.assign(target.exports, loadModule(relativePath, moduleMocks));
   return target.exports;
 }
 

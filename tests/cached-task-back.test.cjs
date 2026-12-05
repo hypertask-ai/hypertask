@@ -1,3 +1,4 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,13 +7,11 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { flushSync } = require("react-dom");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const cache = jiti(path.join(root, "src/lib/navigation/cachedTaskDetail.ts"));
 const flags = jiti(path.join(root, "src/lib/flags/keys.ts"));
-const source = fs.readFileSync(path.join(root, "src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx"), "utf8");
 const historyScript = fs.readFileSync(path.join(root, "src/app/layout.tsx"), "utf8").match(/id="ht-cached-task-history"\s+dangerouslySetInnerHTML=\{\{\s+__html: "([^"]+)"/)?.[1];
 assert.ok(historyScript);
 const parent = { id: 42, projectId: 6859, uniqueIndex: 43, title: "Parent title", description_: { content: "Parent body" } };
@@ -89,13 +88,12 @@ function fixture(t, { cachedParent = true, coldViewer = false, stableChildren = 
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": coldViewer ? viewer : { __esModule: true, default: Detail },
   };
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(name => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  const Navigation = exports.default;
+  const Navigation = loadModule("src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx", new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(name in target, `Unexpected dependency: ${name}`);
+      return Reflect.has(target, name);
+    },
+  })).default;
   const render = () => {
     const navigation = React.createElement(Navigation, { accountId: 2343 }, children);
     renderer.render(outerSuspense ? React.createElement(React.Suspense, { fallback: React.createElement("h1", null, "Outer fallback") }, navigation) : navigation);
