@@ -1217,7 +1217,9 @@ const ButtonGroup = ({
         }`}
       >
         <button
-          className="relative group"
+          type="button"
+          aria-label="Archive selected notifications"
+          className="relative group flex min-h-6 min-w-6 -m-[3px] items-center justify-center"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
