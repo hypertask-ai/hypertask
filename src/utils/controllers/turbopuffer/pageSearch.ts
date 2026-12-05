@@ -33,19 +33,11 @@ function normalizePageRow(row: TurbopufferPageRow): TurbopufferPageRow {
   };
 }
 
-export async function smartPageSearchEnabled(userId: number): Promise<boolean> {
-  return true;
-  return false;
-}
-
 export async function searchPagesInTurbopuffer({
   searchQuery,
   projectIds,
-  userId,
   topK = PAGE_SEARCH_RESULT_LIMIT,
 }: SearchPagesParams): Promise<TurbopufferPageRow[]> {
-  if (!await smartPageSearchEnabled(userId)) return [];
-
   const query = searchQuery.trim();
   const projectFilter = buildProjectFilter(projectIds);
   if (!query || !projectFilter) return [];

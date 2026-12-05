@@ -121,7 +121,7 @@ export function useTaskDetailEditorState({
   const isInboxFlow = shouldAdvanceAfterNotificationArchive(inboxFlow);
   const inInbox =
     currentTask?._count?.notifications > 0 ||
-    ((isInboxFlow) &&
+    (isInboxFlow &&
       !!inboxMessageForTask(
         queryClient.getQueryData<INotificationsFromTQ>(inboxDataQueryKey(currentUser?.id))?.notifications,
         currentTask,

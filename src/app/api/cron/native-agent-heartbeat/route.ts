@@ -448,15 +448,15 @@ async function runHeartbeat(request: NextRequest) {
       if (agent.heartbeatAt && claimedAt <= agent.heartbeatAt) continue;
       const previousHeartbeatAt = agent.heartbeatAt?.toISOString() ?? null;
       const probe = await prisma.agent.findFirst({
-            where: { id: agent.id, userId: agent.userId, revokedAt: null },
-            select: {
-              notificationsToAgent: {
-                where: agentInboxVisibilityWhere(agent.userId, { after: agent.heartbeatAt, through: claimedAt }),
-                select: { id: true },
-                take: 1,
-              },
-            },
-          }).catch(() => undefined);
+        where: { id: agent.id, userId: agent.userId, revokedAt: null },
+        select: {
+          notificationsToAgent: {
+            where: agentInboxVisibilityWhere(agent.userId, { after: agent.heartbeatAt, through: claimedAt }),
+            select: { id: true },
+            take: 1,
+          },
+        },
+      }).catch(() => undefined);
       const inbox = probe === null
         ? { ok: false as const, kind: "not_found" as const }
         : probe?.notificationsToAgent.length === 0

@@ -181,7 +181,7 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
         : undefined,
       !preserveTutorialInbox && inInbox,
       undefined,
-      (mode === "create-comment") && !preserveTutorialInbox,
+      mode === "create-comment" && !preserveTutorialInbox,
     );
   };
 

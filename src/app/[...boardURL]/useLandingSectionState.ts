@@ -115,7 +115,7 @@ const subtaskSectionsForActiveView = useMemo(() => {
     buildBuiltinViewContext(_currentProject, _currentUser.id, undefined, _currentUser.displayName, leaveFinishedOut),
     filterRuntimeContext,
   );
-  return (activeViewId === BUILTIN_VIEW_IDS.blockedByMe)
+  return activeViewId === BUILTIN_VIEW_IDS.blockedByMe
     ? filtered
     : getAppliedSubtaskSections(filtered, _currentProject);
 }, [

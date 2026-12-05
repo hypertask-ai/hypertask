@@ -57,7 +57,7 @@ const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean
         currentTask,
         currentUser.id,
         blockedInboxArchive,
-      ) ?? ((currentTask?._count?.notifications) ? currentTask?.notifications?.[0] : undefined)
+      ) ?? (currentTask?._count?.notifications ? currentTask?.notifications?.[0] : undefined)
     : currentTask?.notifications&&currentTask?.notifications[0]
   const missingInboxTarget = activeInboxFlow && indexOf === -1 && tasksPlayList
     ? nextRemainingInboxTask(tasksPlayList, currentItemInTasksPlaylist)
@@ -67,7 +67,7 @@ const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean
   if (archiveNotification && currentTask){
 
     const stillInInbox = earlyInboxMembership
-      ? inInbox || (currentTask._count?.notifications)
+      ? inInbox || currentTask._count?.notifications
       : currentTask._count?.notifications
     if (!stillInInbox){
       console.log("🚀 ~ navigateToNextTask ~ currentTask:", currentTask)

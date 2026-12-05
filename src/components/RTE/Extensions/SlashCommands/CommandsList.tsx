@@ -39,7 +39,7 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
       | string
       | undefined;
     const commentInlineAi = useFlag(HTPR_7393_COMMENT_INLINE_AI_FLAG);
-    const runCommentSkill = (commentInlineAi) &&
+    const runCommentSkill = commentInlineAi &&
       (mode === COMMENT_SKILL_MODE || mode === "read-edit-comments");
     const skillsEnabled =
       mode === COMMENT_SKILL_MODE ||

@@ -6,7 +6,6 @@ import CommentCreatedBy from "./CommentCreatedBy";
 import styles from "@/styles/tiptap.module.scss";
 import AttachmentView from "@/components/Common/AttachmentsView";
 import CommentText from "./CommentText";
-import dynamic from "next/dynamic";
 import { CommentOptions } from "./CommentOptions";
 import CommentTaskActivity from "./CommentTaskActivity";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
@@ -24,8 +23,7 @@ import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-772
 import { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG } from "@/lib/flags/keys";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
-import CommentReactionsInOnePass from "./CommentReactions";
-const CommentReactionsLoadedLater = dynamic(() => import("./CommentReactions"));
+import CommentReactions from "./CommentReactions";
 
 const CommentReadReceipts = () => {
   const { comment } = useCommentsContext();
@@ -87,7 +85,6 @@ const CommentsContainer = () => {
   const doubleClickToEdit = useFlag(HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG);
   const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const isBlocker = blockerCommentEnabled && !comment.activity && currentTask?.blockerCommentId === Number(comment.id);
-  const CommentReactions = CommentReactionsInOnePass;
   const bind = useDoubleTap(handleDoubleTap, 200, {
     onSingleTap: handleSingleTap,
     shouldHandleEvent: doubleClickToEdit

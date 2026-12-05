@@ -29,9 +29,9 @@ export function useAiChatOpenPreferences() {
   const values = user?.id ? { ...migrated, ...saved[user.id] } : migrated;
   const accountCopyHeld = Boolean(user?.id && saved[user.id]);
   const { isError: savedSwitchesUnavailable } = useGetUserPreferences(dedupe ? USER_PREFERENCES_QUERY_KEY : savedAiChatOpenSwitchesQueryKey(user?.id), undefined, {
-    enabled: (enabled) && hydrated && flagReady && !!user?.id && !accountCopyHeld,
+    enabled: enabled && hydrated && flagReady && !!user?.id && !accountCopyHeld,
   });
-  const savedReady = (!user?.id) || accountCopyHeld || savedSwitchesUnavailable;
+  const savedReady = !user?.id || accountCopyHeld || savedSwitchesUnavailable;
   const setPreference = useCallback((key: AiChatAutoOpenKey, value: boolean) => {
     if (!enabled || !user?.id) return;
     setSaved((previous) => ({ ...previous, [user.id]: { ...migrated, ...previous[user.id], [key]: value } }));

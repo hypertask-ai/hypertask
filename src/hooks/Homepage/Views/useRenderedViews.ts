@@ -72,7 +72,7 @@ const useRenderedViews = (project: IProject | null) => {
       ...savedViewTaskCounts,
       ...BUILTIN_VIEWS.map((view) => [
         view.id,
-        (project) && view.id === BUILTIN_VIEW_IDS.blockedByMe
+        project && view.id === BUILTIN_VIEW_IDS.blockedByMe
           ? getBlockedByMeSections(project, builtinContext).reduce((count, section) => count + section.items.length, 0)
           : tasks.filter((task) => view.predicate(task, builtinContext)).length,
       ] as const),

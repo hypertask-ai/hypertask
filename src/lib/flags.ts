@@ -9,10 +9,6 @@ import type { RawFlagMode } from "@/lib/flags/modeCache";
 import { FEATURE_FLAG_DEFINITIONS } from "@/lib/flags/definitions";
 import type { FeatureFlagDefinition, FeatureFlagKind } from "@/lib/flags/definitions";
 
-import {
-  HTPR_7042_NEON_WORK_AVOIDANCE_FLAG,
-} from "@/lib/flags/keys";
-
 export * from "@/lib/flags/keys";
 export type { FeatureFlagKind } from "@/lib/flags/definitions";
 export function withFeatureFlagSnapshot<T>(run: () => T): T {
@@ -351,9 +347,6 @@ async function loadRawFlagModes(): Promise<RawFlagMode[] | null> {
     try {
       if (flagCacheSkipsUpstash(audience)) {
         const rows = await prisma.featureFlag.findMany({ select: { key: true, mode: true } });
-        const mode = rows.find(({ key }) => key === HTPR_7042_NEON_WORK_AVOIDANCE_FLAG)?.mode
-          ?? defaultFeatureFlagMode(HTPR_7042_NEON_WORK_AVOIDANCE_FLAG);
-        if (mode !== "EVERYONE") return null;
         return storeProcessFlagCache(rows, startedAt, processGeneration) ? rows : null;
       }
       const redis = await flagCacheCommand(import("@/lib/redis").then(({ getRedis }) => getRedis()));
@@ -371,9 +364,6 @@ async function loadRawFlagModes(): Promise<RawFlagMode[] | null> {
         return storeProcessFlagCache(rows, snapshot[0], processGeneration) ? rows : null;
       }
       rows = await prisma.featureFlag.findMany({ select: { key: true, mode: true } });
-      const mode = rows.find(({ key }) => key === HTPR_7042_NEON_WORK_AVOIDANCE_FLAG)?.mode
-        ?? defaultFeatureFlagMode(HTPR_7042_NEON_WORK_AVOIDANCE_FLAG);
-      if (mode !== "EVERYONE") return null;
       const filled = await flagCacheCommand(redis.eval(`
         if (redis.call('GET', KEYS[1]) or '0') == '0'
           and (redis.call('GET', KEYS[2]) or '0') == ARGV[1] then
