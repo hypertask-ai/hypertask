@@ -15,7 +15,7 @@ import {
   prefixInviteForProject,
   useGetBoardInviteURL,
 } from "@/hooks/Homepage/Invites/useGetBoardInviteURL";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bot, Copy, RefreshCw, Share2 } from "lucide-react";
 
@@ -343,7 +343,7 @@ const InviteMember = (props: Props) => {
   const resetLink = async () => {
     if (isGuestCookieUser()) return;
 
-    await axios.post(`/api/invite/generatePublicInvite`, {
+    await postJsonWithResponse(`/api/invite/generatePublicInvite`, {
       projectId: currentProject?.id!,
       userId: currentUser.id,
     });
