@@ -233,7 +233,9 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                     processAnalyticsIntentSoon(outcome.analyticsKey);
 
                     if ((team.subscriptionPlan?.length ?? 0) > 0 || !team.stripe_customer_id) {
-                        await updateTrial(userId)
+                        await updateTrial(userId).catch((error) => {
+                            console.error("[membersInvite] failed to update trial after join:", error);
+                        });
                         trialStatus = true;
                     }
 
