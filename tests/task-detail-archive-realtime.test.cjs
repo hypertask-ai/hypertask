@@ -4,6 +4,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
@@ -35,7 +36,7 @@ function loadArchiveHandler() {
   const updated = [];
   const targets = [];
   const stubs = {
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({}),
     "@/lib/prisma": {
       __esModule: true,
       default: {
