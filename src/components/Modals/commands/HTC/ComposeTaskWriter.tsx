@@ -18,9 +18,8 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7305_BOARD_FROM_TEXT_FLAG, HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7085_CTRLJ_WRITER_REASON_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG, HTPR_7343_CTRLJ_WRITER_PROPERTIES_FLAG, HTPR_7652_CTRLJ_ENTER_QUEUE_FLAG, HTPR_7675_CTRLJ_ENTER_BEFORE_TEXT_RENDERS_FLAG, HTPR_8253_CTRLJ_CTRL_ENTER_SEND_FLAG } from "@/lib/flags/keys";
+import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7305_BOARD_FROM_TEXT_FLAG, HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG } from "@/lib/flags/keys";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
-import { HTPR_9300_COMPOSE_CACHED_OPEN_FLAG } from "@/lib/flags/definitions/htpr-9300-compose-cached-open";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -74,16 +73,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const ticketQuestionsEnabled = useFlag(HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
-  const writerReasonEnabled = useFlag(HTPR_7085_CTRLJ_WRITER_REASON_FLAG);
   const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
-  const fastComposeOpen = useFlag(HTPR_9300_COMPOSE_CACHED_OPEN_FLAG);
-  const applyWriterProperties = useFlag(HTPR_7343_CTRLJ_WRITER_PROPERTIES_FLAG);
   const boardFromTextEnabled = useFlag(HTPR_7305_BOARD_FROM_TEXT_FLAG);
   const alwaysShowBoardChip = useFlag(HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG);
-  const queueEnterWhileBoardsLoad = useFlag(HTPR_7652_CTRLJ_ENTER_QUEUE_FLAG);
-  const holdEnterUntilTextRenders = useFlag(HTPR_7675_CTRLJ_ENTER_BEFORE_TEXT_RENDERS_FLAG);
-  const ctrlEnterSends = useFlag(HTPR_8253_CTRLJ_CTRL_ENTER_SEND_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
   const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
@@ -103,7 +96,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   taskContextRef.current = taskContext;
   const isApple = useDeviceContext();
   const commandKey = isApple ? "Cmd" : "Ctrl";
-  const sendHint = ctrlEnterSends ? `${commandKey} Enter` : "Enter";
+  const sendHint = `${commandKey} Enter`;
   const inView = useRecoilValue(inViewObjectAtom);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -349,7 +342,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   };
 
   const send = async () => {
-    if (queueEnterWhileBoardsLoad && waitingForBoards && !sending.current && !dictating && text.trim()) {
+    if (waitingForBoards && !sending.current && !dictating && text.trim()) {
       textHeldUntilBoardsLoad.current = text;
       return;
     }
@@ -363,7 +356,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     const assigneesAtFetchStart = taskContextRef.current?.currentTask?.assignees;
     let traceScope: TaskCreateTraceScope | null = null;
     try {
-      if (fastComposeOpen) void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch(() => undefined);
+      void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch(() => undefined);
       let existingTaskId: number | undefined;
       const detail = window.location.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
       if (newTaskWindow && !destinationProject && detail && inView?.taskId &&
@@ -383,7 +376,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!mounted.current) return;
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
-        text, files, project, userId: user.id, explainWriterFailure: writerReasonEnabled, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(applyWriterProperties ? { applyWriterProperties } : {}), ...(existingTaskId ? { existingTaskId } : {}),
+        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
@@ -466,7 +459,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       }
       const taskPath = `/detail/project-${projectId}/${task.uniqueIndex}`;
       setNewTicketPath(taskPath);
-      if (!openSavedComposeTask(fastComposeOpen && !window.location.pathname.startsWith("/chat"), () => openCachedTaskDetail({
+      if (!openSavedComposeTask(!window.location.pathname.startsWith("/chat"), () => openCachedTaskDetail({
         queryClient,
         accountId: user.id,
         projectId,
@@ -505,17 +498,17 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     typedTextNotRendered.current = null;
     const heldText = textHeldUntilRendered.current;
     textHeldUntilRendered.current = null;
-    if (holdEnterUntilTextRenders && active && heldText === text) void send();
+    if (active && heldText === text) void send();
   }, [text]);
 
   useEffect(() => {
     const heldText = textHeldUntilBoardsLoad.current;
     if (heldText === null) return;
-    const holdStillValid = queueEnterWhileBoardsLoad && boardFromTextEnabled && active && !dictating && text === heldText;
+    const holdStillValid = boardFromTextEnabled && active && !dictating && text === heldText;
     if (holdStillValid && (waitingForBoards || addingImages)) return;
     textHeldUntilBoardsLoad.current = null;
     if (holdStillValid && boardsLoaded) void send();
-  }, [waitingForBoards, addingImages, active, queueEnterWhileBoardsLoad, boardFromTextEnabled, boardsLoaded, dictating, text]);
+  }, [waitingForBoards, addingImages, active, boardFromTextEnabled, boardsLoaded, dictating, text]);
 
   const attachments = fileItems.length > 0 && (
     <Suspense fallback={null}>
@@ -572,7 +565,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     commandKey,
     board: Boolean(showBoardChip),
     dictate: Boolean(true),
-    ctrlEnterSends,
   });
 
   return (
@@ -637,11 +629,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                   return;
                 }
                 const cmdEnter = event.key === "Enter" && (event.ctrlKey || event.metaKey);
-                const plainEnter = event.key === "Enter" && !event.shiftKey;
-                if ((ctrlEnterSends ? cmdEnter : plainEnter) && !event.nativeEvent.isComposing) {
+                if (cmdEnter && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
-                  if (holdEnterUntilTextRenders && typedTextNotRendered.current !== null && typedTextNotRendered.current !== text) {
+                  if (typedTextNotRendered.current !== null && typedTextNotRendered.current !== text) {
                     textHeldUntilRendered.current = typedTextNotRendered.current;
                     return;
                   }

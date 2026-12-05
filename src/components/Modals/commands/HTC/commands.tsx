@@ -1,12 +1,7 @@
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
-import { HTPR_7907_COLUMN_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7907-column-archive";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG } from "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs";
 import { HTPR_8945_CTRL_TAB_PALETTE_FLAG } from "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette";
-import { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG } from "@/lib/flags/definitions/htpr-8943-ctrlk-tabs-on-top";
-import { HTPR_8947_CTRLK_NO_FOOTER_FLAG } from "@/lib/flags/definitions/htpr-8947-ctrlk-no-footer";
-import { HTPR_8954_CTRLK_FILLED_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-8954-ctrlk-filled-search";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_KEY, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
@@ -51,7 +46,7 @@ import type { CommandFocusProxy } from "@/components/commandTypes";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_6868_TICKET_PREFIX_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
-import { ModalContainerCustom, ModalHintBar, ModalInput } from "@/components/Common/CommonModalComponents";
+import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import {
   getAllCommands,
@@ -125,12 +120,7 @@ const Commands = (props: Props) => {
   } = props;
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
-  const integratedTabsFlag = useFlag(HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG);
-  const tabsOnTopFlag = useFlag(HTPR_8943_CTRLK_TABS_ON_TOP_FLAG);
-  const noFooterFlag = useFlag(HTPR_8947_CTRLK_NO_FOOTER_FLAG);
-  const filledSearchFlag = useFlag(HTPR_8954_CTRLK_FILLED_SEARCH_FLAG);
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
-  const columnArchiveEnabled = useFlag(HTPR_7907_COLUMN_ARCHIVE_FLAG);
   const safeInboxBatches = useFlag("htpr-8045-inbox-batches");
   const freshChatHandoff = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
   const triageInboxEnabled = (safeInboxBatches) && freshChatHandoff && !isDemo && !isInteractive;
@@ -206,10 +196,6 @@ const Commands = (props: Props) => {
     isTicketPrefixCommandVisible = includeTicketPrefixCommand;
   }
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
-  const buildTime = new Date(process.env.NEXT_PUBLIC_BUILD_TIME || "");
-  const buildTimeLabel = buildId !== "dev" && !Number.isNaN(buildTime.getTime())
-    ? `${buildTime.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${buildTime.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}`
-    : "";
   const basetenByokEnabled = useFlag(HTPR_7732_BASETEN_BYOK_FLAG);
   let hiddenBasetenCommandKey: string | undefined;
   if (!basetenByokEnabled) hiddenBasetenCommandKey = "settingsApiKeysBasetenApiKey";
@@ -248,7 +234,7 @@ const Commands = (props: Props) => {
     };
     const boardCommands = getBoardCommands({
       projects, currentProject, onMyTasks, myTasksViewsEnabled: true,
-      myTasksScopesEnabled: true, columnArchiveEnabled,
+      myTasksScopesEnabled: true, columnArchiveEnabled: true,
       context: contextOptions?.context,
     });
     const registryGroups = getCommands({
@@ -407,7 +393,6 @@ const Commands = (props: Props) => {
       ? pinCommentGroupFirst(rankedGroups)
       : rankedGroups;
   }, [
-    columnArchiveEnabled,
     triageInboxEnabled,
     appShellRailOn, hideLeftSidebar,
     kanbanSelectAllEnabled,
@@ -774,7 +759,7 @@ const Commands = (props: Props) => {
 
   const integratedTabs = newTaskWindow && !isMobile && !isDemo && !isInteractive;
   const modeSwitch = !isDemo && !isInteractive ? (
-    <div className={integratedTabsFlag && integratedTabs ? (filledSearchFlag && tabsOnTopFlag && !isCompose ? "flex w-full p-2" : "flex w-full border-b border-light-black-border-1 p-2") : "absolute -top-12 left-0 flex w-full justify-center"}>
+    <div className={integratedTabs ? (isCompose ? "flex w-full border-b border-light-black-border-1 p-2" : "flex w-full p-2") : "absolute -top-12 left-0 flex w-full justify-center"}>
       <SettingsScopeTabs
         tabs={newTaskWindow ? [
           { id: "search", label: <>Search<Tooltip portal left={0} bottom={-45} text="Search" keyCombination={getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple)} /></> },
@@ -785,7 +770,7 @@ const Commands = (props: Props) => {
         ariaLabel="Commands mode"
         disabled={writing}
         buttonClassName="rounded-[4px]"
-        className={integratedTabsFlag && integratedTabs ? "flex-none" : `flex-none rounded-[4px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
+        className={integratedTabs ? "flex-none" : `flex-none rounded-[4px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
       />
     </div>
   ) : null;
@@ -836,9 +821,7 @@ const Commands = (props: Props) => {
       handleMouseLeave={handleMouseLeave}
       handleMouseEnter={handleMouseEnter}
       commandRef={commandRef}
-      onClickHandler={columnArchiveEnabled ? updateCommandFrequency : (command: ICommandList) => {
-        if (command.commandMode !== CommandMode.ArchiveColumn) updateCommandFrequency(command);
-      }}
+      onClickHandler={updateCommandFrequency}
       isMobile={isMobile}
     />
   );
@@ -887,12 +870,12 @@ const Commands = (props: Props) => {
           />
         )}
 
-        {!(integratedTabsFlag && integratedTabs) && modeSwitch}
+        {!integratedTabs && modeSwitch}
         <ModalBody className="  p-0 rounded-[4px]" data-build={buildId}>
-          {integratedTabsFlag && integratedTabs && (isCompose || tabsOnTopFlag) && modeSwitch}
+          {integratedTabs && modeSwitch}
           {compose}
           {!isCompose && <>
-          <div className={filledSearchFlag && integratedTabsFlag && tabsOnTopFlag && integratedTabs ? "mx-2 flex items-center gap-2.5 rounded-[4px] bg-ai-tiptap px-3" : "flex items-center gap-2.5 border-b border-light-black-border-1 px-4"}>
+          <div className={integratedTabs ? "mx-2 flex items-center gap-2.5 rounded-[4px] bg-ai-tiptap px-3" : "flex items-center gap-2.5 border-b border-light-black-border-1 px-4"}>
             <Search strokeWidth={1.75} size={13} className="shrink-0 text-text-light-gray" />
             <ModalInput
                ref={setInputRef}
@@ -916,14 +899,7 @@ const Commands = (props: Props) => {
                {...(composeEnabled ? { onBlur: undefined } : {})}
             />
           </div>
-          {integratedTabsFlag && integratedTabs && !tabsOnTopFlag && modeSwitch}
           {commandGroups}
-          {!noFooterFlag && <>
-            <ModalHintBar />
-            <div data-cmdk-version className="px-4 pb-2 text-micro text-text-light-gray">
-              v {buildId}{buildTimeLabel && ` · ${buildTimeLabel}`}
-            </div>
-          </>}
           </>}
         </ModalBody>
       </ModalContainerCustom>
