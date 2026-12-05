@@ -8,6 +8,7 @@ Fuzzy-person search is permanent for everyone: typed `from:`/`assignee:` names o
 
 ## Sub-features
 
+- `search-main-landmark` `/search` exposes one main landmark, with a visually hidden h1 reading Search above the input, and its split counts use fixed-width digits. The screen shell is `src/app/search/SearchComp.tsx`.
 - `search-autocomplete` Search autocomplete.
 - `ask-ai-fullscreen` With `htpr-6936-ask-ai-fullscreen` on, Ask AI on `/search` opens the full-screen AI chat with that question in a new conversation. Exit full-screen AI chat returns to the search address, which still has the query. Off, Ask AI opens the existing chat panel.
 - `search-server-start` With `htpr-7501-search-server-start` on, a full page load of `/search` with a query starts that search on the server. Results, tabs and order are that same search. A missing or mismatched server result falls back to the page searching itself.
