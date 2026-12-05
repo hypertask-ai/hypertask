@@ -179,6 +179,7 @@ test("Ctrl+J opens the new-ticket composer", () => {
     "@/lib/taskDetailArchiveNavigation": {},
     "@/models/enums": { CommandMode: { Command: "command" } },
     "@/lib/constants/keyboard-handler": { KeyCodes: { J: 74 } },
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const previousDocument = global.document;
   global.document = { getElementById: () => null };
