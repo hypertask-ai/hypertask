@@ -1,11 +1,9 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import {
-  isCalendarViewCreateInput,
-  isCalendarViewsPreference,
-} from "@/models/Calendar/model";
+import { isCalendarViewsPreference } from "@/models/Calendar/model";
 import { isCalendarViewVisibleToViewer } from "@/models/Calendar/visibility";
 import {
   calendarViewSelect,
@@ -14,7 +12,13 @@ import {
   serializeCalendarView,
 } from "./_lib";
 
+import { calendarViewFields } from "./_schemas";
+
 export const runtime = "nodejs";
+
+const bodySchema = z.object(calendarViewFields).strict().refine(
+  (value) => value.visibility !== "Public" || value.projectIds.length > 0,
+);
 
 export async function GET(request: NextRequest) {
   try {
@@ -122,21 +126,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
+    let invalidJson = false;
+    const rawBody = await request.json().catch(() => {
+      invalidJson = true;
+      return null;
+    });
+    if (invalidJson) {
       return NextResponse.json(
         { success: false, error: "Invalid JSON" },
         { status: 400 },
       );
     }
-    if (!isCalendarViewCreateInput(body)) {
+    const parsed = bodySchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "Invalid calendar view" },
         { status: 400 },
       );
     }
+    const body = parsed.data;
 
     if (body.visibility === "Public") {
       if (body.projectIds.length === 0) {

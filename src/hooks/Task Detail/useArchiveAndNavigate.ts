@@ -42,13 +42,12 @@ const useArchiveAndNavigate = () => {
   const searchParams = useSearchParams()
 
 const setNotificationCountNull = (undo?:boolean)=> {
-   // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
-   setCurrentTask((old) => ({
+   setCurrentTask((old) => old ? ({
     ...old,
     _count:{
       notifications:undo?1:0
     }
-  }));
+  }) : old);
 }
 const navigateToNextTask = (archiveNotification?:boolean,shouldNavigate?:boolean, remindMe?:boolean, force?:"forceNavigate", inboxFlow?:string|null): TaskArchiveNavigationOutcome=>{
   const indexOf = tasksPlayList?.findIndex(obj =>obj.projectId === currentItemInTasksPlaylist.projectId && obj.uniqueIndex === currentItemInTasksPlaylist.uniqueIndex);

@@ -17,6 +17,7 @@
 - `ctrlj-always-board-chip` With `htpr-7313-ctrlj-always-board-chip` on, the board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page.
 - `ctrlj-ticket-questions` With `htpr-7317-ctrlj-ticket-questions` on, a created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket". The default prompt asks for 2 to 4.
 - `ctrlj-sidebar-on-empty-task` With `htpr-7544-ctrlj-sidebar-on-new-task` on, Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task.
+- `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on and `htpr-7312-ctrlj-skills` on, typing `/` in New Task opens the skill picker. Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
@@ -25,6 +26,15 @@
 - `ctrlk-tabs-on-top` With `htpr-8943-ctrlk-tabs-on-top` on and `htpr-8931-ctrlk-integrated-tabs` on, those tabs stay above the search box, so they do not jump when you switch to New Task.
 - `ctrlk-no-footer` With `htpr-8947-ctrlk-no-footer` on, Search hides the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
 - `ctrlk-filled-search` With `htpr-8954-ctrlk-filled-search` on, and both tab flags on, the search box uses the same fill as the New Task box and drops the lines above and below it.
+- `ctrlk-neutral-chrome` The Command menu's New badge and the Search Ask AI row label use neutral theme tokens, never purple. The palette frame and the phone comment box use 4px corners. The palette list and the phone sheet contain their own scroll, so the page behind does not move. Code: `src/components/Modals/commands/HTC/`, `src/components/commandModalPanels2.tsx`, `src/components/Modals/Sheets/MobileBottomSheet.tsx`, `src/app/search/SearchChipsInput.tsx`.
+
+### Instant row highlight
+
+Open Ctrl+J and Ctrl+K and move down a group with the arrow keys. The selected
+row changes background and nothing else; the row must not resize or shift.
+Turn on the OS reduce-motion preference and repeat: the highlight switches on
+the same frame. `src/components/Modals/commands/HTC/CommandList.tsx` carries
+`transition-colors`, never `transition-all`, on the desktop row.
 
 ## How to get to it (user POV)
 
@@ -262,8 +272,8 @@ your created fixtures after the check.
 
 ### New Task board order
 
-With `htpr-8014-compose-board-order` on, Ctrl+J then Ctrl+Shift+B opens the
-existing board picker with recently visited boards first. It reuses the
+Ctrl+J then Ctrl+Shift+B opens the existing board picker with recently
+visited boards first (`htpr-8014-compose-board-order` retired, always on). It reuses the
 persisted navigation history from the sidebar and board shortcuts. Equal
 history values, including boards never visited, sort alphabetically.
 
@@ -274,8 +284,8 @@ names that same board. Repeat by clicking a row. Escape must leave the
 composer destination unchanged; reload must preserve the history. Check an
 empty search and clear it. No task needs creating. Repeat at 1440x900 and
 390x844 in all four themes. Compare picker bounds against the before capture.
-Flag Off preserves API order; the move-existing-task picker stays unchanged
-in either mode. Do not modify shared QA history outside your browser context.
+Moving an existing task keeps the API order. Do not modify shared QA history
+outside your browser context.
 
 ### New Task model picker
 

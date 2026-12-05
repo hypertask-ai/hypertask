@@ -330,10 +330,10 @@ test('board chip without a current or remembered board lets the user pick before
     assert.equal(chip().textContent, 'Choose a board');
     await press('B', boardKey());
     await press('Enter', { code: 'Enter' });
-    assert.equal(chip().textContent, 'QA Sandbox');
+    assert.equal(chip().textContent, 'Design');
     await type('Create on the chosen board');
     await press('Enter', { code: 'Enter' });
-    assert.equal(requests[0].body.project.id, 7);
+    assert.equal(requests[0].body.project.id, 9);
   });
 });
 
@@ -560,13 +560,13 @@ test('HTPR-8996 Shift+Tab from New Task switches back to Search', async (t) => {
   });
 });
 
-for (const modeOutline of [false, true]) for (const mobile of [false, true]) {
-  test(`AMOLED mode outline flag ${modeOutline} preserves tab switching on ${mobile ? 'phone' : 'desktop'}`, async (t) => {
-    await withPalette(t, { modeOutline, mobile }, async ({ press, input, values }) => {
+for (const mobile of [false, true]) {
+  test(`AMOLED mode outline preserves tab switching on ${mobile ? 'phone' : 'desktop'}`, async (t) => {
+    await withPalette(t, { mobile }, async ({ press, input, values }) => {
       const tabs = document.querySelector('[aria-label="Commands mode"]');
       assert.ok(tabs);
       for (const token of ['[outline:var(--outline-floating-panel)]']) {
-        assert.equal(tabs.classList.contains(token), modeOutline);
+        assert.equal(tabs.classList.contains(token), true);
       }
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
@@ -583,9 +583,7 @@ test('HTPR-8140 Ctrl+J dictation shortcut activates its existing microphone and 
     const AudioButton = (props) => React.createElement('button', {
       id: props.id, 'aria-label': props.ariaLabel, onClick: () => { starts++; },
     }, 'Mic');
-    await withPalette(t, { tab: 'compose', apple, AudioButton }, async ({ flags, rerender, type, press, input, requests }) => {
-      flags['htpr-8140-ctrlj-dictation-shortcut'] = true;
-      await rerender();
+    await withPalette(t, { tab: 'compose', apple, AudioButton }, async ({ type, press, input, requests }) => {
       await type('Keep this draft');
       const modifiers = apple ? { metaKey: true } : { ctrlKey: true };
       const event = await press('D', { ...modifiers, shiftKey: true });
@@ -604,11 +602,6 @@ test('HTPR-8140 Ctrl+J dictation shortcut activates its existing microphone and 
       assert.equal(starts, 2);
       await press('j', modifiers);
       assert.equal(input().value, 'Keep this draft');
-      flags['htpr-8140-ctrlj-dictation-shortcut'] = false;
-      await rerender();
-      const off = await press('D', { ...modifiers, shiftKey: true });
-      assert.equal(off.defaultPrevented, false);
-      assert.equal(starts, 2);
       assert.equal(requests.length, 0);
     });
   }
@@ -628,7 +621,6 @@ test('HTPR-8260 microphone sits after the board picker and left of Create, with 
   };
   await withPalette(t, { tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7', AudioButton: DictationAudioButton, mobile: true }, async ({ flags, rerender, press, requests }) => {
     flags['htpr-8260-ctrlj-composer-keys'] = true;
-    flags['htpr-8140-ctrlj-dictation-shortcut'] = true;
     await rerender();
     const buttons = () => [...document.querySelectorAll('[data-compose-task-writer] button')];
     const mic = document.querySelector('[aria-label="Start dictation"]');
@@ -677,13 +669,10 @@ test('HTPR-8260 Ctrl+Enter after a silent or failed dictation never creates a ta
   });
 });
 
-test('HTPR-8141 board tooltip matches platform footer and preserves picker and flag-off behavior', async (t) => {
+test('HTPR-8141 board tooltip matches platform footer and preserves the picker', async (t) => {
   for (const apple of [false, true]) {
-    await withPalette(t, { apple, tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ flags, rerender, type, press, input }) => {
+    await withPalette(t, { apple, tab: 'compose', boards: composeBoards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ type, press, input }) => {
       const before = chip().outerHTML;
-      assert.equal(document.querySelector('[data-tooltip="Change board"]'), null);
-      flags['htpr-8141-board-shortcut-tooltip'] = true;
-      await rerender();
       assert.equal(document.querySelector('[data-tooltip="Change board"]').textContent, apple ? 'CMD+SHIFT+B' : 'CTRL+SHIFT+B');
       assert.equal(chip().outerHTML, before);
       await type('Keep the draft');
@@ -695,10 +684,6 @@ test('HTPR-8141 board tooltip matches platform footer and preserves picker and f
       assert.ok(boardList());
       await press('Escape', { code: 'Escape' });
       assert.equal(input().value, 'Keep the draft');
-      flags['htpr-8141-board-shortcut-tooltip'] = false;
-      await rerender();
-      assert.equal(document.querySelector('[data-tooltip="Change board"]'), null);
-      assert.equal(chip().outerHTML, before);
     });
   }
 });

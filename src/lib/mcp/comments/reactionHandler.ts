@@ -136,7 +136,7 @@ export function createCommentReactionHandler<TContext>(
     try {
       await dependencies.afterChange(target, userId, emoji, active, result, context);
     } catch (error) {
-      console.error('[comment-reaction] post-commit side effect failed', error);
+      console.warn('[comment-reaction] post-commit side effect failed', error);
     }
     return NextResponse.json({ success: true, active, ...result });
   };

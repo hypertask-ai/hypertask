@@ -2,10 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useResetRecoilState } from "@/lib/state";
 import useFcmToken from "@/hooks/General/useFcmToken";
-import axios from "axios";
+import { deleteJson } from "@/lib/httpClient";
 import { ALL_UTM_COOKIE_NAMES } from "@/lib/constants/utm";
 import { showAIChatInterfaceAtom } from "@/store";
 import { signOutAllAccounts } from "@/lib/auth/accounts";
+import { notifyError } from "@/lib/errors/userError";
 
 export const useSignout = (
   _appHandler?: any,
@@ -19,14 +20,14 @@ export const useSignout = (
   const handleHardReset = async (): Promise<boolean> => {
     if (fcmToken) {
       try {
-        await axios.delete(`/api/users/addDevice?fcmToken=${fcmToken}`, { timeout: 2_000 });
+        await deleteJson(`/api/users/addDevice?fcmToken=${fcmToken}`, { signal: AbortSignal.timeout(2_000) });
       } catch {
       }
     }
 
     const signedOut = await signOutAllAccounts();
     if (!signedOut) {
-      toast.error("Could not sign out. Please try again.");
+      notifyError(new Error("Could not sign out. Please try again."), { action: "sign-out", fallback: "Could not sign out. Please try again.", bucket: "user" });
       return false;
     }
     queryClient.clear();
@@ -48,10 +49,7 @@ export const useSignout = (
       }
 
       if (!localReadModelsCleared) {
-        toast.error(
-          "Signing out. Close other Hypertask tabs to finish removing local app data.",
-          { duration: 8_000 },
-        );
+        notifyError(new Error("Signing out. Close other Hypertask tabs to finish removing local app data."), { action: "sign-out-local-data", fallback: "Signing out. Close other Hypertask tabs to finish removing local app data.", bucket: "user" });
       }
     }
 

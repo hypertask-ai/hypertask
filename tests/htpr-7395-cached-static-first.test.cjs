@@ -54,10 +54,9 @@ async function fixture(t, { enabled = true, stable = false, legacyStatic = false
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
 
     HTPR_7091_STATIC_DESCRIPTION_FIRST_FLAG: "static",
-    HTPR_7110_APP_SAVED_STATIC_DESCRIPTION_FLAG: "saved",
     HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "dedupe",
   };
-  const flagHooks = { useFlagReady: () => true, useFlag: key => key === flag ? enabled : key === "stable" ? stable : (["static", "saved"].includes(key) && legacyStatic) };
+  const flagHooks = { useFlagReady: () => true, useFlag: key => key === flag ? enabled : key === "stable" ? stable : (key === "static" && legacyStatic) };
   const common = {
     "@/hooks/useFlag": flagHooks,
     "@/lib/flags/keys": flags,

@@ -60,6 +60,8 @@ function execute(javascript, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {} }, "@/lib/storage/verifyTaskAttachmentLinks": { verifyTaskAttachmentLinks: async () => new Map() } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
+  stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
+  stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
   const originalLoad = Module._load;
   Module._load = (request, parent, isMain) =>
     stubs[request] ?? originalLoad(request, parent, isMain);
@@ -275,7 +277,7 @@ function loadUpdateController(
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/api/errorMessage": execute(compile("src/lib/api/errorMessage.ts"), {}),
-    "@/models/ActivityModels.ts": {},
+    "@/models/ActivityModels": {},
     "@/models/model": {},
     "@prisma/client": {
       Prisma: { PrismaClientKnownRequestError },

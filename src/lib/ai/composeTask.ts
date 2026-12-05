@@ -4,7 +4,7 @@ import { inlineAgentImages as embedAgentImages, imageEmbeddingOptOut, creationSc
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
 import { isBrowserRenderableImage } from "@/lib/media/browserRenderableImage";
 import type { IProject, ITask } from "@/models/model";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { taskWriterRoute } from "@/lib/constants/APIRouteConstants";
 import { buildTaskWriterRequestScope } from "./taskWriterBoardContext";
 import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
@@ -87,10 +87,8 @@ export async function createComposedTask({
   fields?: Partial<Pick<Parameters<typeof createNewTaskGloballyAPIHandler>[0], "tags" | "assignees" | "priority" | "estimate">>;
 }): Promise<{ task: ITask; writerFailed: boolean; writerFailureReason?: string; skills?: TaskWriterSkills; tasks: ITask[]; failedTitles: string[]; traceScope: ComposeTaskTraceScope | null }> {
   const measureAiSteps = trace !== undefined;
-  let defaults = existingTaskId ? null : await axios.get("/api/tasks/createGlobally", {
-    params: { projectId: project.id, position: "top" },
-  });
-  if (!existingTaskId && !defaults?.data?.sectionId) throw new Error("This board has no column to create a task in.");
+  let defaults = existingTaskId ? null : await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&position=top`);
+  if (!existingTaskId && !defaults?.sectionId) throw new Error("This board has no column to create a task in.");
   const uploads = await Promise.all(files.map(async (file) => {
     let upload = startCreateTaskUpload(file);
     if (createTaskUploadById(upload.id)?.status === "upload-failed") {
@@ -257,8 +255,8 @@ export async function createComposedTask({
     }];
   }
   if (existingTaskId && drafts.length > 1) {
-    defaults = await axios.get("/api/tasks/createGlobally", { params: { projectId: project.id, position: "top" } });
-    if (!defaults?.data?.sectionId) throw new Error("This board has no column to create a task in.");
+    defaults = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&position=top`);
+    if (!defaults?.sectionId) throw new Error("This board has no column to create a task in.");
   }
   const traceScope = trace ? trace.begin(writerMs) : null;
   const failCreate = (error: unknown): never => {
@@ -286,15 +284,13 @@ export async function createComposedTask({
       ...(taskFields.priority == null && draft.writerPriority ? { priority: draft.writerPriority } : {}),
       ...(taskFields.estimate == null && draft.writerEstimate ? { estimate: draft.writerEstimate } : {}),
     };
-    let placement = defaults?.data;
-    const typedSection = !existingTaskId && isBugsColumn(defaults?.data, project.section ?? project.sections)
+    let placement = defaults;
+    const typedSection = !existingTaskId && isBugsColumn(defaults, project.section ?? project.sections)
       ? ticketTypeSection(draft.ticketType, project.section ?? project.sections) : null;
     if (typedSection) {
       try {
-        const top = await axios.get("/api/tasks/createGlobally", {
-          params: { projectId: project.id, sectionId: typedSection.id, position: "top" },
-        });
-        if (top?.data?.sectionId === typedSection.id && top.data.ranking) placement = { ...top.data, section: typedSection.title };
+        const top = await getJson(`/api/tasks/createGlobally?projectId=${encodeURIComponent(String(project.id))}&sectionId=${encodeURIComponent(String(typedSection.id))}&position=top`);
+        if (top?.sectionId === typedSection.id && top.ranking) placement = { ...top, section: typedSection.title };
       } catch {}
     }
     try {

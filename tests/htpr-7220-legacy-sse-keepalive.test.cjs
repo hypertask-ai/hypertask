@@ -14,7 +14,6 @@ function source(file, exports) {
 }
 
 source('src/lib/flags.ts', {
-  HTPR_7203_MCP_FLAT_SCHEMA_FLAG: 'htpr-7203-mcp-flat-schema',
   isFeatureEnabled: async () => false,
 })
 source('src/lib/aiFeedback/automatic.ts', { observeFeedbackTools: (tools) => tools })

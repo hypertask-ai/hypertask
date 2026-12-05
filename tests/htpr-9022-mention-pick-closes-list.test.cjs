@@ -39,7 +39,7 @@ function harness() {
     return [instance];
   };
 
-  const { createMentionData } = loadModule("src/components/RTE/Components/AI_Chat/MentionData.js", {
+  const { createMentionData } = loadModule("src/components/RTE/Components/AI_Chat/MentionData.ts", {
     "@tiptap/react": { ReactRenderer },
     "tippy.js": { default: tippy },
     "../../Components/AI_Chat/MentionList": { default: function MentionList() {} },

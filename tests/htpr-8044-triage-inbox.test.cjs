@@ -12,7 +12,6 @@ const load = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const { getAllCommands } = load(path.join(root, "src/components/Modals/commands/HTC/AllCommands.ts"));
 const { findCommandPosition } = load(path.join(root, "src/components/Modals/commands/HTC/commandSelection.ts"));
 const { INBOX_TRIAGE_PROMPT } = load(path.join(root, "src/lib/ai/prompts/inboxTriage.ts"));
-const flag = load(path.join(root, "src/lib/flags/definitions/htpr-8044-triage-inbox.ts")).default;
 const filename = path.join(root, "src/components/Modals/commands/HTC/commands.tsx");
 const source = ts.createSourceFile(filename, fs.readFileSync(filename, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
@@ -50,16 +49,16 @@ test("triage adds one existing-style command; off preserves all existing Inbox c
   assert.ok(before.some(row => row.key === "swipeThroughUnread"));
 });
 
-test("real command eligibility requires both flags and excludes demo/tutorial", () => {
+test("real command eligibility needs safe batches and the fresh chat handoff, and excludes demo/tutorial", () => {
   const declaration = productionNode(node => ts.isVariableDeclaration(node) && node.name.getText(source) === "triageInboxEnabled");
   const expression = declaration.slice(declaration.indexOf("=") + 1);
-  for (const triageInboxFlag of [false, true]) {
+  for (const unrelated of [false, true]) {
     for (const safeInboxBatches of [false, true]) {
       for (const freshChatHandoff of [false, true]) {
       for (const isDemo of [false, true]) {
         for (const isInteractive of [false, true]) {
-          assert.equal(evaluate(expression, { triageInboxFlag, safeInboxBatches, freshChatHandoff, isDemo, isInteractive }),
-            triageInboxFlag && safeInboxBatches && freshChatHandoff && !isDemo && !isInteractive);
+          assert.equal(evaluate(expression, { safeInboxBatches, freshChatHandoff, isDemo, isInteractive }),
+            safeInboxBatches && freshChatHandoff && !isDemo && !isInteractive);
         }
       }
       }
@@ -71,7 +70,6 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
   const handler = productionNode(node => ts.isFunctionDeclaration(node) && node.name?.text === "updateCommandFrequency");
   const calls = [];
   const command = rows(true).find(row => row.key === "triageInbox");
-  let triageInboxFlag = true;
   let safeInboxBatches = true;
   let freshChatHandoff = true;
   let groups = [{ group: "Inbox", commandLists: [command] }];
@@ -81,7 +79,7 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
     setFrequentlyUsed: () => {}, recordHTCCommandUsage: () => {},
     document: { activeElement: { blur() {} } },
     pagesEnabled: false, standalonePages: false,
-    triageInboxFlag, safeInboxBatches, freshChatHandoff,
+    safeInboxBatches, freshChatHandoff,
     rightColumnFlag: false, scope: undefined, addFieldPayload: undefined,
     resetShowCommands: () => calls.push("close"),
     setAiChatPendingPrompt: prompt => calls.push(prompt),
@@ -91,13 +89,13 @@ for (const removeImageGeneration of [false, true]) test(`choosing triage closes 
   })(command);
   choose();
   assert.deepEqual(calls, ["close", { query: INBOX_TRIAGE_PROMPT, fullScreen: true }, "/chat?return_to=%2Finbox%3Fsplit%3Dagents"]);
-  for (const flags of [[false, true, true], [true, false, true], [true, true, false]]) {
-    [triageInboxFlag, safeInboxBatches, freshChatHandoff] = flags;
+  for (const flags of [[false, true], [true, false]]) {
+    [safeInboxBatches, freshChatHandoff] = flags;
     calls.length = 0;
     choose();
     assert.deepEqual(calls, [], "a stale click after any prerequisite is revoked must not launch triage");
   }
-  triageInboxFlag = safeInboxBatches = freshChatHandoff = true;
+  safeInboxBatches = freshChatHandoff = true;
   groups = [];
   choose();
   assert.deepEqual(calls, [], "a command removed from the palette must not launch");
@@ -116,9 +114,6 @@ test("preset requires complete paging, exact cross-turn approval, conservative d
     "ALL returned notification ids", "hypertask_inbox_unarchive", "unarchived_count", "never guess or reconstruct its ids",
     "Group leftovers", "Link every ticket", "unverified", "Counts must add up",
   ]) assert.ok(INBOX_TRIAGE_PROMPT.includes(rule), `missing safety instruction: ${rule}`);
-  assert.equal(flag.key, "htpr-8044-triage-inbox");
-  assert.equal(flag.kind, "feature");
-  assert.equal(flag.defaultMode, "EVERYONE");
 });
 
 

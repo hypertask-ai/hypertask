@@ -1,6 +1,5 @@
 "use client";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8035_NEW_TASK_FILL_FLAG } from "@/lib/flags/definitions/htpr-8035-new-task-fill";
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 
 import Link from "next/link";
@@ -67,7 +66,6 @@ import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
-import { HTPR_8146_SETTINGS_NAME_FLAG } from "@/lib/flags/definitions/htpr-8146-settings-name";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
@@ -128,8 +126,6 @@ const AppShellRail = ({
     graphite2IconClass = "[html:not(.graphite-2)_&]:hidden";
     defaultIconClass = "[.graphite-2_&]:hidden";
   }
-  const settingsAccessibleName = useFlag(HTPR_8146_SETTINGS_NAME_FLAG);
-  const newTaskFill = useFlag(HTPR_8035_NEW_TASK_FILL_FLAG);
   const inboxRowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
   const pagesScreen = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
@@ -378,7 +374,7 @@ const AppShellRail = ({
           aria-label="New Task"
           onClick={() => setShowCommands({ show: true, mode: CommandMode.Command, paletteTab: "compose" })}
           className={`group relative hidden h-[34px] shrink-0 items-center gap-2 ${graphite2Enabled ? "rounded-[4px]" : "rounded-[5px]"} ${
-            newTaskFill ? "bg-white-black text-white-black-inverted" : "bg-shadcn-primary text-primary-foreground"
+            "bg-white-black text-white-black-inverted"
           } hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary md:flex ${
             wide ? "w-full justify-start px-[10px]" : "w-[36px] justify-center"
           }`}
@@ -442,7 +438,7 @@ const AppShellRail = ({
           </button>
         </RailItem>
         <RailItem wide={wide} label="Settings">
-          <button data-testid="app-shell-settings" aria-label={settingsAccessibleName ? "Settings" : undefined} tabIndex={-1} onClick={() => openSettings()} className="group relative flex h-full w-full items-center justify-center text-text-light-gray hover:text-white-black">
+          <button data-testid="app-shell-settings" aria-label={"Settings"} tabIndex={-1} onClick={() => openSettings()} className="group relative flex h-full w-full items-center justify-center text-text-light-gray hover:text-white-black">
             <IconoirSettings size={18} strokeWidth={1.5} />
             <Tooltip left={tooltipLeft} bottom={-8} text="Settings" keyCombination={["\\"]} />
           </button>

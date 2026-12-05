@@ -2,14 +2,12 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-8976-mouse-multiselect";
 const borderOnlyKey = "htpr-8960-border-only-select";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
 const empty = () => null;
 
-function cardHarness(enabled) {
+function cardHarness() {
   const Card = loader({
-    "@/hooks/useFlag": { useFlag: key => key === borderOnlyKey || (key === flagKey && enabled) },
+    "@/hooks/useFlag": { useFlag: key => key === borderOnlyKey },
     "@/lib/flags/keys": { HTPR_7614_SELECTED_CARD_BORDER_FLAG: "htpr-7614-selected-card-border" },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/state": { useRecoilState: () => [null, empty] },
@@ -47,7 +45,7 @@ function cardHarness(enabled) {
   };
 }
 
-function boardHarness(enabled) {
+function boardHarness() {
   let selection;
   const items = [
     { id: 1, sectionId: 10 }, { id: 2, sectionId: 10 },
@@ -56,7 +54,7 @@ function boardHarness(enabled) {
   ];
   const ui = mount();
   const { KanbanBulkSelectionProvider: Provider, useKanbanBulkSelection } = loader({
-    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useSetRecoilState: () => () => {}, useRecoilValue: () => null },
     "@/store": {},
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
@@ -87,14 +85,8 @@ function boardHarness(enabled) {
   };
 }
 
-test("the flag is an improvement that ships to everyone", () => {
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "improvement");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-});
-
-test("flag on: Ctrl+click and Cmd+click select the card instead of opening a new tab", () => {
-  const h = cardHarness(true);
+test("Ctrl+click and Cmd+click select the card instead of opening a new tab", () => {
+  const h = cardHarness();
   try {
     h.click({ ctrlKey: true });
     assert.equal(h.defaultPrevented, true);
@@ -107,8 +99,8 @@ test("flag on: Ctrl+click and Cmd+click select the card instead of opening a new
   } finally { h.close(); }
 });
 
-test("flag on: plain click still opens the card", () => {
-  const h = cardHarness(true);
+test("plain click still opens the card", () => {
+  const h = cardHarness();
   try {
     h.click({});
     assert.equal(h.calls.opened, 1);
@@ -116,8 +108,8 @@ test("flag on: plain click still opens the card", () => {
   } finally { h.close(); }
 });
 
-test("flag on: middle click keeps the native link", () => {
-  const h = cardHarness(true);
+test("middle click keeps the native link", () => {
+  const h = cardHarness();
   try {
     h.click({ button: 1 });
     assert.equal(h.defaultPrevented, false);
@@ -126,19 +118,8 @@ test("flag on: middle click keeps the native link", () => {
   } finally { h.close(); }
 });
 
-test("flag off: Ctrl+click and Cmd+click keep opening a new tab", () => {
-  const h = cardHarness(false);
-  try {
-    h.click({ ctrlKey: true });
-    assert.equal(h.defaultPrevented, false);
-    h.click({ metaKey: true });
-    assert.equal(h.defaultPrevented, false);
-    assert.deepEqual(h.calls.selected, []);
-  } finally { h.close(); }
-});
-
-test("flag on: Shift+click selects every card from the anchor across columns in board order", () => {
-  const b = boardHarness(true);
+test("Shift+click selects every card from the anchor across columns in board order", () => {
+  const b = boardHarness();
   try {
     b.toggle(2);
     b.toggle(4, true);
@@ -148,8 +129,8 @@ test("flag on: Shift+click selects every card from the anchor across columns in 
   } finally { b.close(); }
 });
 
-test("flag on: Ctrl+click toggles one card and the last toggled card anchors the next range", () => {
-  const b = boardHarness(true);
+test("Ctrl+click toggles one card and the last toggled card anchors the next range", () => {
+  const b = boardHarness();
   try {
     b.toggle(1);
     b.toggle(5);
@@ -162,24 +143,15 @@ test("flag on: Ctrl+click toggles one card and the last toggled card anchors the
 });
 
 test("Shift+click with no anchor selects one card", () => {
-  const b = boardHarness(true);
+  const b = boardHarness();
   try {
     b.toggle(3, true);
     assert.deepEqual(b.ids, [3]);
   } finally { b.close(); }
 });
 
-test("flag off: Shift+click across columns selects one card only", () => {
-  const b = boardHarness(false);
-  try {
-    b.toggle(2);
-    b.toggle(4, true);
-    assert.deepEqual(b.ids, [2, 4]);
-  } finally { b.close(); }
-});
-
 test("Esc clears the selection", () => {
-  const b = boardHarness(true);
+  const b = boardHarness();
   try {
     b.toggle(1);
     b.toggle(3);
@@ -188,8 +160,8 @@ test("Esc clears the selection", () => {
   } finally { b.close(); }
 });
 
-test("flag on: a click on empty board space clears the selection, a card click does not", () => {
-  const b = boardHarness(true);
+test("a click on empty board space clears the selection, a card click does not", () => {
+  const b = boardHarness();
   try {
     b.toggle(1);
     b.toggle(3);
@@ -200,20 +172,11 @@ test("flag on: a click on empty board space clears the selection, a card click d
   } finally { b.close(); }
 });
 
-test("flag off: a click on empty board space keeps the selection", () => {
-  const b = boardHarness(false);
-  try {
-    b.toggle(1);
-    b.click("#column-gap");
-    assert.deepEqual(b.ids, [1]);
-  } finally { b.close(); }
-});
-
-function barHarness({ enabled = true, mobile = false } = {}) {
+function barHarness({ mobile = false } = {}) {
   const ui = mount();
   let count = 0;
   const load = loader({
-    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/Kanban/BulkSelectionContext": { useKanbanBulkSelection: () => ({
       selectedCount: count, failedIds: new Set(), isProcessing: false,
       archiveSelected: async () => {}, openBulkCommand: () => {}, clearSelection: () => {},
@@ -235,7 +198,7 @@ function barHarness({ enabled = true, mobile = false } = {}) {
 
 const hintPattern = /Ctrl\+click or Shift\+click for more/;
 
-test("flag on: the selection bar shows the mouse hint once", () => {
+test("the selection bar shows the mouse hint once", () => {
   const b = barHarness();
   try {
     b.select(1);
@@ -256,15 +219,7 @@ test("the mouse hint stays dismissed when the board bar remounts", () => {
   } finally { b.close(); }
 });
 
-test("flag off: the selection bar shows no mouse hint", () => {
-  const b = barHarness({ enabled: false });
-  try {
-    b.select(1);
-    assert.doesNotMatch(b.text(), hintPattern);
-  } finally { b.close(); }
-});
-
-test("flag on and phone layout: the selection bar shows no mouse hint", () => {
+test("on the phone layout the selection bar shows no mouse hint", () => {
   const b = barHarness({ mobile: true });
   try {
     b.select(1);

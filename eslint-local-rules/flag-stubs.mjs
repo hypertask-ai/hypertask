@@ -1,11 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import parser from "@typescript-eslint/parser";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const baselineText = readFileSync(new URL("./flag-stubs-baseline.json", import.meta.url), "utf8");
-const baseline = JSON.parse(baselineText);
 const HELPER = "tests/helpers/flags.ts (stubFlags)";
 const keyName = (node) => node.computed ? node.key.value : node.key.name ?? node.key.value;
 const mockCall = (node) =>
@@ -22,16 +18,10 @@ const handMadeList = {
     messages: { handMade: `Use ${HELPER} instead of a hand-made flag list. A new flag then needs no test edit, and a renamed key fails loudly.` },
   },
   create(context) {
-    const nodes = [];
     return {
       Property(node) {
         if (keyName(node) !== "FEATURE_FLAG_DEFINITIONS" || node.value.type !== "ArrayExpression") return;
-        if (node.value.elements.some((element) => element?.type === "ObjectExpression")) nodes.push(node);
-      },
-      "Program:exit"() {
-        const filename = path.relative(root, context.filename).split(path.sep).join("/");
-        const allowance = baseline[filename] ?? 0;
-        for (const node of nodes.slice(allowance)) context.report({ node, messageId: "handMade" });
+        if (node.value.elements.some((element) => element?.type === "ObjectExpression")) context.report({ node, messageId: "handMade" });
       },
     };
   },
@@ -52,11 +42,58 @@ const flagModuleMock = {
   },
 };
 
+const UNKEYED_MESSAGE = "use stubFlags({<key>: ...}) from tests/helpers/flags; a retired key then fails loudly";
+
+export function unkeyedFlagStubFindings(source, file) {
+  let parsed;
+  try {
+    parsed = parser.parseForESLint(source, { filePath: file, loc: true, range: true, tokens: true });
+  } catch (error) {
+    return [{ fatal: true, line: error.lineNumber ?? 1, message: error.message }];
+  }
+  const findings = [];
+  function visit(node) {
+    if (node.type === "Property" && keyName(node) === "isFeatureEnabled") {
+      const fn = node.value;
+      if (["ArrowFunctionExpression", "FunctionExpression"].includes(fn.type) && fn.async && fn.params.length === 0) {
+        const tokens = parsed.ast.tokens.filter((token) => token.range[0] >= fn.range[0] && token.range[1] <= fn.range[1]);
+        findings.push({
+          line: node.loc.start.line,
+          message: UNKEYED_MESSAGE,
+          signature: JSON.stringify(tokens.map(({ type, value }) => [type, value])),
+        });
+      }
+    }
+    for (const key of parsed.visitorKeys[node.type] ?? []) {
+      const child = node[key];
+      if (Array.isArray(child)) child.filter(Boolean).forEach(visit);
+      else if (child) visit(child);
+    }
+  }
+  visit(parsed.ast);
+  return findings;
+}
+
+export function newUnkeyedFlagStubFindings(baseSource, headSource, file) {
+  const remaining = new Map();
+  if (baseSource !== null) {
+    for (const finding of unkeyedFlagStubFindings(baseSource, file).filter((item) => !item.fatal)) {
+      remaining.set(finding.signature, (remaining.get(finding.signature) ?? 0) + 1);
+    }
+  }
+  return unkeyedFlagStubFindings(headSource, file).filter((finding) => {
+    const count = remaining.get(finding.signature) ?? 0;
+    if (finding.fatal || count === 0) return true;
+    remaining.set(finding.signature, count - 1);
+    return false;
+  });
+}
+
 export const flagStubsLintConfig = {
   files: ["tests/**/*.{js,cjs,mjs,ts,tsx}"],
   ignores: ["tests/helpers/flags.ts"],
   plugins: { "hypertask-flags": {
-    meta: { name: "hypertask-flags", version: createHash("sha256").update(readFileSync(new URL(import.meta.url))).update(baselineText).digest("hex") },
+    meta: { name: "hypertask-flags", version: createHash("sha256").update(readFileSync(new URL(import.meta.url))).digest("hex") },
     rules: { "no-hand-made-flag-list": handMadeList, "no-flag-module-mock": flagModuleMock },
   } },
   rules: { "hypertask-flags/no-hand-made-flag-list": "error", "hypertask-flags/no-flag-module-mock": "error" },

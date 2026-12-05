@@ -97,8 +97,7 @@ for (const input of [unauthorized, { ...serverError, tool: 'tasks', errorCode: '
     assert.equal(f.created[0].title, `AI feedback: ${input.surface} ${input.tool ?? input.errorCode ?? input.status ?? 'unexpected-result'}`)
     assert.equal(f.created[0].description, legacyDescription(input, fingerprint))
     assert.deepEqual(result, { success: true, ticketNumber: 'HTPR-8001', url: 'https://app.hypertask.ai/detail/project-15/8001', deduped: false, count: 1 })
-    const noteLookups = input.note === undefined ? [] : [{ flag: 'htpr-8275-agent-feedback-note', userId: 42 }]
-    assert.deepEqual(f.lookups, [{ flag: key, userId: 42 }, { flag: 'htpr-9581-feedback-pr-repeat', userId: 42 }, ...noteLookups])
+    assert.deepEqual(f.lookups, [{ flag: key, userId: 42 }, { flag: 'htpr-9581-feedback-pr-repeat', userId: 42 }])
   })
 }
 

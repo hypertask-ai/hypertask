@@ -14,7 +14,7 @@ import {
   ITaskPullRequestActivity,
   ITaskUpdateDescriptionActivity,
   ITaskWaitingOnActivity,
-} from "@/models/ActivityModels.ts";
+} from "@/models/ActivityModels";
 import PriorityLabelComponent from "@/components/Modals/TaskPriority/PriorityLabelComponent";
 import EstimateLabelComponent from "@/components/Modals/TaskEstimate/EstimateLabelComponent";
 import TaskLabelComponent from "@/components/Modals/CreateLabel/TaskLabelComponent";

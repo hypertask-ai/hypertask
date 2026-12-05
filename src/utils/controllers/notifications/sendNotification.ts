@@ -1,7 +1,6 @@
 import { canReadTaskNow } from "@/lib/access/canReadTaskNow";
 import { accountNotificationsBlocked } from "@/lib/auth/unverifiedEmailAccount";
 import { sendEmail } from "@/lib/email/sendEmail";
-import { HTPR_7031_INVITE_EMAIL_FLAG, isFeatureEnabled } from "@/lib/flags";
 import {
   renderNotificationEmail,
   type INotificationBody,
@@ -39,8 +38,7 @@ export const sendEmailNotification = async (
         !(await canReadTaskNow(body.userId, taskId)))
     ) return true;
 
-    const inviteContext = type === "Invite" &&
-      await isFeatureEnabled(HTPR_7031_INVITE_EMAIL_FLAG, body.senderUserId ?? 0);
+    const inviteContext = type === "Invite";
     if (inviteContext) {
       const prefix = body.senderEmail?.split("@")[0]?.toLowerCase();
       const sender = [body.sender, body.senderName]

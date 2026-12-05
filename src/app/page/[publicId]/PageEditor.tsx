@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import DragHandleTiptap from "@/components/RTE/Components/DragHandleTiptap";
@@ -114,6 +115,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
   const { editor } = useTiptap({
     mode: "read-edit-description",
     defaultContent: page.contentHtml,
+    ariaLabel: "Page content",
   });
 
   const openImageGallery = useCallback((
@@ -232,13 +234,13 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
     const responseBody = await response.json().catch(() => null);
 
     if (response.status === 409 && responseBody?.error === "version_conflict") {
-      toast.error("This page changed elsewhere");
+      notifyError(new Error("This page changed elsewhere"), { action: "save-page-conflict", fallback: "This page changed elsewhere", status: response.status });
       window.location.reload();
       return null;
     }
 
     if (!response.ok) {
-      throw new Error(responseBody?.error ?? "Unable to save page");
+      throw Object.assign(new Error(responseBody?.error ?? "Unable to save page"), { status: response.status, response: { status: response.status, data: responseBody } });
     }
 
     return responseBody;
@@ -250,7 +252,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       finishSave("title", generation, "success");
     } catch (error) {
       console.error("[Page title save] Error:", error);
-      toast.error("Could not save the page title");
+      notifyError(error, { action: "save-page-title", fallback: "Could not save the page title" });
       finishSave("title", generation, "error");
     }
   };
@@ -272,7 +274,7 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       finishSave("content", generation, "success");
     } catch (error) {
       console.error("[Page content save] Error:", error);
-      toast.error("Could not save the page");
+      notifyError(error, { action: "save-page-content", fallback: "Could not save the page" });
       finishSave("content", generation, "error");
     }
   };
@@ -401,16 +403,14 @@ const PageEditor = ({ _page, _user }: PageEditorProps) => {
       const responseBody = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(responseBody?.error ?? "Unable to delete page");
+        throw Object.assign(new Error(responseBody?.error ?? "Unable to delete page"), { status: response.status, response: { status: response.status, data: responseBody } });
       }
 
       toast.success("Page deleted");
       router.push(taskHref);
     } catch (error) {
       console.error("[Delete page] Error:", error);
-      toast.error(
-        error instanceof Error ? error.message : "Unable to delete page"
-      );
+      notifyError(error, { action: "delete-page", fallback: "Unable to delete page" });
       setIsDeleting(false);
     }
   }, [isDeleting, page.publicId, router, taskHref]);

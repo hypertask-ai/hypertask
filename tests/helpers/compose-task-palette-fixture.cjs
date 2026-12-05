@@ -101,7 +101,7 @@ const declaredStubTargets = [
   'src/components/RTE/Tiptap.ts',
   'src/hooks/General/useAutosizeTextarea.ts',
   'src/hooks/General/useCurrentUserCheckFromCookies.tsx',
-  'src/hooks/General/useDebounce.jsx',
+  'src/hooks/General/useDebounce.ts',
   'src/hooks/General/useGetUserPreferences.tsx',
   'src/hooks/General/useHasDrafts.ts',
   'src/hooks/General/useMobileVisualViewport.ts',
@@ -264,7 +264,7 @@ async function withPalette(t, config, check) {
   }
   const stub = (filename, exports) => { (replacingStubs ? testStubs : setupStubs).set(filename, exports); installStubProxy(filename); };
   const source = (file, exports) => stub(path.join(root, file), exports);
-  const flags = { 'htpr-8015-amoled-mode-outline': config.modeOutline ?? false, 'htpr-7650-ai-chat-open-switches': config.autoOpenSwitches ?? false, 'htpr-7547-search-lazy-closed': config.preserveColdCommandInput ?? false, [keepClosedFlag]: config.keepClosedFlag ?? false, [flag]: config.enabled ?? true, [commentInlineFlag]: config.commentInline ?? false, [inlineDraftsFlag]: config.inlineDrafts ?? false, 'htpr-7317-ctrlj-ticket-questions': config.ticketQuestions ?? false };
+  const flags = { 'htpr-7650-ai-chat-open-switches': config.autoOpenSwitches ?? false, 'htpr-7547-search-lazy-closed': config.preserveColdCommandInput ?? false, [keepClosedFlag]: config.keepClosedFlag ?? false, [flag]: config.enabled ?? true, [commentInlineFlag]: config.commentInline ?? false, [inlineDraftsFlag]: config.inlineDrafts ?? false, 'htpr-7317-ctrlj-ticket-questions': config.ticketQuestions ?? false };
   const atomNames = ['aiChatNewTicketPathAtom', 'keepAiChatClosedAtom', 'boardLayoutAtom', 'calendarSettingsAtom', 'currentProjectAtom', 'currentUserAtom', 'frequentlyUsedHTCAton', 'tableTitleWrapAtom', 'showCommandsAtom', 'lastUsedBoardsAtom', 'composeTaskChatIntroAtom', 'composeTaskSkillFollowupAtom', 'composeTaskOriginalNoteAtom', 'composeTaskQuestionsTaskIdAtom', 'showAIChatInterfaceAtom', 'isAiChatSidebarModeAtom', 'aiChatAutoOpenSuppressedAtom', 'aiChatExplicitOpenAtAtom', 'dockedChatScopeAtom', 'showCreateTaskModalAtom', 'showShortcutsAtom', 'showSidebarAtom', 'showBoardManagerAtom', 'inViewObjectAtom', 'uploadingStateCreateTaskModalAtom'];
   const atoms = Object.fromEntries(atomNames.map((name) => [name, name]));
   const project = { id: 7, title: 'QA Sandbox', uniqueIdentifier: 'QASA' };
@@ -308,6 +308,7 @@ async function withPalette(t, config, check) {
     const axios = { get: async (url) => ({ data: config.taskWriterFetch && url === '/api/tasks/createGlobally'
       ? { sectionId: 12, section: 'Todo', ranking: 'a' } : config.targetTask }) };
     stub(require.resolve('axios'), { default: axios });
+    source('src/lib/httpClient.ts', { getJson: async (url) => (await axios.get(url.split('?')[0])).data });
     source('src/components/RTE/Components/AudioButton.tsx', { default: config.AudioButton ?? ((props) => React.createElement('button', { 'aria-label': props.ariaLabel, onClick: () => props.callbackHandler(' spoken note') }, 'Mic')) });
     source('src/hooks/MultiPages/useClickOutside.ts', { default: () => {} });
     source('src/lib/constants/index.ts', { default: {} });
@@ -350,6 +351,11 @@ async function withPalette(t, config, check) {
       if (config.navigate) dom.window.history.pushState({}, '', url);
     } }), usePathname: () => dom.window.location.pathname });
     stub(require.resolve('nookies'), { parseCookies: () => ({ previousBoard: config.previousBoard }) });
+    source('src/lib/clientCookies.ts', config.clientCookies ?? {
+      parseClientCookies: () => ({ previousBoard: config.previousBoard }),
+      setClientCookie() {},
+      destroyClientCookie() {},
+    });
     const shell = ({ children, ...props }) => {
       shells.push(props);
       return React.createElement('section', { 'data-shell': true, className: props.contentClassName }, props.aboveSlot, children, props.bottomSlot);

@@ -46,13 +46,13 @@ test("the startup preload, the column preload and the client-only lazy card all 
 });
 
 test("a column draws real cards first only when the card code is loaded, the board is not server-drawn and hydration is over", () => {
-  assert.match(section, /if \(useFlag\(HTPR_7644_BOARD_CARDS_FIRST_DRAW_FLAG\)\) firstDrawTask = taskModule\.loaded\(\);/);
+  assert.match(section, /firstDrawTask = taskModule\.loaded\(\);/);
   assert.match(section, /const \[loadedTask\] = useState\(\(\) => \(seeded \|\| !hydrated \? null : firstDrawTask\)\);/);
   assert.match(section, /const TaskRenderer = seeded \? SeededTask : loadedTask\?\.default \?\? Task;/);
   assert.match(section, /useState\(seeded \|\| loadedTask !== null\)/);
 });
 
-test("with the flag off or the card code still loading, the column keeps the placeholder first draw", () => {
+test("while the card code is still loading, the column keeps the placeholder first draw", () => {
   const flagged = section.indexOf("let firstDrawTask");
   assert.ok(flagged >= 0);
   assert.match(section.slice(flagged, flagged + 120), /= null;/);

@@ -32,7 +32,6 @@ import { useFlag } from "@/hooks/useFlag";
 import { useAiChatOpenPreferences } from "@/hooks/General/useAiChatOpenPreferences";
 import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS } from "@/lib/aiChat/autoOpenPreferences";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
-import { HTPR_7773_CHAT_HEADER_NAME_FLAG } from "@/lib/flags/definitions/htpr-7773-chat-header-name";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -47,6 +46,7 @@ import { IChatSession } from "@/models/model";
 import { getMobileAiChatModelLabel } from "@/lib/aiModelOptions";
 import { useRecoilState } from "@/lib/state";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   aiChatAutoOpenSuppressedAtom,
   aiChatExplicitOpenAtAtom,
@@ -174,7 +174,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const isFullScreenChat = pathname?.startsWith("/chat") ?? false;
   const chatCleanup = !isFullScreenChat;
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const chatHeaderNameEnabled = useFlag(HTPR_7773_CHAT_HEADER_NAME_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
@@ -198,7 +197,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     chatWindows: chatWindowControls,
   } = useAiChatContext();
   const sidebarTitle = sidebarChats?.target.kind === "ai"
-    ? (chatHeaderNameEnabled && currentSession?.title) || "AI chat"
+    ? (currentSession?.title) || "AI chat"
     : sidebarChats?.target.agent.displayName;
   const runningIndicator = sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
@@ -325,8 +324,8 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
         } catch {
         }
       }, 0);
-    } catch {
-      toast.error("Couldn't start a new chat. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "start-ai-chat", fallback: "Couldn't start a new chat. Please try again." });
     } finally {
       isStartingNewSessionRef.current = false;
       setIsStartingNewSession(false);
@@ -711,7 +710,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <Tooltip
             {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat.new_chat_button(
               isApple
-            ) as any)}
+            ))}
           />
         </button>
         <div className="relative place-items-center" ref={overflowRef}>
@@ -802,13 +801,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                       onClick={async () => {
                         setIsOverflowOpen(false);
                         if (!resolvedSessionId) {
-                          toast.error("No chat selected yet. Please try again in a moment.");
+                          notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
                           return;
                         }
                         try {
                           await deleteSession(resolvedSessionId);
-                        } catch {
-                          toast.error("Couldn't delete this chat. Please try again.");
+                        } catch (error) {
+                          notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
                         }
                       }}
                     />
@@ -920,13 +919,13 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
                 onClick={async () => {
                   setIsOverflowOpen(false);
                   if (!resolvedSessionId) {
-                    toast.error("No chat selected yet. Please try again in a moment.");
+                    notifyError(new Error("No chat selected yet. Please try again in a moment."), { action: "delete-ai-chat", fallback: "No chat selected yet. Please try again in a moment.", bucket: "user" });
                     return;
                   }
                   try {
                     await deleteSession(resolvedSessionId);
-                  } catch {
-                    toast.error("Couldn't delete this chat. Please try again.");
+                  } catch (error) {
+                    notifyError(error, { action: "delete-ai-chat", fallback: "Couldn't delete this chat. Please try again." });
                   }
                 }}
               >

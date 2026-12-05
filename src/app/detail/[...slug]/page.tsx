@@ -29,6 +29,7 @@ import { requestTaskSummaryRefreshOnView } from "@/app/api/ai/_lib/taskSummaryFr
 import { waitUntil } from "@vercel/functions";
 import { recordDetailPageBoardActivity } from "@/lib/ai/detailPageBoardActivity";
 import Unauthorized from "../../unauthorized/page";
+import { switchToSiblingAccount } from "@/lib/auth/accountSwitchRedirect";
 
 
 export async function generateMetadata(props: any): Promise<Metadata> {
@@ -63,12 +64,16 @@ export default async function Page(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
+  const ticketLink = `/detail/${params.slug?.[0]}/${params.slug?.[1]}?${new URLSearchParams(searchParams)}`;
 
   if (/^[A-Za-z0-9][A-Za-z0-9_-]*-\d+$/.test(params.slug?.[1] ?? "")) {
     const user = await requireServerCookieUser();
     if (await isFeatureEnabled(HTPR_6868_TICKET_PREFIX_FLAG, user.id)) {
       const task = await findTaskByTicketNumber(params.slug[1], user.id, parseProjectSlug(params.slug[0]));
-      if (!task) return <Unauthorized />;
+      if (!task) {
+        await switchToSiblingAccount(user.id, ticketLink);
+        return <Unauthorized />;
+      }
       redirect(`/detail/project-${task.projectId}/${task.uniqueIndex}`);
     }
   }
@@ -107,6 +112,7 @@ export default async function Page(
     if (currentTask) {
       redirect(`/detail/project-${currentTask.projectId}/${currentTask.uniqueIndex}`);
     }
+    await switchToSiblingAccount(userObj.id, ticketLink);
     return <Unauthorized />;
   }
 
@@ -161,7 +167,8 @@ export default async function Page(
   }
 
   return (
-    <>
+    <main>
+      <h1 className="sr-only">{task.title}</h1>
       <TasksProvider
         key={`task-detail-page-tasks-provider-${task.id}`}
         stack={{ stack, foldCommentsFromFirstPaint }}
@@ -185,6 +192,6 @@ export default async function Page(
           </FollowersProvider>
         </Suspense>
       </TasksProvider>
-    </>
+    </main>
   )
 }

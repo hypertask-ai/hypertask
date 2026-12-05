@@ -8,7 +8,7 @@ export default {
   defaultMode: "EVERYONE",
   shippedOn: "2026-11-03",
   description: "In Ctrl+J, Ctrl+Enter sends the note and Enter starts a new paragraph, matching comments and descriptions; the footer hint names Ctrl+Enter.",
-  related: ["htpr-7652-ctrlj-enter-queue", "htpr-7675-ctrlj-enter-before-text-renders", "htpr-7307-ctrlj-footer-clickable"],
+  related: ["htpr-7652-ctrlj-enter-queue", "htpr-7675-ctrlj-enter-before-text-renders"],
   releaseRisk: {
     risk: "small",
     reason: "Only moves the send shortcut inside the Ctrl+J composer: Enter inserts a line break, Ctrl+Enter sends the same note to the same place. Off restores Enter-to-send.",

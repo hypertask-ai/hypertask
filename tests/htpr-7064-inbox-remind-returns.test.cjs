@@ -3,8 +3,6 @@ const path = require("node:path");
 const test = require("node:test");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7064-inbox-remind-returns";
-const fallbackFlagKey = "htpr-7061-remind-without-inbox";
 let entryId = 0;
 
 function matchesWhere(row, where) {
@@ -110,16 +108,7 @@ function fixture({ enabled = true, fallbackEnabled = true, existing = true, mute
   }
   stub("src/lib/prisma.ts", { default: database });
   stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
-  stub("src/lib/flags.ts", {
-    HTPR_7064_INBOX_REMIND_RETURNS_FLAG: flagKey,
-    HTPR_7061_REMIND_WITHOUT_INBOX_FLAG: fallbackFlagKey,
-    isFeatureEnabled: async (key, userId) => {
-      calls.flags.push({ key, userId });
-      if (key === flagKey) return enabled;
-      if (key === fallbackFlagKey) return fallbackEnabled;
-      return false;
-    },
-  });
+  stub("src/lib/flags.ts", { isFeatureEnabled: async () => enabled || fallbackEnabled });
   stub("src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTask: async () => access });
   stub("src/lib/taskCardActions/writeLocks.ts", {
     TASK_INBOX_REMINDER_LOCK_CLASS: 1_446_420_610,
@@ -176,26 +165,12 @@ for (const taskStatus of ["Normal", "Archive"]) {
     assert.deepEqual(f.calls.snoozes, [{ snoozeUntil: f.remindAt }, { snoozeUntil: null }]);
     assert.equal(f.calls.created.length, 0);
     assert.ok(f.rows[0].archivedAt instanceof Date, "older sibling stays archived");
-    assert.deepEqual(f.calls.flags.find(({ key }) => key === flagKey), { key: flagKey, userId: 7 });
     assert.equal(await f.fire(), "skipped");
     assert.equal(f.calls.updated.length, 1);
     assert.equal(f.rows.length, 2);
     assert.equal(f.visible().length, 1);
   });
 }
-
-test("flag off retains the archive timestamp and old restore payload", async () => {
-  const f = fixture({ enabled: false });
-  await f.schedule();
-  const archivedAt = f.rows[0].archivedAt;
-  f.advance();
-  assert.equal(await f.fire(), "invoked");
-  assert.deepEqual(f.calls.updated, [{ where: { id: 10 }, data: { status: "Normal", returnedFromReminders: true, seen: false } }]);
-  assert.equal(f.rows[0].archivedAt, archivedAt);
-  assert.equal(f.visible().length, 0);
-  assert.equal(f.rows.length, 1);
-  assert.equal(f.assignment.snoozeUntil, null);
-});
 
 for (const scenario of ["no access", "muted project"]) {
   test(`${scenario} does not restore or duplicate an archived notification`, async () => {
@@ -226,14 +201,6 @@ for (const enabled of [true, false]) {
     assert.equal(f.calls.created.length, 1);
   });
 }
-
-test("7064 does not enable the no-item fallback when the 7061 flag is off", async () => {
-  const f = fixture({ existing: false, fallbackEnabled: false });
-  await f.schedule();
-  f.advance();
-  await f.fire();
-  assert.equal(f.rows.length, 0);
-});
 
 test("condition-triggered reminder also clears archivedAt exactly once", async () => {
   const f = fixture();

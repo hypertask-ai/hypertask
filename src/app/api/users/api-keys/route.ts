@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import prisma from '@/lib/prisma'
 import {
   activeApiKeyWhere,
@@ -10,6 +11,11 @@ import { apiKeySelect, getApiKeyOwnerFromCookies } from '@/lib/apiKeyAccess'
 export const runtime = 'nodejs'
 
 const MAX_ACTIVE_API_KEYS = 10
+
+const createApiKeySchema = z.object({
+  name: z.string(),
+  expiresInDays: z.number().nullable().optional(),
+})
 
 export async function GET(_request: NextRequest) {
   try {
@@ -50,17 +56,17 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let body: { name?: unknown; expiresInDays?: unknown }
-    try {
-      body = await request.json()
-    } catch {
+    const parsed = createApiKeySchema.safeParse(
+      await request.json().catch(() => null)
+    )
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid JSON' },
+        { success: false, error: 'name and expiresInDays must be valid' },
         { status: 400 }
       )
     }
 
-    const name = typeof body.name === 'string' ? body.name.trim() : ''
+    const name = parsed.data.name.trim()
     if (!name) {
       return NextResponse.json(
         { success: false, error: 'name is required' },
@@ -68,7 +74,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const expiry = resolveApiKeyExpiry(body.expiresInDays ?? null)
+    const expiry = resolveApiKeyExpiry(parsed.data.expiresInDays ?? null)
     if (!expiry.ok) {
       return NextResponse.json(
         { success: false, error: expiry.error },

@@ -36,7 +36,7 @@ function load(name, file, env) {
   return compile(declaration, env, `{${name}}`)[name];
 }
 
-function fixture({ droppable = true, boundary = true } = {}) {
+function fixture({ droppable = true } = {}) {
   const dom = new JSDOM(
     '<div id="sectionsContainer">' +
       `<div class="section-container" tabindex="-1">${droppable ? '<div id="droppable-section-container-11"></div>' : ''}` +
@@ -52,7 +52,6 @@ function fixture({ droppable = true, boundary = true } = {}) {
   let activeId = 1;
   const reAdjustFocusFromCurrContext = load('reAdjustFocusFromCurrContext', 'src/hooks/MultiPages/useUpdateTaskInBoards.tsx', {
     nextFocusAfterRemoval,
-    archiveColumnBoundary: boundary,
     updateActiveItemAndItemInView: (id) => {
       activeId = id;
       focused.push(id);
@@ -102,12 +101,5 @@ test('a column with cards left keeps visible card order and does not take column
   f.adjust([{ sectionId: 11, items: [{ id: 1 }, { id: 3 }] }, { sectionId: 12, items: [{ id: 9 }] }]);
   assert.equal(f.active(), 3);
   assert.deepEqual(f.focusCalls(), [3]);
-  assert.equal(f.document.activeElement.id, 'task-1');
-});
-
-test('with the column-boundary rule off the helper keeps the old behaviour', () => {
-  const f = fixture({ boundary: false });
-  f.adjust([{ sectionId: 11, items: [{ id: 1 }] }], { keepColumnFocus: false });
-  assert.equal(f.active(), null);
   assert.equal(f.document.activeElement.id, 'task-1');
 });

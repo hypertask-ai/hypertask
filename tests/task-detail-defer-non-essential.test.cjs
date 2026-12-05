@@ -19,7 +19,7 @@ test("HTPR-6047: task-detail readiness effect flips the non-essential gate", () 
     "the gate must flip true once the readiness markers are found (or on timeout)",
   );
   assert.ok(
-    /useGetTaskShareLinks\(\s*_parsedTask\.id,\s*_parsedTask\.projectId,\s*currentUser\?\.id!,\s*undefined,\s*nonEssentialReady,?\s*\)/.test(
+    /useGetTaskShareLinks\(\s*_parsedTask\.id,\s*_parsedTask\.projectId,\s*currentUser\?\.id!,\s*undefined,\s*nonEssentialReady(?:\s*&&\s*!dedupe)?,?\s*\)/.test(
       src,
     ),
     "the eager share-link prefetch must be gated on nonEssentialReady",

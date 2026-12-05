@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const message = "This is the board's last column. Move or delete its cards first.";
 const code = "LAST_COLUMN_HAS_CARDS";
@@ -110,7 +111,7 @@ function clientFixture({ enabled = true, response, succeeds = false } = {}) {
       setQueriesData: (_, update) => setQueryData(["projectsAllMinimal"], update),
       refetchQueries: async (...args) => refetches.push(args),
     },
-    console: { log() {} }, toast: { error: (text) => toasts.push(text) },
+    console: { log() {} }, notifyError: notifyInto(toasts),
   };
   const confirmDelete = new Function(...Object.keys(bindings), `${clientCode}\nreturn confirmDelete;`)(...Object.values(bindings));
   return { confirmDelete, toasts, requests, observedColumns, refetches, cache, columnsKey, cards, current: () => current };
@@ -144,10 +145,10 @@ test(`typed optimistic confirmation shows one toast and restores every cache`, a
   assert.deepEqual(f.current().tasks, f.cards);
   assert.deepEqual(f.refetches, []);
 });
-test(`flag OFF preserves generic optimistic failure behavior`, async () => {
+test(`flag OFF rolls back optimistically and the shared handler shows the server refusal`, async () => {
   const f = clientFixture({ enabled: false });
   await f.confirmDelete();
-  assert.deepEqual(f.toasts, ["Column could not be deleted"]);
+  assert.deepEqual(f.toasts, [message]);
   assert.equal(f.current().sections.length, 1);
 });
 test(`successful delete is unaffected`, async () => {
@@ -158,16 +159,16 @@ test(`successful delete is unaffected`, async () => {
   assert.deepEqual(f.refetches, [[{ queryKey: ["projectsAll"] }]]);
 });
 
-for (const response of [
-  { status: 403, data: { message, code } },
-  { status: 500, data: { message, code } },
-  { status: 400, data: { message: "Other error", code: "OTHER" } },
-  { status: 400, data: { code } },
-  undefined,
-]) test(`unrelated or malformed refusal keeps generic rollback toast: ${JSON.stringify(response)}`, async () => {
+for (const [response, shown] of [
+  [{ status: 403, data: { message, code } }, message],
+  [{ status: 500, data: { message, code } }, "Column could not be deleted"],
+  [{ status: 400, data: { message: "Other error", code: "OTHER" } }, "Other error"],
+  [{ status: 400, data: { code } }, "Column could not be deleted"],
+  [undefined, "Column could not be deleted"],
+]) test(`unrelated or malformed refusal rolls back with the shared handler message: ${JSON.stringify(response)}`, async () => {
   const f = clientFixture({ response: response ?? { status: 400 } });
   await f.confirmDelete();
-  assert.deepEqual(f.toasts, ["Column could not be deleted"]);
+  assert.deepEqual(f.toasts, [shown]);
   assert.equal(f.current().sections.length, 1);
 });
 

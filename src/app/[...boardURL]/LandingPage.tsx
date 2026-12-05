@@ -1,9 +1,8 @@
 'use client'
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG } from "@/lib/flags/definitions/htpr-8243-board-switch-address";
 import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import Unauthorized from "../unauthorized/page";
-import { HTPR_7885_INVITE_LINK_DIALOG_FLAG , HTPR_7775_SAVED_URL_VIEW_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG , HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
+import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
 import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase , createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
@@ -20,7 +19,7 @@ import type { LandingPageInput } from "./LandingPageShared";
 import { BoardRenderSnapshot, EMPTY_NOTIFICATION_COUNT, useCommittedBoardReadinessTrace, AppShellRail, TrialModal, ViewTabsBar, ShellViewControls, GuestAuthLinks, Header, TableView } from "./LandingPageShared";
 export { type LandingPageInput } from "./LandingPageShared";
 
-import nookies from "nookies"
+import { setClientCookie } from "@/lib/clientCookies"
 import { IProject, IProjectsAll, IUser } from "@/models/model";
 
 import { useFlag, useFlagReady } from "@/hooks/useFlag";
@@ -83,9 +82,7 @@ export function useLandingBoardAccess(context: useLandingBoardAccessContext) {
 
 const queryClient = useQueryClient();
 const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
-const restoreUrlViewSections = useFlag(HTPR_7775_SAVED_URL_VIEW_FLAG)
 const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
 const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
 const router = useRouter()
 const {
@@ -180,7 +177,7 @@ const markLocalBoardPublished = useCallback(
           )
         : undefined
     if (!localProject) return
-    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections))
+    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, true))
     setBoardAccess((current) =>
       current.key === boardAccessKey &&
       (current.status === "authorized" || current.status === "denied")
@@ -189,10 +186,8 @@ const markLocalBoardPublished = useCallback(
     )
   },
   [
-    assigneeFixEnabled,
     agentCreatorFilterEnabled,
     defaultFiltersFixEnabled,
-    restoreUrlViewSections,
     boardAccessKey,
     currentView,
     queryClient,
@@ -583,9 +578,7 @@ type useLandingBoardSurfaceContext = Pick<LandingPageInput, "user"> &
 
 
 export function useLandingBoardSurface(context: useLandingBoardSurfaceContext) {
-  const restoreUrlViewSections = useFlag(HTPR_7775_SAVED_URL_VIEW_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-  const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
   const {
   setBoardAccess, boardAccessKey, setNetworkAccess, pilotParameter, setSyncedBoardPilotEnabled,
@@ -714,10 +707,10 @@ const projectsForSection = useMemo(() => {
   if (!data?.updatedProjects) return []
   const projects = [...data.updatedProjects]
   if (projectIndex >= 0 && projects[projectIndex]) {
-    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: !assigneeFixEnabled, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, restoreUrlViewSections)
+    projects[projectIndex] = pinProjectToUrlView(projects[projectIndex], currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, true)
   }
   return projects
-}, [assigneeFixEnabled, agentCreatorFilterEnabled, defaultFiltersFixEnabled, restoreUrlViewSections, data?.updatedProjects, projectIndex, currentView])
+}, [agentCreatorFilterEnabled, defaultFiltersFixEnabled, data?.updatedProjects, projectIndex, currentView])
 
 const pinnedProject = projectsForSection[projectIndex]
 const boardLayoutForRender =
@@ -756,7 +749,6 @@ export function useLandingBoardHydration(context: useLandingBoardHydrationContex
   queryClient, setHydrationRetryToken, hydrationRetryToken,
   } = context;
   const setAiChatAutoOpenSuppressed = useSetRecoilState(aiChatAutoOpenSuppressedAtom)
-  const holdAddressForPendingSwitch = useFlag(HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG)
 
 useEffect(() => {
   if (!pinnedProject) return
@@ -816,7 +808,7 @@ useEffect(() => {
 useEffect(() => {
   if (!searchParams || !slugs || surfaceInitializedFor !== surfaceInitializationKey) return;
   if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-  if (holdAddressForPendingSwitch && boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
+  if (boardSwitchIntentHoldsAddressRepair(Number(slugs))) return;
   const currentProject = data?.updatedProjects?.[projectIndex]
   const allViews = currentProject?.project_view?.allViews
   const viewMetadataReady = Boolean(currentProject && Array.isArray(allViews))
@@ -884,7 +876,7 @@ useEffect(() => {
       router.replace(newUrl, { scroll: false });
     }
   }
-}, [slugs, searchParams, router, pathname, currentView, setShowAiChatInterface, data?.updatedProjects, dataFetching, projectIndex, surfaceInitializedFor, surfaceInitializationKey, hydrationFailedProjectId, holdAddressForPendingSwitch]);
+}, [slugs, searchParams, router, pathname, currentView, setShowAiChatInterface, data?.updatedProjects, dataFetching, projectIndex, surfaceInitializedFor, surfaceInitializationKey, hydrationFailedProjectId]);
 
 const retryCountRef = useRef(0)
 const MAX_RETRIES = 3
@@ -1082,7 +1074,7 @@ useEffect(() => {
     
     const cookieValue = `project-${slugs}|&|${viewToStore || ''}`;
     
-    nookies.set(null, "previousBoard", cookieValue, {
+    setClientCookie("previousBoard", cookieValue, {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
@@ -1107,7 +1099,6 @@ const boardDataReady = Boolean(
   readyProject && isBoardPayloadHydrated(readyProject),
 )
 const inviteRequested = searchParams?.get("invite") === "1"
-const inviteLinkDialogEnabled = useFlag(HTPR_7885_INVITE_LINK_DIALOG_FLAG)
 const [showCommands, setShowCommands] = useRecoilState(showCommandsAtom)
 const inviteProject = useRecoilValue(currentProjectAtom)
 const inviteHandledRef = useRef<string | null>(null)
@@ -1123,7 +1114,7 @@ useEffect(() => {
       inviteProject?.id !== requestedProjectId) return;
   const key = `${user.id}:${requestedProjectId}`;
   if (inviteHandledRef.current === key) return;
-  if (inviteLinkDialogEnabled && !isMblForChat) {
+  if (!isMblForChat) {
     if (inviteOpenAttempts === 0 || !showCommands.show || showCommands.mode !== CommandMode.InviteMember) {
       if (inviteOpenAttempts < 2) {
         setInviteOpenAttempts(inviteOpenAttempts + 1);
@@ -1133,13 +1124,13 @@ useEffect(() => {
     }
   }
   inviteHandledRef.current = key;
-  if (!inviteLinkDialogEnabled || isMblForChat) {
+  if (isMblForChat) {
     setShowCommands({ show: true, mode: CommandMode.InviteMember });
   }
   const url = new URL(window.location.href);
   url.searchParams.delete("invite");
   window.history.replaceState(getNextRouterAwareHistoryState(window.history.state), "", `${url.pathname}${url.search}${url.hash}`);
-}, [inviteRequested, inviteLinkDialogEnabled, isMblForChat, showCommands, inviteOpenAttempts, authenticated, isGuest, boardDataReady, currentBoardAccessStatus, readyProject?.id, requestedProjectId, inviteProject?.id, user.id, setShowCommands])
+}, [inviteRequested, isMblForChat, showCommands, inviteOpenAttempts, authenticated, isGuest, boardDataReady, currentBoardAccessStatus, readyProject?.id, requestedProjectId, inviteProject?.id, user.id, setShowCommands])
 const readyBoardRender = useMemo<BoardRenderSnapshot | null>(
   () =>
     boardDataReady && readyProject
@@ -1254,10 +1245,11 @@ function renderLandingSection(context: ReturnType<typeof useLandingSection>, boa
 
 return (
   <>
-  <div
+  <main
      id="kanban-page-container"
      className={appShellRailOn ? `app-shell-rail-on ${showQuickTips ? "app-shell-quick-tips-on" : ""} flex flex-col gap-[16px] [overflow-anchor:none]` : " flex flex-col gap-[16px] [overflow-anchor:none]"}
      >
+          <h1 className="sr-only">{_currentProject?.title ?? _currentProject?.name ?? "Board"}</h1>
           <KanbanModalsProvider>
             {appShellRailOn ? (
               <BoardDocumentBoundary fallback={<div className={boardControlsHeight ? "h-[60px] shrink-0" : "h-[56px] shrink-0"} aria-label="Loading Board controls" />}>
@@ -1314,11 +1306,10 @@ return (
             />
           )}
 
-          <div className={appShellRailOn ? 'ml-[var(--app-shell-rail-w,48px)] pl-[calc(1.5%+9px)] pr-[1.5%]' : undefined}>
-            <BlockedViewRule
-              activeViewId={_currentProject && getActiveBoardViewId(_currentProject, activeBuiltinViews)}
-            />
-          </div>
+          <BlockedViewRule
+            activeViewId={_currentProject && getActiveBoardViewId(_currentProject, activeBuiltinViews)}
+            appShellRailOn={appShellRailOn}
+          />
 
           <div
             ref={kanbanContainerRef}
@@ -1359,7 +1350,7 @@ return (
           </div>
   
           </KanbanModalsProvider>
-  </div>
+  </main>
     </>
 
 );

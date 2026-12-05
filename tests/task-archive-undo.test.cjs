@@ -88,7 +88,7 @@ test("global Ctrl or Cmd+Z invokes the latest undo outside text editors", () => 
   );
   assert.match(
     undoSource,
-    /toast\.error\("Undo failed\. Please try again\."\)/,
+    /notifyError\(error, \{ action: "undo-action", fallback: "Undo failed\. Please try again\." \}\)/,
   );
   assert.match(undoSource, /isUndoWindowExpired\(pendingUndo, Date\.now\(\)\)/);
   assert.match(

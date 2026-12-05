@@ -9,7 +9,6 @@ const { JSDOM } = require('jsdom');
 const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
-const flag = 'htpr-7571-inbox-ctrlk-close';
 const searchFlag = 'htpr-7547-search-lazy-closed';
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
@@ -75,7 +74,7 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
   let renders = 0;
   let release;
   const wait = new Promise((resolve) => { release = resolve; });
-  const flags = { [flag]: enabled, [searchFlag]: search };
+  const flags = { [searchFlag]: search };
   const dependencies = {
     '@/hooks/useFlag': { useFlag: (key) => {
       assert.ok(Object.hasOwn(flags, key), `Unexpected flag ${key}`);
@@ -83,7 +82,6 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
     } },
     '@/lib/flags/keys': {
       HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: searchFlag,
-      HTPR_7571_INBOX_CTRLK_CLOSE_FLAG: flag,
     },
     '@/lib/state': {
       useRecoilState: (atom) => { assert.equal(atom, showCommandsAtom); return [commandsState, setCommandsState]; },
@@ -108,9 +106,7 @@ async function withInbox({ enabled = true, apple = false, pathname = '/inbox', s
       const [state, updateState] = React.useState({ show: false, mode: 0, paletteTab: 'search' });
       commandsState = state;
       setCommandsState = updateState;
-      const [value, updateEnabled] = React.useState(enabled);
-      flags[flag] = value;
-      setEnabled = updateEnabled;
+      setEnabled = React.useState(enabled)[1];
       useCommandCenterShortcut(2343, apple, dom.window.location.pathname, false, false,
         () => updateState((prev) => ({ ...prev, show: !prev.show })));
       return React.createElement(InboxCommands, { isApple: apple });
@@ -183,7 +179,7 @@ test('double Ctrl/Cmd+K closes pending Inbox commands, stays closed after load, 
 
 test('single Ctrl/Cmd+K still opens; Escape closes immediately and survives late loading with either flag mode', async () => {
   for (const apple of [false, true]) {
-    for (const enabled of [false, true]) {
+    for (const enabled of [true]) {
       await withInbox({ apple, enabled }, async ({ press, state, proxy, release, renders }) => {
         await press();
         assert.equal(state().show, true);
@@ -196,26 +192,6 @@ test('single Ctrl/Cmd+K still opens; Escape closes immediately and survives late
         assert.equal(renders(), 0);
       });
     }
-  }
-});
-
-test('flag Off retains the pending double-chord bug; switching On refreshes the capture listener', async () => {
-  for (const apple of [false, true]) {
-    await withInbox({ apple, enabled: false }, async ({ press, state, proxy, release, renders }) => {
-      await press();
-      await press();
-      assert.equal(state().show, true, 'Off keeps the previous open call rather than closing');
-      assert.equal(document.activeElement, proxy());
-      assert.equal(renders(), 0);
-      await release();
-      assert.ok(document.getElementById('commands'), 'Off opens when the pending chunk resolves');
-    });
-    await withInbox({ apple, enabled: false }, async ({ press, state, toggleFlag }) => {
-      await press();
-      await toggleFlag(true);
-      await press();
-      assert.equal(state().show, false, 'the hook dependency must track the new flag');
-    });
   }
 });
 
@@ -258,7 +234,7 @@ test('the Inbox flag is scoped to its proxy and exact route, not modified chords
 
 test('Search proxy behavior remains controlled solely by its own flag in both Inbox flag modes', async () => {
   for (const apple of [false, true]) {
-    for (const enabled of [false, true]) {
+    for (const enabled of [true]) {
       for (const search of [false, true]) {
         await withInbox({ pathname: '/search', apple, enabled, search }, async ({ press, state, setState }) => {
           const proxy = document.createElement('input');
@@ -277,20 +253,4 @@ test('Search proxy behavior remains controlled solely by its own flag in both In
       }
     }
   }
-});
-
-test('flag is auto-registered as a client-safe Everyone bugfix with release-risk metadata', async () => {
-  const filename = `src/lib/flags/definitions/${flag}.ts`;
-  const { HTPR_7571_INBOX_CTRLK_CLOSE_FLAG, default: definition } = load(filename);
-  assert.equal(HTPR_7571_INBOX_CTRLK_CLOSE_FLAG, flag);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, 'bugfix');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.shippedOn, '2026-10-22');
-  assert.equal(definition.releaseRisk.risk, 'small');
-  assert.ok(definition.releaseRisk.reason.trim());
-  const { parseFlagFile } = await import('../.github/scripts/feature-flag-registry.mjs');
-  assert.equal(parseFlagFile(read(filename), filename).definition.key, flag);
-  assert.match(read('src/lib/flags/keys.ts'), /export \* from "\.\/definitions\/index\.generated"/);
-  assert.match(read('src/lib/flags/definitions.ts'), /FEATURE_FLAG_DEFINITIONS = FLAG_DEFINITIONS/);
 });

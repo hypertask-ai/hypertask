@@ -10,7 +10,6 @@ import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
 import { isFeatureEnabled } from "@/lib/flags";
 import { waitUntil } from "@vercel/functions";
-import { HTPR_7131_INDEX_NEW_TICKETS_FLAG } from "@/lib/flags/definitions/htpr-7131-index-new-tickets";
 import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from "@/lib/flags/definitions/htpr-8798-writing-house-rules";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
@@ -224,7 +223,6 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 prisma.drafts.create({data:{taskId:task.id,userId:userId, type:"Comment", projectId:projectId, saved:false }})
             ])
             waitUntil((async () => {
-                if (!await isFeatureEnabled(HTPR_7131_INDEX_NEW_TICKETS_FLAG, currentUser.id)) return;
                 const { upsertTaskToTurbopuffer } = await import("@/utils/controllers/turbopuffer/turbopufferHelper");
                 await upsertTaskToTurbopuffer(task.id);
             })().catch((error) => console.error("[task-create] search indexing failed", { taskId: task.id, error })));

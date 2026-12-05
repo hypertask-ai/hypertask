@@ -2,8 +2,6 @@
 
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7794_STOP_CLOSES_STREAM_FLAG } from "@/lib/flags/keys";
-import { HTPR_8863_EVLOG_CHAT_LOG_FLAG } from "@/lib/flags/definitions/htpr-8863-evlog-chat-log";
 
 import { releaseAiChatStreamLease, createTurnDeadline, AI_CHAT_TURN_DEADLINE_RESERVE_SECONDS, isAiChatCancellationRequested, AI_CHAT_TURN_DEADLINE_USER_MESSAGE, AI_CHAT_TURN_DEADLINE_REASON, watchAiChatCancellation } from "@/app/api/ai/chat/stream/streamLease";
 import { failHeartbeatExecution } from "@/app/api/ai/_lib/heartbeatExecution";
@@ -227,8 +225,8 @@ export async function runChatStream(controller: ReadableStreamDefaultController<
   };
   let stopClosesStream = false;
   try {
-    stopClosesStream = await isFeatureEnabled(HTPR_7794_STOP_CLOSES_STREAM_FLAG, dbUser.id).catch(() => false);
-    state.requestLogEnabled = await isFeatureEnabled(HTPR_8863_EVLOG_CHAT_LOG_FLAG, dbUser.id).catch(() => false);
+    stopClosesStream = true;
+    state.requestLogEnabled = true;
     const skillResolution = await resolveSkillsForAiRequest(
       requestMessage,
       {

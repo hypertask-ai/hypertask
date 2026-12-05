@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const ts = require('typescript');
 const { wrapLanguageModel } = require('ai');
 const { createAiFundingStub } = require('./helpers/ai-funding-stub.cjs');
+const { withModelProviderModules } = require('./helpers/model-provider-modules.cjs');
 const root = path.resolve(__dirname, '..');
 const load = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, fsCache: false });
 const registry = load(path.join(root, 'src/lib/ai/prompts/registry.ts'));
@@ -48,6 +49,7 @@ function harness({ rejectTelemetry = false, rejectPricing = false, observationSi
     '@/lib/aiModelOptions': { getAiModelDefinition: () => undefined, isHaiku55Model, isHaiku45Model, resolveHaikuModelId },
     '@/lib/flags/keys': {},
     "./tokenPassFallback": { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) },
+    "@/app/api/ai/_lib/teamProviderGuard": { createTeamProviderGuardMiddleware: () => ({ specificationVersion: "v4" }) },
     '@/lib/aiProviders': providers,
     '@/lib/aiAllowancePolicy': { FREE_TEAM_AI_ALLOWANCE_USD: 1, PAID_TEAM_AI_ALLOWANCE_USD: 5 },
     '@/lib/aiUsageClassification': { isSystemAiFeature: (feature) => feature === 'summary', INCLUDED_WITH_HYPERTASK_GATEWAY_TAG: 'system' },
@@ -57,7 +59,8 @@ function harness({ rejectTelemetry = false, rejectPricing = false, observationSi
   const filename = path.join(root, 'src/app/api/ai/_lib/modelProvider.ts');
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loadedModule = { exports: {} };
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: (id) => stubs[id] ?? require(id), process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, setTimeout, clearTimeout, ReadableStream, console });
+  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: requireModule, process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
   return { api: loadedModule.exports, rows, captures, errors, allowances, openAiConfigs, usage, result, flush: async () => { await Promise.all(pending.splice(0)); } };
 }
 

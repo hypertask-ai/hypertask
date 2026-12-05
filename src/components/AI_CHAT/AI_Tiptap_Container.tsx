@@ -821,7 +821,7 @@ function CancelStreamButton({ onClick }: { onClick: () => void }) {
     >
       <Tooltip
         {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-          .cancel_stream_button as any)}
+          .cancel_stream_button)}
       />
       <Square size={16} strokeWidth={1.75} />
     </button>
@@ -849,7 +849,7 @@ function AddContextButton({
       {!mobile && (
         <Tooltip
           {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-            .add_context_button as any)}
+            .add_context_button)}
         />
       )}
       <span className={mobile ? "text-meta" : "text-emphasis font-bold text-icon-dark-gray hover:text-white-black"}>

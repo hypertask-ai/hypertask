@@ -51,7 +51,7 @@ function loadRoute(comments) {
     },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/mcp/tasks/extractPrLinks": { extractPrLinks: () => [] },
-    "@/lib/mcp/tasks/relatedTaskContext": { relatedTaskContextSelect: () => ({}) },
+    "@/lib/mcp/tasks/relatedTaskContext": { relatedTaskContextSelect: () => ({}), loadTaskAgentActivities: async () => [] },
     "@/lib/pullRequests/githubPullRequests": {
       derivePullRequestDisplayState: () => "open",
       parseGithubPullRequestUrl: () => null,
@@ -85,15 +85,8 @@ function loadRoute(comments) {
           : undefined,
     },
     "@/lib/agents/publicAgent": require("./task-route-loader.cjs").load("src/lib/agents/publicAgent.ts", {}),
-    "@/lib/flags": {
-
-      isFeatureEnabled: async () => false,
-    },
     "@/lib/mcp/tasks/previousTicketNumbers": {
       nameMovedTicketKeys: async (_userId, tasks) => tasks,
-    },
-    "@/lib/flags/definitions/htpr-8896-skip-taken-work": {
-      HTPR_8896_SKIP_TAKEN_WORK_FLAG: "htpr-8896-skip-taken-work",
     },
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: () => ({}),

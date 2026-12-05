@@ -36,7 +36,7 @@ const handler: NextApiHandler = async (
 
     return res.status(update.status).json(update.res);
   } catch (error) {
-    console.log(error);
+    console.error("[users/update] request failed");
     res.status(500).json({ message: "Internal server error" });
   }
 };

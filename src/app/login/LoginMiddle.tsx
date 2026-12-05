@@ -20,31 +20,29 @@ import {
   POST_LOGIN_REDIRECT_STORAGE_KEY,
 } from "@/lib/auth/safeReturnTo";
 
-const emailAuthStyleConfig: EmailAuthStyleConfig = {
+export const emailAuthStyleConfig: EmailAuthStyleConfig = {
   container: "w-full",
+  card: "rounded-lg border-2 border-[#4c5362] p-6",
+  iconWrapper: "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20",
+  icon: "h-8 w-8 text-white",
   input:
-    "!h-12 !rounded-full !border !border-[#4c5362] !bg-[#212429] !px-[22px] !py-0 !text-[15px] placeholder:!text-[#8e9093] focus:!border-[#8e9093] focus:!ring-0",
-  button:
-    "!h-12 !rounded-lg !px-4 !py-0 !text-[15px] !shadow-none focus:!ring-0 focus:!ring-offset-0",
-  buttonPrimary: "!bg-[#333B47] !text-white hover:!bg-[#4f5766]",
+    "h-12 w-full rounded-full border-thin border-[#4c5362] bg-[#212429] px-[22px] py-0 text-base text-white placeholder:text-[#8e9093] transition-colors focus-visible:border-[#8e9093] focus-visible:outline-none sm:text-[15px]",
+  buttonPrimary:
+    "h-12 w-full rounded-lg bg-[#333B47] px-4 py-0 text-[15px] font-medium text-white transition-colors hover:bg-[#4f5766] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8e9093] disabled:cursor-not-allowed disabled:opacity-50",
   buttonSecondary:
-    "!border-0 !bg-[#333B47] !text-white hover:!bg-[#4f5766]",
-  error: "text-left",
+    "h-12 w-full rounded-lg bg-[#333B47] px-4 py-0 text-[15px] font-medium text-white transition-colors hover:bg-[#4f5766] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8e9093] disabled:cursor-not-allowed disabled:opacity-50",
+  error:
+    "rounded-lg border-thin border-red-500/20 bg-red-900/20 p-3 text-left text-content text-red-400",
   text: "text-[#8e9093]",
   textSecondary: "text-[#8e9093] hover:text-white",
   heading: "text-white",
+  emphasis: "font-semibold text-white",
+  link: "inline-flex items-center gap-1.5 text-content text-[#8e9093] transition-colors hover:text-white",
 };
 
-const boatEmailAuthStyleConfig: EmailAuthStyleConfig = {
+export const boatEmailAuthStyleConfig: EmailAuthStyleConfig = {
   container: "w-full",
-  input: "!h-12 !rounded-sm !border-0 !bg-active-list-element !px-4 !py-0 !text-content !text-white-black placeholder:!text-text-light-gray focus:!ring-border",
-  button: "!h-12 !rounded-sm !px-4 !py-0 !text-content !shadow-none focus:!ring-border focus:!ring-offset-0",
-  buttonPrimary: "!bg-shadcn-primary !text-primary-foreground hover:!opacity-90",
-  buttonSecondary: "!border-0 !bg-active-list-element !text-white-black hover:!bg-hover-active",
-  error: "text-left",
-  text: "text-text-light-gray",
-  textSecondary: "text-text-light-gray hover:text-white-black",
-  heading: "text-white-black",
+  card: "w-full",
 };
 
 interface LoginMiddleProps {
@@ -275,7 +273,7 @@ export const LoginMiddle = ({ serifClassName, boatDevModel = false, agentCodeSig
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="Enter your personal or work email"
                 aria-label="Email address"
-                className="mb-3 h-12 w-full rounded-sm border-0 bg-active-list-element px-4 text-content text-white-black outline-none transition-colors placeholder:text-text-light-gray focus-visible:ring-1 focus-visible:ring-border"
+                className="mb-3 h-12 w-full rounded-sm border-0 bg-active-list-element px-4 text-base text-white-black sm:text-content outline-none transition-colors placeholder:text-text-light-gray focus-visible:ring-1 focus-visible:ring-border"
               />
               <button type="submit" className="flex h-12 w-full items-center justify-center rounded-sm bg-shadcn-primary text-content font-medium text-primary-foreground transition-colors hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border">
                 Continue with email

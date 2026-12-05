@@ -1,3 +1,6 @@
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { NextApiHandler } from "next";
 import { getHyperUser } from "@/utils/controllers/users/getHyper";
 
@@ -7,13 +10,16 @@ const handler: NextApiHandler = async (req, res) => {
   }
 
   try {
-    const user = await getHyperUser();
+    const session = await getSessionUser(new Headers(req.headers as Record<string, string>));
+    const dedupe = await isFeatureEnabled(HTPR_9921_DEDUPE_API_STORMS_FLAG, session?.userId ?? 0);
+    const user = await getHyperUser(dedupe);
     if (!user) {
       return res.status(400).json({ message: "Unable to find HyperAI from DB" });
     }
+    if (dedupe) res.setHeader("Cache-Control", "private, max-age=300");
     return res.status(200).json(user);
   } catch (error) {
-    console.log(error);
+    console.error("[users/getHyper] request failed");
     return res.status(400).json({ message: "Unable to find HyperAI from DB" });
   }
 };

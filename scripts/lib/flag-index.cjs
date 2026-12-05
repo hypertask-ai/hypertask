@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const FOLDER = "src/lib/flags/definitions";
 const OUTPUT = "index.generated.ts";
+const KEYS_OUTPUT = "keys.generated.ts";
 const generator = path.join(__dirname, "..", "generate-flag-index.mjs");
 const registry = path.join(__dirname, "..", "..", ".github", "scripts", "feature-flag-registry.mjs");
 const fresh = new Set();
@@ -26,7 +27,9 @@ function stampFile(directory) {
 }
 
 function expectedStamp(directory) {
-  return `${flagIndexStamp(directory)}\n${sha256(fs.readFileSync(path.join(directory, OUTPUT)))}`;
+  const keys = path.join(directory, "..", KEYS_OUTPUT);
+  const keysHash = fs.existsSync(keys) ? sha256(fs.readFileSync(keys)) : "absent";
+  return `${flagIndexStamp(directory)}\n${sha256(fs.readFileSync(path.join(directory, OUTPUT)))}\n${keysHash}`;
 }
 
 function isFresh(directory) {

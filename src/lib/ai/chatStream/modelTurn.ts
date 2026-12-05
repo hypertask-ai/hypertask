@@ -7,7 +7,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG , HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7760_CHAT_SURFACE_FLAG , HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -26,7 +26,6 @@ import { ToolExecution } from "@/lib/ai/chatStream/types";
 
 import { AGENT_SYSTEM_PROMPT, LEAN_AGENT_SYSTEM_PROMPT, CHAT_REQUEST_WRITING_STYLE, PRODUCT_ANSWERS_FROM_DOCS_PROMPT, chatSurfacePrompt } from "@/lib/ai/chatStream/prompt";
 import { HTPR_7861_CHAT_PROMPT_LEAN_FLAG } from "@/lib/flags/definitions/htpr-7861-chat-prompt-lean";
-import { HTPR_7780_DOCS_ROUTING_FLAG } from "@/lib/flags/definitions/htpr-7780-docs-routing";
 import { aiPromptCachingEnabled, configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { createUserContent, createImageAwareUserContent } from "@/lib/ai/chatStream/content";
 import { writeToolNames } from "@/lib/ai/tools/metadata";
@@ -50,7 +49,6 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     (actingAgent.prompt ? ` Follow these instructions:\n${actingAgent.prompt}` : "")
     : null;
   const inlineAgentImagesEnabled = await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, dbUser.id);
-  const docsRoutingEnabled = await isFeatureEnabled(HTPR_7780_DOCS_ROUTING_FLAG, dbUser.id);
   const settingsEnabled = !actingAgent && !!resolvedBody.settings_context && await isFeatureEnabled(HTPR_7622_AI_SETTINGS_FLAG, dbUser.id);
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
@@ -62,12 +60,12 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const instructions = [
     leanPromptEnabled ? LEAN_AGENT_SYSTEM_PROMPT : AGENT_SYSTEM_PROMPT,
     leanPromptEnabled ? CHAT_REQUEST_WRITING_STYLE : null,
-    docsRoutingEnabled ? PRODUCT_ANSWERS_FROM_DOCS_PROMPT : null,
+    PRODUCT_ANSWERS_FROM_DOCS_PROMPT,
     skillDraftsEnabled ? renderPrompt("chat-skill-drafts") : null,
     chatOpensTaskEnabled ? "When the user asks to open a task, including one from a previous list, call hypertask_get_tasks with open=true and exactly that task. This is navigation, not detail enrichment. Do not say Opened or claim navigation happened before the tool returns navigation_emitted=true. If it fails or no navigation was emitted, say you could not open the task." : null,
     settingsScope ? `The person is in Settings, section ${settingsScope.section}: ${settingsPages[settingsScope.section]}. Use hypertask_settings to read current values before proposing one change. You can propose theme, notification category/channel and board roles only on their open page. Every change requires the app's Apply/Cancel card; never apply through any other action or claim it is done. The app renders the real card; do not fabricate buttons or review links. For unsupported changes, explain the location and use open. The page catalog covers nearby settings, but other pages' values and actions require navigating there first. This Settings scope overrides unrelated board/task instructions.` : null,
     teamSettingsEnabled && settingsScope && (settingsScope.section === "members" || settingsScope.section === "board-members") ? "Team changes apply only to the team that owns the board open in Settings. Read first for team member IDs and board label IDs. You may propose: team-label to create a label on this board or rename one by labelId; team-role for a board role (team owner who also owns the board); team-member with value Removed to remove someone from the team (team owner only). Never target another team, even one the person belongs to: say it is refused and that they must switch teams in Settings. Invitations, label colors and label deletion stay manual." : null,
-    resolvedBody.surface && await isFeatureEnabled(HTPR_7760_CHAT_SURFACE_FLAG, dbUser.id)
+    resolvedBody.surface
       ? chatSurfacePrompt(resolvedBody.surface)
       : null,
     "For bulk task updates, assignments, unassignments and comments: preview EVERY batch with confirmed: false before asking the user once for the full list. A confirmation_required response ends execution, but not collection of the remaining previews in that turn. After the user approves in a later message, call each previewed batch directly with confirmed: true; do not issue a fresh preview or ask again for unchanged tasks and changes. Repartitioning the same previewed list into internal batches does not require another yes. If tasks or changes differ, preview the changed scope and ask again.",
@@ -141,9 +139,9 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     actingAgent ? actingAgent.teamScope : null,
     skillDraftsEnabled,
     ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
-    docsRoutingEnabled,
+    true,
   );
-  const settingsToolNames = docsRoutingEnabled ? new Set(["hypertask_settings", "search_help_docs"]) : new Set(["hypertask_settings"]);
+  const settingsToolNames = new Set(["hypertask_settings", "search_help_docs"]);
   const tools = settingsEnabled
     ? Object.fromEntries(Object.entries(catalogTools).filter(([name]) => settingsToolNames.has(name)))
     : ticketRowsEnabled ? catalogTools

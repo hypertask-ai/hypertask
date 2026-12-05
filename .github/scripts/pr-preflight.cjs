@@ -10,6 +10,7 @@ const excluded = (filename) => policy.excludedFiles.includes(filename) ||
   policy.excludedSuffixes.some((suffix) => filename.endsWith(suffix));
 
 const removedExcluded = (filename) => (policy.removedExcludedDirectories ?? []).some((directory) => filename.startsWith(directory));
+const removedSuffixExcluded = (filename) => (policy.removedExcludedSuffixes ?? []).some((suffix) => filename.endsWith(suffix));
 
 function renameNames(path) {
   const braced = /^(.*)\{(.*) => (.*)\}(.*)$/.exec(path);
@@ -34,7 +35,9 @@ function parseNumstat(text, nameStatusText = '') {
       : renameNames(path);
     if (!filenames.every(Boolean)) throw new Error(`Unreadable git diff line: ${line}`);
     const lines = (value) => (value === '-' ? 0 : Number(value));
-    const change = { filenames, lines: lines(additions) + lines(deletions) };
+    const added = lines(additions);
+    const removed = lines(deletions);
+    const change = { filenames, additions: added, deletions: removed, lines: added + removed };
     if (nameStatusText) {
       const code = statuses[statusIndex++] ?? '';
       const status = statusNames[code[0]];
@@ -54,13 +57,19 @@ function parseNumstat(text, nameStatusText = '') {
 function countHandWritten(changes) {
   let counted = 0;
   let ignored = 0;
+  const removalWave = changes.some((change) => change.status === 'removed' &&
+    change.filenames.length === 1 && removedExcluded(change.filenames[0]));
   for (const change of changes) {
     if (!change.filenames.every(Boolean) || !Number.isSafeInteger(change.lines) || change.lines < 0) {
       throw new Error('Invalid line counts from git diff; no trustworthy size count.');
     }
     if (change.filenames.every(excluded) ||
-      (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0]))) ignored += change.lines;
-    else counted += change.lines;
+      (change.status === 'removed' && change.filenames.length === 1 && removedExcluded(change.filenames[0])) ||
+      (change.status === 'removed' && change.filenames.every((f) => removedSuffixExcluded(f)))) ignored += change.lines;
+    else if (removalWave) {
+      counted += change.additions ?? change.lines;
+      ignored += change.deletions ?? 0;
+    } else counted += change.lines;
   }
   return { counted, ignored, cap: policy.cap, overCap: counted > policy.cap };
 }

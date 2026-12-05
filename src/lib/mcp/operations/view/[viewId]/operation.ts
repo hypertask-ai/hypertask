@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -130,7 +131,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ viewI
       view: normalizedView,
     } satisfies GetViewResponse);
   } catch (error) {
-    console.error("Error getting views:", error);
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },
@@ -271,9 +273,11 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ vie
     })
     return NextResponse.json({ success: true, view: updated })
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     const callerError = isViewCallerError(error)
     if (callerError) console.warn('Error updating view:', error)
-    else console.error('Error updating view:', error)
+    else reportMcpOperationCrash(request, error)
     return callerError ? viewMutationRefusal(error) : plainViewError(error)
   }
 
@@ -299,9 +303,11 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ vi
     const deleted = await deleteView(viewId, ctx.user.id, ctx.agentId, ctx.teamScope)
     return NextResponse.json({ success: true, view: deleted })
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     const callerError = isViewCallerError(error)
     if (callerError) console.warn('Error deleting view:', error)
-    else console.error('Error deleting view:', error)
+    else reportMcpOperationCrash(request, error)
     return callerError ? viewMutationRefusal(error) : plainViewError(error)
   }
 

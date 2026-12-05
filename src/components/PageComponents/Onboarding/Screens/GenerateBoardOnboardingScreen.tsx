@@ -3,9 +3,9 @@
 import axios from "axios";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useState } from "react";
-import toast from "react-hot-toast";
 
 import { GetStartedButton } from "../GetStartedButton";
+import { notifyError } from "@/lib/errors/userError";
 
 interface IGenerateBoardOnboardingScreen {
   onNextScreen: () => void;
@@ -50,7 +50,7 @@ export const GenerateBoardOnboardingScreen: React.FC<
 
     const trimmedPrompt = prompt.trim();
     if (!skipAi && !trimmedPrompt) {
-      toast.error("Tell us what you want to manage first.");
+      notifyError(new Error("Tell us what you want to manage first."), { action: "generate-board-prompt", fallback: "Tell us what you want to manage first.", bucket: "user" });
       return;
     }
 
@@ -71,7 +71,7 @@ export const GenerateBoardOnboardingScreen: React.FC<
       storeProjectAndContinue(response.data);
     } catch (error) {
       console.log("GenerateBoardOnboardingScreen buildBoard error:", error);
-      toast.error("Could not create your board. Please try again.");
+      notifyError(error, { action: "generate-board", fallback: "Could not create your board. Please try again." });
     } finally {
       setLoadingAction(null);
     }

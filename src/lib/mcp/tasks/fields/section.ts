@@ -1,7 +1,6 @@
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import { RefusalError } from '@/lib/api/refusal';
 import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_7990_TASK_MOVE_REFUSAL_FLAG } from '@/lib/flags/definitions/htpr-7990-task-move-refusal';
 import { HTPR_9050_SECTION_COLUMNS_FLAG } from '@/lib/flags/definitions/htpr-9050-section-columns';
 import { boardColumnsLine, visibleBoardColumns } from '@/lib/mcp/boards/sectionLookup';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
@@ -55,8 +54,7 @@ export async function updateTaskSection(context: TaskUpdateFieldContext, task: T
                     `Move task failed: ${moveResponse.status}`
                 )
             )
-            if (moveResponse.status >= 400 && moveResponse.status < 500 &&
-                (requestBody.expected_section_id !== undefined || await isFeatureEnabled(HTPR_7990_TASK_MOVE_REFUSAL_FLAG, ctx.user.id))) {
+            if (moveResponse.status >= 400 && moveResponse.status < 500) {
                 const message = error.message
                 switch (moveResponse.status) {
                     case 401: throw new RefusalError({ status: 401, reason: 'unauthorized', field: 'sectionId', message })

@@ -79,7 +79,6 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    console.error("[Admin Tokens] Failed to mint token:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Failed to mint token" },
@@ -125,7 +124,6 @@ export async function DELETE(request: NextRequest) {
         { status: 400 },
       );
     }
-    console.error("[Admin Tokens] Failed to revoke token:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Failed to revoke token" },

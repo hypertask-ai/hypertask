@@ -30,6 +30,7 @@ function navigateHook(queryClient, router, userId = 2343, authenticatedId = user
     "@/hooks/General/useAuth": { useAuth: () => ({ currentUser: null, authenticatedUserId: authenticatedId }) },
     "@/hooks/Inbox/useGetNotifications": { inboxDataQueryKey: id => ["inbox", "data", id] },
     "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/lib/analytics/taskDetailReadiness": { taskDetailEntryPathForRoute: () => "board", markTaskDetailNavigationStart: () => {} },
   };
   const loaded = { exports: {} };
@@ -180,7 +181,6 @@ test("card Links defer normal clicks to the cached navigator and preserve modifi
     "next/link": { __esModule: true, default: "a" },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-    "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
     "@/lib/flags/keys": { HTPR_7614_SELECTED_CARD_BORDER_FLAG: "htpr-7614-selected-card-border" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
@@ -230,12 +230,13 @@ test("background history refreshes preserve the mounted cached detail, but route
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: currentAccountId }) },
     "@/store": { currentUserAtom: {} },
-  "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7129-board-card-fresh-after-escape" ? false : flagEnabled },
+  "@/hooks/useFlag": { useFlag: (key) => ["htpr-7129-board-card-fresh-after-escape", "htpr-9939-instant-ticket-open"].includes(key) ? false : flagEnabled },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-    "@/lib/flags/definitions/htpr-8976-mouse-multiselect": { HTPR_8976_MOUSE_MULTISELECT_FLAG: "htpr-8976-mouse-multiselect" },
-  "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape" },
+  "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape", HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
+    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
     "@/lib/navigation/cachedTaskDetail": cache,
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => false },
     "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   };

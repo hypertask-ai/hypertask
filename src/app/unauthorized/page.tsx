@@ -2,12 +2,12 @@
 import { currentUserAtom, showAccountSwitcherAtom, showBoardManagerAtom } from '@/store';
 import { useFlag } from '@/hooks/useFlag';
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from '@/lib/flags/definitions/htpr-9819-board-link-auto-switch';
-import { submitBoardAccountSwitch } from '@/lib/auth/boardAccountSwitch';
+import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from '@/lib/flags/definitions/htpr-9621-auto-switch-account';
 import { getFirstProject } from '@/utils/api/Homepage';
 import { returnToFirstBoard } from '@/lib/firstScreen/returnToFirstBoard';
 import { useSignout } from '@/hooks/MultiPages/HTC/useSignout';
 import Head from 'next/head'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { CircleAlert } from 'lucide-react';
 import { useRecoilState, useRecoilValue, useSetRecoilState } from '@/lib/state';
 import { useEffect } from 'react';
@@ -17,17 +17,9 @@ const Unauthorized = () => {
     const [, setShowBoardManager] = useRecoilState(showBoardManagerAtom);
     const currentUser = useRecoilValue(currentUserAtom);
     const setShowAccountSwitcher = useSetRecoilState(showAccountSwitcherAtom);
-    const boardSwitchEnabled = useFlag(HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG);
-    const pathname = usePathname();
-    const searchParams = useSearchParams();
-    useEffect(
-        boardSwitchEnabled
-            ? () => {
-                void submitBoardAccountSwitch(true);
-            }
-            : () => {},
-        [boardSwitchEnabled, pathname, searchParams],
-    );
+    const pathname = usePathname() ?? '';
+    const ticketRoute = pathname.startsWith('/detail/');
+    const autoSwitched = useFlag(ticketRoute ? HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG : HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG) && (ticketRoute || pathname.startsWith('/project'));
     useEffect(() => {
         setShowBoardManager(false)
     }, [setShowBoardManager])
@@ -75,13 +67,13 @@ const Unauthorized = () => {
                             <p className="mt-4 max-w-full break-all text-content text-text-light-gray">
                                 Signed in as {currentUser.email}
                             </p>
-                            <button
+                            {!autoSwitched && <button
                                 type="button"
                                 onClick={() => setShowAccountSwitcher(true)}
                                 className="mt-2 inline-flex min-h-11 items-center justify-center rounded-[4px] px-4 py-2 text-content font-medium text-text-light-gray transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:text-white-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-selected-item-border"
                             >
                                 Switch account
-                            </button>
+                            </button>}
                         </>
                     )}
                     <button

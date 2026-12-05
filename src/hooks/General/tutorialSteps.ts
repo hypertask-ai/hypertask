@@ -1,10 +1,9 @@
-import {
-  getBoards,
-  tutorialUsers,
-} from "@/lib/constants/InteractiveOnboarding/constants";
+import { tutorialUsers } from "@/lib/constants/InteractiveOnboarding/constants";
 import { PriorityConstants } from "@/lib/constants/constants";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { TutorialContext } from "./tutorialActions";
+import { createNavigationSteps } from "./tutorialSteps/navigationSteps";
+import { createWorkflowCompletionSteps } from "./tutorialSteps/workflowCompletionSteps";
 
 export const createTutorialBoardSteps = (context: TutorialContext) => {
   const {
@@ -208,7 +207,7 @@ export const createTutorialBoardSteps = (context: TutorialContext) => {
         updateHint();
       }
       else if (cmdControlAndEnterPressed && !isCommentValid) {
-        toast.error("Please type your comment first");
+        notifyError(undefined, { action: "validate-tutorial-comment", fallback: "Please type your comment first", bucket: "user" });
       }
       else if (isCommentValid && cmdControlAndEnterPressed) {
         setSceneState((prevState) => ({
@@ -557,167 +556,20 @@ export const createTutorialTaskSteps = (context: TutorialContext) => {
 
 export const createTutorialNavigationSteps = (context: TutorialContext) => {
   const {
-    displayUser,
-    setActiveBoard,
-    setActiveColumn,
     activeModalIndex,
     setActiveModalIndex,
-    setActiveTask,
-    setActiveTaskPage,
     addColumnInput,
     setBoard,
-    filteredOptions,
-    filteredSideBarOptions,
-    setNotifications,
-    remindMeModalInput,
     setSceneState,
-    sideBarInput,
     title,
     isApple,
-    pathname,
     controller,
     errorShake,
     updateHint,
     updateScene,
   } = context;
   return {
-    scene15: (e: KeyboardEvent) => {
-      if (!pathname?.startsWith("/interactive-onboarding/taskDetail")) return;
-      e.preventDefault();
-      if (e.keyCode === 69) {
-        updateScene(undefined, false, undefined);
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene15: !prevState.scene15,
-        }));
-        setNotifications(
-          (prev) => prev.slice(0, -1)
-        );
-        setActiveTaskPage((prev) => prev + 1);
-        setTimeout(() => {
-          document
-            ?.getElementById("comment-input-interactive")
-            ?.scrollIntoView({
-              behavior: "smooth",
-              block: "center",
-            });
-        }, 100);
-      } else {
-        errorShake();
-      }
-    },
-    scene16: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (e.keyCode === 72) {
-        updateScene(undefined, false, undefined);
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene16: !prevState.scene16,
-        }));
-        setActiveModalIndex(0);
-      } else {
-        errorShake();
-      }
-    },
-    scene17: (e: KeyboardEvent) => {
-      if (e.keyCode === 40) {
-        if (activeModalIndex + 1 <= filteredOptions.length - 1)
-          setActiveModalIndex((prev) => prev + 1);
-      }
-      if (e.keyCode === 38) {
-        if (activeModalIndex - 1 >= 0)
-          setActiveModalIndex((prev) => prev - 1);
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (
-          remindMeModalInput.includes("tomorrow") ||
-          filteredOptions[activeModalIndex]?.display === "tomorrow"
-        ) {
-          setSceneState((prevState) => ({
-            ...prevState,
-            scene17: !prevState.scene17,
-          }));
-          setNotifications(
-            (prev) => prev.slice(0, -1)
-          );
-          updateScene("inbox", true, undefined);
-        } else {
-          errorShake();
-        }
-      }
-    },
-    scene18: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (e.key === "Escape") {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene18: !prevState.scene18,
-        }));
-        updateScene("landing", true, 3);
-      } else {
-        errorShake();
-      }
-    },
-    scene19: (e: KeyboardEvent) => {
-      if (!pathname?.startsWith("/interactive-onboarding/landing")) return;
-
-      e.preventDefault();
-      var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
-      var cmdControlKey = (isApple && "Meta") || (!isApple && "Control");
-      if (e.key === cmdControlKey && !e.shiftKey && !e.altKey) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene19: {
-            ...prevState.scene19,
-            cmdCtrlPressed: true,
-          },
-        }));
-        updateHint();
-      }
-      else if (cmdControl && controller[66]?.pressed) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene19: {
-            bPressed: !prevState.scene19.bPressed,
-            cmdCtrlPressed: true,
-          },
-        }));
-        updateScene(undefined, false, undefined);
-      } else {
-        errorShake();
-      }
-    },
-    scene20: (e: KeyboardEvent) => {
-      if (e.keyCode === 40) {
-        if (activeModalIndex + 1 <= filteredSideBarOptions.length - 1)
-          setActiveModalIndex((prev) => prev + 1);
-      }
-      if (e.keyCode === 38) {
-        if (activeModalIndex - 1 >= 0)
-          setActiveModalIndex((prev) => prev - 1);
-      }
-      if (e.key === "Enter") {
-        e.preventDefault();
-        if (
-          sideBarInput.toLowerCase() === "product backlog" ||
-          filteredSideBarOptions[activeModalIndex].title === "Product Backlog"
-        ) {
-          setSceneState((prevState) => ({
-            ...prevState,
-            scene20: !prevState.scene20,
-          }));
-          setActiveBoard((prev) => prev + 1);
-          setBoard(getBoards(displayUser)[1]);
-          setActiveColumn(0);
-          setActiveTask(0);
-          setActiveTaskPage(0);
-          updateScene(undefined, false, 4);
-        } else {
-          errorShake();
-        }
-      }
-    },
+    ...createNavigationSteps(context),
     scene21: (e: KeyboardEvent) => {
       e.preventDefault();
       var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
@@ -799,14 +651,10 @@ export const createTutorialWorkflowSteps = (context: TutorialContext) => {
     activeModalIndex,
     setActiveModalIndex,
     activeTask,
-    setActiveTask,
     setBoard,
     filterMoveColumnsOptions,
     moveTaskModalInput,
     setSceneState,
-    descriptionEditor,
-    isApple,
-    exitTutorial,
     controller,
     errorShake,
     updateHint,
@@ -915,155 +763,6 @@ export const createTutorialWorkflowSteps = (context: TutorialContext) => {
         errorShake();
       }
     },
-    scene27: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (
-        e.key === "Shift" &&
-        e.shiftKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.metaKey
-      ) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene27: {
-            ...prevState.scene27,
-            shiftPressed: true,
-          },
-        }));
-        updateHint();
-      }
-      else if (e.shiftKey && controller[74]?.pressed) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene27: {
-            jPressed: !prevState.scene27.jPressed,
-            shiftPressed: true,
-          },
-        }));
-
-        setBoard((prev) => {
-          const updatedBoard = { ...prev };
-          const sections = [...updatedBoard.sections];
-          const currentSection = { ...sections[activeColumn] };
-          const updatedCurrentTasks = [
-            currentSection.tasks[1],
-            currentSection.tasks[0],
-            ...currentSection.tasks.slice(2),
-          ];
-          const updatedCurrentSection = {
-            ...currentSection,
-            tasks: updatedCurrentTasks,
-          };
-          const updatedSections = [
-            ...sections.slice(0, activeColumn),
-            updatedCurrentSection,
-            ...sections.slice(activeColumn + 1),
-          ];
-
-          const newBoard = { ...updatedBoard, sections: updatedSections };
-          return newBoard;
-        });
-        updateScene(undefined, false, undefined);
-        setActiveTask((prev) => prev + 1);
-      } else {
-        errorShake();
-      }
-    },
-    scene28: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (e.key === "Enter") {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene28: !prevState.scene28,
-        }));
-        updateScene("taskDetail", true, undefined);
-      } else {
-        errorShake();
-      }
-    },
-    scene29: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (
-        e.key === "Control" &&
-        e.ctrlKey &&
-        !e.shiftKey &&
-        !e.altKey &&
-        !e.metaKey
-      ) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene29: {
-            ...prevState.scene29,
-            ctrlPressed: true,
-          },
-        }));
-        updateHint();
-      }
-      else if (controller[68]?.pressed && e.ctrlKey) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene29: {
-            dPressed: !prevState.scene29.dPressed,
-            ctrlPressed: true,
-          },
-        }));
-
-        if (descriptionEditor) descriptionEditor.commands.focus("end");
-        updateScene(undefined, false, undefined);
-      } else {
-        errorShake();
-      }
-    },
-    scene30: (e: KeyboardEvent) => {
-      var cmdControl = isApple ? "Meta" : "Control";
-      var cmdControlKey = isApple ? e.metaKey : e.ctrlKey;
-      var notCmdControl = isApple ? e.ctrlKey : e.metaKey;
-      e.preventDefault();
-      if (
-        e.key === cmdControl &&
-        cmdControlKey &&
-        !e.shiftKey &&
-        !e.altKey &&
-        !notCmdControl
-      ) {
-        e.preventDefault();
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene30: {
-            ...prevState.scene30,
-            ctrlPressed: true,
-          },
-        }));
-        updateHint();
-      }
-      else if (cmdControlKey && controller[74]?.pressed) {
-        setSceneState((prevState) => ({
-          ...prevState,
-          scene30: {
-            jPressed: !prevState.scene30.jPressed,
-            ctrlPressed: true,
-          },
-        }));
-        updateScene(undefined, false, undefined);
-      } else if (cmdControlKey && !controller[74]?.pressed) {
-        errorShake();
-      }
-    },
-    scene31: (e: KeyboardEvent) => { },
-    scene32: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (e.key === "Escape") {
-        updateScene("end", true, undefined);
-      } else {
-        errorShake();
-      }
-    },
-    scene33: (e: KeyboardEvent) => {
-      e.preventDefault();
-      if (e.keyCode === 13) {
-        exitTutorial();
-      }
-    },
+    ...createWorkflowCompletionSteps(context),
   };
 };

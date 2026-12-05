@@ -6,8 +6,7 @@ import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/Ap
 import TableView from "@/components/PageComponents/Kanban/TableView/TableView";
 import useClickOutside from "@/hooks/MultiPages/useClickOutside";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8144_PHONE_MY_TASKS_FLAG } from "@/lib/flags/definitions/htpr-8144-phone-my-tasks";
-import { HTPR_6940_DROP_BOARD_TABS_FLAG } from "@/lib/flags/definitions/htpr-6940-drop-board-tabs";
+import { HTPR_9931_STOP_STARTUP_REFETCHES_FLAG } from "@/lib/flags/keys";
 import {
   buildMyTasksListUrl,
   createMyTasksReconcileRunner,
@@ -73,7 +72,7 @@ import {
   useRef,
   useState,
 } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import MyTasksKanbanFilterModal from "./MyTasksKanbanFilterModal";
 import {
   DEFAULT_MY_TASKS_TABLE_COLUMNS,
@@ -111,9 +110,9 @@ const EMPTY_ACCESSIBLE_PROJECT_IDS: number[] = [];
 const EMPTY_MY_TASKS_BOARDS: MyTasksBoardMetadata[] = [];
 const EMPTY_MY_TASKS_VIEWS: MyTasksSavedView[] = [];
 
-const readError = async (response: Response, fallback: string): Promise<string> => {
-  const body = await response.json().catch(() => null);
-  return typeof body?.error === "string" ? body.error : fallback;
+const responseError = async (response: Response, fallback: string): Promise<Error> => {
+  const data = await response.json().catch(() => null);
+  return Object.assign(new Error(typeof data?.error === "string" ? data.error : fallback), { status: response.status, response: { status: response.status, data } });
 };
 
 const MyTasks = ({
@@ -127,12 +126,11 @@ const MyTasks = ({
   initialViewId = null,
 }: IProps) => {
   const isMbl = useContext(MobileViewContext);
-  const phoneLayoutEnabled = useFlag(HTPR_8144_PHONE_MY_TASKS_FLAG);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
   const showCommands = useRecoilValue(showCommandsAtom);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const boardTabsHidden = useFlag(HTPR_6940_DROP_BOARD_TABS_FLAG);
+  const stopStartupRefetches = useFlag(HTPR_9931_STOP_STARTUP_REFETCHES_FLAG);
   const boardParam = searchParams?.get("board") ?? null;
   const [sections, setSections] = useState(initialSections);
   const [tabs, setTabs] = useState(initialTabs);
@@ -151,7 +149,7 @@ const MyTasks = ({
     activeSplitRef.current = split;
     setActiveSplitState(split);
   }, []);
-  const splitIndex = boardTabsHidden ? 0 : activeSplit;
+  const splitIndex = 0;
 
   const tableColumnsFeatureEnabled = true;
   const [kanbanFiltersOpen, setKanbanFiltersOpen] = useState(false);
@@ -222,11 +220,7 @@ const MyTasks = ({
             cache: "no-store",
             credentials: "same-origin",
           });
-          if (!response.ok) {
-            throw new Error(
-              await readError(response, "Unable to refresh My Tasks"),
-            );
-          }
+          if (!response.ok) throw await responseError(response, "Unable to refresh My Tasks");
           const payload = parseMyTasksListPayload(await response.json());
           if (!payload) throw new Error("Invalid My Tasks payload");
           return payload;
@@ -241,8 +235,8 @@ const MyTasks = ({
           }
           setOverdueCountsVersion((version) => version + 1);
         },
-        onError: () => {
-          toast.error("Unable to refresh My Tasks");
+        onError: (error) => {
+          notifyError(error, { action: "refresh-my-tasks", fallback: "Unable to refresh My Tasks" });
         },
       }),
     [],
@@ -276,9 +270,18 @@ const MyTasks = ({
       window.removeEventListener("my-tasks-snooze-changed", bumpOverdueCounts);
   }, []);
 
-  useEffect(() => {
-    reconcileRunner.request();
-  }, [reconcileRunner, showSnoozed]);
+  const prevShowSnoozedRef = useRef<boolean | null>(null);
+
+  useEffect(
+    stopStartupRefetches
+      ? () => {
+          const previous = prevShowSnoozedRef.current;
+          prevShowSnoozedRef.current = showSnoozed;
+          if (previous !== null && previous !== showSnoozed) reconcileRunner.request();
+        }
+      : () => reconcileRunner.request(),
+    [reconcileRunner, showSnoozed, stopStartupRefetches],
+  );
 
   useEffect(() => {
     if (!nearestSnoozeUntil) return;
@@ -536,7 +539,7 @@ const MyTasks = ({
 
   const updateSplit = useCallback(
     (index: number) => {
-      if (boardTabsHidden) return;
+      return;
       pickedBoard.current = true;
       const sources = groupBy === "time" ? boardSplitSources : filteredSections;
       const nextIndex = Math.max(0, Math.min(index, activeTabs.length - 1));
@@ -557,7 +560,6 @@ const MyTasks = ({
       boardSplitSources,
       sections,
       availableBoards,
-      boardTabsHidden,
       filteredSections,
       groupBy,
       currentUser.id,
@@ -601,7 +603,7 @@ const MyTasks = ({
     const restoreView = entryParams.current.view === null && !pickedView.current &&
       memory.viewId !== undefined && memory.defaultViewId === defaultViewId &&
       (memory.viewId === null || views.some((view) => view.id === memory.viewId));
-    const restoreBoard = !boardTabsHidden && entryParams.current.board === null && !pickedBoard.current && memory.boardId !== undefined;
+    const restoreBoard = false;
     if (restoreView) {
       setActiveViewId(memory.viewId ?? null);
       updateViewConfig(parseMyTasksViewConfig(
@@ -615,7 +617,7 @@ const MyTasks = ({
         ...(restoreBoard ? { boardId: memory.boardId } : {}),
       });
     }
-  }, [activeViewId, boardTabsHidden, currentUser.id, replaceBoardParam, replaceParams, updateViewConfig, viewParam, views]);
+  }, [activeViewId, currentUser.id, replaceBoardParam, replaceParams, updateViewConfig, viewParam, views]);
 
   useEffect(() => {
     if (observedViewParam.current === viewParam) return;
@@ -653,14 +655,7 @@ const MyTasks = ({
         router.back();
         return;
       }
-      if (
-        boardTabsHidden ||
-        event.key !== "Tab" ||
-        activeTabs.length === 0 ||
-        returnIfModalOrInputActive()
-      ) {
-        return;
-      }
+      return;
 
       event.preventDefault();
       const direction = event.shiftKey ? -1 : 1;
@@ -671,7 +666,7 @@ const MyTasks = ({
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [activeSplit, activeTabs.length, boardTabsHidden, filterOpen, router, showCommands.show, updateSplit]);
+  }, [activeSplit, activeTabs.length, filterOpen, router, showCommands.show, updateSplit]);
 
   const selectView = (viewId: number | null) => {
     pickedView.current = true;
@@ -704,7 +699,7 @@ const MyTasks = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, config: viewConfig }),
       });
-      if (!response.ok) throw new Error(await readError(response, "Unable to create view"));
+      if (!response.ok) throw await responseError(response, "Unable to create view");
       const body = (await response.json()) as { view: MyTasksSavedView };
       const created = { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
       setViews((current) => [...current, created]);
@@ -714,7 +709,7 @@ const MyTasks = ({
       updateViewConfig(created.config);
       replaceParams({ viewId: created.id });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to create view");
+      notifyError(error, { action: "create-my-tasks-view", fallback: "Unable to create view" });
     } finally {
       setViewBusy(false);
     }
@@ -729,7 +724,7 @@ const MyTasks = ({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(update),
     });
-    if (!response.ok) throw new Error(await readError(response, "Unable to update view"));
+    if (!response.ok) throw await responseError(response, "Unable to update view");
     const body = (await response.json()) as { view: MyTasksSavedView };
     return { ...body.view, config: parseMyTasksViewConfig(body.view.config) };
   };
@@ -747,7 +742,7 @@ const MyTasks = ({
       setViewConfig(saved.config);
     } catch (error) {
       if (requestToken === saveRequestToken.current) {
-        toast.error(error instanceof Error ? error.message : "Unable to save view");
+        notifyError(error, { action: "save-my-tasks-view", fallback: "Unable to save view" });
       }
     } finally {
       setViewBusy(false);
@@ -762,7 +757,7 @@ const MyTasks = ({
         current.map((view) => (view.id === saved.id ? saved : view)),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to rename view");
+      notifyError(error, { action: "rename-my-tasks-view", fallback: "Unable to rename view" });
     } finally {
       setViewBusy(false);
     }
@@ -780,7 +775,7 @@ const MyTasks = ({
         })),
       );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to set default view");
+      notifyError(error, { action: "set-default-my-tasks-view", fallback: "Unable to set default view" });
     } finally {
       setViewBusy(false);
     }
@@ -792,7 +787,7 @@ const MyTasks = ({
       const response = await fetch(myTasksViewAPIRoute(viewId), {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error(await readError(response, "Unable to delete view"));
+      if (!response.ok) throw await responseError(response, "Unable to delete view");
       setViews((current) => current.filter((view) => view.id !== viewId));
       if (activeViewId === viewId) {
         setActiveViewId(null);
@@ -800,7 +795,7 @@ const MyTasks = ({
         replaceParams({ viewId: null });
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to delete view");
+      notifyError(error, { action: "delete-my-tasks-view", fallback: "Unable to delete view" });
     } finally {
       setViewBusy(false);
     }
@@ -904,10 +899,8 @@ const boardTabCounts = useMemo(() => {
   const tabOverdue = (index: number) => splitOverdueCounts[index] ?? 0;
 
   const sectionOverdueCounts = useMemo(
-    () => (boardTabsHidden
-      ? visibleSections.map((section) => countMyTasksOverdue(section.items, new Date()))
-      : undefined),
-    [boardTabsHidden, dateFilterVersion, visibleSections],
+    () => (visibleSections.map((section) => countMyTasksOverdue(section.items, new Date()))),
+    [dateFilterVersion, visibleSections],
   );
 
   const togglePriority = (priority: IPrioritiesConstants) =>
@@ -936,7 +929,7 @@ const boardTabCounts = useMemo(() => {
     <div
       suppressHydrationWarning
       data-testid="my-tasks-panel"
-      className={`py-9 h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${phoneLayoutEnabled ? styles.phone_layout : ""}`}
+      className={`py-9 h-screen min-h-0 overflow-hidden bg-containerBackground flex-col rounded-[4px] my-0 w-full flex linksModal ${styles.links_modal} ${styles.phone_layout}`}
     >
       <div className="mb-4 px-[16px] @md:!px-[78px]">
           <MyTasksViewTabs
@@ -987,11 +980,7 @@ const boardTabCounts = useMemo(() => {
         />
       </div>
 
-      {!boardTabsHidden && (
-        <div data-testid="my-tasks-splits-desktop" className="hidden @md:block w-full overflow-x-auto scrollbar-none no-scrollbar @md:px-[78px] @lg:px-[73px] mt-4">
-          <div className="flex flex-wrap grow">{splitTitles}</div>
-        </div>
-      )}
+      {false}
 
       <div data-testid="my-tasks-list" className="mt-3 flex-1 min-h-0 w-full">
         <MyTasksBulkSelectionProvider
@@ -1021,11 +1010,7 @@ const boardTabCounts = useMemo(() => {
         </MyTasksBulkSelectionProvider>
       </div>
 
-      {!boardTabsHidden && (
-        <div data-testid="my-tasks-splits-phone" className="flex inbox_footer @md:hidden no-scrollbar scrollbar-none @md:gap-8 w-100 bg-hoverCardBackground h-20 @md:h-8 inbox_title">
-          {splitTitles}
-        </div>
-      )}
+      {false}
       {tableColumnsFeatureEnabled && columnsPickerOpen ? (
         <TableColumnsPicker
           closeHandler={() => setColumnsPickerOpen(false)}

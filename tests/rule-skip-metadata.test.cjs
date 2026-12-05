@@ -219,7 +219,7 @@ test("every lint baseline in eslint-local-rules is a registered skip list", asyn
   })
     .split("\n")
     .filter(Boolean);
-  assert.ok(tracked.length >= 9, `found ${tracked.length} skip lists`);
+  assert.ok(tracked.length >= 7, `found ${tracked.length} skip lists`);
   const missing = tracked.filter((file) => !skipLists[file]);
   assert.deepEqual(missing, []);
 });

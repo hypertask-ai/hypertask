@@ -1,7 +1,6 @@
 
 import { currentProjectAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7879_SKILL_MENU_FLAG } from "@/lib/flags/definitions/htpr-7879-skill-menu";
 import { HTPR_7480_COMMENT_SKILL_RUN_FLAG, HTPR_7393_COMMENT_INLINE_AI_FLAG } from "@/lib/flags/keys";
 import { AI_TASK_WRITER_EVENT } from "@/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
@@ -30,11 +29,10 @@ export type SuggestionListProps = SuggestionProps;
 const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
   (props, ref) => {
     const [currentProject, _] =useRecoilState(currentProjectAtom);
-    const projectSkills = useFlag(HTPR_7879_SKILL_MENU_FLAG);
     const getProjectId = (props.editor?.storage as any)?.slashCommands?.getProjectId as
       | (() => number | null | undefined)
       | undefined;
-    const projectId = projectSkills && getProjectId ? getProjectId() : currentProject?.id;
+    const projectId = (getProjectId) ? getProjectId() : currentProject?.id;
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [skillItems, setSkillItems] = useState<SkillSlashItem[]>([]);
     const mode = (props.editor?.storage as any)?.slashCommands?.mode as

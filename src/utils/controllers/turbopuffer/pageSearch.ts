@@ -6,6 +6,8 @@ import {
   embedQueryForSearch,
   getMultiQueryRows,
   type TurbopufferPageRow,
+  type SearchBm25RankBy,
+  type TurbopufferSearchNamespace,
 } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 
 const PAGE_INCLUDE_ATTRIBUTES = ["title", "contentText", "projectId", "projectTitle", "updatedAt"];
@@ -18,7 +20,7 @@ type SearchPagesParams = {
   topK?: number;
 };
 
-const buildPageBm25RankBy = (query: string) => [
+const buildPageBm25RankBy = (query: string): SearchBm25RankBy => [
   "Sum",
   [
     ["Product", [4, ["title", "BM25", query, { last_as_prefix: true }]]],
@@ -50,7 +52,7 @@ export async function searchPagesInTurbopuffer({
   const projectFilter = buildProjectFilter(projectIds);
   if (!query || !projectFilter) return [];
 
-  const namespace = turbopuffer.namespace(turbopufferNamespaces.page.name);
+  const namespace = turbopuffer.namespace(turbopufferNamespaces.page.name) as TurbopufferSearchNamespace;
   const bm25Query = {
     rank_by: buildPageBm25RankBy(query),
     top_k: topK,
@@ -77,7 +79,7 @@ export async function searchPagesInTurbopuffer({
           bm25Query,
         ],
         rerank_by: ["RRF"],
-      } as any);
+      });
 
       return getMultiQueryRows<TurbopufferPageRow>(response)
         .slice(0, topK)
@@ -91,8 +93,8 @@ export async function searchPagesInTurbopuffer({
   }
 
   try {
-    const response = await namespace.query(bm25Query as any);
-    return ((response.rows ?? []) as unknown as TurbopufferPageRow[])
+    const response = await namespace.query(bm25Query);
+    return ((response.rows ?? []) as TurbopufferPageRow[])
       .slice(0, topK)
       .map(normalizePageRow);
   } catch (error) {

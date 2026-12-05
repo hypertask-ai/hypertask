@@ -7,6 +7,7 @@ import { IRemindAll, IUser } from "@/models/model";
 
 import formatDateDifference from "@/utils/generateTime";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useGlobalFocusHandler from "@/hooks/Inbox/useGlobalFocusHandler";
 import { ModalContainerCustom, ModalHintBar, ModalInput, ModalRowElementContainer } from "@/components/Common/CommonModalComponents";
 import { inputChange } from "@/utils/helperFunctions/dateParse";
@@ -121,7 +122,7 @@ const RemindMeComponent = (props: Props) => {
         closeHandler(true)
       } catch (error) {
         console.error("Error creating bulk reminders:", error);
-        toast.error("Failed to create some reminders. Please try again.");
+        notifyError(error, { action: "create-bulk-reminders", fallback: "Failed to create some reminders. Please try again." });
       }
     } else {
       const body = {
@@ -142,7 +143,7 @@ const RemindMeComponent = (props: Props) => {
         closeHandler(true)
       } catch (error) {
         console.error("Error creating reminder:", error);
-        toast.error("Failed to create the reminder. Please try again.");
+        notifyError(error, { action: "create-reminder", fallback: "Failed to create the reminder. Please try again." });
       }
     }
   }
@@ -400,7 +401,7 @@ const DropDownButton = ({
             {options.map((option, index) => (
               <li
                 key={`ai-option-label-${index}`}
-                className={`mx-1.5 flex h-[36px] cursor-pointer items-center justify-between gap-1 rounded-sm px-3 text-dense transition-all duration-75 ${
+                className={`mx-1.5 flex h-[36px] cursor-pointer items-center justify-between gap-1 rounded-sm px-3 text-dense transition-colors duration-75 ${
                   isActive === index ? "bg-active-modal-element" : ""
                 }`}
                 onMouseOver={() => setIsActive(index)}

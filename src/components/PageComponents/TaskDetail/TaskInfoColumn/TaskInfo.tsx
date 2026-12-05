@@ -1,8 +1,6 @@
 import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7868_EMPTY_FIELD_LABELS_FLAG } from "@/lib/flags/definitions/htpr-7868-empty-field-labels";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
-import { HTPR_8997_ID_ROW_FLAG } from "@/lib/flags/definitions/htpr-8997-id-row";
 import {
   ADD_FIELD_EVENT,
   addFieldOptions,
@@ -24,7 +22,7 @@ import React, {
   useState,
 } from "react";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
 import {
@@ -180,13 +178,11 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     currentTask.projectId
   );
   const agentWaitingEnabled = useFlag(HTPR_8917_AGENT_WAITING_PERSON_FLAG);
-  const emptyFieldLabelsEnabled = useFlag(HTPR_7868_EMPTY_FIELD_LABELS_FLAG);
-  const emptySizeLabel = emptyFieldLabelsEnabled ? "No size" : "-";
+  const emptySizeLabel = "No size";
   const sizeValue = estimate_
     ? EstimateConstants.find((x) => x.estimate_index === estimate_?.estimate_index)
         ?.estimate_full_value
     : undefined;
-  const idRowFlag = useFlag(HTPR_8997_ID_ROW_FLAG);
   const [revealedCustomField, setRevealedCustomField] = useState<{
     taskId: number;
     fieldId: string;
@@ -300,8 +296,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         }),
         queryClient.invalidateQueries({ queryKey: ["inbox"] }),
       ]);
-    } catch {
-      toast.error("Unable to clear blocked by person");
+    } catch (error) {
+      notifyError(error, { action: "clear-blocked-by-person", fallback: "Unable to clear blocked by person" });
     }
   };
   const inColumnDays = daysSince(
@@ -483,7 +479,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
             }
       }
     >
-      {idRowFlag && idRow}
+      {idRow}
       {statusRow}
       {projectRow}
 
@@ -600,10 +596,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
                 dueDate={currentTask?.dueDate}
                 isTaskInfo={true}
               />
-            ) : emptyFieldLabelsEnabled ? (
-              <ClickableSpan title="No due date" />
             ) : (
-              "-"
+              <ClickableSpan title="No due date" />
             )}
           </Suspense>
         </TaskInfoValue>
@@ -1117,7 +1111,7 @@ function CustomFieldRow({
     } catch (err) {
       console.error("CustomField upsert error:", err);
       setSavedValue(savedValue);
-      toast.error(`Unable to save ${field.name}`);
+      notifyError(err, { action: "save-custom-field-value", fallback: `Unable to save ${field.name}` });
       onEditEnded?.(field.id, savedValue);
     }
   }

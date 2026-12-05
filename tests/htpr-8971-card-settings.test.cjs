@@ -151,7 +151,7 @@ test("a frequently used Board settings does not move or duplicate Card settings"
 
 test("Card settings is a Profile section made only of switches, one per part", () => {
   const nav = loader({
-    "next/navigation": {}, nookies: {}, "@/lib/state": {}, "@/store": {}, "@/lib/demo/isGuestClient": {},
+    "next/navigation": {}, "@/lib/clientCookies": {}, "@/lib/state": {}, "@/store": {}, "@/lib/demo/isGuestClient": {},
     "@tanstack/react-query": {}, "react-hot-toast": {}, "@/lib/searchArchive": {},
     "@/utils/api/global/apiHelpers/getAllProjectsMinimal": {},
   })("src/components/Modals/Settings/settingsNavigation.ts");
@@ -211,7 +211,6 @@ function preferencesApi() {
     "@/utils/helperFunctions/sanitizeRichHtml": {},
     "@/lib/dictationProvider": {},
     "@/lib/configs/boardSortMode.config": {},
-    "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": {},
     "@/lib/configs/allTasks.config": {},
     "@/models/Calendar/model": {},
   });
@@ -240,7 +239,7 @@ test("toggling a switch updates the board at once and posts the whole card setti
   const posts = [];
   const { useSetCardPart } = loader({
     "@tanstack/react-query": { useQueryClient: () => client },
-    axios: { __esModule: true, default: { post: async (url, body) => { posts.push([url, body]); } } },
+    "@/lib/httpClient": { postJson: async (url, body) => { posts.push([url, body]); } },
     "@/hooks/General/useGetUserPreferences": { USER_PREFERENCES_QUERY_KEY: ["user-preferences"], useGetUserPreferences: () => ({}) },
   })("src/hooks/General/useCardParts.ts");
   const pending = useSetCardPart(parts.DEFAULT_CARD_PARTS)("dueDate", true);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import { loadUserAgentRoom } from "@/lib/agents/roomAccess";
@@ -7,6 +8,11 @@ import {
 } from "@/lib/agents/roomService";
 
 export const runtime = "nodejs";
+
+const bodySchema = z.object({
+  text: z.string().refine((value) => value.trim().length >= 1 && value.trim().length <= 8000),
+  ticketNumber: z.string().nullable().optional(),
+}).strict();
 
 export async function POST(
   request: NextRequest,
@@ -25,12 +31,18 @@ export async function POST(
       );
     }
     const body = await request.json().catch(() => null);
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: "Message must be 1 to 8000 characters" },
+        { status: 400 },
+      );
+    }
     const message = await createHumanAgentRoomMessage({
       roomId,
       userId,
-      text: typeof body?.text === "string" ? body.text : "",
-      ticketNumber:
-        typeof body?.ticketNumber === "string" ? body.ticketNumber : null,
+      text: parsed.data.text,
+      ticketNumber: parsed.data.ticketNumber ?? null,
     });
     return NextResponse.json({ success: true, message });
   } catch (error) {

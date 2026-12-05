@@ -36,7 +36,7 @@ function harness() {
       listDeviceSessions: async ({ headers }) => { state.listed++; assert.equal(headers.get("cookie"), "device=signed"); return [{ user: { id: 2 }, session: { token: "second" } }]; },
       setActiveSession: async () => { throw new Error("Board switching must use the client account bridge"); },
     } } },
-    nookies: {}, "@/lib/configs/auth.config": {},
+    "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
     "@/lib/auth/betterAuthClient": { authClient: { multiSession: { setActive: async ({ sessionToken }) => { state.activated.push(sessionToken); return {}; } } } },
     "@/store": {},
     "@/lib/state": { useRecoilState: () => [false, noop], useRecoilValue: () => ({ id: state.userId }), useSetRecoilState: () => noop },
@@ -50,6 +50,7 @@ function harness() {
     "@/lib/firstScreen/serverBoardDocument": { getServerBoardDocument: async () => null },
     "@/lib/boardBootstrap/earlyBoardBootstrap": { buildEarlyBoardBootstrapScript: () => "" },
     "@/utils/controllers/projects/getFirst": {}, "./NoBoardsEmptyState": {},
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
     "./LandingPage": { default: () => React.createElement("div", null, "Board loaded") },
   };
   const search = new URLSearchParams("id=42&view=table");
@@ -151,7 +152,7 @@ for (const enabled of [true, false]) test(`the denied board keeps its normal scr
     await view.render(await boardPage(app));
     assert.match(view.container.querySelector("#unauthorized-title").textContent, /This board or ticket is unavailable/);
     assert.match(view.container.textContent, /ask a board member to invite you/);
-    assert.equal(app.state.requests, enabled ? 1 : 0);
+    assert.equal(app.state.requests, 0);
     assert.deepEqual(app.state.activated, []);
   } finally { global.fetch = oldFetch; view.close(); app.restore(); }
 });

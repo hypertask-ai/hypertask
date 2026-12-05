@@ -31,11 +31,6 @@ test('a numeric ticket_number gets the accepted-shape hint when the hint is on',
   assert.match(message, /unique_index together with project_id/)
 })
 
-test('flag off keeps the old invalid-input message', async () => {
-  const message = await refusal(false, { action: 'get', input: { ticket_number: 7914 } })
-  assert.equal(message, "Change input.ticket_number.0: Invalid input: expected string, received number. Pass a value matching this action's input schema.")
-})
-
 test('the hint covers source_ and target_ticket_number and leaves other fields alone', () => {
   const issue = (path) => new z.ZodError([{ code: 'invalid_type', expected: 'string', received: 'number', path, message: 'Invalid input' }])
   assert.match(actionableToolError(issue(['input', 'source_ticket_number']), { ticketNumberShape: true }), /source_ticket_number as a string like "HTPR-7914"/)

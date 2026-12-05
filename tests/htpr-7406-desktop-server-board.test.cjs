@@ -11,7 +11,6 @@ const { parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
 const { AI_CHAT_SIDEBAR_MIN_PX } = require('../src/lib/configs/style.config.ts');
 const root = path.resolve(__dirname, '..');
-const flagKey = 'htpr-7406-desktop-server-board';
 const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'board', theme: 'porcelain',
   railCollapsed: true, quickTips: true, draftsFirst: false, isMobile: false,
   board: { railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {}, tableColumns: DEFAULT_TABLE_COLUMNS,
@@ -114,8 +113,8 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
   const body = source.slice(start, source.indexOf('  const setShowAiChatInterface', start));
   const render = new Function('useState', 'useEffect', 'firstScreen', 'pathname', 'mbl', 'authenticatedUserId',
     'chatAutoOpenReady', 'keepChatClosed', 'aiChatPinned', 'openAiChatByDefault', 'aiChatAutoOpenSuppressed', 'showAiChatInterface',
-    'HTPR_7406_DESKTOP_SERVER_BOARD_FLAG', 'aiChatOpenSwitchesEnabled', transpile(body) + '\nreturn reserveBoardChat;');
-  const snapshot = { scope: { route: '/project' }, flags: { values: { [flagKey]: true } } };
+    'aiChatOpenSwitchesEnabled', transpile(body) + '\nreturn reserveBoardChat;');
+  const snapshot = { scope: { route: '/project' } };
   const initial = { firstScreen: snapshot, pathname: '/project', mbl: false, authenticatedUserId: 985,
     chatAutoOpenReady: true, keepChatClosed: false, aiChatPinned: false, openAiChatByDefault: true, aiChatAutoOpenSuppressed: false, showAiChatInterface: false };
   function harness() {
@@ -124,7 +123,7 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
       const input = { ...initial, ...overrides };
       const effects = [];
       const result = render(init => { if (state === undefined) state = init(); return [state, value => { state = value; }]; },
-        effect => effects.push(effect), ...Object.values(input), flagKey, false);
+        effect => effects.push(effect), ...Object.values(input), false);
       effects.forEach(effect => effect());
       return result;
     };
@@ -132,8 +131,7 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
   assert.equal(harness()(), true);
   for (const overrides of [{ firstScreen: null }, { pathname: '/inbox' }, { mbl: true }, { authenticatedUserId: null },
     { keepChatClosed: true }, { chatAutoOpenReady: false }, { openAiChatByDefault: false }, { aiChatAutoOpenSuppressed: true },
-    { firstScreen: { ...snapshot, scope: { route: '/inbox' } } },
-    { firstScreen: { ...snapshot, flags: { values: { [flagKey]: false } } } }]) {
+    { firstScreen: { ...snapshot, scope: { route: '/inbox' } } }]) {
     assert.equal(harness()(overrides), false, JSON.stringify(overrides));
   }
   assert.equal(harness()({ aiChatPinned: true, openAiChatByDefault: false, aiChatAutoOpenSuppressed: true }), true);
@@ -144,12 +142,11 @@ test('reservation latch requires the flagged authenticated desktop board snapsho
     assert.equal(update(), false);
   }
   const guard = source.slice(source.indexOf('  let reserveFlaggedBoardChat'), source.indexOf('  const { sidebarWidthPx'));
-  const reserve = new Function('useFlag', 'reserveBoardChat', 'HTPR_7406_DESKTOP_SERVER_BOARD_FLAG', 'aiChatOpenSwitchesEnabled',
+  const reserve = new Function('reserveBoardChat', 'aiChatOpenSwitchesEnabled',
     transpile(guard) + '\nreturn reserveFlaggedBoardChat;');
-  assert.equal(reserve(() => false, true, flagKey, false), false);
-  assert.equal(reserve(() => true, false, flagKey, false), false);
-  assert.equal(reserve(() => true, true, flagKey, false), true);
-  assert.equal(reserve(() => true, true, flagKey, true), false);
+  assert.equal(reserve(true, false), true);
+  assert.equal(reserve(false, false), false);
+  assert.equal(reserve(true, true), false);
 });
 
 test('server board reservation renders the existing empty chat slot at its final width before panels exist', () => {
@@ -166,17 +163,6 @@ test('server board reservation renders the existing empty chat slot at its final
   });
   const html = renderToStaticMarkup(React.createElement(Layout, { sidebarWidthPx: width, onOpenAIChat: () => {} }, 'board'));
   assert.match(html, /data-ai-chat-slot="true"[^>]*style="width:517px"/);
-});
-
-test('new flag is discovered from its single client-safe definition with an Everyone improvement default', async () => {
-  const filename = `src/lib/flags/definitions/${flagKey}.ts`;
-  const { parseFlagFile } = await import('../.github/scripts/feature-flag-registry.mjs');
-  const { definition } = parseFlagFile(read(filename), filename);
-  assert.equal(definition.key, flagKey);
-  assert.equal(definition.kind, 'improvement');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.shippedOn, '2026-10-20');
-  assert.equal(definition.releaseRisk.risk, 'small');
 });
 
 test('keep-chat-closed cookie is optional for old clients and validates new persisted booleans', () => {

@@ -1,3 +1,5 @@
+import { refusalOf, refusalResponse, ServerError } from '@/lib/api/refusal'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { NextRequest, NextResponse } from 'next/server'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
@@ -46,7 +48,7 @@ const defaultDependencies: CardActionDependencies = {
         FOR UPDATE
       `
       if (lockedTask[0]?.projectId !== projectId) {
-        throw new Error('Task changed boards before star reconciliation')
+        throw new ServerError('Task changed boards before star reconciliation')
       }
       const identity = { userId, taskId, commentId: null, type: 'Private' as const }
       if (active) {
@@ -167,7 +169,9 @@ export function createTaskCardActionHandler(
         { headers: { 'Cache-Control': 'private, no-store' } },
       )
     } catch (error) {
-      console.error('[MCP Task Card Action]', error)
+      const refusal = refusalOf(error)
+      if (refusal) return refusalResponse(refusal)
+      reportMcpOperationCrash(request, error)
       return NextResponse.json(
         { success: false, error: 'Failed to update task card action' },
         { status: 500 },

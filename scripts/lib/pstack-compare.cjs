@@ -72,12 +72,70 @@ function screenNote(run) {
   return `, with an error screen${where}`;
 }
 
+function compact(value, limit = 160) {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (text.length <= limit) return text;
+  return `${text.slice(0, Math.max(0, limit - 3)).trimEnd()}...`;
+}
+
+function actionLabel(action) {
+  if (!action || typeof action !== "object") return "";
+  const op = String(action.op ?? "");
+  const value = op === "click" ? action.text : op === "fill" ? action.label : op === "goto" ? action.path : op === "press" ? action.key : op === "api" ? `${action.method ?? ""} ${action.path ?? ""}` : action.name;
+  const name = compact(value, 60);
+  if (!name) return op;
+  return `${op} ${op === "click" || op === "fill" ? `"${name}"` : name}`;
+}
+
+function expectLabel(expect) {
+  if (!expect || typeof expect !== "object") return "";
+  if (expect.text) return `see "${compact(expect.text, 60)}"`;
+  if (expect.path) return `see ${compact(expect.path, 60)}`;
+  return "";
+}
+
+function joinDetail(label, error) {
+  return [label, compact(error, 120)].filter(Boolean).join(": ");
+}
+
+function tailDetail(run) {
+  const first = Array.isArray(run?.offOrigin) ? run.offOrigin[0] : null;
+  const blocked = typeof first === "string" ? { url: first } : first;
+  if (blocked?.url) return `off-origin ${String(blocked.kind ?? "request")} ${blocked.url}`;
+  const navigations = Array.isArray(run?.navigations) ? run.navigations : [];
+  const bad = navigations.find((item) => !(Number(item?.status) >= 200 && Number(item?.status) < 400));
+  if (bad) return `navigation HTTP ${Number(bad.status)} on ${bad.url}`;
+  if (!navigations.length && !apiOnlyRun(run, null)) return "no page navigation recorded";
+  return "";
+}
+
+function loadingEntry(entry) {
+  return String(entry?.note ?? "").includes(LOADING_NOTE) || String(entry?.error ?? "").includes(LOADING_NOTE);
+}
+
+function failureDetail(run, failIndex) {
+  const steps = Array.isArray(run?.steps) ? run.steps : [];
+  const expects = Array.isArray(run?.expects) ? run.expects : [];
+  if (failIndex < steps.length) return loadingEntry(steps[failIndex]) ? "" : joinDetail(actionLabel(steps[failIndex]?.action), steps[failIndex]?.error);
+  const expectIndex = failIndex - steps.length;
+  if (expectIndex < expects.length) return loadingEntry(expects[expectIndex]) ? "" : joinDetail(expectLabel(expects[expectIndex]?.expect), expects[expectIndex]?.error);
+  return tailDetail(run);
+}
+
+function judgedReason(run) {
+  const saved = typeof run?.judgedNote === "string" ? run.judgedNote : "";
+  const nested = run?.judged && typeof run.judged === "object" ? run.judged.notes : "";
+  return compact(saved || nested || "");
+}
+
 function failureNote(run, failIndex) {
   const stepsPassed = (run?.steps ?? []).every((step) => step?.ok === true) && (run?.expects ?? []).every((expect) => expect?.ok === true);
   const judged = judgedVerdict(run);
   const judgedFail = judged !== "" && judged !== "UNEVALUATED" && !PASS_VERDICTS.includes(judged);
-  const note = stepsPassed && judgedFail ? "the judge failed it" : `failed at step ${failIndex + 1}`;
-  return `${note}${screenNote(run)}`;
+  const judgeOnly = stepsPassed && judgedFail;
+  const note = judgeOnly ? "the judge failed it" : `failed at step ${failIndex + 1}`;
+  const detail = compact(judgeOnly ? judgedReason(run) : failureDetail(run, failIndex), Math.max(40, 160 - note.length - 3));
+  return `${detail ? `${note} (${detail})` : note}${screenNote(run)}`;
 }
 
 function entryOutcomes(run) {

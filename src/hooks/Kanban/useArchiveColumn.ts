@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import axios from "axios";
-import toast from "react-hot-toast";
+import { postJson } from "@/lib/httpClient";
+import { notifyError } from "@/lib/errors/userError";
 import type { ISection } from "@/models/model";
 import type { BoardTasksPayload } from "@/lib/firstScreen/boardPayload";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
@@ -50,11 +50,11 @@ export function useArchiveColumn({ enabled, active, projectId, userId, onClose }
     busy.current = true;
     setState({ kind: "loading", column: section.section_title });
     try {
-      const { data } = await axios.post<BoardTasksPayload>("/api/projects/boardTasks", { projectId });
+      const data = await postJson<BoardTasksPayload>("/api/projects/boardTasks", { projectId });
       const tasks = data.tasks.filter((task) => task.projectId === projectId && task.sectionId === sectionId && task.status === "Normal");
       setState({ kind: "confirm", snapshot: { projectId, sectionId, column: section.section_title, tasks } });
-    } catch {
-      toast.error("Could not load this column's tickets");
+    } catch (error) {
+      notifyError(error, { action: "load-archive-column-tasks", fallback: "Could not load this column's tickets" });
       setState({ kind: "pick" });
     } finally {
       busy.current = false;
@@ -80,11 +80,12 @@ export function useArchiveColumn({ enabled, active, projectId, userId, onClose }
       if (archived.length > 0) {
         registerUndo(`Archived ${archived.length} tickets from ${snapshot.column}`, { taskIds: archived, projectId: snapshot.projectId });
       }
-      if (failed.length > 0) toast.error(`${failed.length} tickets not archived: ${failed.join(", ")}`);
+      const failure = `${failed.length} tickets not archived: ${failed.join(", ")}`;
+      if (failed.length > 0) notifyError(new Error(failure), { action: "archive-column-tasks", fallback: failure, bucket: "user" });
       try {
         await reconcileActiveBoardTasks(queryClient, snapshot.projectId, userId);
-      } catch {
-        toast.error("Reload the board to see updated tickets");
+      } catch (error) {
+        notifyError(error, { action: "reconcile-archived-column", fallback: "Reload the board to see updated tickets" });
       }
     } finally {
       busy.current = false;

@@ -3,14 +3,9 @@ import toast from "react-hot-toast";
 import globalAPIHandlers from "@/utils/api/global";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import type { TaskDetailContext } from "./TaskDetailContext";
-import { useFlag } from "@/hooks/useFlag";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
-import { HTPR_7185_DELETE_TASK_UNDO_FLAG } from "@/lib/flags/definitions/htpr-7185-delete-task-undo";
-import { HTPR_7473_DELETE_CANCEL_CLOSES_FLAG } from "@/lib/flags/definitions/htpr-7473-delete-cancel-closes";
 export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
-  const deleteTaskUndo = useFlag(HTPR_7185_DELETE_TASK_UNDO_FLAG);
-  const deleteCancelCloses = useFlag(HTPR_7473_DELETE_CANCEL_CLOSES_FLAG);
   const { deleteTodo } = UpdateKanban();
   const { showPriorityModal, currentTask, setShowPriorityModal, queryClient, activeItem, setShowRemindMeModal, searchParams, navigateToNextTask, showEstimateModal, setShowEstimateModal, setCurrentTask, setShowDueDateModal, setShowRemoveSubtaskModal, onGoback, navigate, _parsedTask, setCurrentProject, followers, currentUser, followerKeyPrefix, removeRelation } = getContext();
 
@@ -62,25 +57,21 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
 
   const deleteTask = async (state: boolean) => {
     const { toggleDeleteModal } = getContext();
-    if (deleteCancelCloses && !state) return toggleDeleteModal();
+    if (!state) return toggleDeleteModal();
     if (!currentTask || !state) return;
     try {
       const response = await globalAPIHandlers.deleteTaskAPI(currentTask.id);
-      if (deleteTaskUndo) {
-        await deleteTodo("Undo task delete", {
+      await deleteTodo("Undo task delete", {
           id: currentTask.id,
           projectId: currentTask.projectId,
           status: "Deleted",
         });
-      }
       if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, currentTask.id, { status: taskDetailConfig.taskStatus.deleted });
       console.log("🚀 ~ deleteTask ~ response:", response);
       // @ts-expect-error Spreading a nullable task produces optional required ITask fields.
       setCurrentTask((old) => ({ ...old, status: taskDetailConfig.taskStatus.deleted }));
       await queryClient.refetchQueries({ queryKey: [taskDetailConfig.queryKeys.projectsAll] });
-      if (!deleteTaskUndo) toast(taskDetailConfig.toastMessages.taskDeleted);
-      if (deleteTaskUndo) navigate("Replace", `/project?id=${currentTask.projectId}`);
-      else onGoback();
+      navigate("Replace", `/project?id=${currentTask.projectId}`);
     } catch (error: any) {
       console.log("🚀 ~ deleteTask ~ error:", error);
       toast.error(taskDetailConfig.toastMessages.errorDeletingTask);

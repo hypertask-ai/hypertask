@@ -56,9 +56,9 @@ test("six shared lib files pick their union, under half the suite, dropping noth
 });
 
 test("a workflow change selects the test that names it", async () => {
-  const selected = await select([".github/workflows/ai-review-mirror.yml"]);
+  const selected = await select([".github/workflows/outside-pr-guard.yml"]);
   assert.notEqual(selected, "ALL");
-  assert.ok(selected.includes("tests/ai-review-mirror-workflow.test.cjs"));
+  assert.ok(selected.includes("tests/outside-pr-guard-workflow.test.cjs"));
 });
 
 test("a workflow change runs the tests that read it", async () => {
@@ -408,7 +408,7 @@ test("small source changes select fewer than 500 tests without an opaque baselin
 
 test("flag definition changes still reach shared module-loader hosts", async () => {
   const { reaches } = await import(scriptUrl);
-  const changed = "src/lib/flags/definitions/htpr-8090-assignee-inbox.ts";
+  const changed = "src/lib/flags/definitions/htpr-8260-ctrlj-composer-keys.ts";
   const host = "tests/feature-flags-htpr-8260.test.cjs";
   const result = reaches(host, [changed]);
   assert.notEqual(result, null);
@@ -471,9 +471,7 @@ test("a shared test fixture run, not compiled, still runs every file that loads 
     "tests/htpr-6891-phone-task-writer-sheet.test.cjs",
     "tests/htpr-7305-board-from-text.test.cjs",
     "tests/htpr-7306-ctrlj-footer-one-line.test.cjs",
-    "tests/htpr-7307-ctrlj-footer-clickable.test.cjs",
     "tests/htpr-7652-ctrlj-enter-queue.test.cjs",
-    "tests/htpr-7656-ctrlj-skill-menu.test.cjs",
     "tests/htpr-7675-ctrlj-enter-before-text-renders.test.cjs",
   ];
   for (const host of hosts) assert.ok(selected.includes(host), `${host} requires the changed fixture`);

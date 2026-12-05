@@ -68,7 +68,7 @@ const InnerHTMLDescription = memo(({  descriptionText, id,attachmentsFromProps, 
     };
 
     const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-        const target = event.target as any;
+        const target = event.target as HTMLElement;
         if (target && target.tagName === 'IMG') {
             const images = Array.from(divRef.current?.querySelectorAll('img') || []);
             const clickedImageIndex = images.findIndex(img => img === target);

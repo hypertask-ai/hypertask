@@ -1,0 +1,22 @@
+import type { TestContext } from "node:test";
+
+type Stubs = Record<string, unknown>;
+
+type Element = {
+  type: unknown;
+  props?: Record<string, unknown> & { children?: unknown };
+};
+
+export function loadModule(
+  file: "src/lib/analytics/fathom.ts",
+  stubs?: Stubs,
+): typeof import("../../src/lib/analytics/fathom");
+export function loadModule<T = unknown>(file: string, stubs?: Stubs): T;
+export function stubModule(
+  context: Pick<TestContext, "after">,
+  specifier: string,
+  exports: unknown,
+): void;
+export function reloadModule(specifier: string): void;
+export function findElement(element: unknown, type: unknown): Element | undefined;
+export const root: string;

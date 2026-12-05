@@ -2,11 +2,10 @@ import { parseSearchQuery } from "@/lib/search/operators";
 import { searchConfig } from "@/lib/configs/search.config";
 import { HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7558_SLASH_SEARCH_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-7558-slash-search-focus";
 import { isServerSearchFor, type ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useGetAllProjectsMinimal } from "../MultiPages/useGetAllProjectsMinimal";
@@ -21,7 +20,7 @@ import {
 } from "@/store";
 import { searchDocumentsRoute } from "@/lib/constants/APIRouteConstants";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useGetSearchCache } from "./useSearchCache";
 import globalConstants from "@/lib/constants";
 import {
@@ -85,7 +84,6 @@ export function useSearch(
   const queryClient = useQueryClient();
   const isApple = useDeviceContext();
   const searchEscLeavesEnabled = useFlag(HTPR_6994_SEARCH_ESC_LEAVES_FLAG);
-  const slashSearchFocusEnabled = useFlag(HTPR_7558_SLASH_SEARCH_FOCUS_FLAG);
   const isSearchDraft = submittedQuery !== inputValue.trim();
 
   function currentSearchKey(searchTerm: string, showArchived: boolean, searchProjects = projects) {
@@ -148,7 +146,7 @@ export function useSearch(
       search.projectIds.join() === projects.map((item) => item.id).join()) {
       return { status: 200, data: search.data };
     }
-    return axios.post(searchDocumentsRoute, {
+    return postJsonWithResponse(searchDocumentsRoute, {
       projectIds: projects.map((item) => item.id),
       searchQuery: _searchTerm,
       archive: defaultSearchArchiveStatus(showArchived),
@@ -307,7 +305,7 @@ export function useSearch(
           showArchived
         )
       );
-      const response = await axios.post(searchDocumentsRoute, {
+      const response = await postJsonWithResponse(searchDocumentsRoute, {
         projectIds: searchProjects.map((item) => item.id),
         searchQuery: searchTerm,
         archive: defaultSearchArchiveStatus(showArchived),
@@ -338,7 +336,7 @@ export function useSearch(
     } catch (error) {
       if (!searchRequestGate.isLatest(requestId)) return;
       console.error("🤔 ~ executeSearch ~ error:", error);
-      toast.error(searchConfig.responseMessages.error);
+      notifyError(error, { action: "search-documents", fallback: searchConfig.responseMessages.error });
       handleStatesOnResponse(searchConfig.responseMessages.error);
     }
   }
@@ -677,13 +675,13 @@ export function useSearch(
   const hasProjects = projects.length > 0;
   useEffect(() => {
     const started = pendingServerSearch.current;
-    if (!started || hasProjects || (slashSearchFocusEnabled && _searchTerm.length < 2)) return;
+    if (!started || hasProjects || (_searchTerm.length < 2)) return;
     let current = true;
     void showServerStartedSearch(started, () => current);
     return () => {
       current = false;
     };
-  }, [hasProjects, _searchTerm, _includeArchived, _fromProject, slashSearchFocusEnabled]);
+  }, [hasProjects, _searchTerm, _includeArchived, _fromProject]);
 
   useEffect(() => {
     setExplicitTabIndex(_initialTabIndex);

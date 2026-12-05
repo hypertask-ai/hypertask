@@ -9,9 +9,9 @@ import {
   useState,
 } from "react";
 import toast from "react-hot-toast";
-import axios from "axios";
+import { notifyError } from "@/lib/errors/userError";
+import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
-import { HTPR_8976_MOUSE_MULTISELECT_FLAG } from "@/lib/flags/definitions/htpr-8976-mouse-multiselect";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
 import { CommandMode } from "@/models/enums";
@@ -22,8 +22,7 @@ import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFunctions";
 import { BULK_MOVE_BOARD_LIMIT, getInclusiveRange, toggleId } from "@/lib/kanbanBulkSelection";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG } from "@/lib/flags/keys";
-import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
+import { HTPR_7260_KANBAN_SELECT_ALL_FLAG } from "@/lib/flags/keys";
 
 type Assignee = IUser | IAgent;
 type AssigneeIntent = "assign" | "unassign" | "toggle";
@@ -110,9 +109,6 @@ export const KanbanBulkSelectionProvider = ({
   useEffect(() => {
     if (focusedTaskId != null) latestTaskIdRef.current = focusedTaskId;
   }, [focusedTaskId]);
-  const bulkArchiveUndoAll = useFlag(HTPR_7137_BULK_ARCHIVE_UNDO_ALL_FLAG);
-  const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
-  const mouseMultiselect = useFlag(HTPR_8976_MOUSE_MULTISELECT_FLAG);
   const hoveredSectionIdRef = useRef<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [failedIds, setFailedIds] = useState<Set<number>>(new Set());
@@ -191,8 +187,7 @@ export const KanbanBulkSelectionProvider = ({
       const anchor = anchorRef.current;
       let rangeIds: number[] | undefined;
       if (withRange && anchor) {
-        if (mouseMultiselect) rangeIds = boardOrderIds;
-        else if (anchor.sectionId === sectionId) rangeIds = taskIdsBySection.get(sectionId) ?? [];
+        rangeIds = boardOrderIds;
       }
       const range = anchor && rangeIds
         ? getInclusiveRange(rangeIds, anchor.taskId, taskId)
@@ -211,12 +206,12 @@ export const KanbanBulkSelectionProvider = ({
         return next;
       });
     },
-    [boardOrderIds, items, mouseMultiselect, taskIdsBySection],
+    [boardOrderIds, items, taskIdsBySection],
   );
 
   const hasSelection = selectedIds.size > 0;
   useEffect(
-    mouseMultiselect && hasSelection
+    (hasSelection)
       ? () => {
           const onBoardClick = (event: MouseEvent) => {
             if (event.defaultPrevented || event.button !== 0) return;
@@ -233,7 +228,7 @@ export const KanbanBulkSelectionProvider = ({
           return () => document.removeEventListener("click", onBoardClick);
         }
       : () => {},
-    [clearSelection, hasSelection, mouseMultiselect],
+    [clearSelection, hasSelection],
   );
 
   const openBulkCommand = useCallback(
@@ -274,9 +269,8 @@ export const KanbanBulkSelectionProvider = ({
         setFailedIds(nextFailedIds);
 
         if (failures.length > 0) {
-          toast.error(
-            `${failures.length} of ${snapshot.length} tasks could not be updated`,
-          );
+          const message = `${failures.length} of ${snapshot.length} tasks could not be updated`;
+          notifyError(new Error(message), { action: "bulk-update-tasks", fallback: message, bucket: "user" });
         } else if (!hasUndo) {
           toast.success(successText);
         }
@@ -291,9 +285,7 @@ export const KanbanBulkSelectionProvider = ({
     if (selectedTasks.length === 0 || isProcessing) return;
 
     if (
-      bulkArchiveInstantHide
-      && bulkArchiveUndoAll
-      && selectedTasks.length > 1
+      (selectedTasks.length > 1)
       && onArchiveSelectedBatch
     ) {
       const snapshot = selectedTasks;
@@ -304,20 +296,19 @@ export const KanbanBulkSelectionProvider = ({
           const nextFailedIds = new Set(failures.map((task) => task.id));
           setSelectedIds(nextFailedIds);
           setFailedIds(nextFailedIds);
-          toast.error(
-            `${failures.length} of ${snapshot.length} tasks could not be archived: ${failures.map((task) => task.title).join(", ")}`,
-          );
+          const message = `${failures.length} of ${snapshot.length} tasks could not be archived: ${failures.map((task) => task.title).join(", ")}`;
+          notifyError(new Error(message), { action: "bulk-archive-tasks", fallback: message, bucket: "user" });
         })
         .catch((error) => {
           console.error("Kanban bulk archive failed", error);
-          toast.error("Bulk archive could not be completed");
+          notifyError(error, { action: "bulk-archive-tasks", fallback: "Bulk archive could not be completed" });
           const projectId = snapshot[0]?.projectId;
           if (projectId) void reconcileActiveBoardQuery(queryClient, projectId);
         });
       return;
     }
 
-    if (bulkArchiveUndoAll) {
+    {
       await runTaskOperation(
         (task) => onArchiveTask(task, true),
         `${selectedTasks.length} tasks archived`,
@@ -331,8 +322,6 @@ export const KanbanBulkSelectionProvider = ({
       `${selectedTasks.length} tasks archived`,
     );
   }, [
-    bulkArchiveInstantHide,
-    bulkArchiveUndoAll,
     clearSelection,
     isProcessing,
     onArchiveSelectedBatch,
@@ -356,21 +345,23 @@ export const KanbanBulkSelectionProvider = ({
     if (isProcessing || selectedTasks.length === 0) return;
     const snapshot = selectedTasks;
     if (snapshot.length > BULK_MOVE_BOARD_LIMIT) {
-      toast.error(`Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`);
+      const message = `Select at most ${BULK_MOVE_BOARD_LIMIT} tasks to move to another board.`;
+      notifyError(new Error(message), { action: "validate-bulk-move-board", fallback: message, bucket: "user" });
       return;
     }
     const sourceProjectId = snapshot[0]?.projectId;
     if (!sourceProjectId || snapshot.some((task) => task.projectId !== sourceProjectId)) return;
     setIsProcessing(true);
     try {
-      const { data } = await axios.post<{ movedIds: number[]; failedIds: number[]; issues: { id: number; message: string }[] }>("/api/tasks/bulk-move-board", {
+      const data = await postJson<{ movedIds: number[]; failedIds: number[]; issues: { id: number; message: string }[] }>("/api/tasks/bulk-move-board", {
         ids: snapshot.map((task) => task.id), sourceProjectId, projectId, sectionId,
       });
       const failed = new Set(data.failedIds);
       setSelectedIds(failed);
       setFailedIds(failed);
       if (data.issues.length) {
-        toast.error(data.issues.map(({ id, message }) => `${snapshot.find((task) => task.id === id)?.ticketNumber || id}: ${message}`).join("\n"));
+        const summary = data.issues.map(({ id, message }) => `${snapshot.find((task) => task.id === id)?.ticketNumber || id}: ${message}`).join("\n");
+        notifyError(new Error(summary), { action: "bulk-move-board", fallback: summary, bucket: "user" });
       } else {
         toast.success(`${data.movedIds.length} tasks moved`);
       }
@@ -378,8 +369,7 @@ export const KanbanBulkSelectionProvider = ({
       const failed = new Set(snapshot.map((task) => task.id));
       setSelectedIds(failed);
       setFailedIds(failed);
-      const message = axios.isAxiosError(error) && typeof error.response?.data?.message === "string" ? error.response.data.message : "Could not confirm move. Check both boards before retrying.";
-      toast.error(message);
+      notifyError(error, { action: "bulk-move-board", fallback: "Could not confirm move. Check both boards before retrying." });
     } finally {
       try {
         await Promise.all([

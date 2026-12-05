@@ -12,6 +12,7 @@ import { callerRefusalsLintConfig } from "./eslint-local-rules/caller-refusals.m
 import { flagStubsLintConfig } from "./eslint-local-rules/flag-stubs.mjs";
 import { softDeleteReadsLintConfig } from "./eslint-local-rules/soft-delete-reads.mjs";
 import { guardedWritesEditorConfig } from "./eslint-local-rules/guarded-writes.mjs";
+import { noRawToastErrorLintConfig } from "./eslint-local-rules/no-raw-toast-error.mjs";
 import { ticketNumberWritesLintConfig } from "./eslint-local-rules/ticket-number-writes.mjs";
 import path from "node:path";
 import { readFileSync } from "node:fs";
@@ -28,7 +29,8 @@ const oxlintConfig = JSON.parse(readFileSync(new URL("./.oxlintrc.json", import.
 
 function oxlintOwnedRules() {
   const blocks = [oxlintConfig, ...(oxlintConfig.overrides ?? [])];
-  return [...new Set(blocks.flatMap((block) => Object.keys(block.rules ?? {})))];
+  return [...new Set(blocks.flatMap((block) => Object.keys(block.rules ?? {})))]
+    .map((rule) => rule.replace(/^nextjs\//, "@next/next/").replace(/^typescript\//, "@typescript-eslint/"));
 }
 
 export default defineConfig([
@@ -61,6 +63,7 @@ export default defineConfig([
   flagStubsLintConfig,
   softDeleteReadsLintConfig,
   guardedWritesEditorConfig,
+  noRawToastErrorLintConfig,
   ticketNumberWritesLintConfig,
   {
     // HTPR-6160: "@/lib/flags" reaches ioredis through getSessionUser, so a browser
@@ -150,7 +153,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["**/*.{ts,tsx,mts,cts}"],
+    files: ["**/*.{ts,tsx}"],
     rules: {
       "no-redeclare": "off",
       "@typescript-eslint/no-redeclare": "error",

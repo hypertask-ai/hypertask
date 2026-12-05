@@ -1,3 +1,4 @@
+import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import {
   defaultOptions,
   moveColumns,
@@ -5,8 +6,7 @@ import {
 } from "@/lib/constants/InteractiveOnboarding/constants";
 import { useEffect, useCallback } from "react";
 import { updateUserSettingTutorial } from "@/lib/serverActions";
-import nookies, { parseCookies } from "nookies";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { getSharedTaskRoute } from "@/lib/constants/APIRouteConstants";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import type { TutorialContext } from "./tutorialActions";
@@ -94,7 +94,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
       setShowExit(true);
     }
 
-    const onboardingReturn = parseCookies()?.onboarding_return;
+    const onboardingReturn = parseClientCookies()?.onboarding_return;
     if (onboardingReturn) {
       return onboardingReturn;
     }
@@ -104,7 +104,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
     }
 
     try {
-      const res = await axios.post(`${getSharedTaskRoute}?shareId=${shareId}`);
+      const res = await postJsonWithResponse(`${getSharedTaskRoute}?shareId=${shareId}`);
 
       if (res.status === 200) {
         return `/detail/project-${res.data.taskShared.projectId}/${res.data.taskShared.task.uniqueIndex}`;
@@ -185,8 +185,7 @@ export const useTutorialLifecycle = (context: TutorialContext & ReturnType<typeo
 
           setCurrentUser((prev: any) => {
             const updatedUser = { ...prev, UserSetting: { ...newSetting } };
-            nookies.set(
-              null,
+            setClientCookie(
               "nookies_user",
               JSON.stringify(slimUserForCookie(updatedUser)),
               {

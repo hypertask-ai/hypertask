@@ -1,8 +1,8 @@
 "use client";
 
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 import { useCallback, useEffect, useMemo } from "react";
-import nookies, { parseCookies } from "nookies";
+import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import { useQuery } from "@tanstack/react-query";
 import { useGetAllProjectsMinimal } from "@/hooks/MultiPages/useGetAllProjectsMinimal";
 import { useGetAllTeamMembers } from "@/hooks/MultiPages/useGetAllTeamMembers";
@@ -32,7 +32,7 @@ const EMPTY_MEMBERS_DATA: TeamMembersData = {
 };
 
 const getPreviousBoardProjectId = () => {
-  const previousBoard = parseCookies().previousBoard;
+  const previousBoard = parseClientCookies().previousBoard;
   const [projectId] = previousBoard?.split("|&|") ?? [];
   return projectId?.split("-")[1] ?? null;
 };
@@ -161,9 +161,7 @@ export const useSettingsTeam = () => {
   const teamQuery = useQuery<ITeam | null>({
     queryKey: ["settingsTeam", userId, teamId],
     queryFn: async () => {
-      const response = await axios.get<ITeam>("/api/teams/getTeam", {
-        params: { teamId },
-      });
+      const response = await getJsonWithResponse<ITeam>(`/api/teams/getTeam${teamId == null ? "" : `?${new URLSearchParams({ teamId })}`}`);
       return response.data ?? null;
     },
     enabled: Boolean(teamId),
@@ -192,8 +190,7 @@ export const useSettingsTeam = () => {
         projects
       );
       if (targetProject) {
-        nookies.set(
-          null,
+        setClientCookie(
           "previousBoard",
           `project-${targetProject.id}|&|undefined`,
           { maxAge: 600 * 60 * 24 * 7, path: "/" }

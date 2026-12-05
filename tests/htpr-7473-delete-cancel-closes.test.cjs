@@ -5,7 +5,6 @@ const test = require("node:test");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7473-delete-cancel-closes";
 const compile = (source) => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
@@ -22,9 +21,9 @@ function load(file, mocks) {
   return mod.exports;
 }
 
-function fixture(flagOn) {
+function fixture() {
   const calls = { deleted: [], navigations: [], modalToggles: 0, boardCloses: 0 };
-  const useFlag = (key) => key === flagKey ? flagOn : false;
+  const useFlag = () => false;
   const navigate = (page, payload) => calls.navigations.push(payload === undefined ? page : `${page} ${payload}`);
   const kanban = () => ({
     deleteTodo: async () => {},
@@ -60,6 +59,8 @@ function fixture(flagOn) {
     "../Tasks": { useRemoveParentTask: () => ({}) },
     "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({}) },
     "@/hooks/useFlag": { useFlag },
+    "@/lib/errors/userError": { notifyError() {} },
+    "@/lib/httpClient": {},
   }).default({
     inViewObject: { taskId: 101, sectionId: 9, taskProjectId: 42 }, _currentProject: { id: 42 }, currentUser: { id: 985 },
     callbackHandler: () => {}, boardCloseHandler: () => { calls.boardCloses++; },
@@ -67,16 +68,8 @@ function fixture(flagOn) {
   return { calls, detail: useTaskDetailModalActions(() => context), palette };
 }
 
-test("the fix is a small bugfix flag that is on for ordinary customers by default", () => {
-  const flags = load("src/lib/flags.ts", { "@/lib/prisma": { default: {} } });
-  assert.equal(flags.featureFlagModeEnabled(flags.defaultFeatureFlagMode(flagKey), false, false), true);
-  const definition = require("./helpers/flag-files.cjs").definitions().find(item => item.key === flagKey);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
-
 test("Cancel in the ticket page Shift+3 dialog closes it without deleting or leaving", async () => {
-  const { calls, detail } = fixture(true);
+  const { calls, detail } = fixture();
   await detail.deleteTask(false);
   assert.equal(calls.modalToggles, 1);
   assert.deepEqual(calls.deleted, []);
@@ -84,7 +77,7 @@ test("Cancel in the ticket page Shift+3 dialog closes it without deleting or lea
 });
 
 test("Cancel in the ticket page command palette dialog closes it and stays on the ticket", async () => {
-  const { calls, palette } = fixture(true);
+  const { calls, palette } = fixture();
   await palette.confirmDelete(false);
   assert.equal(calls.boardCloses, 1);
   assert.deepEqual(calls.deleted, []);
@@ -92,25 +85,15 @@ test("Cancel in the ticket page command palette dialog closes it and stays on th
 });
 
 test("confirming still deletes and leaves the ticket from both dialogs", async () => {
-  const hash = fixture(true);
+  const hash = fixture();
   await hash.detail.deleteTask(true);
   assert.deepEqual(hash.calls.deleted, [[101, "Deleted"]]);
   assert.equal(hash.calls.modalToggles, 1);
-  assert.deepEqual(hash.calls.navigations, ["Back"]);
+  assert.deepEqual(hash.calls.navigations, ["Replace /project?id=42"]);
 
-  const palette = fixture(true);
+  const palette = fixture();
   await palette.palette.confirmDelete(true);
   assert.deepEqual(palette.calls.deleted, [[101, "Deleted"]]);
   assert.equal(palette.calls.boardCloses, 1);
-  assert.deepEqual(palette.calls.navigations, ["Back"]);
-});
-
-test("flag off keeps the old Cancel behaviour", async () => {
-  const { calls, detail, palette } = fixture(false);
-  await detail.deleteTask(false);
-  assert.equal(calls.modalToggles, 0);
-  await palette.confirmDelete(false);
-  assert.equal(calls.boardCloses, 1);
-  assert.deepEqual(calls.navigations, ["Back"]);
-  assert.deepEqual(calls.deleted, []);
+  assert.deepEqual(palette.calls.navigations, ["Replace /project?id=42"]);
 });

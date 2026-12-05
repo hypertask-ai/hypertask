@@ -21,6 +21,7 @@ const mocks = {
   "lucide-react": { ChevronLeft: () => null, Trash2: () => null },
   "next/navigation": { useRouter: () => ({}), usePathname: () => pathname },
   "react-hot-toast": { default: { error: noop } },
+  "@/lib/errors/userError": { notifyError: noop },
   "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
   "@/hooks/General/useContentZoom": { useContentZoom: () => ({ zoom: 1, showIndicator: false }) },
   "@/hooks/General/useDebounceWithCancel": { default: () => [noop, noop, noop] },

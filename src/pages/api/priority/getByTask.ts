@@ -34,7 +34,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             
             res.status(200).json(priority);
         } catch (error) {
-            console.log(error);
+            console.error("[priority/getByTask] request failed");
             return res.status(400).json({ message: JSON.stringify(error) });
         }
     } else {

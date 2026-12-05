@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -203,7 +204,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, relation })
   } catch (error) {
-    console.error('[MCP Task Relations] POST Error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Failed to create task relation' },
@@ -305,7 +307,8 @@ export async function GET(request: NextRequest) {
       }),
     })
   } catch (error) {
-    console.error('[MCP Task Relations] GET Error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Failed to list task relations' },
@@ -428,7 +431,8 @@ export async function DELETE(request: NextRequest) {
     })
     return NextResponse.json({ success: true, deleted: result.count })
   } catch (error) {
-    console.error('[MCP Task Relations] DELETE Error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Failed to delete task relation' },

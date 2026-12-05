@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7856-summary-context";
 const access = { ownerId: 985 };
 const task = {
   id: 42,
@@ -20,18 +19,9 @@ const task = {
   })),
 };
 
-function contextLoader({ summary = task.Task_Summary, readable = true, enabled = true } = {}) {
+function contextLoader({ summary = task.Task_Summary, readable = true } = {}) {
   const queries = [];
   const context = load("src/app/api/ai/_lib/currentTaskContext.ts", {
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "htpr-8987-chat-blocker-read") return false;
-      assert.equal(key, flag);
-      assert.equal(userId, 985);
-      return enabled;
-    } },
-    "@/lib/flags/definitions/htpr-8987-chat-blocker-read": {
-      HTPR_8987_CHAT_BLOCKER_READ_FLAG: "htpr-8987-chat-blocker-read",
-    },
     "@/lib/prisma": { default: { task: { findMany: async (query) => {
       queries.push(query);
       return readable ? [{ ...task, Task_Summary: summary, comments: task.comments.slice(0, query.select.comments.take) }] : [];
@@ -83,7 +73,7 @@ async function modelTurn(context) {
 }
 
 test("chat model-turn boundary sends stored summary and precisely the latest 20 of 200 comments", async () => {
-  const h = contextLoader({ enabled: true });
+  const h = contextLoader();
   const prompt = await modelTurn(h);
   assertCompact(prompt);
   assert.equal(h.queries[0].select.comments.take, 20);
@@ -91,19 +81,8 @@ test("chat model-turn boundary sends stored summary and precisely the latest 20 
   assert.deepEqual(h.queries[0].where, { id: { in: [42] }, project: { ...access, id: 15 } });
 });
 
-test("flag off preserves full description HTML and 200-comment chat history", async () => {
-  const h = contextLoader({ enabled: false });
-  const prompt = await modelTurn(h);
-  assert.match(prompt, /Description HTML .*<h2>Original requirement<\/h2>/);
-  assert.equal((prompt.match(/- Reader: Comment /g) || []).length, 200);
-  assert.match(prompt, /Comment 1\n- Reader: Comment 2/);
-  assert.doesNotMatch(prompt, /Earlier decision/);
-  assert.equal(h.queries[0].select.comments.take, 200);
-  assert.equal(h.queries[0].select.Task_Summary, undefined);
-});
-
 test("Task Writer keeps full context even when the flag is on and a summary exists", async () => {
-  const h = contextLoader({ enabled: true });
+  const h = contextLoader();
   const context = await h.loadCurrentTaskContext([42], 985, undefined, { role: "primary", projectId: 15, fullTicketContext: true });
   assert.match(context, /<h2>Original requirement<\/h2>/);
   assert.equal((context.match(/- Reader: Comment /g) || []).length, 200);
@@ -112,7 +91,7 @@ test("Task Writer keeps full context even when the flag is on and a summary exis
 
 for (const summary of [[], [{ content: "  " }], [{ content: null }]]) {
   test(`missing summary preserves description text and recent comments: ${JSON.stringify(summary)}`, async () => {
-    const h = contextLoader({ summary, enabled: true });
+    const h = contextLoader({ summary });
     const context = await h.loadCurrentTaskContext([42], 985, undefined, {});
     assert.match(context, /Ticket description .*Original requirement Keep full HTML for edits\./);
     assert.doesNotMatch(context, /<h2>/);
@@ -121,7 +100,7 @@ for (const summary of [[], [{ content: "  " }], [{ content: null }]]) {
 }
 
 test("compact loader preserves denied access and skips absent ticket context", async () => {
-  const h = contextLoader({ readable: false, enabled: true });
+  const h = contextLoader({ readable: false });
   assert.equal(await h.loadCurrentTaskContext([42], 985, undefined, { projectId: 15 }), "");
   assert.deepEqual(h.queries[0].where.project, { ...access, id: 15 });
   assert.equal(await h.loadCurrentTaskContext([], 985, undefined, {}), "");
@@ -129,7 +108,7 @@ test("compact loader preserves denied access and skips absent ticket context", a
 });
 
 test("compact formatting bounds raw fixtures and keeps empty tickets readable", () => {
-  const { formatTaskContext } = contextLoader({ enabled: true });
+  const { formatTaskContext } = contextLoader();
   assertCompact(formatTaskContext(task, "primary", true));
   const context = formatTaskContext({ ...task, Task_Summary: [], description_: null, comments: [] }, "related", true);
   assert.match(context, /RELATED TICKET/);
@@ -137,16 +116,8 @@ test("compact formatting bounds raw fixtures and keeps empty tickets readable", 
   assert.match(context, /\(no comments\)/);
 });
 
-test("summary context flag is reversible and live for Everyone by default", () => {
-  const definition = load("src/lib/flags/definitions/htpr-7856-summary-context.ts", {}).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-});
-
-for (const enabled of [true, false]) {
-  test(`HyperAI POST assembles the real authorized ticket context; compact=${enabled}`, async () => {
-    const h = contextLoader({ enabled });
+test("HyperAI POST assembles the real authorized ticket context", async () => {
+  const h = contextLoader();
     const requests = [];
     const user = { id: 985, email: "qa@example.test", displayName: "QA" };
     const { POST } = load("src/app/api/ai/hyper-mentioned/route.ts", {
@@ -181,12 +152,6 @@ for (const enabled of [true, false]) {
     });
     const response = await POST({ headers: new Headers(), cookies: { get: () => undefined }, signal: new AbortController().signal, json: async () => ({ projectId: 15, taskId: 42, text: "Summarize this" }) });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { success: true });
-    const context = requests[0].messages[0].content;
-    if (enabled) assertCompact(context);
-    else {
-      assert.match(context, /<h2>Original requirement<\/h2>/);
-      assert.equal((context.match(/- Reader: Comment /g) || []).length, 200);
-    }
-  });
-}
+  assert.deepEqual(await response.json(), { success: true });
+  assertCompact(requests[0].messages[0].content);
+});

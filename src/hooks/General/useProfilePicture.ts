@@ -1,3 +1,4 @@
+import { setClientCookie } from "@/lib/clientCookies";
 import { updateProfilePictureRoute } from "@/lib/constants/APIRouteConstants";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import { IUser } from "@/models/model";
@@ -7,8 +8,7 @@ import {
   convertFileToBase64,
   cropToCircle,
 } from "@/utils/helperFunctions/helperFunctions";
-import axios from "axios";
-import nookies from "nookies";
+import { postJson } from "@/lib/httpClient";
 import { ChangeEvent, useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { useRecoilState } from "@/lib/state";
@@ -72,7 +72,7 @@ export const useProfilePicture = (_currentUser: IUser | null) => {
   };
 
   const updateUserStateAndCookie = (user: any) => {
-    nookies.set(null, "nookies_user", JSON.stringify(slimUserForCookie(user)), {
+    setClientCookie("nookies_user", JSON.stringify(slimUserForCookie(user)), {
       maxAge: 600 * 60 * 24 * 7,
       path: "/",
     });
@@ -92,8 +92,8 @@ export const useProfilePicture = (_currentUser: IUser | null) => {
   };
 
   const updateProfileAPI = async (url?: string, displayName?: string) => {
-    const response = await axios.post(updateProfilePictureRoute, { url, displayName });
-    if (response.data.updateUser) return response.data.updateUser;
+    const response = await postJson(updateProfilePictureRoute, { url, displayName });
+    if (response.updateUser) return response.updateUser;
   };
 
   const updateDisplayName = async (newDisplayName: string) => {

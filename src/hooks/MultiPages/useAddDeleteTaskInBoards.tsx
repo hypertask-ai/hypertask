@@ -1,8 +1,7 @@
 import { useFlag } from "@/hooks/useFlag";
 import { planLimitRefusalMessage } from "@/lib/planLimitsClient";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
-import { HTPR_9006_QUICK_ADD_COLUMN_FLAG } from "@/lib/flags/definitions/htpr-9006-quick-add-column";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import { aiChatNewTicketPathAtom, currentProjectAtom, activeSectionAtom, currentUserAtom } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +9,7 @@ import { useRecoilValue } from "@/lib/state";
 import { useStore } from "jotai";
 import generateRanking from '@/utils/generateRank'
 
-import axios from 'axios';
+import { postJsonWithResponse } from "@/lib/httpClient";
 import UpdateKanban from './useUpdateTaskInBoards';
 import { returnSortedItems } from "@/utils/helperFunctions/helperFunctions";
 import { ITask } from "@/models/model";
@@ -38,7 +37,6 @@ interface CreateTaskGloballyParams {
 const useAddDeleteTaskInBoards = () => {
   let showPlanLimitToast = false;
   if (useFlag(HTPR_7686_FREE_PLAN_LIMITS_FLAG)) showPlanLimitToast = true;
-  const quickAddShowsInColumn = useFlag(HTPR_9006_QUICK_ADD_COLUMN_FLAG);
   const queryClient = useQueryClient();
   const store = useStore();
   const _currentProject = useRecoilValue(currentProjectAtom)
@@ -117,9 +115,7 @@ const useAddDeleteTaskInBoards = () => {
     console.log("🚀 ~ createItem ~ sections:", sections)
 
 
-    const sectionIndex = quickAddShowsInColumn
-      ? sections.findIndex((sec: { sectionId?: number; id?: number }) => (sec.sectionId ?? sec.id) === sectionId)
-      : _currentProject.sections.findIndex((sec: { sectionId?: number }) => sec.sectionId === sectionId);
+    const sectionIndex = sections.findIndex((sec: { sectionId?: number; id?: number }) => (sec.sectionId ?? sec.id) === sectionId);
     console.log("🚀 ~ createItem ~ sectionIndex:", sectionIndex)
 
     const ranking = generateRanking(
@@ -154,7 +150,7 @@ const useAddDeleteTaskInBoards = () => {
           if (showPlanLimitToast) {
             const message = planLimitRefusalMessage(result?.ErrorMessage);
             if (message) {
-              toast.error(message);
+              notifyError(message, { action: "create-task-plan-limit", fallback: message, bucket: "user" });
               return "plan-limit";
             }
           }
@@ -171,7 +167,7 @@ const useAddDeleteTaskInBoards = () => {
         if (task.priority) queryClient.setQueryData(["priority", task.id], task.priority);
         if (task.estimate) queryClient.setQueryData(["estimate", task.id], task.estimate);
       } else {
-        const res = await axios.post("/api/tasks/create", {
+        const res = await postJsonWithResponse("/api/tasks/create", {
           ...item,
           sectionId,
           section,
@@ -186,9 +182,7 @@ const useAddDeleteTaskInBoards = () => {
 
         task = res.data;
       }
-      const rememberedTask = quickAddShowsInColumn
-        ? { ...task, sectionId: typeof task.sectionId === "number" ? task.sectionId : sectionId, section: task.section || section }
-        : task;
+      const rememberedTask = { ...task, sectionId: typeof task.sectionId === "number" ? task.sectionId : sectionId, section: task.section || section };
       store.set(aiChatNewTicketPathAtom, `/detail/project-${projectId}/${rememberedTask.uniqueIndex}`);
       try {
       const targetSection = sections[sectionIndex];
@@ -201,7 +195,7 @@ const useAddDeleteTaskInBoards = () => {
       console.log("🚀 ~ createItem ~ updatedSections:", updatedSections);
 
       const boardTasks = allData.updatedProjects[projectToUpdateIndex].tasks;
-      const nextTasks = quickAddShowsInColumn && Array.isArray(boardTasks)
+      const nextTasks = (Array.isArray(boardTasks))
         ? [...boardTasks.filter((row: ITask) => row?.id !== rememberedTask.id), rememberedTask]
         : undefined;
       mutationHandler(projectToUpdateIndex, updatedSections, allData, nextTasks);
@@ -217,7 +211,7 @@ const useAddDeleteTaskInBoards = () => {
       if (showPlanLimitToast) {
         const message = planLimitRefusalMessage(error);
         if (message) {
-          toast.error(message);
+          notifyError(error, { action: "create-task-plan-limit", fallback: message, bucket: "user" });
           return "plan-limit";
         }
       }

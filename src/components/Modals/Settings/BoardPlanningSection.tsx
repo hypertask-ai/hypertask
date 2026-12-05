@@ -3,7 +3,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import ConfirmDialog from "@/components/Modals/Common Modals/ConfirmDialog";
 import { CYCLE_LENGTH_DAYS, cycleDateRange } from "@/lib/cycles";
 import {
@@ -115,9 +115,12 @@ export default function BoardPlanningSection() {
         })
       ).data.planning,
     onSuccess: (planning) => queryClient.setQueryData(queryKey, planning),
-    onError: (error: any) => {
+    onError: (error) => {
       setTargetDate(data?.targetDate ?? "");
-      toast.error(error?.response?.data?.error ?? "Unable to update planning");
+      notifyError(error, {
+        action: "update-board-planning",
+        fallback: "Unable to update planning",
+      });
     },
   });
 

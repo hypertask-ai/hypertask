@@ -273,8 +273,7 @@ test("Act 3 movement signals follow successful persistence", () => {
 
   assert.ok(horizontalSave >= 0 && horizontalGuard > horizontalSave);
   assert.ok(horizontalSignal > horizontalGuard);
-  assert.match(moveTaskHandler, /response\.status >= 200/);
-  assert.match(moveTaskHandler, /response\.status < 300/);
+  assert.match(moveTaskHandler, /await putJson\("\/api\/tasks\/moveTask"/);
   assert.ok(verticalSave >= 0 && verticalGuard > verticalSave);
   assert.ok(verticalSignal > verticalGuard);
 });

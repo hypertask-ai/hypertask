@@ -1,8 +1,8 @@
 "use client";
 
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { Bell, X } from "lucide-react";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { usePathname } from "next/navigation";
 import { useContext, useEffect, useRef, useState } from "react";
 
@@ -193,7 +193,7 @@ const NotificationPromoteBanner = () => {
   const enableEmail = async () => {
     setPendingAction("email");
     try {
-      const response = await axios.post("/api/users/changeStatus", {
+      const response = await postJsonWithResponse("/api/users/changeStatus", {
         notification: true,
       });
       if (response.status === 200) {
@@ -204,8 +204,7 @@ const NotificationPromoteBanner = () => {
             notification: true,
           },
         };
-        nookies.set(
-          null,
+        setClientCookie(
           "nookies_user",
           JSON.stringify(slimUserForCookie(nextUser)),
           {

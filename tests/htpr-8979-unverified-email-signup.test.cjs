@@ -34,7 +34,6 @@ function notificationFixture(user) {
     '@/lib/auth/unverifiedEmailAccount': guard,
     '@/lib/prisma': prismaWithUser(user),
     '@/lib/flags': {
-      HTPR_7031_INVITE_EMAIL_FLAG: 'htpr-7031-invite-email',
       isFeatureEnabled: async () => false,
     },
     '@/lib/access/canReadTaskNow': { canReadTaskNow: async () => true },

@@ -3,13 +3,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const axios = require("axios");
+const transport = {};
+const { markTaskSeen } = require("./helpers/loadModule.cjs").loadModule("src/utils/api/Task Detail/markTaskSeen.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => transport.post(...args) } });
 
 const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, { interopDefault: true });
-const { markTaskSeen } = jiti(
-  path.join(root, "src/utils/api/Task Detail/markTaskSeen.ts"),
-);
+
 
 
 test("HTPR-6047: TaskDetailComp does not hold its own comments query", () => {
@@ -64,12 +62,12 @@ test("task detail uses the shared seen-request helper exactly once", () => {
 });
 
 test("task seen requests choose one endpoint", async (t) => {
-  const originalPost = axios.post;
+  const originalPost = transport.post;
   const calls = [];
   t.after(() => {
-    axios.post = originalPost;
+    transport.post = originalPost;
   });
-  axios.post = async (...args) => {
+  transport.post = async (...args) => {
     calls.push(args);
     return { status: 200 };
   };
@@ -85,14 +83,14 @@ test("task seen requests choose one endpoint", async (t) => {
 });
 
 test("duplicate task seen requests share one write per screen state", async (t) => {
-  const originalPost = axios.post;
+  const originalPost = transport.post;
   const calls = [];
   let releaseFirst;
   let holdFirst = true;
   t.after(() => {
-    axios.post = originalPost;
+    transport.post = originalPost;
   });
-  axios.post = (...args) => {
+  transport.post = (...args) => {
     calls.push(args);
     if (!holdFirst) return Promise.resolve({ status: 200 });
     return new Promise((resolve) => {
@@ -125,13 +123,13 @@ test("duplicate task seen requests share one write per screen state", async (t) 
 });
 
 test("failed task seen requests retry without clearing newer state", async (t) => {
-  const originalPost = axios.post;
+  const originalPost = transport.post;
   const calls = [];
   let rejectFirst;
   t.after(() => {
-    axios.post = originalPost;
+    transport.post = originalPost;
   });
-  axios.post = (...args) => {
+  transport.post = (...args) => {
     calls.push(args);
     if (calls.length > 1) return Promise.resolve({ status: 200 });
     return new Promise((_, reject) => {

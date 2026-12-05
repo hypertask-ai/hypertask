@@ -20,13 +20,11 @@ function load(file, mocks = {}) {
 }
 
 const config = load("src/lib/configs/boardSortMode.config.ts");
-const flagFile = "src/lib/flags/definitions/htpr-7649-sidebar-view-saved.ts";
-const flag = load(flagFile);
 const preferenceKey = ["user-preferences"];
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 function sidebar(options = {}) {
-  const { local, loaded = true, enabled = true, post } = options;
+  const { local, loaded = true, post } = options;
   const server = Object.hasOwn(options, "server") ? options.server : "lastUsed";
   const storage = new Map();
   if (local) storage.set("recoil-persist", JSON.stringify({ boardSortModeAtom: local }));
@@ -67,11 +65,11 @@ function sidebar(options = {}) {
         }
       },
     },
-    axios: { __esModule: true, default: { post: async (url, body) => {
+    "@/lib/httpClient": { postJsonWithResponse: async (url, body) => {
       assert.equal(url, "/api/users/preferences");
       posts.push(body);
       return post ? post(body) : { status: 200, data: { settings: body } };
-    } } },
+    } },
     "@tanstack/react-query": {
       useQueryClient: () => queryClient,
       useIsMutating: (filters) => queryClient.isMutating(filters),
@@ -85,8 +83,7 @@ function sidebar(options = {}) {
     },
     "@/lib/state": { useRecoilState: (actual) => { assert.equal(actual, atom); return [mode, setMode]; } },
     "@/store": { boardSortModeAtom: atom },
-    "@/hooks/useFlag": { useFlag: (key) => { assert.equal(key, flag.HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG); return enabled; } },
-    "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": flag,
+    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/configs/boardSortMode.config": config,
     "./useGetUserPreferences": {
       USER_PREFERENCES_QUERY_KEY: preferenceKey,
@@ -260,20 +257,7 @@ test("sort changes across sidebar remounts save in order and read back on a fres
   assert.equal(freshBrowser.mode, "teams");
 });
 
-test("flag off leaves local Recent untouched, disables preference reads and makes no writes", async () => {
-  const view = sidebar({ local: "lastUsed", server: "teams", enabled: false });
-  const [value, change] = view.render();
-  assert.equal(value, "lastUsed");
-  assert.equal(view.mode, "lastUsed");
-  change("teams");
-  await tick();
-  assert.equal(view.mode, "teams");
-  assert.deepEqual(view.reads, []);
-  assert.deepEqual(view.posts, []);
-  assert.equal(view.preferences.boardSortMode, "teams");
-});
-
-function preferencesApi(enabled = true, stored = null) {
+function preferencesApi(stored = null) {
   const writes = [], invalidations = [], conditionalWrites = [];
   const saved = { boardSortMode: stored };
   const cache = new Map();
@@ -308,9 +292,8 @@ function preferencesApi(enabled = true, stored = null) {
     "@/lib/mcp/readJsonBody": { readJsonBody: async (request) => ({ ok: true, body: await request.json() }) },
     "@/lib/auth/currentUser": { loadCurrentUser: async () => null },
     "@/lib/flags": { isFeatureEnabled: async (key, id) => {
-      assert.equal(key, flag.HTPR_7649_SIDEBAR_VIEW_SAVED_FLAG);
       assert.equal(id, 7);
-      return enabled;
+      return true;
     } },
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
     "next/headers": { cookies: async () => ({ get: () => ({ value: '{"id":7}' }) }) },
@@ -331,7 +314,6 @@ function preferencesApi(enabled = true, stored = null) {
     "@/lib/dictationProvider": {},
     "@/lib/configs/allTasks.config": load("src/lib/configs/allTasks.config.ts"),
     "@/lib/configs/boardSortMode.config": config,
-    "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": flag,
     "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
     "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches": {},
@@ -365,11 +347,11 @@ test("both sort choices round-trip through POST, cached GET, the preferences que
     assert.equal(saved.status, 200);
     const query = load("src/hooks/General/useGetUserPreferences.tsx", {
       "@tanstack/react-query": { useQuery: (options) => options },
-      axios: { __esModule: true, default: { get: async (url) => {
+      "@/lib/httpClient": { getJsonWithResponse: async (url) => {
         assert.equal(url, "/api/users/preferences");
         const response = await api.get();
         return { status: response.status, data: response.body };
-      } } },
+      } },
       "@/lib/appShellBootstrap/client": { consumeEarlyAppShellBootstrapSlice: async () => undefined },
       "@/hooks/General/useHydrated": { useHydrated: () => true },
     });
@@ -397,15 +379,8 @@ test("preferences API rejects invalid sidebar choices before any write", async (
   }
 });
 
-test("server flag off does not save boardSortMode but still saves existing preferences", async () => {
-  const api = preferencesApi(false);
-  const response = await api.post({ boardSortMode: "lastUsed", playGifs: false });
-  assert.equal(response.status, 200);
-  assert.deepEqual(api.writes[0].data, { playGifs: false });
-});
-
 test("copying a browser's choice never overwrites a choice already saved on the account", async () => {
-  const api = preferencesApi(true, "teams");
+  const api = preferencesApi("teams");
   const response = await api.post({ boardSortModeIfUnset: "lastUsed" });
   assert.equal(response.status, 200);
   assert.deepEqual(api.conditionalWrites[0].where, { userId: 7, boardSortMode: null });
@@ -415,16 +390,16 @@ test("copying a browser's choice never overwrites a choice already saved on the 
 });
 
 test("copying a browser's choice fills an empty account and explicit choices still overwrite", async () => {
-  const empty = preferencesApi(true, null);
+  const empty = preferencesApi(null);
   await empty.post({ boardSortModeIfUnset: "lastUsed" });
   assert.equal(empty.saved.boardSortMode, "lastUsed");
-  const chosen = preferencesApi(true, "lastUsed");
+  const chosen = preferencesApi("lastUsed");
   await chosen.post({ boardSortMode: "teams" });
   assert.equal(chosen.saved.boardSortMode, "teams");
   assert.deepEqual(chosen.conditionalWrites, []);
 });
 
-test("copy requests are validated and skipped with the flag off", async () => {
+test("copy requests are validated before any write", async () => {
   for (const boardSortModeIfUnset of ["recent", null, 1]) {
     const api = preferencesApi();
     const response = await api.post({ boardSortModeIfUnset });
@@ -432,10 +407,6 @@ test("copy requests are validated and skipped with the flag off", async () => {
     assert.deepEqual(api.conditionalWrites, []);
     assert.deepEqual(api.writes, []);
   }
-  const off = preferencesApi(false, null);
-  assert.equal((await off.post({ boardSortModeIfUnset: "lastUsed" })).status, 200);
-  assert.deepEqual(off.conditionalWrites, []);
-  assert.equal(off.saved.boardSortMode, null);
 });
 
 test("shared preferences controller exposes the choice to bootstrap and GET", async () => {
@@ -459,11 +430,11 @@ test("preferences query carries the saved choice from bootstrap or its API fallb
     const preferences = { boardSortMode: "lastUsed" };
     const query = load("src/hooks/General/useGetUserPreferences.tsx", {
       "@tanstack/react-query": { useQuery: (options) => options },
-      axios: { __esModule: true, default: { get: async (url) => {
+      "@/lib/httpClient": { getJsonWithResponse: async (url) => {
         assert.equal(url, "/api/users/preferences");
         apiReads += 1;
         return { status: 200, data: { settings: preferences } };
-      } } },
+      } },
       "@/lib/appShellBootstrap/client": { consumeEarlyAppShellBootstrapSlice: async (slice) => {
         assert.equal(slice, "preferences");
         return bootstrapped ? preferences : undefined;
@@ -476,15 +447,11 @@ test("preferences query carries the saved choice from bootstrap or its API fallb
   }
 });
 
-test("sidebar wiring preserves the existing persisted atom and first-screen seeds; flag is an Everyone bugfix", () => {
+test("sidebar wiring preserves the existing persisted atom and first-screen seeds", () => {
   assert.match(read("src/components/sidebars/leftSidebar.tsx"), /\[boardSortMode, setBoardSortMode\] = useBoardSortMode\(\)/);
   assert.match(read("src/components/sidebars/leftSidebar.tsx"), /onSortChange=\{setBoardSortMode\}/);
   assert.match(read("src/store/index.ts"), /boardSortModeAtom = atom<[\s\S]*?default: "teams",\s*effects_UNSTABLE: \[persistAtom\]/);
   assert.doesNotMatch(read("src/utils/Providers.tsx"), /boardSortModeAtom/);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  const modes = JSON.parse(read("e2e/smoke/production-flag-modes.json")).modes;
-  assert.equal(modes[flag.default.key], "EVERYONE");
   assert.match(read("src/prisma/schema.prisma"), /boardSortMode\s+String\?/);
   assert.equal(read("src/prisma/migrations/20261023090000_sidebar_board_sort_mode/migration.sql").trim(), 'ALTER TABLE "UserSetting" ADD COLUMN "boardSortMode" TEXT;');
 });

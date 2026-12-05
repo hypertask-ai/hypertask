@@ -794,9 +794,11 @@ export function parseDefinitions(ref) {
 
   const kinds = [];
   const shippedOn = [];
+  const defaultModes = [];
   const keys = perFlagRows ? perFlagRows.map(({ definition }) => {
     kinds.push(definition.kind ?? "feature");
     shippedOn.push(definition.shippedOn);
+    defaultModes.push(definition.defaultMode ?? (definition.kind === "bugfix" ? "EVERYONE" : "OWNER_AND_QA"));
     return definition.key;
   }) : definitions.elements.map((element) => {
     if (!typescript.isObjectLiteralExpression(element)) {
@@ -842,6 +844,20 @@ export function parseDefinitions(ref) {
 
     kinds.push(kind?.text ?? "feature");
 
+    const defaultModeProperties = element.properties.filter((property) =>
+      property.name &&
+      ((typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name)) &&
+       property.name.text === "defaultMode"));
+    if (defaultModeProperties.length > 1 ||
+        (defaultModeProperties.length === 1 && !typescript.isPropertyAssignment(defaultModeProperties[0]))) {
+      throw new Error("feature flag defaultMode must be one literal property assignment");
+    }
+    const defaultMode = defaultModeProperties.length ? unwrapExpr(defaultModeProperties[0].initializer) : null;
+    if (defaultMode && !typescript.isStringLiteral(defaultMode)) {
+      throw new Error("feature flag defaultMode must be a string literal");
+    }
+    defaultModes.push(defaultMode?.text ?? (kind?.text === "bugfix" ? "EVERYONE" : null));
+
     const shippedOnProperties = element.properties.filter((property) =>
       property.name &&
       ((typescript.isIdentifier(property.name) || typescript.isStringLiteral(property.name)) &&
@@ -885,7 +901,11 @@ export function parseDefinitions(ref) {
       throw new Error("Bugfix flags must default to Everyone.");
     }
   }
-  return { keys, shippedOn: new Map(keys.map((key, index) => [key, shippedOn[index]])) };
+  return {
+    keys,
+    shippedOn: new Map(keys.map((key, index) => [key, shippedOn[index]])),
+    defaultModes: new Map(keys.map((key, index) => [key, defaultModes[index] ?? mode.text])),
+  };
 }
 
 function parseImports(source) {

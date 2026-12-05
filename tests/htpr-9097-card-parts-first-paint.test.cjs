@@ -87,7 +87,7 @@ test("the display cookie written from the board carries the person's card parts,
 
 test("a display cookie that would overflow the size limit still writes without the card parts", () => {
   const mirror = read("src/lib/firstScreen/BoardDisplayMirror.tsx");
-  assert.match(mirror, /encoded\.length <= 3800 && parseBoardDisplay\(JSON\.stringify\(candidate\), accountId, \{ desktopChat \}\)/);
+  assert.match(mirror, /encoded\.length <= 3800 && parseBoardDisplay\(JSON\.stringify\(candidate\), accountId, \{ desktopChat: true \}\)/);
   assert.match(mirror, /stored\?\.encoded \?\? ""/);
 });
 

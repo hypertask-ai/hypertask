@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import globalConstants from "@/lib/constants";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import Tooltip from "@/components/Common/Tooltip";
 import TimeLogModal from "@/components/Modals/TimeLog/TimeLogModal";
 import { useTaskTime, useTimerNow } from "@/hooks/Task Detail/useTimeTracking";
@@ -10,6 +10,9 @@ import { OPEN_TASK_TIME_LOG_EVENT } from "@/lib/timeLogModal";
 import { LocalRightSideInfo, TaskInfoRow, TaskInfoValue } from "../MainPageComponents";
 
 export { formatElapsed, useTimerNow };
+
+const timeActionClass =
+  "text-text-light-gray hover:text-white-black max-md:flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center";
 
 const TaskTime = ({
   taskId,
@@ -48,7 +51,7 @@ const TaskTime = ({
     try {
       await timerRef.current.toggle();
     } catch (error: any) {
-      toast.error(error?.message ?? "Unable to update timer");
+      notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
     }
   }, []);
 
@@ -167,7 +170,7 @@ const TaskTime = ({
                   <span className="relative group inline-flex">
                     <button
                       type="button"
-                      className="text-text-light-gray hover:text-white-black"
+                      className={timeActionClass}
                       disabled={timer.isToggling}
                       onClick={toggle}
                     >
@@ -186,7 +189,7 @@ const TaskTime = ({
                   <span className="relative group inline-flex">
                     <button
                       type="button"
-                      className="text-text-light-gray hover:text-white-black"
+                      className={timeActionClass}
                       onClick={() => setShowTimeLog(true)}
                     >
                       Log time

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   USER_PREFERENCES_QUERY_KEY,
   useGetUserPreferences,
@@ -25,10 +26,10 @@ const useSnippetManager = () => {
 
   const savePreferences = useMutation({
     mutationFn: async (nextSnippets: ISnippet[]) => {
-      const response = await axios.post("/api/users/preferences", {
+      const settings = await postJson("/api/users/preferences", {
         snippets: nextSnippets,
       });
-      return response.data.settings as IUserPreferences;
+      return settings.settings as IUserPreferences;
     },
     onSuccess: (settings) => {
       queryClient.setQueryData(USER_PREFERENCES_QUERY_KEY, settings);
@@ -44,11 +45,11 @@ const useSnippetManager = () => {
   }: ISaveSnippet) => {
     const snippetTitle = title.trim();
     if (!snippetTitle) {
-      toast.error("Snippet title is required");
+      notifyError(new Error("Snippet title is required"), { action: "validate-snippet-title", fallback: "Snippet title is required", bucket: "user" });
       return null;
     }
     if (isEmpty) {
-      toast.error("Snippet content is required");
+      notifyError(new Error("Snippet content is required"), { action: "validate-snippet-content", fallback: "Snippet content is required", bucket: "user" });
       return null;
     }
 
@@ -68,11 +69,7 @@ const useSnippetManager = () => {
       toast.success(existing ? "Snippet updated" : "Snippet created");
       return snippet;
     } catch (error) {
-      toast.error(
-        axios.isAxiosError(error) && error.response?.data?.error
-          ? error.response.data.error
-          : "Failed to save snippet",
-      );
+      notifyError(error, { action: "save-snippet", fallback: "Failed to save snippet" });
       return null;
     }
   };
@@ -84,8 +81,8 @@ const useSnippetManager = () => {
       );
       toast.success("Snippet deleted");
       return true;
-    } catch {
-      toast.error("Failed to delete snippet");
+    } catch (error) {
+      notifyError(error, { action: "delete-snippet", fallback: "Failed to delete snippet" });
       return false;
     }
   };

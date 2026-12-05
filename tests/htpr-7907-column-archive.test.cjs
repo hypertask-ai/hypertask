@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 function fixture(t, { enabled = true, refused = [], readFails = false, pauseArchive } = {}) {
   const ui = mount();
@@ -15,12 +16,12 @@ function fixture(t, { enabled = true, refused = [], readFails = false, pauseArch
   const requests = [], undos = [], errors = [], refreshes = [];
   let closes = 0, hook, projectId = 15;
   const load = loader({
-    axios: { default: { post: async (path, body) => {
+    "@/lib/httpClient": { postJson: async (path, body) => {
       requests.push([path, body]);
       if (readFails) throw new Error("Unavailable");
-      return { data: { tasks: structuredClone(tasks) } };
-    } } },
-    "react-hot-toast": { default: { error: (text) => errors.push(text) } },
+      return { tasks: structuredClone(tasks) };
+    } },
+    "@/lib/errors/userError": { notifyError: notifyInto(errors) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/lib/boardSync/reconcileActiveBoardQuery": { reconcileActiveBoardTasks: async (_client, ...ids) => refreshes.push(ids) },
     "@/utils/api/global": { default: { archiveTask: async (id, status, scope) => {

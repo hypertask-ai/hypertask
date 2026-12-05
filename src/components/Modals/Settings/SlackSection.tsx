@@ -12,6 +12,7 @@ import {
   settingsActionButtonClass,
 } from "./SettingsBillingRow";
 import { slackConnectHref } from "@/lib/slack/installTeam";
+import { notifyError } from "@/lib/errors/userError";
 
 import SettingsSectionShell from "./SettingsSectionShell";
 import { useSettingsTeam } from "./useSettingsTeam";
@@ -53,11 +54,11 @@ const SlackSection = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ teamId }),
       });
-      if (!response.ok) throw new Error("Could not disconnect Slack");
+      if (!response.ok) throw Object.assign(new Error("Could not disconnect Slack"), { status: response.status });
       await queryClient.invalidateQueries({ queryKey });
       toast.success("Slack disconnected");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not disconnect Slack");
+      notifyError(error, { action: "disconnect-slack", fallback: "Could not disconnect Slack" });
     } finally {
       setDisconnecting(false);
     }
@@ -87,16 +88,12 @@ const SlackSection = () => {
           defaultProjectId: value ? Number(value) : null,
         }),
       });
-      if (!response.ok) throw new Error("Could not update the default project");
+      if (!response.ok) throw Object.assign(new Error("Could not update the default project"), { status: response.status });
       const data = (await response.json()) as SlackInstallResponse;
       queryClient.setQueryData(queryKey, data);
       toast.success("Default project updated");
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not update the default project",
-      );
+      notifyError(error, { action: "update-default-project", fallback: "Could not update the default project" });
     } finally {
       setSavingDefaultProject(false);
     }

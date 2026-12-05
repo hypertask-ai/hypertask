@@ -3,7 +3,6 @@ import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
 import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
-import { HTPR_8028_MOBILE_WRITER_SAVE_FLAG } from "@/lib/flags/definitions/htpr-8028-mobile-writer-save";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
 import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
@@ -35,6 +34,7 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import type { IForm } from "@/models/CreateTaskModalModels/model";
 import { TSendBackButtonParam } from "@/models/CreateTaskModalModels/model";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useAsyncRoutePush } from "@/hooks/General/useAsyncPush";
 import { AITaskWriterWithProvider as AITaskWriterContainer } from "../PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer";
 import DragHandle from "@tiptap/extension-drag-handle-react";
@@ -195,8 +195,7 @@ const TiptapCreateTaskModal = () => {
     uploadingStateCreateTaskModalAtom
   );
   const { continueTourInModal, isTourActive, endTour } = useTourContext();
-  const mobileWriterSaveFlag = useFlag(HTPR_8028_MOBILE_WRITER_SAVE_FLAG);
-  const mobileWriterSave = Boolean(isMbl && mobileWriterSaveFlag);
+  const mobileWriterSave = Boolean(isMbl);
   const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
   const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
@@ -588,7 +587,7 @@ const TiptapCreateTaskModal = () => {
         });
         setUploadInProgress(false);
         createSubmissionRef.current = false;
-        if (!(error instanceof PlanLimitRefusal)) toast.error((error as Error).message);
+        if (!(error instanceof PlanLimitRefusal)) notifyError(error, { action: "wait-task-attachment-upload", fallback: "Could not upload the file. Please try again.", bucket: "user" });
         return;
       }
       if (saveEpochRef.current !== epochBeforeUploads) {
@@ -655,7 +654,7 @@ const TiptapCreateTaskModal = () => {
         if (saveEpochRef.current !== epochAtSave) return;
         setEditMode("title");
         setCurrentFocusedElement("Title");
-        toast.error("Couldn’t generate a title. Add one to save.");
+        notifyError(error, { action: "generate-task-title", fallback: "Couldn’t generate a title. Add one to save." });
         return;
       } finally {
         titleGenerationForSaveRef.current = false;
@@ -666,7 +665,7 @@ const TiptapCreateTaskModal = () => {
       setUploadInProgress(false);
       setEditMode("title");
       setCurrentFocusedElement("Title");
-      toast.error("Add a title to save.");
+      notifyError(new Error("Add a title to save."), { action: "validate-task-title", fallback: "Add a title to save.", bucket: "user" });
       releaseSubmission();
       return;
     }
@@ -716,7 +715,7 @@ const TiptapCreateTaskModal = () => {
         console.log("🚀 ~ CreateTaskAndDescription ~ error:", error);
         setUploadInProgress(false);
         releaseSubmission();
-        toast.error(error instanceof PlanLimitRefusal ? error.message : "Error when creating");
+        notifyError(error, { action: "create-task", fallback: "Error when creating", bucket: error instanceof PlanLimitRefusal ? "user" : undefined });
         return;
       }
     } else if (param === "SaveAndClose") {
@@ -728,28 +727,25 @@ const TiptapCreateTaskModal = () => {
         titleGenerationMs,
       );
       const traceScope = getTaskCreatePerformanceTraceScope();
-      toast.promise(createTask, {
-        loading: "Creating the task",
-        success: () => {
-          localStorage.removeItem("MENTION_PROJECT_ID");
-          resetComposerAfterCreate();
-          setUploadInProgress(false);
-          releaseSubmission();
-          closeHandler(true);
-          completeTaskCreatePerformanceTraceAfterElementRemoved(
-            "modal_closed",
-            traceScope,
-            divIds.wrapperId,
-          );
-          return savedMessage;
-        },
-        error: (error) => {
-          completeTaskCreatePerformanceTrace("error", traceScope);
-          console.log("🚀 ~ toast.promise ~ error:", error);
-          setUploadInProgress(false);
-          releaseSubmission();
-          return error instanceof PlanLimitRefusal ? error.message : "error when creating";
-        },
+      const toastId = toast.loading("Creating the task");
+      void createTask.then(() => {
+        localStorage.removeItem("MENTION_PROJECT_ID");
+        resetComposerAfterCreate();
+        setUploadInProgress(false);
+        releaseSubmission();
+        closeHandler(true);
+        completeTaskCreatePerformanceTraceAfterElementRemoved(
+          "modal_closed",
+          traceScope,
+          divIds.wrapperId,
+        );
+        toast.success(savedMessage, { id: toastId });
+      }).catch((error: unknown) => {
+        completeTaskCreatePerformanceTrace("error", traceScope);
+        console.log("🚀 ~ CreateTaskAndDescription ~ error:", error);
+        setUploadInProgress(false);
+        releaseSubmission();
+        notifyError(error, { action: "create-task", fallback: "error when creating", bucket: error instanceof PlanLimitRefusal ? "user" : undefined, toastId });
       });
     } else if (param === "SaveAndNew") {
       setUploadInProgress(true);
@@ -760,26 +756,23 @@ const TiptapCreateTaskModal = () => {
         titleGenerationMs,
       );
       const traceScope = getTaskCreatePerformanceTraceScope();
-      toast.promise(createTask, {
-        loading: "Creating the task",
-        success: () => {
-          resetComposerAfterCreate();
-          document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.focus();
-          setUploadInProgress(false);
-          completeTaskCreatePerformanceTraceAfterPaint(
-            "composer_reset",
-            traceScope,
-          );
-          releaseSubmission();
-          return savedMessage;
-        },
-        error: (error) => {
-          completeTaskCreatePerformanceTrace("error", traceScope);
-          console.log("🚀 ~ toast.promise ~ error:", error);
-          setUploadInProgress(false);
-          releaseSubmission();
-          return error instanceof PlanLimitRefusal ? error.message : "error when creating";
-        },
+      const toastId = toast.loading("Creating the task");
+      void createTask.then(() => {
+        resetComposerAfterCreate();
+        document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.focus();
+        setUploadInProgress(false);
+        completeTaskCreatePerformanceTraceAfterPaint(
+          "composer_reset",
+          traceScope,
+        );
+        releaseSubmission();
+        toast.success(savedMessage, { id: toastId });
+      }).catch((error: unknown) => {
+        completeTaskCreatePerformanceTrace("error", traceScope);
+        console.log("🚀 ~ CreateTaskAndDescription ~ error:", error);
+        setUploadInProgress(false);
+        releaseSubmission();
+        notifyError(error, { action: "create-task", fallback: "error when creating", bucket: error instanceof PlanLimitRefusal ? "user" : undefined, toastId });
       });
     }
   };

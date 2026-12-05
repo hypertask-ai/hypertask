@@ -1,7 +1,7 @@
 import globalConstants from '@/lib/constants'
 import { IProject } from '@/models/model'
 import { useQueryClient } from '@tanstack/react-query'
-import axios, { AxiosResponse } from 'axios';
+import { deleteJsonWithResponse, postJsonWithResponse, type JsonResponse } from '@/lib/httpClient';
 import toast from 'react-hot-toast';
 
 interface IRemoveFromTrash {
@@ -23,9 +23,9 @@ const useUpdateTrash = () => {
     const newTasksList = allData.tasks?.filter(x => x.id !== taskId);
 
 
-    let response:AxiosResponse<any, any>;
+    let response:JsonResponse<unknown>;
     if (mode ==="delete"){
-      response = await axios.delete(globalConstants.invokeTaskDeleteRoute + `?taskId=${taskId}`)
+      response = await deleteJsonWithResponse(globalConstants.invokeTaskDeleteRoute + `?taskId=${taskId}`)
       if (response.status===200){
         toast("The task has been permanently deleted")
         const updatedAllData = {
@@ -38,7 +38,7 @@ const useUpdateTrash = () => {
     }
 
     else if (mode ==="recover"){
-      response = await axios.post(globalConstants.invokeTaskRecoverRoute,{taskId})
+      response = await postJsonWithResponse(globalConstants.invokeTaskRecoverRoute,{taskId})
       if (response.status===200){
         toast("The task has been recovered. Please visit the board again to view it.")
 

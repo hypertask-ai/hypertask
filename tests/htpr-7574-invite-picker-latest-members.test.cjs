@@ -7,7 +7,6 @@ const { JSDOM } = require("jsdom");
 const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7574-invite-picker-latest-members";
 const grok = { id: "grok", displayName: "Grok Bot", revokedAt: null };
 const membersResponse = (boardAgents = []) => ({
   members: [],
@@ -16,7 +15,7 @@ const membersResponse = (boardAgents = []) => ({
   emailsInvited: [],
 });
 
-async function withInvitePicker(flagEnabled, run) {
+async function withInvitePicker(run) {
   const cached = new Map(Object.entries(require.cache));
   const globals = [
     "React", "window", "document", "HTMLElement", "fetch", "IS_REACT_ACT_ENVIRONMENT",
@@ -78,12 +77,6 @@ async function withInvitePicker(flagEnabled, run) {
     stubModule("src/hooks/MultiPages/useAgents.ts", {
       useAgents: () => ({ agents: ownedAgents }),
     });
-    stubModule("src/hooks/useFlag.tsx", {
-      useFlag: (key) => {
-        assert.equal(key, flag);
-        return flagEnabled;
-      },
-    });
     stubModule("src/store/index.ts", { currentProjectAtom, currentUserAtom });
     stubModule("src/lib/state.tsx", {
       useRecoilValue: (atom) => {
@@ -97,7 +90,7 @@ async function withInvitePicker(flagEnabled, run) {
       prefixInviteForProject: "board-invite",
       useGetBoardInviteURL: () => ({ data: { inviteLink: "https://example.test/invite" } }),
     });
-    stubModule("axios", { default: { post: unexpected } });
+    stubModule("src/lib/httpClient.ts", { postJsonWithResponse: unexpected });
     stubModule("@tanstack/react-query", {
       useQueryClient: () => ({ refetchQueries: unexpected }),
     });
@@ -172,8 +165,8 @@ async function withInvitePicker(flagEnabled, run) {
   }
 }
 
-test("flag ON ignores a superseded members response and keeps the addable owned agent", async () => {
-  await withInvitePicker(true, async ({ container, requests, render, resolve }) => {
+test("a superseded members response keeps the addable owned agent", async () => {
+  await withInvitePicker(async ({ container, requests, render, resolve }) => {
     assert.doesNotMatch(container.textContent, /Grok Bot/);
     await render([grok]);
     assert.equal(requests.length, 2, "Owned agents changing starts fetch B");
@@ -189,25 +182,8 @@ test("flag ON ignores a superseded members response and keeps the addable owned 
   });
 });
 
-test("flag OFF preserves the legacy race where the older response drops the owned agent", async () => {
-  await withInvitePicker(false, async ({ container, requests, render, resolve }) => {
-    await render([grok]);
-    assert.equal(requests.length, 2, "Owned agents changing starts fetch B");
-
-    await resolve(1);
-    assert.match(container.textContent, /Grok Bot/);
-    assert.match(container.textContent, /Add to board/);
-
-    await resolve(0);
-    assert.match(container.textContent, /Copy board join link/);
-    assert.doesNotMatch(container.textContent, /Grok Bot/);
-    assert.doesNotMatch(container.textContent, /Add to board/);
-    assert.equal(requests.length, 2);
-  });
-});
-
-test("flag ON handles in-order responses and does not duplicate a board agent as addable", async () => {
-  await withInvitePicker(true, async ({ container, requests, render, resolve }) => {
+test("in-order responses do not duplicate a board agent as addable", async () => {
+  await withInvitePicker(async ({ container, requests, render, resolve }) => {
     const boardAgent = { id: "claude", displayName: "Claude Bot", revokedAt: null };
     await resolve(0, membersResponse([boardAgent]));
     assert.match(container.textContent, /Claude Bot/);

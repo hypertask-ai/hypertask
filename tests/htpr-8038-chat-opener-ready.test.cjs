@@ -16,7 +16,7 @@ for (const surface of ['frame', 'panels', 'phone']) {
       const load = loader({
         'next/navigation': { usePathname: () => '/project' },
         'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
-        '@/hooks/useFlag': { useFlag: key => key === flag ? mode === 'on' : key === 'htpr-8030-chat-open-race', useFlagReady: () => mode !== 'loading' },
+        '@/hooks/useFlag': { useFlag: key => key === flag ? mode === 'on' : false, useFlagReady: () => mode !== 'loading' },
         '@/lib/flags/definitions/htpr-8038-chat-opener-ready': { HTPR_8038_CHAT_OPENER_READY_FLAG: flag },
         '@/lib/flags/keys': { HTPR_7055_CHAT_OVERLAYS_TICKET_FLAG: 'overlay' },
         '@/lib/contexts/mobileContext': { MobileViewContext: React.createContext(false) },

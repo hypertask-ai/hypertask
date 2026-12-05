@@ -2,8 +2,18 @@ import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 const AUTO_ARCHIVE_DEFAULT_DAYS = 180;
+
+const autoArchiveBodySchema = z.object({
+  projectId: z.union([z.number(), z.string()]).refine((value) => {
+    const projectId = Number(value);
+    return Number.isInteger(projectId) && projectId > 0;
+  }),
+  enabled: z.boolean(),
+  days: z.number().optional(),
+});
 
 export async function POST(request: NextRequest) {
   const session = await getSessionUser(request.headers);
@@ -14,18 +24,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
-  const projectId = Number(body?.projectId);
-  if (
-    !Number.isInteger(projectId) ||
-    projectId <= 0 ||
-    typeof body?.enabled !== "boolean"
-  ) {
+  const parsed = autoArchiveBodySchema.safeParse(
+    await request.json().catch(() => null)
+  );
+  if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "projectId and enabled are required" },
       { status: 400 }
     );
   }
+  const body = parsed.data;
+  const projectId = Number(body.projectId);
   const days = body.days;
   if (
     body.enabled &&

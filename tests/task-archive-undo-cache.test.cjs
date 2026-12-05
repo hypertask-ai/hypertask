@@ -61,8 +61,8 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
       throw new Error(`Unexpected request: ${url}`);
     },
   };
-  const homepage = loadModule("src/utils/api/Homepage/index.ts", { axios: api });
-  const archiveTask = loadModule("src/utils/api/global/apiHelpers/archiveTask.ts", { axios: api }).default;
+  const homepage = loadModule("src/utils/api/Homepage/index.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), getJsonWithResponse: (...args) => api.get(...args) } });
+  const archiveTask = loadModule("src/utils/api/global/apiHelpers/archiveTask.ts", { "@/lib/httpClient": { postJson: async (url, body) => (await api.post(url, body)).data } }).default;
   const globalAPI = { archiveTask };
   const { undoTaskDelete } = loadModule("src/utils/undoActions/helperFuncs.ts", { "../api/global": globalAPI });
   let toastContent;
@@ -77,9 +77,10 @@ test("archive Undo restores Todo after detail unmounts despite a warm archived b
     "@/utils/undoActions": { undoTaskDelete },
     "@/components/undoToast": undoToast,
     "react-hot-toast": toast,
+    "@/lib/errors/userError": { notifyError() {} },
     "./undoWindow": require("../src/hooks/General/undoWindow.ts"),
   });
-  const typedClient = loadModule("src/lib/api/typedClient.ts", { axios: api });
+  const typedClient = loadModule("src/lib/api/typedClient.ts", { "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args) } });
   const boards = loadModule("src/hooks/Homepage/useGetBoards.ts", { "@/utils/api/Homepage": homepage, "@/lib/api/typedClient": typedClient });
   const reconcile = loadModule("src/lib/boardSync/reconcileActiveBoardQuery.ts", { "@/utils/api/Homepage": homepage });
   const store = require("../src/store");

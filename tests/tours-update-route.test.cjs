@@ -87,12 +87,11 @@ test("skipping a tour preserves its existing completion date", async () => {
 test("invalid JSON returns a clean error without touching Prisma", async () => {
   const h = harness();
   const response = await h.post("{", true);
-  assert.equal(response.status, 500);
-  assert.equal(response.body.message, "Internal server error");
-  assert.equal(typeof response.body.error, "string");
+  assert.equal(response.status, 400);
+  assert.equal(response.body.message, "Invalid request");
   assert.deepEqual(h.calls.reads, []);
   assert.deepEqual(h.calls.writes, []);
-  assertLogged(h, 500);
+  assertLogged(h, 400);
 });
 
 test("database errors preserve the tours error response and CLI refusal logging", async () => {

@@ -45,6 +45,7 @@ async function demo() {
 
   const prismaMock = prisma as any
   const originalProjectFindMany = prismaMock.project.findMany
+  const originalProjectFindFirst = prismaMock.project.findFirst
   const originalUserFindUnique = prismaMock.user.findUnique
   const originalRevokedTokenFindFirst = prismaMock.revokedToken.findFirst
   const originalLogsCreate = prismaMock.logs.create
@@ -110,6 +111,7 @@ async function demo() {
     prismaMock.logs.create = async () => ({ id: 1 })
     prismaMock.member.findMany = async () => []
     prismaMock.featureFlag.findUnique = async () => ({ mode: 'OFF' })
+    prismaMock.project.findFirst = async () => null
     prismaMock.project.findMany = async (args: Record<string, any>) => {
       projectQueries.push(args)
       return projectRows.slice(0, args.take)
@@ -221,6 +223,7 @@ async function demo() {
     assert.equal(capBody.boardsTruncated, true)
   } finally {
     prismaMock.project.findMany = originalProjectFindMany
+    prismaMock.project.findFirst = originalProjectFindFirst
     prismaMock.user.findUnique = originalUserFindUnique
     prismaMock.revokedToken.findFirst = originalRevokedTokenFindFirst
     prismaMock.logs.create = originalLogsCreate

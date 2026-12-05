@@ -133,7 +133,7 @@ const handler: NextApiHandler = async (req, res) => {
     });
     return res.status(result.status).json(result.body);
   } catch (error) {
-    console.error(error);
+    console.error("[estimate/setEstimate] request failed");
     return res.status(400).json({ message: JSON.stringify(error) });
   }
 };

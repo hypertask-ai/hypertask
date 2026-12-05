@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const ai = require("ai");
 const { z } = require("zod");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const { extractTaskWriterProperties } = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
@@ -56,11 +57,13 @@ function harness(env = local) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     const output = { exports: {} };
+    const consoleStub = { info: (...args) => logs.push(args.join(" ")) };
+    const requireModule = withModelProviderModules((id) => mocks[id] ?? require(id), { process: { env: runtimeEnv }, URL, ReadableStream, performance, setTimeout, clearTimeout, console: consoleStub });
     vm.runInNewContext(code, {
       module: output, exports: output.exports,
-      require: (id) => mocks[id] ?? require(id),
+      require: requireModule,
       process: { env: runtimeEnv }, URL, ReadableStream, performance, setTimeout, clearTimeout,
-      console: { info: (...args) => logs.push(args.join(" ")) },
+      console: consoleStub,
     }, { filename });
     return output.exports;
   }

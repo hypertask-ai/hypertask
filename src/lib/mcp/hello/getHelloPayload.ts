@@ -8,6 +8,7 @@ import {
   type McpAuthContext,
 } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { DECISIONS_GUIDANCE } from '@/lib/mcp/decisionsGuidance'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 
@@ -60,11 +61,6 @@ async function helloGuidedStart(
   ctx: McpAuthContext,
   where: Prisma.ProjectWhereInput
 ) {
-  const [{ isFeatureEnabled }, { HTPR_7519_LOGIN_GUIDED_START_FLAG }] = await Promise.all([
-    import('@/lib/flags'),
-    import('@/lib/flags/definitions/htpr-7519-login-guided-start'),
-  ])
-  if (!(await isFeatureEnabled(HTPR_7519_LOGIN_GUIDED_START_FLAG, ctx.user.id))) return {}
   const newestBoard = await prisma.project.findFirst({
     where,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -241,7 +237,7 @@ export async function handleHelloRequest(request: NextRequest) {
     const payload = await getHelloPayload(ctx)
     return NextResponse.json({ success: true, ...payload })
   } catch (error) {
-    console.error('[MCP Hello] Error:', error)
+    reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }

@@ -225,7 +225,7 @@ test("board drag writes are counted while in flight", async () => {
   let finish;
   const { default: moveTaskHandler, pendingBoardMoves } = load(
     "src/utils/api/global/apiHelpers/moveTaskHandler.ts",
-    { axios: { __esModule: true, default: { put: () => new Promise((resolve) => { finish = resolve; }) } }, "react-hot-toast": { __esModule: true, default: { error: () => {} } } },
+    { "@/lib/httpClient": { putJson: () => new Promise((resolve) => { finish = resolve; }) }, "react-hot-toast": { __esModule: true, default: { error: () => {} } }, "@/lib/errors/userError": { notifyError() {} } },
   );
   assert.equal(pendingBoardMoves(), 0);
   const move = moveTaskHandler("Doing", 9, 77, "0", 5);
@@ -273,8 +273,10 @@ async function boardReturn(t, flagOn) {
     "next/navigation": { usePathname: () => window.location.pathname, useRouter: () => ({ replace: () => {}, refresh: () => {} }) },
     "@tanstack/react-query": rq,
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) }, "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : true) },
+    "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : key !== flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG) },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache,
+    "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
   }).default;
   const renderer = createRoot(document.getElementById("root"));

@@ -5,9 +5,9 @@ import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { projectDisplayDate } from "@/lib/firstScreen/display";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   IUserDraft,
   USER_DRAFTS_QUERY_KEY,
@@ -56,14 +56,14 @@ const InboxDraftRow = ({
     );
 
     try {
-      await axios.post("/api/drafts/archiveDraft", { draftId: draft.id });
-    } catch {
+      await postJsonWithResponse("/api/drafts/archiveDraft", { draftId: draft.id });
+    } catch (error) {
       queryClient.setQueryData<IUserDraft[]>(queryKey, (currentDrafts = []) =>
         currentDrafts.map((item) =>
           item.id === draft.id && previousDraft ? previousDraft : item,
         ),
       );
-      toast.error("Draft wasn’t archived. Try again.");
+      notifyError(error, { action: "archive-draft", fallback: "Draft wasn’t archived. Try again." });
     } finally {
       setIsArchiving(false);
     }

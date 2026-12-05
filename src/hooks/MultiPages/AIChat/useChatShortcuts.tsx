@@ -1,4 +1,4 @@
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
@@ -70,8 +70,8 @@ export function useChatShortcuts(options: {
         chat.restoreChat();
         focusComposer();
         const startNewChat = chat.chatWindows?.enabled ? chat.chatWindows.openNewChatWindow : options.onNewChat ?? chat.startNewSession;
-        void Promise.resolve().then(() => startNewChat()).catch(() => {
-          toast.error("Couldn’t start a new chat. Try again.");
+        void Promise.resolve().then(() => startNewChat()).catch((error) => {
+          notifyError(error, { action: "start-new-chat", fallback: "Couldn’t start a new chat. Try again." });
         }).finally(() => {
           starting.current = false;
         });

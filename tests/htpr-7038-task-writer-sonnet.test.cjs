@@ -5,6 +5,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const ai = require("ai");
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
@@ -30,10 +31,12 @@ function moduleWithStubs(file, stubs) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const loadedModule = { exports: {} };
+  const processStub = { env: { AI_GATEWAY_API_KEY: sharedKey } };
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)), { process: processStub, performance, setTimeout, clearTimeout, ReadableStream, Response, TextEncoder, Error });
   vm.runInNewContext(code, {
     module: loadedModule, exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)),
-    process: { env: { AI_GATEWAY_API_KEY: sharedKey } },
+    require: requireModule,
+    process: processStub,
     performance, setTimeout, clearTimeout, ReadableStream, Response, TextEncoder, Error,
     console: { log() {}, info() {}, warn() {}, error() {} },
   }, { filename });

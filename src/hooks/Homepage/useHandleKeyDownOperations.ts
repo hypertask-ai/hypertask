@@ -8,6 +8,7 @@ import { useRecoilState, useRecoilValue, useSetRecoilState } from '@/lib/state'
 import { useStore } from 'jotai'
 import { useUndoContext } from '../General/useUndo'
 import toast from 'react-hot-toast'
+import { notifyError } from "@/lib/errors/userError"
 import { throttle, returnSortedItems, returnIfModalOrInputActive, isAIChatElementFocused } from '@/utils/helperFunctions/helperFunctions'
 import globalConstants from '@/lib/constants'
 import UpdateKanban from '../MultiPages/useUpdateTaskInBoards'
@@ -31,7 +32,7 @@ import { buildBuiltinViewContext, isBuiltinViewId, taskInColumn } from '@/lib/co
 import { useToggleShowArchivedOnBoard } from './useShowArchivedOnBoard'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 import { shouldIgnoreTaskShortcutTarget } from '@/lib/keyboard/taskShortcuts'
 
@@ -47,7 +48,6 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG)
     const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
     const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG)
-    const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG)
     const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
     const blockedByMeListEnabled = useFlag(HTPR_8826_BLOCKED_BY_ME_LIST_FLAG);
     const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
@@ -97,7 +97,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
           queryClient.invalidateQueries({ queryKey: ["time", "report"] }),
         ]);
       } catch (error: any) {
-        toast.error(error?.message ?? "Unable to update timer");
+        notifyError(error, { action: "toggle-task-timer", fallback: "Unable to update timer" });
       } finally {
         timerToggling.current = false;
       }
@@ -298,8 +298,8 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       if (filteredSections[i].items.length > 0) {
         const item = filteredSections[i].items[0]
         const sectionEls = document.getElementById("sectionsContainer")!.children;
-        // @ts-expect-error Element does not declare focus on this DOM collection.
-        sectionEls[i].focus()
+        const sectionEl = sectionEls[i];
+        if (sectionEl instanceof HTMLElement) sectionEl.focus()
         updateActiveItemAndItemInView(item.id, _currentProject.id, getActiveSection());
         break;
       }
@@ -501,7 +501,7 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       _currentProject.id,
     ])
     const filterRuntimeContext = {
-      legacyAgentAssigneeMatch: !assigneeFixEnabled,
+      legacyAgentAssigneeMatch: !true,
       agentCreatorFilterEnabled,
       legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
       blockedByMeListEnabled,

@@ -348,6 +348,7 @@ function renderTaskTitle(task, { descriptionStart, onSizing = noop } = {}) {
     "@/lib/state": { useRecoilState: () => [null, noop], useRecoilValue: () => false },
     "@/utils/api/Task Detail": {},
     "react-hot-toast": { default: noop },
+    "@/lib/errors/userError": { notifyError: noop },
     "@/lib/constants/TaskDetail": {},
     "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigate: noop }) },
     "@/hooks/MultiPages/useClickOutside": { default: noop },
@@ -405,6 +406,7 @@ test("a disabled board's empty Time row is absent before and after its summary l
     react: React,
     "@/lib/constants": { default: {} },
     "react-hot-toast": { default: noop },
+    "@/lib/errors/userError": { notifyError: noop },
     "@/components/Common/Tooltip": { default: noop },
     "@/components/Modals/TimeLog/TimeLogModal": { default: noop },
     "@/hooks/Task Detail/useTimeTracking": { useTaskTime: () => ({ data, dataUpdatedAt: 0 }), useTimerNow: () => 0 },
@@ -491,7 +493,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     useFlag: () => true,
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
-    HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
     HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability",

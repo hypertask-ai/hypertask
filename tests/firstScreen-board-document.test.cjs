@@ -8,21 +8,21 @@ const mock = (name, exports) => {
   const id = name.startsWith('src/') ? path.join(root, name) : require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 };
-let cookieValues = {}, desktopChat = false, response, calls = [], delay = 0, failRead = false, assigneeFix, cardStability = false, savedParts, preferenceReads = [];
+let cookieValues = {}, coldSsr = false, requestUserAgent = '', response, calls = [], delay = 0, failRead = false, cardStability = false, savedParts, preferenceReads = [];
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
 mock('next/headers', { cookies: async () => ({ get: key => cookieValues[key] ? { value: cookieValues[key] } : undefined }),
-  headers: async () => new Headers({ 'x-ht-board-document-route': '/project?id=15&view=default' }) });
+  headers: async () => new Headers({ 'x-ht-board-document-route': '/project?id=15&view=default', ...(requestUserAgent ? { 'user-agent': requestUserAgent } : {}) }) });
 mock('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => {
   const user = await require('../src/lib/auth/serverUser.ts').getServerCookieUser();
   return user ? { userId: user.id, source: 'better-auth' } : null;
 } });
 mock('src/lib/agents/boardAccessRequests/service.ts', { getOwnerBoardAccessNotifications: async () => [] });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === user.id ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, 'htpr-7406-desktop-server-board': desktopChat, ...(assigneeFix === undefined ? {} : { 'htpr-7725-saved-view-assignee': assigneeFix }), ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}) }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, ...(cardStability ? { 'htpr-9889-board-card-stability': true } : {}), ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
 mock('src/utils/controllers/projects/getBoardTasks.ts', { __esModule: true, default: async (...args) => {
   calls.push(args); if (failRead) throw Error('Disposable read failure');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -36,7 +36,7 @@ mock('src/utils/controllers/users/fetch_preferences.ts', { fetchUserPreferenceCo
 } });
 const { signSession } = require('../src/lib/auth/session.ts');
 const { DEFAULT_TABLE_COLUMNS } = require('../src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
-const { BOARD_DISPLAY_COOKIE, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
+const { BOARD_DISPLAY_COOKIE, defaultBoardDisplay, parseBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 const { readBoardDocument, getServerBoardDocument } = require('../src/lib/firstScreen/serverBoardDocument.ts');
 const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'board', theme: 'porcelain',
   railCollapsed: true, quickTips: true, draftsFirst: false, isMobile: true,
@@ -49,7 +49,7 @@ const fixture = { project: { id: 15, title: 'Authorized board', section: [{ id: 
   tasks: [{ id: 1, title: 'Authorized card', projectId: 15, sectionId: 1, ranking: 'A0100', status: 'Normal',
     taskLabels: [], assignees: [], notifications: [], subTasks: [], description_: { content: '<p>API-flagged instant open</p>' } }], allViews: [] };
 function reset() {
-  desktopChat = false; assigneeFix = undefined; cardStability = false; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
+  cardStability = false; coldSsr = false; requestUserAgent = ''; savedParts = undefined; preferenceReads = []; calls = []; delay = 0; failRead = false; response = { status: 200, json: structuredClone(fixture) };
   cookieValues = { nookies_user: JSON.stringify({ id: 985 }), ht_session: signSession({ id: 985, email: user.email }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
 }
 
@@ -57,7 +57,7 @@ test('matching signed user uses the exact controller arguments and complete live
   reset();
   const snapshot = await readBoardDocument('/project?id=15', JSON.stringify(display));
   assert.ok(snapshot);
-  assert.deepEqual(calls, [[15, 985, 985]]);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   assert.equal(snapshot.scope.accountId, 985);
   assert.equal(snapshot.completeness, 'complete');
   assert.equal(snapshot.projectsCompleteness, 'active-board-only');
@@ -109,7 +109,7 @@ test('guest document contains only the tasks, sections and private views returne
   assert.deepEqual(snapshot.data.payload.tasks, response.json.tasks);
   assert.deepEqual(snapshot.data.payload.allViews, response.json.allViews);
   assert.deepEqual(snapshot.data.payload.project.section, response.json.project.section);
-  assert.deepEqual(calls, [[15, 985, 985]]);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   user.email = 'qa@example.invalid';
 });
 
@@ -138,19 +138,16 @@ test('display cookie is account scoped, validated and rejects unsupported open d
     assert.equal(parseBoardDisplay(value, 985), null);
 });
 
-test('desktop default-open and pinned chat board documents require the desktop server-board flag', async () => {
+test('desktop default-open and pinned chat board documents need saved chat geometry', async () => {
   for (const chat of [{ openChat: true, chatPinned: false }, { openChat: false, chatPinned: true, chatSuppressed: true }]) {
     reset();
     const value = JSON.stringify({ ...display, isMobile: false,
       board: { ...display.board, ...chat, chatWidth: 517, chatSidebarMode: true } });
-    assert.equal(await readBoardDocument('/project?id=15', value), null);
-    assert.deepEqual(calls, []);
-    desktopChat = true;
     const snapshot = await readBoardDocument('/project?id=15', value);
     assert.ok(snapshot);
     assert.equal(snapshot.display.board.chatWidth, 517);
     assert.equal(snapshot.display.board.chatSidebarMode, true);
-    assert.deepEqual(calls, [[15, 985, 985]]);
+    assert.deepEqual(calls, [[15, 985, 985, { parallel: false }]]);
   }
 });
 
@@ -163,9 +160,8 @@ test('the board document is still allowed without the ticket flag and never prod
   assert.equal(await getServerTicketShell(), null);
 });
 
-test('server first paint applies the URL human assignee filter by default and honors flag Off', async () => {
-  for (const flag of [undefined, true, false]) {
-    reset(); assigneeFix = flag;
+test('server first paint applies the URL human assignee filter by default', async () => {
+    reset();
     const column = { ...fixture.project.section[0], visibility: true };
     const defaultView = {
       id: 'default-view', slug: 'all-tasks', board_columns_view: [column],
@@ -191,8 +187,7 @@ test('server first paint applies the URL human assignee filter by default and ho
     assert.ok(snapshot);
     const project = snapshot.data.projects.updatedProjects[0];
     assert.equal(project.project_view.user_project_views[0].appliedView.id, humanView.id);
-    assert.deepEqual(project.filteredSections.flatMap(section => section.items.map(task => task.id)), flag === false ? [1, 2] : [2]);
-  }
+    assert.deepEqual(project.filteredSections.flatMap(section => section.items.map(task => task.id)), [2]);
 });
 
 test('flag on, a display cookie without card parts gets the saved card parts from the server', async () => {
@@ -224,4 +219,54 @@ test('flag on, a slow saved card parts read never costs the server first paint',
   } finally {
     slow.fetchUserPreferenceController = original;
   }
+});
+
+test('a cold visit without display preferences renders the board from the browser first-visit defaults', async () => {
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE];
+  assert.equal(await readBoardDocument('/project?id=15', undefined), null);
+  assert.deepEqual(calls, []);
+  coldSsr = true;
+  const snapshot = await readBoardDocument('/project?id=15', undefined);
+  assert.ok(snapshot);
+  assert.deepEqual(calls, [[15, 985, 985, { parallel: true }]]);
+  assert.equal(snapshot.scope.accountId, 985);
+  assert.equal(snapshot.display.boardLayout, 'board');
+  assert.equal(snapshot.display.theme, 'porcelain');
+  assert.equal(snapshot.display.railCollapsed, true);
+  assert.equal(snapshot.display.quickTips, true);
+  assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.display.defaulted, true);
+  assert.deepEqual(snapshot.display.board.tableColumns, DEFAULT_TABLE_COLUMNS);
+  assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
+  assert.equal(snapshot.display.board.railOn, true);
+  assert.equal(snapshot.display.board.openChat, false);
+  assert.equal(snapshot.display.board.keepChatClosed, true);
+  assert.equal(snapshot.display.board.chatWidth, undefined);
+  assert.equal(snapshot.display.board.chatPinned, false);
+  assert.equal(snapshot.display.board.chatSuppressed, false);
+  assert.equal(snapshot.data.projects.updatedProjects[0].tasks[0].title, 'Authorized card');
+});
+
+test('the cold fallback display stays parseable as a saved display without saved geometry', () => {
+  for (const isMobile of [false, true]) {
+    const fallback = defaultBoardDisplay(985, { isMobile });
+    assert.equal(fallback.defaulted, true);
+    assert.equal(fallback.railCollapsed, true);
+    assert.equal(fallback.board.openChat, false);
+    assert.equal(fallback.board.keepChatClosed, true);
+    assert.equal(fallback.board.chatWidth, undefined);
+    assert.equal(fallback.board.chatSidebarMode, undefined);
+    assert.ok(parseBoardDisplay(JSON.stringify(fallback), 985));
+  }
+});
+
+test('flag on, a cold phone visit renders the board without the desktop chat flag or column', async () => {
+  reset(); delete cookieValues[BOARD_DISPLAY_COOKIE]; requestUserAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)';
+  assert.equal(await readBoardDocument('/project?id=15', undefined), null);
+  coldSsr = true;
+  const snapshot = await readBoardDocument('/project?id=15', undefined);
+  assert.ok(snapshot);
+  assert.equal(snapshot.display.isMobile, true);
+  assert.equal(snapshot.display.board.chatWidth, undefined);
+  assert.equal(snapshot.display.board.chatSidebarMode, undefined);
 });

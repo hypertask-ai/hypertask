@@ -80,7 +80,7 @@ for (const body of [{}, { reply_to_comment_id: 12 }, { reply_to_invocation_id: 1
   test(`untyped notes remain hidden despite old exceptions: ${JSON.stringify(body)}`, async () => {
     const h = setup({ flag: false })
     const response = await h.post({ ...body, text: `<p>Next: ${long}</p>` })
-    assert.equal(response.status, 201)
+    assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     assert.equal(response.body.visibleToPeople, false)
     assert.equal(h.calls.comments.length + h.calls.broadcasts.length, 0)
@@ -91,7 +91,7 @@ for (const body of [{}, { reply_to_comment_id: 12 }, { reply_to_invocation_id: 1
 test('without kind, agent progress stays in the log', async () => {
   const h = setup()
   const response = await h.post({ text: 'Next: release checks.' })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(h.calls.comments.length + h.calls.broadcasts.length, 0)
 })
@@ -207,19 +207,21 @@ test('failed logging releases the idempotency claim so the same request can reco
   assert.equal((await h.post({ text: 'Next: release checks.' }, 'recoverable-note')).status, 503)
   options.noActivity = false
   const recovered = await h.post({ text: 'Next: release checks.' }, 'recoverable-note')
-  assert.equal(recovered.status, 201)
+  assert.equal(recovered.status, 202)
   assert.equal(recovered.body.routedTo, 'log')
   assert.equal(h.calls.comments.length, 0)
   assert.equal(h.calls.activities.length, 2)
 })
 
 
-test('untyped embedded images require a people kind instead of losing their source', async () => {
-  const h = setup({ imageNoteLinks: false, formattedText: '<p>Evidence</p><img src="https://example.com/proof.png">' })
+test('untyped embedded images stay in the hidden agent log without losing their source', async () => {
+  const h = setup({ formattedText: '<p>Evidence</p><img src="https://example.com/proof.png">' })
   const response = await h.post()
-  assert.equal(response.status, 400)
-  assert.equal(response.body.field, 'kind')
-  assert.equal(h.calls.comments.length + h.calls.activities.length, 0)
+  assert.equal(response.status, 202)
+  assert.equal(response.body.routedTo, 'log')
+  assert.equal(response.body.visibleToPeople, false)
+  assert.equal(h.calls.comments.length, 0)
+  assert.equal(h.calls.activities.length, 1)
 })
 
 test('legacy comment edit passes the authenticated agent identity to the shared writer', async () => {

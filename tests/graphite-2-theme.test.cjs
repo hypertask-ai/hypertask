@@ -93,15 +93,15 @@ test("theme hook gates cookie reads and writes independently of Material", () =>
       "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : rounded },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "next/navigation": { useRouter: () => ({ refresh: () => refreshes++ }) },
-      nookies: { parseCookies: () => ({ theme: "graphite-2" }), default: { set: (...args) => written = args } },
+      "@/lib/clientCookies": { parseClientCookies: () => ({ theme: "graphite-2" }), setClientCookie: (...args) => written = args },
       react: { useEffect: () => {}, useState: () => ["dark"] },
       "@/lib/themePreferences": preferences,
     });
     const hook = useDarkMode();
     assert.equal(hook.currentTheme, enabled ? "graphite-2" : "system");
     hook.switchToTheme("graphite-2");
-    assert.equal(written[2], enabled ? "graphite-2" : "system");
-    assert.deepEqual(written[3], { maxAge: 600 * 60 * 24 * 7, path: "/" });
+    assert.equal(written[1], enabled ? "graphite-2" : "system");
+    assert.deepEqual(written[2], { maxAge: 600 * 60 * 24 * 7, path: "/" });
     assert.equal(refreshes, 1);
   }
 });
@@ -292,7 +292,7 @@ test("restored appearance and cookie writes respect each independent switch", ()
       "@/hooks/useFlag": { useFlag: () => true },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "next/navigation": { useRouter: () => ({ refresh() {} }) },
-      nookies: { parseCookies: () => ({ theme: "graphite" }), default: { set: (...args) => writes.push(args[2]) } },
+      "@/lib/clientCookies": { parseClientCookies: () => ({ theme: "graphite" }), setClientCookie: (...args) => writes.push(args[1]) },
       react: { useEffect() {}, useState: () => ["dark"] },
       "@/lib/themePreferences": preferences,
     });
@@ -322,7 +322,7 @@ test("dark toggle chooses an available opposite theme and never writes while loa
       "@/hooks/useFlag": { useFlag: key => key === flag && graphite2 },
       "@/lib/contexts/mobileContext": { useMobileView: () => false },
       "next/navigation": { useRouter: () => ({ refresh: () => refreshes++ }) },
-      nookies: { parseCookies: () => ({ theme }), default: { set: (_ctx, _key, value) => writes.push(value) } },
+      "@/lib/clientCookies": { parseClientCookies: () => ({ theme }), setClientCookie: (_key, value) => writes.push(value) },
       react: { useEffect() {}, useState: () => [system] },
       "@/lib/themePreferences": preferences,
     });

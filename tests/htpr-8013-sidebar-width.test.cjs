@@ -13,7 +13,7 @@ const config = require("../src/lib/configs/style.config.ts");
 const { useStore } = require("jotai");
 const { loader } = require("./helpers/htpr-7260-ui.cjs");
 
-function handle(enabled) {
+function handle() {
   const source = fs.readFileSync(path.join(__dirname, "../src/components/AI_CHAT/AiChatSidebarResizeHandle.tsx"), "utf8");
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
@@ -25,8 +25,6 @@ function handle(enabled) {
     "@/store": atoms,
     "@/lib/configs/style.config": config,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
-    "@/hooks/useFlag": { useFlag: () => enabled },
-    "@/lib/flags/definitions/htpr-8013-sidebar-width": { HTPR_8013_SIDEBAR_WIDTH_FLAG: "htpr-8013-sidebar-width" },
   };
   const exports = {};
   new Function("require", "exports", js)((name) => {
@@ -36,7 +34,7 @@ function handle(enabled) {
   return exports.AiChatSidebarResizeHandle;
 }
 
-async function fixture(t, enabled = true, mobileSidebar = false, pendingPanel = false) {
+async function fixture(t, mobileSidebar = false, pendingPanel = false) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai" });
   const previous = { window: global.window, document: global.document, IS_REACT_ACT_ENVIRONMENT: global.IS_REACT_ACT_ENVIRONMENT };
   Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
@@ -47,7 +45,7 @@ async function fixture(t, enabled = true, mobileSidebar = false, pendingPanel = 
   atoms = require("../src/store/index.ts");
   let root = createRoot(document.getElementById("root"));
   let store;
-  let Handle = handle(enabled);
+  let Handle = handle();
   const noop = () => null;
   const Mobile = React.createContext(mobileSidebar);
   const Sidebar = mobileSidebar ? loader({
@@ -74,7 +72,7 @@ async function fixture(t, enabled = true, mobileSidebar = false, pendingPanel = 
     "@/lib/state": state,
     "@/store": atoms,
     "@/lib/configs/style.config": config,
-    "@/hooks/useFlag": { useFlag: () => enabled, useFlagReady: () => true },
+    "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
     "@/lib/contexts/mobileContext": { MobileViewContext: Mobile },
     "@/lib/contexts/Multipages/AI_Agent/chatContext": { useOptionalAiChatContext: () => ({ isSidebarMode: true, showAiChatInterface: true, togglePopover: noop }) },
     "@/components/ProviderGlobal/useGlobalUIState": { useGlobalUIState: () => ({}) },
@@ -116,7 +114,7 @@ async function fixture(t, enabled = true, mobileSidebar = false, pendingPanel = 
       delete require.cache[require.resolve("../src/store/index.ts")];
       state = require("../src/lib/state.tsx");
       atoms = require("../src/store/index.ts");
-      Handle = handle(enabled);
+      Handle = handle();
       root = createRoot(document.getElementById("root"));
       await render(false);
       await React.act(async () => store.set(atoms.currentUserAtom, { id: 985 }));
@@ -157,39 +155,6 @@ test("drag preference survives narrow windows, remounts, reloads and account swi
   assert.equal(app.width(), 360);
 });
 
-test("flag off retains existing width clamping and does not save a per-account preference", async (t) => {
-  const app = await fixture(t, false);
-  await app.drag(400);
-  assert.equal(app.width(), 820);
-  await app.resize(800);
-  assert.equal(app.width(), 680);
-  await app.resize(1440);
-  assert.equal(app.width(), 680);
-  assert.equal(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), null);
-});
-
-test("first enable preserves the previous browser-wide width until the next drag", async (t) => {
-  const app = await fixture(t, false);
-  await app.drag(180);
-  assert.equal(app.width(), 600);
-  const Enabled = handle(true);
-  await app.render(false);
-  const node = document.getElementById("root");
-  const container = document.createElement("div");
-  node.appendChild(container);
-  const root = createRoot(container);
-  try {
-    await React.act(async () => root.render(React.createElement(state.StateRoot, {
-      initialValues: [[atoms.currentUserAtom, { id: 985 }], [atoms.aiChatSidebarWidthPxAtom, 600]],
-    }, React.createElement(Enabled))));
-    assert.equal(Number(node.querySelector('[role="separator"]').getAttribute("aria-valuenow")), 600);
-    window.dispatchEvent(new window.Event("pagehide"));
-    assert.equal(JSON.parse(localStorageValue()).aiChatSidebarPreferredWidths, undefined);
-  } finally {
-    await React.act(async () => root.unmount());
-  }
-});
-
 test("an untouched default keeps existing viewport clamping", async (t) => {
   const app = await fixture(t);
   assert.equal(app.width(), 420);
@@ -206,21 +171,19 @@ test("an untouched default keeps existing viewport clamping", async (t) => {
   assert.equal(app.width(), 420, "a deliberate drag to the default width is remembered");
 });
 
-for (const enabled of [false, true]) {
-  test(`phone chat preserves the legacy 340px search reservation after returning to desktop (remember width: ${enabled})`, async (t) => {
-    const app = await fixture(t, enabled, true);
-    assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340);
-    assert.equal(document.querySelector('[data-ai-chat-panel]').style.width, "", "phone chat stays full width");
-    const separator = document.querySelector('[role="separator"]');
-    assert.ok(separator.classList.contains("hidden"), "the desktop handle stays hidden on phones");
-    await app.resize(1440);
-    assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340, "an untouched width must not grow back to 420px");
-    assert.equal(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), null, "viewport changes never save a drag preference");
-  });
-}
+test("phone chat preserves the legacy 340px search reservation after returning to desktop", async (t) => {
+  const app = await fixture(t, true);
+  assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340);
+  assert.equal(document.querySelector('[data-ai-chat-panel]').style.width, "", "phone chat stays full width");
+  const separator = document.querySelector('[role="separator"]');
+  assert.ok(separator.classList.contains("hidden"), "the desktop handle stays hidden on phones");
+  await app.resize(1440);
+  assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340, "an untouched width must not grow back to 420px");
+  assert.equal(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), null, "viewport changes never save a drag preference");
+});
 
 test("phone chat clamps only the displayed width, not the user's saved AI chat width", async (t) => {
-  const app = await fixture(t, true, true);
+  const app = await fixture(t, true);
   await React.act(async () => app.store.set(atoms.aiChatSidebarPreferredWidthsAtom, { 985: 820 }));
   assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340);
   assert.deepEqual(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), { 985: 820 });
@@ -228,20 +191,8 @@ test("phone chat clamps only the displayed width, not the user's saved AI chat w
   assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 820);
 });
 
-for (const enabled of [false, true]) {
-  test(`opening phone chat clamps width before its lazy sheet mounts (remember width: ${enabled})`, async (t) => {
-    const app = await fixture(t, enabled, true, true);
-    assert.equal(document.querySelector('[role="separator"]'), null, "the lazy panel has not mounted its handle");
-    assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340);
-    assert.equal(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), null);
-    await app.resize(1440);
-    assert.equal(app.store.get(atoms.aiChatSidebarWidthPxAtom), 340);
-  });
-}
-
-for (const enabled of [false, true]) {
-  test(`resize keeps the latest untouched width while a render is pending (remember width: ${enabled})`, async (t) => {
-    const app = await fixture(t, enabled);
+test("resize keeps the latest untouched width while a render is pending", async (t) => {
+    const app = await fixture(t);
     assert.equal(app.width(), 420);
     await React.act(async () => {
       app.store.set(atoms.aiChatSidebarWidthPxAtom, 340);
@@ -250,4 +201,3 @@ for (const enabled of [false, true]) {
     assert.equal(app.width(), 340, "a stale render must not restore the old 420px default");
     assert.equal(app.store.get(atoms.aiChatSidebarPreferredWidthsAtom), null);
   });
-}

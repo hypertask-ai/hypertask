@@ -76,7 +76,7 @@ test('calendar/connections/custom-fields/CLI/raw-profile routes are not charged 
 test('existing chat transport rejects 429 rather than returning empty history or successful deletion', async () => {
   const error = Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: JSON.parse(text429) } });
   const api = load('src/utils/api/ai_chat/aiChatHelpers.ts', {
-    '@/utils/axiosClient': { default: { get: async () => { throw error; }, post: async () => { throw error; }, delete: async () => { throw error; } } },
+    '@/lib/api/httpClient': { httpClient: { get: async () => { throw error; }, post: async () => { throw error; }, delete: async () => { throw error; } } },
     '@/lib/constants': { default: {} },
   });
   for (const action of [() => api.AI_Chat_API.getAllSessions(), () => api.AI_Chat_API.deleteSession('session-1'), () => api.AI_Chat_API.createSessionNext()]) {
@@ -144,10 +144,10 @@ test('real page autosave functions retain local draft and version after 429 and 
   const generationRef = { current: { title: 0, content: 0 } }, pendingRef = { current: { title: false, content: false } }, versionRef = { current: 3 };
   const requests = [], notifications = [];
   let limited = true;
-  const saves = new Function('page', 'pageRoute', 'fetch', 'toast', 'window', 'generationRef', 'pendingRef', 'versionRef', 'setSaveStatus', 'setVersion', `${compiled}return {markPending, saveTitle, saveContent};`)(
+  const saves = new Function('page', 'pageRoute', 'fetch', 'notifyError', 'window', 'generationRef', 'pendingRef', 'versionRef', 'setSaveStatus', 'setVersion', `${compiled}return {markPending, saveTitle, saveContent};`)(
     { publicId: 'opaque-id' }, (id) => `/api/pages/${id}`,
     async (url, request) => { requests.push([url, JSON.parse(request.body)]); return new Response(limited ? text429 : '{"page":{"version":4}}', { status: limited ? 429 : 200 }); },
-    { error: (message) => notifications.push(message) }, { location: { reload: () => assert.fail('429 must not reload or clear the draft') } },
+    require('./helpers/notify-error-toasts.cjs').notifyInto(notifications), { location: { reload: () => assert.fail('429 must not reload or clear the draft') } },
     generationRef, pendingRef, versionRef, (status) => { state.status = status; }, (version) => { state.version = version; },
   );
   const oldError = console.error;
@@ -160,7 +160,7 @@ test('real page autosave functions retain local draft and version after 429 and 
     await saves.saveContent(state.content, generationRef.current.content);
     assert.deepEqual(state, { status: 'error', version: 3, title: 'Unsaved title', content: '<p>Unsaved content</p>' });
     assert.equal(versionRef.current, 3);
-    assert.deepEqual(notifications, ['Could not save the page title', 'Could not save the page']);
+    assert.deepEqual(notifications, Array(2).fill(JSON.parse(text429).error));
     limited = false;
     saves.markPending('content');
     await saves.saveContent(state.content, generationRef.current.content);

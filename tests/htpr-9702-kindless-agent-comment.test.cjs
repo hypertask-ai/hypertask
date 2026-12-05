@@ -25,7 +25,7 @@ function agentRunsStubs(calls, { reachable = true } = {}) {
 test('an agent comment with no kind is saved to the agent log and says where it went', async () => {
   const { post, calls } = setup()
   const response = await post()
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.success, true)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(response.body.visibleToPeople, false)
@@ -55,7 +55,7 @@ for (const [label, options, body] of [
   test(`an agent comment with no kind and ${label} is saved to the agent log`, async () => {
     const { post, calls } = setup(options)
     const response = await post(body)
-    assert.equal(response.status, 201)
+    assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     assert.equal(response.body.visibleToPeople, false)
     assert.equal(response.body.notice, AGENT_LOG_NOTE)

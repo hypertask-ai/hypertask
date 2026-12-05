@@ -2,9 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-7537-first-column-padding";
-
-function fixture({ enabled = true, width = 800, owner = "wrapper", empty = false, padding = 24 } = {}) {
+function fixture({ width = 800, owner = "wrapper", empty = false, padding = 24 } = {}) {
   const ui = mount();
   let activeSection = 1;
   let activeItem = empty ? null : 2;
@@ -46,7 +44,6 @@ function fixture({ enabled = true, width = 800, owner = "wrapper", empty = false
       useRecoilValue: () => ({ id: 15 }),
       useSetRecoilState: () => value => { activeSection = value; },
     },
-    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
     "./General/useProjectQuery": { useProjectQuery: () => ({
       updateActiveItemAndItemInView: item => { activeItem = item?.id ?? null; },
     }) },
@@ -87,24 +84,13 @@ for (const width of [800, 390]) {
   }
 }
 
-for (const enabled of [true, false]) {
-  for (const scrollLeft of [0, 12, 24, 400]) {
-    test(`flag ${enabled}, scrollLeft ${scrollLeft}: first-column focus ${enabled ? "resets to default" : "keeps legacy alignment"}`, () => {
-      const f = fixture({ enabled });
-      try {
-        f.scroller.scrollLeft = scrollLeft;
-        f.movement.focus.left();
-        assert.equal(f.scroller.scrollLeft, enabled ? 0 : Math.min(scrollLeft, 24));
-      } finally { f.close(); }
-    });
-  }
-  test(`flag ${enabled}: a fully visible later column does not scroll`, () => {
-    const f = fixture({ enabled });
+for (const scrollLeft of [0, 12, 24, 400]) {
+  test(`scrollLeft ${scrollLeft}: first-column focus resets to the default padding`, () => {
+    const f = fixture();
     try {
-      f.select(0);
-      f.scroller.scrollLeft = 150;
-      f.movement.focus.right();
-      assert.equal(f.scroller.scrollLeft, 150);
+      f.scroller.scrollLeft = scrollLeft;
+      f.movement.focus.left();
+      assert.equal(f.scroller.scrollLeft, 0);
     } finally { f.close(); }
   });
 }
@@ -125,13 +111,4 @@ test("first-column padding is not a hardcoded pixel offset", () => {
     assert.equal(f.scroller.scrollLeft, 0);
     assert.equal(f.strip.children[0].getBoundingClientRect().left, 48);
   } finally { f.close(); }
-});
-
-test("the ticket bugfix flag defaults to Everyone with small release risk", () => {
-  const definition = loader()(`src/lib/flags/definitions/${flagKey}.ts`).default;
-  assert.equal(definition.key, flagKey);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });

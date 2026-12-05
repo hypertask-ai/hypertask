@@ -44,10 +44,11 @@ export function getAuth() {
 
 export function debugFirebaseAdmin() {
   const app = getFirebaseAdmin()
+  const credential = app.options.credential as { clientEmail?: string; privateKey?: string } | undefined
   return {
     projectId: app.options.projectId,
-    clientEmail: (app.options.credential as any)?.clientEmail,
-    hasPrivateKey: !!(app.options.credential as any)?.privateKey,
+    clientEmail: credential?.clientEmail,
+    hasPrivateKey: !!credential?.privateKey,
     appName: app.name,
   }
 }

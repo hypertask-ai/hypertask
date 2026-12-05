@@ -2,7 +2,6 @@
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_8207_QWEN_MAX_BYOK_FLAG } from "@/lib/flags/definitions/htpr-8207-qwen-max-byok";
 import { aiModelOptions, getAiModelOptionById, isAiModelOptionVisible, isGrokGemini4ModelKey, isHtpr8207ModelKey } from "@/lib/aiModelOptions";
 import { canPinModelOption } from "@/lib/nativeAgent/modelPin";
 import { cn } from "@/utils/undoActions/helperFuncs";
@@ -55,15 +54,12 @@ export function AgentConfigForm({
   handleImportantToggle, currentUser,
 }: Props) {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const htpr8207ModelsEnabled = useFlag(HTPR_8207_QWEN_MAX_BYOK_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
     ? aiModelOptions
     : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
-  const ticketModelOptions = htpr8207ModelsEnabled
-    ? gatedModelOptions
-    : gatedModelOptions.filter((option) => !isHtpr8207ModelKey(option.modelKey));
+  const ticketModelOptions = gatedModelOptions;
   const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));

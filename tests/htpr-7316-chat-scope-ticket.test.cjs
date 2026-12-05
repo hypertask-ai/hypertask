@@ -126,7 +126,7 @@ test("model turn uses the existing authorized builder for only the chosen ticket
   assert.deepEqual(query.where, { id: { in: [42] }, project: { ...h.access, id: 15 } });
   assert.equal(query.select.title, true);
   assert.equal(query.select.description_.select.content, true);
-  assert.equal(query.select.comments.take, 200);
+  assert.equal(query.select.comments.take, 20);
 });
 
 test("ticket scope feature definition is registered with the Everyone default and release risk", () => {

@@ -4,8 +4,6 @@ import { findTaskByIdentifier } from "@/lib/mcp/tasks/resolveTask";
 import { Prisma } from "@prisma/client";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8896_SKIP_TAKEN_WORK_FLAG } from "@/lib/flags/definitions/htpr-8896-skip-taken-work";
 import { loadTaskAgentActivities, mapRelatedTaskContext, relatedTaskContextSelect } from "@/lib/mcp/tasks/relatedTaskContext";
 import { taskMcpGetInclude } from "@/lib/mcp/tasks/mappers";
 import { mcpVisibleAgentSelect, mapVisibleMcpAgent } from "@/lib/mcp/agents";
@@ -157,21 +155,15 @@ export function createTaskContextTool(context: ToolContext) {
           mappedTask.description,
           ...prComments.flatMap((comment) => [comment.text, comment.commentText])
         );
-        const showActiveLog = await isFeatureEnabled(
-          HTPR_8896_SKIP_TAKEN_WORK_FLAG,
+        const agentActivities = (await loadTaskAgentActivities(
+          { id: resolvedTask.id, projectId: input.project_id },
           user.id,
-        );
-        const agentActivities = showActiveLog
-          ? (await loadTaskAgentActivities(
-              { id: resolvedTask.id, projectId: input.project_id },
-              user.id,
-              relatedTaskAccess,
-              true,
-            )).map((activity) => ({
-              ...activity,
-              text: stripInlineDataUris(activity.text),
-            }))
-          : undefined;
+          relatedTaskAccess,
+          true,
+        )).map((activity) => ({
+          ...activity,
+          text: stripInlineDataUris(activity.text),
+        }));
 
         return sanitizeForJson({
           success: true,

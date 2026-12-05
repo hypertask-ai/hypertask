@@ -48,7 +48,6 @@ test("the learn endpoint seeds two scoped practice notifications", () => {
   assert.match(route, /ensureLearnTutorialInbox\(\{/);
   assert.match(route, /validateLearnTutorialInboxTargets\(\{/);
   assert.match(route, /tutorialInboxTargets/);
-  assert.match(route, /parsedBody === null/);
   assert.match(route, /Invalid tutorial bootstrap request/);
 });
 

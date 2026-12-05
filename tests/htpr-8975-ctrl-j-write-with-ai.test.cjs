@@ -58,7 +58,7 @@ function globalShortcut() {
     react: { useEffect: (effect) => effect() },
     "@/lib/constants/commandCenterShortcut": load("src/lib/constants/commandCenterShortcut.ts"),
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/keys": { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: "a", HTPR_7571_INBOX_CTRLK_CLOSE_FLAG: "b" },
+    "@/lib/flags/keys": { HTPR_7547_SEARCH_LAZY_CLOSED_FLAG: "a" },
     "@/lib/state": { useSetRecoilState: () => (value) => calls.push(["palette", value]) },
     "@/store": { showCommandsAtom: "commands" },
     "@/models/enums": { CommandMode: { Command: "command" } },
@@ -134,7 +134,8 @@ function panel(t, { onClose = () => {}, onParentKeyDown } = {}) {
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/utils/helperFunctions/sanitizeHtml": { sanitizeAiHtml: (html) => html },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "react-hot-toast": { default: { dismiss: () => {}, error: () => {}, promise: (request) => request } },
+    "react-hot-toast": { default: { dismiss: () => {}, loading: () => {}, success: () => {} } },
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>");
   const globals = {

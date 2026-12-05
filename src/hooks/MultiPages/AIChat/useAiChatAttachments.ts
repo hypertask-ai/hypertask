@@ -1,7 +1,7 @@
 import { sidebarChatHeaders } from "@/lib/agents/chatViewerState";
 import { useCallback } from "react";
 import { IChatSession } from "@/models/model";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { mcpAuthorizationHeaders } from "@/lib/mcp/bearerAuth";
 import { FileItem } from "@/components/Common/AttachmentsUpload/FileUploadHandler";
 import { convertFileToBase64, getFileTypeFromBase64 } from "@/utils/helperFunctions/helperFunctions";
@@ -28,7 +28,7 @@ export function useAiChatAttachments(context: Context) {
     const assistantMessageId = streamingAssistantMessageRef.current;
     const streamId = streamingRequestRef.current;
     if (!assistantMessageId || !streamId) {
-      toast.error("Couldn’t identify the active reply. Try Stop again.");
+      notifyError(new Error("Couldn’t identify the active reply. Try Stop again."), { action: "cancel-ai-stream", fallback: "Couldn’t identify the active reply. Try Stop again.", bucket: "user" });
       return;
     }
     const clearStreamingState = () => {
@@ -75,14 +75,13 @@ export function useAiChatAttachments(context: Context) {
         return;
       }
       if (!response.ok || result?.success !== true) {
-        throw new Error(result?.error || "The active reply could not be stopped");
+        throw Object.assign(new Error(result?.error || "The active reply could not be stopped"), { status: response.status, response: { status: response.status, data: result } });
       }
       console.log("🔥 Cancel response:", result);
 
       clearStreamingState();
     } catch (error) {
-      console.error("🔥 Error cancelling stream:", error);
-      toast.error("Couldn’t stop the reply. Try Stop again.");
+      notifyError(error, { action: "cancel-ai-stream", fallback: "Couldn’t stop the reply. Try Stop again." });
     }
   };
 

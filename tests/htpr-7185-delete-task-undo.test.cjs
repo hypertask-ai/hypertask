@@ -11,7 +11,6 @@ const { createRoot } = require("react-dom/client");
 const hotToast = require("react-hot-toast");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7185-delete-task-undo";
 const mobileContext = React.createContext(false);
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const compile = (source) => ts.transpileModule(source, {
@@ -47,10 +46,7 @@ function boardActions(env) {
 const undoToast = load("src/components/undoToast/index.tsx", {
   "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
   "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
-  "@/hooks/useFlag": { useFlag: () => false },
-  "@/lib/flags/definitions/htpr-8097-mobile-undo-toast": { HTPR_8097_MOBILE_UNDO_TOAST_FLAG: "htpr-8097-mobile-undo-toast" },
-  "@/lib/flags/keys": { HTPR_7657_ONE_TOAST_FLAG: "htpr-7657-one-toast" },
-  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => [] },
+  "@/lib/toastIdsToDismiss": { toastIdsToDismiss: () => ({ toasts: [], undoToasts: [] }) },
   "@/lib/constants/appShellRail": { APP_SHELL_RAIL_OFFSET: "48px" },
 });
 const undoWindow = load("src/hooks/General/undoWindow.ts", {});
@@ -58,7 +54,7 @@ const taskConfig = load("src/lib/configs/taskDetail.config.ts", {
   "@/utils/htmlEscape": load("src/utils/htmlEscape.ts", {}),
 }).default;
 
-async function fixture(t, flagOn, failDelete = false) {
+async function fixture(t, failDelete = false) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/detail/project-42/7" });
   const previous = {};
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, MutationObserver: dom.window.MutationObserver, KeyboardEvent: dom.window.KeyboardEvent, IS_REACT_ACT_ENVIRONMENT: true, matchMedia: () => ({ matches: false }) })) {
@@ -85,6 +81,7 @@ async function fixture(t, flagOn, failDelete = false) {
     archiveTask: async (id, status) => { assert.equal(id, 101); row.status = status; },
   };
   const actions = load("src/utils/undoActions/helperFuncs.ts", {
+    "@/lib/httpClient": {},
     "@/lib/constants/APIRouteConstants": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
     "../api/global": { default: globalAPIHandlers },
@@ -94,6 +91,7 @@ async function fixture(t, flagOn, failDelete = false) {
     "@/components/undoToast": undoToast,
     "./undoWindow": undoWindow,
     "@/lib/contexts/mobileContext": { MobileViewContext: mobileContext },
+    "@/lib/errors/userError": { notifyError() {} },
   });
   const { reconcileActiveBoardTasks } = load("src/lib/boardSync/reconcileActiveBoardQuery.ts", {
     "@/utils/api/Homepage": {
@@ -114,7 +112,7 @@ async function fixture(t, flagOn, failDelete = false) {
     setCurrentTask: (update) => { context.currentTask = update(context.currentTask); },
     onGoback: () => navigate("Back"), navigate,
   };
-  const useFlag = (key) => key === flagKey && flagOn;
+  const useFlag = () => false;
   let shared;
   const detailModule = load("src/app/detail/[...slug]/useTaskDetailModalActions.tsx", {
     "@/utils/api/global": { default: globalAPIHandlers },
@@ -125,6 +123,7 @@ async function fixture(t, flagOn, failDelete = false) {
     "@/components/undoToast": undoToast,
   });
   const paletteModule = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
+    "@/lib/httpClient": {},
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },
     "@/hooks/General/useCopyURL": { default: () => ({}) },
     "next/navigation": { usePathname: () => "/detail/project-42/7" },
@@ -138,6 +137,7 @@ async function fixture(t, flagOn, failDelete = false) {
     "../Tasks": { useRemoveParentTask: () => ({}) },
     "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({}) },
     "@/hooks/useFlag": { useFlag },
+    "@/lib/errors/userError": { notifyError() {} },
   });
   const keymap = load("src/app/detail/[...slug]/taskDetailNavigationKeymap.ts", {
     "@/lib/configs/taskDetail.config": { default: taskConfig },
@@ -194,20 +194,10 @@ async function fixture(t, flagOn, failDelete = false) {
   };
 }
 
-test("the discovered bugfix is enabled for ordinary customers by default with a release risk", () => {
-  const flags = load("src/lib/flags.ts", { "@/lib/prisma": { default: {} } });
-  assert.equal(flags.featureFlagModeEnabled(flags.defaultFeatureFlagMode(flagKey), false, false), true);
-  assert.equal(flags.featureFlagModeEnabled("OFF", false, false), false);
-  const definition = require("./helpers/flag-files.cjs").definitions().find(item => item.key === flagKey);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.match(definition.releaseRisk.reason, /restore/);
-});
-
 for (const entry of ["palette", "hash"]) {
   for (const trigger of ["click", "shortcut"]) {
     test(`${entry} delete offers Undo and ${trigger} restores its original column`, async t => {
-      const f = await fixture(t, true);
+      const f = await fixture(t);
       await f.delete(entry);
       assert.equal(f.row.status, "Deleted");
       assert.deepEqual(f.project.sections.flatMap(section => section.items), []);
@@ -223,17 +213,8 @@ for (const entry of ["palette", "hash"]) {
       assert.match(document.body.textContent, /Nothing to undo/);
     });
   }
-  test(`${entry} flag off keeps the existing delete behavior`, async t => {
-    const f = await fixture(t, false);
-    await f.delete(entry);
-    assert.equal(f.row.status, "Deleted");
-    assert.deepEqual(f.navigations, [{ page: "Back", payload: undefined }]);
-    assert.equal(f.undo().undoData.length, entry === "palette" ? 1 : 0);
-    if (entry === "palette") assert.match(document.body.textContent, /Undo task delete/);
-    else assert.match(document.body.textContent, /Task deleted/);
-  });
   test(`${entry} refusal or cancellation never registers a deletion undo`, async t => {
-    const f = await fixture(t, true, true);
+    const f = await fixture(t, true);
     await f.delete(entry, false);
     assert.equal(f.row.status, "Normal");
     assert.equal(f.undo().undoData.length, 0);

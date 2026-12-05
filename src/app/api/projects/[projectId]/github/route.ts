@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 
 import { getGithubConnectPrincipal, isTrustedMutationOrigin, noStore } from "@/app/api/github/_lib";
 import { checkRestRateLimit } from "@/lib/api/rateLimit";
@@ -13,6 +14,11 @@ export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ projectId: string }> };
 
+const repositorySelectionSchema = z.object({
+  repositoryIds: z.array(z.string()).max(50),
+  version: z.string().min(1).max(256),
+});
+
 async function handle(request: NextRequest, context: RouteContext, mutation: boolean) {
   const principal = await getGithubConnectPrincipal(request);
   if (principal.status === "unauthorized") return noStore({ error: "not_signed_in" }, 401);
@@ -22,13 +28,13 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   const { projectId: rawProjectId } = await context.params;
   const projectId = /^[1-9][0-9]{0,9}$/.test(rawProjectId) ? Number(rawProjectId) : NaN;
   if (!Number.isSafeInteger(projectId) || projectId > 2147483647) return noStore({ error: "not_found" }, 404);
-  let body: unknown;
+  let selection: z.infer<typeof repositorySelectionSchema> | undefined;
   if (mutation) {
-    try {
-      body = await request.json();
-    } catch {
-      return noStore({ error: "invalid" }, 400);
-    }
+    const parsed = repositorySelectionSchema.safeParse(
+      await request.json().catch(() => null),
+    );
+    if (!parsed.success) return noStore({ error: "invalid" }, 400);
+    selection = parsed.data;
   }
   const limited = await checkRestRateLimit(principal.userId, mutation ? "write" : "read");
   if (limited) {
@@ -37,7 +43,7 @@ async function handle(request: NextRequest, context: RouteContext, mutation: boo
   }
   try {
     const settings = mutation
-      ? await saveBoardGithubRepositories(principal.userId, projectId, body)
+      ? await saveBoardGithubRepositories(principal.userId, projectId, selection)
       : await getBoardGithubSettings(principal.userId, projectId);
     return noStore(settings, 200);
   } catch (error) {

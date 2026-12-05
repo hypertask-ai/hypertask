@@ -192,7 +192,6 @@ export async function POST(request: NextRequest) {
           ? await storedPageContentType({
               content: body.content as string,
               contentType: contentType as PageContentType,
-              userId: ctx.user.id,
             })
           : undefined,
         mode: mode as PageUpdateMode,
@@ -232,7 +231,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.error('[MCP Update Page] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

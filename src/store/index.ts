@@ -1,16 +1,16 @@
 import type { AiChatAutoOpenPreferences } from "@/lib/aiChat/autoOpenPreferences";
 import type { ChatWindowState } from "@/lib/aiChat/chatWindows";
-import { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
-import { DisplayDate } from "@/components/Modals/RemindMe/RemindMeComponent";
-import { Tgroup } from "@/components/sidebars/leftSidebar";
-import { IFilterSettings } from "@/models/Filters/model";
+import type { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
+import type { DisplayDate } from "@/components/Modals/RemindMe/RemindMeComponent";
+import type { Tgroup } from "@/components/sidebars/leftSidebar";
+import type { IFilterSettings } from "@/models/Filters/model";
 import { CommandMode } from "@/models/enums";
-import { IAgent, IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
+import type { IAgent, IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
 import { atom, recoilPersist, selectorFamily } from "@/lib/state";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
-import { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
-import { ITutorialAtom } from "@/models/InteractiveOnboarding/model";
-import { IAnnouncement } from "@/models/Announcements/model";
+import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
+import type { ITutorialAtom } from "@/models/InteractiveOnboarding/model";
+import type { IAnnouncement } from "@/models/Announcements/model";
 import { AI_CHAT_SIDEBAR_DEFAULT_PX } from "@/lib/configs/style.config";
 import type { StorePlanKind, StripeBillingInterval } from "@/lib/planFromStripePriceId";
 import {

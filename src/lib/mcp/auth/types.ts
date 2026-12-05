@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusal'
 import type { AgentRole } from '@/lib/mcp/agents/scopes'
 
 export type McpAuthContext = {
@@ -26,7 +27,11 @@ export function managementAgentTokenScope(
 ): AgentTokenTeamScope | undefined {
   if (!management?.teamId) return undefined
   if (!management.teamAccessBinding) {
-    throw new Error('Team-scoped management context has no access binding')
+    throw new RefusalError({
+      status: 403,
+      reason: 'forbidden',
+      message: 'Team-scoped management context has no access binding',
+    })
   }
   return {
     teamId: management.teamId,

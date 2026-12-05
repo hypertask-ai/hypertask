@@ -1,0 +1,4 @@
+ALTER TABLE "DevicePairing"
+  ALTER COLUMN "ownerId" DROP NOT NULL,
+  ALTER COLUMN "codeHash" DROP NOT NULL,
+  ALTER COLUMN "browserHash" DROP NOT NULL;

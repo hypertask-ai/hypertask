@@ -5,6 +5,7 @@ import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom } from "@/store";
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import useInviteCallbackHandlers from "@/hooks/MultiPages/useInviteCallbackHandlers";
 import { GetStartedButton } from "../GetStartedButton";
 
@@ -77,14 +78,14 @@ export const OnboardingScreen5: React.FC<IOnboardingScreen5> = ({
     setHasAttemptedSubmit(true);
 
     if (!currentUser) {
-      toast.error("User not found. Please refresh and try again.");
+      notifyError(new Error("User not found. Please refresh and try again."), { action: "onboarding-invite-user", fallback: "User not found. Please refresh and try again.", bucket: "user" });
       return;
     }
 
     const isValid = validateEmails();
 
     if (!isValid) {
-      toast.error("Please fix the invalid email addresses before continuing.");
+      notifyError(new Error("Please fix the invalid email addresses before continuing."), { action: "onboarding-invite-emails", fallback: "Please fix the invalid email addresses before continuing.", bucket: "user" });
       return;
     }
 

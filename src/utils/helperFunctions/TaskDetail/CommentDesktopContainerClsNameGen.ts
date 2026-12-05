@@ -11,7 +11,7 @@ import {
   IAiFeedbackLogActivity,
   ITaskUpdateDescriptionActivity,
   ITaskWaitingOnActivity,
-} from "@/models/ActivityModels.ts";
+} from "@/models/ActivityModels";
 
 export function desktopCommentContainerClassname({
   isStacked = false,

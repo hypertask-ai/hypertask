@@ -51,6 +51,7 @@ jobs:
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           MCP_TOKEN: ${{ secrets.HYPERTASK_MCP_TOKEN }}
+          PROBE_TOKEN: ${{ secrets.HYPERTASK_HEALTH_USER_TOKEN }}
           ALERT_GITHUB_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           HYPERTASK_MCP_TOKEN: ${{ secrets.HYPERTASK_MCP_TOKEN }}
           TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -60,6 +61,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -uo pipefail
+          PROBE_AUTH_TOKEN="${PROBE_TOKEN:-$MCP_TOKEN}"
 
           api() { curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com$1"; }
           notify() {
@@ -307,7 +309,7 @@ jobs:
             # write uses, so a deploy that breaks task writes FAILS here instead
             # of being declared healthy by the read-only checks above.
             probe_code=$(curl -s -o "$HC_DIR/probe-$i.json" -D "$HC_DIR/probe-$i.h" -w '%{http_code}' --max-time 30 \
-              -H "Authorization: Bearer $MCP_TOKEN" \
+              -H "Authorization: Bearer $PROBE_AUTH_TOKEN" \
               "https://app.hypertask.ai/api/ops/task-write-probe" || echo 000)
             # The verdict lives in the JSON body. If the body isn't parseable
             # (bot challenge, platform error, missing route) fall back to the
@@ -1053,6 +1055,29 @@ jobs:
           CORE_SMOKE_TEAM_ID: ${{ vars.CORE_SMOKE_TEAM_ID }}
           CORE_SMOKE_FIXTURE_FILE: ${{ runner.temp }}/core-smoke-fixture.json
         run: node .github/scripts/core-actions-smoke.mjs provision
+
+      - name: Ensure and verify the task-write probe fixture
+        env:
+          HYPERTASK_MCP_TOKEN: ${{ secrets.HYPERTASK_HEALTH_USER_TOKEN }}
+        run: |
+          set -euo pipefail
+          body="$RUNNER_TEMP/task-write-probe.json"
+          code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 -X POST \
+            -H "Authorization: Bearer $HYPERTASK_MCP_TOKEN" \
+            "https://app.hypertask.ai/api/ops/task-write-probe" || echo 000)
+          echo "provision -> http $code $(jq -c '{success, fixture, error}' "$body" 2>/dev/null || true)"
+          if [ "$code" != "200" ] || [ "$(jq -r '.success' "$body" 2>/dev/null)" != "true" ]; then
+            echo "::error::Could not provision the task-write probe fixture (http $code)"
+            exit 1
+          fi
+          code=$(curl -sS -o "$body" -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer $HYPERTASK_MCP_TOKEN" \
+            "https://app.hypertask.ai/api/ops/task-write-probe" || echo 000)
+          echo "probe -> http $code $(jq -c '.probe' "$body" 2>/dev/null || true)"
+          if [ "$code" != "200" ] || [ "$(jq -r '.probe.status' "$body" 2>/dev/null)" != "healthy" ] || [ "$(jq -r '.probe.rolledBack' "$body" 2>/dev/null)" != "true" ]; then
+            echo "::error::The task-write probe is not healthy after provisioning (http $code)"
+            exit 1
+          fi
 
       - name: Upload fixture identifiers for release setup
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

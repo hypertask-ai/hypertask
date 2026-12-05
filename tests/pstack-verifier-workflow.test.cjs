@@ -17,6 +17,7 @@ const expected = {
   resolve: { contents: "read", "pull-requests": "read", actions: "write" },
   plan: { contents: "read" },
   drive: { contents: "read", packages: "read" },
+  "drive-base": { contents: "read", packages: "read" },
   judge: { contents: "read", packages: "read", checks: "read", statuses: "read", actions: "read" },
   mark: { contents: "read", statuses: "read" },
   post: { actions: "read", contents: "read", "pull-requests": "write", statuses: "read" },
@@ -157,11 +158,11 @@ test("each verifier job has the declared permissions, key and token", async () =
   for (const [name, permissions] of Object.entries(expected)) assert.deepEqual(trusted.jobs[name].permissions, permissions, name);
   assert.deepEqual(needs(trusted.jobs.plan), ["resolve"]);
   assert.deepEqual(needs(trusted.jobs.drive), ["resolve", "plan"]);
-  assert.deepEqual(needs(trusted.jobs.judge), ["resolve", "plan", "drive"]);
+  assert.deepEqual(needs(trusted.jobs.judge), ["resolve", "plan", "drive", "drive-base"]);
   assert.deepEqual([needs(trusted.jobs.mark), needs(trusted.jobs.post)], [["resolve"], ["resolve", "judge", "mark"]]);
   assert.deepEqual(needs(trusted.jobs.cancel), ["resolve", "post"]);
   const secretJobs = Object.entries(trusted.jobs).filter(([, job]) => strings(job).some((value) => value.includes("secrets."))).map(([name]) => name);
-  assert.deepEqual(secretJobs, ["plan", "judge", "mark", "post", "cancel"]);
+  assert.deepEqual(secretJobs, ["resolve", "plan", "judge", "mark", "post", "cancel"]);
   assert.equal(strings(trusted.jobs.drive).some((value) => value.includes("secrets.") || value.includes("OPENROUTER_EVAL_KEY")), false);
   assert.deepEqual(tokenGaps(trusted.jobs), []);
   assert.equal(trusted.jobs.cancel.steps.some((step) => String(step.uses ?? "").startsWith("actions/checkout")), true);
@@ -186,7 +187,6 @@ test("each verifier job has the declared permissions, key and token", async () =
   assert.deepEqual([...ruleset], ["pstack-verifier"]);
   for (const name of REQUIRED_CI_CONTEXTS) assert.equal(ruleset.has(name), false, name);
   for (const name of ["ai-review", "claude-review", "app-smoke", "browser-smoke"]) assert.equal(REQUIRED_CI_CONTEXTS.includes(name), false, name);
-  assert.equal(policy.required_checks.automerge_also_requires.includes("pstack-verifier"), true);
 });
 
 test("only mark, post and cancel use the verifier environment and the job token cannot write the status", () => {
@@ -502,10 +502,38 @@ test("the plan lane plans the head only and the drive lane never seeds a base re
   const steps = trusted.jobs.plan.steps;
   assert.equal(steps.some((step) => String(step.uses ?? "").startsWith("actions/cache/")), false);
   const planStep = steps.find((step) => String(step.run ?? "").includes("pstack-verifier.mjs plan"));
+  assert.equal(planStep.id, "plan");
   assert.equal(planStep.env.PSTACK_VERIFIER_COMPARE, undefined);
   assert.equal(planStep.env.BASE_SHA, undefined);
-  assert.equal(trusted.jobs.plan.outputs.baseNeeded, undefined);
-  assert.deepEqual(Object.keys(trusted.jobs), ["resolve", "plan", "drive", "judge", "mark", "post", "cancel"]);
+  assert.equal(trusted.jobs.plan.outputs["base-needed"], "${{ steps.plan.outputs.base-needed }}");
+  assert.deepEqual(Object.keys(trusted.jobs), ["resolve", "plan", "drive", "drive-base", "judge", "mark", "post", "cancel"]);
+});
+
+test("the base lane drives the production base in parallel with the head and hands its evidence to the judge", () => {
+  const job = trusted.jobs["drive-base"];
+  assert.deepEqual(needs(job), ["resolve", "plan"]);
+  assert.match(job.if, /needs\.plan\.outputs\.base-needed == 'true'/);
+  assert.match(job.if, /needs\.plan\.outputs\.empty != 'true'/);
+  assert.equal(job["continue-on-error"], true);
+  assert.equal(job.outputs.video, "${{ steps.before-video.outputs.artifact-url }}");
+  const steps = job.steps;
+  const baseCheckout = steps.find((step) => step.with?.path === "candidate-base");
+  assert.equal(baseCheckout.with.ref, "${{ needs.resolve.outputs.base }}");
+  const drive = steps.find((step) => String(step.run ?? "").includes("pstack-verifier-job.sh"));
+  assert.equal(drive.env.PSTACK_PLAN_FILE, "${{ runner.temp }}/pstack-verifier/plan/base-plan.json");
+  assert.equal(drive["continue-on-error"], true);
+  assert.match(String(drive.run), /base-evidence\.json/);
+  const uploaded = steps.filter((step) => String(step.uses ?? "").includes("upload-artifact")).map((step) => step.with.name);
+  assert.deepEqual(uploaded, ["pstack-video-before-${{ github.run_id }}-${{ github.run_attempt }}", "pstack-base-evidence-${{ github.run_id }}-${{ github.run_attempt }}"]);
+  assert.equal(strings(job).some((value) => value.includes("secrets.")), false);
+  assert.equal(steps.filter((step) => String(step.run ?? "").includes("pstack-verifier-job.sh")).length, 1);
+  const judge = trusted.jobs.judge;
+  assert.match(judge.if, /needs\.drive-base\.result == 'skipped'/);
+  const baseEvidence = judge.steps.find((step) => String(step.with?.name ?? "").startsWith("pstack-base-evidence-"));
+  assert.equal(baseEvidence["continue-on-error"], true);
+  assert.equal(baseEvidence.with.path, "${{ runner.temp }}/pstack-verifier/evidence");
+  const decide = judge.steps.find((step) => String(step.run ?? "").trim().endsWith("pstack-verifier.mjs judge"));
+  assert.equal(decide.env.BEFORE_VIDEO, "${{ needs.drive-base.outputs.video || steps.before-video.outputs.artifact-url }}");
 });
 
 test("the judge asks the model first, then re-drives failed side journeys against the production base", () => {
@@ -526,7 +554,7 @@ test("the judge asks the model first, then re-drives failed side journeys agains
   assert.equal(steps[baseDrive].if, "steps.base-plan.outputs.needed == 'true'");
   assert.equal(steps[baseDrive]["continue-on-error"], true);
   assert.equal(steps[baseDrive].env.PSTACK_PLAN_FILE, "${{ runner.temp }}/pstack-verifier/plan/base-plan.json");
-  assert.match(String(steps[baseDrive].run), /base-evidence\.json/);
+  assert.match(String(steps[baseDrive].run), /base-evidence-fallback\.json/);
   assert.equal(strings(trusted.jobs.drive).some((value) => value.includes("candidate-base") || value.includes("base-plan")), false);
 });
 

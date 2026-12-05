@@ -2,14 +2,13 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-7794-stop-closes-stream";
 const deferred = () => {
   let resolve;
   const promise = new Promise((done) => { resolve = done; });
   return { promise, resolve };
 };
 
-function server({ partial = false, throws = false, disconnect = false, complete = false, enabled = true } = {}) {
+function server({ partial = false, throws = false, disconnect = false, complete = false } = {}) {
   const started = deferred();
   const resume = deferred();
   const released = deferred();
@@ -18,10 +17,7 @@ function server({ partial = false, throws = false, disconnect = false, complete 
   let signal;
   const mocks = {
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === FLAG) { assert.equal(userId, 7); return enabled; }
-      return false;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/app/api/ai/chat/stream/streamLease": {
       createTurnDeadline: () => ({ clear: () => events.push("deadline cleared") }),
       watchAiChatCancellation: (_redis, _user, _session, _stream, callback) => {
@@ -77,7 +73,9 @@ function server({ partial = false, throws = false, disconnect = false, complete 
       },
     },
     "@/lib/ai/tools/constants": { MAX_TOOL_STEPS: 3, SSE_HEADERS: { "Content-Type": "text/event-stream" } },
+    "@/lib/ai/tools/deferredTools": { deferredChatTools: (tools) => ({ tools, prepareStep: undefined }) },
     "@/lib/ai/chatStream/errors": {
+      normalizeProviderAuthError: async (error) => error,
       sseFrame: (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
       reportHandledChatError: async (error) => { throw error; },
       includedAllowanceError: () => false,
@@ -131,20 +129,7 @@ test("normal completion still delivers one done event and releases the lease", {
   assert.deepEqual(h.events, ["ok", "deadline cleared", "deadline cleared", "watch stopped", "lease released"]);
 });
 
-test("server flag Off retains graceful cancellation without finishing SSE", { timeout: 2000 }, async () => {
-  const h = server({ enabled: false });
-  await h.released.promise;
-  const reader = h.response.body.getReader();
-  let closed = false;
-  const pending = reader.read().then((result) => { closed = result.done; });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(closed, false);
-  assert.deepEqual(h.events, ["cancelled", "deadline cleared", "watch stopped", "lease released"]);
-  await reader.cancel();
-  await pending;
-});
-
-function legacyHistory(enabled, demo = false) {
+function legacyHistory(demo = false) {
   const session = { id: "session", messages: [] };
   let cached = { data: { sessions: [session] } };
   let demoSessions = [session];
@@ -155,7 +140,7 @@ function legacyHistory(enabled, demo = false) {
         ? [demoSessions, (next) => { demoSessions = typeof next === "function" ? next(demoSessions) : next; }]
         : [value, () => {}],
     },
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/store": { currentUserAtom: "user" },
     "@/lib/state": {
@@ -180,7 +165,7 @@ function legacyHistory(enabled, demo = false) {
   };
 }
 
-function client(t, { enabled = true, cancelStatus = 200, cancelResult = { success: true }, drainQueue = false, delayResponse = false, delayCancel = false } = {}) {
+function client(t, { cancelStatus = 200, cancelResult = { success: true }, drainQueue = false, delayResponse = false, delayCancel = false } = {}) {
   const originalFetch = global.fetch;
   t.after(() => { global.fetch = originalFetch; });
   const requests = [];
@@ -189,13 +174,13 @@ function client(t, { enabled = true, cancelStatus = 200, cancelResult = { succes
   const started = [deferred(), deferred()];
   const responses = [deferred(), deferred()];
   const cancelResponse = deferred();
-  const history = legacyHistory(enabled);
+  const history = legacyHistory();
   const messages = { get: (id) => history.messages().find((message) => message.id === id) };
   let handoffs = 0;
   const cancellations = [];
   const mutations = [];
   const context = {
-    stopClosesStream: enabled, connectionRetry: true,
+    stopClosesStream: true, connectionRetry: true,
     isByokBlocked: false, isTyping: false,
     editor: { getHTML: () => "<p>Hello</p>", getText: () => "Hello", commands: { clearContent() {} } },
     fileUpload: {
@@ -241,6 +226,7 @@ function client(t, { enabled = true, cancelStatus = 200, cancelResult = { succes
   };
   const mocks = {
     react: { useCallback: (callback) => callback, useRef: (value) => ({ current: value }), useEffect() {} },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => mutations.push(["toast", fallback]) },
     "react-hot-toast": { default: { error: (message) => mutations.push(["toast", message]) } },
     "@/lib/mcp/bearerAuth": { mcpAuthorizationHeaders: () => ({}) },
     "@/lib/demo/guestBoardBuild": { isGuestBoardBuild: () => false },
@@ -249,9 +235,9 @@ function client(t, { enabled = true, cancelStatus = 200, cancelResult = { succes
     "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
     "@/utils/helperFunctions/helperFunctions": {},
     "@/utils/helperFunctions/getFileTypeFromUrl": {},
-    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9021-no-empty-chats" && enabled },
+    "@/hooks/useFlag": { useFlag: (key) => key !== "htpr-9021-no-empty-chats" },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/keys": { HTPR_7794_STOP_CLOSES_STREAM_FLAG: FLAG },
+    "@/lib/flags/keys": {},
   };
   const { createAiChatSend } = load("src/hooks/MultiPages/AIChat/aiChatSend.ts", mocks);
   const { useAiChatAttachments } = load("src/hooks/MultiPages/AIChat/useAiChatAttachments.ts", mocks);
@@ -331,9 +317,9 @@ for (const [cancelStatus, lateError] of [[200, false], [409, false], [200, true]
 }
 
 for (const demo of [false, true]) {
-  for (const enabled of [false, true]) {
+  for (const enabled of [true]) {
     test(`legacy ${demo ? "demo" : "signed-in"} cache ${enabled ? "updates the matching reply" : "retains last-message replacement with flag Off"}`, () => {
-      const history = legacyHistory(enabled, demo);
+      const history = legacyHistory(demo);
       history.add("session", { id: "old", content: "Old partial", role: "assistant" }, true);
       history.add("session", { id: "new", content: "New partial", role: "assistant" }, true);
       history.add("session", { id: "old", content: "Old complete", role: "assistant", isDelivered: true }, true, true);
@@ -540,25 +526,7 @@ test("simultaneous sends are refused until normal completion", { timeout: 2000 }
   assert.equal(h.context.sendInFlightRef.current, false);
 });
 
-test("flag Off retains the old send lock until the original stream finishes", { timeout: 2000 }, async (t) => {
-  const h = client(t, { enabled: false });
-  const first = h.send();
-  await h.waitForReader(0);
-  await h.stop();
-  assert.equal(h.context.sendInFlightRef.current, true);
-  assert.equal(await h.send(), false);
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.handoffs(), 0);
-  assert.equal(h.mutations.filter(([kind]) => kind === "drain").length, 0);
-  h.done(0);
-  assert.equal(await first, true);
-  assert.equal(h.handoffs(), 1);
-  assert.equal(h.mutations.filter(([kind]) => kind === "drain").length, 1);
-  assert.equal(h.context.sendInFlightRef.current, false);
-});
-
-for (const enabled of [false, true]) {
-  test(`chat hook shares the Stop recovery flag with cancellation and sending: ${enabled}`, () => {
+test("chat hook shares the Stop recovery setting with cancellation and sending", () => {
     let sendContext;
     let stopContext;
     const { useAiChat } = load("src/hooks/MultiPages/AIChat/useAiChat.ts", {
@@ -566,8 +534,8 @@ for (const enabled of [false, true]) {
       "@/lib/state": { useRecoilState: () => [null, () => {}] },
       "@/store": {},
       "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask: () => {} }) },
-      "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: "htpr-7756-chat-opens-task", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats", HTPR_6936_ASK_AI_FULLSCREEN_FLAG: "htpr-6936-ask-ai-fullscreen", HTPR_7049_RELOAD_AFTER_IMAGE_CHAT_FLAG: "htpr-7049-reload-after-image-chat", HTPR_7099_CHAT_CONNECTION_LOST_FLAG: "htpr-7099-chat-connection-lost", HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket", HTPR_7794_STOP_CLOSES_STREAM_FLAG: FLAG },
-      "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
+      "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: "htpr-7756-chat-opens-task", HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats", HTPR_6936_ASK_AI_FULLSCREEN_FLAG: "htpr-6936-ask-ai-fullscreen", HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "htpr-6971-chat-history-paging", HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
       "./useAiChatState": { useAiChatState: () => ({ sendInFlightRef: { current: false }, settleSendRef: { current: null } }) },
       "./useAiChatSessions": { useAiChatSessions: () => ({}) },
@@ -577,17 +545,7 @@ for (const enabled of [false, true]) {
       "./useAiChatPresentation": { useAiChatPresentation: () => ({}) },
     });
     useAiChat();
-    assert.equal(sendContext.stopClosesStream, enabled);
-    assert.equal(stopContext.stopClosesStream, enabled);
-    assert.equal(stopContext.settleSendRef, sendContext.settleSendRef);
-    assert.equal(sendContext.settleSendRef.current, null);
-  });
-}
-
-test("Stop recovery is a registered Everyone-default bugfix", () => {
-  const { FEATURE_FLAG_DEFINITIONS } = load("src/lib/flags/definitions.ts", {});
-  const definition = FEATURE_FLAG_DEFINITIONS.find((entry) => entry.key === FLAG);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
+  assert.equal(sendContext.stopClosesStream, true); assert.equal(stopContext.stopClosesStream, true);
+  assert.equal(stopContext.settleSendRef, sendContext.settleSendRef);
+  assert.equal(sendContext.settleSendRef.current, null);
 });

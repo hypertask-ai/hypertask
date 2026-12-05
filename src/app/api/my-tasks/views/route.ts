@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { parseMyTasksViewConfig } from "@/models/MyTasksView";
 import {
@@ -9,11 +10,17 @@ import {
   serializeMyTasksView,
 } from "@/utils/controllers/tasks/myTasksViews";
 import { authorizeMyTasksViewsRequest } from "./auth";
+import { VIEW_NAME_ERROR, viewNameSchema } from "../_lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MY_TASKS_VIEW_CREATE_LOCK_NAMESPACE = 6_422;
+
+const viewCreateBodySchema = z.object({
+  name: viewNameSchema,
+  config: z.unknown().optional(),
+});
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,14 +37,11 @@ export async function POST(request: NextRequest) {
   try {
     const auth = await authorizeMyTasksViewsRequest(request);
     if ("response" in auth) return auth.response;
-    const body = await request.json().catch(() => null);
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
-    if (!name || name.length > 80) {
-      return NextResponse.json(
-        { error: "A view name between 1 and 80 characters is required" },
-        { status: 400 },
-      );
+    const parsed = viewCreateBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: VIEW_NAME_ERROR }, { status: 400 });
     }
+    const { name, config } = parsed.data;
 
     const view = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`
@@ -57,7 +61,7 @@ export async function POST(request: NextRequest) {
           userId: auth.userId,
           name,
           position: (aggregate._max.position ?? -1) + 1,
-          config: parseMyTasksViewConfig(body?.config) as unknown as Prisma.InputJsonValue,
+          config: parseMyTasksViewConfig(config) as unknown as Prisma.InputJsonValue,
         },
         select: myTasksViewSelect,
       });

@@ -1,3 +1,4 @@
+import { setClientCookie, destroyClientCookie } from "@/lib/clientCookies";
 import {
   multipleKeys,
   tutorialUsers,
@@ -6,7 +7,6 @@ import { TTutorialPage } from "@/models/InteractiveOnboarding/model";
 import { useCallback, useMemo } from "react";
 import { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
 import { updateUserSettingTutorial } from "@/lib/serverActions";
-import nookies from "nookies";
 import { slimUserForCookie } from "@/lib/auth/slimUserCookie";
 import type { TutorialState } from "./tutorialState";
 
@@ -41,7 +41,7 @@ export const useTutorialActions = (context: TutorialState) => {
 
   const exitTutorial = useCallback(async () => {
     if (!isLoggedIn && isFunnelUser) {
-      nookies.set(null, "funnel_tutorial_completed", "true", {
+      setClientCookie("funnel_tutorial_completed", "true", {
         maxAge: 60 * 60 * 24 * 30,
         path: "/",
         secure: process.env.NODE_ENV === "production",
@@ -61,8 +61,7 @@ export const useTutorialActions = (context: TutorialState) => {
 
       setCurrentUser((prev: any) => {
         const updatedUser = { ...prev, UserSetting: { ...newSetting } };
-        nookies.set(
-          null,
+        setClientCookie(
           "nookies_user",
           JSON.stringify(slimUserForCookie(updatedUser)),
           {
@@ -74,7 +73,7 @@ export const useTutorialActions = (context: TutorialState) => {
       });
     }
 
-    nookies.destroy(null, "onboarding_return", { path: "/" });
+    destroyClientCookie("onboarding_return", { path: "/" });
 
     console.log("Exit tutorial was called2");
     router.push(exitURL);

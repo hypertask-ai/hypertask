@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import { ITask } from "@/models/model";
 import { isToday, startOfDay } from "date-fns";
 import toast from "react-hot-toast";
-import axios from "axios";
+import { notifyError } from "@/lib/errors/userError";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { calendarConfig } from "@/lib/configs/ calendar.config";
 import { markTaskDetailNavigationStart } from "@/lib/analytics/taskDetailReadiness";
 import type { CalendarState, CalendarTaskUpdatesState } from "./useCalendarView";
@@ -93,12 +94,12 @@ export function useCalendarTaskActions({
       if (newDueDateNormalized) {
         const todayNormalized = startOfDay(new Date());
         if (newDueDateNormalized.getTime() < todayNormalized.getTime()) {
-          toast.error("Cannot set due date in the past");
+          notifyError(new Error("Cannot set due date in the past"), { action: "validate-calendar-due-date", fallback: "Cannot set due date in the past", bucket: "user" });
           return;
         }
       }
 
-      const response = await axios.post(calendarConfig.api_endpoints.addTaskToDueDate, {
+      const response = await postJsonWithResponse(calendarConfig.api_endpoints.addTaskToDueDate, {
         taskId: task.id,
         dueDate: finalDueDate || null,
       });
@@ -132,14 +133,14 @@ export function useCalendarTaskActions({
       }
     } catch (error) {
       console.error("updateDueDateHandler error:", error);
-      toast.error(calendarConfig.toast_messages.error.update);
+      notifyError(error, { action: "update-calendar-due-date", fallback: calendarConfig.toast_messages.error.update });
     }
   }, [getDefaultOptions, currentTask, currentDay, getTasksForDate, setCurrentTaskWithFocus, onTaskUpdate]);
 
 
   const addTaskToState = useCallback(async (task: ITask, date: Date) => {
     try {
-      const response = await axios.post(calendarConfig.api_endpoints.addTaskToDueDate, {
+      const response = await postJsonWithResponse(calendarConfig.api_endpoints.addTaskToDueDate, {
         taskId: task.id,
         dueDate: date,
       });
@@ -165,7 +166,7 @@ export function useCalendarTaskActions({
       }
     } catch (error) {
       console.log("🚀 ~ addTaskToState ~ error:", error);
-      toast.error(calendarConfig.toast_messages.error.add);
+      notifyError(error, { action: "add-calendar-task", fallback: calendarConfig.toast_messages.error.add });
     }
   }, [reconcileCalendar, updateTaskInCache, updateTaskProjection]);
 

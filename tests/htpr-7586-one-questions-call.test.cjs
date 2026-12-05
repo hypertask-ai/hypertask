@@ -9,7 +9,6 @@ const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7586-one-questions-call";
 const questionsFlag = "htpr-7317-ctrlj-ticket-questions";
 const intro = { taskId: 43, content: "I created QASA-43 from your note. Want me to refine it?" };
 const newQuestions = ["Which boards get the sidebar first?", "Add steps for the empty sidebar"];
@@ -41,7 +40,7 @@ async function withSidebar(options, check) {
   let questionsTaskId = options.questionsTaskId ?? null;
   let dataReady = options.dataReady ?? true;
   let session = { id: "s1", taskId: 43, messages: [] };
-  const flags = new Set([questionsFlag, flag]);
+  const flags = new Set([questionsFlag]);
   for (const disabled of options.disabledFlags ?? []) flags.delete(disabled);
   const atoms = {
     currentProjectAtom: "project", inViewObjectAtom: "task", taskDetailNonEssentialReadyAtom: "ready",
@@ -54,10 +53,7 @@ async function withSidebar(options, check) {
     "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
-    "@/lib/flags/keys": {
-      HTPR_7586_ONE_QUESTIONS_CALL_FLAG: flag,
-      HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG: questionsFlag,
-    },
+    "@/lib/flags/keys": { HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG: questionsFlag },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": {
       useAiChatContext: () => ({
         isDetailPage: true, currentSession: session, showWelcomeScreen: session.messages.length === 0,
@@ -154,34 +150,29 @@ async function withSidebar(options, check) {
 const request = (body) => ({ url: "/api/ai/task-questions", method: "POST", credentials: "include", body });
 const chipTexts = () => [...document.querySelectorAll("[data-compose-question]")].map((chip) => chip.textContent);
 
-for (const enabled of [true, false]) {
-  test(`Ctrl+J welcome-to-intro transition makes ${enabled ? "one new-ticket request" : "today's two requests with the bugfix off"} and keeps the same chips`, async () => {
-    await withSidebar({ pendingIntro: intro, questionsTaskId: 43, dataReady: false, disabledFlags: enabled ? [] : [flag] }, async (view) => {
-      assert.deepEqual(view.requests, []);
-      await view.clearIntro();
-      assert.equal(view.pendingIntro, null);
-      assert.equal(view.questionsTaskId, 43);
-      await view.ready();
-      assert.deepEqual(view.requests, enabled ? [] : [request({ taskId: 43 })]);
-      assert.match(document.body.textContent, /Summarize the current task/);
-      if (enabled) assert.equal(view.client.getQueryState(["task-questions", 43]).fetchStatus, "idle");
-      await view.deliverIntro();
-      assert.equal(view.questionsTaskId, null);
-      assert.deepEqual(view.requests, [
-        ...(enabled ? [] : [request({ taskId: 43 })]),
-        request({ taskId: 43, kind: "new-ticket" }),
-      ]);
-      assert.match(document.body.textContent, /I created QASA-43 from your note/);
-      assert.match(document.body.textContent, /Questions and ideas for this ticket/);
-      assert.deepEqual(chipTexts(), newQuestions);
-      for (const question of genericQuestions) assert.equal(document.body.textContent.includes(question), false);
-      await React.act(async () => document.querySelectorAll("[data-compose-question]")[1].click());
-      assert.deepEqual(view.sent, ["Add steps for the empty sidebar"]);
-      await view.render();
-      assert.equal(view.requests.length, enabled ? 1 : 2);
-    });
+test("Ctrl+J welcome-to-intro transition makes one new-ticket request and keeps the same chips", async () => {
+  await withSidebar({ pendingIntro: intro, questionsTaskId: 43, dataReady: false }, async (view) => {
+    assert.deepEqual(view.requests, []);
+    await view.clearIntro();
+    assert.equal(view.pendingIntro, null);
+    assert.equal(view.questionsTaskId, 43);
+    await view.ready();
+    assert.deepEqual(view.requests, []);
+    assert.match(document.body.textContent, /Summarize the current task/);
+    assert.equal(view.client.getQueryState(["task-questions", 43]).fetchStatus, "idle");
+    await view.deliverIntro();
+    assert.equal(view.questionsTaskId, null);
+    assert.deepEqual(view.requests, [request({ taskId: 43, kind: "new-ticket" })]);
+    assert.match(document.body.textContent, /I created QASA-43 from your note/);
+    assert.match(document.body.textContent, /Questions and ideas for this ticket/);
+    assert.deepEqual(chipTexts(), newQuestions);
+    for (const question of genericQuestions) assert.equal(document.body.textContent.includes(question), false);
+    await React.act(async () => document.querySelectorAll("[data-compose-question]")[1].click());
+    assert.deepEqual(view.sent, ["Add steps for the empty sidebar"]);
+    await view.render();
+    assert.equal(view.requests.length, 1);
   });
-}
+});
 
 for (const questionsTaskId of [null, 99]) {
   test(`existing ticket with marker ${questionsTaskId} still fetches generic questions once and renders actionable questions and Ask all`, async () => {
@@ -236,21 +227,4 @@ test("unrelated or non-question intros and disabled source flags do not suppress
       for (const question of genericQuestions) assert.ok(document.body.textContent.includes(question));
     });
   }
-});
-
-test("bugfix flag defaults to Everyone and is exported through the generated registry", () => {
-  const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, cache: false, interopDefault: true });
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`));
-  const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
-  const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, "src/lib/flags/definitions.ts"));
-  const value = definition.default ?? definition;
-  assert.equal(value.key, flag);
-  assert.equal(value.kind, "bugfix");
-  assert.equal(value.defaultMode, "EVERYONE");
-  assert.equal(value.shippedOn, "2026-10-22");
-  assert.deepEqual(value.related, [questionsFlag]);
-  assert.equal(value.releaseRisk.risk, "small");
-  assert.ok(value.releaseRisk.reason.trim());
-  assert.equal(keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG, flag);
-  assert.deepEqual(FEATURE_FLAG_DEFINITIONS.find(({ key }) => key === flag), value);
 });

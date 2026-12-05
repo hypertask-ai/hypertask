@@ -31,6 +31,7 @@ test("saved instructions initialize the editor and saving refreshes reopening st
       return { status: 200, data: { ...saved, customInstruction: body.customInstruction } };
     } } },
     "react-hot-toast": { default: Object.assign(() => {}, { success: (text) => notices.push(text), error: (text) => notices.push(text) }) },
+    "@/lib/errors/userError": { notifyError: (_error, { fallback }) => notices.push(fallback) },
     "@/hooks/General/useAutosizeTextarea": { default() {} },
   };
   const context = loadModule("src/lib/contexts/Multipages/customAiInstructionContext.tsx", stubs);

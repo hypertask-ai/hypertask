@@ -116,7 +116,6 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    console.error('[MCP Agent Presence] GET Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -11,7 +12,6 @@ const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
 }).outputText;
 const loaded = { exports: {} };
 const stubs = {
-  axios: { __esModule: true, default: { isAxiosError: error => error?.isAxiosError === true } },
 };
 new Function("require", "module", "exports", compiled)(name => {
   assert.ok(Object.hasOwn(stubs, name), `Unexpected import: ${name}`);
@@ -26,13 +26,14 @@ const refusal = (status = 402, code = "PLAN_LIMIT_REACHED", text = message) => (
 
 test("axios 402 PLAN_LIMIT_REACHED returns the exact server message", () => {
   assert.equal(planLimitRefusalMessage(refusal()), message);
+  assert.equal(planLimitRefusalMessage({ response: refusal().response }), message);
 });
 
 test("other failures remain outside the new toast path", () => {
   for (const error of [
     refusal(500), refusal(402, "OTHER_ERROR"), refusal(402, null),
     refusal(402, "PLAN_LIMIT_REACHED", null), refusal(402, "PLAN_LIMIT_REACHED", 250),
-    { response: refusal().response }, { isAxiosError: true },
+    { response: {} }, { isAxiosError: true },
     { isAxiosError: true, response: { status: 402 } },
     new Error("Network error"), null, undefined,
   ]) assert.equal(planLimitRefusalMessage(error), null);
@@ -74,8 +75,8 @@ const isPlan = error => planLimitRefusalMessage(error) !== null;
 const noChange = () => assert.fail("failure must preserve the draft");
 
 test("all modal save modes and phone Save show exactly one server refusal and keep the draft", async () => {
-  const [saveCatch] = nodes(modal, node => ts.isCatchClause(node) && node.block.getText().includes('toast.error(error instanceof PlanLimitRefusal'));
-  const promiseErrors = nodes(modal, node => ts.isPropertyAssignment(node) && node.name.getText() === "error" && node.initializer.getText().includes('"error when creating"'));
+  const [saveCatch] = nodes(modal, node => ts.isCatchClause(node) && node.block.getText().includes('action: "create-task"'));
+  const promiseErrors = nodes(modal, node => ts.isCallExpression(node) && node.expression.getText().endsWith(".catch") && node.arguments[0]?.getText().includes('action: "create-task"'));
   assert.equal(promiseErrors.length, 2);
   for (const enabled of [false, true]) for (const error of errors) {
     const formValues = { title: "Keep my typed title", description: "Keep my description", currentProject: { id: 15 }, assignees: [], attachments: [] };
@@ -101,15 +102,14 @@ test("all modal save modes and phone Save show exactly one server refusal and ke
     const handlers = {
       PlanLimitRefusal, console: quietConsole, traceScope: null,
       completeTaskCreatePerformanceTrace() {}, setUploadInProgress() {}, releaseSubmission() {},
-      toast: context.toast,
+      toast: context.toast, notifyError: notifyInto(toasts), toastId: "creating",
     };
     const showSaveError = evaluate(`(error) => ${saveCatch.block.getText()}`, handlers);
     showSaveError(caught);
     assert.deepEqual(toasts.splice(0), [enabled && isPlan(error) ? message : "Error when creating"]);
     for (const callback of promiseErrors) {
-      const display = evaluate(callback.initializer.getText(), handlers)(caught);
-      assert.deepEqual(toasts, []);
-      assert.equal(display, enabled && isPlan(error) ? message : "error when creating");
+      evaluate(callback.arguments[0].getText(), handlers)(caught);
+      assert.deepEqual(toasts.splice(0), [enabled && isPlan(error) ? message : "error when creating"]);
     }
     assert.deepEqual(formValues, before);
   }
@@ -121,6 +121,7 @@ test("AI-chat handoff keeps a plan refusal readable without a second toast", () 
     const toasts = [];
     evaluate(`(error) => ${caught.block.getText()}`, {
       PlanLimitRefusal, sidebarHandoffPending: { current: true }, toast: { error: text => toasts.push(text) },
+      notifyError: notifyInto(toasts),
     })(error);
     assert.deepEqual(toasts, [error instanceof PlanLimitRefusal ? message : "Could not open AI chat. Your task draft is still here."]);
   }
@@ -137,8 +138,9 @@ test("board refusal signal crosses useSections without clearing quick entry or a
       generateRanking: () => "rank", getActiveFiltersFromProject: () => ({}),
       getNewTaskViewDefaults: () => ({ tags: viewDefaults ? [{}] : [], assignees: [] }),
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
-      axios: { post: async () => { throw error; } },
+      postJsonWithResponse: async () => { throw error; },
       showPlanLimitToast: enabled, planLimitRefusalMessage, quickAddShowsInColumn: false, toast: { error: text => toasts.push(text) },
+      notifyError: (_error, { fallback }) => toasts.push(fallback),
     });
     const invokeCreateItem = evaluate(initializer("src/hooks/Homepage/useSections.ts", "invokeCreateItem"), {
       createItem, position: "top", sectionId: 7, projectId: 15, title: "Bugs",
@@ -164,15 +166,19 @@ function previewFailure(enabled, error, reportUploadFailure = () => {}) {
   evaluate(caught.arguments[0].getText(), {
     active: true, file, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage,
     UploadTooLargeError: class UploadTooLargeError extends Error {},
-    toast: { error: text => toasts.push(text) }, backgroundTaskUpload: false,
+    toast: { error: text => toasts.push(text) }, notifyError: notifyInto(toasts), backgroundTaskUpload: false,
     latestHandlersRef: { current: { handleRemove() {}, reportUploadFailure } },
   })(error);
   return toasts;
 }
 
 test("description and create attachment catches show exact server messages only with the flag On", () => {
-  for (const enabled of [false, true]) for (const error of [fileRefusal(), refusal(500), refusal(402, "OTHER_ERROR"), new Error("offline")]) {
-    assert.deepEqual(previewFailure(enabled, error), [enabled && isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`]);
+  const generic = `Could not upload "${file.name}". Please try again.`;
+  for (const enabled of [false, true]) {
+    assert.deepEqual(previewFailure(enabled, fileRefusal()), [enabled ? fileMessage : generic]);
+    assert.deepEqual(previewFailure(enabled, refusal(500, "SERVER_ERROR", "Something broke")), [generic]);
+    assert.deepEqual(previewFailure(enabled, refusal(402, "OTHER_ERROR", "Upload not allowed")), ["Upload not allowed"]);
+    assert.deepEqual(previewFailure(enabled, new Error("offline")), [generic]);
   }
 });
 
@@ -189,7 +195,7 @@ test("a pending create save does not duplicate the attachment refusal already to
     assert.ok(error instanceof PlanLimitRefusal);
     evaluate(`(error) => ${caught.block.getText()}`, {
       pendingAttachmentUploadsRef, setUploadInProgress() {}, createSubmissionRef: { current: true },
-      PlanLimitRefusal, toast: { error: text => toasts.push(text) },
+      PlanLimitRefusal, notifyError: notifyInto(toasts),
     })(error);
   }
   assert.deepEqual(toasts, [fileMessage]);
@@ -202,7 +208,7 @@ function commentRedirect(enabled, upload, queued, toasts, verify = async () => (
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
     improveWritingSource: "fixture", improveWritingModel: "fixture", description: "Description",
-    setUploadingComments: update => queued.push(...update([])), toast: { error: text => toasts.push(text) },
+    setUploadingComments: update => queued.push(...update([])), toast: { error: text => toasts.push(text) }, notifyError: notifyInto(toasts),
   });
 }
 
@@ -215,6 +221,7 @@ function editorSend(handleSave, state, toasts) {
     currentTask: { status: "Normal" }, setTrigger() {}, setNewCommentAttachments: value => { state.attachments = value; },
     draftsFromTQ: [], queryClient: { setQueryData() {} }, draftQueryKey: [], invalidateUserDrafts() {},
     allowEdit: true, isRecording: false, console: quietConsole, toast: { error: text => toasts.push(text) },
+    notifyError: notifyInto(toasts),
     editor: { isEmpty: false, isDestroyed: false, setEditable() {}, getHTML: () => state.text, getText: () => state.text,
       commands: { blur() {}, setContent: text => { state.text = text; } } },
   });
@@ -232,7 +239,7 @@ test("comment Send awaits upload and preserves text and attachments on a refusal
     assert.equal(queued.length, enabled ? 0 : 1);
     assert.equal(state.text, enabled ? "Keep my comment draft" : "");
     assert.deepEqual(state.attachments, enabled ? [file] : []);
-    assert.deepEqual(toasts, enabled ? [isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`] : []);
+    assert.deepEqual(toasts, enabled ? [error.response?.data?.message ?? `Could not upload "${file.name}". Please try again.`] : []);
   }
 });
 
@@ -259,7 +266,7 @@ test("phone Send preserves the draft and attachment chip when upload or finalize
     assert.equal(state.attachments, chips);
     assert.deepEqual(state.attachments, [file]);
     assert.deepEqual(queued, []);
-    assert.deepEqual(toasts, [isPlan(error) ? fileMessage : `Could not upload "${file.name}". Please try again.`]);
+    assert.deepEqual(toasts, [error.response?.data?.message ?? `Could not upload "${file.name}". Please try again.`]);
   }
 });
 
@@ -339,7 +346,7 @@ test("uploadUrl, uploadFinalize and buffered fallback preserve raw 402 refusals 
       },
     };
     const dependencies = {
-      axios: { __esModule: true, default: axios },
+      "@/lib/httpClient": { postJsonWithResponse: axios.post, postFormDataWithResponse: axios.post },
       "@/lib/media/heicToJpeg": { planUploadFiles: async files => files.map(file => ({ file })), isHeicByMetadata: () => false },
       "@/lib/media/heicPreview": { isHeicPreviewUrl: () => false },
       "./directUpload": { directUploadContentType: type => type, getDirectUploadSizeError: () => null },

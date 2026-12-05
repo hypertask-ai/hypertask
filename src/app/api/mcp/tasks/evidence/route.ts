@@ -3,8 +3,6 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8839_EVIDENCE_BOARD_NUMBER_FLAG } from '@/lib/flags/definitions/htpr-8839-evidence-board-number'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { parseEvidenceInput } from '@/lib/mcp/tasks/evidence'
@@ -33,26 +31,13 @@ type EvidenceIds = {
   projectId: number | null
 }
 
-async function boardNumberLookupEnabled(userId: number) {
-  try {
-    return await isFeatureEnabled(HTPR_8839_EVIDENCE_BOARD_NUMBER_FLAG, userId)
-  } catch {
-    return false
-  }
-}
-
-async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds, enabled: boolean) {
+async function resolveEvidenceTask(ctx: McpAuthContext, ids: EvidenceIds) {
   const lookup = (options: {
     task_id?: number | null
     ticket_number?: string | null
     unique_index?: number | null
     project_id?: number | null
   }) => findTaskByIdentifier(ctx.user, options, ctx.agentId, undefined, ctx.teamScope)
-  if (!enabled) {
-    return {
-      task: await lookup({ task_id: ids.taskId, ticket_number: ids.ticketNumber, project_id: ids.projectId }),
-    }
-  }
   if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex !== null && ids.projectId === null) {
     return { missingProject: true as const, task: null }
   }
@@ -116,15 +101,14 @@ export async function POST(request: NextRequest) {
       uniqueIndex: idFor(body.unique_index),
       projectId: idFor(body.project_id),
     }
-    const enabled = await boardNumberLookupEnabled(ctx.user.id)
-    if (ids.taskId === null && ids.ticketNumber === null && !(enabled && ids.uniqueIndex !== null)) {
+    if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
     }
 
     const parsed = parseEvidenceInput(body)
     if (!parsed.ok) return validationError(parsed.error, parsed.field)
 
-    const resolved = await resolveEvidenceTask(ctx, ids, enabled)
+    const resolved = await resolveEvidenceTask(ctx, ids)
     const problem = identifierProblem(resolved)
     if (problem || !resolved.task) return problem ?? notFound()
 
@@ -169,12 +153,11 @@ export async function GET(request: NextRequest) {
       uniqueIndex: idFor(Number(sp.get('unique_index'))),
       projectId: idFor(Number(sp.get('project_id'))),
     }
-    const enabled = await boardNumberLookupEnabled(ctx.user.id)
-    if (ids.taskId === null && ids.ticketNumber === null && !(enabled && ids.uniqueIndex !== null)) {
+    if (ids.taskId === null && ids.ticketNumber === null && ids.uniqueIndex === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
     }
 
-    const resolved = await resolveEvidenceTask(ctx, ids, enabled)
+    const resolved = await resolveEvidenceTask(ctx, ids)
     const problem = identifierProblem(resolved)
     if (problem || !resolved.task) return problem ?? notFound()
 

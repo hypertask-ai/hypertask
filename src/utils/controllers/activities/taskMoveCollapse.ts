@@ -1,4 +1,4 @@
-import type { ITaskMoveActivity } from "@/models/ActivityModels.ts";
+import type { ITaskMoveActivity } from "@/models/ActivityModels";
 
 export const STATUS_FLIP_COLLAPSE_WINDOW_MS = 30 * 60 * 1000;
 export const QUICK_MOVE_COLLAPSE_WINDOW_MS = 60_000;

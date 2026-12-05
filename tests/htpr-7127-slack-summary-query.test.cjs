@@ -38,12 +38,6 @@ test("flag on: the query excludes threads that are already summarized", async ()
   assert.equal(queries[0].take, 50);
 });
 
-test("flag off: the old query shape is kept", async () => {
-  const { GET, queries } = harness({ flagOn: false, rows: [thread] });
-  await GET(new Request("https://app.hypertask.ai/api/cron/slack-thread-summaries"));
-  assert.equal(queries[0].where.OR, undefined);
-});
-
 test("the JS guard still drops a returned thread that is not due", async () => {
   const done = { ...thread, lastSummarizedTs: "1.0" };
   const { GET } = harness({ flagOn: true, rows: [done] });

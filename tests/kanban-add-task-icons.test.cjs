@@ -9,40 +9,15 @@ const { JSDOM } = require("jsdom");
 const { createRefactoredModuleRequire } = require("./refactored-module-require.cjs");
 
 const root = path.resolve(__dirname, "..");
-const sharpPlusFlag = "htpr-7047-sharp-plus-signs";
-const keys = {
-  HTPR_7047_SHARP_PLUS_SIGNS_FLAG: sharpPlusFlag,
-};
+const sharpPlusFlag = "sharp-plus";
 
 function loadButton(enabled) {
   return createRefactoredModuleRequire(root, {
     react: { ...React, default: React, __esModule: true },
     "@/components/Common/Tooltip": { default: () => null, __esModule: true },
     "@/hooks/useFlag": { useFlag: (key) => enabled.has(key) },
-    "@/lib/flags/keys": keys,
   })("./src/components/PageComponents/Kanban/KanbanSectionComponents/NewTaskButton.tsx").default;
 }
-
-test("sharp plus is registered as an Everyone-default bugfix", async () => {
-  const load = createRefactoredModuleRequire(root, {});
-  const keys = load("./src/lib/flags/keys.ts");
-  const agentModel = { AGENT_CHAT_STOP_AND_TIMEOUT_FEATURE_FLAG: "agent-chat-stop-and-timeout" };
-  const definitions = createRefactoredModuleRequire(root, {
-    "@/lib/flags/keys": keys,
-    "@/lib/agentRuns/model": agentModel,
-  })("./src/lib/flags/definitions.ts");
-  const flags = createRefactoredModuleRequire(root, {
-    "@/lib/flags/keys": keys,
-    "@/lib/flags/definitions": definitions,
-    "@/lib/prisma": { __esModule: true, default: { featureFlag: { findMany: async () => [] } } },
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
-    "@/lib/agentRuns/model": { AGENT_CHAT_STOP_AND_TIMEOUT_FEATURE_FLAG: "agent-chat-stop-and-timeout" },
-  })("./src/lib/flags.ts");
-  assert.equal(flags.defaultFeatureFlagMode(sharpPlusFlag), "EVERYONE");
-  const entry = (await flags.listFeatureFlagModes()).find(({ key }) => key === sharpPlusFlag);
-  assert.equal(entry.kind, "bugfix");
-  assert.equal(entry.mode, "EVERYONE");
-});
 
 const payload = (position) => ({ sectionId: 42, sectionTitle: "Todo", position });
 const props = (position, createTaskAt = () => {}) => ({ buttonPosition: position, sectionPayload: payload(position), createTaskAt });
@@ -70,17 +45,6 @@ for (const [position, size] of [["top", 10], ["bottom", 14]]) {
   });
 }
 
-test("flag off preserves the original icon rendering", () => {
-  const Button = loadButton(new Set());
-  const dom = new JSDOM(renderToStaticMarkup(React.createElement(Button, props("top"))));
-  try {
-    const svg = dom.window.document.querySelector("svg");
-    assert.equal(svg.getAttribute("stroke-width"), "1.75");
-    assert.equal(svg.hasAttribute("shape-rendering"), false);
-    assert.equal(svg.classList.contains("keep-stroke"), false);
-  } finally { dom.window.close(); }
-});
-
 test("top and bottom clicks retain task position, section and quick-entry behavior", async () => {
   const dom = new JSDOM('<div id="root"></div>');
   const names = ["window", "document", "navigator", "HTMLElement", "Element", "Node", "IS_REACT_ACT_ENVIRONMENT"];
@@ -90,7 +54,7 @@ test("top and bottom clicks retain task position, section and quick-entry behavi
   });
   const reactRoot = createRoot(document.getElementById("root"));
   try {
-    for (const sharp of [false, true]) {
+    for (const sharp of [true]) {
       const enabled = new Set(sharp ? [sharpPlusFlag] : []);
       const Button = loadButton(enabled);
       for (const position of ["top", "bottom"]) {

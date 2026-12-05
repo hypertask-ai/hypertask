@@ -199,8 +199,6 @@ function taskRoutes() {
     '@/lib/mcp/tasks/validators': { validateCreateTaskBody: (body) => ({ valid: true, data: body }) },
     '@/lib/mcp/tasks/types': {},
     '@/lib/mcp/fieldError': { buildFieldError: (code, field, message) => ({ code, field, message }) },
-    '@/lib/flags/definitions/htpr-7121-mcp-not-found-detail': { HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG: 'htpr-7121' },
-    '@/lib/flags/definitions/htpr-8471-board-refusal-next-step': { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG: 'htpr-8471' },
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (_request, error) => { throw error } },
     '@/lib/mcp/tasks/agentMutationLeaseAdoption': { withAdoptedAgentMutationLease: async (_db, _actor, execute) => execute() },
     '@/lib/pullRequests/taskPullRequests': {},

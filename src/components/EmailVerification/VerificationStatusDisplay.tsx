@@ -37,9 +37,9 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
     return (
       <>
         <div className="mb-4">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-500/20 mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-cardBackground mb-4">
             <svg
-              className="w-8 h-8 text-blue-400 animate-spin"
+              className="w-8 h-8 text-view-control-active animate-spin"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -53,8 +53,8 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
             </svg>
           </div>
         </div>
-        <h1 className="text-heading font-bold text-white mb-2">Verifying your email...</h1>
-        <p className="text-gray-400">Please wait while we verify your email address.</p>
+        <h1 className="text-heading font-bold text-white-black mb-2">Verifying your email...</h1>
+        <p className="text-text-light-gray">Please wait while we verify your email address.</p>
       </>
     )
   }
@@ -67,9 +67,9 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
     return (
       <>
         <div className="mb-4">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-green-500/20 mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-cardBackground mb-4">
             <svg
-              className="w-8 h-8 text-green-400"
+              className="w-8 h-8 text-pull-request-green"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -83,11 +83,11 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
             </svg>
           </div>
         </div>
-        <h1 className="text-heading font-bold text-white mb-2">Email Verified!</h1>
-        <p className="text-gray-400 mb-6">{verifiedMessage}</p>
+        <h1 className="text-heading font-bold text-white-black mb-2">Email Verified!</h1>
+        <p className="text-text-light-gray mb-6">{verifiedMessage}</p>
         <button
           onClick={handleGoToLogin}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+          className="bg-shadcn-primary text-primary-foreground hover:opacity-80 px-6 py-2 rounded-lg font-medium transition-colors"
         >
           Go to Login
         </button>
@@ -99,9 +99,9 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
     return (
       <>
         <div className="mb-4">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-500/20 mb-4">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-cardBackground mb-4">
             <svg
-              className="w-8 h-8 text-red-400"
+              className="w-8 h-8 text-pull-request-checks-red"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -115,11 +115,11 @@ export const VerificationStatusDisplay: React.FC<VerificationStatusDisplayProps>
             </svg>
           </div>
         </div>
-        <h1 className="text-heading font-bold text-white mb-2">Verification Failed</h1>
-        <p className="text-gray-400 mb-6">{errorMessage}</p>
+        <h1 className="text-heading font-bold text-white-black mb-2">Verification Failed</h1>
+        <p className="text-text-light-gray mb-6">{errorMessage}</p>
         <button
           onClick={handleGoToLogin}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+          className="bg-shadcn-primary text-primary-foreground hover:opacity-80 px-6 py-2 rounded-lg font-medium transition-colors"
         >
           Go to Login
         </button>

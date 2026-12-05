@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { Check, Loader2, Sparkles } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { MobileBottomSheet } from "@/components/Modals/Sheets";
 import { UndoToaster } from "@/components/undoToast";
 import { currentProjectAtom } from "@/store";
@@ -158,9 +159,7 @@ const MobileCommentImproveButton = ({ editor }: { editor: Editor | null }) => {
       async (contentBefore, toastId) => {
         if (editor.getHTML() !== suggestion) {
           toast.dismiss(toastId);
-          toast.error(
-            "This comment changed after the suggestion. Undo was not applied.",
-          );
+          notifyError(undefined, { action: "undo-improved-comment", fallback: "This comment changed after the suggestion. Undo was not applied.", bucket: "user" });
           return;
         }
         editor.commands.setContent(contentBefore);

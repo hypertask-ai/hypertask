@@ -22,7 +22,7 @@ for (const body of [{}, { has_attachments: false }]) {
   test(`untyped agent chatter still goes to the log: ${JSON.stringify(body)}`, async () => {
     const { post, calls } = setup()
     const response = await post(body)
-    assert.equal(response.status, 201)
+    assert.equal(response.status, 202)
     assert.equal(response.body.routedTo, 'log')
     assert.equal(response.body.activity.id, 'activity-1')
     assert.equal(response.body.comment, undefined)
@@ -54,15 +54,6 @@ for (const body of [{}, { has_attachments: true }, { has_attachments: false }]) 
     })
   }
 }
-
-test('old attachment flags never expose an untyped note or lose files', async () => {
-  for (const body of [{ has_attachments: true }, { images: ['https://example.com/a.png'] }]) {
-    const { post, calls } = setup({ flag: false, attachFlag: false })
-    assert.equal((await post(body)).status, 400)
-    assert.equal(calls.comments.length + calls.activities.length, 0)
-    assertComment(await post({ ...body, kind: 'qa' }), calls, 'qa')
-  }
-})
 
 test('dry run requires an explicit attachment kind without persisting', async () => {
   const { post, calls } = setup()
@@ -98,9 +89,9 @@ test('MCP add tool forwards attachment intent through its validation boundary', 
 
 for (const attachments of [undefined, [], [{ filename: 'evidence.csv', content_type: 'text/csv', data: Buffer.from('a,b\n').toString('base64') }]]) {
   for (const has_attachments of [undefined, false, true]) {
-    for (const attachFlag of [false, true]) {
-      test(`MCP tool/service/POST attachment routing: files=${attachments?.length ?? 'missing'}, intent=${has_attachments}, flag=${attachFlag}`, async () => {
-        const route = setup({ attachFlag })
+    {
+      test(`MCP tool/service/POST attachment routing: files=${attachments?.length ?? 'missing'}, intent=${has_attachments}`, async () => {
+        const route = setup()
         const requests = []
         const client = { makeRequest: async (url, options) => {
           assert.equal(options.method, 'POST')
@@ -151,15 +142,3 @@ for (const attachments of [undefined, [], [{ filename: 'evidence.csv', content_t
     }
   }
 }
-
-test('attachment routing bugfix flag is registered with its release metadata', () => {
-  const flags = require('./helpers/flag-files.cjs')
-  const key = flags.load('src/lib/flags/keys.ts').HTPR_7512_ATTACH_KEEPS_COMMENT_FLAG
-  assert.equal(key, 'htpr-7512-attach-keeps-comment')
-  const definition = flags.definitions().find(({ key: candidate }) => candidate === key)
-  assert.equal(definition.kind, 'bugfix')
-  assert.equal(definition.shippedOn, '2026-10-21')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.releaseRisk.risk, 'small')
-  assert.ok(definition.releaseRisk.reason)
-})

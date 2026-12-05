@@ -34,6 +34,8 @@ const members = load("src/hooks/MultiPages/useGetMembersForAssignees.ts", {
 const drafts = load("src/hooks/Task Detail/useGetDrafts.ts", {
   "@/hooks/General/useHydrated": hydrated,
   "@/utils/api/Task Detail": { getDraftsHelper: () => new Promise(() => {}) },
+  "@/hooks/useFlag": { useFlag: () => false },
+  "@/lib/flags/keys": { HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups" },
 });
 const time = load("src/hooks/Task Detail/useTimeTracking.ts", {
   "@/hooks/General/useHydrated": hydrated,
@@ -56,6 +58,7 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/lib/api/typedClient": { getTaskCycle: noop },
   axios: { default: {} },
   "react-hot-toast": { default: {} },
+  "@/lib/errors/userError": { notifyError: noop },
 
   "@/lib/state": { useRecoilState: () => [{}, noop] },
   "@/components/PageComponents/TaskDetail/MainPageComponents": {
@@ -89,11 +92,9 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/components/Modals/CyclePicker": { default: () => null },
   "@/lib/waitingOn": load("src/lib/waitingOn.ts"),
   "@/hooks/useFlag": { useFlag: () => false },
-  "@/lib/flags/definitions/htpr-8997-id-row": { HTPR_8997_ID_ROW_FLAG: "htpr-8997-id-row" },
   "@/lib/taskDetail/rightColumnFields": load("src/lib/taskDetail/rightColumnFields.ts"),
   "@/lib/assignees": load("src/lib/assignees.ts"),
   "@/lib/flags/definitions/htpr-8917-agent-waiting-person": { HTPR_8917_AGENT_WAITING_PERSON_FLAG: "htpr-8917-agent-waiting-person" },
-  "@/lib/flags/definitions/htpr-7868-empty-field-labels": { HTPR_7868_EMPTY_FIELD_LABELS_FLAG: "htpr-7868-empty-field-labels" },
   "@/lib/pullRequests/githubPullRequests": { derivePullRequestDisplayState: () => "merged" },
   "@/components/PageComponents/TaskDetail/pullRequestBadge": { pullRequestBadgeByState: { merged: { color: "purple", label: "Merged" } } },
   "@prisma/client": { CustomFieldType: {} },

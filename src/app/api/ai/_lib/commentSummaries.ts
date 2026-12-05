@@ -16,11 +16,7 @@ import {
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
 import prisma from "@/lib/prisma";
-import {
-  HTPR_7046_TLDR_OPEN_QUESTIONS_FLAG,
-  HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG,
-  isFeatureEnabled,
-} from "@/lib/flags";
+import { isFeatureEnabled } from "@/lib/flags";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 
 export const OPEN_QUESTION_SUMMARY_RULES = `
@@ -79,9 +75,8 @@ export async function generateAndStoreCommentSummary(commentId: number) {
       return null;
     }
 
-    const reuseEnabled = await isFeatureEnabled(HTPR_7858_COMMENT_SUMMARY_REUSE_FLAG, comment.creatorId ?? comment.task.userId);
     const summaryTextHash = createHash("sha256").update(comment.text).digest("hex");
-    if (reuseEnabled && comment.summary && comment.summaryTextHash === summaryTextHash) {
+    if (comment.summary && comment.summaryTextHash === summaryTextHash) {
       return comment.summary;
     }
 
@@ -110,13 +105,12 @@ export async function generateAndStoreCommentSummary(commentId: number) {
       feature: "summary",
       reasoningFeature: "tldr",
     });
-    const openQuestionRules = await isFeatureEnabled(HTPR_7046_TLDR_OPEN_QUESTIONS_FLAG, comment.creatorId ?? comment.task.userId);
     const result = await generateText({
       experimental_download: downloadWithoutBrotli,
       model,
       instructions: applyOpenQuestionSummaryRules(renderPrompt("comment-summaries-instructions-1", (targetLines === 1
     ? "Output exactly one plain single sentence. Do not add a bullet marker."
-    : `Output exactly ${targetLines} markdown bullets using "- ".`)), openQuestionRules),
+    : `Output exactly ${targetLines} markdown bullets using "- ".`)), true),
       prompt: `SOURCE DATA:
 <comment>
 ${text}

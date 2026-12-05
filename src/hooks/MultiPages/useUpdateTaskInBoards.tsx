@@ -25,10 +25,8 @@ import { buildBuiltinViewContext, BuiltinViewId, isBuiltinViewId, taskInColumn }
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG , HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG , HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from "@/lib/flags/definitions/htpr-9361-blocked-view-done";
-import { HTPR_8039_ARCHIVE_COLUMN_BOUNDARY_FLAG } from "@/lib/flags/definitions/htpr-8039-archive-column-boundary";
-import { HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG } from "@/lib/flags/definitions/htpr-8928-bulk-archive-instant-hide";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 
 type UpdateOptions = {
@@ -183,10 +181,7 @@ const applyProjectFilters = (
 const UpdateKanban = () => {
   const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG);
   const queryClient = useQueryClient();
-  const archiveColumnBoundary = useFlag(HTPR_8039_ARCHIVE_COLUMN_BOUNDARY_FLAG);
-  const bulkArchiveInstantHide = useFlag(HTPR_8928_BULK_ARCHIVE_INSTANT_HIDE_FLAG);
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
-  const assigneeFixEnabled = useFlag(HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const blockedByMeListEnabled = useFlag(HTPR_8826_BLOCKED_BY_ME_LIST_FLAG);
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
@@ -266,7 +261,7 @@ const UpdateKanban = () => {
       projectToUpdate.id,
     ]);
     const filterRuntimeContext = {
-      legacyAgentAssigneeMatch: !assigneeFixEnabled,
+      legacyAgentAssigneeMatch: !true,
       agentCreatorFilterEnabled,
       legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
       blockedByMeListEnabled,
@@ -432,10 +427,10 @@ const UpdateKanban = () => {
       sections,
       sectionIndex,
       itemIndex,
-      archiveColumnBoundary ? scope : "board",
+      scope,
     );
     updateActiveItemAndItemInView(nextId, projectId, sectionId);
-    if (nextId === null && archiveColumnBoundary && scope === "column") {
+    if (nextId === null && scope === "column") {
       globalThis.document
         ?.getElementById(`droppable-section-container-${sectionId}`)
         ?.closest<HTMLElement>(".section-container")
@@ -553,7 +548,6 @@ const UpdateKanban = () => {
       await updateSections();
 
       if (options.optimisticOnly) {
-        if (!bulkArchiveInstantHide) return hasUndo;
         return false;
       }
   

@@ -59,7 +59,7 @@ const handler: NextApiHandler = async (
 
     return res.status(200).json({ message: "success" });
   } catch (error) {
-    console.log(error);
+    console.error("[teams/updateAllowedDomains] request failed");
     return res.status(400).json({ message: "error" });
   }
 };

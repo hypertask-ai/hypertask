@@ -35,6 +35,7 @@ test("custom instructions save action keeps its size with neutral settings color
   const { ActionButton } = loadModule("src/components/Modals/AICustomPrompt/ActionRow.tsx", {
     "@/hooks/MultiPages/useUpdateTaskInBoards": {}, "@/lib/state": {}, "@/store": {},
     "@/lib/contexts/Multipages/customAiInstructionContext": {},
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const html = renderToStaticMarkup(React.createElement(ActionButton, { onClick() {} }));
   const button = new JSDOM(html).window.document.querySelector("button");

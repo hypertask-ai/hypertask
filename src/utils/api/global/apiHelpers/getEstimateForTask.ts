@@ -1,12 +1,12 @@
-import axios from "axios"
+import { getJson } from "@/lib/httpClient"
 import { getTaskDetailMeta, hasSessionCookie } from "./getTaskDetailMeta";
 
 export const getEstimateForTask = async (taskId:number|null):Promise<any | undefined> => {
     if (!taskId) return
         try {
             if (!hasSessionCookie()) {
-                const legacy = await axios.get(`/api/estimate/getByTask?taskId=${taskId}`)
-                return legacy.data;
+                const legacy = await getJson(`/api/estimate/getByTask?taskId=${taskId}`)
+                return legacy;
             }
             const meta = await getTaskDetailMeta(taskId)
             return meta.estimate;

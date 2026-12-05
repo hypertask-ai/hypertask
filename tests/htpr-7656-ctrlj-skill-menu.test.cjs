@@ -3,7 +3,6 @@ const path = require("node:path");
 const { test } = require("node:test");
 const React = require("react");
 
-const flag = "htpr-7656-ctrlj-skill-menu";
 const invokeSkillsFlag = "htpr-7312-ctrlj-skills";
 const menuId = "ht-taskwriter-skill-menu";
 const skills = [
@@ -12,7 +11,7 @@ const skills = [
 ];
 const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 
-async function withSkillMenu(t, { menuFlag = true, invokeSkills = true } = {}, check) {
+async function withSkillMenu(t, { invokeSkills = true } = {}, check) {
   await withPalette(t, { tab: "compose" }, async (palette) => {
     const skillRequests = [];
     const previousGetComputedStyle = global.getComputedStyle;
@@ -22,7 +21,6 @@ async function withSkillMenu(t, { menuFlag = true, invokeSkills = true } = {}, c
       skillRequests.push(String(url));
       return { ok: true, status: 200, json: async () => ({ skills }) };
     };
-    palette.flags[flag] = menuFlag;
     palette.flags[invokeSkillsFlag] = invokeSkills;
     await palette.rerender();
     const typeAndWait = async (value) => {
@@ -89,7 +87,7 @@ test("still allowed: Enter without a / token creates the ticket as before", asyn
   });
 });
 
-for (const [name, options] of [["flag off", { menuFlag: false }], ["Ctrl+J skills off", { invokeSkills: false }]]) {
+for (const [name, options] of [["Ctrl+J skills off", { invokeSkills: false }]]) {
   test(`${name}: no skill picker and no skill lookup`, async (t) => {
     await withSkillMenu(t, options, async ({ typeAndWait, menu, skillRequests }) => {
       await typeAndWait("Improve search /dee");

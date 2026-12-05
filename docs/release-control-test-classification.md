@@ -8,7 +8,6 @@ These suites import a release module or run the real workflow shell block agains
 
 ### Core release decisions
 
-- `tests/automerge-workflow.test.cjs` executes auto-merge decisions, failure handling, risky-path parking, speed gates, and cleanup.
 - `tests/prod-health-workflow.test.cjs` executes health classification and rollback decisions with fake Vercel, app, and Telegram responses.
 - `tests/emergency-rollback.test.cjs` calls the rollback module with a fake Vercel client.
 - `tests/action-archive-cache.test.cjs` runs the cache installer against fake downloads and concurrent writers.
@@ -20,14 +19,11 @@ These suites import a release module or run the real workflow shell block agains
 - `tests/app-performance-budget.test.cjs` and `tests/speed-pr-evidence.test.cjs` execute the performance checkers. The speed suite also executes the workflow shell block for file inventory and status behavior.
 - `tests/coverage-summary.test.cjs` and `tests/relocate-eslint-cache.test.cjs` call their release-support modules directly.
 
-The auto-merge suite previously matched counter names in workflow text. HTPR-5382 replaced that check with an executed merge failure that proves a nonzero result and cleanup.
-
 ## Retained structural guards
 
 | Test | Structural contract | Why source inspection is correct |
 | --- | --- | --- |
 | `tests/action-archive-cache.test.cjs` | Every remote workflow action uses an exact 40-character commit and appears in the immutable cache manifest. | GitHub resolves `uses:` references before repository code runs. The workflow reference itself is the supply-chain policy. |
-| `tests/automerge-workflow.test.cjs` | Auto-merge scratch files use a unique directory below `RUNNER_TEMP`, register cleanup, and never use fixed `/tmp` paths. | The path namespace and trap declaration are the shared-runner isolation contract. Executed tests separately prove creation failure and successful cleanup. |
 | `tests/ci-dependency-cache.test.cjs` | The cache key names every install input, pull requests cannot save caches, and installs use the approved command. | Cache keys, event conditions, and action placement are declarative GitHub Actions configuration. No exported application function decides them. |
 | `tests/core-actions-smoke-script.test.cjs` | The monitor runs every five minutes, serializes fixture use, limits rollback to production pushes, and provisions only from `production`. | GitHub evaluates schedules, concurrency, job conditions, and checkout refs before repository code runs. Executed tests separately cover rollback classification and reporting. |
 | `tests/parity-contract.test.cjs` | Both trusted parity workflows pin the current CLI and one exact next version; the protected verifier also pins the next native release digest and verifies it before execution. | The workflow constants, command order, and package lock are the supply-chain trust boundary. The executable parity tests separately validate catalog policy and generated artifacts. |

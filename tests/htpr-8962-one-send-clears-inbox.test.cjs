@@ -5,7 +5,6 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const oneSendKey = "htpr-8962-one-send-clears-inbox";
 const micKey = "htpr-8926-comment-mic-pattern";
 const icon = () => React.createElement("svg");
 const empty = () => null;
@@ -14,7 +13,7 @@ const cn = (...values) => values.filter(Boolean).join(" ");
 function renderControls({ oneSend, mic = false, mode = "create-comment", inInbox = false, showDeleteComment = true, isRecording = false }) {
   const tooltips = [];
   const { DesktopAttachment } = load("src/components/Common/AttachmentsUpload/AttachmentControls.tsx", {
-    "@/hooks/useFlag": { useFlag: key => (key === oneSendKey && oneSend) || (key === micKey && mic) },
+    "@/hooks/useFlag": { useFlag: key => key === micKey && mic },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/utils/undoActions/helperFuncs": { cn },
     "lucide-react": { Check: icon, Paperclip: icon, PencilSparkles: icon, Trash2: props => React.createElement("svg", { id: props.id, "aria-label": props["aria-label"], className: props.className }), Send: icon },
@@ -49,7 +48,7 @@ const sendButtons = doc => [...doc.querySelectorAll("button")].filter(button => 
 const rightGroup = doc => [...doc.querySelector(".attachment-button").children].filter(child => child.tagName === "DIV").pop();
 
 for (const mic of [false, true]) {
-  test(`flag on, mic=${mic}: one Send on the right and nothing from the left Send + button`, () => {
+  test(`mic=${mic}: one Send on the right and nothing from the left Send + button`, () => {
     const { doc } = renderControls({ oneSend: true, mic, inInbox: true });
     assert.equal(sendButtons(doc).length, 1);
     const right = rightGroup(doc);
@@ -60,7 +59,7 @@ for (const mic of [false, true]) {
     assert.equal(doc.querySelectorAll("button").length, 1);
   });
 
-  test(`flag on, mic=${mic}: trash is the first control, icon only, and Send is the last`, () => {
+  test(`mic=${mic}: trash is the first control, icon only, and Send is the last`, () => {
     const { doc } = renderControls({ oneSend: true, mic });
     const row = doc.querySelector(".attachment-button");
     const first = row.firstElementChild;
@@ -76,20 +75,20 @@ for (const mic of [false, true]) {
   });
 }
 
-test("flag on: no trash without a draft, Send still on the right", () => {
+test("no trash without a draft, Send still on the right", () => {
   const { doc } = renderControls({ oneSend: true, showDeleteComment: false });
   assert.equal(doc.querySelectorAll("#create-comment-discard-draft-button").length, 0);
   assert.equal(sendButtons(doc).length, 1);
   assert.ok(rightGroup(doc).contains(sendButtons(doc)[0]));
 });
 
-test("flag on: while dictating the trash hides and Send is disabled", () => {
+test("while dictating the trash hides and Send is disabled", () => {
   const { doc } = renderControls({ oneSend: true, isRecording: true });
   assert.equal(doc.querySelectorAll("#create-comment-discard-draft-button").length, 0);
   assert.equal(sendButtons(doc)[0].disabled, true);
 });
 
-test("flag on: Send tooltip names the inbox clearing only when the task is in the inbox", () => {
+test("Send tooltip names the inbox clearing only when the task is in the inbox", () => {
   const inInbox = renderControls({ oneSend: true, inInbox: true });
   const inboxTip = inInbox.tooltips.find(tip => /^Send/.test(tip.text || ""));
   assert.equal(inboxTip.text, "Send and remove from inbox");
@@ -98,20 +97,6 @@ test("flag on: Send tooltip names the inbox clearing only when the task is in th
   const plainTip = plain.tooltips.find(tip => /^Send/.test(tip.text || ""));
   assert.equal(plainTip.text, "Send");
   assert.deepEqual(plainTip.keyCombination, ["CTRL", "Enter"]);
-});
-
-test("flag off, in inbox: today's left Send + is still there", () => {
-  const { doc } = renderControls({ oneSend: false, inInbox: true });
-  const left = doc.querySelector(".attachment-button").firstElementChild;
-  assert.ok(left.textContent.includes("Send"));
-});
-
-test("flag off: trash stays in the right group with no aria-label", () => {
-  const { doc } = renderControls({ oneSend: false });
-  const trash = doc.querySelector("#create-comment-discard-draft-button");
-  assert.ok(trash);
-  assert.equal(trash.getAttribute("aria-label"), null);
-  assert.ok(rightGroup(doc).contains(trash));
 });
 
 test("flag on does not move editing controls", () => {
@@ -137,7 +122,7 @@ function mountContainer({ oneSend, mode }) {
   });
   const { default: TiptapMainContainer } = load("src/components/RTE/Components/TiptapMainContainer.tsx", {
     "@/lib/contexts/TaskDetail/TiptapProvider": { useTiptapGlobalContext: Provider },
-    "@/hooks/useFlag": { useFlag: key => key === oneSendKey && oneSend },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/styles/tiptap.module.scss": { default: {} },
     "./CreatedInfoTiptap": { default: empty },
@@ -151,20 +136,14 @@ function mountContainer({ oneSend, mode }) {
   return { calls, props: captured[0] };
 }
 
-test("flag on: the desktop comment Send posts through sendComment", () => {
+test("the desktop comment Send posts through sendComment", () => {
   const { calls, props } = mountContainer({ oneSend: true, mode: "create-comment" });
   props.sendOnClick();
   assert.deepEqual(calls, [["sendComment"]]);
 });
 
-test("flag off: the desktop comment Send keeps handleCallback", () => {
-  const { calls, props } = mountContainer({ oneSend: false, mode: "create-comment" });
-  props.sendOnClick();
-  assert.deepEqual(calls, [["handleCallback"]]);
-});
-
 for (const mode of ["read-edit-comments", "read-edit-description"]) {
-  test(`flag on: ${mode} keeps handleCallback`, () => {
+  test(`${mode} keeps handleCallback`, () => {
     const { calls, props } = mountContainer({ oneSend: true, mode });
     props.sendOnClick();
     assert.deepEqual(calls, [["handleCallback"]]);

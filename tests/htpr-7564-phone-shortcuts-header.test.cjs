@@ -10,8 +10,6 @@ const { createJiti } = require("jiti");
 const { compile } = require("@tailwindcss/node");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7564-phone-shortcuts-header";
-const phoneHelpKey = "htpr-7045-shortcuts-help-phone";
 const componentPath = "src/components/sidebars/keyboardShortcuts.tsx";
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
@@ -31,24 +29,19 @@ function load(file, dependencies, source = fs.readFileSync(path.join(root, file)
   return exports.default;
 }
 
-function render(enabled, phoneHelp, legacy = false) {
+function render() {
   const BackDrop = load("src/components/sidebars/BackDropContainer.tsx", {
     react: React,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
   });
-  let source = fs.readFileSync(path.join(root, componentPath), "utf8");
-  if (legacy) {
-    const branch = '<BackDropContainer className={phoneShortcutsHeader ? "max-sm:!z-toast" : undefined}>';
-    assert.ok(source.includes(branch));
-    source = source.replace(branch, "<BackDropContainer>");
-  }
+  const source = fs.readFileSync(path.join(root, componentPath), "utf8");
   const Component = load(componentPath, {
     react: React,
     "lucide-react": require("lucide-react"),
     "@/lib/flags/keys": keys,
     "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: "htpr-9078-sidebar-chat-shortcuts" },
     "@/lib/keyboard/sidebarChatTyping": { shortcutsPanelRight: () => undefined },
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey ? enabled : key === phoneHelpKey && phoneHelp },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
     "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
     "./BackDropContainer": { __esModule: true, default: BackDrop },
@@ -65,19 +58,12 @@ function render(enabled, phoneHelp, legacy = false) {
 }
 
 test("phone header fix raises the entire backdrop, not the panel trapped in its stacking context", () => {
-  for (const phoneHelp of [false, true]) {
-    const off = render(false, phoneHelp);
-    assert.equal(off, render(false, phoneHelp, true), "Off preserves exact pre-fix rendered markup");
-    const onDoc = new JSDOM(render(true, phoneHelp)).window.document;
-    const offDoc = new JSDOM(off).window.document;
-    const panel = onDoc.getElementById("shortcuts-help");
-    const backdrop = panel.parentElement;
-    assert.ok(backdrop.classList.contains(phoneLayer));
-    assert.equal(backdrop.style.zIndex, "300", "desktop keeps its original inline layer");
-    assert.equal(panel.outerHTML, offDoc.getElementById("shortcuts-help").outerHTML, "panel and controls are unchanged");
-    assert.equal(backdrop.className.replace(`${phoneLayer} `, ""), offDoc.getElementById("shortcuts-help").parentElement.className);
-    assert.equal(Boolean(panel.querySelector('[aria-label="Close keyboard shortcuts"]')), phoneHelp);
-  }
+  const document = new JSDOM(render()).window.document;
+  const panel = document.getElementById("shortcuts-help");
+  const backdrop = panel.parentElement;
+  assert.ok(backdrop.classList.contains(phoneLayer));
+  assert.equal(backdrop.style.zIndex, "300", "desktop keeps its original inline layer");
+  assert.ok(panel.querySelector('[aria-label="Close keyboard shortcuts"]'));
 });
 
 test("phone layer is important to override the inline backdrop z-index and never applies on desktop", async () => {
@@ -86,14 +72,4 @@ test("phone layer is important to override the inline backdrop z-index and never
   assert.match(css, /@media\s*\(width\s*<\s*640px\)/);
   assert.match(css, /z-index:\s*var\(--z-toast\)\s*!important/);
   assert.doesNotMatch(css, /z-index:\s*var\(--z-toast\)\s*;/,  "no unscoped non-important layer override");
-});
-
-test("phone header flag ships as a small Everyone bugfix", () => {
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flagKey}.ts`));
-  assert.equal(definition.HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG, flagKey);
-  assert.equal(definition.default.key, flagKey);
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  assert.equal(definition.default.shippedOn, "2026-10-22");
-  assert.equal(definition.default.releaseRisk.risk, "small");
 });

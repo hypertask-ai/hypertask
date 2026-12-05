@@ -32,12 +32,12 @@ const handler = name => {
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-8142-"));
 test.after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
-function fixture(count, enabled = true) {
+function fixture(count) {
   const keys = Array.from({ length: count }, (_, i) => `notification-${i % Math.ceil(count / 5) === 0 ? "-" : ""}${i + 1}`);
   const keyboardRows = keys.map((key, notificationIndex) => ({ key, domId: key, item: { kind: "notification", notificationIndex } }));
   const context = {
     ...navigation,
-    inboxKeyboardFocus: enabled, globalIndex: 0,
+    globalIndex: 0,
     value: 0, index: 0, isApple: false, controller: {},
     keyboardRows, selectedKeyboardRow: keyboardRows[0], selectedKeyboardNotificationIndex: 0,
     keyboardNavigationStarted: { current: true }, inboxFirstRow: true,
@@ -61,7 +61,7 @@ function fixture(count, enabled = true) {
     ${declaration("handleKeyDown")}
     return { enter: ${handler("onMouseEnter")}, move: ${handler("onMouseMove")}, press: handleKeyDown, nestedEnter: handleMouseEnter };
   };`;
-  const file = path.join(scratch, `dispatch-${count}-${enabled}.ts`);
+  const file = path.join(scratch, `dispatch-${count}.ts`);
   fs.writeFileSync(file, script);
   const render = loadModule(file);
   context.move = event => render(context).move(event);
@@ -111,20 +111,3 @@ test("real pointer movement still focuses a blocked row, on both axes", async ()
   assert.equal(f.context.selectedKeyboardRow.key, "notification--7");
 });
 
-test("flag off preserves the old mouse-enter focus", async () => {
-  const f = fixture(10, false);
-  await f.press(74);
-  f.scrollUnderPointer(4);
-  assert.equal(f.context.selectedKeyboardRow.key, "notification--5");
-  f.context.globalIndex = 6;
-  f.context.move({ movementX: 1, movementY: 0 });
-  assert.equal(f.context.selectedKeyboardRow.key, "notification--5");
-});
-
-test("keyboard focus bugfix defaults to Everyone", () => {
-  const { default: flag } = jiti(path.join(root, "src/lib/flags/definitions/htpr-8142-inbox-keyboard-focus.ts"));
-  assert.equal(flag.key, "htpr-8142-inbox-keyboard-focus");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});

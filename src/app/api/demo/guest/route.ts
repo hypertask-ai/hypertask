@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import { demoCapsEnabled } from "@/lib/demo/demoAllowance";
 import { consumeDemoWindow } from "@/lib/demo/slidingWindow";
 import { prepareAgentScope, withAgentScopeRequest } from "@/lib/auth/agentScope";
@@ -30,6 +31,8 @@ import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
+
+const guestBodySchema = z.object({ purpose: z.string().optional() });
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const RATE_LIMIT_MAX_GUESTS = 5;
@@ -248,28 +251,17 @@ async function guest(request: NextRequest) {
     }
   }
 
-  let purpose = "";
-  try {
-    const body = await request.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
-      return NextResponse.json(
-        { error: "request body must be a JSON object" },
-        { status: 400 },
-      );
-    }
-    if (body.purpose !== undefined && typeof body.purpose !== "string") {
-      return NextResponse.json(
-        { error: "purpose must be a string" },
-        { status: 400 },
-      );
-    }
-    purpose = (body.purpose ?? "").trim();
-  } catch {
-    return NextResponse.json(
-      { error: "request body must be valid JSON" },
-      { status: 400 },
-    );
+  const body: unknown = await request.json().catch(() => undefined);
+  const parsed = guestBodySchema.safeParse(body);
+  if (!parsed.success) {
+    const error = body === undefined
+      ? "request body must be valid JSON"
+      : parsed.error.issues[0].path[0] === "purpose"
+        ? "purpose must be a string"
+        : "request body must be a JSON object";
+    return NextResponse.json({ error }, { status: 400 });
   }
+  let purpose = (parsed.data.purpose ?? "").trim();
 
   const existingGuest = await getExistingGuest(request);
   if (existingGuest && !purpose) {

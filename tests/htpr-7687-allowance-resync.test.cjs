@@ -21,7 +21,7 @@ stubModule("src/lib/redis.ts", { getRedis: async () => client });
 const resyncFlagUsers = [];
 stubModule("src/lib/flags.ts", {
   isFeatureEnabled: async (key, userId) => {
-    if (key !== "htpr-7687-allowance-resync") return key === "htpr-7079-failed-ai-allowance";
+    if (key !== "htpr-7687-allowance-resync") return false;
     resyncFlagUsers.push(userId);
     return resyncFlagOn;
   },

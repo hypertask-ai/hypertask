@@ -5,8 +5,6 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { buildFieldError } from '@/lib/mcp/fieldError'
 import { checkMcpRateLimit, validateMcpAuth } from '@/lib/mcp/auth'
-import { HTPR_8219_STATUS_UPDATE_DOOR_FLAG } from '@/lib/flags/definitions/htpr-8219-status-update-door'
-import { isFeatureEnabled } from '@/lib/flags'
 import { parsePositiveInteger } from '@/lib/mcp/operations/pages/helpers'
 import {
   generateStatusUpdateReport,
@@ -27,14 +25,6 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
 
     const rateLimited = await checkMcpRateLimit(request)
     if (rateLimited) return rateLimited
-
-    const enabled = await isFeatureEnabled(
-      HTPR_8219_STATUS_UPDATE_DOOR_FLAG,
-      ctx.user.id
-    )
-    if (!enabled) {
-      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
-    }
 
     const body = await request.json().catch(() => null)
     const rawProjectId = body?.project_id
@@ -79,7 +69,6 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
       reportMcpOperationCrash(request, error.cause ?? error)
       return NextResponse.json({ success: false, error: error.message }, { status: 502 })
     }
-    console.error('[MCP Status Update] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Could not generate the status update' },

@@ -30,7 +30,7 @@ type SignedSessionPayload = SessionPayload & {
   exp: number
 }
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET
   if (!secret) {
     throw new Error('Missing SESSION_SECRET or JWT_SECRET env var')

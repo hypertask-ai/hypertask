@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { HTPR_8052_FULLSCREEN_CHAT_RETURN_FLAG } from "@/lib/flags/definitions/htpr-8052-fullscreen-chat-return";
 import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
 import { HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-9245-chat-waits-for-saved-switches";
@@ -10,7 +9,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenPageAtom, aiChatAutoOpenSuppressedAtom, aiChatPinnedAtom, aiChatExplicitOpenAtAtom, aiChatEmbeddedTicketPathAtom, aiChatNewTicketPathAtom, currentUserAtom, currentProjectAtom, showAIChatInterfaceAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7783_REMEMBER_CHAT_FLAG } from "@/lib/flags/keys";
 import { chatNavigationKey, readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 import { aiChatAutoOpenPage } from "@/lib/aiChat/autoOpenPreferences";
 import { guestAutoOpenAllowed, signedInBoardAutoOpenAllowed } from "@/lib/aiChat/guestAutoOpen";
@@ -28,7 +26,6 @@ function pageChangedSinceLastVisit(previous: string | null, lastSaved: string | 
 export function useAiChatAutoOpen(mobile: boolean) {
   const manualChat = useFlag(HTPR_8088_MANUAL_CHAT_FLAG);
   const guestAutoOpenEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
-  const preserveFullScreenReturn = useFlag(HTPR_8052_FULLSCREEN_CHAT_RETURN_FLAG);
   const stableDefaultView = useFlag(HTPR_8038_CHAT_OPENER_READY_FLAG);
   useSyncAiChatOpenPreferences();
   const { enabled, ready, flagReady, values } = useAiChatOpenPreferences();
@@ -38,8 +35,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   const chatAutoOpenAllowed = savedSwitchesReadyForOpen && !keepChatClosed;
   const user = useRecoilValue(currentUserAtom);
   const board = useRecoilValue(currentProjectAtom);
-  const rememberChat = useFlag(HTPR_7783_REMEMBER_CHAT_FLAG);
-  const navigationKey = rememberChat ? chatNavigationKey(user?.id, board?.id) : null;
+  const navigationKey = chatNavigationKey(user?.id, board?.id);
   const route = usePathname();
   const embeddedTicketPath = useRecoilValue(aiChatEmbeddedTicketPathAtom);
   const pathname = embeddedTicketPath ?? route;
@@ -83,7 +79,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
       restoreVisit.current === pageKey && attemptedRestore.current !== navigationPageKey;
     if (navigationKey && page && restoreVisit.current === pageKey) attemptedRestore.current = navigationPageKey;
     previousRoute.current = route;
-    const returningFromFullScreen = preserveFullScreenReturn && (previousPage.current ?? lastPage)?.startsWith(`${user.id}:/chat`);
+    const returningFromFullScreen = (previousPage.current ?? lastPage)?.startsWith(`${user.id}:/chat`);
     const changed = pageChangedSinceLastVisit(previousPage.current, lastPage, pageKey, stableDefaultView);
     if (lastPage !== pageKey) setLastPage(pageKey);
     previousPage.current = pageKey;
@@ -92,7 +88,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
       visitedNewTicket.current = false;
       setNewTicketPath(null);
     }
-    if (!preserveFullScreenReturn || fullScreenReturnPage.current !== pageKey) fullScreenReturnPage.current = null;
+    if (fullScreenReturnPage.current !== pageKey) fullScreenReturnPage.current = null;
     if (returningFromFullScreen) {
       autoOpenedPage.current = null;
       fullScreenReturnPage.current = pageKey;
@@ -116,7 +112,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
     autoOpenedPage.current = pageKey;
     setExplicitOpenAt(null);
     setOpen(true);
-  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, allowed, chatAutoOpenAllowed, mobile, user?.id, manualChat, guestAutoOpen, stableDefaultView, preserveFullScreenReturn, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
+  }, [navigationKey, navigationPageKey, route, enabled, ready, savedSwitchesReadyForOpen, pathname, pageKey, page, newTicketPath, manualOpen, allowed, chatAutoOpenAllowed, mobile, user?.id, manualChat, guestAutoOpen, stableDefaultView, suppressed, setSuppressed, setOpen, setExplicitOpenAt, setNewTicketPath, lastPage, setLastPage]);
 
   useEffect(() => {
     if (!enabled || !ready || !savedSwitchesReadyForOpen || !navigationKey || !page || manualOpen) return;

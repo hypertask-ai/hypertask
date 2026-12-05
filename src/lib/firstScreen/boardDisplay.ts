@@ -1,9 +1,10 @@
 import { hasFirstScreenDisplayPreferences, type FirstScreenDisplayPreferences } from "./contract";
 import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
-import { TABLE_COLUMN_KEYS } from "@/utils/helperFunctions/Views/TableColumnsHelperFunctions";
+import { DEFAULT_TABLE_COLUMNS, TABLE_COLUMN_KEYS } from "@/utils/helperFunctions/Views/TableColumnsHelperFunctions";
 
 export const BOARD_DISPLAY_COOKIE = "ht_board_display_v1";
 export type BoardDisplay = FirstScreenDisplayPreferences & {
+  defaulted?: boolean;
   isMobile: boolean;
   inbox?: { nudgeDismissed: boolean; pushPermission: NotificationPermission; pushEnabled: boolean };
   board: {
@@ -22,6 +23,28 @@ export type BoardDisplay = FirstScreenDisplayPreferences & {
     chatSidebarMode?: boolean;
   };
 };
+
+const DISPLAY_THEMES = ["porcelain", "graphite", "graphite-2", "amoled", "dia"] as const;
+const MOBILE_USER_AGENT = /Mobi|Android|iPhone|iPad|iPod/i;
+
+export function requestShowsMobile(requestHeaders: { get(name: string): string | null }): boolean {
+  return requestHeaders.get("sec-ch-ua-mobile") === "?1" || MOBILE_USER_AGENT.test(requestHeaders.get("user-agent") ?? "");
+}
+
+export function defaultBoardDisplay(accountId: number, opts: { isMobile?: boolean; theme?: string } = {}): BoardDisplay {
+  const isMobile = opts.isMobile === true;
+  const theme = DISPLAY_THEMES.find((candidate) => candidate === opts.theme) ?? "porcelain";
+  return {
+    version: 1, accountId, timeZone: "UTC", locale: "en-US", boardLayout: "board", theme,
+    defaulted: true, railCollapsed: true, quickTips: true, draftsFirst: false, isMobile,
+    inbox: { nudgeDismissed: false, pushPermission: "default", pushEnabled: false },
+    board: {
+      railOn: true, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {},
+      tableColumns: [...DEFAULT_TABLE_COLUMNS], tableWidths: {}, tableTitleWrap: true,
+      openChat: false, keepChatClosed: true, chatSuppressed: false, chatPinned: false,
+    },
+  };
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);

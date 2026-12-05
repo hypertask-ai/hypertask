@@ -1,4 +1,4 @@
-import { HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG, HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG } from "@/lib/flags/keys";
 import { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts";
 import { shortcutsPanelRight } from "@/lib/keyboard/sidebarChatTyping";
 import { useContext, useEffect, useState } from "react";
@@ -17,20 +17,12 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { useFlag } from "@/hooks/useFlag";
 
 const KeyboardShortcuts = () => {
-  const shortcutsHelpPhone = useFlag(HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG);
-  const phoneShortcutsHeader = useFlag(HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG);
   const keepChatBesideShortcuts = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
   const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   const panelClassName = "fixed bg-sidebar text-white-black top-0  right-0 w-[26vw] lg:w-min-[30vw] md:w-min-[32vw] overflow-y-auto h-SVH-full z-menu pt-[env(safe-area-inset-top)]";
-  const rowClassName = shortcutsHelpPhone
-    ? "flex flex-row items-center mb-2 gap-2 max-sm:flex-wrap"
-    : "flex flex-row items-center mb-2 gap-2";
-  const labelClassName = shortcutsHelpPhone
-    ? "w-[60%] font-normal text-content leading-[16.94px] max-sm:w-auto max-sm:flex-[1_0_60%]"
-    : "w-[60%] font-normal text-content leading-[16.94px]";
-  const keysClassName = shortcutsHelpPhone
-    ? "flex gap-1 w-[40%] max-sm:w-auto max-sm:max-w-full max-sm:shrink-0 max-sm:flex-wrap"
-    : "flex gap-1 w-[40%]";
+  const rowClassName = "flex flex-row items-center mb-2 gap-2 max-sm:flex-wrap";
+  const labelClassName = "w-[60%] font-normal text-content leading-tight max-sm:w-auto max-sm:flex-[1_0_60%]";
+  const keysClassName = "flex gap-1 w-[40%] max-sm:w-auto max-sm:max-w-full max-sm:shrink-0 max-sm:flex-wrap";
   const isApple = useDeviceContext();
   const isMbl = useContext(MobileViewContext);
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl;
@@ -131,15 +123,13 @@ const KeyboardShortcuts = () => {
   }, [keyPressHandler, keyword]);
 
   return (
-    <BackDropContainer className={phoneShortcutsHeader ? "max-sm:!z-toast" : undefined}>
+    <BackDropContainer className={"max-sm:!z-toast"}>
       <div
         id={DIV_ID_CONSTANTS.keyboardShortcuts}
         style={keepChatBesideShortcuts ? { fontSize: 14, right: shortcutsPanelRight(true) } : { fontSize: 14 }}
-        className={shortcutsHelpPhone
-          ? `${panelClassName} max-sm:w-full max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[env(safe-area-inset-bottom)]`
-          : panelClassName}
+        className={`${panelClassName} max-sm:w-full max-sm:pl-[env(safe-area-inset-left)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[env(safe-area-inset-bottom)]`}
       >
-        <div className={shortcutsHelpPhone ? "max-sm:flex max-sm:items-start" : undefined}>
+        <div className={"max-sm:flex max-sm:items-start"}>
           <input
             className="text-subheading w-full  sm:text-heading leading-[21.74px] bg-transparent outline-none font-medium px-4 pt-4 placeholder:text-[#8E9093]  "
             id={INPUT_ID_CONSTANTS.KeyboardShortcuts}
@@ -150,7 +140,7 @@ const KeyboardShortcuts = () => {
             onChange={onKeyChange}
             value={keyword}
           />
-          {shortcutsHelpPhone && (
+          {(
             <button
               type="button"
               aria-label="Close keyboard shortcuts"
@@ -184,8 +174,7 @@ const KeyboardShortcuts = () => {
                           </span>
                         ) : (
                           <kbd
-                            className={`px-[6px] py-[4px] mx-[1.5px] rounded-[2px]
-                            bg-[#4F5765] min-h-[25px] font-normal text-meta leading-[18px] text-white${shortcutsHelpPhone ? " max-sm:shrink-0 max-sm:whitespace-nowrap" : ""}`}
+                            className="px-[6px] py-[4px] mx-[1.5px] rounded-[2px] bg-label-span min-h-[25px] font-normal text-meta leading-normal text-white-black max-sm:shrink-0 max-sm:whitespace-nowrap"
                           >
                             {key}
                           </kbd>

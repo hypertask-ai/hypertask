@@ -106,9 +106,9 @@ export const inboxConfig = {
 
         text: {
             primary: "text-white-black",
-            secondary: "text-[#8E9093]",
+            secondary: "text-label-component",
             hover: "text-icon-hover-gray",
-            darkGray: "text-icon-dark-gray",
+            darkGray: "text-label-component",
         },
 
         labels: {

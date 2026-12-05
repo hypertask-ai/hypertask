@@ -115,7 +115,6 @@ export async function POST(request: NextRequest) {
       throw error
     }
   } catch (error) {
-    console.error('[MCP Restore Page] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

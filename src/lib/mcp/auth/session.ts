@@ -342,7 +342,7 @@ export async function validateManagementApiKey(token: string): Promise<McpAuthCo
       },
     }
   } catch (error) {
-    console.error('[MCP Auth] Failed to verify management API key:', error)
+    console.warn('[MCP Auth] Failed to verify management API key:', error)
     return null
   }
 }

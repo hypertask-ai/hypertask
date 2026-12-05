@@ -26,6 +26,7 @@ const SWITCHED_ACCOUNT_LABEL = "ticket-account-switched-label";
 export const TICKET_ACCOUNT_SWITCH_CHOOSE = "ticket-account-switch";
 export const TICKET_ACCOUNT_SWITCHED = "ticket-account-switched";
 export const ACTIVE_ACCOUNT_TAB = "ht-active-account";
+export const ACCOUNT_SWITCH_GUARD = "ht-account-switch-tried";
 
 export function ticketAccountSwitchPath(pathname: string | null | undefined): string | null {
   if (typeof pathname !== "string" || !pathname.startsWith("/") || pathname.startsWith("//")) return null;

@@ -15,6 +15,19 @@ import {
 import { getProjectWhere, taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import isProjectAdmin from "@/utils/controllers/projects/isProjectAdmin";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+const planningBodySchema = z.object({
+  projectId: z.union([z.number(), z.string()]),
+  action: z.string(),
+  enabled: z.boolean().optional(),
+  targetDate: z.unknown().optional(),
+  title: z.unknown().optional(),
+  milestoneId: z.string().optional(),
+  completed: z.boolean().optional(),
+  health: z.unknown().optional(),
+  message: z.unknown().optional(),
+});
 
 const planningSelect = {
   id: true,
@@ -106,9 +119,13 @@ async function updatePlanning(request: NextRequest) {
   const session = await getSessionUser(request.headers);
   if (!session) return unauthorized();
 
-  const body = await request.json().catch(() => null);
-  const projectId = projectIdFrom(body?.projectId);
-  if (!projectId || typeof body?.action !== "string") {
+  const parsed = planningBodySchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success) return invalid("projectId and action are required");
+  const body = parsed.data;
+  const projectId = projectIdFrom(body.projectId);
+  if (!projectId) {
     return invalid("projectId and action are required");
   }
 
@@ -132,7 +149,7 @@ async function updatePlanning(request: NextRequest) {
   }
 
   if (body.action === "set_cycles") {
-    if (typeof body.enabled !== "boolean") {
+    if (body.enabled === undefined) {
       return invalid("enabled must be a boolean");
     }
     await setProjectCyclesEnabled(projectId, body.enabled);
@@ -155,7 +172,7 @@ async function updatePlanning(request: NextRequest) {
       data: { projectId, title, targetDate, createdById: session.userId },
     });
   } else if (body.action === "toggle_milestone") {
-    if (typeof body.milestoneId !== "string" || typeof body.completed !== "boolean") {
+    if (body.milestoneId === undefined || body.completed === undefined) {
       return invalid("milestoneId and completed are required");
     }
     const result = await prisma.projectMilestone.updateMany({
@@ -169,7 +186,7 @@ async function updatePlanning(request: NextRequest) {
       );
     }
   } else if (body.action === "delete_milestone") {
-    if (typeof body.milestoneId !== "string") {
+    if (body.milestoneId === undefined) {
       return invalid("milestoneId is required");
     }
     const result = await prisma.projectMilestone.deleteMany({

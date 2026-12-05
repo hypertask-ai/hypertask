@@ -1,4 +1,4 @@
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 
 const DEMO_USER = {
     id: 0,
@@ -11,7 +11,7 @@ const DEMO_USER = {
 };
 
 export function getCurrentUserFromCookies(pathname?: string) {
-    const cookies = parseCookies();
+    const cookies = parseClientCookies();
     try {
         return cookies.nookies_user ? JSON.parse(cookies.nookies_user) : DEMO_USER;
     } catch {

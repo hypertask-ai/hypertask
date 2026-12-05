@@ -1,3 +1,5 @@
+import { RefusalError } from '@/lib/api/refusalError';
+import type { ForwardedRefusalStatus } from '@/lib/api/refusal';
 import { savedViewBoardAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from '@/lib/prisma';
@@ -5,8 +7,6 @@ import { ValidationError } from '@/lib/mcp-server/utils/errors';
 import { getUniqueSlug, getViewUrl } from '@/utils/controllers/projects/views/viewsHelperAPIfunctions';
 import { matchLabelIds, validateProjectAccess, validateProjectMemberIds } from '@/lib/mcp/tasks/services';
 import { unresolvedLabelMessage } from '@/lib/mcp/labelMessages';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8135_VIEW_LABEL_ERROR_FLAG } from '@/lib/flags/definitions/htpr-8135-view-label-error';
 import { broadcastBoardChange } from '@/lib/realtime/server';
 import { sanitizeBoardFilters } from '@/utils/helperFunctions/Views/BoardFilterSanitizer';
 import { EmptySections, Prisma, SortingMode, SortingOrder, SubtaskSetting, ViewVisibility } from '@prisma/client';
@@ -48,7 +48,7 @@ export type CreateViewInput = {
 
 function assertEmptySections(value: unknown): asserts value is EmptySections | undefined {
     if (value !== undefined && value !== EmptySections.Show && value !== EmptySections.Hidden) {
-        throw new Error('board_empty_sections must be Show or Hidden');
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: 'board_empty_sections must be Show or Hidden', forwarded: true });
     }
 }
 
@@ -79,9 +79,7 @@ async function buildLabelsFilterEntry(
     });
     const { ids, unresolved } = matchLabelIds(projectLabels, labelNames);
     if (unresolved.length) {
-        const clearMessage = userId !== undefined
-            && await isFeatureEnabled(HTPR_8135_VIEW_LABEL_ERROR_FLAG, userId);
-        if (clearMessage) {
+        if (userId !== undefined) {
             throw new ValidationError(unresolvedLabelMessage(unresolved, projectLabels));
         }
         throw new ValidationError(
@@ -109,9 +107,9 @@ async function buildAssigneesFilterEntry(
     );
 
     const { invalidIds, error } = await validateProjectMemberIds(projectId, userIds);
-    if (error) throw new Error(error.message);
+    if (error) throw new RefusalError({ status: error.status as ForwardedRefusalStatus, reason: error.status === 403 ? 'forbidden' : 'not_found', message: error.message, forwarded: true });
     if (invalidIds.length) {
-        throw new Error(`assignee ${invalidIds[0]} is neither a project member nor an agent on this board`);
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${invalidIds[0]} is neither a project member nor an agent on this board`, forwarded: true });
     }
 
     const members = await prisma.user.findMany({
@@ -121,7 +119,7 @@ async function buildAssigneesFilterEntry(
     const membersById = new Map(members.map((member) => [member.id, member]));
     const missingUserId = userIds.find((userId) => !membersById.has(userId));
     if (missingUserId !== undefined) {
-        throw new Error(`assignee ${missingUserId} is neither a project member nor an agent on this board`);
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${missingUserId} is neither a project member nor an agent on this board`, forwarded: true });
     }
 
     const agents = await prisma.agent.findMany({
@@ -135,7 +133,7 @@ async function buildAssigneesFilterEntry(
     const agentsById = new Map(agents.map((agent) => [agent.id, agent]));
     const missingAgentId = agentIds.find((agentId) => !agentsById.has(agentId));
     if (missingAgentId !== undefined) {
-        throw new Error(`assignee ${missingAgentId} is neither a project member nor an agent on this board`);
+        throw new RefusalError({ status: 400, reason: 'invalid_value', message: `assignee ${missingAgentId} is neither a project member nor an agent on this board`, forwarded: true });
     }
 
     return {
@@ -253,7 +251,7 @@ export async function createView(input: CreateViewInput) {
     const { projectId, userId, title } = input;
     if (input.teamScope != null) {
         const access = await validateProjectAccess(projectId, userId, input.agentId, input.teamScope);
-        if (access.error) throw new Error(access.error.message);
+        if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
     }
     assertEmptySections(input.board_empty_sections);
 
@@ -277,7 +275,7 @@ export async function createView(input: CreateViewInput) {
     const { view, slug } = await prisma.$transaction(async (tx) => {
         if (input.teamScope != null) {
             await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
-            if (!await tx.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, input.agentId, input.teamScope) }, select: { id: true } })) throw new Error('Project not found or access denied');
+            if (!await tx.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, input.agentId, input.teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
         const project_view = await tx.project_View.upsert({
             create: { projectId },
@@ -366,17 +364,17 @@ export async function updateView(input: UpdateViewInput) {
             },
         },
     });
-    if (!view) throw new Error('View does not exist');
+    if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
     const projectId = view.project_view.projectId;
     const access = await validateProjectAccess(projectId, userId, agentId, input.teamScope);
-    if (access.error) throw new Error(access.error.message);
+    if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
     if (view.visibility === 'Private' && view.userId !== userId) {
-        throw new Error("Cannot edit another user's private view");
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: "Cannot edit another user's private view", forwarded: true });
     }
     if (input.visibility !== undefined && view.userId !== userId) {
-        throw new Error("Only the view's owner can change its visibility");
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: "Only the view's owner can change its visibility", forwarded: true });
     }
 
     const data: Prisma.ViewUpdateInput = {};
@@ -402,7 +400,7 @@ export async function updateView(input: UpdateViewInput) {
             select: { id: true },
         });
         if (clash) {
-            throw new Error(`A view titled "${input.title}" already exists on this board`);
+            throw new RefusalError({ status: 400, reason: 'invalid_value', message: `A view titled "${input.title}" already exists on this board`, forwarded: true });
         }
         data.title = input.title;
         const slug = await getUniqueSlug(view.project_view.id, input.title);
@@ -449,7 +447,7 @@ export async function updateView(input: UpdateViewInput) {
     const updated = await prisma.$transaction(async (tx) => {
         if (input.teamScope != null) {
             await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
-            if (!await tx.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, input.agentId, input.teamScope) }, select: { id: true } })) throw new Error('Project not found or access denied');
+            if (!await tx.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, input.agentId, input.teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
         await acquireBoardFilterWriteLock(tx, projectId);
         await assertViewIsNotManagedSmartSplit(tx, projectId, viewId);
@@ -507,14 +505,14 @@ export async function applyView(input: { viewId: string; userId: number; agentId
             },
         },
     });
-    if (!view) throw new Error('View does not exist');
+    if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
     const projectId = view.project_view.projectId;
     const access = await validateProjectAccess(projectId, userId, agentId, input.teamScope);
-    if (access.error) throw new Error(access.error.message);
+    if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
     if (view.visibility === 'Private' && view.userId !== userId) {
-        throw new Error("Cannot switch to another user's private view");
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: "Cannot switch to another user's private view", forwarded: true });
     }
 
     const isDefault = view.project_view.default_view_id === viewId;
@@ -523,7 +521,7 @@ export async function applyView(input: { viewId: string; userId: number; agentId
     const apply = async (db: Prisma.TransactionClient) => {
         if (input.teamScope != null) {
             await db.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
-            if (!await db.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, agentId, input.teamScope) }, select: { id: true } })) throw new Error('Project not found or access denied');
+            if (!await db.project.findFirst({ where: { id: projectId, ...savedViewBoardAccessWhere(userId, agentId, input.teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
         const userProjectView = await db.user_Project_View.upsert({
             create: {
@@ -574,24 +572,22 @@ export async function deleteView(viewId: string, userId: number, agentId?: strin
             project_view: { select: { projectId: true, default_view_id: true } },
         },
     });
-    if (!view) throw new Error('View does not exist');
+    if (!view) throw new RefusalError({ status: 400, reason: 'not_found', message: 'View does not exist', forwarded: true });
 
     const access = await validateProjectAccess(view.project_view.projectId, userId, agentId, teamScope);
-    if (access.error) throw new Error(access.error.message);
+    if (access.error) throw new RefusalError({ status: access.error.status as ForwardedRefusalStatus, reason: access.error.status === 403 ? 'forbidden' : 'not_found', message: access.error.message, forwarded: true });
 
     if (view.visibility === 'Private' && view.userId !== userId) {
-        throw new Error("Cannot delete another user's private view");
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: "Cannot delete another user's private view", forwarded: true });
     }
     if (view.project_view.default_view_id === view.id) {
-        throw new Error(
-            "This is the board's default view. Make another view the default before deleting it."
-        );
+        throw new RefusalError({ status: 400, reason: 'invalid_field', message: "This is the board's default view. Make another view the default before deleting it.", forwarded: true });
     }
 
     await prisma.$transaction(async (tx) => {
         if (teamScope != null) {
             await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${view.project_view.projectId} FOR UPDATE`;
-            if (!await tx.project.findFirst({ where: { id: view.project_view.projectId, ...savedViewBoardAccessWhere(userId, agentId, teamScope) }, select: { id: true } })) throw new Error('Project not found or access denied');
+            if (!await tx.project.findFirst({ where: { id: view.project_view.projectId, ...savedViewBoardAccessWhere(userId, agentId, teamScope) }, select: { id: true } })) throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Project not found or access denied', forwarded: true });
         }
         await acquireBoardFilterWriteLock(tx, view.project_view.projectId);
         await assertViewIsNotManagedSmartSplit(
@@ -616,9 +612,7 @@ export async function deleteView(viewId: string, userId: number, agentId?: strin
             },
         });
         if (deleted.count === 0) {
-            throw new Error(
-                "This is the board's default view. Make another view the default before deleting it."
-            );
+            throw new RefusalError({ status: 400, reason: 'invalid_field', message: "This is the board's default view. Make another view the default before deleting it.", forwarded: true });
         }
     });
 

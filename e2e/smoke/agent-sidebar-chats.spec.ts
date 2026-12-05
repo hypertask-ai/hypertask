@@ -497,8 +497,7 @@ test('open error retries the same selected agent; outside click and native trans
   await choose(page, a.name)
   await page.getByRole('button', { name: 'Close AI chat', exact: true }).click()
   await expect(page.getByTestId('ai-sidebar')).toBeHidden()
-  if (info.project.name === 'Desktop') await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
-  else await page.getByRole('button', { name: 'AI', exact: true }).click()
+  await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
   if (info.project.name === 'Mobile') {
     await expect(page.getByRole('textbox', { name: `Message ${a.name}`, exact: true })).toBeVisible()
     await choose(page, 'AI chat', undefined, fixture.personalChats.find(chat => chat.lane === info.project.name)!.title)
@@ -506,7 +505,7 @@ test('open error retries the same selected agent; outside click and native trans
   await expect(page.locator('#ai-chat-tiptap-editor .ProseMirror:visible')).toHaveText(aiDraft)
 })
 
-test('flag-off client comparison restores the legacy title/history and never requests the new roster', async ({ page }, info) => {
+test('flag-off client comparison restores the legacy title/history and never requests the new roster', async ({ page }) => {
   let rosterRequests = 0
   await page.route('**/api/flags', async (route) => {
     const response = await route.fetch()
@@ -519,7 +518,7 @@ test('flag-off client comparison restores the legacy title/history and never req
   await flagResponse
   await expect(page.getByRole('button', { name: 'Switch conversation' })).toHaveCount(0)
   const sidebar = page.getByTestId('ai-sidebar')
-  const opener = page.getByRole('button', { name: info.project.name === 'Desktop' ? 'Open AI chat' : 'AI', exact: true })
+  const opener = page.getByRole('button', { name: 'Open AI chat', exact: true })
   await expect(sidebar.or(opener).first()).toBeVisible()
   if (!(await sidebar.isVisible())) await opener.click()
   await expect(sidebar).toBeVisible()

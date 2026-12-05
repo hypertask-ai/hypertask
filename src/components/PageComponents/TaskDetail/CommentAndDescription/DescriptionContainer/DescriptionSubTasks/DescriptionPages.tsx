@@ -6,11 +6,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import OptionPickerModal from "@/components/Modals/OptionPicker";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
-import { HTPR_8241_PAGES_INTENT_HOLD_FLAG } from "@/lib/flags/definitions/htpr-8241-pages-intent-hold";
 import { listBrowserPages, changePageLink, type BrowserPage } from "@/lib/pages/browser";
 import {
   claimPagesIntent,
@@ -32,7 +32,6 @@ const DescriptionPages = () => {
   const { pages, loading, hasPages, createAndOpenPage, refetch } = useTaskPages();
   const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalone = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
-  const holdIntent = useFlag(HTPR_8241_PAGES_INTENT_HOLD_FLAG);
   const [pageOptions, setPageOptions] = useState<BrowserPage[] | null>(null);
   const mounted = useRef(true);
   const pendingRun = useRef(0);
@@ -49,9 +48,9 @@ const DescriptionPages = () => {
       if (pendingRun.current === 0) return;
       pendingRun.current = 0;
       const pending = surfaceRef.current;
-      if (holdIntent && pending) holdPagesIntent("link", pending);
+      if (pending) holdPagesIntent("link", pending);
     };
-  }, [holdIntent]);
+  }, []);
   const openLinkPicker = useCallback(async () => {
     const run = linkRun.current + 1;
     linkRun.current = run;
@@ -60,9 +59,9 @@ const DescriptionPages = () => {
       const list = await listBrowserPages();
       if (pendingRun.current === run) pendingRun.current = 0;
       if (mounted.current) setPageOptions(list);
-    } catch {
+    } catch (error) {
       if (pendingRun.current === run) pendingRun.current = 0;
-      if (mounted.current) toast.error("Could not load pages");
+      if (mounted.current) notifyError(error, { action: "load-browser-pages", fallback: "Could not load pages" });
     }
   }, []);
   const linkFromEvent = useCallback(() => {
@@ -77,13 +76,13 @@ const DescriptionPages = () => {
     if (!pagesEnabled || !standalone) return;
     window.addEventListener(PAGES_INTENT_EVENTS.link, linkFromEvent);
     window.addEventListener(PAGES_INTENT_EVENTS.new, createPage);
-    if (holdIntent && claimPagesIntent("link", surface)) void openLinkPicker();
-    if (holdIntent && claimPagesIntent("new", surface)) void createAndOpenPage();
+    if (claimPagesIntent("link", surface)) void openLinkPicker();
+    if (claimPagesIntent("new", surface)) void createAndOpenPage();
     return () => {
       window.removeEventListener(PAGES_INTENT_EVENTS.link, linkFromEvent);
       window.removeEventListener(PAGES_INTENT_EVENTS.new, createPage);
     };
-  }, [createAndOpenPage, createPage, holdIntent, linkFromEvent, pagesEnabled, standalone, surface]);
+  }, [createAndOpenPage, createPage, linkFromEvent, pagesEnabled, standalone, surface]);
   const linkPage = async (publicId: string) => {
     if (!currentTask) return;
     setPageOptions(null);
@@ -91,8 +90,8 @@ const DescriptionPages = () => {
       await changePageLink({ publicId, taskId: currentTask.id });
       refetch();
       toast.success("Page linked");
-    } catch {
-      toast.error("Could not link page");
+    } catch (error) {
+      notifyError(error, { action: "link-browser-page", fallback: "Could not link page" });
     }
   };
 

@@ -108,8 +108,6 @@ test("desktop ShareSection forwards exactly the four concrete shortcut IDs to ro
   const tooltipIds = [...source.matchAll(/<ShortcutTooltip id="([^"]+)" \/>/g)]
     .map((match) => match[1]);
   assert.deepEqual(tooltipIds, shortcutIds);
-  assert.equal([...source.matchAll(/showShortcutTooltips \?[\s\S]{0,40}<ShortcutTooltip/g)].length, 4);
-  assert.match(source, /const showShortcutTooltips = useFlag\(\s*HTPR_7839_SHARE_SHORTCUT_TOOLTIPS_FLAG\s*\)/);
   assert.match(source, /<Tooltip\s+portal\s+left=\{0\}\s+bottom=\{0\}\s+text=\{SHARE_TASK_SHORTCUTS\[id\]\.tooltip\}\s+keyCombination=\{shareTaskShortcutKeys\(id, isApple\)\}/);
   assert.match(source, /shortcutTooltip=\{titleShortcut\}[\s\S]{0,60}label="Title \+ URL"/);
   assert.match(source, /shortcutTooltip=\{urlShortcut\}[\s\S]{0,40}label="URL only"/);

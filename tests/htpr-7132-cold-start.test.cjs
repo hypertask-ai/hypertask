@@ -4,7 +4,9 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
+const { createJiti } = require('jiti')
 const root = path.resolve(__dirname, '..')
+const { stubFlags } = createJiti(__filename, { interopDefault: true })(path.join(__dirname, 'helpers/flags.ts'))
 
 function load(file, stubs) {
   stubs = withStubs({ '@/lib/auth/agentScope': () => require('./helpers/agent-board-scope.cjs').enforcedScope }, stubs)
@@ -90,7 +92,7 @@ test('flag evaluation does not load sessions; admin owner check still resolves t
   const h = load('src/lib/flags.ts', {
     '@/lib/prisma': () => ({ featureFlag: { findUnique: async () => ({ mode: 'EVERYONE' }) }, user: { findUnique: async () => ({ email: 'valentin.yeo@gmail.com' }) } }),
     react: () => ({ cache: fn => fn }),
-    '@/lib/flags/definitions': () => ({ FEATURE_FLAG_DEFINITIONS: [{ key: 'fixture', kind: 'feature' }] }),
+    '@/lib/flags/definitions': () => stubFlags(),
     '@/lib/flags/keys': () => ({}),
     [sessionModule]: () => ({ getSessionUser: async received => { calls.push(received); return { userId: 6 } } }),
   })

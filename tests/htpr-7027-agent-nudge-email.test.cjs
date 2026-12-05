@@ -377,7 +377,7 @@ test("native auth schedules only real successful sign-ins after cookies, not bri
     const events = [];
     let userFound = true;
     const pluginModule = load("src/lib/auth/legacyCookiePlugin.ts", {
-      "@/lib/flags": { HTPR_7030_GOOGLE_SIGNUP_STARTER_BOARD_FLAG: "htpr-7030-google-signup-starter-board", isFeatureEnabled: async () => true },
+      "@/lib/flags": { isFeatureEnabled: async () => true },
       "@/lib/constants/constants": { companySizeOptions: ["Just me"], companyRoleOptions: ["Founder"] },
       "@/utils/controllers/users/provisionFirstWorkspace": { provisionFirstWorkspace: async () => { await Promise.resolve(); events.push("provisioned"); } },
       "better-auth/api": { createAuthEndpoint: () => ({}), createAuthMiddleware: (fn) => fn },

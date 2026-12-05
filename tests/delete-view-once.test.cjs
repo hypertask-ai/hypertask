@@ -80,9 +80,11 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/lib/constants/APIRouteConstants": { deleteRenameViewAPIRoute: "/api/projects/views/delete-rename-view" },
       "@/models/Views/model": {},
       "@/utils/helperFunctions/helperFunctions": { deepCopy: value => value },
-      "nookies": { destroy() {}, set() {} },
-      "react-hot-toast": { default: Object.assign(() => {}, { success() {}, error: message => errors.push(message) }) },
-      "axios": { default: { delete: url => { calls.push(url); return pending; }, isAxiosError: error => !!error.response } },
+      "@/lib/clientCookies": { destroyClientCookie() {}, setClientCookie() {} },
+      "react-hot-toast": { default: Object.assign(() => {}, { success() {} }) },
+      "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
+      "axios": { default: { isAxiosError: error => !!error.response } },
+      "@/lib/httpClient": { deleteJson: url => { calls.push(url); return pending; } },
       "@hello-pangea/dnd": {
         DragDropContext: ({ children }) => children,
         Droppable: ({ children }) => children({ droppableProps: {}, innerRef() {}, placeholder: null }),
@@ -110,7 +112,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       if (repeated) document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
     const count = calls.length;
-    await React.act(async () => settle({ status: 200, data: updatedProjectView }));
+    await React.act(async () => settle(updatedProjectView));
     const closed = !document.querySelector("#confirm-delete-view");
     return { count, calls, errors, closed };
   } finally {

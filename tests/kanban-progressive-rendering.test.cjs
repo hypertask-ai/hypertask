@@ -51,7 +51,7 @@ test("large boards progressively mount cards near the viewport", () => {
   assert.match(section, /clearTimeout\(revealTimer\.current\)/);
   assert.match(section, /entry\.isIntersecting/);
   assert.match(section, /intersectingTaskIds\.current\.delete\(taskId\)/);
-  assert.match(section, /rootMargin: "240px 160px"/);
+  assert.match(section, /rootMargin: "100% 0px"/);
   assert.match(section, /data-progressive-task-id/);
   assert.match(section, /revealedTaskIds\.has\(task\.id\)/);
   assert.match(section, /task\.id === activeItem/);

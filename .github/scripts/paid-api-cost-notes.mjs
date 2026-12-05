@@ -35,8 +35,8 @@ export function checkCostNotes(base, head, cwd = process.cwd()) {
   const files = git(["diff", "--name-only", "--no-renames", "-z", ancestor, head]).split("\0")
     .filter(path => /^src\/.*\.[cm]?[jt]sx?$/.test(path) && !/\.(test|spec)\./.test(path));
   const read = (ref, path) => {
-    const exists = git(["ls-tree", "--name-only", ref, "--", path]).trim();
-    return exists ? git(["show", `${ref}:${path}`]) : "";
+    const entry = git(["ls-tree", ref, "--", path]).trim();
+    return /^\d+\s+blob\s+/.test(entry) ? git(["show", `${ref}:${path}`]) : "";
   };
   const previous = new Map();
   for (const path of files) for (const call of callsInFile(path, read(ancestor, path))) {

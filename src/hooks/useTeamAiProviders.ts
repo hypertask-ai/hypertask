@@ -1,4 +1,6 @@
-import axios from "axios";
+import { HTPR_9921_DEDUPE_API_STORMS_FLAG } from "@/lib/flags/keys";
+import { useFlag } from "@/hooks/useFlag";
+import { getJson } from "@/lib/httpClient";
 import type { AiDefaultModelContext } from "@/lib/aiModelOptions";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -43,15 +45,15 @@ export const teamAiProvidersQueryKey = (teamId: string | null | undefined) => [
 ];
 
 export function useTeamAiProviders(teamId: string | null | undefined) {
+  const dedupe = useFlag(HTPR_9921_DEDUPE_API_STORMS_FLAG);
   const query = useQuery<TeamAiProvidersResponse>({
     queryKey: teamAiProvidersQueryKey(teamId),
     enabled: Boolean(teamId),
+    ...(dedupe ? { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } : {}),
     queryFn: async () => {
-      const { data } = await axios.get<TeamAiProvidersResponse>(
-        "/api/teams/aiProviderSettings",
-        { params: { teamId } },
+      return getJson<TeamAiProvidersResponse>(
+        `/api/teams/aiProviderSettings${teamId == null ? "" : `?teamId=${encodeURIComponent(teamId)}`}`,
       );
-      return data;
     },
   });
 

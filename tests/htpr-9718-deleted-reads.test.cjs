@@ -6,7 +6,6 @@ const { Linter } = require("eslint");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const baseline = JSON.parse(fs.readFileSync(path.join(root, "eslint-local-rules/soft-delete-reads-baseline.json"), "utf8"));
 const {
   SOFT_DELETE_MODELS,
   SOFT_DELETE_READ_OPERATIONS,
@@ -164,10 +163,16 @@ test("the lint accepts the shared paths", async () => {
   }
 });
 
-test("the allowance baseline holds only the trash listing and may only shrink", () => {
-  assert.deepEqual(Object.keys(baseline), ["src/utils/controllers/trash/getByProjectId.ts"]);
-  assert.deepEqual(baseline["src/utils/controllers/trash/getByProjectId.ts"], { "no-inline-deleted-read": 1 });
-  const counts = Object.values(baseline).flatMap((perRule) => Object.values(perRule));
-  assert.ok(counts.every((count) => Number.isInteger(count) && count >= 0));
-  assert.equal(counts.reduce((total, count) => total + count, 0), 1);
+test("the trash listing passes the rules without an allowance", async () => {
+  const parser = require("@typescript-eslint/parser");
+  const { softDeleteReadsLintConfig } = await import("../eslint-local-rules/soft-delete-reads.mjs");
+  const file = "src/utils/controllers/trash/getByProjectId.ts";
+  const messages = new Linter({ cwd: root }).verify(
+    fs.readFileSync(path.join(root, file), "utf8"),
+    [{ ...softDeleteReadsLintConfig, languageOptions: { parser } }],
+    { filename: path.join(root, file) },
+  );
+  assert.deepEqual(messages, []);
+  const former = await lint('prisma.project.findFirst({ where: { id: 7 }, include: { tasks: { where: { status: "Deleted" } } } })', file);
+  assert.equal(former.length, 1);
 });

@@ -4,6 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 const { createJiti } = require("jiti");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
@@ -19,8 +20,9 @@ function load(file, stubs, globals = {}) {
     if (Object.hasOwn(stubs, id)) return stubs[id];
     throw new Error(`Unexpected import: ${id}`);
   };
+  const requireModule = withModelProviderModules(resolve, { ...globals, console, Error, Set });
   vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports, require: resolve, jitiImport: async (id) => resolve(id),
+    module: loaded, exports: loaded.exports, require: requireModule, jitiImport: async (id) => requireModule(id),
     Error, Set, console, ...globals,
   }, { filename });
   return loaded.exports;
@@ -62,7 +64,7 @@ function harness({ enabled = true, flagError = false, failure = authError(), ret
     "@/app/api/ai/chat/stream/bulkTools": { hasVisibleCompletion: (chunks) => chunks.join("").trim().length > 0, buildEmptyCompletionSummary: () => "No reply" },
     "@/lib/ai/chatStream/errors": errors,
     "@/lib/ai/tools/constants": { MAX_TOOL_STEPS: 1 },
-    "@/lib/ai/tools/deferredTools": {},
+    "@/lib/ai/tools/deferredTools": { deferredChatTools: (tools) => ({ tools, prepareStep: undefined }) },
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/flags/keys": {},
     "@/lib/ai/chatStream/models": {},

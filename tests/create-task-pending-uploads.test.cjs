@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const ts = require('typescript');
+const { notifyInto } = require('./helpers/notify-error-toasts.cjs');
 
 const root = path.resolve(__dirname, '..');
 const modal = fs.readFileSync(path.join(root, 'src/components/RTE/TiptapCreateTaskModal.tsx'), 'utf8');
@@ -29,7 +30,7 @@ function mount() {
   const toast = Object.assign(() => {}, {
     error: (message) => errors.push(message),
     success: () => {},
-    promise: (promise, handlers) => promise.then(handlers.success, handlers.error),
+    loading: () => 'creating',
   });
   const context = {
     PlanLimitRefusal: class PlanLimitRefusal extends Error {},
@@ -61,7 +62,7 @@ function mount() {
     closeHandler: () => { state.closed = true; }, asyncPush: async () => {},
     isMbl: false, pathname: '/project', localStorage: { removeItem: () => {} },
     document: { getElementById: () => ({ focus: () => {} }) }, DIV_ID_CONSTANTS: { titleInputModal: 'title' },
-    divIds: { wrapperId: 'modal' }, toast, console: { log: () => {} },
+    divIds: { wrapperId: 'modal' }, toast, notifyError: notifyInto(errors), console: { log: () => {} },
   };
   const names = ['onFilesSelected', 'onUploadFailed', 'getAttachments', 'handleFileDrop', 'callbackAttachments', 'resetComposerAfterCreate', 'CtrlEnterHandler'];
   const render = () => new Function(...Object.keys(context), `${compile(names.map(declaration).join('\n'))}; return { ${names.join(', ')} };`)(...Object.values(context));

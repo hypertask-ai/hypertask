@@ -1,6 +1,6 @@
 import { IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskDueDateActivity } from "@/models/ActivityModels.ts";
+import { ITaskDueDateActivity } from "@/models/ActivityModels";
 
 interface IProps {
   userObj: IUser;

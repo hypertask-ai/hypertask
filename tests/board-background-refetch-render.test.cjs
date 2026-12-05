@@ -38,7 +38,6 @@ const atoms = new Proxy({}, { get: (_, key) => key });
 const moduleMocks = {
   "@/lib/flags/definitions/htpr-7865-agent-creator-filter": require("./helpers/flag-files.cjs").load(path.join(__dirname, "../src/lib/flags/definitions/htpr-7865-agent-creator-filter.ts")),
   "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
-  "@/lib/flags/definitions/htpr-8243-board-switch-address": { HTPR_8243_BOARD_SWITCH_ADDRESS_FLAG: "htpr-8243-board-switch-address" },
   "@/lib/flags/definitions/htpr-9889-board-card-stability": { HTPR_9889_BOARD_CARD_STABILITY_FLAG: "htpr-9889-board-card-stability" },
   "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   "../unauthorized/page": { __esModule: true, default: noopComponent },
@@ -46,6 +45,11 @@ const moduleMocks = {
   "@/hooks/useConnectAgentOverlay": { useConnectAgentOverlay: () => ({ blocked: false }) },
   "@/components/PageComponents/Onboarding/AgentConnectCard": { AgentConnectCard: noopComponent },
   "nookies": { __esModule: true, default: { set: noop } },
+  "@/lib/clientCookies": {
+    parseClientCookies: () => ({}),
+    setClientCookie: noop,
+    destroyClientCookie: noop,
+  },
   "next/navigation": {
     useRouter: () => ({ replace: noop }),
     useSearchParams: () => searchParams,
@@ -138,10 +142,12 @@ const moduleMocks = {
   "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
     "@/lib/firstScreen/boardDocument": { getBoardDocument: () => null },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
+    "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
     "@/hooks/useFlag": { useFlag: () => layoutFlagsEnabled, useFlagReady: () => true, useFlagLoaded: () => true },
   "@/lib/flags/definitions/htpr-9361-blocked-view-done": { HTPR_9361_BLOCKED_VIEW_DONE_FLAG: "htpr-9361-blocked-view-done" },
 
   "@/lib/navigation/cachedTaskDetail": { cachedTaskDetailLocation: () => undefined },
+  "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
   "@/lib/constants/constants": { REACT_QUERY_KEYS: { uploadStates: ["Uploading_States"] } },
   "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: noopComponent },
   "lucide-react": { ChevronLeft: noopComponent },

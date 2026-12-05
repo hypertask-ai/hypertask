@@ -169,7 +169,7 @@ jobs:
           from pathlib import Path
           files = Path(os.environ['RUNNER_TEMP'], 'changed-files.txt').read_text().splitlines()
           needed = os.environ['BUILD_NEEDED'] == 'true' or not files or any(
-              not (f.startswith('docs/') or (f.endswith('.md') and not f.startswith('src/'))) for f in files)
+              f == 'AGENTS.md' or f.startswith('.claude/reference/') or not (f.startswith('docs/') or (f.endswith('.md') and not f.startswith('src/'))) for f in files)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write(f"needed={str(needed).lower()}\n")
           PY
@@ -518,6 +518,26 @@ jobs:
             node scripts/check-no-comments.mjs
           }
 
+          lane_no_archived_repo() {
+            node scripts/check-no-archived-repo.mjs
+          }
+
+          lane_paid_api_tooling() {
+            node scripts/check-no-paid-api-tooling.mjs
+          }
+
+          lane_no_db_ticket_reads() {
+            node scripts/check-no-db-ticket-reads.mjs
+          }
+
+          lane_assignee_agent_identity() {
+            node scripts/check-assignee-agent-identity.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
+          lane_agent_docs_hygiene() {
+            node scripts/check-agent-docs-hygiene.mjs
+          }
+
           lane_skip_metadata() {
             node scripts/check-skip-metadata.mjs
           }
@@ -541,6 +561,10 @@ jobs:
             node scripts/check-guarded-writes.mjs "$BASE_SHA" "$HEAD_SHA"
           }
 
+          lane_flag_stubs() {
+            node scripts/check-flag-stubs.mjs "$BASE_SHA" "$HEAD_SHA"
+          }
+
           lane_no_raw_toast_error() {
             node scripts/check-no-raw-toast-error.mjs "$BASE_SHA" "$HEAD_SHA"
           }
@@ -561,6 +585,10 @@ jobs:
 
           run_lane board-registration-boundaries
           run_lane github-comments
+          run_lane no-archived-repo
+          run_lane paid-api-tooling
+          run_lane no-db-ticket-reads
+          run_lane agent-docs-hygiene
           if [ "$RUN_TESTS" = "true" ]; then
             # Lanes that diff against the base share one fetch here, so no two
             # lanes write to .git at the same time.
@@ -577,7 +605,9 @@ jobs:
             if [ -n "$BASE_SHA" ]; then
               run_lane changed-style-tokens
               run_lane guarded-writes
+              run_lane flag-stubs
               run_lane no-raw-toast-error
+              run_lane assignee-agent-identity
               run_lane paid-api-cost-notes
               run_lane feature-map-change
             fi
@@ -1007,6 +1037,10 @@ jobs:
             -w /app \
             ghcr.io/hypertask-ai/ci-node:24-bookworm@sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f \
             timeout --signal=KILL 40m npm run build
+
+      - name: Check startup bundle size ceilings
+        if: steps.scope.outputs.heavy_needed == 'true' && steps.build.outcome == 'success'
+        run: node scripts/speed/check-bundle-budget.mjs --print-json
 
       - name: Prove the production build ran
         if: always()

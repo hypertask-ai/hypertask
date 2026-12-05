@@ -78,102 +78,6 @@ const VIEWS: Array<{
   { name: 'new-task modal', path: process.env.SMOKE_POSTDEPLOY === '1' ? `/new?board=${process.env.SMOKE_TASK_PATH?.match(/^\/detail\/project-(\d+)\//)?.[1]}` : '/new', title: 'New', selector: '#createTaskModal' },
 ]
 
-for (const groupBy of ['time', 'board'] as const) {
-test(`My Tasks Tab keeps the chosen split without server navigation (${groupBy} grouping)`, async ({ page }, testInfo) => {
-  test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
-  await page.setViewportSize(testInfo.project.name === 'Mobile'
-    ? { width: 390, height: 844 }
-    : { width: 1440, height: 900 })
-  const boards = [process.env.SMOKE_BOARD_PATH!, process.env.SMOKE_DEMO_BOARD_PATH!].map((boardPath, index) => ({
-    id: Number(new URL(boardPath, 'http://localhost').searchParams.get('id')),
-    title: index === 0 ? 'Browser smoke board' : 'Browser smoke demo board',
-    sections: [], labels: [], members: [],
-  }))
-  boards.push(...[91001, 91002].map((id) => ({
-    id, title: `Browser smoke board ${id}`, sections: [], labels: [], members: [],
-  })))
-  const tabBoards = groupBy === 'board'
-    ? [...boards].sort((a, b) => a.title.localeCompare(b.title))
-    : boards
-  const sections = boards.map((board) => ({
-    id: board.id, projectId: board.id, section_title: board.title, items: [],
-  }))
-  await page.route('**/api/flags', (route) => route.fulfill({ json: { flags: {
-    'htpr-6455-my-tasks-time-group': true,
-  } } }))
-  await page.route('**/api/my-tasks?*', (route) => route.fulfill({ json: {
-    sections, tabs: ['All', ...boards.map((board) => board.title)], boards, accessibleProjectIds: boards.map((board) => board.id),
-  } }))
-  const listResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/my-tasks')
-  await page.goto('/my-tasks?view=all', { waitUntil: 'load' })
-  await listResponse
-  if (groupBy === 'board') {
-    if (testInfo.project.name === 'Mobile') await page.evaluate(() => window.dispatchEvent(new Event('my-tasks-group-picker')))
-    else await page.getByRole('button', { name: 'Group My Tasks', exact: true }).click()
-    await page.locator('[id^="option-picker-"]', { hasText: /^Board$/ }).click()
-    await expect(page.locator('[id^="option-picker-"]'), 'Group picker must close and hand focus back before the Tab checks').toHaveCount(0)
-  }
-  const splits = page.locator('.footer_tags_main:visible:not(.table-hscroll .footer_tags_main)')
-  const selected = splits.locator('.font-semibold > span.footer_tags')
-  await expect(splits).toHaveCount(boards.length + 1)
-  await expect(selected).toHaveText('All')
-  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
-  await expect(page.locator('body'), 'the page body must hold focus before the first Tab').toBeFocused()
-
-  let serverNavigations = 0
-  let releaseNavigation!: () => void
-  const navigationHeld = new Promise<void>((resolve) => { releaseNavigation = resolve })
-  await page.route('**/my-tasks?*', async (route) => {
-    if (route.request().headers().rsc !== '1') return route.continue()
-    serverNavigations++
-    await navigationHeld
-    await route.continue().catch(() => {})
-  })
-  const assertSplit = async (index: number) => {
-    const title = index === 0 ? 'All' : tabBoards[index - 1].title
-    await expect(selected, 'Tab must keep the chosen split').toHaveText(title)
-    await expect(page.locator('body'), 'Tab must not move focus into an unrelated control').toBeFocused()
-    await expect(page).toHaveURL((url) => url.searchParams.get('board') === (index === 0 ? null : String(tabBoards[index - 1].id)))
-    expect(await page.evaluate(async () => {
-      const samples: string[] = []
-      const until = performance.now() + 250
-      while (performance.now() < until) {
-        samples.push(document.querySelector('.footer_tags_main .font-semibold > span.footer_tags')?.textContent ?? '')
-        await new Promise(requestAnimationFrame)
-      }
-      return [...new Set(samples)]
-    })).toEqual([title])
-  }
-  try {
-    for (const index of [1, 2, 3, 4, 0, 1, 2]) {
-      await page.keyboard.press('Tab')
-      await assertSplit(index)
-    }
-    await page.keyboard.press('Shift+Tab')
-    await assertSplit(1)
-    let index = 1
-    for (const count of [3, 6]) {
-      for (const direction of [1, -1]) {
-        for (let press = 0; press < count; press++) {
-          await page.keyboard.press(direction === 1 ? 'Tab' : 'Shift+Tab')
-          await page.waitForTimeout(80)
-          index = (index + direction + tabBoards.length + 1) % (tabBoards.length + 1)
-          const title = index === 0 ? 'All' : tabBoards[index - 1].title
-          expect(await selected.textContent(), `rapid press ${press + 1} must select ${title}`).toBe(title)
-          expect(new URL(page.url()).searchParams.get('board')).toBe(index === 0 ? null : String(tabBoards[index - 1].id))
-        }
-        await assertSplit(index)
-      }
-    }
-    releaseNavigation()
-    await assertSplit(1)
-    expect(serverNavigations, 'split selection must not request a server redraw').toBe(0)
-  } finally {
-    releaseNavigation()
-  }
-})
-}
-
 test.describe('docked board scope', () => {
   test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
   test.use({ storageState: async ({}, applyState, info) => {
@@ -202,7 +106,7 @@ test('docked AI chat follows the viewed board and keeps hand picks board-local',
     page.locator(`[data-board-id="${board.id}"][data-board-tasks-hydrated="true"]`)
   const openChat = async () => {
     if (await sidebar.isVisible()) return
-    await page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true }).click()
+    await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
     await expect(sidebar).toBeVisible()
   }
   const assertScope = async (board: typeof a) => {
@@ -309,7 +213,7 @@ test(`AI chat ${mode} opens by button, shortcut and fullscreen exit`, { tag: [`@
   await page.goto(boardPath, { waitUntil: 'load' })
   await page.locator('[data-ai-chat-ready="true"]').waitFor({ state: 'attached' })
   if (await panel.isVisible()) await closeChat()
-  await page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true }).click()
+  await page.getByRole('button', { name: 'Open AI chat', exact: true }).click()
   await expect(panel).toBeVisible()
   await expect(composer).toBeVisible()
   if (mode === 'floating' && !mobile) {
@@ -433,14 +337,13 @@ test('seeded board card opens a ticket and stays open', { tag: ['@id:board-card-
   expect(documentRequests, 'card click must not reload the document').toBe(0)
 })
 
-test('chat opener waits for hydration before accepting its first click', { tag: ['@id:chat-open-hydration'] }, async ({ page }, testInfo) => {
+test('chat opener waits for hydration before accepting its first click', { tag: ['@id:chat-open-hydration'] }, async ({ page }) => {
   test.skip(!process.env.BROWSER_SMOKE_PR, 'isolated PR fixtures only')
-  const mobile = testInfo.project.name === 'Mobile'
   const flags = await (await page.request.get('/api/flags')).json()
   expect(flags.flags['htpr-8038-chat-opener-ready']).toBe(true)
   await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
   await page.locator('[data-ai-chat-ready="true"]').waitFor({ state: 'attached' })
-  const opener = page.getByRole('button', { name: mobile ? 'AI' : 'Open AI chat', exact: true })
+  const opener = page.getByRole('button', { name: 'Open AI chat', exact: true })
   const user = await (await page.request.get('/api/users/getById')).json()
   await expect.poll(async () => (await page.context().cookies()).some(cookie => cookie.name === BOARD_DISPLAY_COOKIE)).toBe(true)
   const cookie = (await page.context().cookies()).find(cookie => cookie.name === BOARD_DISPLAY_COOKIE)
