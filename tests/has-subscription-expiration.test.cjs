@@ -4,7 +4,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 process.env.STRIPE_SECRET_KEY ??= "sk_test_has_subscription";
 
-const { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG } = loadModule("src/lib/flags/definitions/htpr-9926-subscription-state-guards.ts");
+const HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG = "htpr-9926-subscription-state-guards";
 let guardEnabled = true;
 const { hasSubscription } = loadModule("src/lib/subscription.ts", {
   "@/lib/prisma": { default: {} },

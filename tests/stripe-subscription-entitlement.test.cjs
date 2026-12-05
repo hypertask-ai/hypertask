@@ -18,9 +18,7 @@ const { clearStoredSubscriptionEntitlement: clearEntitlement } = jiti(
   path.join(root, "src/lib/clearStoredSubscriptionEntitlement.ts"),
 );
 const { storePlanIdForTeam } = jiti(path.join(root, "src/app/api/ai/_lib/planGate.ts"));
-const { HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG } = jiti(
-  path.join(root, "src/lib/flags/definitions/htpr-9926-subscription-state-guards.ts"),
-);
+const HTPR_9926_SUBSCRIPTION_STATE_GUARDS_FLAG = "htpr-9926-subscription-state-guards";
 const controllerSource = fs.readFileSync(
   path.join(
     root,
