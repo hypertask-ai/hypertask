@@ -86,11 +86,13 @@ export const LocalRightSideInfo = (
 
   return (
     <>
-      <span
+      <button
+        type="button"
         data-task-property-label={graphite2Enabled ? true : undefined}
         onClick={onClick}
         className={cn(
-          "cursor-pointer rounded-sm border-icon-dark-gray relative group text-text-light-gray font-medium",
+          "cursor-pointer rounded-sm border-0 bg-transparent p-0 text-left border-icon-dark-gray relative group text-text-light-gray font-medium",
+          "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary",
           _mbl ? "w-[88px] shrink-0 text-meta" : "w-[25%] @sm:w-1/2 @sm:border-none",
           className
         )}>
@@ -102,7 +104,7 @@ export const LocalRightSideInfo = (
           text={tooltipText}
           keyCombination={KeyCombination}
         />}
-      </span>
+      </button>
     </>
   )
 }

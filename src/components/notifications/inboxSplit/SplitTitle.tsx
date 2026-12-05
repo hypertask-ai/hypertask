@@ -30,44 +30,52 @@ const SplitTitle = ({
   const { classes } = useInboxZeroStyling();
   const tabularCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
+  const showUnreadDot = showUnseenIndicator && !tab.hasUnseen;
+
   return (
-    <div
-      key={tab.project?.toString()}
-      className={` cursor-pointer relative group @md:h-8
+    <>
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        className={`cursor-pointer relative group @md:h-8
                         justify-start
                         whitespace-nowrap footer_tags_main items-center
                         @md:pr-[10px] @lg:pr-[15px]
-                        text-content flex gap-1 `}
-      onClick={onClick}
-    >
-      <div
-        className={`flex items-baseline gap-1 ${
-          isSelected
-            ? "font-normal text-text-light-gray"
-            : `font-semibold ${classes.textPrimary}`
-        }`}
+                        text-content flex shrink-0 gap-1 border-0 bg-transparent p-0 text-left
+                        focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary`}
+        onClick={onClick}
       >
-        <span className="footer_tags">{tab.project}</span>
+        <div
+          className={`flex items-baseline gap-1 ${
+            isSelected
+              ? `font-semibold ${classes.textPrimary}`
+              : "font-normal text-text-light-gray"
+          }`}
+        >
+          <span className="footer_tags">{tab.project}</span>
 
-        {tab.length > 0 && (
-          <p
-            className={`font-normal footer_tags text-micro ${classes.textSecondary}${tabularCount ? " tabular-nums" : ""}`}
-          >
-            {tab.length}
-          </p>
-        )}
-      </div>
+          {tab.length > 0 && (
+            <p
+              className={`font-normal footer_tags text-micro ${classes.textSecondary}${tabularCount ? " tabular-nums" : ""}`}
+            >
+              {tab.length}
+            </p>
+          )}
+        </div>
 
-      <Circle
-        size={7}
-        className={`fill-current ${
-          showUnseenIndicator && !tab.hasUnseen ? "text-[#5896F1]" : "hidden"
-        }  w-new-notification`}
-        strokeWidth={1.75}
-        fill="currentColor"
-      />
+        <Circle
+          size={7}
+          aria-hidden="true"
+          className={`fill-current ${
+            showUnreadDot ? "text-[#5896F1]" : "hidden"
+          }  w-new-notification`}
+          strokeWidth={1.75}
+          fill="currentColor"
+        />
+        {showUnreadDot && <span className="sr-only">Unread</span>}
+      </button>
       {trailingAction}
-    </div>
+    </>
   );
 };
 
