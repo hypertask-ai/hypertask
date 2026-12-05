@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from 'react';
-import axios from 'axios';
+import { postJson } from '@/lib/httpClient';
 
 interface UseDeferredSubscriptionCheckProps {
   teamId?: number;
@@ -17,12 +17,12 @@ export const useDeferredSubscriptionCheck = ({
     try {
       console.log('🔄 Starting deferred subscription check for team:', teamId);
       
-      const response = await axios.post('/api/subscription/check', { teamId });
+      const response = await postJson('/api/subscription/check', { teamId });
       
-      if (response.data.success) {
-        console.log('✅ Subscription check completed:', response.data.subscriptionStatus);
+      if (response.success) {
+        console.log('✅ Subscription check completed:', response.subscriptionStatus);
       } else {
-        console.error('❌ Subscription check failed:', response.data.error);
+        console.error('❌ Subscription check failed:', response.error);
       }
     } catch (error) {
       console.error('❌ Subscription check request failed:', error);

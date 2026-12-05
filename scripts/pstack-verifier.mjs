@@ -132,15 +132,34 @@ export const PLAN_STEP_LIMIT = 12;
 export function planAction(item) {
   return allowAction(normalizeAction(item));
 }
+function seededBoardPath(value) {
+  const text = String(value ?? "");
+  if (!text.startsWith("/project?")) return text;
+  const [route, ...query] = text.split("?");
+  return `${route}?${query.join("?").replace(/(^|&)id=15(?=&|#|$)/, "$1id={id}")}`;
+}
+function routeExpectText(value) {
+  const text = String(value ?? "").trim();
+  if (!text.startsWith("/") || text.startsWith("//") || /\s/.test(text)) return "";
+  try { return allowPath(text); } catch { return ""; }
+}
+function routeExpect(shaped) {
+  if (typeof shaped?.text !== "string" || shaped.path != null || shaped.url != null || shaped.force != null) return null;
+  const route = routeExpectText(shaped.text);
+  return route ? { path: seededBoardPath(route) } : null;
+}
 export function planExpect(item) {
   const shaped = typeof item === "string" ? { text: item } : item;
+  const route = routeExpect(shaped);
+  if (route) return route;
   return allowExpect(shaped?.text ? { text: shaped.text, force: shaped.force } : shaped);
 }
 export function viewportExpect(item) {
-  return allowExpect(typeof item === "string" ? { text: item } : item);
+  const shaped = typeof item === "string" ? { text: item } : item;
+  return routeExpect(shaped) ?? allowExpect(shaped);
 }
 export function allowAction(action) {
-  if (action?.op === "goto") return { op: "goto", path: allowPath(action.path) };
+  if (action?.op === "goto") return { op: "goto", path: seededBoardPath(allowPath(action.path)) };
   if (action?.op === "click" || action?.op === "fill") {
     const name = action.op === "click" ? action.text : action.label;
     if (name == null) throw new Error("text is not allowed");
@@ -177,7 +196,7 @@ function allowApi(action) {
 export function allowExpect(item) {
   if (typeof item?.text === "string" && item.path == null && item.url == null) return { text: oneLine(item.text, 120), ...forceOnly(item) };
   const target = item?.path ?? item?.url;
-  if (typeof target === "string" && item?.text == null) return { path: allowPath(target) };
+  if (typeof target === "string" && item?.text == null) return { path: seededBoardPath(allowPath(target)) };
   throw new Error("expect is not allowed");
 }
 export function normalizeVerdict(verdict, notes = "") {
@@ -2005,6 +2024,7 @@ async function planCommand() {
   const dir = path.join(workDir(), "plan");
   mkdirSync(dir, { recursive: true });
   writeFileSync(path.join(dir, "plan.json"), `${JSON.stringify(plan)}\n`, { mode: 0o600 });
+  eagerBasePlan(plan, workDir());
   output({ empty: driveNeeded(plan) ? "false" : "true", model: plan.verifierModel });
 }
 export function shotDirFor(work, viewport, index) {
@@ -2053,11 +2073,11 @@ export function readNightlyRed(call = gh) {
   return red;
 }
 export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
-  if (!plan || !Array.isArray(plan.journeys) || !plan.journeys.length || !evidence || evidence.preview === "down") return null;
+  if (!plan || !Array.isArray(plan.journeys) || !plan.journeys.length || evidence?.preview === "down") return null;
   const cap = Number.isInteger(limit) && limit >= 0 ? limit : BASE_REDRIVE_LIMIT;
   if (cap === 0) return null;
   const viewports = planViewports(plan);
-  const runs = Array.isArray(evidence.journeys) ? evidence.journeys : [];
+  const runs = Array.isArray(evidence?.journeys) ? evidence.journeys : [];
   const selected = [];
   let areas = 0;
   for (const item of plan.journeys) {
@@ -2099,17 +2119,50 @@ export function baseRedrivePlan(plan, evidence, limit = BASE_REDRIVE_LIMIT) {
   if (filming && viewports.some(Boolean)) next.viewports = [...VIEWPORT_NAMES];
   return next;
 }
+export function eagerBasePlan(plan, work = workDir()) {
+  const basePlan = plan?.visible === true ? baseRedrivePlan(plan, null) : null;
+  if (basePlan) {
+    const dir = path.join(work, "plan");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, "base-plan.json"), `${JSON.stringify(basePlan)}\n`, { mode: 0o600 });
+  }
+  output({ "base-needed": basePlan ? "true" : "false" });
+  return basePlan;
+}
+function readEvidenceFile(work, name, binding) {
+  try {
+    return readJourneyEvidence(readFileSync(path.join(work, "evidence", name), "utf8"), binding);
+  } catch {
+    return null;
+  }
+}
+export function readBaseEvidence(work, binding) {
+  let merged = null;
+  for (const name of ["base-evidence.json", "base-evidence-fallback.json"]) {
+    const body = readEvidenceFile(work, name, binding);
+    if (body) merged = { ...(merged ?? body), journeys: [...(merged?.journeys ?? []), ...body.journeys] };
+  }
+  return merged;
+}
+export function baseEvidenceCovers(basePlan, baseEvidence) {
+  if (!basePlan || !baseEvidence) return false;
+  const runs = Array.isArray(baseEvidence.journeys) ? baseEvidence.journeys : [];
+  const planViewportList = planViewports(basePlan);
+  return basePlan.journeys.every((item) => (Array.isArray(item.viewports) ? item.viewports : planViewportList).every((viewport) => {
+    const run = runs.find((each) => each.journey === item.journey && runViewport(each) === viewport) ?? null;
+    return !!run && matchesViewportEvidence(item, run, viewport);
+  }));
+}
 export function basePlanCommand({ work = workDir(), binding = bindingNow() } = {}) {
   const plan = readPlan(readFileSync(path.join(work, "plan", "plan.json"), "utf8"), binding);
-  let evidence = null;
-  try {
-    evidence = readJourneyEvidence(readFileSync(path.join(work, "evidence", "evidence.json"), "utf8"), binding);
-  } catch {
-    evidence = null;
-  }
-  const basePlan = baseRedrivePlan(plan, evidence);
+  const basePlan = baseRedrivePlan(plan, readEvidenceFile(work, "evidence.json", binding));
   if (!basePlan) {
     console.log("base side journeys: (none)");
+    output({ needed: "false" });
+    return null;
+  }
+  if (baseEvidenceCovers(basePlan, readBaseEvidence(work, binding))) {
+    console.log(`base side journeys: already driven (${basePlan.journeys.map((item) => item.journey).join(", ")})`);
     output({ needed: "false" });
     return null;
   }
@@ -2139,15 +2192,19 @@ export function worthAsking(plan, item, head, picked, reuseJudged = false) {
   if (compareLib.loadingOnly(head)) return false;
   return !compareLib.classifyRun(head, item).state.match(/failed|unavailable/);
 }
+function journeyNote(text) {
+  return redact(String(text ?? ""), secretValues()).replace(/\s+/g, " ").trim().slice(0, 160);
+}
 async function askJourney({ plan, item, head, viewport, index, picked, ask, work }) {
   try {
     const { prompt, options } = judgePrompt(plan, item, head, work, viewport, index);
     const parsed = await ask(prompt, { model: picked.model, models: picked.models, ...options }, parseAnswer);
-    console.log(`journey ${item.journey} [${viewport || "plain"}]: ${parsed.verdict} ${parsed.notes}`);
-    return parsed.verdict;
+    const note = journeyNote(parsed.notes);
+    console.log(`journey ${item.journey} [${viewport || "plain"}]: ${parsed.verdict} ${note}`);
+    return { verdict: parsed.verdict, note };
   } catch (error) {
     console.log(`journey ${item.journey} [${viewport || "plain"}]: ${failureText(error, 160)}`);
-    return "UNEVALUATED";
+    return { verdict: "UNEVALUATED", note: "" };
   }
 }
 export async function judgeAskCommand({ work = workDir(), binding = bindingNow(), ask = askVerifier, evidence = null, picked = null } = {}) {
@@ -2164,7 +2221,10 @@ export async function judgeAskCommand({ work = workDir(), binding = bindingNow()
     for (const viewport of planViewports(plan)) {
       const run = (head.journeys ?? []).find((each) => each.journey === item.journey && runViewport(each) === viewport) ?? null;
       if (!matchesViewportEvidence(item, run, viewport) || !worthAsking(plan, forViewport(item, viewport), run, judge, true)) continue;
-      run.judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
+      const judged = await askJourney({ plan, item, head: run, viewport, index, picked: judge, ask, work });
+      run.judged = judged.verdict;
+      if (judged.note) run.judgedNote = judged.note;
+      else delete run.judgedNote;
       asked += 1;
     }
   }
@@ -2181,8 +2241,13 @@ export async function judgeJourneys({ plan, evidence, baseEvidence = null, picke
       const selected = forViewport(item, viewport);
       const boundHead = matchesViewportEvidence(item, head, viewport) ? head : null;
       const boundBase = matchesViewportEvidence(item, base, viewport) ? base : null;
-      const judged = worthAsking(plan, selected, boundHead, picked, reuseJudged) ? await askJourney({ plan, item, head, viewport, index, picked, ask: (prompt, options, read) => ask(prompt, { key, ...options }, read), work }) : String(head?.judged ?? "");
-      journeys.push({ journey: item.journey, viewport, plan: selected, head: boundHead ? { ...boundHead, judged } : null, base: boundBase });
+      const judged = worthAsking(plan, selected, boundHead, picked, reuseJudged) ? await askJourney({ plan, item, head, viewport, index, picked, ask: (prompt, options, read) => ask(prompt, { key, ...options }, read), work }) : { verdict: String(head?.judged ?? ""), note: String(head?.judgedNote ?? "") };
+      const judgedHead = boundHead ? { ...boundHead, judged: judged.verdict } : null;
+      if (judgedHead) {
+        if (judged.note) judgedHead.judgedNote = judged.note;
+        else delete judgedHead.judgedNote;
+      }
+      journeys.push({ journey: item.journey, viewport, plan: selected, head: judgedHead, base: boundBase });
     }
   }
   const hasRepro = (plan.journeys ?? []).some((item) => item.journey === "change:repro");
@@ -2217,10 +2282,7 @@ async function judgeCommand() {
     try {
       evidence = evidence ? readJourneyEvidence(evidence, binding) : null;
     } catch { evidence = null; }
-    let baseEvidence = null;
-    try {
-      baseEvidence = readJourneyEvidence(readFileSync(path.join(workDir(), "evidence", "base-evidence.json"), "utf8"), binding);
-    } catch { baseEvidence = null; }
+    const baseEvidence = readBaseEvidence(workDir(), binding);
     const bugfixProved = bugfixNoPath && noRepro ? await reproFirstProof(binding) : false;
     compared = await judgeJourneys({ plan, evidence, baseEvidence, picked, redFeatures: readNightlyRed(), bugfixProved, reuseJudged: true });
   } else if (!plan.fail && !plan.unevaluated && plan.actions.length && evidence && picked.model === plan.verifierModel) {

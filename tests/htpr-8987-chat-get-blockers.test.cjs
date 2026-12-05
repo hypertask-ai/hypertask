@@ -74,12 +74,8 @@ test("get_tasks exposes open BlockedBy targets like list_tasks", async () => {
     ...attachDeps,
     "@/lib/prisma": prismaMock,
     "@/lib/flags": {
-      isFeatureEnabled: async (key) => key === "htpr-8987-chat-blocker-read",
+      isFeatureEnabled: async () => false,
     },
-    "@/lib/flags/definitions/htpr-8987-chat-blocker-read": {
-      HTPR_8987_CHAT_BLOCKER_READ_FLAG: "htpr-8987-chat-blocker-read",
-    },
-    "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: "htpr-7756" },
     "@/lib/mcp/tasks/mappers": { taskMcpGetInclude: () => ({}) },
     "@/lib/ai/tools/helpers": {
       sanitizeForJson: (value) => value,

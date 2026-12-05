@@ -205,7 +205,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ draf
     )
   } catch (error) {
     if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
-    console.error('[MCP POST Publish Draft] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

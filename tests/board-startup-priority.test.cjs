@@ -46,7 +46,7 @@ test("visible board payload starts before project metadata settles", () => {
   const functionSource = apiSource.slice(apiSource.indexOf("export const getAllProjects"));
   const boardStart = functionSource.indexOf("const boardPayloadPromise");
   const metadataAwait = functionSource.indexOf(
-    "response = await axios.post(`/api/projects/getAll`",
+    "response = await postJsonWithResponse(`/api/projects/getAll`",
   );
 
   assert.ok(boardStart >= 0, "active board request must be started");

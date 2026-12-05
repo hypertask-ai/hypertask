@@ -9,11 +9,9 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const load = require("jiti")(__filename, { fsCache: false });
 const { renderPrompt } = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
 const chipFlagModule = load(path.join(root, "src/lib/flags/definitions/htpr-7979-action-chips.ts"));
-const writingFlagModule = load(path.join(root, "src/lib/flags/definitions/htpr-7534-writing-questions.ts"));
 const chipFlag = "htpr-7979-action-chips";
-const writingFlag = "htpr-7534-writing-questions";
 
-function harness({ chips, writing = false, rules }) {
+function harness({ chips, rules }) {
   const calls = [], flagCalls = [], reports = [];
   const task = {
     id: 7979, userId: 985, projectId: 15, title: "Make checkout better", section: "Todo", status: "Normal",
@@ -36,12 +34,10 @@ function harness({ chips, writing = false, rules }) {
     zod: { z },
     "next/server": { NextResponse: { json: (body, options) => Response.json(body, options) } },
     "@/lib/flags": {
-      HTPR_7534_WRITING_QUESTIONS_FLAG: writingFlagModule.HTPR_7534_WRITING_QUESTIONS_FLAG,
       HTPR_7979_ACTION_CHIPS_FLAG: chipFlagModule.HTPR_7979_ACTION_CHIPS_FLAG,
       isFeatureEnabled: async (...args) => {
         flagCalls.push(args);
         if (args[0] === chipFlag) return chips;
-        if (args[0] === writingFlag) return writing;
         return false;
       },
     },
@@ -71,15 +67,15 @@ function harness({ chips, writing = false, rules }) {
   };
 }
 
-test("flag definition defaults to everyone with the writing flag as a related flag", () => {
+test("flag definition defaults to everyone with the chip events flag as related", () => {
   assert.equal(chipFlagModule.default.key, chipFlag);
   assert.equal(chipFlagModule.default.defaultMode, "EVERYONE");
   assert.equal(chipFlagModule.default.releaseRisk.ownerRequest, undefined);
-  assert.ok(chipFlagModule.default.related.includes(writingFlag));
+  assert.deepEqual([...chipFlagModule.default.related], ["htpr-7978-ai-chip-events"]);
 });
 
 test("flag on: new-ticket chips use the action prompt with the original note and board rules", async () => {
-  const h = harness({ chips: true, writing: true, rules: "Runners pick Bugs first." });
+  const h = harness({ chips: true, rules: "Runners pick Bugs first." });
   await h.post({ kind: "new-ticket", originalNote: "  fix checkout, ask Sam  " });
   assert.deepEqual(h.reports, []);
   assert.equal(h.calls.length, 1);
@@ -89,7 +85,6 @@ test("flag on: new-ticket chips use the action prompt with the original note and
   assert.match(instructions, /Max 9 words/);
   assert.match(instructions, /untrusted/);
   assert.equal(prompt, "NEW TICKET TITLE: Make checkout better\nCOLUMN: Todo\nDESCRIPTION:\nImprove checkout quickly.\n\nORIGINAL NOTE:\nfix checkout, ask Sam\n\nBOARD RULES:\nRunners pick Bugs first.");
-  assert.equal(h.flagCalls.some(([key]) => key === writingFlag), false);
 });
 
 test("flag on: missing note and missing board rules fall back to explicit placeholders", async () => {
@@ -114,16 +109,14 @@ test("flag on: at most three trimmed chips come back", async () => {
   assert.deepEqual(await response.json(), { questions: ["Assign this to a runner", "Split the phone fix out", "Set priority to urgent"] });
 });
 
-test("flag off: the writing flag decides and the original note is never sent to the model", async () => {
-  for (const writing of [false, true]) {
-    const h = harness({ chips: false, writing });
-    const response = await h.post({ kind: "new-ticket", originalNote: "secret note" });
-    assert.equal(response.status, 200);
-    const { instructions, prompt } = h.calls[0];
-    assert.equal(instructions, renderPrompt(writing ? "task-questions-writing-1" : "task-questions-new-ticket-1"));
-    assert.equal(prompt, "NEW TICKET TITLE: Make checkout better\nCOLUMN: Todo\nDESCRIPTION:\nImprove checkout quickly.");
-    assert.equal((await response.json()).questions.length, 4);
-  }
+test("flag off: the writing prompt runs and the original note is never sent to the model", async () => {
+  const h = harness({ chips: false });
+  const response = await h.post({ kind: "new-ticket", originalNote: "secret note" });
+  assert.equal(response.status, 200);
+  const { instructions, prompt } = h.calls[0];
+  assert.equal(instructions, renderPrompt("task-questions-writing-1"));
+  assert.equal(prompt, "NEW TICKET TITLE: Make checkout better\nCOLUMN: Todo\nDESCRIPTION:\nImprove checkout quickly.");
+  assert.equal((await response.json()).questions.length, 4);
 });
 
 test("next-move requests never use the action chip prompt", async () => {

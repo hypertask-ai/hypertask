@@ -158,7 +158,7 @@ test("chat context includes full ticket description and comments and resolves th
       return [{ id: 123, ticketNumber: "HTPR-123", title: "Ticket title", description_: { content: description },
         comments: [{ text: "Existing comment", creator: { displayName: "Author" }, createdAt: new Date() }] }];
     } } } },
-    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), blockedByRelationsInclude: () => ({}) },
     "@/lib/mcp/webhooks/ssrfGuard": {},
   })("src/app/api/ai/_lib/currentTaskContext.ts");
   const context = await loadCurrentTaskContext([123], 985, undefined, { projectId: 15, fullTicketContext: true });

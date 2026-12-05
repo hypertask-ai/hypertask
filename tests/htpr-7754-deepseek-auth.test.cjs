@@ -64,7 +64,7 @@ function harness({ enabled = true, flagError = false, failure = authError(), ret
     "@/app/api/ai/chat/stream/bulkTools": { hasVisibleCompletion: (chunks) => chunks.join("").trim().length > 0, buildEmptyCompletionSummary: () => "No reply" },
     "@/lib/ai/chatStream/errors": errors,
     "@/lib/ai/tools/constants": { MAX_TOOL_STEPS: 1 },
-    "@/lib/ai/tools/deferredTools": {},
+    "@/lib/ai/tools/deferredTools": { deferredChatTools: (tools) => ({ tools, prepareStep: undefined }) },
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/flags/keys": {},
     "@/lib/ai/chatStream/models": {},

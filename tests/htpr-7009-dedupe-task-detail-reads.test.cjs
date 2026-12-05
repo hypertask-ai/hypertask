@@ -7,7 +7,7 @@ const axios = require("axios");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
-const reads = jiti(path.join(root, "src/lib/taskDetailReads.ts"));
+const reads = load("src/lib/taskDetailReads.ts", { "@/lib/httpClient": { getJson: async (...args) => (await axios.get(...args)).data } });
 const refresh = jiti(path.join(root, "src/lib/realtime/taskDetailRefresh.ts"));
 const commentsRefresh = jiti(path.join(root, "src/lib/realtime/taskCommentsRefresh.ts"));
 const constants = jiti(path.join(root, "src/lib/constants"));
@@ -18,6 +18,7 @@ function load(file, mocks, source = fs.readFileSync(path.join(root, file), "utf8
   const exports = {};
   new Function("require", "exports", js)(name => {
     if (name in mocks) return mocks[name];
+    if (name === "@/lib/taskDetailReads") return reads;
     if (name.startsWith("@/")) return jiti(path.join(root, "src", name.slice(2)));
     return require(name);
   }, exports);

@@ -317,7 +317,7 @@ function preferenceHarness({ legacy = {}, local = {}, server, fail = false } = {
     "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" },
     "./useHydrated": { useHydrated: () => true },
     "@tanstack/react-query": { useQueryClient: () => client },
-    axios: { __esModule: true, default: { post: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } } },
+    "@/lib/httpClient": { postJson: (_url, body) => { posts.push(body); return fail ? Promise.reject(Error("offline")) : Promise.resolve(); } },
     "./useGetUserPreferences": { useGetUserPreferences: (queryKey) => {
       assert.deepEqual(queryKey, ["user-preferences", "ai-chat-auto-open", String(s.values.currentUserAtom.id)]);
       return { data: queryData, dataUpdatedAt: updated, isSuccess: !!queryData };
@@ -391,7 +391,7 @@ function preferencesApi(enabled, body, stored = { aiChatOpenNewTickets: null, ai
     "@/lib/aiThinkingPreference": empty, "@/lib/flags/definitions/htpr-9004-thinking-effort": empty,
     "@/utils/helperFunctions/sanitizeRichHtml": empty, "@/lib/dictationProvider": empty,
     "@/lib/configs/allTasks.config": empty, "@/models/Calendar/model": empty,
-    "@/lib/configs/boardSortMode.config": empty, "@/lib/flags/definitions/htpr-7649-sidebar-view-saved": empty,
+    "@/lib/configs/boardSortMode.config": empty,
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
     "@/lib/flags/definitions/htpr-9019-saved-model-auto": empty,
   });

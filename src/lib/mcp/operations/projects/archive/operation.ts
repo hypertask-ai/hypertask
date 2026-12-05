@@ -89,7 +89,6 @@ export async function POST(request: NextRequest) {
       const refusal = planLimitResponse(error)
       return NextResponse.json(refusal.body, { status: refusal.status })
     }
-    console.error('[MCP Archive Board] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }

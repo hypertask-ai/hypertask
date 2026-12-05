@@ -38,8 +38,8 @@ function harness({ allowed = true, userId = 42, lookupFails = false, status = 20
     '@/utils/controllers/urls/extractUrlsFromContent': {},
     '@/lib/auth/getSessionUser': { getSessionUser: async () => userId ? { userId } : null },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: id => { assert.equal(id, 42); return scope; } },
-    '@/lib/flags': { HTPR_7050_CTRL_O_LINKS_FLAG: 'htpr-7050-ctrl-o-links',
-      isFeatureEnabled: async key => { assert.equal(key, 'htpr-7050-ctrl-o-links'); return false; } },
+    '@/lib/flags': {},
+
   };
   const controller = load('src/utils/controllers/urls/fetchUrls.ts', mocks);
   mocks['@/utils/controllers/urls/fetchUrls'] = { ...controller, default: async () => ({ status, json: source.map(row => ({ ...row })) }) };

@@ -20,6 +20,11 @@ with `text`, `kind`, and `notify: false`. Then find the new board 15 ticket by
 its title (`Bug: ` plus the first line) and read its labels. The response body is
 only `{ success: true }`, so the ticket read is the proof.
 
+In a local or seeded preview run, open the board at `{boardPath}`
+(`/project?id={id}`), never at production board 15 (`/project?id=15`). The seeded
+CI database has one active board, `{id}`; board 15 does not exist there, and the
+page answers `This board or ticket is unavailable`.
+
 ```bash
 ht-verify api POST /api/feedback --state ~/.config/hypertask-videos/storageState-qa.json \
   --data '{"text":"<unique line>","kind":"Bug","notify":false,"pathname":"/settings/accounts","pageTitle":"Accounts"}' --confirm
@@ -41,6 +46,9 @@ the off path only during an Owner + QA hold with the flag Off; runners never
 switch a flag Off.
 
 ## Gotchas
+
+- A seeded run has no board 15. Open `{boardPath}` (`/project?id={id}`) instead;
+  production board 15 stays the fixture for the API calls above.
 
 - The new ticket has `user-feedback` and no `brain-medium` while the flag is on.
 - `brain-medium` appears while the flag is off.

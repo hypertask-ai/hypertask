@@ -1,16 +1,12 @@
 import { ITask } from "@/models/model";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 
 export const archivedTasksOnBoardQueryKey = (projectId?: number) =>
   ["archivedTasks", projectId] as const;
 
-const getArchivedTasksOnBoard = async (projectId: number) => {
-  const response = await axios.get(
-    `/api/tasks/getArchivedTasksByProject?projectId=${projectId}`
-  );
-  return response.data;
-};
+const getArchivedTasksOnBoard = (projectId: number) =>
+  getJson(`/api/tasks/getArchivedTasksByProject?projectId=${projectId}`);
 
 export const useGetArchivedTasksOnBoard = (
   projectId: number | undefined,

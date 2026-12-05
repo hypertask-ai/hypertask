@@ -46,7 +46,7 @@ export async function cancelLegacyInboxReminderJobIfSafe(userId: number, taskId:
 }
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-    const job = req.body as any;
+    const job = req.body as IReminder;
     console.log("🚀 ~ job:", job)
 
     try {

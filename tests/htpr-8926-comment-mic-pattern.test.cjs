@@ -50,11 +50,14 @@ function render({ enabled, mode = "create-comment", isRecording = false, inInbox
 const sendButtons = (doc) => [...doc.querySelectorAll("button")].filter((button) => button.textContent.trim() === "Send");
 
 test("flag off keeps today's comment controls", () => {
-  const { doc, micProps } = render({ enabled: false });
-  assert.equal(sendButtons(doc).length, 0);
-  assert.match(doc.body.textContent, /Send/);
-  assert.equal(micProps[0].primaryMic, undefined);
-  assert.equal(micProps[0].compactListeningPill, undefined);
+  const create = render({ enabled: false });
+  assert.equal(create.micProps[0].primaryMic, undefined);
+  assert.equal(create.micProps[0].compactListeningPill, undefined);
+  const edit = render({ enabled: false, mode: "read-edit-comments" });
+  assert.equal(sendButtons(edit.doc).length, 0);
+  assert.match(edit.doc.body.textContent, /Send/);
+  assert.equal(edit.micProps[0].primaryMic, undefined);
+  assert.equal(edit.micProps[0].compactListeningPill, undefined);
 });
 
 test("comment box gets the white mic and a plain text Send", () => {
@@ -72,12 +75,14 @@ test("comment box gets the white mic and a plain text Send", () => {
 
 test("the plain Send moves next to the mic instead of staying on the left", () => {
   const { doc } = render({ enabled: true });
-  const left = doc.querySelector(".attachment-button").firstElementChild;
-  assert.equal(left.textContent.includes("Send"), false);
+  assert.equal(doc.querySelector(".attachment-button").children.length, 1);
   const right = doc.querySelector(".ml-auto");
   assert.ok(right.querySelector("[data-mic]"));
   assert.ok(right.querySelector("button"));
   assert.match(right.className, /gap-2/);
+  const edit = render({ enabled: true, mode: "read-edit-comments" });
+  const left = edit.doc.querySelector(".attachment-button").firstElementChild;
+  assert.equal(left.textContent.includes("Send"), false);
 });
 
 test("Send stays off while dictating so the transcript lands first", () => {
@@ -106,6 +111,9 @@ test("comment Send tooltip shows the comment shortcut, not the AI chat Enter", (
   assert.deepEqual(send.keyCombination, ["CTRL", "Enter"]);
   tooltips.length = 0;
   render({ enabled: true, inInbox: true });
+  assert.deepEqual(tooltips.find((tip) => tip.text === "Send and remove from inbox").keyCombination, ["CTRL", "Enter"]);
+  tooltips.length = 0;
+  render({ enabled: true, mode: "read-edit-comments", inInbox: true });
   assert.deepEqual(tooltips.find((tip) => tip.text === "Send").keyCombination, ["CTRL", "SHIFT", "Enter"]);
 });
 

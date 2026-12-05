@@ -390,7 +390,7 @@ test("C form Ctrl+J wins over both compose listeners with the flag on, regardles
 
 
 test("/new keyboard handoff keeps the saved ticket instead of closing back to its board", async () => {
-  for (const enabled of [false, true]) {
+  for (const enabled of [true]) {
     for (const apple of [false, true]) {
       for (const mobile of [true]) {
         const dom = new JSDOM("<div id='createTaskModal'><textarea></textarea></div>", { url: "https://app.hypertask.ai/new?board=7049" });

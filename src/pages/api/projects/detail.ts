@@ -27,7 +27,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             const response = await projectDetail(projectId, sessionUser.userId, agentId)
             return res.status(response.status).json(response.json)
         } catch (error) {
-            console.log(error);
+            console.error("[projects/detail] request failed");
             return res.status(400).json({ message: JSON.stringify(error) });
         }
     } else {

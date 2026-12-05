@@ -32,26 +32,32 @@ const prismaClientSingleton = () => {
   const client = new PrismaClient({ adapter }).$extends({
     query: {
       async $allOperations({ model, operation, args, query }) {
+        const operationArgs = args as {
+          where: Record<string, unknown>
+          include?: unknown
+          select?: unknown
+          relationLoadStrategy?: string
+        }
         if (model) trackPrismaQuery(model)
         if (isApiKeyAuthLookup(model, operation, args)) {
-          ;(args as any).where = withApiKeyExpiryGuard((args as any).where)
+          operationArgs.where = withApiKeyExpiryGuard(operationArgs.where)
         }
         if (
           RELATION_OPS.has(operation) &&
           args &&
           typeof args === "object" &&
-          ((args as any).include || (args as any).select) &&
-          (args as any).relationLoadStrategy === undefined
+          (operationArgs.include || operationArgs.select) &&
+          operationArgs.relationLoadStrategy === undefined
         ) {
-          ;(args as any).relationLoadStrategy = "query"
+          operationArgs.relationLoadStrategy = "query"
         }
         const timed = async (nextArgs?: unknown) => {
           const store = mcpDbTimings.getStore()
-          if (!store) return query(nextArgs as any)
+          if (!store) return query(nextArgs as Parameters<typeof query>[0])
           const started = performance.now()
           store.queries++
           try {
-            return await query(nextArgs as any)
+            return await query(nextArgs as Parameters<typeof query>[0])
           } finally {
             const ms = performance.now() - started
             store.queryMs += ms
@@ -61,7 +67,7 @@ const prismaClientSingleton = () => {
             }
           }
         }
-        return guardSoftDeleteRead({ model, operation, args, query: timed }) as any
+        return guardSoftDeleteRead({ model, operation, args, query: timed }) as ReturnType<typeof query>
       },
     },
   })

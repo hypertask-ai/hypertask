@@ -6,7 +6,7 @@ import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
+import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_9938_COLD_SSR_PARALLEL_DB_FLAG } from "@/lib/flags/keys";
 import { featureFlagsForUser } from "@/lib/flags";
 import getBoardTasks from "@/utils/controllers/projects/getBoardTasks";
 import { recordHumanBoardActivity } from "@/lib/ai/humanBoardActivity";
@@ -64,7 +64,7 @@ export async function readBoardDocument(route: string, displayCookie: string | u
   const viewSlug = url.searchParams.get("view");
   const runtimeContext = {
     agentCreatorFilterEnabled: flags[HTPR_7865_AGENT_CREATOR_FILTER_FLAG] === true,
-    legacyAgentAssigneeMatch: flags[HTPR_7725_SAVED_VIEW_ASSIGNEE_FLAG] === false,
+    legacyAgentAssigneeMatch: false,
     legacyMissingPersonalViewFilters: flags[HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG] === false,
   };
   const hydratedProject = hydrateBoardWithPayload(payload.project, payload, runtimeContext);

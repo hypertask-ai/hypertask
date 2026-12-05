@@ -674,7 +674,8 @@ ci_tests:
     static_gate_parallel: true
     job_budget_cost: 0
     enforced_tags: [FEATURE, IMPROVE]
-    exempt_tags: [BUGFIX, INFRA, REFACTOR]
+    coverage_tags: [BUGFIX, REFACTOR, POLISH, CLEANUP]
+    exempt_tags: [INFRA]
     user_facing_paths: ["src/app/**", "src/components/**"]
     area: first_directory_under_user_facing_root
     map_folder: .claude/skills/verify-qa/reference/feature-map

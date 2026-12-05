@@ -103,7 +103,7 @@ export async function mapReactionWriteResult<
   try {
     visibleAgents = await loadVisibleAgents(reactionAgentIds([{ reactions: result.reactions }]))
   } catch (error) {
-    console.error('[comment-reaction] agent visibility lookup failed', error)
+    console.warn('[comment-reaction] agent visibility lookup failed', error)
   }
   return {
     ...result,

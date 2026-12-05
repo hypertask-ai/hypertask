@@ -91,17 +91,7 @@ test("duplicate attachment records keep real MIME type and deduplicate the carou
   assert.equal(attachments[0].title, image.fileName);
 });
 
-test("flag off preserves legacy Url-only queries and ordering for every focus path", async () => {
-  for (const focus of [undefined, descriptionId, "7", "comment-input"]) {
-    const { controller, calls } = fixture();
-    const result = await controller("99", focus, false);
-    assert.deepEqual(result, { status: 200, json: [related] });
-    assert.equal(calls.some(([name]) => name === "task"), false);
-    assert.equal(calls[0][0], focus ? "raw" : "urls");
-  }
-});
-
-for (const enabled of [true, false]) {
+for (const enabled of [true]) {
   test(`Ctrl+O renders the real menu and opens the existing attachment carousel with flag ${enabled ? "on" : "off"}`, async t => {
     const React = require("react");
     const { createRoot } = require("react-dom/client");
@@ -150,18 +140,11 @@ for (const enabled of [true, false]) {
       },
       "@/hooks/General/useHandleMouse": { default: () => ({ handleMouseEnter: () => {}, handleMouseLeave: () => {}, handleMouseMove: () => {} }) },
       "@/lib/constants/TaskDetail": { descriptionContainerId: descriptionId },
-      "@/hooks/useFlag": { useFlag: key => key === "htpr-8804-visible-links-first" ? false : enabled },
-      "@/lib/flags/definitions/htpr-8804-visible-links-first": { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG: "htpr-8804-visible-links-first" },
+      "@/hooks/useFlag": { useFlag: () => enabled },
       "./visibleLinks": load("src/components/Modals/LinksModal/visibleLinks.ts", {}),
-      "@/lib/flags/keys": { HTPR_7050_CTRL_O_LINKS_FLAG: "htpr-7050-ctrl-o-links" },
     }).default;
     await React.act(async () => renderer.render(React.createElement(LinksModal, { display: true, onClose: () => {}, currentTaskId: 99, commentId: "" })));
     const titles = [...document.querySelectorAll("button")].map(row => row.textContent);
-    if (!enabled) {
-      assert.deepEqual(titles, ["Related link"]);
-      assert.equal(carouselProps, undefined);
-      return;
-    }
     for (const title of ["HTPR-1074", "HTPR-1108", "Related link", "report.pdf"]) assert.ok(titles.includes(title), title);
     const row = [...document.querySelectorAll("button")].find(row => row.textContent === "report.pdf");
     await React.act(async () => row.click());
@@ -171,7 +154,7 @@ for (const enabled of [true, false]) {
   });
 }
 
-for (const enabled of [true, false]) {
+for (const enabled of [true]) {
   test(`URL route authorizes access before evaluating and forwarding flag ${enabled ? "on" : "off"}`, async () => {
     const calls = [];
     let authorized = true;
@@ -180,8 +163,7 @@ for (const enabled of [true, false]) {
       "@/lib/prisma": { default: { task: { findFirst: async ({ where }) => { assert.equal(where.id, 99); return authorized ? { id: 99 } : null; } } } },
       "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
       "@/lib/flags": {
-        HTPR_7050_CTRL_O_LINKS_FLAG: "htpr-7050-ctrl-o-links",
-        isFeatureEnabled: async (key, userId) => { assert.equal(key, "htpr-7050-ctrl-o-links"); assert.equal(userId, 7); assert.ok(authorized); return enabled; },
+        isFeatureEnabled: async (key, userId) => { assert.equal(userId, 7); assert.ok(authorized); return enabled; },
       },
       "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: userId => { assert.equal(userId, 7); return {}; } },
     }).default;
@@ -236,7 +218,7 @@ test("visible ticket links are clipped, normalized and stably prioritized only w
   assert.equal(helpers.normalizeLink("http://["), undefined);
   const urls = ["/draft-description", "/draft-comment", "/draft-embed", "/hidden", "/b", "/clipped", "https://app.hypertask.ai/a", "/nav", "/outside", "/dialog", "/other"].map(urlString => ({ urlString, title: urlString }));
   global.fetch = async () => ({ ok: true, json: async () => urls });
-  let enabled = true;
+  const enabled = true;
   const box = ({ children }) => React.createElement("div", null, children);
   const LinksModal = load("src/components/Modals/LinksModal/index.tsx", {
     react: React, "react/jsx-runtime": require("react/jsx-runtime"), reactstrap: { ModalBody: box },
@@ -249,14 +231,9 @@ test("visible ticket links are clipped, normalized and stably prioritized only w
     },
     "@/hooks/General/useHandleMouse": { default: () => ({ handleMouseEnter: () => {}, handleMouseLeave: () => {}, handleMouseMove: () => {} }) },
     "@/lib/constants/TaskDetail": { descriptionContainerId: descriptionId },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-8804-visible-links-first" && enabled },
-    "@/lib/flags/definitions/htpr-8804-visible-links-first": { HTPR_8804_VISIBLE_LINKS_FIRST_FLAG: "htpr-8804-visible-links-first" },
-    "@/lib/flags/keys": { HTPR_7050_CTRL_O_LINKS_FLAG: "htpr-7050-ctrl-o-links" }, "./visibleLinks": helpers,
+    "@/hooks/useFlag": { useFlag: () => enabled }, "./visibleLinks": helpers,
   }).default;
   const render = async key => React.act(async () => renderer.render(React.createElement(LinksModal, { key, display: true, onClose: () => {}, currentTaskId: 1, commentId: "", visibleLinks: visible })));
   await render("on");
   assert.deepEqual([...document.querySelectorAll("#root button")].map(row => row.textContent), ["/b", "https://app.hypertask.ai/a", "/draft-description", "/draft-comment", "/draft-embed", "/hidden", "/clipped", "/nav", "/outside", "/dialog", "/other"]);
-  enabled = false;
-  await render("off");
-  assert.deepEqual([...document.querySelectorAll("#root button")].map(row => row.textContent), urls.map(row => row.title));
 });

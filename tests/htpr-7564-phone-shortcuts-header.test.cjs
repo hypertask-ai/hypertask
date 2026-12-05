@@ -10,7 +10,6 @@ const { createJiti } = require("jiti");
 const { compile } = require("@tailwindcss/node");
 
 const root = path.resolve(__dirname, "..");
-const phoneHelpKey = "htpr-7045-shortcuts-help-phone";
 const componentPath = "src/components/sidebars/keyboardShortcuts.tsx";
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
@@ -30,7 +29,7 @@ function load(file, dependencies, source = fs.readFileSync(path.join(root, file)
   return exports.default;
 }
 
-function render(phoneHelp) {
+function render() {
   const BackDrop = load("src/components/sidebars/BackDropContainer.tsx", {
     react: React,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
@@ -42,7 +41,7 @@ function render(phoneHelp) {
     "@/lib/flags/keys": keys,
     "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: "htpr-9078-sidebar-chat-shortcuts" },
     "@/lib/keyboard/sidebarChatTyping": { shortcutsPanelRight: () => undefined },
-    "@/hooks/useFlag": { useFlag: (key) => key === phoneHelpKey && phoneHelp },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
     "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
     "./BackDropContainer": { __esModule: true, default: BackDrop },
@@ -59,14 +58,12 @@ function render(phoneHelp) {
 }
 
 test("phone header fix raises the entire backdrop, not the panel trapped in its stacking context", () => {
-  for (const phoneHelp of [false, true]) {
-    const document = new JSDOM(render(phoneHelp)).window.document;
-    const panel = document.getElementById("shortcuts-help");
-    const backdrop = panel.parentElement;
-    assert.ok(backdrop.classList.contains(phoneLayer));
-    assert.equal(backdrop.style.zIndex, "300", "desktop keeps its original inline layer");
-    assert.equal(Boolean(panel.querySelector('[aria-label="Close keyboard shortcuts"]')), phoneHelp);
-  }
+  const document = new JSDOM(render()).window.document;
+  const panel = document.getElementById("shortcuts-help");
+  const backdrop = panel.parentElement;
+  assert.ok(backdrop.classList.contains(phoneLayer));
+  assert.equal(backdrop.style.zIndex, "300", "desktop keeps its original inline layer");
+  assert.ok(panel.querySelector('[aria-label="Close keyboard shortcuts"]'));
 });
 
 test("phone layer is important to override the inline backdrop z-index and never applies on desktop", async () => {

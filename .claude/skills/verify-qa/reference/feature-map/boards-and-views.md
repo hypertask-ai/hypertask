@@ -20,7 +20,7 @@
 - `agent-status-chips` Agent status chips.
 - `card-hover-layout` Card hover layout.
 - `table-group-actions` Table grouping, tag checklist, hide and filter.
-- `board-catch-all` Board URLs come from `src/app/[...boardURL]/page.tsx`. `/project` with an id opens the board. One segment `project-<id>` redirects to `/project?id=<id>`. Any other path is not found. No session cookie sends the visitor to `/login`. A user with no board sees the empty state.
+- `board-catch-all` Board URLs come from `src/app/[...boardURL]/page.tsx`, rendered through `src/app/[...boardURL]/LandingPage.tsx` and `src/app/[...boardURL]/useLandingSectionState.ts`. `/project` with an id opens the board. One segment `project-<id>` redirects to `/project?id=<id>`. Any other path is not found. No session cookie sends the visitor to `/login`. A user with no board sees the empty state.
 - `board-settings-route` `/settings/board` redirects into board settings. The path may name board-general, board-ai, board-skills, board-files, board-members, or board-agents. Any other section, and a bare `/settings/board`, opens board general.
 - `google-calendar-sync` Settings, Calendar shows a Google Calendar card. Connect starts the link. Disconnect starts removal.
 - `ticket-prefix` With `htpr-6868-ticket-prefix` on, Create Board shows Ticket prefix, and Board, General lets an editor change it. A prefix is 2 to 5 letters or numbers and starts with a letter. The hint says tickets read like PREFIX-123 and old IDs keep working. A prefix already used on another board in the team is refused. Off hides both fields and the server refuses the write.
@@ -31,17 +31,17 @@
 - `persist-size-once` With `htpr-7555-persist-size-once` on, unchanged saved query data is not measured again on every cache event. There is no screen. Off measures on every event. Same filters and the same byte limit.
 - `board-shortcut-from-device` With `htpr-7588-board-shortcut-from-device` on, G then B (Go to task board) opens the board at once when that board is already in the list on the device, and refreshes the list in the background. Off waits for a fresh list on every press.
 - `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
-- `board-card-data-once` With `htpr-7677-board-card-data-once` on, the board reads drafts and running timers once and shares them with every card. The choice is fixed when the board opens. Off lets each card read both lists itself.
+- `board-card-data-once` The board reads drafts and running timers once and shares them with every card, and each card takes its Draft mark from the board. The choice is fixed when the board opens (flag retired; always on). Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`, `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTagsRow.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx`.
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
 - `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
 - `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
 - `bulk-move-board` Selected tickets can move to another board. The drive is under Bulk move between boards.
-- `bulk-archive-instant-hide` With `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` both on, archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path. Off waits on that path.
+- `bulk-archive-instant-hide` Archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path (flag retired; always on).
 - `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
 - `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
 - `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card keeps the blue border. Off restores the checkbox.
 - `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
-- `mouse-multiselect` With `htpr-8976-mouse-multiselect` on, Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears. Off restores today's clicks: Ctrl+click opens a new tab and Shift+click toggles one card in the same column.
+- `mouse-multiselect` Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears (flag retired; always on).
 - `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
 - `card-title-wrap` Board cards (`src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`) wrap card titles cleanly across lines without clipping (flag retired).
 - `table-sort-columns` The table Sort button and a column header share one sort stack. The view stores the stack, and the account stores that view's columns.
@@ -144,7 +144,7 @@ G then B: with `htpr-7588-board-shortcut-from-device` on, press G then B while t
 
 First card draw: with `htpr-7644-board-cards-first-draw` on, reload a board whose card code is cached. The first paint is the real card, not the grey placeholder. Off, the placeholder comes first.
 
-Shared card data: with `htpr-7677-board-card-data-once` on, reload and confirm Draft marks and running timers still match, with one drafts read and one timers read for the board. Off, each card reads both.
+Shared card data: reload and confirm Draft marks and running timers still match, with one drafts read and one timers read for the board.
 
 Calendar controls: with `htpr-7962-calendar-control-state` on, the filter button's accessible name is Filter, off or Filter, N active, and sort is Sort, off or Sort, by the mode. Off, the names are Show filter options and Show sorting options. The active icon stays raw blue.
 
@@ -152,7 +152,7 @@ Leave out columns: with `htpr-8536-section-not-filter` on, an agent list or sear
 
 Group by tag: open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Restore the view's grouping.
 
-Instant bulk archive: with `htpr-8928-bulk-archive-instant-hide` and `htpr-7137-bulk-archive-undo-all` on, select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
+Instant bulk archive: select two disposable cards and archive. They leave the column before the request finishes. A failed card comes back selected and named. One card does not take this path. Undo restores the fixtures, then delete only those fixtures.
 
 Shift+A: with `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears.
 
@@ -160,7 +160,7 @@ Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. S
 
 Open actions colour: select a card. Open actions is the neutral filled button. The words stay Open actions.
 
-Mouse multiselect: with `htpr-8976-mouse-multiselect` on, open a board. Ctrl+click a card and it is selected without a new tab. Ctrl+click a second card and both are selected. Shift+click a later card and every card between them is selected, across columns. Click empty column space and the selection clears. The board selection bar shows `Ctrl+click or Shift+click for more` the first time on desktop only; phones never show it. This hint is not on My Tasks and is not an API or agent-chat response. Plain click still opens the card. Off, Ctrl+click opens a new tab again. Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/KanbanBulkActionBar.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx`.
+Mouse multiselect: open a board. Ctrl+click a card and it is selected without a new tab. Ctrl+click a second card and both are selected. Shift+click a later card and every card between them is selected, across columns. Click empty column space and the selection clears. The board selection bar shows `Ctrl+click or Shift+click for more` the first time on desktop only; phones never show it. This hint is not on My Tasks and is not an API or agent-chat response. Plain click still opens the card (flag retired; always on). Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/KanbanBulkActionBar.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx`.
 
 Calm cards: a card has 4px corners, one avatar stack, at most two tags, no brain- or design-pass tag, and no In inbox pill.
 
@@ -399,7 +399,7 @@ and controller tests as the closest checks.
 
 ### Card hover layout
 
-https://app.hypertask.ai/detail/project-15/8629 uses `htpr-8629-kanban-hover-layout` (bugfix, Everyone). In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: the hover checkbox must not cover content or clip. Click it, use X on a focused card, and check selected and selection-mode cards retain their inset checkbox. With the flag off, confirm the former hover inset returns. Capture each theme and both flag states on an isolated fixture.
+https://app.hypertask.ai/detail/project-15/8629 covers the always-on card hover layout (`htpr-8629-kanban-hover-layout` retired): the card lives at `src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx`. In porcelain, AMOLED and graphite-2, compare card ID, title, parent row and notification positions before and during hover; none should move. Check plain, active and blocked cards, including column edges: the hover checkbox must not cover content or clip. Click it, use X on a focused card, and check selected and selection-mode cards retain their inset checkbox. Capture each theme on an isolated fixture. Board mutation toasts and the shared move picker live at `src/components/undoToast/index.tsx` and `src/components/Modals/MoveTaskToBoard/index.tsx`.
 
 ### Card People visibility (HTPR-9026)
 

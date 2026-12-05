@@ -1,20 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const React = require("react");
 const { act } = React;
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-8250-new-subtask-button";
-const flagName = "HTPR_8250_NEW_SUBTASK_BUTTON_FLAG";
-const flagFile = "src/lib/flags/definitions/htpr-8250-new-subtask-button.ts";
 const modalFile = "src/components/Modals/SubtaskLinkingModal/SubtaskLinking.tsx";
 const addParentRoute = "/api/tasks/add-parent";
-let enabled = false;
 let listed = [];
 let posted = [];
 let inputProps = null;
@@ -28,7 +20,6 @@ const container = (props) => {
 const stubs = {
   "reactstrap": { ModalBody: box },
   "react-hot-toast": { default: { promise: noop, success: noop, error: noop } },
-  "@/hooks/useFlag": { useFlag: (key) => (key === flag ? enabled : false) },
   "@/hooks/RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleCreateTaskGlobally: (options) => created.push(options) }) },
   "@/hooks/General/useDebounce": { default: () => noop },
   "@/hooks/General/useHandleMouse": { default: () => ({ handleMouseEnter: noop, handleMouseLeave: noop, handleMouseMove: noop, elRef: { current: null } }) },
@@ -46,7 +37,6 @@ const stubs = {
   },
 };
 const Modal = loadModule(modalFile, stubs).default;
-const flagFiles = require("./helpers/flag-files.cjs");
 let dom, reactRoot, closed;
 const render = async (component, props) => {
   await act(async () => {
@@ -72,7 +62,6 @@ global.fetch = async (url, options) => {
 };
 
 test.beforeEach(async () => {
-  enabled = false;
   listed = [];
   posted = [];
   inputProps = null;
@@ -86,23 +75,7 @@ test.beforeEach(async () => {
 });
 test.afterEach(() => { act(() => reactRoot.unmount()); dom.window.close(); });
 
-test("flag file declares the ticket key with an Everyone feature default", () => {
-  assert.match(read(flagFile), new RegExp(`export const ${flagName} = "${flag}"`));
-  const definition = flagFiles.definitions().find((entry) => entry.key === flag);
-  assert.ok(definition, "flag definition is loaded by the shared index");
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.match(definition.shippedOn, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(definition.description.length > 20);
-  assert.ok(definition.releaseRisk.reason.length > 20);
-});
-
-test("the modal reads the flag on a changed line", () => {
-  assert.match(read(modalFile), new RegExp(`useFlag\\(${flagName}\\)`));
-});
-
-test("with the flag on the create row leads a populated list and opens the create window", async () => {
-  enabled = true;
+test("the create row leads a populated list and opens the create window", async () => {
   listed = tasks;
   await render(Modal, props());
   assert.equal(rows().length, 3, "one create row plus both linkable tasks");
@@ -120,7 +93,6 @@ test("with the flag on the create row leads a populated list and opens the creat
 });
 
 test("the create row is selected, so Enter on a populated list creates instead of linking", async () => {
-  enabled = true;
   listed = tasks;
   await render(Modal, props());
   act(() => dom.window.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter" })));
@@ -129,7 +101,6 @@ test("the create row is selected, so Enter on a populated list creates instead o
 });
 
 test("typing keeps the create row first and names the text", async () => {
-  enabled = true;
   listed = tasks;
   await render(Modal, props());
   assert.equal(rows()[0].textContent.trim(), "+ Create new sub-task");
@@ -141,19 +112,9 @@ test("typing keeps the create row first and names the text", async () => {
 });
 
 test("linking a listed task still posts the task as the new sub-task", async () => {
-  enabled = true;
   listed = tasks;
   await render(Modal, props());
   act(() => rows()[1].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
   assert.deepEqual(posted, [{ orphanId: 11, parentId: 41 }]);
   assert.deepEqual(created, []);
-});
-
-test("with the flag off the create row stays hidden behind an empty search", async () => {
-  listed = tasks;
-  await render(Modal, props());
-  assert.equal(rows().length, 2, "only the two linkable tasks render");
-  assert.equal(createRow(), undefined);
-  act(() => rows()[0].dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })));
-  assert.deepEqual(posted, [{ orphanId: 11, parentId: 41 }]);
 });

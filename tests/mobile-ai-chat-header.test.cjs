@@ -51,9 +51,6 @@ stubSourceModule("src/lib/flags/definitions/htpr-8032-phone-chat-fullscreen.ts",
 stubSourceModule("src/lib/flags/definitions/htpr-7316-chat-scope-ticket.ts", {
   HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket",
 });
-stubSourceModule("src/lib/flags/definitions/htpr-7773-chat-header-name.ts", {
-  HTPR_7773_CHAT_HEADER_NAME_FLAG: "htpr-7773-chat-header-name",
-});
 stubSourceModule("src/hooks/General/useAiChatOpenPreferences.ts", { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) });
 stubSourceModule("src/hooks/useFlag.tsx", {
   useFlag: () => false,

@@ -8,6 +8,7 @@ import {
   type McpAuthContext,
 } from '@/lib/mcp/auth'
 import prisma from '@/lib/prisma'
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { DECISIONS_GUIDANCE } from '@/lib/mcp/decisionsGuidance'
 import { getProjectListingWhere } from '@/utils/controllers/projects/getAllIncludes'
 
@@ -236,7 +237,7 @@ export async function handleHelloRequest(request: NextRequest) {
     const payload = await getHelloPayload(ctx)
     return NextResponse.json({ success: true, ...payload })
   } catch (error) {
-    console.error('[MCP Hello] Error:', error)
+    reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
       { status: 500 }
