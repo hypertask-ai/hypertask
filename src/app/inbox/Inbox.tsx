@@ -882,7 +882,7 @@ const Inbox = ({
               {_notificationsTQ?.structuredData?.tabs.map(
                 (tab: InboxTabMeta, index: number, tabs: InboxTabMeta[]) => (
                   <SplitTitle
-                    isSelected={globalFocus.currSplit !== index}
+                    isSelected={globalFocus.currSplit === index}
                     onClick={() => navigateTabs(index)}
                     key={tab.project?.toString()}
                     tab={tab}
@@ -1006,7 +1006,7 @@ const Inbox = ({
                     index: number,
                   ) => (
                     <SplitTitle
-                      isSelected={globalFocus.currSplit !== index}
+                      isSelected={globalFocus.currSplit === index}
                       onClick={() => navigateTabs(index)}
                       key={tab.project?.toString()}
                       tab={tab}

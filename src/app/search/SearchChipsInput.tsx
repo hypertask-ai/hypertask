@@ -479,7 +479,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
           enterKeyHint="search"
           autoComplete="off"
           placeholder={chips.length ? "" : searchConfig.elementIds.input.placeholder}
-          className="relative w-full bg-transparent text-subheading font-medium text-white-black outline-none [&::-webkit-search-cancel-button]:appearance-none"
+          className="relative w-full rounded-sm bg-transparent text-subheading font-medium text-white-black outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary [&::-webkit-search-cancel-button]:appearance-none"
           value={text}
           onChange={change}
           onCompositionStart={mobileEnabled ? () => { composingRef.current = true; setComposing(true); } : undefined}
