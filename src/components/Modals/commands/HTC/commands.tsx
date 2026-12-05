@@ -46,7 +46,7 @@ import type { CommandFocusProxy } from "@/components/commandTypes";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7547_SEARCH_LAZY_CLOSED_FLAG, HTPR_7939_GROK_GEMINI4_MODELS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7328_ROUNDED_THEME_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG, HTPR_7260_KANBAN_SELECT_ALL_FLAG, HTPR_6868_TICKET_PREFIX_FLAG,
 } from "@/lib/flags/keys";
 import { HTPR_7515_CONNECT_GITHUB_PER_BOARD_FLAG } from "@/lib/flags/definitions/htpr-7515-connect-github-per-board";
-import { ModalContainerCustom, ModalHintBar, ModalInput } from "@/components/Common/CommonModalComponents";
+import { ModalContainerCustom, ModalInput } from "@/components/Common/CommonModalComponents";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import {
   getAllCommands,
@@ -196,10 +196,6 @@ const Commands = (props: Props) => {
     isTicketPrefixCommandVisible = includeTicketPrefixCommand;
   }
   const buildId = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
-  const buildTime = new Date(process.env.NEXT_PUBLIC_BUILD_TIME || "");
-  const buildTimeLabel = buildId !== "dev" && !Number.isNaN(buildTime.getTime())
-    ? `${buildTime.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${buildTime.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}`
-    : "";
   const basetenByokEnabled = useFlag(HTPR_7732_BASETEN_BYOK_FLAG);
   let hiddenBasetenCommandKey: string | undefined;
   if (!basetenByokEnabled) hiddenBasetenCommandKey = "settingsApiKeysBasetenApiKey";
@@ -763,7 +759,7 @@ const Commands = (props: Props) => {
 
   const integratedTabs = newTaskWindow && !isMobile && !isDemo && !isInteractive;
   const modeSwitch = !isDemo && !isInteractive ? (
-    <div className={(integratedTabs) ? ((!isCompose) ? "flex w-full p-2" : "flex w-full border-b border-light-black-border-1 p-2") : "absolute -top-12 left-0 flex w-full justify-center"}>
+    <div className={integratedTabs ? (isCompose ? "flex w-full border-b border-light-black-border-1 p-2" : "flex w-full p-2") : "absolute -top-12 left-0 flex w-full justify-center"}>
       <SettingsScopeTabs
         tabs={newTaskWindow ? [
           { id: "search", label: <>Search<Tooltip portal left={0} bottom={-45} text="Search" keyCombination={getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple)} /></> },
@@ -774,7 +770,7 @@ const Commands = (props: Props) => {
         ariaLabel="Commands mode"
         disabled={writing}
         buttonClassName="rounded-[4px]"
-        className={(integratedTabs) ? "flex-none" : `flex-none rounded-[4px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
+        className={integratedTabs ? "flex-none" : `flex-none rounded-[4px] bg-modalBackground p-1 ${"[outline:var(--outline-floating-panel)]"}`}
       />
     </div>
   ) : null;
@@ -874,12 +870,12 @@ const Commands = (props: Props) => {
           />
         )}
 
-        {!(integratedTabs) && modeSwitch}
+        {!integratedTabs && modeSwitch}
         <ModalBody className="  p-0 rounded-[4px]" data-build={buildId}>
-          {(integratedTabs) && modeSwitch}
+          {integratedTabs && modeSwitch}
           {compose}
           {!isCompose && <>
-          <div className={(integratedTabs) ? "mx-2 flex items-center gap-2.5 rounded-[4px] bg-ai-tiptap px-3" : "flex items-center gap-2.5 border-b border-light-black-border-1 px-4"}>
+          <div className={integratedTabs ? "mx-2 flex items-center gap-2.5 rounded-[4px] bg-ai-tiptap px-3" : "flex items-center gap-2.5 border-b border-light-black-border-1 px-4"}>
             <Search strokeWidth={1.75} size={13} className="shrink-0 text-text-light-gray" />
             <ModalInput
                ref={setInputRef}
@@ -903,9 +899,7 @@ const Commands = (props: Props) => {
                {...(composeEnabled ? { onBlur: undefined } : {})}
             />
           </div>
-          {false}
           {commandGroups}
-          {false}
           </>}
         </ModalBody>
       </ModalContainerCustom>

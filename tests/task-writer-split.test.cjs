@@ -324,11 +324,11 @@ test("actual composer send caches every saved ticket and publishes the complete 
   assert.ok(!intros[0].content.includes("/detail/project-15/102"));
 });
 
-test("a saved Ctrl+J task opens from the copy already in hand when the fast open is on", async () => {
+test("a saved Ctrl+J task opens from the copy already in hand", async () => {
   const note = "<p>Retry failed checkout payments.</p>";
   const task = { id: 9300, projectId: 15, uniqueIndex: 9300, title: "Retry checkout", status: "Normal", ticketNumber: "HTPR-9300", description_: { content: note }, sectionId: 1 };
   const project = { id: 15, uniqueIdentifier: "HTPR" };
-  async function run({ fastComposeOpen, cacheHit, pathname = "/project" }) {
+  async function run({ cacheHit, pathname = "/project" }) {
     const navigations = [];
     const cacheOpens = [];
     const context = {
@@ -346,7 +346,6 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
       composeTaskAssistantMessage: () => "I created HTPR-9300 from your note.",
       ticketQuestionsEnabled: false, skillFollowupEnabled: false, setIntro() {}, updateActiveItemAndItemInView() {}, setScope() {},
       chatAutoOpenAllowed: { current: false }, setNewTicketPath() {},
-      fastComposeOpen,
       openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(),
       openCachedTaskDetail: (input) => { cacheOpens.push(input.task.description_.content); return cacheHit; },
       queryClient: {},
@@ -355,16 +354,13 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
     await new Function(...Object.keys(context), compileComposerSend())(...Object.values(context))();
     return { navigations, cacheOpens };
   }
-  const fast = await run({ fastComposeOpen: true, cacheHit: true });
-  assert.deepEqual(fast.navigations, []);
-  assert.deepEqual(fast.cacheOpens, [note]);
-  const slow = await run({ fastComposeOpen: false, cacheHit: true });
-  assert.deepEqual(slow.navigations, ["/detail/project-15/9300"]);
-  assert.deepEqual(slow.cacheOpens, []);
-  const miss = await run({ fastComposeOpen: true, cacheHit: false });
+  const hit = await run({ cacheHit: true });
+  assert.deepEqual(hit.navigations, []);
+  assert.deepEqual(hit.cacheOpens, [note]);
+  const miss = await run({ cacheHit: false });
   assert.deepEqual(miss.navigations, ["/detail/project-15/9300"]);
   assert.equal(miss.cacheOpens.length, 1);
-  const chat = await run({ fastComposeOpen: true, cacheHit: true, pathname: "/chat/01a20ea6" });
+  const chat = await run({ cacheHit: true, pathname: "/chat/01a20ea6" });
   assert.deepEqual(chat.navigations, ["/detail/project-15/9300"]);
   assert.deepEqual(chat.cacheOpens, []);
 });

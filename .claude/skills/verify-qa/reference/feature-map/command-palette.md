@@ -22,10 +22,10 @@
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on and `htpr-7312-ctrlj-skills` on, typing `/` in New Task opens the skill picker. Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
 - `ctrlj-plus-composer` Desktop New Task always puts a + menu, a filled microphone, and a text Send inside the box. The board chip and model picker sit under the box.
-- `ctrlk-integrated-tabs` With `htpr-8931-ctrlk-integrated-tabs` on, desktop Search and New Task tabs sit inside the window. The New Task box uses 4px corners.
-- `ctrlk-tabs-on-top` With `htpr-8943-ctrlk-tabs-on-top` on and `htpr-8931-ctrlk-integrated-tabs` on, those tabs stay above the search box, so they do not jump when you switch to New Task.
-- `ctrlk-no-footer` With `htpr-8947-ctrlk-no-footer` on, Search hides the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
-- `ctrlk-filled-search` With `htpr-8954-ctrlk-filled-search` on, and both tab flags on, the search box uses the same fill as the New Task box and drops the lines above and below it.
+- `ctrlk-integrated-tabs` Desktop Search and New Task tabs sit inside the window. The New Task box uses 4px corners.
+- `ctrlk-tabs-on-top` Those tabs stay above the search box, so they do not jump when you switch to New Task.
+- `ctrlk-no-footer` Search and New Task hide the shortcut hint row and the version line. The build id stays on the window as a hidden attribute.
+- `ctrlk-filled-search` The search box uses the same fill as the New Task box and drops the lines above and below it.
 - `ctrlk-neutral-chrome` The Command menu's New badge and the Search Ask AI row label use neutral theme tokens, never purple. The palette frame and the phone comment box use 4px corners. The palette list and the phone sheet contain their own scroll, so the page behind does not move. Code: `src/components/Modals/commands/HTC/`, `src/components/commandModalPanels2.tsx`, `src/components/Modals/Sheets/MobileBottomSheet.tsx`, `src/app/search/SearchChipsInput.tsx`.
 
 ### Instant row highlight
@@ -79,7 +79,7 @@ and `Add context` inside the box, and no footer row and no `Create task` button.
 presses Ctrl+J on a seeded board, requires the New Task popup and its focused
 composer, checks the composer button names, and sends the note with the shortcut
 the footer names (`Ctrl Enter create` when the word-keys footer is on, plain
-`Enter` when `htpr-8253-ctrlj-ctrl-enter-send` is off). It requires the ticket
+`Ctrl Enter` otherwise). It requires the ticket
 to be created and opened at its detail page, records the create response,
 deletes the task it created, then reopens and closes the popup with Escape. It
 prints `PASS` or `FAIL` per step and ends with `ctrl-j drive ok`. It refuses any
@@ -91,8 +91,7 @@ with `negative control ok`.
 **Known harness gap (2026-11-20).** That script is stale for the QA 985
 default: it demands `[aria-label="Create task"]` and a footer matching
 `/(ctrl|cmd) enter create/`, but the plus composer renders a `Send` control and
-no footer, while `htpr-8253` (EVERYONE) turns plain Enter into a paragraph
-break. On the QA 985 default the drive creates zero tickets and fails. Fix the
+no footer, while plain Enter only starts a paragraph and Ctrl+Enter sends. On the QA 985 default the drive creates zero tickets and fails. Fix the
 script to accept `Send` and to press Control+Enter before trusting its `ok`.
 Reading this file's production steps is the reliable check until then.
 
@@ -120,8 +119,8 @@ No tasks need creating for this styling check.
 
 ### New Task send shortcut
 
-With `htpr-8253-ctrlj-ctrl-enter-send` on (default Everyone), Ctrl+Enter opens
-in the New Task composer, type a two-paragraph note, and press Enter: a line
+Ctrl+Enter sends in the New Task composer. Open it, type a two-paragraph note,
+and press Enter: a line
 break must appear and no ticket may be created. Without the plus composer the
 footer below the box reads a spaced `Ctrl Enter` `Send` (not `CTRL+ENTER`), and
 the desktop plus composer hides the footer entirely. Press Ctrl+Enter
@@ -178,19 +177,19 @@ Open New Task on desktop. Inside the box you must see a + control, a filled micr
 
 ### Tabs inside the window
 
-Turn `htpr-8931-ctrlk-integrated-tabs` on. Open Ctrl+K on desktop, outside a demo and outside the interactive tour. Search and New Task must sit inside the window, not above it. Switch to New Task. The text box corners must be 4px. Open the same window on a phone. The tabs must stay above the window. Turn the flag off on desktop. The tabs must return above the window.
+Open Ctrl+K on desktop, outside a demo and outside the interactive tour. Search and New Task must sit inside the window, not above it. Switch to New Task. The text box corners must be 4px. Open the same window on a phone. The tabs must stay above the window.
 
 ### Tabs stay on top
 
-Turn `htpr-8943-ctrlk-tabs-on-top` and `htpr-8931-ctrlk-integrated-tabs` on. Open Ctrl+K. The tabs must sit above the search box. Switch to New Task and back to Search. The tabs must not move under the search box. Turn only the tabs-on-top flag off, with integrated tabs still on. On Search, the tabs must sit under the search box.
+Open Ctrl+K. The tabs must sit above the search box. Switch to New Task and back to Search. The tabs must not move under the search box.
 
 ### No shortcut footer
 
-Turn `htpr-8947-ctrlk-no-footer` on. Open Ctrl+K on Search. The shortcut hint row and the version line must be gone. The window element must still carry the build id as a hidden attribute. Switch to New Task and back. Search, results, and the shortcuts themselves must still work. Turn the flag off. Both footer lines must return.
+Open Ctrl+K on Search. The shortcut hint row and the version line must be gone. The window element must still carry the build id as a hidden attribute. Switch to New Task and back. Search, results, and the shortcuts themselves must still work.
 
 ### Filled search box
 
-Turn `htpr-8954-ctrlk-filled-search`, `htpr-8931-ctrlk-integrated-tabs`, and `htpr-8943-ctrlk-tabs-on-top` on. Open Ctrl+K. The search box must use the New Task fill and must not show a line above or below it. Type a command. Results must still filter. Turn only the filled-search flag off. The lines around the search box must return. Turn filled search on without the two tab flags. The search box must keep the old lines.
+Open Ctrl+K. The search box must use the New Task fill and must not show a line above or below it. Type a command. Results must still filter.
 
 ### Hands-free drive on production
 
@@ -214,10 +213,8 @@ never prints a cookie, token or email address.
   `CommandList.tsx` does that mapping, so a label that hard-codes `CMD` would
   print `CMD` on Windows too.
 - The skill picker opens only when `htpr-7656-ctrlj-skill-menu` and
-  `htpr-7312-ctrlj-skills` are both on. The filled search box changes only
-  when `htpr-8954-ctrlk-filled-search`, `htpr-8931-ctrlk-integrated-tabs`,
-  and `htpr-8943-ctrlk-tabs-on-top` are all on. The plus-composer row
-  replaces the Create-button row on desktop.
+  `htpr-7312-ctrlj-skills` are both on. The plus-composer row replaces the
+  Create-button row on desktop.
 
 ### What proof to collect
 
@@ -255,13 +252,14 @@ navigation must still work, and the main content must not move horizontally.
 
 ### Archive one column
 
-With `htpr-7907-column-archive` on, open a board and choose **Archive all
-tickets in a column** from Ctrl+K. The existing column picker names the
+Open a board and choose **Archive all tickets in a column** from Ctrl+K. The existing column picker names the
 column; the confirmation counts every active ticket, including tickets
 hidden by view filters. Cancel must change nothing. Confirm once, verify
 that only that column empties, reload, and check the board archive. One
 Undo (or Ctrl+Z) must restore every successful archive. Permission refusals
-name the tickets left unchanged and must not stop the other tickets.
+name the tickets left unchanged and must not stop the other tickets. The
+command, its confirm dialog and the undo come from `src/components/commands.tsx`
+and `src/hooks/Kanban/useArchiveColumn.ts`.
 
 Use only your own `[qa-runner]` fixtures on the private QA runner board.
 Keep at least one fixture in another column and compare its status before

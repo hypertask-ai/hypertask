@@ -41,9 +41,8 @@ A ticket moved to another board keeps its old key resolvable and names it. Task 
 list, search, next, context, batch read and the move response carry
 `previousTicketNumbers`, newest old key first, while the old key still opens the same
 ticket. A number a live ticket occupies, a blank alias and the current key are left out.
-The ticket switch `htpr-9542-moved-ticket-old-key` defaults to Everyone; off omits the
-field, and so does a failed flag read or alias lookup, so the read or the move still
-returns the ticket.
+A failed alias lookup omits the field, so the read or the move still returns the
+ticket.
 
 To check it on production, move one disposable fixture to a second board the QA user can
 write, then read the ticket back by its old key:

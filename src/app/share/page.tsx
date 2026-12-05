@@ -88,7 +88,6 @@ export default async function Page(
     }
   }
 
-
   if (sharedTask.shareType === "Domain") {
     return (
       <SharedTaskPageFooter
@@ -97,7 +96,7 @@ export default async function Page(
         sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
         user={user}
-        stackedOnPhone={true}
+        stackedOnPhone
       >
         <main translate="no" />
       </SharedTaskPageFooter>
@@ -117,7 +116,7 @@ export default async function Page(
         sharedUserEmail={sharedTask.user.email}
         checkBoardMember={checkBoardMember}
         user={user}
-        stackedOnPhone={true}
+        stackedOnPhone
       >
         <main translate="no">
           <Suspense fallback={<>Loading...</>}>

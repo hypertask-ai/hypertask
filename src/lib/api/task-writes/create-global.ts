@@ -39,12 +39,6 @@ export async function refuseSharedTicketWriting(
   headers: Headers,
 ) {
   if (!agentId) return null;
-  let sharedWriting = true;
-  try {
-  } catch {
-    sharedWriting = true;
-  }
-  if (!sharedWriting) return null;
   try {
     await enforceAgentWriting(userId, agentId, fields, {}, { create: true });
   } catch (error) {

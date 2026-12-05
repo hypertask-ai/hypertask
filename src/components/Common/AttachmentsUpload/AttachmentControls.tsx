@@ -331,7 +331,7 @@ export const DesktopAttachment = ({
   const ctrlCmd = isApple ? "CMD" : "CTRL";
   const altOptions = isApple ? "OPT" : "ALT";
   const commentMode = mode === "create-comment" || mode === "read-edit-comments";
-  const micPattern = (commentMode || mode === "read-edit-description");
+  const micPattern = commentMode || mode === "read-edit-description";
   const discardDraftButton = (
     <span className="relative group">
       <Trash2
@@ -414,7 +414,7 @@ export const DesktopAttachment = ({
             hoverTooltip={{ text: "Dictate", keyCombination: [altOptions, "V"] }}
           />
         )}
-        {((commentMode) || (mode === "create-comment")) && (
+        {commentMode && (
           <span>
             <SendMessageButton
               label="Send"
@@ -624,7 +624,7 @@ export const BottomButtons = ({
         ) : (
           <></>
         )}
-        {(commentMode) ? null : <span
+        {commentMode ? null : <span
           onClick={() => sendOnClick && sendOnClick()}
           className={spanClassName}
         >

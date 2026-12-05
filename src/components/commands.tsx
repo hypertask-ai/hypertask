@@ -101,7 +101,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
     contextOptions, callbackHandler,
     ...(kanbanSelectAllEnabled ? { kanbanSelectAllEnabled: true } : {}),
   });
-  const columnArchive = useArchiveColumn({ enabled: true, active: (showCommands.show) && commandMode === CommandMode.ArchiveColumn, projectId: _currentProject?.id, userId: currentUser.id, onClose: boardCloseHandler });
+  const columnArchive = useArchiveColumn({ enabled: true, active: showCommands.show && commandMode === CommandMode.ArchiveColumn, projectId: _currentProject?.id, userId: currentUser.id, onClose: boardCloseHandler });
   const {
   setRecurrenceHandler, saveTaskTemplateHandler, openTaskTemplateHandler, generateStatusUpdateHandler, toggleStalenessHandler,
   toggleAutoArchiveHandler, updateAutoAssignHandler, toggleStalenessViewHandler, sortByStalenessHandler, acceptTaskHandler,
@@ -200,7 +200,7 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
 
   return (
     <>
-      {(commandMode === CommandMode.ArchiveColumn) && _currentProject && (
+      {commandMode === CommandMode.ArchiveColumn && _currentProject && (
         columnArchive.state.kind === "pick" ? (
           <MoveToColumn
             mode="CreatingTask"

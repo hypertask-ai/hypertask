@@ -342,7 +342,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   };
 
   const send = async () => {
-    if ((waitingForBoards) && !sending.current && !dictating && text.trim()) {
+    if (waitingForBoards && !sending.current && !dictating && text.trim()) {
       textHeldUntilBoardsLoad.current = text;
       return;
     }
@@ -376,7 +376,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!mounted.current) return;
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
-        text, files, project, userId: user.id, explainWriterFailure: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...({ applyWriterProperties: true }), ...(existingTaskId ? { existingTaskId } : {}),
+        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
@@ -498,13 +498,13 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     typedTextNotRendered.current = null;
     const heldText = textHeldUntilRendered.current;
     textHeldUntilRendered.current = null;
-    if ((active) && heldText === text) void send();
+    if (active && heldText === text) void send();
   }, [text]);
 
   useEffect(() => {
     const heldText = textHeldUntilBoardsLoad.current;
     if (heldText === null) return;
-    const holdStillValid = (boardFromTextEnabled) && active && !dictating && text === heldText;
+    const holdStillValid = boardFromTextEnabled && active && !dictating && text === heldText;
     if (holdStillValid && (waitingForBoards || addingImages)) return;
     textHeldUntilBoardsLoad.current = null;
     if (holdStillValid && boardsLoaded) void send();
@@ -565,7 +565,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     commandKey,
     board: Boolean(showBoardChip),
     dictate: Boolean(true),
-    ctrlEnterSends: true,
   });
 
   return (
@@ -630,11 +629,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                   return;
                 }
                 const cmdEnter = event.key === "Enter" && (event.ctrlKey || event.metaKey);
-                const plainEnter = event.key === "Enter" && !event.shiftKey;
-                if ((cmdEnter) && !event.nativeEvent.isComposing) {
+                if (cmdEnter && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
-                  if ((typedTextNotRendered.current !== null) && typedTextNotRendered.current !== text) {
+                  if (typedTextNotRendered.current !== null && typedTextNotRendered.current !== text) {
                     textHeldUntilRendered.current = typedTextNotRendered.current;
                     return;
                   }

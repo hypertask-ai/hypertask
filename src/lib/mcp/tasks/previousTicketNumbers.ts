@@ -82,13 +82,6 @@ export async function previousTicketNumbersFor(
   userId: number,
   tasks: readonly NamedTask[],
 ): Promise<Map<number, string[]> | undefined> {
-  let enabled = false;
-  try {
-    enabled = true;
-  } catch {
-    enabled = false;
-  }
-  if (!enabled) return undefined;
   try {
     return await previousTicketNumbersByTask(tasks);
   } catch {
