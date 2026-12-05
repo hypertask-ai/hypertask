@@ -21,7 +21,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
@@ -285,7 +285,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const clearWaitingOn = async (event: React.MouseEvent) => {
     event.stopPropagation();
     try {
-      const response = await axios.post("/api/tasks/waiting-on", {
+      const response = await postJsonWithResponse("/api/tasks/waiting-on", {
         taskId: currentTask.id,
         userId: null,
       });
@@ -1102,7 +1102,7 @@ function CustomFieldRow({
     }
     setSavedValue(val);
     try {
-      await axios.post("/api/customFields/value", {
+      await postJsonWithResponse("/api/customFields/value", {
         fieldId: field.id,
         taskId,
         value: val,
