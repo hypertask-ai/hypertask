@@ -234,11 +234,11 @@ const membersInvite = async (userId:number, projectId:number, inviteKey?:string)
                         });
                     });
 
-                    if (outcome.kind === "expired" || outcome.kind === "already") {
-                        return({status:101, json:[]})
-                    }
                     if (outcome.kind === "invalid") {
                         return({status:403, json:{message:"Invite not valid for this board"}})
+                    }
+                    if (outcome.kind !== "joined") {
+                        return({status:101, json:[]})
                     }
 
                     member = outcome.member;

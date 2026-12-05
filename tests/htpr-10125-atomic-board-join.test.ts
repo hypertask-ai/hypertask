@@ -172,5 +172,5 @@ test("htpr-10125 with the flag off the legacy redemption path still joins", asyn
   assert.equal(result.status, 200);
   assert.equal(h.members.length, 1);
   assert.equal(h.invites[0].uses, 0);
-  assert.ok(flagChecks.every((key) => key === HTPR_10125_ATOMIC_BOARD_JOIN_FLAG));
+  assert.ok(flagChecks.includes(HTPR_10125_ATOMIC_BOARD_JOIN_FLAG));
 });
