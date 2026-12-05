@@ -427,7 +427,7 @@ test('permanent commenter and label scope: independent chips, picker and history
     await press('Escape')
     assert.equal(state().inputValue, '')
     assert.deepEqual(headings(), ['Recent searches', 'Tips'])
-    assert.equal(options().some((row) => row.textContent.startsWith('commenter:@Hicham')), true)
+    assert.equal(options().some((row) => row.textContent.startsWith('commenter:@alex')), true)
     assert.equal(sessionStorage.getItem('htpr-6879-search-history'), '[]')
   })
 })

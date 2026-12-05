@@ -14,8 +14,26 @@ import { isValidUser } from "@/utils/edgeHelpers";
 import { linkifyTicketRefs } from "@/utils/controllers/comments/linkifyTicketRefs";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 
 export const runtime = "nodejs";
+
+const chatAttachmentSchema = z.object({
+  fileName: z.string().optional(),
+  mimeType: z.string().nullable().optional(),
+  url: z.string().optional(),
+  fileSource: z.string().optional(),
+});
+
+const addMessageSchema = z.object({
+  sessionId: z.string().min(1),
+  message: z.object({
+    role: z.enum(["human", "assistant"]),
+    content: z.string(),
+    precedesMessageId: z.string().optional(),
+    attachments: z.array(chatAttachmentSchema).optional(),
+  }),
+});
 
 type IncomingAttachment = {
   fileName?: string;
@@ -88,7 +106,16 @@ export async function POST(request: NextRequest) {
       invalidJson: () => { throw jsonError },
       invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
     });
-    if (result.ok) body = result.body;
+    if (result.ok) {
+      const parsed = addMessageSchema.safeParse(result.body);
+      if (!parsed.success) {
+        return NextResponse.json(
+          { success: false, error: "sessionId and message are required" },
+          { status: 400 },
+        );
+      }
+      body = parsed.data;
+    }
     const { sessionId, message: messageData } = body;
     const sidebarAccess = await loadSidebarChatRequest(request, sessionId);
     if (!sidebarAccess.ok) return NextResponse.json({ success: false, error: sidebarAccess.error }, { status: sidebarAccess.status });
