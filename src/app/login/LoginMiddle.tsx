@@ -50,13 +50,14 @@ interface LoginMiddleProps {
   serifClassName: string;
   boatDevModel?: boolean;
   agentCodeSignIn?: boolean;
+  passkeyFromFirstPaint?: boolean;
 }
 
-export const LoginMiddle = ({ serifClassName, boatDevModel = false, agentCodeSignIn = false }: LoginMiddleProps) => {
+export const LoginMiddle = ({ serifClassName, boatDevModel = false, agentCodeSignIn = false, passkeyFromFirstPaint = false }: LoginMiddleProps) => {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [email, setEmail] = useState("");
   const [isAppShell, setIsAppShell] = useState(false);
-  const [isPasskeySupported, setIsPasskeySupported] = useState(false);
+  const [isPasskeySupported, setIsPasskeySupported] = useState(passkeyFromFirstPaint);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const [returnTo, setReturnTo] = useState<string | null>(null);

@@ -58,7 +58,7 @@ const plans = [
   },
 ] as const;
 
-const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn = false }: { invite?: boolean; boatDevModel?: boolean; agentCodeSignIn?: boolean }) => {
+const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn = false, passkeyFromFirstPaint = false }: { invite?: boolean; boatDevModel?: boolean; agentCodeSignIn?: boolean; passkeyFromFirstPaint?: boolean }) => {
   const searchParams = useSearchParams();
   const isMinimal = searchParams?.get("var") === "minimal";
   const { isAuthenticating } = useAuth();
@@ -85,7 +85,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
                 <span className="text-content">Signing you in…</span>
               </div>
             ) : (
-              <LoginMiddle invite={invite} serifClassName={newsreader.className} boatDevModel agentCodeSignIn={agentCodeSignIn} />
+              <LoginMiddle invite={invite} serifClassName={newsreader.className} boatDevModel agentCodeSignIn={agentCodeSignIn} passkeyFromFirstPaint={passkeyFromFirstPaint} />
             )}
           </div>
         </section>
@@ -143,7 +143,7 @@ const LoginComponent = ({ invite = false, boatDevModel = false, agentCodeSignIn 
                   <span className="text-[15px]">Signing you in…</span>
                 </div>
               ) : (
-                <LoginMiddle invite={invite} serifClassName={newsreader.className} />
+                <LoginMiddle invite={invite} serifClassName={newsreader.className} passkeyFromFirstPaint={passkeyFromFirstPaint} />
               )}
             </div>
           </div>
