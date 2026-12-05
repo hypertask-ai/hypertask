@@ -295,7 +295,8 @@ With `htpr-8099-smart-label-refusal` on, typed daily/monthly allowance refusals
 skip classification without clearing labels or raising server-error alerts.
 Real provider faults still report. Exercise direct and wrapped refusals, funding
 lookup failure, success, Off and unavailable flag-store cases through the
-scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Record live
+scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Its flag
+stub comes from `tests/helpers/flags.cjs` and throws on any other key. Record live
 refusal coverage as UNREACHABLE unless a QA team is already exhausted; local
 fixtures do not replace live proof. Read production task-route logs after the
 live create/edit to confirm their background jobs did not emit allowance errors.

@@ -281,11 +281,6 @@ test("hidden-tab awaiting polling skips embedded chats only and still polls lega
 });
 
 test("old agent links redirect only to an eligible board and otherwise retain the legacy chat", async () => {
-  const ts = require("typescript");
-  const compiled = ts.transpileModule(read("src/app/agents/chat/page.tsx"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: "page.tsx",
-  }).outputText;
   for (const { query, board, enabled = true, agentId = null, expected } of [
     { query: { agent: "agent-a" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
     { query: { agent: "known" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
@@ -317,11 +312,12 @@ test("old agent links redirect only to an eligible board and otherwise retain th
       "./AgentChatClient": "legacy-agent-chat",
       "./AgentRoomClient": "legacy-agent-rooms",
     };
-    const exports = {};
-    new Function("require", "exports", compiled)((specifier) => {
-      assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
-      return mocks[specifier];
-    }, exports);
+    const exports = loadChatComponent("src/app/agents/chat/page.tsx", new Proxy(mocks, {
+      has(target, specifier) {
+        assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
+        return Reflect.has(target, specifier);
+      },
+    }));
     const result = await exports.default({ searchParams: Promise.resolve(query) });
     if (expected.startsWith("/project")) {
       assert.equal(result, expected);

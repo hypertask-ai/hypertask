@@ -7,8 +7,8 @@ import { useResendVerificationEmail } from '@/hooks/useResendVerificationEmail'
 import { useEmailVerificationStatus } from '@/hooks/useEmailVerificationStatus'
 import { useFlag } from '@/hooks/useFlag'
 
-const CENTERED_WRAPPER = 'min-h-screen bg-gradient-dark flex items-center justify-center p-4'
-const ANCHORED_WRAPPER = 'min-h-screen bg-gradient-dark flex items-start justify-center p-4 pt-12 sm:pt-20'
+const CENTERED_WRAPPER = 'min-h-screen bg-pageBackground flex items-center justify-center p-4'
+const ANCHORED_WRAPPER = 'min-h-screen bg-pageBackground flex items-start justify-center p-4 pt-12 sm:pt-20'
 
 const VerifyEmailContent = () => {
   const searchParams = useSearchParams()
@@ -60,8 +60,8 @@ const VerifyEmailPage = () => {
   const stableLayout = useFlag('htpr-9827-page-layout-stability')
   return (
     <Suspense fallback={
-      <div className={stableLayout ? ANCHORED_WRAPPER : 'min-h-screen bg-gradient-dark flex items-center justify-center'}>
-        <div className="text-white">Loading...</div>
+      <div className={stableLayout ? ANCHORED_WRAPPER : 'min-h-screen bg-pageBackground flex items-center justify-center'}>
+        <div className="text-white-black">Loading...</div>
       </div>
     }>
       <VerifyEmailContent />

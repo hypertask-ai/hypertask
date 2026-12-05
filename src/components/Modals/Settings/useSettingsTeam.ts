@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 import { useCallback, useEffect, useMemo } from "react";
 import { parseClientCookies, setClientCookie } from "@/lib/clientCookies";
 import { useQuery } from "@tanstack/react-query";
@@ -161,9 +161,7 @@ export const useSettingsTeam = () => {
   const teamQuery = useQuery<ITeam | null>({
     queryKey: ["settingsTeam", userId, teamId],
     queryFn: async () => {
-      const response = await axios.get<ITeam>("/api/teams/getTeam", {
-        params: { teamId },
-      });
+      const response = await getJsonWithResponse<ITeam>(`/api/teams/getTeam${teamId == null ? "" : `?${new URLSearchParams({ teamId })}`}`);
       return response.data ?? null;
     },
     enabled: Boolean(teamId),

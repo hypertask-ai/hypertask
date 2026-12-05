@@ -23,7 +23,7 @@ import { KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ModalBody } from "reactstrap";
 import { DragDropContext, Draggable, Droppable, DropResult } from "@hello-pangea/dnd";
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 
 type TableColumnsPickerProps = {
   closeHandler: () => void;
@@ -117,7 +117,7 @@ const TableColumnsPicker = ({
   const { data: customFields = [] } = useQuery<CustomField[]>({
     queryKey: ["customFields", projectId],
     enabled: Boolean(projectId) && !hideCustomFields && !controlled,
-    queryFn: async () => (await axios.get(`/api/customFields?projectId=${projectId}`)).data,
+    queryFn: async () => (await getJsonWithResponse(`/api/customFields?projectId=${projectId}`)).data,
   });
   const tableEligibleFields = useMemo(
     () => customFields.filter((field) => field.showInTable !== false),
