@@ -1,9 +1,7 @@
 import { createShowTicketRowsTool } from "./showTicketRows";
-import type { TicketRowsSink } from "./context";
-import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
+import type { ToolContextOptions } from "./context";
 import type { ToolSet } from "ai";
-import { type HeartbeatTurnMetadata } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
-import { AuthedUser, ToolExecutionRecorder, ToolStartRecorder } from "@/lib/ai/chatStream/types";
+import { AuthedUser, ToolExecutionRecorder } from "@/lib/ai/chatStream/types";
 import { ChatRequest, SendSse } from "@/lib/ai/chatStream/request";
 import { trackToolSetExecutions } from "@/lib/ai/tools/execution";
 
@@ -101,17 +99,10 @@ export function buildTools(
   body: ChatRequest,
   send: SendSse,
   recordToolExecution: ToolExecutionRecorder,
-  actingAgentId: string | null = null,
-  recordToolStart?: ToolStartRecorder,
-  heartbeatTurn?: HeartbeatTurnMetadata,
-  abortSignal?: AbortSignal,
-  inlineAgentImagesEnabled = false,
-  teamScope?: AgentTokenTeamScope | null,
-  skillDraftsEnabled = false,
-  ticketRows?: TicketRowsSink,
-  docsRoutingEnabled = false,
+  options: ToolContextOptions = {},
 ): ToolSet {
-  const context = createToolContext(user, body, send, recordToolExecution, actingAgentId, recordToolStart, heartbeatTurn, abortSignal, inlineAgentImagesEnabled, teamScope, skillDraftsEnabled, ticketRows, docsRoutingEnabled);
+  const context = createToolContext(user, body, send, recordToolExecution, options);
+  const { actingAgentId, recordToolStart } = context;
   const tools: ToolSet = {
     hypertask_list_agents: createListAgentsTool(context).hypertask_list_agents,
     hypertask_agent_webhook: createAgentWebhookTool(context).hypertask_agent_webhook,

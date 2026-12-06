@@ -339,7 +339,7 @@ test("chat turn checks flags for the authenticated user and forwards cancellatio
     "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
     "@/lib/ai/chatStream/content": { createUserContent: () => "request", createImageAwareUserContent: async () => "request" },
     "@/lib/ai/tools/metadata": {}, "@/lib/ai/chatStream/title": {},
-    "@/lib/ai/tools": { buildTools: (...args) => { toolArgs.push(args); return {}; } },
+    "@/lib/ai/tools": { buildTools: (_user, _body, _send, _record, options) => { toolArgs.push(options); return {}; } },
     "./modelReply": { generateModelReply: async () => null },
     "./chatNames": { nameChatFromFirstMessage: async () => null },
   });
@@ -347,9 +347,9 @@ test("chat turn checks flags for the authenticated user and forwards cancellatio
   await runModelTurn({ body: { user_context: { id: 999 } }, dbUser: { id: 985 }, selected: { model: "test-model" }, providerAbort, send() {} }, {}, {});
   assert.equal(checks.every(([, userId]) => userId === 985), true);
   assert.equal(toolArgs.length, 1);
-  assert.equal(toolArgs[0][7], providerAbort.signal);
-  assert.equal(toolArgs[0][8], true);
-  assert.equal(toolArgs[0][10], true);
+  assert.equal(toolArgs[0].abortSignal, providerAbort.signal);
+  assert.equal(toolArgs[0].inlineAgentImagesEnabled, true);
+  assert.equal(toolArgs[0].skillDraftsEnabled, true);
 });
 
 

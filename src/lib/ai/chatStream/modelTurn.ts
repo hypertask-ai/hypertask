@@ -112,34 +112,36 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     (execution) => {
       toolExecutions.push(execution);
     },
-    actingAgent?.id ?? null,
-    async (toolName) => {
-      assertAiChatToolCanStart(state.cancelled, state.providerAbort.signal);
-      const release = body.session_id && streamId
-        ? await acquireAiChatToolFence(
-          streamLease.redis,
-          dbUser.id,
-          body.session_id,
-          streamId,
-        )
-        : undefined;
-      try {
-        if (heartbeatExecutionId && writeToolNames.has(toolName)) {
-          await markHeartbeatMutationStarted(heartbeatExecutionId);
+    {
+      actingAgentId: actingAgent?.id ?? null,
+      recordToolStart: async (toolName) => {
+        assertAiChatToolCanStart(state.cancelled, state.providerAbort.signal);
+        const release = body.session_id && streamId
+          ? await acquireAiChatToolFence(
+            streamLease.redis,
+            dbUser.id,
+            body.session_id,
+            streamId,
+          )
+          : undefined;
+        try {
+          if (heartbeatExecutionId && writeToolNames.has(toolName)) {
+            await markHeartbeatMutationStarted(heartbeatExecutionId);
+          }
+          return release;
+        } catch (error) {
+          await release?.();
+          throw error;
         }
-        return release;
-      } catch (error) {
-        await release?.();
-        throw error;
-      }
+      },
+      heartbeatTurn: heartbeatTurn?.metadata,
+      abortSignal: state.providerAbort.signal,
+      inlineAgentImagesEnabled,
+      teamScope: actingAgent ? actingAgent.teamScope : null,
+      skillDraftsEnabled,
+      ticketRows: ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
+      docsRoutingEnabled: true,
     },
-    heartbeatTurn?.metadata,
-    state.providerAbort.signal,
-    inlineAgentImagesEnabled,
-    actingAgent ? actingAgent.teamScope : null,
-    skillDraftsEnabled,
-    ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
-    true,
   );
   const settingsToolNames = new Set(["hypertask_settings", "search_help_docs"]);
   const tools = settingsEnabled
