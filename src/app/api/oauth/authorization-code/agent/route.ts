@@ -1,8 +1,15 @@
-import { readJsonBody } from "@/lib/mcp/readJsonBody";
+import { z } from "zod";
 import { loadCurrentUser } from "@/lib/auth/currentUser";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
+import { readJsonBody } from "@/lib/mcp/readJsonBody";
+
+const authorizationCodeSchema = z.object({
+  code: z.string().min(1),
+  agentId: z.unknown().optional(),
+});
+const agentIdSchema = z.string().nullish();
 
 async function getCurrentUserFromCookies() {
   try {
@@ -29,32 +36,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let body: Awaited<ReturnType<typeof request.json>>;
-    let jsonError: unknown;
-    const result = await readJsonBody<typeof body>({
-      json: async () => {
-        try {
-          body = await request.json();
-          return body;
-        } catch (error) {
-          jsonError = error;
-          throw error;
-        }
-      },
-    } as Request, {
-      invalidJson: () => { throw jsonError },
-      invalidObject: () => NextResponse.json({ error: "Request body must be a JSON object" }, { status: 400 }),
+    const bodyResult = await readJsonBody(request, {
+      invalidJson: () =>
+        NextResponse.json(
+          { success: false, error: "Internal server error" },
+          { status: 500 }
+        ),
+      invalidObject: () =>
+        NextResponse.json(
+          { success: false, error: "code is required" },
+          { status: 400 }
+        ),
     });
-    if (result.ok) body = result.body;
-    const code = body?.code as string | undefined;
-    const agentId = body?.agentId as string | null | undefined;
-
-    if (!code || typeof code !== "string") {
+    if (!bodyResult.ok) return bodyResult.response;
+    const parsed = authorizationCodeSchema.safeParse(bodyResult.body);
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: "code is required" },
         { status: 400 }
       );
     }
+    const { code } = parsed.data;
 
     const authCode = await prisma.oAuthAuthorizationCode.findUnique({
       where: { code },
@@ -88,6 +90,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const agentId = agentIdSchema.parse(parsed.data.agentId);
     let agentIdToSet: string | null = null;
     if (agentId != null && agentId !== "") {
       const agent = await prisma.agent.findFirst({

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { userIdSchema } from "@/lib/identity";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import prisma from "@/lib/prisma";
@@ -29,6 +30,33 @@ const IMAGE_CONTENT_TYPES = [
   "image/webp",
   "image/avif",
 ];
+
+const contextFields = ["pathname", "pageTitle", "userAgent", "appVersion", "screenshotUrl"] as const;
+const contextError = "Feedback context fields must be strings up to 300 characters";
+const contextFieldSchema = z.string({ error: contextError })
+  .max(MAX_CONTEXT_LENGTH, { error: contextError }).optional();
+const feedbackSchema = z.preprocess(
+  (value) => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {},
+  z.object({
+    notify: z.boolean({ error: "Notify must be a boolean" }).default(true),
+    text: z.preprocess(
+      (value) => typeof value === "string" ? value : "",
+      z.string().trim().superRefine((text, ctx) => {
+        const isHtml = text.startsWith("<");
+        const maxLength = isHtml ? MAX_FEEDBACK_HTML_LENGTH : MAX_FEEDBACK_LENGTH;
+        if ((isHtml ? isEmptyFeedbackHtml(text) : !text) || text.length > maxLength) {
+          ctx.addIssue({ code: "custom", message: `Feedback must be between 1 and ${maxLength} characters` });
+        }
+      })
+    ),
+    pathname: contextFieldSchema,
+    pageTitle: contextFieldSchema,
+    userAgent: contextFieldSchema,
+    appVersion: contextFieldSchema,
+    screenshotUrl: contextFieldSchema,
+    kind: z.preprocess((value) => value ?? "Bug", z.enum(FEEDBACK_KINDS, { error: "Invalid feedback kind" })),
+  })
+);
 
 type FeedbackContext = {
   pathname?: string;
@@ -143,56 +171,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json().catch(() => null);
-  const notify = body?.notify === undefined ? true : body.notify;
-  if (typeof notify !== "boolean") {
+  const parsed = feedbackSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: "Notify must be a boolean" },
+      { success: false, error: parsed.error.issues[0].message },
       { status: 400 }
     );
   }
-  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  const body = parsed.data;
+  const { notify, text, kind } = body;
   const isHtml = text.startsWith("<");
-  const textIsEmpty = isHtml ? isEmptyFeedbackHtml(text) : !text;
-  const maxLength = isHtml ? MAX_FEEDBACK_HTML_LENGTH : MAX_FEEDBACK_LENGTH;
-  if (textIsEmpty || text.length > maxLength) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: `Feedback must be between 1 and ${maxLength} characters`,
-      },
-      { status: 400 }
-    );
-  }
-  const contextFields = [
-    "pathname",
-    "pageTitle",
-    "userAgent",
-    "appVersion",
-    "screenshotUrl",
-  ] as const;
-  if (
-    contextFields.some(
-      (field) =>
-        body?.[field] !== undefined &&
-        (typeof body[field] !== "string" || body[field].length > MAX_CONTEXT_LENGTH)
-    )
-  ) {
-    return NextResponse.json(
-      { success: false, error: "Feedback context fields must be strings up to 300 characters" },
-      { status: 400 }
-    );
-  }
-  const kind = body?.kind ?? "Bug";
-  if (
-    typeof kind !== "string" ||
-    !FEEDBACK_KINDS.some((feedbackKind) => feedbackKind === kind)
-  ) {
-    return NextResponse.json(
-      { success: false, error: "Invalid feedback kind" },
-      { status: 400 }
-    );
-  }
   if (
     body?.screenshotUrl &&
     (!isOwnStorageUrl(body.screenshotUrl) ||
