@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { readJsonBody } from '@/lib/mcp/readJsonBody'
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard"
 import { lockTaskTeamScope, TaskTeamScopeError } from "@/lib/mcp/tasks/agentMutationFence"
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
@@ -6,6 +8,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { normalizeSessionStatus, sessionStatuses } from '@/lib/mcp/tasks/sessionStatus'
+
+const databaseId = z.number().int().positive().max(2147483647).nullish()
+const bodySchema = z.object({
+  task_id: databaseId,
+  project_id: databaseId,
+  ticket_number: z.unknown().optional(),
+  session_id: z.unknown().optional(),
+  status: z.unknown().optional(),
+  resume_command: z.unknown().optional(),
+})
 
 function unauthorized() {
   return NextResponse.json(
@@ -20,7 +32,7 @@ function validationError(message: string, field?: string) {
   )
 }
 const idFor = (v: unknown): number | null =>
-  typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null
+  typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= 2147483647 ? v : null
 const ticketFor = (v: unknown): string | null =>
   typeof v === 'string' && v.trim() !== '' ? v.trim() : null
 
@@ -45,22 +57,25 @@ export async function POST(request: NextRequest) {
     const roleRefusal = await requireAgentWriteRole(ctx)
     if (roleRefusal) return roleRefusal
 
-    let body: Record<string, unknown>
-    try {
-      const parsed = await request.json()
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return validationError('Request body must be a JSON object')
-      }
-      body = parsed as Record<string, unknown>
-    } catch {
-      return NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 })
-    }
+    const json = await readJsonBody<Record<string, unknown>>(request, {
+      invalidJson: () => NextResponse.json({ success: false, error: 'Request body must be valid JSON' }, { status: 400 }),
+      invalidObject: () => validationError('Request body must be a JSON object'),
+    })
+    if (!json.ok) return json.response
+    const body = json.body
 
     const taskId = idFor(body.task_id)
     const ticketNumber = ticketFor(body.ticket_number)
     const projectId = idFor(body.project_id)
     if (taskId === null && ticketNumber === null) {
       return validationError('Provide task_id or ticket_number', 'task_id')
+    }
+
+    const validated = bodySchema.safeParse(body)
+    if (!validated.success) {
+      const issue = validated.error.issues[0]
+      const field = String(issue.path[0] ?? 'body')
+      return validationError(`${field} must be a positive integer`, field)
     }
 
     const sessionId = ticketFor(body.session_id)
