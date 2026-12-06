@@ -17,6 +17,7 @@ function loadTs(relativePath) {
 async function withStubbedGithubRoute(stubbedModules, run) {
   const paths = [...new Set([
     ...Object.keys(stubbedModules),
+    "src/app/api/webhooks/github/webhookHelpers.ts",
     "src/lib/github/boardRepositoryRouting.ts",
     "src/utils/controllers/assignees/assign.ts",
     "src/utils/controllers/agents/boardMembers.ts",
