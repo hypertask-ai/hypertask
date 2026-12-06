@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
@@ -13,6 +14,18 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 export const runtime = "nodejs";
 
+const boardIdSchema = z.coerce.number().int().positive().max(2147483647);
+const heartbeatSchema = z.record(z.string(), z.unknown()).superRefine((body, ctx) => {
+  for (const field of ["queue", "processed_tickets", "source_sections"]) {
+    if (!Array.isArray(body[field])) continue;
+    for (const row of body[field]) {
+      if (row && typeof row === "object" && "board_id" in row && !boardIdSchema.safeParse(row.board_id).success) {
+        ctx.addIssue({ code: "custom", message: "Invalid JSON", path: [field] });
+      }
+    }
+  }
+});
+
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   const rateLimited = await checkMcpRateLimit(request);
@@ -25,12 +38,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = (await request.json()) as Record<string, unknown>;
-  } catch {
+  const body = await request.json().catch(() => undefined);
+  const parsed = heartbeatSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: "Invalid JSON" },
+      { success: false, error: body === undefined || body === null || typeof body === "object" && !Array.isArray(body) ? "Invalid JSON" : "A positive runtime sequence is required" },
       { status: 400 },
     );
   }
@@ -41,7 +53,7 @@ export async function POST(request: NextRequest) {
       userId: ctx.user.id,
       authenticatedGeneration: ctx.agentRuntimeGeneration,
       projectWhere: getProjectWhere(ctx.user.id, undefined, ctx.teamScope),
-      body,
+      body: parsed.data,
       db: prisma,
       save: saveAgentRuntimeSnapshot,
     });

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { wrapMcpRoute, checkMcpRouteRateLimit, validateMcpRouteAuth } from "@/lib/mcp/routeWrapper";
 import { isFeatureEnabled } from "@/lib/flags";
@@ -6,6 +7,8 @@ import { refreshAgentChatHeartbeat } from "@/lib/agents/chatHeartbeat";
 import prisma from "@/lib/prisma";
 
 export const runtime = "nodejs";
+
+const heartbeatSchema = z.object({}).strict();
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -23,13 +26,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: false, error: "Chat heartbeat is not enabled" }, { status: 404 });
       }
 
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
+      const body = await request.json().catch(() => undefined);
+      if (body === undefined) {
         return NextResponse.json({ success: false, error: "Invalid JSON" }, { status: 400 });
       }
-      if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length !== 0) {
+      if (!heartbeatSchema.safeParse(body).success) {
         return NextResponse.json({ success: false, error: "Expected an empty object" }, { status: 400 });
       }
 
