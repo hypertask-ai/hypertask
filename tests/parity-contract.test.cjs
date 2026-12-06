@@ -744,3 +744,97 @@ test("trusted validation permits only the CLI package selected by the trusted ru
   assert.notEqual(rejected.status, 0);
   assert.match(rejected.stderr, /CLI package must match the trusted runner/);
 });
+
+test("trusted validation permits renewing an expired transition and rejects every other change", () => {
+  const root = path.resolve(__dirname, "..");
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "parity-renewal-"));
+  const dayFromNow = (offset) =>
+    new Date(Date.now() + offset * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+  const expired = dayFromNow(-1);
+  const renewed = dayFromNow(20);
+  const alternate = dayFromNow(21);
+  const beyondLimit = dayFromNow(45);
+  const setAllExpiry = (contract, expires) => {
+    for (const job of contract.jobs) {
+      for (const transition of Object.values(job.planned ?? {})) {
+        transition.expires = expires;
+      }
+    }
+    return contract;
+  };
+  const plannedTransition = (contract, jobId, surface) =>
+    contract.jobs.find((job) => job.id === jobId).planned[surface];
+  const run = (trusted, candidate) => {
+    const trustedPath = path.join(temporary, "trusted.json");
+    const candidatePath = path.join(temporary, "candidate.json");
+    fs.writeFileSync(trustedPath, JSON.stringify(trusted));
+    fs.writeFileSync(candidatePath, JSON.stringify(candidate));
+    return spawnSync(
+      process.execPath,
+      [
+        "scripts/parity-contract.mjs",
+        "--validate-only",
+        "--contract",
+        trustedPath,
+        "--baseline",
+        "config/parity/generated-inventory.json",
+        "--candidate-contract",
+        candidatePath,
+      ],
+      { cwd: root, encoding: "utf8" },
+    );
+  };
+  const rejected = (result, pattern) => {
+    assert.notEqual(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, pattern);
+  };
+
+  const contract = JSON.parse(
+    fs.readFileSync(path.join(root, "config/parity/contract.json"), "utf8"),
+  );
+  const expiredContract = setAllExpiry(structuredClone(contract), expired);
+  const renewedContract = setAllExpiry(structuredClone(expiredContract), renewed);
+
+  const accepted = run(expiredContract, renewedContract);
+  assert.equal(accepted.status, 0, `${accepted.stdout}\n${accepted.stderr}`);
+
+  rejected(
+    run(expiredContract, structuredClone(expiredContract)),
+    /planned transition expired on/,
+  );
+
+  rejected(
+    run(
+      expiredContract,
+      setAllExpiry(structuredClone(expiredContract), beyondLimit),
+    ),
+    /planned transition exceeds the 30-day limit/,
+  );
+
+  const changedIssue = structuredClone(renewedContract);
+  plannedTransition(changedIssue, "agents.chat", "cli").issue =
+    "https://app.hypertask.ai/detail/project-15/9999";
+  rejected(
+    run(expiredContract, changedIssue),
+    /agents\.chat: cli transition changed before every trusted entry was implemented/,
+  );
+
+  const changedEntries = structuredClone(renewedContract);
+  plannedTransition(changedEntries, "boards.structure", "cli").entries = [
+    "labels update",
+  ];
+  rejected(
+    run(expiredContract, changedEntries),
+    /boards\.structure: cli transition changed before every trusted entry was implemented/,
+  );
+
+  const unexpiredContract = setAllExpiry(structuredClone(contract), renewed);
+  const changedUnexpired = structuredClone(unexpiredContract);
+  plannedTransition(changedUnexpired, "tasks.mutate", "cli").expires = alternate;
+  rejected(
+    run(unexpiredContract, changedUnexpired),
+    /tasks\.mutate: cli transition changed before every trusted entry was implemented/,
+  );
+});
