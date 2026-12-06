@@ -93,6 +93,7 @@ function localTaskWrites(h) {
     "@/utils/helperFunctions/Views/EmptySectionsHelperFunction": {},
     "@/utils/helperFunctions/Views/SearchFilterHelperFunction": {},
     "@/lib/boardSync/reconcileActiveBoardQuery": {},
+    "./updateTaskInBoardsHelpers": load("src/hooks/MultiPages/updateTaskInBoardsHelpers.ts", h.mocks),
   }).default();
 }
 
