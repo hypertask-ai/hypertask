@@ -78,7 +78,7 @@
       "planned": {
         "cli": {
           "issue": "https://app.hypertask.ai/detail/project-15/7742",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": [
             "chat listen",
             "chat reply"
@@ -231,7 +231,7 @@
       "planned": {
         "cli": {
           "issue": "https://app.hypertask.ai/detail/project-15/7723",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["task waiting-on"]
         }
       }
@@ -284,7 +284,7 @@
       "planned": {
         "cli": {
           "issue": "https://app.hypertask.ai/detail/project-15/8951",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["project github"]
         }
       }
@@ -313,22 +313,22 @@
       "planned": {
         "mcp": {
           "issue": "https://app.hypertask.ai/detail/project-4060/397",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["hypertask_update_label"]
         },
         "cli": {
           "issue": "https://app.hypertask.ai/detail/project-4060/397",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["labels update", "project label update"]
         },
         "ai_chat": {
           "issue": "https://app.hypertask.ai/detail/project-4060/397",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["hypertask_update_label"]
         },
         "hyperai": {
           "issue": "https://app.hypertask.ai/detail/project-4060/397",
-          "expires": "2026-12-05",
+          "expires": "2027-01-04",
           "entries": ["hypertask_update_label"]
         }
       }
