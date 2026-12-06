@@ -92,6 +92,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
     "@/utils/helperFunctions/Views/ViewsHelperFunctions": {},
     "@/lib/tours/types": {},
     "./Modals/Settings/settingsNavigation": navigation,
+    "./commandDispatcherGroup4": {},
     "@/lib/snippets": {},
     "@/lib/timeQuickLog": {},
     "@/lib/aiChatDisplayMode": {},
