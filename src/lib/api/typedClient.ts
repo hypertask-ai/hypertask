@@ -15,13 +15,12 @@ import {
   taskCycleResponseSchema,
 } from "@/lib/api/contracts/taskReads";
 import type { BoardDetailBody, TaskCycleQuery } from "@/lib/api/contracts/taskReads";
-import { apiReadErrorSchema } from "@/lib/api/contracts/settingsReads";
-
-import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
-import {
+import { apiReadErrorSchema ,
   boardMemoryResponseSchema,
   skillsListResponseSchema,
 } from "@/lib/api/contracts/settingsReads";
+
+import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import type {
   BoardMemoryResponse,
   SkillsListQuery,
@@ -134,7 +133,10 @@ export async function getTaskCycle(params: TaskCycleQuery, signal?: AbortSignal)
     signal,
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
-  if (!response.ok) throw new Error("Unable to load cycles");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Unable to load cycles"), { status: response.status, response: { status: response.status, data } });
+  }
   return validateRead("getTaskCycle", route.success, await response.json());
 }
 

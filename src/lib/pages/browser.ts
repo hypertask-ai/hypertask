@@ -59,5 +59,8 @@ export async function changePageLink({
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ task_id: taskId }),
   });
-  if (!response.ok) throw new Error("Could not change the page link");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Could not change the page link"), { status: response.status, response: { status: response.status, data } });
+  }
 }

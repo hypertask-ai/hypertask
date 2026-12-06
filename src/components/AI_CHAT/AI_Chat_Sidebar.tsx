@@ -18,7 +18,7 @@ import { AI_Chat_API } from "@/utils/api/ai_chat/aiChatHelpers";
 import { currentProjectAtom, currentUserAtom, aiChatSidebarWidthPxAtom } from "@/store";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRecoilState, useRecoilValue } from "@/lib/state";
@@ -144,7 +144,7 @@ export const AI_Chat_Sidebar = ({
         const response = await fetch("/api/agent-sidebar-chats", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ projectId, agentId: next.agent.id, sessionId: options?.sessionId, newSession: options?.newSession }) });
         const data = await response.json();
-        if (!response.ok || !data.success || !data.session?.id) throw new Error(data.error ?? "Could not open chat");
+        if (!response.ok || !data.success || !data.session?.id) throw Object.assign(new Error(data.error ?? "Could not open chat"), { status: response.status, response: { status: response.status, data } });
         if (intent !== intentRef.current) return;
         if (target.kind !== "native-agent" && !chat.currentSession?.agentId) aiSessionRef.current = chat.currentSession?.id ?? null;
         if (next.kind === "native-agent") await AI_Chat_API.getSessionTranscript(data.session.id, undefined, projectId);
@@ -158,7 +158,7 @@ export const AI_Chat_Sidebar = ({
         if (intent !== intentRef.current) return;
         const message = error instanceof Error ? error.message : "Could not open chat";
         setRosterError(message);
-        toast.error(message);
+        notifyError(error, { action: "open-agent-chat", fallback: message });
         return;
       }
     } else if (options?.createFallbackSession !== false && target.kind === "native-agent" && !aiSessionRef.current && !aiSessionId) {

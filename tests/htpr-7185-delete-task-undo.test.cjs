@@ -121,6 +121,7 @@ async function fixture(t, failDelete = false) {
     "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: () => {} },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => shared },
     "@/components/undoToast": undoToast,
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const paletteModule = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
     "@/lib/httpClient": {},
@@ -145,6 +146,7 @@ async function fixture(t, failDelete = false) {
     "@/lib/taskDetailArchiveNavigation": {},
     "@/models/enums": load("src/models/enums.ts", {}),
     "@/lib/constants/keyboard-handler": { KeyCodes: { THREE: 51 } },
+    "@/lib/errors/userError": { notifyError: () => {} },
   }).taskDetailNavigationKeymap;
   function Harness() {
     undo = useUndoContext();
