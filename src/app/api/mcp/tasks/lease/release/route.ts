@@ -3,8 +3,17 @@ import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpR
 import { NextRequest, NextResponse } from 'next/server';
 
 import prisma from '@/lib/prisma';
-import { findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask';
-import { isValidLeaseToken, isValidTaskId } from '@/lib/mcp/tasks/lease';
+import { findTaskByIdentifier, taskIdentifierErrorResponse, TaskIdentifierOutOfRangeError } from '@/lib/mcp/tasks/resolveTask';
+import { isValidLeaseToken } from '@/lib/mcp/tasks/lease';
+import { findIdParamOutOfRange } from '@/lib/mcp/listParams';
+import { z } from 'zod';
+
+const leaseReleaseBodySchema = z.object({
+  task_id: z.number().int().positive(),
+  lease_token: z.string().optional(),
+});
+
+const invalidBody = (error: string) => NextResponse.json({ success: false, error }, { status: 400 });
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
@@ -21,41 +30,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: unknown;
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
-    return NextResponse.json(
-      { success: false, error: 'Request body must be valid JSON' },
-      { status: 400 }
-    );
+    return invalidBody('Request body must be valid JSON');
   }
 
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json(
-      { success: false, error: 'Request body must be a JSON object' },
-      { status: 400 }
-    );
+  const parsedBody = leaseReleaseBodySchema.safeParse(rawBody);
+  if (!parsedBody.success) {
+    const failed = new Set(parsedBody.error.issues.map((issue) => issue.path[0]));
+    if (failed.has('task_id')) return invalidBody('task_id must be a positive integer');
+    if (failed.has('lease_token')) return invalidBody('lease_token must be a UUID');
+    return invalidBody('Request body must be a JSON object');
   }
 
-  const { task_id, lease_token } = body as {
-    task_id?: unknown;
-    lease_token?: unknown;
-  };
-  if (!isValidTaskId(task_id)) {
-    return NextResponse.json(
-      { success: false, error: 'task_id must be a positive integer' },
-      { status: 400 }
-    );
-  }
+  const { task_id, lease_token } = parsedBody.data;
   if (lease_token !== undefined && !isValidLeaseToken(lease_token)) {
-    return NextResponse.json(
-      { success: false, error: 'lease_token must be a UUID' },
-      { status: 400 }
-    );
+    return invalidBody('lease_token must be a UUID');
   }
 
   try {
+    const outOfRange = findIdParamOutOfRange({ task_id });
+    if (outOfRange) throw new TaskIdentifierOutOfRangeError(outOfRange);
     const task = await findTaskByIdentifier(
       ctx.user,
       { task_id },
