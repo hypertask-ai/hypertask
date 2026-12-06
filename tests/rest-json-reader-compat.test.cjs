@@ -1890,6 +1890,11 @@ const baseline = {
     }
   }
 };
+const rejectedBody = (error) => ({ status: 400, text: JSON.stringify({ success: false, error }), headers: [['content-type', 'application/json']], calls: [] });
+const updateSessionBodyError = (raw) => (raw === '' || raw === '{' ? 'Invalid JSON'
+  : raw === '{}' ? 'sessionId required'
+    : 'Request body must be a JSON object');
+baseline.updateSession = Object.fromEntries(inputs.map((raw) => [raw, rejectedBody(updateSessionBodyError(raw))]));
 for (const operation of operations) {
   test(`${operation}: JSON object reader ON preserves malformed, empty, scalar, array and object legacy responses`, async () => {
     for (const mode of ['ON']) for (const raw of inputs) {
