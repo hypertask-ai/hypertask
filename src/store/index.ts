@@ -5,7 +5,7 @@ import type { DisplayDate } from "@/components/Modals/RemindMe/RemindMeComponent
 import type { Tgroup } from "@/components/sidebars/leftSidebar";
 import type { IFilterSettings } from "@/models/Filters/model";
 import { CommandMode } from "@/models/enums";
-import type { IAgent, IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
+import type { IAttachment, IProject, ISection, ITask, ITasksPlaylist, ITeamByokApiKey, TDeviceTypes } from "@/models/model";
 import { atom, recoilPersist, selectorFamily } from "@/lib/state";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { TDefaultEditFocus, TSectionPayload } from "@/models/CreateTaskModalModels/model";
@@ -13,13 +13,6 @@ import type { ITutorialAtom } from "@/models/InteractiveOnboarding/model";
 import type { IAnnouncement } from "@/models/Announcements/model";
 import { AI_CHAT_SIDEBAR_DEFAULT_PX } from "@/lib/configs/style.config";
 import type { StorePlanKind, StripeBillingInterval } from "@/lib/planFromStripePriceId";
-import {
-    DEFAULT_CALENDAR_SETTINGS,
-    DEFAULT_CALENDAR_TASK_FILTERS,
-    type CalendarSettings,
-    type CalendarSort,
-    type CalendarTaskFilters,
-} from "@/models/Calendar/model";
 
 const { persistAtom } = recoilPersist()
 
@@ -741,80 +734,4 @@ export const showSetLinkModalAtom = atom<boolean>({
     default: false,
 })
 
-export const currentViewAtom = atom<"month" | "week" | "day">({
-    key: "currentViewAtom",
-    default: "week",
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const calendarSettingsAtom = atom<CalendarSettings>({
-    key: "calendarSettingsAtom",
-    default: DEFAULT_CALENDAR_SETTINGS,
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const isFavoritesExpandedAtom = atom<boolean>({
-    key: "isFavoritesExpandedAtom",
-    default: false,
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const boardSortModeAtom = atom<"teams" | "lastUsed">({
-    key: "boardSortModeAtom",
-    default: "teams",
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const lastUsedBoardsAtom = atom<{ [projectId: number]: number }>({
-    key: "lastUsedBoardsAtom",
-    default: {},
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const agentChatTeamCycleAtom = atom<{ direction: 1 | -1; seq: number } | null>({
-    key: "agentChatTeamCycle",
-    default: null,
-});
-
-export const agentChatMobileFullscreenAtom = atom<boolean>({
-    key: "agentChatMobileFullscreen",
-    default: false,
-});
-
-export const calendarCheckedProjectsAtom = atom<Record<number, boolean>>({
-    key: "calendarCheckedProjectsAtom",
-    default: {},
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const calendarBoardsSidebarOpenAtom = atom<boolean>({
-    key: "calendarBoardsSidebarOpenAtom",
-    default: false,
-});
-
-export const calendarTaskFiltersAtom = atom<CalendarTaskFilters>({
-    key: "calendarTaskFiltersAtom",
-    default: DEFAULT_CALENDAR_TASK_FILTERS,
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const calendarSortAtom = atom<CalendarSort | null>({
-    key: "calendarSortAtom",
-    default: null,
-    effects_UNSTABLE: [persistAtom],
-});
-
-export const agentToEditAtom = atom<IAgent | null>({
-    key: "agentToEditAtom",
-    default: null,
-});
-
-export const mobileTopBarTitleAtom = atom<string | null>({
-    key: "mobileTopBarTitle",
-    default: null,
-});
-
-export const showAccountSwitcherAtom = atom<boolean>({
-    key: "showAccountSwitcher",
-    default: false,
-});
+export * from "./workspaceViewAtoms";
