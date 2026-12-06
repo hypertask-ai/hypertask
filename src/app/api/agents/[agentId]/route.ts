@@ -1,6 +1,7 @@
 import { resolveAgentTeamScope } from "@/lib/auth/agentTeamScope";
 import { withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { NextRequest, NextResponse } from "next/server";
+import { parsePatchBody, patchBodySchema, roleUpdateSchema } from "./patchBodySchema";
 import { changeTeamAgentRole } from "@/utils/controllers/agents/changeTeamAgentRole";
 import prisma from "@/lib/prisma";
 import {
@@ -8,9 +9,7 @@ import {
   agentTokenMatchesStored,
   createMcpToken,
 } from "@/lib/mcp/auth";
-import { getAiModelOptionById } from "@/lib/aiModelOptions";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { UNPINNABLE_MODEL_OPTION_IDS } from "@/lib/nativeAgent/modelPin";
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { workingOnByAgent } from "@/lib/agents/working";
 import { ownedAgentSlugs, resolveOwnedAgent } from "@/lib/agents/ownedSlugs";
@@ -447,34 +446,23 @@ async function patchAgent(
     );
   }
 
-  let body: {
-    displayName?: unknown;
-    photoURL?: unknown;
-    postsToImportant?: unknown;
-    prompt?: unknown;
-    modelOptionId?: unknown;
-    revoke?: unknown;
-    revoked?: unknown;
-    archived?: unknown;
-    visibility?: unknown;
-    role?: unknown;
-    teamId?: unknown;
-  };
-
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
+  const parsed = parsePatchBody(rawBody);
+  if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON" },
       { status: 400 },
     );
   }
+  const body = parsed.data;
 
   if (body.role !== undefined || body.teamId !== undefined) {
     if (user.agentId) {
@@ -483,18 +471,15 @@ async function patchAgent(
         { status: 403 },
       );
     }
-    if (
-      (body.role !== "read" && body.role !== "write" && body.role !== "admin") ||
-      typeof body.teamId !== "string" || !body.teamId.trim() ||
-      Object.keys(body).some((key) => key !== "role" && key !== "teamId")
-    ) {
+    const roleUpdate = roleUpdateSchema.safeParse(body);
+    if (!roleUpdate.success) {
       return NextResponse.json(
         { success: false, error: "A valid role and teamId are required" },
         { status: 400 },
       );
     }
     const result = await changeTeamAgentRole(
-      user.id, body.teamId.trim(), params.agentId, body.role,
+      user.id, roleUpdate.data.teamId.trim(), params.agentId, roleUpdate.data.role,
     );
     if (!result.ok) {
       return NextResponse.json(
@@ -546,6 +531,15 @@ async function patchAgent(
       agent: { id: existing.id, visibility: result.visibility },
       ...(result.warning ? { warning: result.warning } : {}),
     });
+  }
+
+  for (const field of ["revoke", "revoked"] as const) {
+    if (!patchBodySchema.shape[field].safeParse(body[field]).success) {
+      return NextResponse.json(
+        { success: false, error: `Invalid ${field}` },
+        { status: 400 },
+      );
+    }
   }
 
   if (body.revoke === true || typeof body.revoked === "boolean") {
@@ -676,7 +670,7 @@ async function patchAgent(
     archivedAt?: Date | null;
   } = {};
   if (body.archived !== undefined) {
-    if (typeof body.archived !== "boolean") {
+    if (!patchBodySchema.shape.archived.safeParse(body.archived).success) {
       return NextResponse.json(
         { success: false, error: "Invalid archived" },
         { status: 400 },
@@ -684,15 +678,21 @@ async function patchAgent(
     }
     data.archivedAt = body.archived ? (existing.archivedAt ?? new Date()) : null;
   }
-  if (typeof body.displayName === "string") {
-    const d = body.displayName.trim();
-    if (!d || d.length > 200) {
-      return NextResponse.json(
-        { success: false, error: "Invalid displayName" },
-        { status: 400 },
-      );
-    }
-    data.displayName = d;
+  const displayName = patchBodySchema.shape.displayName.safeParse(body.displayName);
+  if (!displayName.success) {
+    return NextResponse.json(
+      { success: false, error: "Invalid displayName" },
+      { status: 400 },
+    );
+  }
+  if (displayName.data !== undefined) {
+    data.displayName = displayName.data;
+  }
+  if (!patchBodySchema.shape.photoURL.safeParse(body.photoURL).success) {
+    return NextResponse.json(
+      { success: false, error: "Invalid photoURL" },
+      { status: 400 },
+    );
   }
   if (body.photoURL === null) {
     data.photoURL = null;
@@ -706,6 +706,12 @@ async function patchAgent(
     if (existing.runtimeType !== "NATIVE") {
       return NextResponse.json(
         { success: false, error: "Only native agents accept instructions" },
+        { status: 400 },
+      );
+    }
+    if (!patchBodySchema.shape.prompt.safeParse(body.prompt).success) {
+      return NextResponse.json(
+        { success: false, error: "Invalid prompt" },
         { status: 400 },
       );
     }
@@ -723,11 +729,6 @@ async function patchAgent(
         );
       }
       data.prompt = p.length > 0 ? p : null;
-    } else {
-      return NextResponse.json(
-        { success: false, error: "Invalid prompt" },
-        { status: 400 },
-      );
     }
   }
   if (body.modelOptionId !== undefined) {
@@ -737,23 +738,18 @@ async function patchAgent(
         { status: 400 },
       );
     }
-    if (body.modelOptionId === null) {
-      data.modelOptionId = null;
-    } else if (
-      typeof body.modelOptionId === "string" &&
-      getAiModelOptionById(body.modelOptionId) &&
-      !UNPINNABLE_MODEL_OPTION_IDS.has(body.modelOptionId)
-    ) {
-      data.modelOptionId = body.modelOptionId;
-    } else {
+    const modelOptionId = patchBodySchema.shape.modelOptionId.safeParse(body.modelOptionId);
+    if (!modelOptionId.success) {
       return NextResponse.json(
         { success: false, error: "Unknown model" },
         { status: 400 },
       );
     }
+    data.modelOptionId = modelOptionId.data;
   }
+
   if (body.postsToImportant !== undefined) {
-    if (typeof body.postsToImportant !== "boolean") {
+    if (!patchBodySchema.shape.postsToImportant.safeParse(body.postsToImportant).success) {
       return NextResponse.json(
         { success: false, error: "Invalid postsToImportant" },
         { status: 400 },
