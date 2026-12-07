@@ -193,14 +193,16 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     if (!mentionMenu.open || !skillMenu.menu) return;
     skillMenu.close();
   }, [mentionMenu.open, skillMenu.menu, skillMenu.close]);
-  useEffect(() => {
-    if (active) return;
-    setPickedMentions([]);
-  }, [active]);
-  const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
   const closePlusMenu = () => {
     if (plusMenu.current) plusMenu.current.open = false;
   };
+  useEffect(() => {
+    if (active) return;
+    setPickedMentions([]);
+    setBoardPickerOpen(false);
+    closePlusMenu();
+  }, [active]);
+  const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
   const insertContextMark = () => {
     const field = input.current;
     const current = field?.value ?? text;
@@ -227,12 +229,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     if (field) caret.current = { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
     setBoardPickerOpen(true);
   };
-  useEffect(() => {
-    if (!active) {
-      setBoardPickerOpen(false);
-      closePlusMenu();
-    }
-  }, [active]);
   useEffect(() => {
     if (!plusLayout) return;
     const onPointerDown = (event: PointerEvent) => {
