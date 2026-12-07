@@ -44,7 +44,7 @@ import { Plus, X } from "lucide-react";
 import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { useComposeMentionMenu } from "./useComposeMentionMenu";
-import { composeTaskMentionKey, type ComposeTaskMention } from "@/lib/ai/taskWriterMentions";
+import { type ComposeTaskMention } from "@/lib/ai/taskWriterMentions";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
@@ -179,15 +179,17 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const skillMenu = useSkillSlashMenu({ textAreaRef: input, setValue: setText });
   const mentionMenu = useComposeMentionMenu({
     projectId: targetBoardId,
-    pickedMentions,
     textAreaRef: input,
-    setValue: (value: string) => {
-      typedTextNotRendered.current = value;
-      textHeldUntilRendered.current = null;
-      setText(value);
-    },
-    onPickMention: (mention) => setPickedMentions((current) => [...current.filter((item) => composeTaskMentionKey(item) !== composeTaskMentionKey(mention)), mention]),
+    setValue: (value: string) => { typedTextNotRendered.current = value; textHeldUntilRendered.current = null; setText(value); },
+    onPickMention: (mention) => setPickedMentions((current) => [...current, mention]),
   });
+  const mentionBoardRef = useRef(targetBoardId);
+  useEffect(() => {
+    if (mentionBoardRef.current === targetBoardId) return;
+    mentionBoardRef.current = targetBoardId;
+    setPickedMentions([]);
+    mentionMenu.reset();
+  }, [targetBoardId, mentionMenu.reset]);
   const skillMenuConsumedKey = useRef(false);
   useEffect(() => {
     if (!mentionMenu.open || !skillMenu.menu) return;

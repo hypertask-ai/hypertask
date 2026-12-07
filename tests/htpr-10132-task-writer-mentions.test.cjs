@@ -11,6 +11,7 @@ const {
   filterComposeMentionItems,
   insertMentionText,
   mentionSpanHtml,
+  resolveTaskWriterTitle,
   restoreTaskWriterMentions,
   stripTaskWriterMentionTokens,
   toComposeTaskMention,
@@ -213,4 +214,47 @@ test("a completed mention is not reopened by the text typed after it", () => {
   assert.deepEqual(detectMentionQuery("@Valentin Ye please ask @Sc", 27, [person]), { tokenStart: 24, query: "Sc" });
   assert.deepEqual(detectMentionQuery("@Valentin Ye", 12, [person]), { tokenStart: 0, query: "Valentin Ye" });
   assert.deepEqual(detectMentionQuery("ask @Valentin Ye and @", 22, [person]), { tokenStart: 21, query: "" });
+});
+
+test("a longer name stays a live query after a shorter picked name", () => {
+  const pickedAnn = [{ start: 0, displayName: "Ann" }];
+  assert.equal(detectMentionQuery("@Ann Smith please review", 26, pickedAnn), null);
+  assert.deepEqual(detectMentionQuery("@Ann and @Ann Smith", 19, pickedAnn), { tokenStart: 9, query: "Ann Smith" });
+  assert.deepEqual(detectMentionQuery("@Ann", 4, pickedAnn), { tokenStart: 0, query: "Ann" });
+});
+
+const personScout = { kind: "person", userId: 42, displayName: "Scout" };
+const agentScout = { kind: "agent", agentId: "agent-scout", displayName: "Scout" };
+
+test("two picked identities that share a display name keep a distinct token each, in pick order", () => {
+  const extraction = extractTaskWriterMentions("ask @Scout and @Scout", [personScout, agentScout]);
+  assert.equal(extraction.text, "ask [[HT_MENTION_1]] and [[HT_MENTION_2]]");
+  assert.deepEqual(extraction.tokens.map((item) => [item.token, item.mention.kind]), [
+    ["[[HT_MENTION_1]]", "person"],
+    ["[[HT_MENTION_2]]", "agent"],
+  ]);
+  const restored = restoreTaskWriterMentions("<p>[[HT_MENTION_1]] and [[HT_MENTION_2]]</p>", extraction.tokens);
+  assert.equal(restored.match(/data-label="[^"]+"/g).join(" "), 'data-label="name-42" data-label="agent-agent-scout"');
+});
+
+test("a colliding display name is never restored onto the wrong identity", () => {
+  const extraction = extractTaskWriterMentions("ask @Scout and @Scout", [personScout, agentScout]);
+  assert.equal(extraction.tokens.length, 2);
+  assert.equal(
+    restoreTaskWriterMentions("<p>[[HT_MENTION_1]] and @Scout</p>", extraction.tokens),
+    `<p>${mentionSpanHtml(personScout)} and @Scout</p>`,
+  );
+});
+
+test("one picked identity keeps one token for every repeat of its name", () => {
+  const extraction = extractTaskWriterMentions("ask @Scout and @Scout again", [agentScout, agentScout]);
+  assert.equal(extraction.text, "ask [[HT_MENTION_1]] and [[HT_MENTION_1]] again");
+  assert.deepEqual(extraction.tokens.map((item) => item.mention.kind), ["agent"]);
+});
+
+test("a title made only of a mention token falls back to the note, never the raw token", () => {
+  const extraction = extractTaskWriterMentions("ask @Valentin Ye about login", [person]);
+  assert.equal(stripTaskWriterMentionTokens("[[HT_MENTION_9]]", extraction.tokens), "");
+  assert.equal(resolveTaskWriterTitle("[[HT_MENTION_9]]", extraction.tokens, "ask @Valentin Ye about login"), "ask @Valentin Ye about login");
+  assert.equal(resolveTaskWriterTitle("Ping [[HT_MENTION_1]]", extraction.tokens, "ask @Valentin Ye about login"), "Ping @Valentin Ye");
 });

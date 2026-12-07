@@ -239,8 +239,8 @@ export async function createComposedTask({
         }
       }
       const mediaTitle = stripTaskWriterMediaTokens(draft.title) || text.trim();
-      const restoredTitle = mentionExtraction.tokens.length
-        ? mentionTools?.stripTaskWriterMentionTokens(mediaTitle, mentionExtraction.tokens) || mediaTitle
+      const restoredTitle = mentionTools && mentionExtraction.tokens.length
+        ? mentionTools.resolveTaskWriterTitle(mediaTitle, mentionExtraction.tokens, text)
         : mediaTitle;
       const restoredDescription = mentionExtraction.tokens.length
         ? mentionTools?.restoreTaskWriterMentions(body, mentionExtraction.tokens) ?? body

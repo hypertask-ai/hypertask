@@ -18,6 +18,13 @@ export interface TaskWriterMentionExtraction {
   legend: string;
 }
 
+export interface CompletedMentionRange {
+  start: number;
+  displayName: string;
+}
+
+export type CompletedMentionList = readonly CompletedMentionRange[] | readonly ComposeTaskMention[];
+
 const MENTION_TOKEN_RE = /\[\[HT_MENTION_\d+\]\]/g;
 const MENTION_TOKEN_NUMBER_RE = /\[\[HT_MENTION_(\d+)\]\]/g;
 const MENTION_SPAN_RE = /<span\b[^>]*\bdata-type=["']mention["'][^>]*>[\s\S]*?<\/span>/gi;
@@ -46,22 +53,35 @@ export function mentionSpanHtml(mention: ComposeTaskMention): string {
   return `<span data-type="mention" class="mention" data-id="${name}" data-label="${label}" uniqueindex="" projectid="">${name}</span>`;
 }
 
+function isCompletedRange(entry: CompletedMentionRange | ComposeTaskMention): entry is CompletedMentionRange {
+  return typeof (entry as CompletedMentionRange).start === "number";
+}
+
 export function detectMentionQuery(
   value: string,
   caret: number,
-  pickedMentions: readonly ComposeTaskMention[] = [],
+  completed: CompletedMentionList = [],
 ): { tokenStart: number; query: string } | null {
   const upto = value.slice(0, Math.max(0, Math.min(caret, value.length)));
   const match = QUERY_RE.exec(upto);
   if (!match) return null;
   const query = match[1];
   if (/^\s/.test(query) || query.length > MAX_QUERY_LENGTH) return null;
+  const tokenStart = upto.length - query.length - 1;
   const lowered = query.toLowerCase();
-  for (const mention of pickedMentions) {
-    const completed = `${mention.displayName.trim().toLowerCase()} `;
-    if (completed.length > 1 && lowered.startsWith(completed)) return null;
+  const ranges = (completed as readonly (CompletedMentionRange | ComposeTaskMention)[]).filter(isCompletedRange);
+  if (ranges.length) {
+    for (const range of ranges) {
+      const done = `${range.displayName.trim().toLowerCase()} `;
+      if (done.length > 1 && range.start === tokenStart && lowered.startsWith(done)) return null;
+    }
+    return { tokenStart, query };
   }
-  return { tokenStart: upto.length - query.length - 1, query };
+  for (const mention of completed as readonly ComposeTaskMention[]) {
+    const done = `${mention.displayName.trim().toLowerCase()} `;
+    if (done.length > 1 && lowered.startsWith(done)) return null;
+  }
+  return { tokenStart, query };
 }
 
 export function insertMentionText(
@@ -162,37 +182,52 @@ function mentionLegend(tokens: TaskWriterMentionToken[]): string {
 
 export function extractTaskWriterMentions(
   text: string,
-  mentions: ComposeTaskMention[],
+  selections: ComposeTaskMention[],
 ): TaskWriterMentionExtraction {
-  const unique: ComposeTaskMention[] = [];
+  const byName = new Map<string, ComposeTaskMention[]>();
   const seen = new Set<string>();
-  for (const mention of mentions) {
+  for (const mention of selections) {
+    const displayName = mention.displayName.trim();
     const key = composeTaskMentionKey(mention);
-    if (seen.has(key) || !mention.displayName.trim()) continue;
+    if (seen.has(key) || !displayName) continue;
     seen.add(key);
-    unique.push(mention);
+    const name = displayName.toLowerCase();
+    const group = byName.get(name);
+    if (group) group.push(mention);
+    else byName.set(name, [mention]);
   }
-  if (!unique.length) return { text, tokens: [], activeMentions: [], legend: "" };
+  if (!byName.size) return { text, tokens: [], activeMentions: [], legend: "" };
 
   const reserved = new Set<number>();
   for (const match of text.matchAll(MENTION_TOKEN_NUMBER_RE)) reserved.add(Number(match[1]));
   let nextIndex = 1;
-  let output = text;
+  const tokenByKey = new Map<string, string>();
   const tokens: TaskWriterMentionToken[] = [];
-  const longestFirst = [...unique].sort((left, right) => right.displayName.length - left.displayName.length);
-  for (const mention of longestFirst) {
-    let token: string | null = null;
-    const tokenFor = () => {
-      if (!token) {
-        while (reserved.has(nextIndex)) nextIndex += 1;
-        token = `[[HT_MENTION_${nextIndex}]]`;
-        reserved.add(nextIndex);
-        nextIndex += 1;
-      }
-      return token;
-    };
-    output = output.replace(mentionNamePattern(mention.displayName), (_whole, prefix: string) => `${prefix}${tokenFor()}`);
-    if (token) tokens.push({ token, mention, html: mentionSpanHtml(mention) });
+  const tokenFor = (mention: ComposeTaskMention): string => {
+    const key = composeTaskMentionKey(mention);
+    const known = tokenByKey.get(key);
+    if (known) return known;
+    while (reserved.has(nextIndex)) nextIndex += 1;
+    const token = `[[HT_MENTION_${nextIndex}]]`;
+    reserved.add(nextIndex);
+    nextIndex += 1;
+    tokenByKey.set(key, token);
+    tokens.push({ token, mention, html: mentionSpanHtml(mention) });
+    return token;
+  };
+
+  let output = text;
+  const namesLongestFirst = [...byName.keys()].sort((left, right) => right.length - left.length);
+  for (const name of namesLongestFirst) {
+    const group = byName.get(name) ?? [];
+    if (!group.length) continue;
+    const pattern = mentionNamePattern(group[0].displayName);
+    let occurrence = 0;
+    output = output.replace(pattern, (_whole, prefix: string) => {
+      const mention = group[Math.min(occurrence, group.length - 1)];
+      occurrence += 1;
+      return `${prefix}${tokenFor(mention)}`;
+    });
   }
 
   return {
@@ -214,8 +249,14 @@ export function restoreTaskWriterMentions(html: string, tokens: TaskWriterMentio
       restored.add(token);
       return item.html;
     }));
+  const nameCounts = new Map<string, number>();
+  for (const item of tokens) {
+    const name = item.mention.displayName.trim().toLowerCase();
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  }
   for (const item of [...tokens].sort((left, right) => right.mention.displayName.length - left.mention.displayName.length)) {
     if (restored.has(item.token)) continue;
+    if ((nameCounts.get(item.mention.displayName.trim().toLowerCase()) ?? 0) > 1) continue;
     const pattern = mentionNamePattern(item.mention.displayName);
     output = transformVisibleText(output, (segment) =>
       segment.replace(pattern, (_whole, prefix: string) => `${prefix}${item.html}`));
@@ -236,4 +277,13 @@ export function stripTaskWriterMentionTokens(title: string, tokens: TaskWriterMe
     return whole.slice(0, offset).endsWith("@") ? displayName : `@${displayName}`;
   });
   return removed ? stripped.replace(/\s{2,}/g, " ").trim() : stripped;
+}
+
+export function resolveTaskWriterTitle(
+  title: string,
+  tokens: TaskWriterMentionToken[],
+  noteText: string,
+): string {
+  if (!tokens.length) return title;
+  return stripTaskWriterMentionTokens(title, tokens) || noteText.trim();
 }
