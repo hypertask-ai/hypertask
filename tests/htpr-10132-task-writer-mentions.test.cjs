@@ -1,38 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function loadTypeScriptModule(filePath, localRequire = require) {
-  const source = fs.readFileSync(filePath, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filePath,
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    loaded,
-    loaded.exports,
-    localRequire
-  );
-  return loaded.exports;
-}
-
-const htmlEscape = loadTypeScriptModule(path.join(root, "src/utils/htmlEscape.ts"));
-
-const mentions = loadTypeScriptModule(
-  path.join(root, "src/lib/ai/taskWriterMentions.ts"),
-  (specifier) => {
-    if (specifier === "@/utils/htmlEscape") return htmlEscape;
-    throw new Error(`unexpected runtime import ${specifier}`);
-  }
-);
+const mentions = loadModule("src/lib/ai/taskWriterMentions.ts");
 
 const {
   composeTaskMentionKey,
