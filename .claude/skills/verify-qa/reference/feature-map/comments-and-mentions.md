@@ -120,6 +120,7 @@ mouse hover, and the card can open. Escape closes it.
 - Direct task closing after posting a comment when it should stay open
   ([HTPR-6559](https://app.hypertask.ai/detail/project-15/6559)).
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/useTaskDetailCommentActions.tsx`, `src/components/Common/AttachmentsUpload/AttachmentControls.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentTaskActivity.tsx`.
+- Read-only comments with Figma embeds now render through `InnerHTMLComment` as lightweight Linear-style Figma cards instead of mounting a full Tiptap editor, so `useTaskDetailCommentActions.tsx` copies all read-only comments from `#comment-${comment.id}-input`.
 
 ### What proof to collect
 
