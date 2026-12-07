@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T18:18:54.874Z",
+  "generatedAt": "2026-12-07T18:24:58.618Z",
   "label": "weekly",
   "baseline": "weekly",
   "mode": "fixture",
@@ -11,7 +11,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 18,
+      "wallMs": 27,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -21,77 +21,77 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
+      "wallMs": 12,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "cli"
+    },
+    {
+      "taskId": "comment-ticket",
+      "transport": "mcp",
+      "pass": true,
+      "reason": null,
+      "wallMs": 8,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "mcp"
+    },
+    {
+      "taskId": "comment-ticket",
+      "transport": "cli",
+      "pass": true,
+      "reason": null,
+      "wallMs": 9,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "cli"
+    },
+    {
+      "taskId": "move-to-qa",
+      "transport": "mcp",
+      "pass": true,
+      "reason": null,
+      "wallMs": 7,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "mcp"
+    },
+    {
+      "taskId": "move-to-qa",
+      "transport": "cli",
+      "pass": true,
+      "reason": null,
+      "wallMs": 10,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "cli"
+    },
+    {
+      "taskId": "get-ticket",
+      "transport": "mcp",
+      "pass": true,
+      "reason": null,
+      "wallMs": 5,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "mcp"
+    },
+    {
+      "taskId": "get-ticket",
+      "transport": "cli",
+      "pass": true,
+      "reason": null,
       "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
     },
     {
-      "taskId": "comment-ticket",
-      "transport": "mcp",
-      "pass": true,
-      "reason": null,
-      "wallMs": 6,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "mcp"
-    },
-    {
-      "taskId": "comment-ticket",
-      "transport": "cli",
-      "pass": true,
-      "reason": null,
-      "wallMs": 5,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "cli"
-    },
-    {
-      "taskId": "move-to-qa",
-      "transport": "mcp",
-      "pass": true,
-      "reason": null,
-      "wallMs": 5,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "mcp"
-    },
-    {
-      "taskId": "move-to-qa",
-      "transport": "cli",
-      "pass": true,
-      "reason": null,
-      "wallMs": 6,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "cli"
-    },
-    {
-      "taskId": "get-ticket",
-      "transport": "mcp",
-      "pass": true,
-      "reason": null,
-      "wallMs": 3,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "mcp"
-    },
-    {
-      "taskId": "get-ticket",
-      "transport": "cli",
-      "pass": true,
-      "reason": null,
-      "wallMs": 5,
-      "wallSource": "measured",
-      "toolCalls": 1,
-      "executor": "cli"
-    },
-    {
       "taskId": "search-tickets",
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 3,
+      "wallMs": 5,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -101,7 +101,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -111,7 +111,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 1,
+      "wallMs": 3,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -121,7 +121,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 7,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -131,7 +131,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 3,
+      "wallMs": 4,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -141,7 +141,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -151,7 +151,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 5,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -161,7 +161,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -171,7 +171,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 3,
+      "wallMs": 5,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -181,7 +181,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -191,7 +191,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 2,
+      "wallMs": 3,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -201,19 +201,19 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
+      "wallMs": 7,
+      "wallSource": "measured",
+      "toolCalls": 1,
+      "executor": "cli"
+    },
+    {
+      "taskId": "assign-self",
+      "transport": "mcp",
+      "pass": true,
+      "reason": null,
       "wallMs": 4,
       "wallSource": "measured",
       "toolCalls": 1,
-      "executor": "cli"
-    },
-    {
-      "taskId": "assign-self",
-      "transport": "mcp",
-      "pass": true,
-      "reason": null,
-      "wallMs": 3,
-      "wallSource": "measured",
-      "toolCalls": 1,
       "executor": "mcp"
     },
     {
@@ -221,7 +221,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -231,7 +231,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 3,
+      "wallMs": 4,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -241,7 +241,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -261,7 +261,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -281,7 +281,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -291,7 +291,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 2,
+      "wallMs": 3,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -301,7 +301,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 7,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -321,7 +321,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 7,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -331,7 +331,7 @@
       "transport": "mcp",
       "pass": true,
       "reason": null,
-      "wallMs": 2,
+      "wallMs": 3,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "mcp"
@@ -341,7 +341,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -361,7 +361,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 5,
+      "wallMs": 8,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -381,7 +381,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 7,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -401,7 +401,7 @@
       "transport": "cli",
       "pass": true,
       "reason": null,
-      "wallMs": 4,
+      "wallMs": 7,
       "wallSource": "measured",
       "toolCalls": 1,
       "executor": "cli"
@@ -504,7 +504,7 @@
         "passed": 20,
         "failed": 0,
         "successRate": 1,
-        "wallMs": 71,
+        "wallMs": 99,
         "toolCalls": 20
       },
       "cli": {
@@ -512,7 +512,7 @@
         "passed": 20,
         "failed": 0,
         "successRate": 1,
-        "wallMs": 96,
+        "wallMs": 161,
         "toolCalls": 20
       }
     },
