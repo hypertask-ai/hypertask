@@ -75,7 +75,9 @@ export const createFigmaCardElement = ({
 }: {
   figmaUrl: string;
 }): FigmaCardElement => {
-  const root = document.createElement("div") as FigmaCardElement;
+  const root: FigmaCardElement = Object.assign(document.createElement("div"), {
+    destroy: () => {},
+  });
   root.dataset.figmaEmbedCard = "true";
   root.className = CARD_CLASS;
   root.setAttribute("contenteditable", "false");
