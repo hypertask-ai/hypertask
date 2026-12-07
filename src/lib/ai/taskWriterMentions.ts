@@ -185,12 +185,9 @@ export function extractTaskWriterMentions(
   selections: ComposeTaskMention[],
 ): TaskWriterMentionExtraction {
   const byName = new Map<string, ComposeTaskMention[]>();
-  const seen = new Set<string>();
   for (const mention of selections) {
     const displayName = mention.displayName.trim();
-    const key = composeTaskMentionKey(mention);
-    if (seen.has(key) || !displayName) continue;
-    seen.add(key);
+    if (!displayName) continue;
     const name = displayName.toLowerCase();
     const group = byName.get(name);
     if (group) group.push(mention);

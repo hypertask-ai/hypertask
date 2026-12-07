@@ -246,6 +246,20 @@ test("a colliding display name is never restored onto the wrong identity", () =>
   );
 });
 
+test("a colliding display name keeps the full pick order across three picks", () => {
+  const extraction = extractTaskWriterMentions("ask @Scout, @Scout and @Scout", [personScout, agentScout, personScout]);
+  assert.equal(extraction.text, "ask [[HT_MENTION_1]], [[HT_MENTION_2]] and [[HT_MENTION_1]]");
+  assert.deepEqual(extraction.tokens.map((item) => item.token), ["[[HT_MENTION_1]]", "[[HT_MENTION_2]]"]);
+  const restored = restoreTaskWriterMentions(
+    "<p>[[HT_MENTION_1]], [[HT_MENTION_2]] and [[HT_MENTION_1]]</p>",
+    extraction.tokens,
+  );
+  assert.equal(
+    restored.match(/data-label="[^"]+"/g).join(" "),
+    'data-label="name-42" data-label="agent-agent-scout" data-label="name-42"',
+  );
+});
+
 test("one picked identity keeps one token for every repeat of its name", () => {
   const extraction = extractTaskWriterMentions("ask @Scout and @Scout again", [agentScout, agentScout]);
   assert.equal(extraction.text, "ask [[HT_MENTION_1]] and [[HT_MENTION_1]] again");

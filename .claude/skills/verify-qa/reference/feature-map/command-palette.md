@@ -321,10 +321,21 @@ No tasks need creating.
 
 ### Task writer mentions
 
-On `/project?id={id}` at desktop width, click the `New Task` button in the
-left rail to open the task writer without using keyboard shortcuts. On phone
-width, click `Commands` in the top bar and then click the `New Task` tab.
-Fill `Describe the task` with `@` and confirm the mention listbox opens with
-board people and agents from `GET /api/tasks/searchByParam?param=all&projectId={id}`
-(never `POST`). Click a person or agent row and verify `@Name ` is inserted
-into `Describe the task`. Do not submit the task writer.
+Open the task writer without keyboard shortcuts and stop at the mention
+listbox. The plan MUST be one journey with top-level `byViewport`, holding
+`byViewport.desktop.actions` and `byViewport.phone.actions` side by side.
+Never put an action named `byViewport` inside `actions`, and never use `press`
+key actions.
+
+Desktop (`byViewport.desktop.actions`): `goto /project?id={id}`, `click`
+`"New Task"`, `fill` label `"Describe the task"` with value `"@"`, `shot`
+`"mention-picker"`.
+
+Phone (`byViewport.phone.actions`): `goto /project?id={id}`, `click`
+`"Commands"`, `click` `"New Task"`, `fill` label `"Describe the task"` with
+value `"@"`, `shot` `"mention-picker"`.
+
+The mention listbox must list board people and agents from
+`GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
+submit the task writer and never send a request to `/api/tasks/searchByParam`
+from the plan.
