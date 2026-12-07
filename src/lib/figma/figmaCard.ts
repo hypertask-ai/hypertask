@@ -50,8 +50,17 @@ const parseHttpsFigmaUrl = (value: string): URL | null => {
   }
 };
 
-export const isSecureUrl = (value: unknown): value is string =>
-  typeof value === "string" && parseHttpsFigmaUrl(value) !== null;
+export const isSecureUrl = (value: unknown): value is string => {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" && !url.username && !url.password && !url.port
+    );
+  } catch {
+    return false;
+  }
+};
 
 export const extractFigmaUrlFromEmbedSrc = (src: string): string | null => {
   const url = parseHttpsFigmaUrl(src);

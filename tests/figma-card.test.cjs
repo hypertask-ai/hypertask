@@ -330,6 +330,43 @@ test("renders at most two low priority preview images", async () => {
   });
 });
 
+test("renders presigned S3 preview images from Figma", async () => {
+  activeAccountId = 17;
+  FakeIntersectionObserver.instances = [];
+
+  await withDom(async () => {
+    global.IntersectionObserver = FakeIntersectionObserver;
+    document.cookie = `${FIGMA_CONNECTION_VERSION_COOKIE}=card-signed; Path=/`;
+    global.fetch = async () =>
+      Response.json({
+        title: "Pricing Test",
+        previewImages: [
+          {
+            name: "Frame 1",
+            url: "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/frame-1.jpg",
+          },
+        ],
+      });
+
+    const card = createFigmaCardElement({ figmaUrl: FIGMA });
+    document.body.append(card);
+    FakeIntersectionObserver.instances[0].trigger(true);
+    await flush();
+
+    const image = card.querySelector("[data-figma-card-body] img");
+    assert.ok(image);
+    assert.equal(
+      image.src,
+      "https://figma-alpha-api.s3.us-west-2.amazonaws.com/images/frame-1.jpg",
+    );
+    assert.equal(image.getAttribute("loading"), "lazy");
+    assert.equal(image.getAttribute("fetchpriority"), "low");
+    assert.equal(image.alt, "Frame 1");
+
+    card.destroy();
+  });
+});
+
 test("falls back to the thumbnail and hydrates placeholders in place", async () => {
   activeAccountId = 15;
   FakeIntersectionObserver.instances = [];
