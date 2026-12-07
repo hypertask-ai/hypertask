@@ -8,9 +8,9 @@ import {
   detectMentionQuery,
   filterComposeMentionItems,
   insertMentionText,
+  syncAnchoredMentions,
   toComposeTaskMention,
-  type CompletedMentionRange,
-  type ComposeTaskMention,
+  type AnchoredComposeMention,
 } from "@/lib/ai/taskWriterMentions";
 import type { MentionItem } from "@/models/model";
 
@@ -63,19 +63,20 @@ type Placement = { left: number; width: number } & (
 export function useComposeMentionMenu({
   projectId,
   textAreaRef,
+  value,
   setValue,
-  onPickMention,
 }: {
   projectId: number | undefined;
   textAreaRef: React.RefObject<HTMLTextAreaElement | null>;
+  value: string;
   setValue: (value: string) => void;
-  onPickMention: (mention: ComposeTaskMention) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<MentionItem[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [placement, setPlacement] = useState<Placement | null>(null);
+  const [mentions, setMentions] = useState<AnchoredComposeMention[]>([]);
 
   const openRef = useRef(false);
   const itemsRef = useRef<MentionItem[]>([]);
@@ -86,8 +87,8 @@ export function useComposeMentionMenu({
   const controllerRef = useRef<AbortController | null>(null);
   const consumedKeyRef = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const completedRef = useRef<CompletedMentionRange[]>([]);
-  const previousValueRef = useRef("");
+  const anchorsRef = useRef<AnchoredComposeMention[]>([]);
+  const syncedTextRef = useRef("");
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -109,21 +110,22 @@ export function useComposeMentionMenu({
   }, [clearTimer]);
 
   const reset = useCallback(() => {
-    completedRef.current = [];
+    syncedTextRef.current = textAreaRef.current?.value ?? "";
+    anchorsRef.current = [];
+    setMentions([]);
     close();
-  }, [close]);
+  }, [close, textAreaRef]);
 
-  const trackCompleted = useCallback((value: string) => {
-    const previous = previousValueRef.current;
-    if (previous === value) return;
-    previousValueRef.current = value;
-    let shared = 0;
-    while (shared < previous.length && shared < value.length && previous[shared] === value[shared]) shared += 1;
-    const delta = value.length - previous.length;
-    if (!delta || !completedRef.current.length) return;
-    completedRef.current = completedRef.current.map((item) =>
-      item.start >= shared ? { ...item, start: item.start + delta } : item);
+  const syncAnchors = useCallback((nextText: string): AnchoredComposeMention[] => {
+    if (syncedTextRef.current === nextText) return anchorsRef.current;
+    const next = syncAnchoredMentions(syncedTextRef.current, nextText, anchorsRef.current);
+    syncedTextRef.current = nextText;
+    anchorsRef.current = next;
+    setMentions(next);
+    return next;
   }, []);
+
+  useEffect(() => { syncAnchors(value); }, [syncAnchors, value]);
 
   const computePlacement = useCallback((tokenStart: number): Placement | null => {
     const el = textAreaRef.current;
@@ -167,9 +169,8 @@ export function useComposeMentionMenu({
       });
   }, [close, projectId]);
 
-  const handleInput = useCallback((value: string, caret: number): boolean => {
-    trackCompleted(value);
-    const token = detectMentionQuery(value, caret, completedRef.current);
+  const handleInput = useCallback((nextValue: string, caret: number): boolean => {
+    const token = detectMentionQuery(nextValue, caret, syncAnchors(nextValue));
     if (!token || projectId === undefined) {
       close();
       return false;
@@ -194,7 +195,7 @@ export function useComposeMentionMenu({
       load(token.query, token.tokenStart);
     }, token.query ? SEARCH_DEBOUNCE_MS : 0);
     return true;
-  }, [clearTimer, close, computePlacement, load, projectId, trackCompleted]);
+  }, [clearTimer, close, computePlacement, load, projectId, syncAnchors]);
 
   const onCaretMove = useCallback(() => {
     const el = textAreaRef.current;
@@ -212,18 +213,23 @@ export function useComposeMentionMenu({
     const el = textAreaRef.current;
     if (!mention || !el) return;
     const caret = el.selectionStart ?? el.value.length;
-    const { nextValue, nextCaret } = insertMentionText(el.value, tokenStartRef.current, caret, mention.displayName);
-    completedRef.current = [...completedRef.current, { start: tokenStartRef.current, displayName: mention.displayName }];
-    previousValueRef.current = nextValue;
+    const tokenStart = tokenStartRef.current;
+    const { nextValue, nextCaret } = insertMentionText(el.value, tokenStart, caret, mention.displayName);
+    const next = [
+      ...syncAnchoredMentions(el.value, nextValue, anchorsRef.current),
+      { start: tokenStart, end: tokenStart + 1 + mention.displayName.length, mention },
+    ];
+    syncedTextRef.current = nextValue;
+    anchorsRef.current = next;
+    setMentions(next);
     setValue(nextValue);
-    onPickMention(mention);
     consumedKeyRef.current = true;
     close();
     requestAnimationFrame(() => {
       el.focus({ preventScroll: true });
       el.setSelectionRange(nextCaret, nextCaret);
     });
-  }, [close, onPickMention, setValue, textAreaRef]);
+  }, [close, setValue, textAreaRef]);
 
   const onKeyDown = useCallback((event: React.KeyboardEvent): boolean => {
     if (!openRef.current) return false;
@@ -301,5 +307,5 @@ export function useComposeMentionMenu({
     </div>
   ) : null;
 
-  return { open, onKeyDown, onInput: handleInput, onCaretMove, close, reset, menu };
+  return { open, onKeyDown, onInput: handleInput, onCaretMove, close, reset, mentions, menu };
 }

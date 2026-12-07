@@ -11,7 +11,7 @@ import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
 import { extractTaskProperties, extractTitleAndDescription } from "@/utils/aiWriterUtils";
 import { escapeHtml } from "@/utils/htmlEscape";
 import { extractTaskWriterMedia, extractTaskWriterPromptMedia, createTaskWriterMediaTokenFactory, restoreTaskWriterMedia, stripTaskWriterMediaTokens } from "./taskWriterMedia";
-import type { ComposeTaskMention, TaskWriterMentionExtraction } from "./taskWriterMentions";
+import type { AnchoredComposeMention, ComposeTaskMention, TaskWriterMentionExtraction } from "./taskWriterMentions";
 import { startCreateTaskUpload, bindCreateTaskUploads, createTaskUploadById, retryCreateTaskUpload } from "@/lib/createTaskAttachmentUploads";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
 import { getActiveFiltersFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -78,7 +78,7 @@ export async function createComposedTask({
 }: {
   text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
-  mentions?: ComposeTaskMention[];
+  mentions?: (ComposeTaskMention | AnchoredComposeMention)[];
   invokeSkills?: boolean;
   inlineAgentImages?: boolean;
   applyWriterProperties?: boolean;

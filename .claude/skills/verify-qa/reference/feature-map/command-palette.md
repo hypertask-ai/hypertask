@@ -322,20 +322,12 @@ No tasks need creating.
 ### Task writer mentions
 
 Open the task writer without keyboard shortcuts and stop at the mention
-listbox. The plan MUST be one journey with top-level `byViewport`, holding
-`byViewport.desktop.actions` and `byViewport.phone.actions` side by side.
-Never put an action named `byViewport` inside `actions`, and never use `press`
-key actions.
+listbox. Never use `press` key actions and never submit the task writer.
 
-Desktop (`byViewport.desktop.actions`): `goto /project?id={id}`, `click`
-`"New Task"`, `fill` label `"Describe the task"` with value `"@"`, `shot`
-`"mention-picker"`.
-
-Phone (`byViewport.phone.actions`): `goto /project?id={id}`, `click`
-`"Commands"`, `click` `"New Task"`, `fill` label `"Describe the task"` with
-value `"@"`, `shot` `"mention-picker"`.
+Open `/project?id={id}`. On desktop click `New Task`; on phone click `Commands`
+then `New Task`. Type `@` in `Describe the task` to verify the mention picker
+opens. Do not submit.
 
 The mention listbox must list board people and agents from
 `GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
-submit the task writer and never send a request to `/api/tasks/searchByParam`
-from the plan.
+send a request to `/api/tasks/searchByParam` from the plan.

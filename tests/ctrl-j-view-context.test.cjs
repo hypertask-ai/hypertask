@@ -94,7 +94,7 @@ async function send(api, { currentProject = project(), destinationProject, pathn
   const calls = [];
   const context = {
     enabled: true, targetBoardId: destinationProject?.id ?? 15, waitingForBoards: false, textHeldUntilBoardsLoad: { current: null }, textBoardId: undefined, invokeSkills: false, aiStepTimingEnabled: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, sending: { current: false }, pendingImages: { current: 0 }, dictating: false,
-    text, files: [], pickedMentions: [], showProgress: false, composer: { current: null },
+    text, files: [], mentionMenu: { mentions: [], reset() {} }, showProgress: false, composer: { current: null },
     setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {}, setError(error) { if (error) throw new Error(error); },
     taskContextRef: { current: null }, newTaskWindow: Boolean(existingTaskId), destinationProject,
     window: { location: { pathname, href: `https://app.hypertask.ai${pathname}${pathname === "/project" ? "?id=15" : ""}` } },

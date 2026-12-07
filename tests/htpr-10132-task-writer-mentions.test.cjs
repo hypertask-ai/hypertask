@@ -14,6 +14,7 @@ const {
   resolveTaskWriterTitle,
   restoreTaskWriterMentions,
   stripTaskWriterMentionTokens,
+  syncAnchoredMentions,
   toComposeTaskMention,
 } = mentions;
 
@@ -210,14 +211,15 @@ test("titles never show a raw token", () => {
 });
 
 test("a completed mention is not reopened by the text typed after it", () => {
-  assert.equal(detectMentionQuery("@Valentin Ye please review", 26, [person]), null);
-  assert.deepEqual(detectMentionQuery("@Valentin Ye please ask @Sc", 27, [person]), { tokenStart: 24, query: "Sc" });
-  assert.deepEqual(detectMentionQuery("@Valentin Ye", 12, [person]), { tokenStart: 0, query: "Valentin Ye" });
-  assert.deepEqual(detectMentionQuery("ask @Valentin Ye and @", 22, [person]), { tokenStart: 21, query: "" });
+  const anchored = [{ start: 0, end: 12, mention: person }];
+  assert.equal(detectMentionQuery("@Valentin Ye please review", 26, anchored), null);
+  assert.deepEqual(detectMentionQuery("@Valentin Ye please ask @Sc", 27, anchored), { tokenStart: 24, query: "Sc" });
+  assert.deepEqual(detectMentionQuery("@Valentin Ye", 12, anchored), { tokenStart: 0, query: "Valentin Ye" });
+  assert.deepEqual(detectMentionQuery("ask @Valentin Ye and @", 22, anchored), { tokenStart: 21, query: "" });
 });
 
 test("a longer name stays a live query after a shorter picked name", () => {
-  const pickedAnn = [{ start: 0, displayName: "Ann" }];
+  const pickedAnn = [{ start: 0, end: 4, mention: { kind: "person", userId: 3, displayName: "Ann" } }];
   assert.equal(detectMentionQuery("@Ann Smith please review", 26, pickedAnn), null);
   assert.deepEqual(detectMentionQuery("@Ann and @Ann Smith", 19, pickedAnn), { tokenStart: 9, query: "Ann Smith" });
   assert.deepEqual(detectMentionQuery("@Ann", 4, pickedAnn), { tokenStart: 0, query: "Ann" });
@@ -271,4 +273,51 @@ test("a title made only of a mention token falls back to the note, never the raw
   assert.equal(stripTaskWriterMentionTokens("[[HT_MENTION_9]]", extraction.tokens), "");
   assert.equal(resolveTaskWriterTitle("[[HT_MENTION_9]]", extraction.tokens, "ask @Valentin Ye about login"), "ask @Valentin Ye about login");
   assert.equal(resolveTaskWriterTitle("Ping [[HT_MENTION_1]]", extraction.tokens, "ask @Valentin Ye about login"), "Ping @Valentin Ye");
+});
+
+test("deleting the first of two colliding @Scout mentions keeps only the agent identity", () => {
+  const anchors = [
+    { start: 0, end: 6, mention: personScout },
+    { start: 11, end: 17, mention: agentScout },
+  ];
+  const synced = syncAnchoredMentions("@Scout and @Scout", "and @Scout", anchors);
+  assert.deepEqual(synced, [{ start: 4, end: 10, mention: agentScout }]);
+  const extraction = extractTaskWriterMentions("and @Scout", synced);
+  assert.equal(extraction.text, "and [[HT_MENTION_1]]");
+  assert.deepEqual(extraction.tokens.map((item) => item.mention), [agentScout]);
+  assert.equal(
+    restoreTaskWriterMentions("<p>[[HT_MENTION_1]]</p>", extraction.tokens),
+    `<p>${mentionSpanHtml(agentScout)}</p>`,
+  );
+});
+
+test("typing before and between two colliding @Scout anchors shifts both offsets and keeps both ids", () => {
+  const anchors = [
+    { start: 0, end: 6, mention: personScout },
+    { start: 11, end: 17, mention: agentScout },
+  ];
+  const before = syncAnchoredMentions("@Scout and @Scout", "hey @Scout and @Scout", anchors);
+  assert.deepEqual(before.map((anchor) => [anchor.start, anchor.end]), [[4, 10], [15, 21]]);
+  const extraction = extractTaskWriterMentions("hey @Scout and @Scout", before);
+  assert.equal(extraction.text, "hey [[HT_MENTION_1]] and [[HT_MENTION_2]]");
+  assert.deepEqual(extraction.tokens.map((item) => composeTaskMentionKey(item.mention)), ["person:42", "agent:agent-scout"]);
+
+  const between = syncAnchoredMentions("@Scout and @Scout", "@Scout a word and @Scout", anchors);
+  assert.deepEqual(between.map((anchor) => [anchor.start, anchor.end]), [[0, 6], [18, 24]]);
+  assert.equal(extractTaskWriterMentions("@Scout a word and @Scout", between).text, "[[HT_MENTION_1]] a word and [[HT_MENTION_2]]");
+});
+
+test("editing inside an anchored mention drops that anchor cleanly", () => {
+  const anchors = [
+    { start: 0, end: 6, mention: personScout },
+    { start: 11, end: 17, mention: agentScout },
+  ];
+  const synced = syncAnchoredMentions("@Scout and @Scout", "@Sco and @Scout", anchors);
+  assert.deepEqual(synced, [{ start: 9, end: 15, mention: agentScout }]);
+  assert.equal(extractTaskWriterMentions("@Sco and @Scout", synced).text, "@Sco and [[HT_MENTION_1]]");
+  assert.deepEqual(detectMentionQuery("@Sco and @Scout", 4, synced), { tokenStart: 0, query: "Sco" });
+  assert.deepEqual(syncAnchoredMentions("@Scout", "@Scout", [{ start: 0, end: 6, mention: agentScout }]), [
+    { start: 0, end: 6, mention: agentScout },
+  ]);
+  assert.deepEqual(syncAnchoredMentions("@Scout", "@Sco", [{ start: 0, end: 6, mention: agentScout }]), []);
 });

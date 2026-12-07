@@ -44,7 +44,6 @@ import { Plus, X } from "lucide-react";
 import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { useComposeMentionMenu } from "./useComposeMentionMenu";
-import { type ComposeTaskMention } from "@/lib/ai/taskWriterMentions";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
@@ -109,7 +108,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const tabPaletteCycleActive = plusLayout && tabPaletteCycle;
   const composerKeysLayout = Boolean(composerKeysEnabled && newTaskWindow && !plusLayout);
   const [text, setText] = useState("");
-  const [pickedMentions, setPickedMentions] = useState<ComposeTaskMention[]>([]);
   const [inputFocused, setInputFocused] = useState(false);
   const [writing, setWriting] = useState(false);
   const [stage, setStage] = useState<ComposeTaskStage | null>(null);
@@ -180,17 +178,16 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const mentionMenu = useComposeMentionMenu({
     projectId: targetBoardId,
     textAreaRef: input,
+    value: text,
     setValue: (value: string) => { typedTextNotRendered.current = value; textHeldUntilRendered.current = null; setText(value); },
-    onPickMention: (mention) => setPickedMentions((current) => [...current, mention]),
   });
   const previousBoardIdRef = useRef<number | undefined>(targetBoardId);
   useEffect(() => {
     const previousBoardId = previousBoardIdRef.current;
     previousBoardIdRef.current = targetBoardId;
     if (previousBoardId === undefined || targetBoardId === undefined || previousBoardId === targetBoardId) return;
-    setPickedMentions([]);
-    mentionMenu.close();
-  }, [targetBoardId, mentionMenu.close]);
+    mentionMenu.reset();
+  }, [targetBoardId, mentionMenu.reset]);
   const skillMenuConsumedKey = useRef(false);
   useEffect(() => {
     if (!mentionMenu.open || !skillMenu.menu) return;
@@ -204,7 +201,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     setBoardPickerOpen(false);
     closePlusMenu();
   }, [active]);
-  useEffect(() => { if (!text) setPickedMentions([]); }, [text]);
   const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
   const insertContextMark = () => {
     const field = input.current;
@@ -400,7 +396,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       const composed = await createComposedTask({
         text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
-        ...(pickedMentions.length ? { mentions: pickedMentions } : {}),
+        ...(mentionMenu.mentions.length ? { mentions: mentionMenu.mentions } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
         ...(showProgress ? { onProgress: (next: ComposeTaskStage) => { if (mounted.current) setStage(next); } } : {}),
@@ -491,7 +487,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         task,
       }))) router.push(taskPath);
       completeTaskCreatePerformanceTraceAfterPaint("task_detail", traceScope);
-      setPickedMentions([]);
+      mentionMenu.reset();
       if (!mobile || !newTaskWindow) onCreated();
     } catch (failure) {
       completeTaskCreatePerformanceTrace("error", traceScope);
