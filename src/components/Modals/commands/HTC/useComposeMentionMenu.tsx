@@ -60,14 +60,14 @@ type Placement = { left: number; width: number } & (
 );
 
 export function useComposeMentionMenu({
-  enabled,
   projectId,
+  pickedMentions,
   textAreaRef,
   setValue,
   onPickMention,
 }: {
-  enabled: boolean;
   projectId: number | undefined;
+  pickedMentions: readonly ComposeTaskMention[];
   textAreaRef: React.RefObject<HTMLTextAreaElement | null>;
   setValue: (value: string) => void;
   onPickMention: (mention: ComposeTaskMention) => void;
@@ -87,6 +87,8 @@ export function useComposeMentionMenu({
   const controllerRef = useRef<AbortController | null>(null);
   const consumedKeyRef = useRef(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pickedMentionsRef = useRef<readonly ComposeTaskMention[]>(pickedMentions);
+  pickedMentionsRef.current = pickedMentions;
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -150,8 +152,7 @@ export function useComposeMentionMenu({
   }, [close, projectId]);
 
   const handleInput = useCallback((value: string, caret: number): boolean => {
-    if (!enabled) return false;
-    const token = detectMentionQuery(value, caret);
+    const token = detectMentionQuery(value, caret, pickedMentionsRef.current);
     if (!token || projectId === undefined) {
       close();
       return false;
@@ -173,17 +174,17 @@ export function useComposeMentionMenu({
       load(token.query, token.tokenStart);
     }, token.query ? SEARCH_DEBOUNCE_MS : 0);
     return true;
-  }, [clearTimer, close, computePlacement, enabled, load, projectId]);
+  }, [clearTimer, close, computePlacement, load, projectId]);
 
   const onCaretMove = useCallback(() => {
     const el = textAreaRef.current;
-    if (!enabled || !el) return;
+    if (!el) return;
     if (consumedKeyRef.current) {
       consumedKeyRef.current = false;
       return;
     }
     handleInput(el.value, el.selectionStart ?? el.value.length);
-  }, [enabled, handleInput, textAreaRef]);
+  }, [handleInput, textAreaRef]);
 
   const select = useCallback((target: number) => {
     const item = itemsRef.current[target];
@@ -192,6 +193,7 @@ export function useComposeMentionMenu({
     if (!mention || !el) return;
     const caret = el.selectionStart ?? el.value.length;
     const { nextValue, nextCaret } = insertMentionText(el.value, tokenStartRef.current, caret, mention.displayName);
+    pickedMentionsRef.current = [...pickedMentionsRef.current, mention];
     setValue(nextValue);
     onPickMention(mention);
     consumedKeyRef.current = true;
@@ -203,7 +205,7 @@ export function useComposeMentionMenu({
   }, [close, onPickMention, setValue, textAreaRef]);
 
   const onKeyDown = useCallback((event: React.KeyboardEvent): boolean => {
-    if (!enabled || !openRef.current) return false;
+    if (!openRef.current) return false;
     const list = itemsRef.current;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const next = nextSelectableMentionIndex(list, indexRef.current, event.key === "ArrowDown" ? 1 : -1, HEADING_TYPES);
@@ -228,7 +230,7 @@ export function useComposeMentionMenu({
       return true;
     }
     return false;
-  }, [close, enabled, select]);
+  }, [close, select]);
 
   useEffect(() => {
     if (!open) return;
@@ -246,7 +248,7 @@ export function useComposeMentionMenu({
     controllerRef.current?.abort();
   }, []);
 
-  const menu = enabled && open && placement ? (
+  const menu = open && placement ? (
     <div
       ref={menuRef}
       id={MENU_DOM_ID}
@@ -256,9 +258,8 @@ export function useComposeMentionMenu({
         left: placement.left,
         width: placement.width,
         ...(placement.top !== undefined ? { top: placement.top } : { bottom: placement.bottom }),
-        zIndex: 9999,
       }}
-      className="rounded-md shadow-xl bg-[var(--bg-editor-menu)]"
+      className="z-popup rounded-md shadow-xl bg-modalBackground"
       onMouseDown={(event) => event.preventDefault()}
     >
       <MentionListRows

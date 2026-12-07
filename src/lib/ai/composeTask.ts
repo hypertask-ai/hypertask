@@ -11,7 +11,7 @@ import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
 import { extractTaskProperties, extractTitleAndDescription } from "@/utils/aiWriterUtils";
 import { escapeHtml } from "@/utils/htmlEscape";
 import { extractTaskWriterMedia, extractTaskWriterPromptMedia, createTaskWriterMediaTokenFactory, restoreTaskWriterMedia, stripTaskWriterMediaTokens } from "./taskWriterMedia";
-import { extractTaskWriterMentions, restoreTaskWriterMentions, stripTaskWriterMentionTokens, type ComposeTaskMention } from "./taskWriterMentions";
+import type { ComposeTaskMention, TaskWriterMentionExtraction } from "./taskWriterMentions";
 import { startCreateTaskUpload, bindCreateTaskUploads, createTaskUploadById, retryCreateTaskUpload } from "@/lib/createTaskAttachmentUploads";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
 import { getActiveFiltersFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -101,7 +101,10 @@ export async function createComposedTask({
     return { fileName: file.name, url, mimeType: file.type };
   }));
   const nextMediaToken = createTaskWriterMediaTokenFactory(text, ...uploads.flatMap(({ url, fileName }) => [url, fileName]));
-  const mentionExtraction = mentions?.length ? extractTaskWriterMentions(text, mentions) : { text, tokens: [], activeMentions: [], legend: "" };
+  const mentionTools = mentions?.length ? await import("./taskWriterMentions") : null;
+  const mentionExtraction: TaskWriterMentionExtraction = mentionTools && mentions
+    ? mentionTools.extractTaskWriterMentions(text, mentions)
+    : { text, tokens: [], activeMentions: [], legend: "" };
   const noteText = mentionExtraction.text;
   const mentionLegend = mentionExtraction.tokens.length ? `\n\n${mentionExtraction.legend}` : "";
   const optedOut = inlineAgentImages && imageEmbeddingOptOut(text);
@@ -235,8 +238,14 @@ export async function createComposedTask({
           body += `<p><a href="${escapeHtml(file.url)}">${escapeHtml(file.fileName)}</a></p>`;
         }
       }
-      const restoredTitle = stripTaskWriterMentionTokens(stripTaskWriterMediaTokens(draft.title), mentionExtraction.tokens) || text.trim();
-      return { ...draft, title: restoredTitle, description: restoreTaskWriterMentions(body, mentionExtraction.tokens) };
+      const mediaTitle = stripTaskWriterMediaTokens(draft.title) || text.trim();
+      const restoredTitle = mentionExtraction.tokens.length
+        ? mentionTools?.stripTaskWriterMentionTokens(mediaTitle, mentionExtraction.tokens) || mediaTitle
+        : mediaTitle;
+      const restoredDescription = mentionExtraction.tokens.length
+        ? mentionTools?.restoreTaskWriterMentions(body, mentionExtraction.tokens) ?? body
+        : body;
+      return { ...draft, title: restoredTitle, description: restoredDescription };
     });
     skills = readTaskWriterSkills(response.headers?.get(TASK_WRITER_SKILLS_HEADER));
   } catch (error) {

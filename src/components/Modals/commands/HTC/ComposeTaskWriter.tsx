@@ -43,7 +43,6 @@ import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
 import { Plus, X } from "lucide-react";
 import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
-import { HTPR_10132_TASK_WRITER_MENTIONS_FLAG } from "@/lib/flags/definitions/htpr-10132-task-writer-mentions";
 import { useComposeMentionMenu } from "./useComposeMentionMenu";
 import { composeTaskMentionKey, type ComposeTaskMention } from "@/lib/ai/taskWriterMentions";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
@@ -84,7 +83,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
   const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
   const sharedPlusMenu = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
-  const mentionsEnabled = useFlag(HTPR_10132_TASK_WRITER_MENTIONS_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
@@ -180,8 +178,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const writerModel = useTaskWriterModel(targetBoard);
   const skillMenu = useSkillSlashMenu({ textAreaRef: input, setValue: setText });
   const mentionMenu = useComposeMentionMenu({
-    enabled: mentionsEnabled,
     projectId: targetBoardId,
+    pickedMentions,
     textAreaRef: input,
     setValue: (value: string) => {
       typedTextNotRendered.current = value;
@@ -215,7 +213,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     textHeldUntilRendered.current = null;
     setText(next);
     const caretAt = start + mark.length;
-    if (mentionsEnabled) mentionMenu.onInput(next, caretAt);
+    mentionMenu.onInput(next, caretAt);
     requestAnimationFrame(() => {
       const nextField = input.current;
       if (!nextField) return;
@@ -403,7 +401,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       const composed = await createComposedTask({
         text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
-        ...(mentionsEnabled ? { mentions: pickedMentions } : {}),
+        ...(pickedMentions.length ? { mentions: pickedMentions } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
         ...(showProgress ? { onProgress: (next: ComposeTaskStage) => { if (mounted.current) setStage(next); } } : {}),
@@ -595,7 +593,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   });
 
   return (
-    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={skillMenuEnabled && skillMenu.menu ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
+    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={(skillMenuEnabled && skillMenu.menu) || mentionMenu.open ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
       onDragOver={(event) => { if (!writing && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={(event) => {
         if (!event.dataTransfer.files.length) return;
@@ -621,16 +619,16 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 setInputFocused(false);
                 if (skillMenuEnabled) requestAnimationFrame(skillMenu.close);
               }}
-              onClick={skillMenuEnabled || mentionsEnabled ? () => {
-                if (mentionsEnabled) mentionMenu.onCaretMove();
+              onClick={() => {
+                mentionMenu.onCaretMove();
                 if (skillMenuEnabled) skillMenu.onCaretMove();
-              } : undefined}
-              onKeyUp={skillMenuEnabled || mentionsEnabled ? (event) => {
+              }}
+              onKeyUp={(event) => {
                 if (skillMenuConsumedKey.current) return;
                 if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) return;
-                if (mentionsEnabled) mentionMenu.onCaretMove();
+                mentionMenu.onCaretMove();
                 if (skillMenuEnabled) skillMenu.onCaretMove();
-              } : undefined}
+              }}
               value={text}
               onChange={(event) => {
                 if (focusProxy) delete focusProxy.pendingEnter;
@@ -638,7 +636,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 textHeldUntilRendered.current = null;
                 setText(event.target.value);
                 const caretAt = event.target.selectionStart ?? event.target.value.length;
-                if (mentionsEnabled) mentionMenu.onInput(event.target.value, caretAt);
+                mentionMenu.onInput(event.target.value, caretAt);
                 if (skillMenuEnabled) skillMenu.onInput(event.target.value, caretAt);
               }}
               rows={mobile ? 3 : 2}
@@ -653,7 +651,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               }}
               disabled={dictating}
               onKeyDown={(event) => {
-                const mentionConsumed = mentionsEnabled && !event.nativeEvent.isComposing && mentionMenu.onKeyDown(event);
+                const mentionConsumed = !event.nativeEvent.isComposing && mentionMenu.onKeyDown(event);
                 if (mentionConsumed) return;
                 skillMenuConsumedKey.current = skillMenuEnabled && !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
                 if (skillMenuConsumedKey.current) return;
@@ -677,7 +675,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               }}
             />
             {skillMenuEnabled && skillMenu.menu}
-            {mentionsEnabled && mentionMenu.menu}
+            {mentionMenu.menu}
             {!newTaskWindow && !phoneTaskWriterSheet && attachments}
             {plusLayout ? (
               <div data-compose-plus-row className="flex w-full items-center justify-between pt-2">

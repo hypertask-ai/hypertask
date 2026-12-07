@@ -621,13 +621,6 @@ If yes, send.`],
             - NEVER replace an input media token with a link or an HTML media tag. The application restores the original HTML after your response.
             - If the input has no media tokens, do not create any.
             - If a client sends raw <img>, video, iframe, audio, or embed HTML instead, reproduce every such node verbatim and never copy media from related context.
-
-            <h3>MENTION PLACEHOLDERS</h3>
-            - A note may already contain mention tokens like [[HT_MENTION_1]], and a <MENTION_PLACEHOLDERS> legend names the person or agent behind each token.
-            - Keep every input mention token exactly once, unchanged, in the HTML description where that person or agent belongs.
-            - NEVER put a mention token in the <h1 id="ai-generated-task-title"> title.
-            - NEVER alter or invent a mention token. The application restores the real mention HTML after your response.
-            - If the input has no mention tokens, do not create any.
             - `, `
             </INSTRUCTIONS>
 

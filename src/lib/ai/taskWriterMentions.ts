@@ -25,7 +25,7 @@ const TAG_SPLIT_RE = /(<[^>]*>)/;
 const TEXT_BOUNDARY = "(^|[^\\w])";
 const TEXT_END = "(?=$|[^A-Za-z0-9_])";
 const MAX_QUERY_LENGTH = 48;
-const QUERY_RE = /(?:^|[\s(])@([^\n]*)$/;
+const QUERY_RE = /(?:^|[\s(])@([^@\n]*)$/;
 const COMPOSE_HEADINGS = ["peopleHeading", "agentHeading"] as const;
 
 function escapeRegExp(value: string): string {
@@ -49,12 +49,18 @@ export function mentionSpanHtml(mention: ComposeTaskMention): string {
 export function detectMentionQuery(
   value: string,
   caret: number,
+  pickedMentions: readonly ComposeTaskMention[] = [],
 ): { tokenStart: number; query: string } | null {
   const upto = value.slice(0, Math.max(0, Math.min(caret, value.length)));
   const match = QUERY_RE.exec(upto);
   if (!match) return null;
   const query = match[1];
   if (/^\s/.test(query) || query.length > MAX_QUERY_LENGTH) return null;
+  const lowered = query.toLowerCase();
+  for (const mention of pickedMentions) {
+    const completed = `${mention.displayName.trim().toLowerCase()} `;
+    if (completed.length > 1 && lowered.startsWith(completed)) return null;
+  }
   return { tokenStart: upto.length - query.length - 1, query };
 }
 

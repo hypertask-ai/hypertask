@@ -238,34 +238,9 @@ test("titles never show a raw token", () => {
   assert.equal(stripTaskWriterMentionTokens("Plain title", extraction.tokens), "Plain title");
 });
 
-test("the flag definition carries this ticket's release contract", () => {
-  const definition = loadTypeScriptModule(
-    path.join(root, "src/lib/flags/definitions/htpr-10132-task-writer-mentions.ts")
-  );
-  assert.equal(definition.HTPR_10132_TASK_WRITER_MENTIONS_FLAG, "htpr-10132-task-writer-mentions");
-  assert.deepEqual(
-    {
-      key: definition.default.key,
-      kind: definition.default.kind,
-      defaultMode: definition.default.defaultMode,
-      shippedOn: definition.default.shippedOn,
-      risk: definition.default.releaseRisk.risk,
-    },
-    {
-      key: "htpr-10132-task-writer-mentions",
-      kind: "feature",
-      defaultMode: "OWNER_AND_QA",
-      shippedOn: "2026-12-07",
-      risk: "small",
-    }
-  );
-  assert.match(definition.default.releaseRisk.reason, /Off keeps current Ctrl\+J behavior\./);
-});
-
-test("the writer gates the picker and its mentions argument on the ticket flag", () => {
-  const writer = fs.readFileSync(path.join(root, "src/components/Modals/commands/HTC/ComposeTaskWriter.tsx"), "utf8");
-  assert.match(writer, /const mentionsEnabled = useFlag\(HTPR_10132_TASK_WRITER_MENTIONS_FLAG\);/);
-  assert.match(writer, /\{mentionsEnabled && mentionMenu\.menu\}/);
-  assert.match(writer, /if \(mentionsEnabled\) mentionMenu\.onInput\(event\.target\.value, caretAt\);/);
-  assert.match(writer, /\.\.\.\(mentionsEnabled \? \{ mentions: pickedMentions \} : \{\}\),/);
+test("a completed mention is not reopened by the text typed after it", () => {
+  assert.equal(detectMentionQuery("@Valentin Ye please review", 26, [person]), null);
+  assert.deepEqual(detectMentionQuery("@Valentin Ye please ask @Sc", 27, [person]), { tokenStart: 24, query: "Sc" });
+  assert.deepEqual(detectMentionQuery("@Valentin Ye", 12, [person]), { tokenStart: 0, query: "Valentin Ye" });
+  assert.deepEqual(detectMentionQuery("ask @Valentin Ye and @", 22, [person]), { tokenStart: 21, query: "" });
 });

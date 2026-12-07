@@ -371,6 +371,8 @@ async function withCompose(options, check) {
     "@/components/Common/Tooltip": { default: () => null },
     "@/components/AI_CHAT/ChatScopeChip": {}, "@/components/Modals/MoveTaskToBoard": {},
     "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu": { useSkillSlashMenu: () => ({ onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, menu: null }) },
+    "./useComposeMentionMenu": { useComposeMentionMenu: () => ({ open: false, onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, menu: null }) },
+    "@/lib/ai/taskWriterMentions": { composeTaskMentionKey: (mention) => mention.kind === "person" ? `person:${mention.userId}` : `agent:${mention.agentId}` },
     "@/lib/createTaskAttachmentUploads": { discardUnboundCreateTaskUploads() {} },
   }).default;
   global.fetch = async (url, init) => {
