@@ -178,11 +178,14 @@ export function useComposeMentionMenu({
     if (!openRef.current) {
       openRef.current = true;
       setOpen(true);
-      setItems([]);
-      itemsRef.current = [];
-      indexRef.current = 0;
-      setSelectedIndex(0);
     }
+    generationRef.current += 1;
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    itemsRef.current = [];
+    indexRef.current = 0;
+    setItems([]);
+    setSelectedIndex(0);
     setLoading(true);
     setPlacement(computePlacement(token.tokenStart));
     clearTimer();

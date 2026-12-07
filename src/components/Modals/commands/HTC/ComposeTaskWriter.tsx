@@ -183,13 +183,14 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     setValue: (value: string) => { typedTextNotRendered.current = value; textHeldUntilRendered.current = null; setText(value); },
     onPickMention: (mention) => setPickedMentions((current) => [...current, mention]),
   });
-  const mentionBoardRef = useRef(targetBoardId);
+  const previousBoardIdRef = useRef<number | undefined>(targetBoardId);
   useEffect(() => {
-    if (mentionBoardRef.current === targetBoardId) return;
-    mentionBoardRef.current = targetBoardId;
+    const previousBoardId = previousBoardIdRef.current;
+    previousBoardIdRef.current = targetBoardId;
+    if (previousBoardId === undefined || targetBoardId === undefined || previousBoardId === targetBoardId) return;
     setPickedMentions([]);
-    mentionMenu.reset();
-  }, [targetBoardId, mentionMenu.reset]);
+    mentionMenu.close();
+  }, [targetBoardId, mentionMenu.close]);
   const skillMenuConsumedKey = useRef(false);
   useEffect(() => {
     if (!mentionMenu.open || !skillMenu.menu) return;
@@ -200,10 +201,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   };
   useEffect(() => {
     if (active) return;
-    setPickedMentions([]);
     setBoardPickerOpen(false);
     closePlusMenu();
   }, [active]);
+  useEffect(() => { if (!text) setPickedMentions([]); }, [text]);
   const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
   const insertContextMark = () => {
     const field = input.current;
