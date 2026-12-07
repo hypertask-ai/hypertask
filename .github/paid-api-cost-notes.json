@@ -298,5 +298,15 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9976 replaces the existing same-origin axios archived-items reads with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/9976"
+  },
+  "src/components/Modals/commands/HTC/useComposeMentionMenu.tsx:2f94afa3e96729de818242f4f8cc62bbe24a63b1b0cff29c5ea1b583ff9a65b7": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10132 types @ in the Ctrl+J task writer and searches board people and agents through Hypertask's existing same-origin /api/tasks/searchByParam route, one request per typed query and no paid provider, model or third-party API.",
+    "source": "https://app.hypertask.ai/detail/project-15/10132"
+  },
+  "src/lib/ai/composeTask.ts:02022698e2466023ce7596bb3172a86643994b37606ab8698c5e85bdf53ea0a7": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10132 appends the compact mention placeholder legend to the existing Ctrl+J same-origin task writer request only when users pick mentions. No new provider, request or token budget beyond that same request.",
+    "source": "https://app.hypertask.ai/detail/project-15/10132"
   }
 }
