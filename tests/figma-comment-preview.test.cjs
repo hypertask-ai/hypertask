@@ -174,7 +174,7 @@ test("the preview endpoint caches and never asks for a live embed", () => {
   assert.match(route, /MAX_PREVIEW_IMAGES = 2/);
   assert.match(route, /"jpg"/);
   assert.match(route, /"0.5"/);
-  assert.match(route, /\/meta/);
+  assert.match(route, /"depth", "1"/);
   assert.match(route, /\/nodes/);
   assert.match(route, /COMPONENT_SET/);
   assert.doesNotMatch(route, /cache: "no-store"/);

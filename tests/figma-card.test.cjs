@@ -125,6 +125,18 @@ test("turns stored figma iframes into inert card placeholders", () => {
   );
 });
 
+test("decodes escaped iframe attributes before reading the figma url", () => {
+  const embedSrc = `https://www.figma.com/embed?embed_host=hypertask&amp;url=${encodeURIComponent(FIGMA)}`;
+  const html = `<p>Design</p><iframe src="${embedSrc}"></iframe>`;
+  const replaced = replaceFigmaEmbedsWithPlaceholders(html);
+
+  assert.doesNotMatch(replaced, /<iframe/);
+  assert.equal(
+    replaced,
+    `<p>Design</p><div data-figma-card-url="${FIGMA.replace(/&/g, "&amp;")}"></div>`,
+  );
+});
+
 test("caches resolved previews and deduplicates only in-flight requests", async () => {
   activeAccountId = 11;
   const url = `https://www.figma.com/design/${KEY}/Cached?node-id=1-2`;

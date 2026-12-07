@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getFigmaAuthenticatedUser } from "@/app/api/figma/_lib";
-import { getFigmaAccessToken } from "@/lib/figma/connection";
+import { getFigmaAccessToken, getFigmaConnection } from "@/lib/figma/connection";
 import {
   normalizeFigmaCacheKeyUrl,
   parseFigmaDisplayTitle,
@@ -18,7 +18,7 @@ const PREVIEW_CACHE_TIMEOUT_MS = 750;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 const MAX_OEMBED_BYTES = 64 * 1024;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
-const MAX_META_BYTES = 256 * 1024;
+const MAX_SUMMARY_BYTES = 256 * 1024;
 const MAX_NODES_BYTES = 512 * 1024;
 const MAX_IMAGES_BYTES = 256 * 1024;
 const MAX_PREVIEW_IMAGES = 2;
@@ -193,24 +193,24 @@ const getNodeTitle = async (
   return typeof name === "string" && name.trim() ? name.trim() : undefined;
 };
 
-const getFileTitle = async (
+const getFileSummary = async (
   target: FigmaTarget,
   token: string,
 ): Promise<{ title?: string; thumbnailUrl?: string }> => {
-  const metaUrl = new URL(
-    `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}/meta`,
+  const summaryUrl = new URL(
+    `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}`,
   );
-  const data = (await fetchJson(metaUrl, MAX_META_BYTES, token)) as {
-    file?: { name?: unknown; thumbnail_url?: unknown };
+  summaryUrl.searchParams.set("depth", "1");
+  const data = (await fetchJson(summaryUrl, MAX_SUMMARY_BYTES, token)) as {
+    name?: unknown;
+    thumbnailUrl?: unknown;
   };
   return {
     title:
-      typeof data.file?.name === "string" && data.file.name.trim()
-        ? data.file.name.trim()
+      typeof data.name === "string" && data.name.trim()
+        ? data.name.trim()
         : undefined,
-    thumbnailUrl: isHttpsUrl(data.file?.thumbnail_url)
-      ? data.file.thumbnail_url
-      : undefined,
+    thumbnailUrl: isHttpsUrl(data.thumbnailUrl) ? data.thumbnailUrl : undefined,
   };
 };
 
@@ -306,9 +306,21 @@ const withCacheDeadline = <T>(promise: Promise<T>): Promise<T | null> =>
     );
   });
 
-const previewCacheKey = (userId: number, figmaUrl: string) =>
+const previewCacheKey = (
+  userId: number,
+  figmaUserId: string | null,
+  token: string,
+  figmaUrl: string,
+) =>
   `${PREVIEW_CACHE_PREFIX}${createHash("sha256")
-    .update(`${userId}:${normalizeFigmaCacheKeyUrl(figmaUrl)}`)
+    .update(
+      [
+        userId,
+        figmaUserId ?? "none",
+        createHash("sha256").update(token).digest("hex"),
+        normalizeFigmaCacheKeyUrl(figmaUrl),
+      ].join(":"),
+    )
     .digest("hex")}`;
 
 const isPreviewPayload = (value: unknown): value is FigmaPreviewPayload => {
@@ -389,10 +401,6 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const cacheKey = previewCacheKey(principal.userId, figmaUrl.toString());
-  const cached = await readPreviewCache(cacheKey);
-  if (cached) return previewResponse(cached, PREVIEW_CACHE_CONTROL);
-
   let token: string | null | undefined;
   let degraded = false;
   try {
@@ -417,6 +425,21 @@ export async function GET(request: NextRequest) {
       },
       PREVIEW_CACHE_CONTROL,
     );
+  }
+
+  let cacheKey: string | null = null;
+  if (token) {
+    const connection = await getFigmaConnection(principal.userId).catch(
+      () => null,
+    );
+    cacheKey = previewCacheKey(
+      principal.userId,
+      connection?.figmaUserId ?? null,
+      token,
+      figmaUrl.toString(),
+    );
+    const cached = await readPreviewCache(cacheKey);
+    if (cached) return previewResponse(cached, PREVIEW_CACHE_CONTROL);
   }
 
   const target = parseFigmaTarget(figmaUrl);
@@ -452,14 +475,14 @@ export async function GET(request: NextRequest) {
         name: nodeTitle ?? image.name,
       }));
     } else {
-      const [nodes, meta] = await Promise.all([
+      const [nodes, summary] = await Promise.all([
         getFileTree(target, token).catch(() => [] as PreviewNode[]),
-        getFileTitle(target, token).catch(
+        getFileSummary(target, token).catch(
           (): { title?: string; thumbnailUrl?: string } => ({}),
         ),
       ]);
-      title = meta.title;
-      fileThumbnailUrl = meta.thumbnailUrl;
+      title = summary.title;
+      fileThumbnailUrl = summary.thumbnailUrl;
       previewImages = nodes.length
         ? await getRenderedImages(target, nodes, token).catch(
             () => [] as FigmaPreviewImage[],
@@ -492,6 +515,6 @@ export async function GET(request: NextRequest) {
   const cacheControl = degraded
     ? NO_STORE_CACHE_CONTROL
     : PREVIEW_CACHE_CONTROL;
-  if (!degraded) await writePreviewCache(cacheKey, preview);
+  if (!degraded && cacheKey) await writePreviewCache(cacheKey, preview);
   return previewResponse(preview, cacheControl);
 }

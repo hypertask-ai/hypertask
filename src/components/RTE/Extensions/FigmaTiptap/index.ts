@@ -4,8 +4,15 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import {
   buildFigmaEmbedSrc,
   extractFigmaUrlFromEmbedSrc,
+  loadFigmaPreview,
+  normalizeFigmaCacheKeyUrl,
+  type FigmaPreviewData,
 } from '@/lib/figma/figmaCard';
-import { createFigmaCardElement, type FigmaCardElement } from './figmaCardElement';
+import {
+  createFigmaCardElement,
+  readPreviewScope,
+  type FigmaCardElement,
+} from './figmaCardElement';
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -18,6 +25,26 @@ declare module '@tiptap/core' {
 
 const figmaRegex =
   /https:\/\/[\w\.-]+\.?figma.com\/([\w-]+)\/([0-9a-zA-Z]{22,128})(?:\/.*)?$/;
+
+const oembedRequests = new Map<string, Promise<FigmaPreviewData>>();
+
+const prefetchPreview = (src: string) => {
+  const figmaUrl = extractFigmaUrlFromEmbedSrc(src);
+  if (!figmaUrl) return;
+  const cacheKey = normalizeFigmaCacheKeyUrl(figmaUrl);
+  if (oembedRequests.has(cacheKey)) return;
+
+  const request = loadFigmaPreview(figmaUrl, readPreviewScope(), readPreviewScope).catch(
+    (): FigmaPreviewData => ({}),
+  );
+  oembedRequests.set(cacheKey, request);
+  const clearSettled = () => {
+    if (oembedRequests.get(cacheKey) === request) {
+      oembedRequests.delete(cacheKey);
+    }
+  };
+  void request.then(clearSettled, clearSettled);
+};
 
 export const Figma = Node.create({
   name: 'figma',
@@ -78,6 +105,7 @@ export const Figma = Node.create({
       const dom = document.createElement('div');
       dom.setAttribute('contenteditable', 'false');
       let card: FigmaCardElement | null = null;
+      let currentSrc = String(node.attrs.src ?? '');
 
       const mount = (src: string) => {
         const figmaUrl = extractFigmaUrlFromEmbedSrc(src);
@@ -91,15 +119,17 @@ export const Figma = Node.create({
         card = next;
       };
 
-      mount(String(node.attrs.src ?? ''));
+      mount(currentSrc);
 
       return {
         dom,
         update: (updatedNode) => {
           if (updatedNode.type !== node.type) return false;
-          if (updatedNode.attrs.src === node.attrs.src) return true;
+          const nextSrc = String(updatedNode.attrs.src ?? '');
+          if (nextSrc === currentSrc) return true;
+          currentSrc = nextSrc;
           card?.destroy();
-          mount(String(updatedNode.attrs.src ?? ''));
+          mount(nextSrc);
           return true;
         },
         ignoreMutation: () => true,
@@ -132,6 +162,7 @@ export const Figma = Node.create({
                     this.type.create({ src: embedSrc })
                   )
                 );
+                prefetchPreview(embedSrc);
                 event.preventDefault();
                 return true;
               }
@@ -165,6 +196,7 @@ export const Figma = Node.create({
                       this.type.create({ src: embedSrc })
                     )
                   );
+                  prefetchPreview(embedSrc);
                   return true;
                 }
               }

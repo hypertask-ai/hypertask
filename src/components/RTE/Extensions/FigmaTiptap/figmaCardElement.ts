@@ -51,7 +51,7 @@ const readConnectionVersion = () => {
   return cookie ? cookie.slice(prefix.length) : "";
 };
 
-const readPreviewScope = (): FigmaPreviewScope => ({
+export const readPreviewScope = (): FigmaPreviewScope => ({
   accountId: getActiveAccountId(),
   connectionVersion: readConnectionVersion(),
 });

@@ -12,6 +12,7 @@ let principalError;
 let accessToken;
 let tokenError;
 let tokenUserIds;
+let figmaConnection;
 let calls;
 let handler;
 let configured;
@@ -40,6 +41,7 @@ stub("src/lib/figma/connection.ts", {
     if (tokenError) throw new Error("token lookup failed");
     return accessToken;
   },
+  getFigmaConnection: async () => figmaConnection,
 });
 
 const cacheStore = new Map();
@@ -77,6 +79,7 @@ function reset() {
   principalError = false;
   tokenError = false;
   accessToken = "viewer-token";
+  figmaConnection = { figmaUserId: "figma-a", figmaUserName: "Viewer" };
   tokenUserIds = [];
   calls = [];
   cacheStore.clear();
@@ -205,7 +208,7 @@ test("node links fetch a jpg frame and its title in parallel", async () => {
   );
 });
 
-test("file links read the tiny meta endpoint and cap the frames", async () => {
+test("file links read the tiny depth-1 file summary and cap the frames", async () => {
   const frames = Array.from({ length: 4 }, (_, index) => ({
     id: `${index + 1}:${index + 2}`,
     name: `Frame ${index + 1}`,
@@ -213,13 +216,14 @@ test("file links read the tiny meta endpoint and cap the frames", async () => {
   }));
   handler = (url) => {
     if (url.hostname === "www.figma.com") return json(COVER);
-    if (url.pathname.endsWith("/meta")) {
+    if (url.searchParams.get("depth") === "1") {
       return json({
-        file: { name: "Checkout file", thumbnail_url: "https://s3-alpha.figma.com/meta.jpg" },
+        name: "Checkout file",
+        thumbnailUrl: "https://s3-alpha.figma.com/meta.jpg",
       });
     }
     if (url.pathname.endsWith("/nodes")) throw new Error("no node lookup");
-    if (url.searchParams.get("depth")) {
+    if (url.searchParams.get("depth") === "2") {
       return json({
         name: "Checkout file",
         document: { children: [{ children: frames }] },
@@ -241,16 +245,24 @@ test("file links read the tiny meta endpoint and cap the frames", async () => {
     body.previewImages.map(({ name }) => name),
     ["Frame 1", "Frame 2"],
   );
-  const metaCall = calls.find(({ url }) => url.pathname.endsWith("/meta"));
-  assert.ok(metaCall, "the meta endpoint must be read for file links");
+  assert.equal(
+    calls.some(({ url }) => url.pathname.endsWith("/meta")),
+    false,
+    "the metadata endpoint is not requested",
+  );
+  const summaryCall = calls.find(
+    ({ url }) => url.searchParams.get("depth") === "1",
+  );
+  assert.ok(summaryCall, "the depth-1 file summary must be read for file links");
+  assert.equal(summaryCall.init.headers.Authorization, "Bearer viewer-token");
 });
 
 test("reads section frames from modern files", async () => {
   handler = (url) => {
     if (url.hostname === "www.figma.com") return json(COVER);
-    if (url.pathname.endsWith("/meta")) return json({ file: {} });
+    if (url.searchParams.get("depth") === "1") return json({});
     if (url.pathname.endsWith("/nodes")) throw new Error("unexpected node lookup");
-    if (url.searchParams.get("depth")) {
+    if (url.searchParams.get("depth") === "2") {
       return json({
         document: {
           children: [
@@ -295,6 +307,29 @@ test("serves repeat views from the redis cache with no upstream call", async () 
   assert.ok(calls.length > 0);
   assert.equal(cacheStore.size >= 1, true);
   assert.equal(fetchCount > 0, true);
+});
+
+test("partitions cached previews by the connected figma account", async () => {
+  const first = await GET(request());
+  const firstBody = await first.json();
+  assert.equal(cacheStore.size, 1);
+  assert.equal(first.headers.get("cache-control"), CACHED);
+
+  figmaConnection = { figmaUserId: "figma-b", figmaUserName: "Other" };
+  accessToken = "other-token";
+  calls = [];
+  const reconnected = await GET(request());
+  assert.ok(calls.length > 0, "a reconnected account bypasses the old preview");
+  assert.deepEqual(await reconnected.json(), firstBody);
+  assert.equal(cacheStore.size, 2);
+
+  accessToken = null;
+  calls = [];
+  const disconnected = await GET(request());
+  const body = await disconnected.json();
+  assert.equal(body.canConnectFigma, true);
+  assert.equal(body.previewImages, undefined);
+  assert.ok(calls.length > 0, "a disconnected viewer never reads a cached preview");
 });
 
 test("keeps the cover fallback when Figma denies the frames", async () => {

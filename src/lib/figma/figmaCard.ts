@@ -122,13 +122,28 @@ const escapeAttribute = (value: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 
+const HTML_ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&#x27;": "'",
+};
+
+const decodeHtmlEntities = (value: string) =>
+  value.replace(/&(?:amp|lt|gt|quot|#39|#x27);/gi, (entity) => {
+    const decoded = HTML_ENTITIES[entity.toLowerCase()];
+    return decoded ?? entity;
+  });
+
 export const replaceFigmaEmbedsWithPlaceholders = (html: string): string => {
   if (!html.toLowerCase().includes("figma")) return html;
 
   return html.replace(
     IFRAME_SRC_PATTERN,
     (match, _quote: string, src: string) => {
-      const figmaUrl = extractFigmaUrlFromEmbedSrc(src);
+      const figmaUrl = extractFigmaUrlFromEmbedSrc(decodeHtmlEntities(src));
       if (!figmaUrl) return match;
       return `<div data-figma-card-url="${escapeAttribute(figmaUrl)}"></div>`;
     },
@@ -143,18 +158,20 @@ const figmaPreviewCacheKey = (
 
 type ResolvedPreview = { data: FigmaPreviewData; expiresAt: number };
 
-const resolvedPreviews = new Map<string, ResolvedPreview>();
-const pendingPreviews = new Map<string, Promise<FigmaPreviewData>>();
+const resolvedPreviews: Record<string, ResolvedPreview> = Object.create(null);
+const pendingPreviews: Record<string, Promise<FigmaPreviewData>> =
+  Object.create(null);
 
 const rememberPreview = (cacheKey: string, data: FigmaPreviewData) => {
-  if (resolvedPreviews.size >= MAX_CACHED_PREVIEWS) {
-    const oldest = resolvedPreviews.keys().next().value;
-    if (oldest !== undefined) resolvedPreviews.delete(oldest);
+  const keys = Object.keys(resolvedPreviews);
+  if (keys.length >= MAX_CACHED_PREVIEWS) {
+    const oldest = keys[0];
+    if (oldest !== undefined) Reflect.deleteProperty(resolvedPreviews, oldest);
   }
-  resolvedPreviews.set(cacheKey, {
+  resolvedPreviews[cacheKey] = {
     data,
     expiresAt: Date.now() + FIGMA_PREVIEW_CACHE_TTL_MS,
-  });
+  };
 };
 
 export const loadFigmaPreview = (
@@ -163,12 +180,12 @@ export const loadFigmaPreview = (
   readScope: () => FigmaPreviewScope = () => scope,
 ): Promise<FigmaPreviewData> => {
   const cacheKey = figmaPreviewCacheKey(scope, figmaUrl);
-  const cached = resolvedPreviews.get(cacheKey);
+  const cached = resolvedPreviews[cacheKey];
   if (cached && cached.expiresAt > Date.now()) {
     return Promise.resolve(cached.data);
   }
 
-  const pending = pendingPreviews.get(cacheKey);
+  const pending = pendingPreviews[cacheKey];
   if (pending) return pending;
 
   const request = fetch(
@@ -190,10 +207,10 @@ export const loadFigmaPreview = (
   });
 
   const settled = request.finally(() => {
-    if (pendingPreviews.get(cacheKey) === settled) {
-      pendingPreviews.delete(cacheKey);
+    if (pendingPreviews[cacheKey] === settled) {
+      Reflect.deleteProperty(pendingPreviews, cacheKey);
     }
   });
-  pendingPreviews.set(cacheKey, settled);
+  pendingPreviews[cacheKey] = settled;
   return settled;
 };
