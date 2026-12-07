@@ -318,3 +318,13 @@ all four themes; phone keeps the existing hidden-tooltip behavior.
 Compare the composer and chip dimensions against the before capture.
 Flag Off restores the existing board-name title without the shortcut tooltip.
 No tasks need creating.
+
+### Task writer mentions
+
+On `/project?id={id}` at desktop width, click the `New Task` button in the
+left rail to open the task writer without using keyboard shortcuts. On phone
+width, click `Commands` in the top bar and then click the `New Task` tab.
+Fill `Describe the task` with `@` and confirm the mention listbox opens with
+board people and agents from `GET /api/tasks/searchByParam?param=all&projectId={id}`
+(never `POST`). Click a person or agent row and verify `@Name ` is inserted
+into `Describe the task`. Do not submit the task writer.
