@@ -30,7 +30,7 @@ export const getDraftsHelper= async(taskId:number, userId:number )=>{
   }
 }
 
-const pendingDraftSources = new Map<string, AbortController>();
+const pendingDraftSources: Record<string, AbortController | undefined> = Object.create(null);
 const draftGenerations = new Map<string, number>();
 let globalDraftGeneration = 0;
 const draftKey = (taskId: number, type: unknown) => `${taskId}:${String(type)}`;
@@ -39,15 +39,15 @@ export const cancelPendingDraftUpdates = (taskId?: number, type?: unknown) => {
   if (taskId != null && type != null) {
     const key = draftKey(taskId, type);
     draftGenerations.set(key, (draftGenerations.get(key) ?? 0) + 1);
-    pendingDraftSources.get(key)?.abort("Canceled before description save");
-    pendingDraftSources.delete(key);
+    pendingDraftSources[key]?.abort("Canceled before description save");
+    pendingDraftSources[key] = undefined;
     return;
   }
   globalDraftGeneration += 1;
-  for (const source of pendingDraftSources.values()) {
-    source.abort("Canceled before description save");
+  for (const key of Object.keys(pendingDraftSources)) {
+    pendingDraftSources[key]?.abort("Canceled before description save");
+    pendingDraftSources[key] = undefined;
   }
-  pendingDraftSources.clear();
 };
 
 export const updateDraftHelper = async (projectId:number, taskId: number, userId: number, type: any,content:string|undefined, draftId?: number, baseTaskUpdatedAt?: string | Date | null) => {
@@ -64,14 +64,14 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
       ...(baseTaskUpdatedAt != null ? { baseTaskUpdatedAt: baseTaskUpdatedAt instanceof Date ? baseTaskUpdatedAt.toISOString() : baseTaskUpdatedAt } : {}),
     };
 
-    pendingDraftSources.get(key)?.abort('Operation canceled due to new request.');
+    pendingDraftSources[key]?.abort('Operation canceled due to new request.');
 
     const globalGen = globalDraftGeneration;
     const keyGen = (draftGenerations.get(key) ?? 0) + 1;
     draftGenerations.set(key, keyGen);
 
     const source = new AbortController();
-    pendingDraftSources.set(key, source);
+    pendingDraftSources[key] = source;
 
     try {
       const response = await postJsonWithResponse("/api/drafts/updateDraft", requestBody, { signal: source.signal }).catch((error) => {
@@ -83,7 +83,7 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
 
       if (response?.status === 200) return response;
     } finally {
-      if (pendingDraftSources.get(key) === source) pendingDraftSources.delete(key);
+      if (pendingDraftSources[key] === source) pendingDraftSources[key] = undefined;
     }
  } catch (error) {
     console.log("🚀 ~ updateDraft ~ error:", error);

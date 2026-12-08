@@ -206,7 +206,7 @@ test covers this flag off.
   not eyeball: the buttons' right edge must stay left of the title's left
   edge at 900, 1024 and 1100px, and the title must not move at 1180px and
   wider or on a phone.
-- Description draft autosaves carry baseTaskUpdatedAt so late writes after a task save or delete are skipped rather than resurrecting cleared drafts, and PUT /api/tasks/single forwards expectedUpdatedAt, expectedDescription, and expectedTitle guards to return 409 on conflict.
+- Description draft autosaves in `src/components/RTE/useTaskDetailEditorDrafts.tsx` carry baseTaskUpdatedAt so late writes after a task save or delete are skipped rather than resurrecting cleared drafts, and PUT /api/tasks/single forwards expectedUpdatedAt, expectedDescription, and expectedTitle guards to return 409 on conflict.
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/TaskDetailPanels.tsx`, `src/components/Modals/LinksModal/index.tsx`, `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx`, `src/components/RTE/Components/TiptapMainContainer.tsx`, `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorState.tsx`.
 
 ### What proof to collect
