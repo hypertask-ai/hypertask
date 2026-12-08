@@ -5,15 +5,14 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule: load } = require("./helpers/loadModule.cjs");
 
-const micKey = "htpr-8926-comment-mic-pattern";
 const icon = () => React.createElement("svg");
 const empty = () => null;
 const cn = (...values) => values.filter(Boolean).join(" ");
 
-function renderControls({ oneSend, mic = false, mode = "create-comment", inInbox = false, showDeleteComment = true, isRecording = false }) {
+function renderControls({ oneSend, mode = "create-comment", inInbox = false, showDeleteComment = true, isRecording = false }) {
   const tooltips = [];
   const { DesktopAttachment } = load("src/components/Common/AttachmentsUpload/AttachmentControls.tsx", {
-    "@/hooks/useFlag": { useFlag: key => key === micKey && mic },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/utils/undoActions/helperFuncs": { cn },
     "lucide-react": { Check: icon, Paperclip: icon, PencilSparkles: icon, Trash2: props => React.createElement("svg", { id: props.id, "aria-label": props["aria-label"], className: props.className }), Send: icon },
@@ -47,33 +46,31 @@ function renderControls({ oneSend, mic = false, mode = "create-comment", inInbox
 const sendButtons = doc => [...doc.querySelectorAll("button")].filter(button => button.textContent.trim() === "Send");
 const rightGroup = doc => [...doc.querySelector(".attachment-button").children].filter(child => child.tagName === "DIV").pop();
 
-for (const mic of [false, true]) {
-  test(`mic=${mic}: one Send on the right and nothing from the left Send + button`, () => {
-    const { doc } = renderControls({ oneSend: true, mic, inInbox: true });
-    assert.equal(sendButtons(doc).length, 1);
-    const right = rightGroup(doc);
-    assert.ok(right.contains(sendButtons(doc)[0]));
-    assert.ok(right.querySelector("[data-mic]"));
-    const left = doc.querySelector(".attachment-button").firstElementChild;
-    assert.equal(left.textContent.includes("Send"), false);
-    assert.equal(doc.querySelectorAll("button").length, 1);
-  });
+test("one Send on the right and nothing from the left Send + button", () => {
+  const { doc } = renderControls({ oneSend: true, inInbox: true });
+  assert.equal(sendButtons(doc).length, 1);
+  const right = rightGroup(doc);
+  assert.ok(right.contains(sendButtons(doc)[0]));
+  assert.ok(right.querySelector("[data-mic]"));
+  const left = doc.querySelector(".attachment-button").firstElementChild;
+  assert.equal(left.textContent.includes("Send"), false);
+  assert.equal(doc.querySelectorAll("button").length, 1);
+});
 
-  test(`mic=${mic}: trash is the first control, icon only, and Send is the last`, () => {
-    const { doc } = renderControls({ oneSend: true, mic });
-    const row = doc.querySelector(".attachment-button");
-    const first = row.firstElementChild;
-    const trash = first.querySelector("#create-comment-discard-draft-button");
-    assert.ok(trash);
-    assert.equal(first.textContent.trim(), "");
-    assert.equal(trash.getAttribute("aria-label"), "Discard draft");
-    assert.match(trash.getAttribute("class"), /text-icon-dark-gray/);
-    assert.equal(row.querySelectorAll("#create-comment-discard-draft-button").length, 1);
-    const right = rightGroup(doc);
-    assert.equal(right.querySelector("#create-comment-discard-draft-button"), null);
-    assert.equal(right.lastElementChild.textContent.trim(), "Send");
-  });
-}
+test("trash is the first control, icon only, and Send is the last", () => {
+  const { doc } = renderControls({ oneSend: true });
+  const row = doc.querySelector(".attachment-button");
+  const first = row.firstElementChild;
+  const trash = first.querySelector("#create-comment-discard-draft-button");
+  assert.ok(trash);
+  assert.equal(first.textContent.trim(), "");
+  assert.equal(trash.getAttribute("aria-label"), "Discard draft");
+  assert.match(trash.getAttribute("class"), /text-icon-dark-gray/);
+  assert.equal(row.querySelectorAll("#create-comment-discard-draft-button").length, 1);
+  const right = rightGroup(doc);
+  assert.equal(right.querySelector("#create-comment-discard-draft-button"), null);
+  assert.equal(right.lastElementChild.textContent.trim(), "Send");
+});
 
 test("no trash without a draft, Send still on the right", () => {
   const { doc } = renderControls({ oneSend: true, showDeleteComment: false });
@@ -99,7 +96,7 @@ test("Send tooltip names the inbox clearing only when the task is in the inbox",
   assert.deepEqual(plainTip.keyCombination, ["CTRL", "Enter"]);
 });
 
-test("flag on does not move editing controls", () => {
+test("editing a comment or the description does not move the controls", () => {
   const edit = renderControls({ oneSend: true, mode: "read-edit-comments" });
   assert.equal(edit.doc.querySelectorAll("#read-edit-comments-discard-draft-button").length, 0);
   const description = renderControls({ oneSend: true, mode: "read-edit-description" });

@@ -1,4 +1,3 @@
-process.env.FEATURE_FLAG_TYPESCRIPT_PATH = require.resolve("typescript");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,7 +6,6 @@ const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
-const WAITS = "htpr-9245-chat-waits-for-saved-switches";
 const allOff = { aiChatOpenNewTickets: false, aiChatOpenTickets: false, aiChatOpenBoards: false };
 const defaults = { aiChatOpenNewTickets: true, aiChatOpenTickets: false, aiChatOpenBoards: false };
 const atoms = Object.fromEntries([
@@ -70,7 +68,7 @@ function stateHarness(initial, opens) {
   };
 }
 
-function harness({ switches = {}, saved = {}, waits = true, user = { id: 7 }, path: initialPath = "/detail/project-15/1", fetchFailed = false } = {}) {
+function harness({ switches = {}, saved = {}, user = { id: 7 }, path: initialPath = "/detail/project-15/1", fetchFailed = false } = {}) {
   const opens = [];
   const h = hooks();
   const s = stateHarness({
@@ -92,7 +90,6 @@ function harness({ switches = {}, saved = {}, waits = true, user = { id: 7 }, pa
     "htpr-8038-chat-opener-ready": true,
     "htpr-7530-keep-ai-chat-closed": true,
     "htpr-7983-free-mode-signup": true,
-    [WAITS]: waits,
   };
   const server = { data: undefined, dataUpdatedAt: 0, isError: fetchFailed };
   const api = load("src/hooks/General/useAiChatAutoOpen.ts", {
@@ -156,7 +153,7 @@ const providerRestore = (() => {
     ${effects[0]};`);
 })();
 
-function sessionRestoreHarness({ saved = {}, waits = true } = {}) {
+function sessionRestoreHarness({ saved = {} } = {}) {
   const opens = [];
   const h = hooks();
   const s = stateHarness({
@@ -166,7 +163,7 @@ function sessionRestoreHarness({ saved = {}, waits = true } = {}) {
     keepAiChatClosedAtom: false,
     showAIChatInterfaceAtom: false,
   }, opens);
-  const flags = { "htpr-7650-ai-chat-open-switches": true, "htpr-7530-keep-ai-chat-closed": true, [WAITS]: waits };
+  const flags = { "htpr-7650-ai-chat-open-switches": true, "htpr-7530-keep-ai-chat-closed": true };
   const server = { data: undefined, dataUpdatedAt: 0, isError: false };
   const mocks = {
     react: h.react,
@@ -259,12 +256,6 @@ test("a browser that already holds the account switches is not made to wait", ()
   assert.deepEqual(closed.opens, []);
 });
 
-test("with the switch off the chat opens immediately, as it does today", () => {
-  const h = harness({ waits: false });
-  h.render();
-  assert.deepEqual(h.opens, [true]);
-});
-
 test("an account whose saved switches are still unset opens the chat as today", () => {
   const h = harness();
   h.render();
@@ -319,17 +310,4 @@ test("manual chat does not restore an open session before the saved switches arr
   } finally {
     h.restore();
   }
-});
-
-test("the flag is a client-safe bugfix that ships to everyone", async () => {
-  const filename = "src/lib/flags/definitions/htpr-9245-chat-waits-for-saved-switches.ts";
-  const { parseFlagFile } = await import("../.github/scripts/feature-flag-registry.mjs");
-  const file = path.join(root, filename);
-  assert.ok(fs.existsSync(file), `${filename} exists`);
-  const { definition } = parseFlagFile(fs.readFileSync(file, "utf8"), filename);
-  assert.equal(definition.key, WAITS);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason.length > 0);
 });

@@ -15,7 +15,7 @@ test('lazy attachment previews cannot suspend the palette or lose the Compose dr
       assert.equal(input().value, 'Keep this note while the thumbnail loads');
       await React.act(async () => resolvePreview());
       assert.ok(document.querySelector('img[alt="lazy.png"]'));
-      await press('Enter', {}, input());
+      await press('Enter', { ctrlKey: true }, input());
       assert.equal(requests.at(-1).body.text, 'Keep this note while the thumbnail loads');
       assert.equal(requests.at(-1).body.files[0], image);
     });
@@ -105,8 +105,7 @@ test('modified Enter in New Task over a populated form never also saves the form
       const commandKey = apple ? { metaKey: true } : { ctrlKey: true };
       await press('Enter', { code: 'Enter', ...commandKey, ...modifiers });
       assert.deepEqual(formSaves, [], 'document capture must not save the populated form');
-      assert.equal(requests.length, modifiers.shiftKey ? 0 : 1);
-      if (modifiers.shiftKey) await press('Enter', { code: 'Enter', ...commandKey });
+      assert.equal(requests.length, 1);
       await press('k', commandKey, document.body);
       await press('Enter', { code: 'Enter', ...commandKey, altKey: true, shiftKey: true }, document.body);
       assert.deepEqual(formSaves, [], 'the form stays suspended on Search too');
@@ -153,7 +152,7 @@ test('the New Task window shows stage labels in the existing live status and ret
   for (const mobile of [false, true]) {
     await withPalette(t, { mobile, tab: 'compose' }, async ({ type, press, requests, fail, input }) => {
       await type('Write this ticket');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       const progress = requests[0].body.onProgress;
       assert.equal(typeof progress, 'function');
       const status = document.querySelector('[role="status"]');
@@ -168,7 +167,7 @@ test('the New Task window shows stage labels in the existing live status and ret
       await fail();
       assert.equal(input().value, 'Write this ticket');
       assert.ok(document.querySelector('[role="alert"]'));
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       assert.equal(document.querySelector('[role="status"]').textContent, 'Writing your ticket…');
     });
   }
@@ -181,7 +180,7 @@ test('progress steps keep the New Task window height', async (t) => {
     Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 184 });
     t.after(() => { delete proto.offsetHeight; if (original) Object.defineProperty(proto, 'offsetHeight', original); });
     await type('Write this ticket');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     const status = document.querySelector('[role="status"]');
     assert.equal(status.closest('[style]')?.style.minHeight, '184px');
   });
@@ -206,7 +205,7 @@ test('inbox chip shows the rule target and submission uses exactly the displayed
     await withPalette(t, { tab: 'compose', boards: composeBoards, url, inView, previousBoard, recency: { 7: 1, 8: 2 } }, async ({ type, press, requests }) => {
       assert.equal(chip().textContent, composeBoards.find((board) => board.id === expected).title);
       await type('Use this board');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       assert.equal(requests[0].body.project.id, expected);
     });
   }
@@ -232,7 +231,7 @@ test('mixed-board views show a chip; board and ticket views hide it until choosi
       assert.equal(document.activeElement, input());
       assert.deepEqual([input().selectionStart, input().selectionEnd, input().selectionDirection], [3, 7, 'backward']);
       assert.equal(input().value, 'Keep my draft');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       assert.equal(requests[0].body.project.id, 8);
       assert.equal(requests[0].body.existingTaskId, undefined);
     });
@@ -293,7 +292,7 @@ test('board shortcut matches platform footer, filters list, and restores caret a
       assert.equal(document.activeElement, input());
       assert.equal(input().selectionStart, 4);
       assert.equal(requests.length, 0, 'picker Enter must not send the task');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       assert.equal(requests[0].body.project.id, 9);
     });
   }
@@ -332,7 +331,7 @@ test('board chip without a current or remembered board lets the user pick before
     await press('Enter', { code: 'Enter' });
     assert.equal(chip().textContent, 'Design');
     await type('Create on the chosen board');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests[0].body.project.id, 9);
   });
 });
@@ -347,7 +346,7 @@ for (const keepClosedFlag of [false, true]) {
         });
         await press('j', { ctrlKey: true }, document.body);
         await type('Create a task without forcing the chat open');
-        await press('Enter');
+        await press('Enter', { ctrlKey: true });
         await finish();
         assert.equal(cacheAdds.length, 1, 'task creation still succeeds');
         assert.deepEqual(navigations, ['/detail/project-7/44']);
@@ -366,7 +365,7 @@ test('Ctrl+J uses the latest saved veto if it changes while task creation is pen
   await withPalette(t, { open: false, keepClosedFlag: true }, async ({ press, type, finish, values, set, navigations }) => {
     await press('j', { ctrlKey: true }, document.body);
     await type('Create while the preference changes');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     await React.act(async () => {
       set('keepAiChatClosedAtom', true);
       set('showAIChatInterfaceAtom', false);
@@ -510,7 +509,7 @@ test('three-switch creation marks the new ticket and leaves opening to its page 
     });
     await press('j', { ctrlKey: true }, document.body);
     await type('Create a ticket with page-specific chat preferences');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     await finish();
     assert.deepEqual(navigations, ['/detail/project-7/44']);
     assert.equal(values.get('aiChatNewTicketPathAtom'), '/detail/project-7/44');
@@ -565,9 +564,7 @@ for (const mobile of [false, true]) {
     await withPalette(t, { mobile }, async ({ press, input, values }) => {
       const tabs = document.querySelector('[aria-label="Commands mode"]');
       assert.ok(tabs);
-      for (const token of ['[outline:var(--outline-floating-panel)]']) {
-        assert.equal(tabs.classList.contains(token), true);
-      }
+      assert.equal(tabs.classList.contains('[outline:var(--outline-floating-panel)]'), mobile, 'phone keeps the floating tabs outline, desktop tabs sit inside the palette panel');
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
       assert.ok(input());
@@ -724,19 +721,19 @@ test('creation-form New Task handoff preserves board and dismissal, and closes o
         await mountProbe(() => null);
         await press('j', { ctrlKey: true }, document.body);
         await type('An unrelated task');
-        await press('Enter');
+        await press('Enter', { ctrlKey: true });
         await finish();
         assert.deepEqual(closes, [], 'dismissal clears the handoff');
         return;
       }
-      await press('Enter');
+      await press('Enter', { ctrlKey: true });
       assert.equal(requests[0].body.project.id, 2, 'the New Task window keeps the selected board');
       assert.deepEqual(closes, [], 'an in-flight creation does not close the form');
       if (outcome === 'failure') {
         await fail();
         assert.deepEqual(closes, [], 'a failed creation keeps the form open');
         assert.equal(input().value, 'Create on the selected board');
-        await press('Enter');
+        await press('Enter', { ctrlKey: true });
       }
       let popped = Promise.resolve();
       if (mobile) {

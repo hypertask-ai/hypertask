@@ -2,15 +2,13 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-7480-comment-skill-run";
 const inlineFlag = "htpr-7393-comment-inline-ai";
 const keys = {
-  HTPR_7480_COMMENT_SKILL_RUN_FLAG: flag,
   HTPR_7393_COMMENT_INLINE_AI_FLAG: inlineFlag,
 };
 const skill = { slug: "deeper", name: "Deeper", description: "Think deeply", isProject: true };
 
-async function pick({ mode = "create-comment", enabled = true, inline = true, base = false, keyboard = false, targetId = "comment-input", query = "", skills = [skill] } = {}) {
+async function pick({ mode = "create-comment", inline = true, base = false, keyboard = false, targetId = "comment-input", query = "", skills = [skill] } = {}) {
   const view = mount();
   const events = [];
   let writer = false;
@@ -43,7 +41,7 @@ async function pick({ mode = "create-comment", enabled = true, inline = true, ba
   const onEvent = event => events.push(event.detail);
   window.addEventListener("ai-task-writer-trigger", onEvent);
   const load = loader({
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === inlineFlag ? inline : false },
+    "@/hooks/useFlag": { useFlag: key => key === inlineFlag ? inline : false },
     "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
     "@/lib/flags/keys": keys,
     "@/lib/state": { useRecoilState: () => [{ id: 7049 }, () => {}], useSetRecoilState: () => () => {} },
@@ -80,7 +78,7 @@ async function pick({ mode = "create-comment", enabled = true, inline = true, ba
   try {
     await React.act(async () => { view.render(React.createElement(React.Fragment, null, React.createElement(Events), React.createElement(CommandsList, props))); });
     if (!base) {
-      const enabledSkills = mode === "create-comment" || mode === "ai-chat" || (mode === "read-edit-comments" && enabled && inline);
+      const enabledSkills = mode === "create-comment" || mode === "ai-chat" || (mode === "read-edit-comments" && inline);
       const expected = enabledSkills ? skills.filter(skill => ["SKILL", `/${skill.slug}`, skill.slug, skill.name].some(value => value.toLowerCase().includes(query.toLowerCase()))).map(skill => `/${skill.slug}`) : [];
       assert.deepEqual([...view.container.querySelectorAll("li h3:last-child")].map(item => item.textContent), expected, "Menu contains exactly the fetched skill items");
     }
@@ -105,13 +103,11 @@ test("comment skill picks remove only the slash query and open that editor's wri
   }
 });
 
-test("flag-off, inline-writer-off and AI-chat skill picks keep inserting text", async () => {
-  for (const options of [{ enabled: false }, { inline: false }, { mode: "ai-chat" }]) {
+test("inline-writer-off and AI-chat skill picks keep inserting text", async () => {
+  for (const options of [{ inline: false }, { mode: "ai-chat" }]) {
     assert.deepEqual(await pick(options), { content: "Before /deeper  after", events: [], visible: true });
   }
-  for (const options of [{ mode: "read-edit-description" }, { mode: "read-edit-comments", enabled: false }]) {
-    assert.deepEqual(await pick(options), { content: "Before /dee after", events: [], visible: false });
-  }
+  assert.deepEqual(await pick({ mode: "read-edit-description" }), { content: "Before /dee after", events: [], visible: false });
 });
 
 test("non-skill commands and untargeted editors keep their original command behavior", async () => {
@@ -211,14 +207,4 @@ test("writer prompt retains the slash token until the server expands the chosen 
   assert.deepEqual(result.skills.map(item => item.slug), ["deeper"]);
   assert.match(result.systemPromptAddition, /Explore carefully/);
   assert.doesNotMatch(result.cleanedText, /\/deeper/);
-});
-
-test("bugfix flag releases to Everyone with a bounded rollback risk", () => {
-  const definition = loader()(`src/lib/flags/definitions/${flag}.ts`).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-20");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });
