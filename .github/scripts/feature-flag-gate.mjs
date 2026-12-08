@@ -60,6 +60,7 @@ function isHighRiskPath(path) {
 }
 
 function hasHighRiskDiffContent(diffBase, headSha, path) {
+  if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
   const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
   return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && HIGH_RISK_CONTENT.test(row));
 }
@@ -2023,11 +2024,21 @@ export function validateFlagCeiling({ baseSha, headSha, changedFiles }) {
   }
 }
 
+const FLAG_METADATA_PATHS = new Set([
+  "src/lib/flags/definitions.ts",
+  "src/lib/flags/keys.ts",
+  "src/lib/flags/keys.generated.ts",
+]);
+
+function isFlagMetadataFile(path) {
+  return path.startsWith("src/lib/flags/definitions/") || FLAG_METADATA_PATHS.has(path);
+}
+
 function runtimeFilesFrom(changedFiles) {
   return changedFiles.filter((path) =>
     /^src\//.test(path) && /\.[jt]sx?$/.test(path) &&
     !/(^|\/)tests?\//.test(path) && !/\.(test|spec)\.[jt]sx?$/.test(path) &&
-    !/\.stories\.[jt]sx?$/.test(path));
+    !/\.stories\.[jt]sx?$/.test(path) && !isFlagMetadataFile(path));
 }
 
 function currentProductionSha(baseSha) {
@@ -2418,6 +2429,31 @@ function retiredFlagLinesOnly(base, head, keys) {
     stripped = stripped.replace(pattern, (match) => match.replace(after[1], body));
   }
   return stripped === base;
+}
+
+function addedRetiredKeys(base, head) {
+  const patterns = [
+    /export const RETIRED_FEATURE_FLAG_KEYS = new Set\(\[([\s\S]*?)\]\);/,
+    /const RETIRED_CLIENT_FEATURE_FLAGS = \{([\s\S]*?)\} as const;/,
+  ];
+  const keys = new Set();
+  for (const pattern of patterns) {
+    const before = pattern.exec(base)?.[1] ?? "";
+    const after = pattern.exec(head)?.[1] ?? "";
+    for (const [, key] of after.matchAll(/"([^"]+)"/g)) {
+      if (!before.includes(`"${key}"`)) keys.add(key);
+    }
+  }
+  return [...keys];
+}
+
+function retiredKeyLinesOnly(diffBase, headSha, path) {
+  if (path !== "src/lib/flags.ts") return false;
+  const base = showAt(diffBase, path);
+  const head = showAt(headSha, path);
+  if (base == null || head == null) return false;
+  const keys = addedRetiredKeys(base, head);
+  return keys.length > 0 && retiredFlagLinesOnly(base, head, keys);
 }
 
 function sameJsonWithoutKey(base, head, keys) {
