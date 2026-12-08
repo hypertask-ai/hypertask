@@ -39,7 +39,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Repeat views make no network call. Previews are cached in browser memory for 10 minutes, in the browser HTTP cache for `max-age=900`, and in Redis for 15 minutes under `figma:preview:v1:<sha256>`, keyed per user, per connected Figma account and per normalised URL, and only after the stored Figma token resolves: a disconnected or reconnected account never reads another account's cached preview.
 - File links read `GET /v1/files/:key?depth=1` for the title and thumbnail, the same `file_content:read` scope the token already has; no `file_metadata:read` call is made.
 - The seeded preview ticket `/detail/project-{id}/1` carries no Figma embed, so a preview run never finds a card there. Prove the feature on preview with three checks instead:
-  - `GET /api/figma/oembed?url=https%3A%2F%2Fwww.figma.com%2Fdesign%2Fabc123456789012345678901%2FPricing-Test` returns 200 with `"Pricing Test"` in the body and no `liveEmbed`.
+  - `GET /api/figma/oembed?url=https%3A%2F%2Fwww.figma.com%2Fdesign%2Fabc123456789012345678901%2FPricing-Test` returns HTTP 200 with `"Pricing Test"` and `"previewUnavailable":true` in the body and no `liveEmbed`. Do not require `"canConnectFigma":true` on preview: preview has no Figma OAuth keys, so the card never offers **Connect Figma** there.
   - `/settings/accounts` shows `"Figma account"` on desktop and on phone.
   - `/detail/project-{id}/1` loads cleanly on desktop and on phone; do not assert `"Figma"` text on that un-seeded ticket.
 

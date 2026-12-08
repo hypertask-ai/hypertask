@@ -5,6 +5,7 @@ import {
   isSecureUrl,
   loadFigmaPreview,
   parseFigmaDisplayTitle,
+  parseHttpsFigmaUrl,
   type FigmaPreviewData,
   type FigmaPreviewScope,
 } from "@/lib/figma/figmaCard";
@@ -75,6 +76,9 @@ export const createFigmaCardElement = ({
 }: {
   figmaUrl: string;
 }): FigmaCardElement => {
+  const safeUrl = parseHttpsFigmaUrl(figmaUrl);
+  const cardUrl = safeUrl ? safeUrl.toString() : "";
+
   const root: FigmaCardElement = Object.assign(document.createElement("div"), {
     destroy: () => {},
   });
@@ -82,7 +86,7 @@ export const createFigmaCardElement = ({
   root.className = CARD_CLASS;
   root.setAttribute("contenteditable", "false");
 
-  const slugTitle = parseFigmaDisplayTitle(figmaUrl);
+  const slugTitle = parseFigmaDisplayTitle(cardUrl);
   let destroyed = false;
   let observer: IntersectionObserver | null = null;
   let iframe: HTMLIFrameElement | null = null;
@@ -105,10 +109,11 @@ export const createFigmaCardElement = ({
 
   const open = document.createElement("a");
   open.className = ACTION_CLASS;
-  open.href = figmaUrl;
   open.target = "_blank";
   open.rel = "noopener noreferrer";
   open.textContent = "Open in Figma";
+  if (safeUrl) open.href = cardUrl;
+  else open.hidden = true;
 
   const live = document.createElement("button");
   live.type = "button";
@@ -135,7 +140,7 @@ export const createFigmaCardElement = ({
   const stopPropagation = (event: Event) => event.stopPropagation();
 
   const showLive = () => {
-    if (destroyed) return;
+    if (destroyed || !safeUrl) return;
 
     if (iframe) {
       body.hidden = !body.hidden;
@@ -145,7 +150,7 @@ export const createFigmaCardElement = ({
     }
 
     iframe = document.createElement("iframe");
-    iframe.src = buildFigmaEmbedSrc(figmaUrl);
+    iframe.src = buildFigmaEmbedSrc(cardUrl);
     iframe.className = IFRAME_CLASS;
     iframe.title = title.textContent ?? "Figma design";
     iframe.setAttribute("allowfullscreen", "true");
@@ -228,9 +233,9 @@ export const createFigmaCardElement = ({
   };
 
   const load = () => {
-    if (destroyed) return;
+    if (destroyed || !safeUrl) return;
     showLoading();
-    loadFigmaPreview(figmaUrl, readPreviewScope(), readPreviewScope)
+    loadFigmaPreview(cardUrl, readPreviewScope(), readPreviewScope)
       .then(applyPreview)
       .catch(() => {
         if (!destroyed) collapseToHeader();
@@ -241,7 +246,9 @@ export const createFigmaCardElement = ({
   root.addEventListener("click", stopPropagation);
   root.addEventListener("mousedown", stopPropagation);
 
-  if (typeof IntersectionObserver === "function") {
+  if (!safeUrl) {
+    body.hidden = true;
+  } else if (typeof IntersectionObserver === "function") {
     observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -274,13 +281,15 @@ export const hydrateFigmaCards = (container: HTMLElement): (() => void) => {
   container
     .querySelectorAll<HTMLElement>("[data-figma-card-url]")
     .forEach((placeholder) => {
-      const figmaUrl = placeholder.dataset.figmaCardUrl;
-      if (!figmaUrl) {
+      const trusted = parseHttpsFigmaUrl(
+        placeholder.getAttribute("data-figma-card-url") ?? "",
+      );
+      if (!trusted) {
         placeholder.remove();
         return;
       }
 
-      const card = createFigmaCardElement({ figmaUrl });
+      const card = createFigmaCardElement({ figmaUrl: trusted.toString() });
       cards.push(card);
       placeholder.replaceWith(card);
     });

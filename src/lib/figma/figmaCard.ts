@@ -32,7 +32,7 @@ const IFRAME_SRC_PATTERN =
 const isFigmaHostname = (hostname: string) =>
   hostname === FIGMA_HOST || hostname.endsWith(`.${FIGMA_HOST}`);
 
-const parseHttpsFigmaUrl = (value: string): URL | null => {
+export const parseHttpsFigmaUrl = (value: string): URL | null => {
   try {
     const url = new URL(value);
     if (

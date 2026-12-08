@@ -397,6 +397,34 @@ test("falls back to the thumbnail and hydrates placeholders in place", async () 
   });
 });
 
+test("rejects untrusted placeholder urls before they can become links", async () => {
+  activeAccountId = 18;
+  FakeIntersectionObserver.instances = [];
+
+  await withDom(async () => {
+    global.IntersectionObserver = FakeIntersectionObserver;
+    let fetchCalls = 0;
+    global.fetch = async () => {
+      fetchCalls += 1;
+      return Response.json({ title: "Hijacked" });
+    };
+
+    const host = document.createElement("div");
+    host.innerHTML = `<div data-figma-card-url="javascript:alert(1)"></div><div data-figma-card-url="https://figma.com.evil.example/design/${KEY}/Evil"></div><div data-figma-card-url="${FIGMA}"></div>`;
+    document.body.append(host);
+
+    const cleanup = hydrateFigmaCards(host);
+
+    assert.equal(host.querySelectorAll("[data-figma-embed-card]").length, 1);
+    assert.equal(host.querySelectorAll("[data-figma-card-url]").length, 0);
+    assert.equal(host.querySelector('a[href^="javascript:"]'), null);
+    assert.doesNotMatch(host.innerHTML, /javascript:/);
+    assert.equal(fetchCalls, 0, "rejected placeholders never fetch a preview");
+
+    cleanup();
+  });
+});
+
 test("node views use the shared card and never boot an iframe on load", async () => {
   activeAccountId = 16;
 
