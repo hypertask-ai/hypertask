@@ -213,10 +213,11 @@ function webhookHarness(messageId) {
         return { count: 1 };
       },
       findUnique: async () => row,
+      findFirst: async () => row,
       update: async ({ data }) => Object.assign(row, data),
     },
     agentWebhookSubscription: { updateMany: async () => ({ count: 1 }) },
-    $transaction: async (operations) => Promise.all(operations),
+    $transaction: async (operations) => Array.isArray(operations) ? Promise.all(operations) : operations(db),
   };
   const webhook = load("src/lib/agentWebhooks/delivery.ts", {
     "@/lib/webhooks/credentialScope": { webhookCredentialAllows: async () => true },

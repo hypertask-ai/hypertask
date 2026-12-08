@@ -17,18 +17,31 @@ export const TaskInfoLabel: React.FC<TaskInfoLabelProps> = ({
 }) => {
   const _mbl = useContext(MobileViewContext);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
+  const layout = cn(
+    _mbl ? "w-[88px] shrink-0 text-meta" : "w-[25%] @sm:w-1/2",
+    "text-text-light-gray font-medium",
+    className
+  );
+
+  if (!onClick) {
+    return (
+      <span data-task-property-label={graphite2Enabled ? true : undefined} className={layout}>
+        {children}
+      </span>
+    );
+  }
 
   return (
-    <span
+    <button
+      type="button"
       data-task-property-label={graphite2Enabled ? true : undefined}
       onClick={onClick}
       className={cn(
-        _mbl ? "w-[88px] shrink-0 text-meta" : "w-[25%] @sm:w-1/2",
-        "text-[#8E9093] font-medium",
-        className
+        layout,
+        "cursor-pointer rounded-sm border-0 bg-transparent p-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary"
       )}
     >
       {children}
-    </span>
+    </button>
   );
 };

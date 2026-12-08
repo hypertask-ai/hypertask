@@ -94,7 +94,9 @@ const NotificationRow = (props: Props) => {
                 <CreatedAtDesktop hidden={!disableButtons && selected} />
                 {!disableButtons && selected && <div className={`${selectedIds && selectedIds?.length > 0 ? "!invisible" : ""} absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 items-center gap-[10px] bg-active-elementBg pl-3 pr-1 md:flex`}>
                     <button
-                        className="relative group"
+                        type="button"
+                        aria-label="Archive notification"
+                        className="relative group flex min-h-6 min-w-6 -m-[3px] items-center justify-center"
                         onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();

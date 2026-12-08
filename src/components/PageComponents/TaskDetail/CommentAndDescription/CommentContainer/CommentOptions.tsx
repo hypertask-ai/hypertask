@@ -1,15 +1,11 @@
 import { useCommentsContext } from "@/lib/contexts/CommentsContext";
 import styles from "@/styles/tiptap.module.scss";
 import RelativeTime from "@/components/Common/RelativeTime";
-import dynamic from "next/dynamic";
 import { useContext, useMemo, useState } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import TimeTooltip from "@/components/Common/TimeTooltip";
 import { useDescriptionAndCommentsContext } from "@/lib/contexts/TaskDetail/DescriptionProvider";
-import EmojiOptionsInOnePass from "./EmojiOptionsComp";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7611_COMMENT_PARTS_ONE_PASS_FLAG } from "@/lib/flags/keys";
-const EmojiOptionsLoadedLater = dynamic(() => import("./EmojiOptionsComp"));
+import EmojiOptionsComp from "./EmojiOptionsComp";
 import Tooltip from "@/components/Common/Tooltip";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import ReplyToComment from "./CommentOptions/ReplyToComment";
@@ -25,7 +21,6 @@ export const CommentOptions = ({
 }: {
   isCurrentUserCreator: boolean;
 }) => {
-  const EmojiOptionsComp = useFlag(HTPR_7611_COMMENT_PARTS_ONE_PASS_FLAG) ? EmojiOptionsInOnePass : EmojiOptionsLoadedLater;
   const [isHovered, setIsHovered] = useState(false);
   const [isThumbsHovered, setIsThumbsHovered] = useState(false);
   const isApple = useDeviceContext();

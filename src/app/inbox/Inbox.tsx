@@ -5,7 +5,6 @@
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { HTPR_9071_INBOX_ZERO_IMAGE_FLAG } from "@/lib/flags/definitions/htpr-9071-inbox-zero-image";
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
 
@@ -882,7 +881,7 @@ const Inbox = ({
               {_notificationsTQ?.structuredData?.tabs.map(
                 (tab: InboxTabMeta, index: number, tabs: InboxTabMeta[]) => (
                   <SplitTitle
-                    isSelected={globalFocus.currSplit !== index}
+                    isSelected={globalFocus.currSplit === index}
                     onClick={() => navigateTabs(index)}
                     key={tab.project?.toString()}
                     tab={tab}
@@ -1006,7 +1005,7 @@ const Inbox = ({
                     index: number,
                   ) => (
                     <SplitTitle
-                      isSelected={globalFocus.currSplit !== index}
+                      isSelected={globalFocus.currSplit === index}
                       onClick={() => navigateTabs(index)}
                       key={tab.project?.toString()}
                       tab={tab}
@@ -1081,8 +1080,7 @@ const SplitTabsUnlessInboxZero = ({
   unsavedCommentDrafts: number;
   children?: ReactNode;
 }) => {
-  const hideInboxZeroTabs = useFlag(HTPR_9071_INBOX_ZERO_IMAGE_FLAG);
-  if (hidesInboxZeroSplitTabs({ enabled: hideInboxZeroTabs, isInboxZero, splitLengths, unsavedCommentDrafts })) return null;
+  if (hidesInboxZeroSplitTabs({ enabled: true, isInboxZero, splitLengths, unsavedCommentDrafts })) return null;
   return children;
 };
 
@@ -1217,7 +1215,9 @@ const ButtonGroup = ({
         }`}
       >
         <button
-          className="relative group"
+          type="button"
+          aria-label="Archive selected notifications"
+          className="relative group flex min-h-6 min-w-6 -m-[3px] items-center justify-center"
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
