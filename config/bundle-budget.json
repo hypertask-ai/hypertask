@@ -1,0 +1,10 @@
+{
+  "maxGrowthPercent": 5,
+  "ceilings": {
+    "rootShellGzipKB": 185,
+    "rootShellRawKB": 595,
+    "largestChunkGzipKB": 345,
+    "totalClientChunksGzipKB": 6025,
+    "clientChunkCount": 900
+  }
+}

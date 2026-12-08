@@ -1,23 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getRequestBaseUrl } from '@/lib/auth/requestBaseUrl'
 import { sendEmail } from '@/lib/email/sendEmail'
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'notifications@hypertask.ai'
 
+const desktopLinkBodySchema = z.object({
+  email: z.string().trim().min(1).max(320).email(),
+})
+
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { email } = body
+    const parsed = desktopLinkBodySchema.safeParse(await request.json().catch(() => null))
 
-    if (!email) {
+    if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: 'Email is required' },
         { status: 400 }
       )
     }
 
-    await sendDesktopLoginEmail(email, getRequestBaseUrl(request))
+    await sendDesktopLoginEmail(parsed.data.email, getRequestBaseUrl(request))
 
     return NextResponse.json(
       { success: true, message: 'Desktop login instructions sent' },

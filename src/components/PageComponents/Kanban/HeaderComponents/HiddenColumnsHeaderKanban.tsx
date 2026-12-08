@@ -29,6 +29,7 @@ const HiddenColumns = (
       
         currentProject._count ?
         <HeaderIconWrapper
+          label="See hidden columns"
           className={shouldShowBlue ? "board-header-icon-active" : undefined}
           onClick={()=>setShowCommands({ show: true, mode: CommandMode.ManageColumn })}
         >

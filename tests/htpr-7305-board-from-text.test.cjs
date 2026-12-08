@@ -73,7 +73,7 @@ for (const mobile of [false, true]) {
       assert.equal(chip().textContent, "Hypertask Product");
       assert.equal(input().value, note);
       assert.equal(requests.length, 0);
-      await press("Enter", { code: "Enter" });
+      await press("Enter", { code: "Enter", ctrlKey: true });
       assert.equal(requests[0].body.project.id, 8);
       assert.equal(requests[0].body.viewProject, undefined);
       assert.equal(requests[0].body.text, note);
@@ -89,14 +89,12 @@ test("a manual chip choice after a text match wins, including after more typing"
     assert.equal(chip().textContent, "Hypertask Product");
     await React.act(async () => chip().click());
     assert.ok(document.querySelector('input[id="input-addTask"]'));
-    await press("ArrowDown", { code: "ArrowDown" });
-    await press("ArrowDown", { code: "ArrowDown" });
     await press("Enter", { code: "Enter" });
     assert.equal(chip().textContent, "Design");
     assert.equal(requests.length, 0);
     await type("Improve search in Hypertask Product and add help");
     assert.equal(chip().textContent, "Design");
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests[0].body.project.id, 9);
   });
 });
@@ -107,7 +105,7 @@ test("flag off retains the old destination and input with the board chip on", as
     await type(note);
     assert.equal(chip().textContent, "QA Sandbox");
     assert.equal(input().value, note);
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests[0].body.project.id, 7);
     assert.equal(requests[0].body.text, note);
   });
@@ -119,7 +117,7 @@ test("text routing still works when the board chip is shown", async (t) => {
     await rerender();
     await type("Improve search in HTPR");
     assert.equal(chip().textContent, "Hypertask Product");
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests[0].body.project.id, 8);
     assert.equal(requests[0].body.existingTaskId, undefined, "never fill an empty ticket on the old board");
   });
@@ -132,7 +130,7 @@ for (const [url, expected] of [["/project?id=7", 7], ["/inbox", 9]]) {
         flags[flag] = true;
         await rerender();
         await type(note);
-        await press("Enter", { code: "Enter" });
+        await press("Enter", { code: "Enter", ctrlKey: true });
         assert.equal(requests[0].body.project.id, expected);
         assert.equal(requests[0].body.viewProject?.id, expected === 7 ? 7 : undefined);
       });
@@ -156,7 +154,7 @@ test("removing a match or adding a second board restores the contextual board be
   });
 });
 
-test("a cold board list cannot race Enter or Send and save on the old board", async (t) => {
+test("a cold board list cannot race Ctrl+Enter and save on the old board", async (t) => {
   notifyManager.setScheduler(queueMicrotask);
   t.after(() => notifyManager.setScheduler(defaultScheduler));
   await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards, mobile: true }, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
@@ -164,11 +162,10 @@ test("a cold board list cannot race Enter or Send and save on the old board", as
     await rerender();
     await type("Improve search in Hypertask Product");
     assert.equal(document.querySelector('[aria-label="Send message"]').disabled, true);
-    await press("Enter", { code: "Enter" });
-    assert.equal(requests.length, 0);
+    await press("Enter", { code: "Enter", ctrlKey: true });
+    assert.equal(requests.length, 0, "nothing is saved before the board list arrives");
     await boardsArrive();
-    assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
-    await press("Enter", { code: "Enter" });
+    assert.equal(requests.length, 1, "the held Enter sends once the board list arrives");
     assert.equal(requests[0].body.project.id, 8);
   });
 });

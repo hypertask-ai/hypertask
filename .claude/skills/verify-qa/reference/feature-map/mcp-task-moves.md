@@ -26,15 +26,13 @@ hypertask_tasks {"action":"move","input":{"task_id":<id>,"target_project_id":704
 ```
 
 4. For the refusal, the fixture must carry a flag link whose current mode is not Everyone, then move it to board 15's `Flag: Everyone` column (section 4312). A fixture with no flag link moves in without a refusal, so that row is verified-unreachable until a flag-linked QA ticket exists on a board the acting credential can move. Record the prerequisite and the route attempted.
-5. Check real server failures, partial updates and flag rollback locally with `node --test tests/htpr-7990-task-move-refusal.test.cjs`; never induce production server failures.
+5. Check real server failures and partial updates against `tests/htpr-7990-task-move-refusal.test.cjs`; never induce production server failures.
 
 ## Gotchas
 
-A refused move keeps its 4xx status and `code: task_move_refused` when
-`htpr-7990-task-move-refusal` is on or the caller sent `expected_section_id`;
-persistence passes the status through instead of turning it into a 500. With
-both absent the old plain-Error path returns 500. Assert the status, not just
-"not 500".
+A refused move keeps its 4xx status and `code: task_move_refused`, because the
+refusal flag is retired and always on; persistence passes the status through
+instead of turning it into a 500. Assert the status, not just "not 500".
 
 The `move` action takes `target_project_id` and `target_section_id`; a
 `section_id` field is refused as unsupported.
@@ -43,9 +41,8 @@ A ticket moved to another board keeps its old key resolvable and names it. Task 
 list, search, next, context, batch read and the move response carry
 `previousTicketNumbers`, newest old key first, while the old key still opens the same
 ticket. A number a live ticket occupies, a blank alias and the current key are left out.
-The ticket switch `htpr-9542-moved-ticket-old-key` defaults to Everyone; off omits the
-field, and so does a failed flag read or alias lookup, so the read or the move still
-returns the ticket.
+A failed alias lookup omits the field, so the read or the move still returns the
+ticket.
 
 To check it on production, move one disposable fixture to a second board the QA user can
 write, then read the ticket back by its old key:

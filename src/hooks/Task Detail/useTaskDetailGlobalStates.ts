@@ -1,4 +1,5 @@
 "use client";
+import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
 import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import {
   IAllCommands,
@@ -69,7 +70,7 @@ import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-772
 import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
 import { commentsStackedSetting, foldCommentsFromFirstPaintNow } from "@/lib/taskDetailCommentsStacked";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7116_TICKET_STAYS_OPEN_FLAG, HTPR_7531_ESCAPE_OWN_BOARD_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
 
 export type TReturnFocusedEl =
   | "Description"
@@ -105,18 +106,14 @@ const useTaskDetailGlobalStates = (
   const initialCommentsPayload = useMemo(() => JSON.parse(_comments), [_comments]);
   const [cachedLayout] = useState(stableLayout && (cachedNavigation || Boolean(initialCommentsPayload.pending)));
   const [secondaryPanelsReady, setSecondaryPanelsReady] = useState(!initialCommentsPayload.pending);
-  const ticketStaysOpen = useFlag(HTPR_7116_TICKET_STAYS_OPEN_FLAG);
-  const escapeOwnBoard = useFlag(HTPR_7531_ESCAPE_OWN_BOARD_FLAG);
   useEffect(() => {
     if (secondaryPanelsReady) return;
-    const reveal = ticketStaysOpen
-      ? () => startTransition(() => setSecondaryPanelsReady(true))
-      : () => setSecondaryPanelsReady(true);
+    const reveal = () => startTransition(() => setSecondaryPanelsReady(true));
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(reveal);
     });
     return () => cancelAnimationFrame(frame);
-  }, [secondaryPanelsReady, ticketStaysOpen]);
+  }, [secondaryPanelsReady]);
   const [comments, setComments] = useState<IComment[]>(
     initialCommentsPayload.comments ?? []
   );
@@ -413,7 +410,7 @@ const useTaskDetailGlobalStates = (
 
     const backLandsOnDifferentBoard = () => {
       try {
-        const nav = (window as any).navigation;
+        const nav = (window as Window & { navigation?: NavigationHistoryLike }).navigation;
         const entries = nav?.entries?.();
         const idx = nav?.currentEntry?.index;
         if (!entries || typeof idx !== "number" || idx <= 0) return false;
@@ -421,7 +418,7 @@ const useTaskDetailGlobalStates = (
         if (!prevUrl) return false;
         const prev = new URL(prevUrl);
         if (prev.origin !== window.location.origin) return false;
-        if (escapeOwnBoard) {
+        {
           const legacyBoardId = prev.pathname.match(/^\/project-(\d+)$/)?.[1];
           if (prev.pathname !== "/project" && !legacyBoardId) return false;
           const prevBoardId = Number(legacyBoardId ?? prev.searchParams.get("id"));

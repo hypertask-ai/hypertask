@@ -1,6 +1,4 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8987_CHAT_BLOCKER_READ_FLAG } from "@/lib/flags/definitions/htpr-8987-chat-blocker-read";
 import type { IBlockingTask } from "@/models/model";
 import prisma from "@/lib/prisma";
 import { blockedByRelationsInclude, projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -24,10 +22,6 @@ export async function loadCurrentTaskContext(
   if (ids.length === 0 || !userId) return "";
 
   const compact = !options?.fullTicketContext;
-  const blockersEnabled = await isFeatureEnabled(
-    HTPR_8987_CHAT_BLOCKER_READ_FLAG,
-    userId,
-  );
 
   const tasks = await prisma.task.findMany({
     where: {
@@ -43,9 +37,7 @@ export async function loadCurrentTaskContext(
       title: true,
       ticketNumber: true,
       description_: { select: { content: true } },
-      ...(blockersEnabled
-        ? { relatedFromTasks: blockedByRelationsInclude(userId, agentId, options?.teamScope) }
-        : {}),
+      ...({ relatedFromTasks: blockedByRelationsInclude(userId, agentId, options?.teamScope) }),
       ...(compact ? { Task_Summary: { take: 1, select: { content: true } } } : {}),
       comments: {
         orderBy: { createdAt: "desc" },
@@ -63,17 +55,15 @@ export async function loadCurrentTaskContext(
   });
   if (tasks.length === 0) return "";
 
-  const tasksWithBlockers = blockersEnabled
-    ? await attachOpenBlockingTasks(
+  const tasksWithBlockers = await attachOpenBlockingTasks(
         tasks as Array<(typeof tasks)[number] & TaskWithBlockingRelations>,
-      )
-    : tasks;
+      );
 
   return (await Promise.all(tasksWithBlockers.map(async (task) => {
     const summary = task.Task_Summary?.[0];
     const content = summary?.content ? await scrubStoredTaskSummary(summary.content, task.id, userId, task.projectId) : summary?.content;
     return { ...task, comments: await withPublicWaitingActivities(task.comments, userId, task.projectId), ...(summary ? { Task_Summary: [{ ...summary, content: content ?? null }] } : {}) };
-  }))).map((task) => formatTaskContext(task, options?.role ?? "primary", compact, blockersEnabled)).join("\n\n");
+  }))).map((task) => formatTaskContext(task, options?.role ?? "primary", compact, true)).join("\n\n");
 }
 
 export async function resolveAiUsageTaskId(args: {

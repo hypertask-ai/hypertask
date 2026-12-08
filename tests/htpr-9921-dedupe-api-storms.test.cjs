@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { QueryClient, QueryObserver } = require("@tanstack/react-query");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const react = { useState: value => [value, () => {}], useEffect() {}, useMemo: fn => fn(), useRef: current => ({ current }), useCallback: fn => fn };
-const base = { react, "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true }, "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms" } };
+const base = { react, "@/hooks/useFlag": { useFlag: () => true, useFlagReady: () => true }, "@/lib/flags/keys": { HTPR_9921_DEDUPE_API_STORMS_FLAG: "htpr-9921-dedupe-api-storms", HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups" } };
 const load = (file, stubs = {}) => loadModule(file, { ...base, ...stubs });
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
 test("simultaneous token mounts and ensures share one GET and POST; warm ensures reuse the token", async t => {
@@ -49,7 +49,7 @@ test("chat switches read and update the shared full preferences cache without lo
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: 985 }), useRecoilState: () => [{}, () => {}] }, "@/store": {},
     "./useHydrated": { useHydrated: () => true }, "./useGetUserPreferences": { USER_PREFERENCES_QUERY_KEY: key, useGetUserPreferences: queryKey => { reads.push(queryKey); return {}; } },
-    "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_DEFAULTS: {}, AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenTickets"], readLocalAiChatAutoOpenPreferences: () => ({}) }, axios: { post: async () => {} },
+    "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_DEFAULTS: {}, AI_CHAT_AUTO_OPEN_KEYS: ["aiChatOpenTickets"], readLocalAiChatAutoOpenPreferences: () => ({}) }, "@/lib/httpClient": { postJson: async () => {} },
   });
   prefs.useAiChatOpenPreferences().setPreference("aiChatOpenTickets", true); prefs.useSyncAiChatOpenPreferences();
   assert.equal(reads.length, 3); assert.ok(reads.every(value => value === key));
@@ -60,6 +60,7 @@ test("team provider remounts reuse settings while invalidation still fetches cha
   t.after(() => { observers.forEach(fn => fn()); queryClient.clear(); });
   const { useTeamAiProviders } = load("src/hooks/useTeamAiProviders.ts", {
     "@tanstack/react-query": { useQuery: options => { assert.ok(options.staleTime > 0); assert.equal(options.refetchOnWindowFocus, false); const observer = new QueryObserver(queryClient, options); observers.push(observer.subscribe(() => {})); return observer.getCurrentResult(); } },
+    "@/lib/httpClient": { getJson: async () => { calls++; return { providers: [] }; } },
     axios: { get: async () => { calls++; return { data: { providers: [] } }; } }, "@/lib/aiProviders": { AI_PROVIDERS: [], enabledProvidersForTeam: () => [] },
   });
   useTeamAiProviders("team"); await new Promise(resolve => setImmediate(resolve)); useTeamAiProviders("team");

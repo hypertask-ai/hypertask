@@ -193,7 +193,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof CustomFieldValidationError) {
       return validationError(error.message, error.field, "invalid_value");
     }
-    console.error("[MCP Custom Fields] Set value error:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: "Internal server error" },

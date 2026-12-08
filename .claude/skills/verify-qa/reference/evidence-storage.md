@@ -122,7 +122,6 @@ Found and intentionally unchanged:
 | `scripts/speed/fetch-github-runs.mjs:22`, `:57` | Downloads/decrypts small results in `mkdtemp`, removes them in `finally`; no app build. |
 | `.claude/skills/speed-analyst/PLAYBOOK.md:73`, `:99`, `:252`, `:367`, `:401`, `:481` | Historical premerge/live measurement records and small probe/JSON evidence; not executable build instructions. |
 | `.claude/skills/ship/SKILL.md:99`, `.claude/skills/vcc/SKILL.md:52` | Store screenshots, video, API output and proof; no build destination. |
-| `.claude/skills/verify-visual/SKILL.md:44` | Downloads screenshot diff artifacts only. |
 | `.claude/skills/verify-on-phone/scripts/phone-shot.sh:1` | Screenshot-only wrapper; no app builds. |
 | `scripts/run-app-smoke-isolated.sh:33`, `:161`, `:310` | Existing `mktemp` scratch, EXIT cleanup and isolated container install/build; not evidence. |
 | `scripts/worktree-node-modules.sh:18` | Explicit development worktree dependency-copy helper, not a QA build/evidence writer. |

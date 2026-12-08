@@ -8,6 +8,11 @@ import {
   findTaskTemplateTargetSection,
   taskTemplateSectionWhere,
 } from "@/lib/taskTemplatePrefill";
+import {
+  taskTemplateDeleteSchema,
+  taskTemplateSaveSchema,
+  taskTemplateUpdateSchema,
+} from "@/lib/api/bodySchemas";
 import { NextRequest, NextResponse } from "next/server";
 
 
@@ -80,11 +85,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
   const body = await request.json().catch(() => null);
-  const taskId = Number(body?.taskId);
-  if (!Number.isInteger(taskId) || taskId <= 0) {
+  const parsed = taskTemplateSaveSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json({ success: false, error: "taskId is required" }, { status: 400 });
   }
-  const name = typeof body?.name === "string" ? body.name.trim().slice(0, TEMPLATE_NAME_MAX) : "";
+  const taskId = parsed.data.taskId;
+  const name = parsed.data.name?.trim().slice(0, TEMPLATE_NAME_MAX) ?? "";
 
   const task = await prisma.task.findFirst({
     where: { id: taskId, project: { ...getProjectWhere(session.userId) } },
@@ -120,10 +126,11 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
   }
   const body = await request.json().catch(() => null);
-  const templateId = Number(body?.templateId);
-  if (!Number.isInteger(templateId) || templateId <= 0) {
+  const parsed = taskTemplateDeleteSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json({ success: false, error: "templateId is required" }, { status: 400 });
   }
+  const templateId = parsed.data.templateId;
   const deleted = await prisma.taskTemplate.deleteMany({
     where: { id: templateId, project: { ...getProjectWhere(session.userId) } },
   });
@@ -142,27 +149,24 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Task template editing is turned off" }, { status: 403 });
   }
   const body = await request.json().catch(() => null);
-  const templateId = Number(body?.templateId);
-  const updatedAt = typeof body?.updatedAt === "string" ? new Date(body.updatedAt) : null;
-  if (!updatedAt || !Number.isFinite(updatedAt.getTime()) ||
-      !Number.isInteger(templateId) || templateId <= 0 ||
-      typeof body?.name !== "string" || !body.name.trim() ||
-      typeof body?.title !== "string" || typeof body?.descriptionHtml !== "string") {
+  const parsed = taskTemplateUpdateSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json({ success: false, error: "templateId, name, title, descriptionHtml and updatedAt are required" }, { status: 400 });
   }
-  if (body.title.length > TEMPLATE_TITLE_MAX) {
+  const { templateId, updatedAt, name, title, descriptionHtml } = parsed.data;
+  if (title.length > TEMPLATE_TITLE_MAX) {
     return NextResponse.json({ success: false, error: `title cannot exceed ${TEMPLATE_TITLE_MAX} characters` }, { status: 400 });
   }
-  if (body.descriptionHtml.length > TEMPLATE_DESCRIPTION_MAX) {
+  if (descriptionHtml.length > TEMPLATE_DESCRIPTION_MAX) {
     return NextResponse.json({ success: false, error: `descriptionHtml cannot exceed ${TEMPLATE_DESCRIPTION_MAX} characters` }, { status: 400 });
   }
   const where = { id: templateId, project: taskWriteAccessWhere(session.userId, session.agentId, session.teamScope) };
   const updated = await prisma.taskTemplate.updateMany({
     where: { ...where, updatedAt },
     data: {
-      name: body.name.trim().slice(0, TEMPLATE_NAME_MAX),
-      title: body.title,
-      descriptionHtml: sanitizeRichHtml(body.descriptionHtml),
+      name: name.trim().slice(0, TEMPLATE_NAME_MAX),
+      title,
+      descriptionHtml: sanitizeRichHtml(descriptionHtml),
     },
   });
   if (updated.count === 0) {

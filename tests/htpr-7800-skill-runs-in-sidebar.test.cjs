@@ -26,7 +26,6 @@ async function pickSkill({ enabled = true, mode = "create-comment", keyboard = f
     }),
   };
   const keys = {
-    HTPR_7480_COMMENT_SKILL_RUN_FLAG: "comment-skills",
     HTPR_7393_COMMENT_INLINE_AI_FLAG: "inline-ai",
     HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "agent-chats",
   };
@@ -35,7 +34,7 @@ async function pickSkill({ enabled = true, mode = "create-comment", keyboard = f
     [flagImport]: { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: flag },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["comment-skills", "inline-ai", "agent-chats"].includes(key) },
+    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["inline-ai", "agent-chats"].includes(key) },
     "@/lib/flags/keys": keys,
     "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "reminder-off" },
@@ -158,7 +157,7 @@ test("chat context includes full ticket description and comments and resolves th
       return [{ id: 123, ticketNumber: "HTPR-123", title: "Ticket title", description_: { content: description },
         comments: [{ text: "Existing comment", creator: { displayName: "Author" }, createdAt: new Date() }] }];
     } } } },
-    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
+    "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), blockedByRelationsInclude: () => ({}) },
     "@/lib/mcp/webhooks/ssrfGuard": {},
   })("src/app/api/ai/_lib/currentTaskContext.ts");
   const context = await loadCurrentTaskContext([123], 985, undefined, { projectId: 15, fullTicketContext: true });

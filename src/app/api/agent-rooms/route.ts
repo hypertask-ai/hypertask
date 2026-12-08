@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
@@ -5,6 +6,10 @@ import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { AGENT_ROOM_DAILY_TURN_BUDGET } from "@/lib/agents/roomPolicy";
 
 export const runtime = "nodejs";
+
+const bodySchema = z.object({
+  projectId: z.coerce.number().int().positive().max(2147483647),
+}).strict();
 
 async function roomUser(request: NextRequest) {
   return (await getSessionUser(request.headers))?.userId ?? null;
@@ -55,13 +60,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
   }
   const body = await request.json().catch(() => null);
-  const projectId = Number(body?.projectId);
-  if (!Number.isSafeInteger(projectId) || projectId < 1) {
+  const parsed = bodySchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "projectId must be a positive integer" },
       { status: 400 },
     );
   }
+  const { projectId } = parsed.data;
   const project = await prisma.project.findFirst({
     where: { id: projectId, status: "Normal", ...getProjectWhere(userId) },
     select: { id: true },

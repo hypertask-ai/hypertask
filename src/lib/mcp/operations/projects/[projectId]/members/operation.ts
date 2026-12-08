@@ -88,7 +88,6 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       { status: 200 }
     );
   } catch (err) {
-    console.error("[MCP List Project Members] Error:", err);
     reportMcpOperationCrash(request, err);
     return NextResponse.json(
       {
@@ -305,7 +304,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     if (err instanceof AgentBoardInviteScopeError) {
       return NextResponse.json({ success: false, error: err.message }, { status: err.status });
     }
-    console.error("[MCP Add Project Member] Error:", err);
     reportMcpOperationCrash(request, err);
     return NextResponse.json(
       {

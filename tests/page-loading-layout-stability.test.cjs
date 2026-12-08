@@ -114,7 +114,7 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
       tab: { project: "Important", length: 0 }, onClick: noop,
     })))).window.document;
     assert.equal(ready.querySelector(".pills-row").className, row.className);
-    assert.equal(ready.querySelector(".pills-row").textContent, "Important");
+    assert.equal(ready.querySelector(".footer_tags").textContent, "Important");
     assert.match(ready.querySelector(".footer_tags_main").className, /@md:h-8/);
   }
 });
@@ -493,7 +493,6 @@ function threadRender({ hydrated, mobile = false, measured = false, comments = f
     useFlag: () => true,
 
     HTPR_6899_STABLE_LAYOUT_FLAG: "stable",
-    HTPR_7074_TICKET_PAGE_CLS_FLAG: "cls",
     HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "ticket-chat-reminder",
     HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability",
     HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: "htpr-9890-task-detail-layout-stability",

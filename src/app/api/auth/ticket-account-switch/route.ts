@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import {
+  ACCOUNT_SWITCH_GUARD,
   TICKET_ACCOUNT_SWITCH_CHOOSE,
   TICKET_ACCOUNT_SWITCHED,
   ticketDetailFields,
   type TicketDetailLocator,
 } from "@/lib/auth/ticketDetailLocator";
 import {
+  accountSwitchDestination,
+  accountSwitchHandoffValid,
+  siblingAccountSwitch,
   resolveTicketAccountSwitch,
   resolveBoardAccountSwitch,
   siblingSessions,
+  type AccountSwitchTarget,
   type DeviceAccount,
 } from "@/lib/auth/ticketAccountSwitch";
 import {
@@ -62,18 +68,24 @@ async function deviceAccounts(request: Request): Promise<DeviceAccount[]> {
   return accounts;
 }
 
+const accountSwitchJsonBodySchema = z.object({
+  projectSlug: z.unknown().optional(),
+  uniqueIndex: z.unknown().optional(),
+  projectId: z.unknown().optional(),
+});
+
+const accountSwitchProjectId = z.number().int().positive().max(2_147_483_647);
+
 async function readRequest(request: Request): Promise<{ locator: TicketDetailLocator | null; page: boolean; projectId?: number }> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/json")) {
-    try {
-      const body: unknown = await request.json();
-      const record = body && typeof body === "object" ? body as { projectSlug?: unknown; uniqueIndex?: unknown; projectId?: unknown } : {};
-      const projectId = typeof record.projectId === "number" && Number.isSafeInteger(record.projectId) && record.projectId > 0
-        ? record.projectId : undefined;
-      return { locator: ticketDetailFields(record.projectSlug, record.uniqueIndex), page: false, projectId };
-    } catch {
-      return { locator: null, page: false };
-    }
+    const parsed = accountSwitchJsonBodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return { locator: null, page: false };
+    return {
+      locator: ticketDetailFields(parsed.data.projectSlug, parsed.data.uniqueIndex),
+      page: false,
+      projectId: accountSwitchProjectId.safeParse(parsed.data.projectId).data,
+    };
   }
   if (type.includes("application/x-www-form-urlencoded") || type.includes("multipart/form-data")) {
     try {
@@ -169,4 +181,44 @@ export async function POST(request: Request) {
   } catch {
     return finish(request, page, "stay", locator);
   }
+}
+
+function topLevelNavigation(request: Request) {
+  const mode = request.headers.get("sec-fetch-mode");
+  const dest = request.headers.get("sec-fetch-dest");
+  if (mode === "no-cors" || (dest && dest !== "document" && dest !== "empty")) return false;
+  const site = request.headers.get("sec-fetch-site");
+  if (!site || site === "same-origin" || site === "none") return true;
+  return mode === "navigate" && dest === "document";
+}
+
+function previousBoardCookie(target: AccountSwitchTarget) {
+  const projectId = target.kind === "board" ? target.projectId : Number(/^project-(\d+)$/.exec(target.projectSlug)?.[1]);
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return projectId > 0 ? `previousBoard=project-${projectId}|&|; Path=/; Max-Age=604800; SameSite=Lax${secure}` : null;
+}
+
+export async function GET(request: Request) {
+  const query = new URL(request.url).searchParams;
+  const destination = accountSwitchDestination(query.get("to"));
+  const response = pageReturn(request, destination?.path ?? "/inbox");
+  response.headers.append("set-cookie", `${ACCOUNT_SWITCH_GUARD}=1; Path=/; Max-Age=10; SameSite=Lax`);
+  const user = destination && topLevelNavigation(request) ? await getServerCookieUser() : null;
+  const clientIp = getTicketAccountSwitchClientIp(request);
+  if (!destination || !user || !clientIp || !accountSwitchHandoffValid(query.get("h"), user.id, destination.path)) return response;
+  try {
+    if (!(await claimTicketAccountSwitchAttempt(user.id, clientIp)).allowed) return response;
+    const decision = await siblingAccountSwitch(request.headers, user.id, destination.target);
+    if (decision.action !== "switch") return response;
+    const switched = await auth.api.setActiveSession({
+      body: { sessionToken: decision.sessionToken },
+      headers: request.headers,
+      asResponse: true,
+    });
+    if (!switched.ok) return response;
+    for (const cookie of switched.headers.getSetCookie()) response.headers.append("set-cookie", cookie);
+    const board = previousBoardCookie(destination.target);
+    if (board) response.headers.append("set-cookie", board);
+  } catch {}
+  return response;
 }

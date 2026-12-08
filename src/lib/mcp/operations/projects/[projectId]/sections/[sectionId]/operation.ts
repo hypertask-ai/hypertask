@@ -7,8 +7,6 @@ import prisma from '@/lib/prisma'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import { updateSection, deleteSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8354_SECTION_NAME_FLAG } from '@/lib/flags/definitions/htpr-8354-section-name'
 
 export interface SectionListItem {
   id: number
@@ -48,7 +46,6 @@ export async function PATCH(
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const named = await isFeatureEnabled(HTPR_8354_SECTION_NAME_FLAG, user.id)
     const projectId = parseInt(params.projectId)
     const sectionId = parseInt(params.sectionId)
 
@@ -209,14 +206,13 @@ export async function PATCH(
         section: {
           ...result.section,
           taskCount,
-          ...(named ? { name: result.section.section_title } : {})
+          ...({ name: result.section.section_title })
         },
         message: 'Section updated successfully'
       },
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error updating section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -303,7 +299,6 @@ export async function DELETE(
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error deleting section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

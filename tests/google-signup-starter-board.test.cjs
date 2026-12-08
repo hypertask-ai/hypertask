@@ -8,7 +8,6 @@ const React = require('react')
 const { renderToStaticMarkup } = require('react-dom/server')
 
 const root = path.resolve(__dirname, '..')
-const flagKey = 'htpr-7030-google-signup-starter-board'
 const userId = 100
 const guestId = 900
 const connectTaskTitle = 'Connect your AI to Hypertask'
@@ -34,7 +33,7 @@ function loadTs(relativePath, aliases) {
   return loaded.exports
 }
 
-function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, teamMemberships = 0, flagMode = 'EVERYONE', failProvision = false, failFlag = false } = {}) {
+function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, teamMemberships = 0, failProvision = false, failFlag = false } = {}) {
   const calls = { provision: [], flags: [], errors: [], events: [] }
   const user = { id: userId, uid: 'ba_test', email: 'new@example.test', displayName: 'New', accountId: 'account-new' }
   const guest = { id: guestId, uid: 'guest_test' }
@@ -76,7 +75,7 @@ function makeHarness({ guestBoard = false, ownedBoard = false, memberships = 0, 
       findUnique: async ({ where }) => {
         calls.flags.push(where.key)
         if (failFlag) throw new Error('test flag failure')
-        return flagMode === null ? null : { mode: flagMode }
+        return { mode: 'EVERYONE' }
       },
       findMany: async () => [],
     },
@@ -270,25 +269,6 @@ test('new non-Google user never receives the Google signup starter workspace', a
   assert.deepEqual(h.calls.flags, [])
 })
 
-test('flag Off preserves boardless signup while keeping the original demo adoption', async () => {
-  for (const guestBoard of [false, true]) {
-    const h = await signup({ flagMode: 'OFF', guestBoard })
-    assert.equal(h.calls.provision.length, 0)
-    assert.equal(h.projects.length, guestBoard ? 1 : 0)
-    if (guestBoard) assert.equal(h.projects[0].ownerId, userId)
-  }
-})
-
-test('bugfix flag defaults to Everyone without a stored row and is registered as a bugfix', async () => {
-  const h = await signup({ flagMode: null })
-  assert.equal(h.calls.provision.length, 1)
-  assert.ok(h.calls.flags.includes(flagKey))
-  const flags = h.aliases['@/lib/flags']
-  assert.equal(flags.defaultFeatureFlagMode(flagKey), 'EVERYONE')
-  const entry = (await flags.listFeatureFlagModes()).find((entry) => entry.key === flagKey)
-  assert.equal(entry.kind, 'bugfix')
-})
-
 test('a team-only domain join still gets a starter board', async () => {
   const h = await signup({ teamMemberships: 1 })
   assert.equal(h.calls.provision.length, 1)
@@ -312,7 +292,7 @@ test('repeating the shared workspace provisioner cannot create a second MyBoard'
   assert.equal(h.projects.length, 1)
 })
 
-for (const failure of ['failProvision', 'failFlag']) {
+for (const failure of ['failProvision']) {
   test(`${failure} is logged without breaking Google login or legacy cookies`, async () => {
     const h = await signup({ [failure]: true })
     assert.ok(h.calls.errors.length > 0)

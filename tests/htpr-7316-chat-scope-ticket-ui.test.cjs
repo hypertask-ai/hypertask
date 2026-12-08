@@ -6,9 +6,9 @@ const flag = "htpr-7316-chat-scope-ticket";
 const noop = () => {};
 
 function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, scope = null, mobile = false } = {}) {
-  const atoms = Object.fromEntries(["currentProjectAtom", "currentUserAtom", "inViewObjectAtom", "dockedChatScopeAtom", "recentChatBoardIdsAtom", "aiChatExplicitOpenAtAtom", "fullScreenChatScopeAtom"].map((key) => [key, key]));
+  const atoms = Object.fromEntries(["currentProjectAtom", "currentUserAtom", "inViewObjectAtom", "dockedChatScopeAtom", "dockedChatScopePickedOnBoardAtom", "recentChatBoardIdsAtom", "aiChatExplicitOpenAtAtom", "fullScreenChatScopeAtom"].map((key) => [key, key]));
   const board = { id: 15, title: "Current board name" };
-  let recent = [], state;
+  let recent = [], pickedOn = scope !== null ? { boardId: board.id } : null, state;
   const value = (atom) => atom === atoms.currentProjectAtom ? board : atom === atoms.currentUserAtom ? { id: 7 } : atom === atoms.inViewObjectAtom ? { taskId, taskTicketNumber: "HTPR-42", taskTitle: "Ticket title" } : null;
   const source = loader({
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {}, useChatDraft() {} },
@@ -19,7 +19,14 @@ function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, s
     "@/store": atoms,
     "@/lib/state": {
       useRecoilValue: value,
-      useRecoilState: (atom) => atom === atoms.dockedChatScopeAtom ? [scope, (next) => { scope = typeof next === "function" ? next(scope) : next; }] : atom === atoms.recentChatBoardIdsAtom ? [recent, (next) => { recent = next(recent); }] : [null, noop],
+      useRecoilState: (atom) =>
+        atom === atoms.dockedChatScopeAtom
+          ? [scope, (next) => { scope = typeof next === "function" ? next(scope) : next; }]
+          : atom === atoms.dockedChatScopePickedOnBoardAtom
+            ? [pickedOn, (next) => { pickedOn = typeof next === "function" ? next(pickedOn) : next; }]
+            : atom === atoms.recentChatBoardIdsAtom
+              ? [recent, (next) => { recent = next(recent); }]
+              : [null, noop],
       useSetRecoilState: () => noop,
     },
     "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: () => ({ data: [{ id: 1, title: "Pinned boards", projects: [{ id: 22, title: "Pinned board" }] }] }) },

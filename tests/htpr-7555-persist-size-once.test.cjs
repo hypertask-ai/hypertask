@@ -51,16 +51,7 @@ const addQuery = (client, queryKey, data) => {
   return client.getQueryCache().find({ queryKey, exact: true });
 };
 
-test("the persistence size flag is an Everyone improvement", () => {
-  const definition = jiti(path.join(__dirname, "../src/lib/flags/definitions/htpr-7555-persist-size-once.ts"));
-  assert.equal(definition.key, "htpr-7555-persist-size-once");
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-22");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
-
-test("a second real cache event reuses unchanged data size with the flag on", (t) => {
+test("a second real cache event reuses the unchanged data size", (t) => {
   const client = new QueryClient();
   const data = { setting: "😀" };
   const query = addQuery(client, ["setting"], data);
@@ -100,31 +91,6 @@ test("changed data is remeasured and an oversized result is also reused", (t) =>
     query.setState({ data: { setting: false } });
     assert.equal(persisted[3].clientState.queries.length, 1);
     assert.equal(measurements.encoded.length, 3);
-  } finally {
-    unsubscribe();
-    client.clear();
-  }
-});
-
-test("switching the flag off restores measurement on every cache event", (t) => {
-  const client = new QueryClient();
-  const data = { setting: true };
-  const query = addQuery(client, ["setting"], data);
-  let enabled = true;
-  const persisted = [];
-  const measurements = observeMeasurements(t);
-  const unsubscribe = subscribe(client, () => enabled, persisted);
-  try {
-    query.setState({ isInvalidated: true });
-    enabled = false;
-    query.setState({ isInvalidated: false });
-    query.setState({ isInvalidated: true });
-    assert.equal(measurements.measured.filter((value) => value === data).length, 3);
-    assert.equal(measurements.encoded.length, 3);
-    enabled = true;
-    query.setState({ isInvalidated: false });
-    assert.equal(measurements.encoded.length, 3);
-    assert.equal(persisted.length, 4);
   } finally {
     unsubscribe();
     client.clear();
@@ -172,7 +138,7 @@ test("status, excluded families and hydrating guards are checked before cache re
   }
 });
 
-test("mixed eligibility, bounded client and persisted bytes are identical on and off", (t) => {
+test("mixed eligibility, bounded client and persisted bytes stay within budget", (t) => {
   t.mock.method(Date, "now", () => 1_792_627_200_000);
   const client = new QueryClient();
   const cycle = {};
@@ -194,7 +160,6 @@ test("mixed eligibility, bounded client and persisted bytes are identical on and
   try {
     const queries = cases.map(([key, data]) => addQuery(client, [key], data));
     const expected = cases.map(([, , eligible]) => eligible);
-    assert.deepEqual(queries.map((query) => shouldDehydratePersistedQuery(query, false)), expected);
     assert.deepEqual(queries.map((query) => shouldDehydratePersistedQuery(query, true)), expected);
     assert.deepEqual(queries.map((query) => shouldDehydratePersistedQuery(query, true)), expected);
     const snapshot = (enabled) => ({
@@ -204,11 +169,9 @@ test("mixed eligibility, bounded client and persisted bytes are identical on and
         shouldDehydrateQuery: (query) => shouldDehydratePersistedQuery(query, enabled),
       }),
     });
-    const off = snapshot(false);
-    const on = snapshot(true);
-    assert.deepEqual(on, off);
-    assert.deepEqual(limitPersistedClientWithinBudget(on), limitPersistedClientWithinBudget(off));
-    assert.equal(serializePersistedClientWithinBudget(on), serializePersistedClientWithinBudget(off));
+    const snapshotClient = snapshot(true);
+    assert.deepEqual(limitPersistedClientWithinBudget(snapshotClient), snapshotClient);
+    assert.equal(typeof serializePersistedClientWithinBudget(snapshotClient), "string");
   } finally {
     client.clear();
   }

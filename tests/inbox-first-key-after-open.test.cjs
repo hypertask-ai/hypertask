@@ -208,13 +208,3 @@ test("the resumed row only applies to the tab the reader arrived on", () => {
     false,
   );
 });
-
-test("the new first-row behaviour ships behind its own bugfix flag", () => {
-  const { default: flag } = jiti(
-    path.join(root, "src/lib/flags/definitions/htpr-8868-inbox-first-row.ts"),
-  );
-  assert.equal(flag.key, "htpr-8868-inbox-first-row");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { getSessionUser } from '@/lib/auth/getSessionUser'
 import {
   WorkspaceWebhookError,
@@ -15,6 +16,13 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 type Body = Record<string, unknown>
+
+const jsonObjectSchema = z.record(z.string(), z.unknown())
+
+const boardIdSchema = z
+  .union([z.literal(''), z.number(), z.string()])
+  .transform((value) => (value === '' ? null : Number(value)))
+  .pipe(z.number().int().positive().max(2147483647).nullable())
 
 function noStore<T>(body: T, init?: ResponseInit) {
   const response = NextResponse.json(body, init)
@@ -40,11 +48,11 @@ async function authenticatedUserId(request: NextRequest) {
 }
 
 async function bodyFrom(request: NextRequest): Promise<Body> {
-  const body = await request.json()
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+  const parsed = jsonObjectSchema.safeParse(await request.json())
+  if (!parsed.success) {
     throw new WorkspaceWebhookError('Request body must be a JSON object')
   }
-  return body as Body
+  return parsed.data
 }
 
 function teamIdFrom(value: unknown) {
@@ -114,6 +122,9 @@ export async function POST(request: NextRequest) {
     const body = await bodyFrom(request)
     const teamId = teamIdFrom(body.teamId)
     const action = body.action ?? 'create'
+    if (action === 'create' && !boardIdSchema.safeParse(body.projectId ?? '').success) {
+      throw new WorkspaceWebhookError('Select a valid board', 400, 'projectId')
+    }
     let result
     if (action === 'create') {
       result = await createWorkspaceWebhook({

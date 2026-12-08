@@ -419,7 +419,6 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ com
     return NextResponse.json(response)
   } catch (error) {
     if (error instanceof AgentWritingError) return NextResponse.json({ success: false, error: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) }, { status: 400 })
-    console.error('[MCP PATCH Comment] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -544,7 +543,6 @@ export async function DELETE(request: NextRequest, props: { params: Promise<{ co
       { status: 200 }
     )
   } catch (error) {
-    console.error('[MCP DELETE Comment] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

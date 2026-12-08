@@ -271,9 +271,7 @@ export function createTableRowRenderer(context: Context) {
         onMouseEnter={() => handleMouseEnter(flatIndex)}
         onMouseLeave={handleMouseLeave}
         style={{ gridTemplateColumns }}
-        className={`${TABLE_GRID_CLASS} table-view-row group/selection_row items-center gap-2 py-[6px] md:py-[8px] px-[20px] md:px-5 rounded-md md:border-l-4 text-meta md:text-dense outline-none ${
-          dragData ? "cursor-pointer" : tagGroupingActive ? "cursor-not-allowed" : "cursor-pointer"
-        } ${
+        className={`${TABLE_GRID_CLASS} table-view-row group/selection_row items-center gap-2 py-[6px] md:py-[8px] px-[20px] md:px-5 rounded-md md:border-l-4 text-meta md:text-dense outline-none cursor-pointer ${
           selected ? "md:bg-active-elementBg md:border-l-selected-item-border" : "md:border-l-transparent bg-transparent"
         }`}
       >

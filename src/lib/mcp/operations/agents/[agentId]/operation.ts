@@ -76,7 +76,6 @@ export async function POST(
     if (error instanceof AgentRunInputError) {
       return noStore({ success: false, error: error.message }, 400)
     }
-    console.error('[agent-run] runtime open failed', error)
     reportMcpOperationCrash(request, error)
     return noStore({ success: false, error: 'Failed to open agent run' }, 500)
   }

@@ -103,14 +103,6 @@ test('the same wrapper in both places with different values is refused', async (
   assert.equal(calls.length, 0)
 })
 
-test('with the fix off a wrapper inside input is refused as before', async () => {
-  const { calls, tasks } = spyTasks({ inputWrapperFields: false, topLevelInputFields: false })
-  const { result } = await call(tasks, { action: 'list', input: { ticket_number: 'HTPR-7917', response_format: 'detailed' } })
-  assert.equal(result.isError, true)
-  assert.match(result.content[0].text, /Remove unsupported fields response_format/)
-  assert.equal(calls.length, 0)
-})
-
 test('a documented field at the top level still works with both placements on', async () => {
   const { calls, tasks } = spyTasks()
   const { result } = await call(tasks, { action: 'list', ticket_number: 'HTPR-7917' })

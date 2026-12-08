@@ -5,9 +5,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const flagKey = "htpr-9078-sidebar-chat-shortcuts";
 const typing = loadModule("src/lib/keyboard/sidebarChatTyping.ts");
-const flag = loadModule("src/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts.ts");
 
 const SIDEBAR = `<div data-testid="ai-sidebar" data-ai-chat-panel>
   <div data-ai-chat-composer-root>
@@ -49,9 +47,9 @@ function press(window, target, key, extra = {}) {
   return event;
 }
 
-function listen(window, enabled) {
+function listen(window) {
   const opened = [];
-  const onCapture = enabled ? typing.sidebarChatTypingCapture : () => {};
+  const onCapture = typing.sidebarChatTypingCapture;
   const onBubble = (event) => {
     if (typing.sidebarChatTypingBlocksShortcuts(event)) return;
     if (event.key === "?" || (event.key === "/" && event.shiftKey)) opened.push("shortcuts");
@@ -69,36 +67,27 @@ function listen(window, enabled) {
   };
 }
 
-test("sidebar chat shortcut flag is a reversible bugfix for everyone", () => {
-  assert.equal(flag.HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG, flagKey);
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-});
+test("typing ? / and hello in the sidebar agent chat leaves the shortcuts to the composer", () => {
+  withDom((window) => {
+    const composer = window.document.querySelector("#agent-chat-composer-editor .ProseMirror");
+    const board = window.document.querySelector("#board-search");
+    composer.focus();
+    const chat = listen(window);
+    for (const key of ["h", "e", "l", "l", "o", "/", "?"]) {
+      const event = press(window, composer, key, key === "?" ? { shiftKey: true } : {});
+      assert.equal(event.defaultPrevented, false, key);
+    }
+    assert.deepEqual(chat.opened, []);
+    chat.stop();
 
-for (const enabled of [true, false]) {
-  test(`typing ? / and hello in the sidebar agent chat with the fix ${enabled ? "on" : "off"}`, () => {
-    withDom((window) => {
-      const composer = window.document.querySelector("#agent-chat-composer-editor .ProseMirror");
-      const board = window.document.querySelector("#board-search");
-      composer.focus();
-      const chat = listen(window, enabled);
-      for (const key of ["h", "e", "l", "l", "o", "/", "?"]) {
-        const event = press(window, composer, key, key === "?" ? { shiftKey: true } : {});
-        assert.equal(event.defaultPrevented, false, key);
-      }
-      assert.deepEqual(chat.opened, enabled ? [] : ["h", "e", "l", "l", "o", "search", "shortcuts"]);
-      chat.stop();
-
-      board.focus();
-      const outside = listen(window, enabled);
-      press(window, board, "?", { shiftKey: true });
-      press(window, board, "/");
-      assert.deepEqual(outside.opened, ["shortcuts", "search"]);
-      outside.stop();
-    });
+    board.focus();
+    const outside = listen(window);
+    press(window, board, "?", { shiftKey: true });
+    press(window, board, "/");
+    assert.deepEqual(outside.opened, ["shortcuts", "search"]);
+    outside.stop();
   });
-}
+});
 
 test("a purpose-opened shortcuts list sits beside the open chat", () => {
   assert.equal(typing.shortcutsPanelRight(true), "var(--ht-ai-sidebar-width, 0px)");
@@ -181,41 +170,33 @@ test("the phone chat button is named Open AI chat like the desktop one", () => {
   assert.equal(chat.getAttribute("aria-pressed"), "false");
 });
 
-test("the shortcuts panel keeps the chat width only while the fix is on", () => {
+test("the shortcuts panel sits beside the open chat", () => {
   const BackDrop = loadModule("src/components/sidebars/BackDropContainer.tsx", {
     react: React,
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
   }).default;
-  const render = (enabled) => {
-    const Component = loadModule("src/components/sidebars/keyboardShortcuts.tsx", {
-      react: React,
-      "lucide-react": require("lucide-react"),
-      "@/lib/flags/keys": {
-        HTPR_7045_SHORTCUTS_HELP_PHONE_FLAG: "htpr-7045-shortcuts-help-phone",
-        HTPR_7564_PHONE_SHORTCUTS_HEADER_FLAG: "htpr-7564-phone-shortcuts-header",
-      },
-      "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: flagKey },
-      "@/lib/keyboard/sidebarChatTyping": typing,
-      "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
-      "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
-      "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
-      "./BackDropContainer": { __esModule: true, default: BackDrop },
-      "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-      "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
-      "@/lib/constants/keyboard-handler": { KeyCodes: { ESCAPE: 27 } },
-      "@/lib/configs/general.config": {
-        DIV_ID_CONSTANTS: { keyboardShortcuts: "shortcuts-help" },
-        INPUT_ID_CONSTANTS: { KeyboardShortcuts: "shortcuts-search" },
-      },
-      "@/lib/constants/shortcuts": { getKeyboardShortcuts: () => [] },
-    }).default;
-    return new JSDOM(renderToStaticMarkup(React.createElement(Component))).window.document.getElementById("shortcuts-help");
-  };
-  const on = render(true);
-  const off = render(false);
-  assert.equal(on.style.right, typing.shortcutsPanelRight(true));
-  assert.equal(off.style.right, "");
-  assert.equal(on.style.fontSize, "14px");
-  assert.equal(off.style.fontSize, "14px");
-  assert.ok(off.className.includes("right-0"));
+  const Component = loadModule("src/components/sidebars/keyboardShortcuts.tsx", {
+    react: React,
+    "lucide-react": require("lucide-react"),
+    "@/lib/flags/keys": {
+      HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG: "htpr-9620-account-switch-shortcut",
+    },
+    "@/lib/keyboard/sidebarChatTyping": typing,
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
+    "@/store": { appShellRailAtom: {}, showShortcutsAtom: {} },
+    "./BackDropContainer": { __esModule: true, default: BackDrop },
+    "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
+    "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
+    "@/lib/constants/keyboard-handler": { KeyCodes: { ESCAPE: 27 } },
+    "@/lib/configs/general.config": {
+      DIV_ID_CONSTANTS: { keyboardShortcuts: "shortcuts-help" },
+      INPUT_ID_CONSTANTS: { KeyboardShortcuts: "shortcuts-search" },
+    },
+    "@/lib/constants/shortcuts": { getKeyboardShortcuts: () => [] },
+  }).default;
+  const panel = new JSDOM(renderToStaticMarkup(React.createElement(Component))).window.document.getElementById("shortcuts-help");
+  assert.equal(panel.style.right, typing.shortcutsPanelRight(true));
+  assert.ok(panel.className.includes("text-content"));
+  assert.ok(panel.className.includes("right-0"));
 });

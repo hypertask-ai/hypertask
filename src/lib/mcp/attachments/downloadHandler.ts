@@ -125,7 +125,7 @@ export function createAttachmentDownloadHandler<TContext>(
         try {
           await dependencies.recordMeasuredSize(attachmentId, fetched.buffer.length);
         } catch (error) {
-          console.error('[MCP attachment size repair]', error);
+          console.warn('[MCP attachment size repair]', error);
         }
       }
 
@@ -142,7 +142,7 @@ export function createAttachmentDownloadHandler<TContext>(
         },
       });
     } catch (error) {
-      console.error('[MCP attachment download]', error);
+      console.warn('[MCP attachment download]', error);
       return NextResponse.json(
         {
           success: false,

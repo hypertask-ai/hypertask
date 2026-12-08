@@ -1,6 +1,6 @@
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { NextRequest, NextResponse } from "next/server";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8217_AGENT_FOLLOW_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-8217-agent-follow-reminder";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import {
   wrapMcpRoute,
@@ -32,9 +32,6 @@ export async function POST(request: NextRequest) {
       if (action !== "read") {
         const roleRefusal = await requireAgentWriteRole(ctx);
         if (roleRefusal) return roleRefusal;
-      }
-      if (ctx.agentId && !(await isFeatureEnabled(HTPR_8217_AGENT_FOLLOW_REMINDER_FLAG, ctx.user.id))) {
-        return NextResponse.json({ success: false, error: "Agent task tracking is not enabled" }, { status: 404 });
       }
       if (
         !body ||
@@ -75,7 +72,9 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ success: true, ...result.body }, { status: result.status });
     } catch (error) {
-      console.error("/api/mcp/tasks/follow", error);
+      const refusal = refusalOf(error);
+      if (refusal) return refusalResponse(refusal);
+      reportMcpOperationCrash(request, error);
       return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   })(request);

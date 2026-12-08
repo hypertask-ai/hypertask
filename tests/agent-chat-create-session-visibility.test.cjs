@@ -1,13 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
+const stubs = {};
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 const OWNER = 6;
@@ -269,10 +267,7 @@ stub("src/lib/auth/getSessionUser.ts", {
 });
 stub("src/lib/flags.ts", { isFeatureEnabled: async () => false });
 
-const route = createJiti(path.join(root, "tests/agent-chat-create-session-visibility-load.cjs"), {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-})(path.join(root, "src/app/api/ai-chat/create-session/route.ts"));
+const route = loadModule("src/app/api/ai-chat/create-session/route.ts", stubs);
 
 async function openChat(userId, agentId) {
   sessionUserId = userId;

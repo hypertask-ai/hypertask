@@ -70,7 +70,6 @@ const PAGES: PageDefinition[] = [
     targets: {
       panel: target('[data-testid="inbox-panel"]'),
       list: target('[data-testid="inbox-list"]:visible', true),
-      splits: target('nav[aria-label="Inbox splits"]:visible, .inbox-text-left:visible'),
       ...frame,
     },
     route: () => '/inbox',
@@ -78,7 +77,7 @@ const PAGES: PageDefinition[] = [
   },
   {
     name: 'search',
-    targets: { panel: target('div.global-view-width.search-input', true), 'search-box': target('#search-input'), ...frame },
+    targets: { panel: target('.global-view-width.search-input', true), 'search-box': target('#search-input'), ...frame },
     route: () => '/search',
     ready: async page => { await expect(page.locator('#search-input')).toBeVisible() },
   },

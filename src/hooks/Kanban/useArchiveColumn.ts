@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import type { ISection } from "@/models/model";
 import type { BoardTasksPayload } from "@/lib/firstScreen/boardPayload";
@@ -50,7 +50,7 @@ export function useArchiveColumn({ enabled, active, projectId, userId, onClose }
     busy.current = true;
     setState({ kind: "loading", column: section.section_title });
     try {
-      const { data } = await axios.post<BoardTasksPayload>("/api/projects/boardTasks", { projectId });
+      const data = await postJson<BoardTasksPayload>("/api/projects/boardTasks", { projectId });
       const tasks = data.tasks.filter((task) => task.projectId === projectId && task.sectionId === sectionId && task.status === "Normal");
       setState({ kind: "confirm", snapshot: { projectId, sectionId, column: section.section_title, tasks } });
     } catch (error) {

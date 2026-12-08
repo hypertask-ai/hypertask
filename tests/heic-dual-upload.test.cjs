@@ -12,9 +12,10 @@ const jiti = require("jiti")(__filename, {
   },
 });
 
-const { uploadFilesViaApi } = jiti(
-  path.join(root, "src/lib/storage/uploadViaApi.ts")
-);
+const { uploadFilesViaApi } = require("./helpers/loadModule.cjs").loadModule("src/lib/storage/uploadViaApi.ts", {
+  "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), postFormDataWithResponse: (...args) => api.post(...args) },
+  "@/lib/media/heicToJpeg": jiti(path.join(root, "src/lib/media/heicToJpeg.ts")),
+});
 const { parseRequestedFiles } = jiti(
   path.join(root, "src/lib/api/task-writes/upload-url.ts")
 );
@@ -22,16 +23,16 @@ const { HEIC_PREVIEW_SUFFIX } = jiti(
   path.join(root, "src/lib/media/heicPreview.ts")
 );
 const { planUploadFile } = jiti(path.join(root, "src/lib/media/heicToJpeg.ts"));
-const axios = require("axios");
+const api = { post: async () => assert.fail("Unexpected upload request") };
 
 const STORAGE = "https://files.example.com";
 
 function stubUploadApi({ failKeys = [] } = {}) {
-  const original = axios.post;
+  const original = api.post;
   const handshakes = [];
   const finalized = [];
 
-  axios.post = async (url, body) => {
+  api.post = async (url, body) => {
     if (url === "/api/tasks/uploadUrl") {
       handshakes.push(body);
       const keys = [];
@@ -93,7 +94,7 @@ function stubUploadApi({ failKeys = [] } = {}) {
     finalized,
     put,
     restore() {
-      axios.post = original;
+      api.post = original;
       global.XMLHttpRequest = originalXhr;
     },
   };

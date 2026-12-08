@@ -57,7 +57,6 @@ export async function GET(
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)
-      console.error('[MCP Board GitHub] GET Error:', error)
       reportMcpOperationCrash(request, error)
       return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
     }
@@ -97,7 +96,6 @@ export async function PUT(
       return NextResponse.json({ success: true, ...settings })
     } catch (error) {
       if (error instanceof BoardGithubSettingsError) return settingsRefusal(error)
-      console.error('[MCP Board GitHub] PUT Error:', error)
       reportMcpOperationCrash(request, error)
       return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
     }

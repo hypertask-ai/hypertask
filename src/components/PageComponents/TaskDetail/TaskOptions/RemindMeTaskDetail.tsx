@@ -5,8 +5,6 @@ import { returnIfModalOrInputActive } from "@/utils/helperFunctions/helperFuncti
 import { useSearchParams } from "next/navigation";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7749_HEADER_ICON_SIZE_FLAG } from "@/lib/flags/definitions/htpr-7749-header-icon-size";
 
 interface ArchiveTaskNotificationProps {
   children?:ReactNode;
@@ -21,7 +19,7 @@ interface ArchiveTaskNotificationProps {
 const RemindMeTaskDetail:React.FC<ArchiveTaskNotificationProps> = (
   {...props}
 )=>{
-    const headerIconSizeEnabled = useFlag(HTPR_7749_HEADER_ICON_SIZE_FLAG) && props.isHeader;
+    const headerIconSizeEnabled = props.isHeader;
     const searchParams = useSearchParams()
     const classNamesToReturnFrom = ["modal-open","ProseMirror ProseMirror-focused",undefined]
     const tipTapClassName: string = "tiptap ProseMirror ProseMirror-focused";
@@ -69,8 +67,10 @@ const RemindMeTaskDetail:React.FC<ArchiveTaskNotificationProps> = (
         <>
 
                 <button
+                    type="button"
+                    aria-label="Snooze"
                     onClick={()=>toggleRemindMeModal()}
-                    className="relative group flex gap-1 items-center"
+                    className={`relative group flex min-h-6 min-w-6 ${headerIconSizeEnabled ? "-m-0.5" : "-m-[3px]"} items-center justify-center gap-1`}
                 >
                     <Tooltip
                         left={-100}

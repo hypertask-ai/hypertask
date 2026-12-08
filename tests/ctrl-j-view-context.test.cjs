@@ -59,11 +59,12 @@ function composer() {
   const api = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": load("src/lib/ai/taskWriterTicketType.ts", {}),
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
     axios: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: board => ({ projectId: board.id }) },
     "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
-    "@/utils/aiWriterUtils": { extractTitleAndDescription: () => ({ title: "AI title", description: "<p>AI body</p>" }) },
+    "@/utils/aiWriterUtils": { extractTitleAndDescription: () => ({ title: "AI title", description: "<p>AI body</p>" }), extractTaskProperties: () => ({}) },
     "@/utils/helperFunctions/describeTaskWriterFailure": {},
     "@/utils/htmlEscape": { escapeHtml: value => value },
     "./taskWriterMedia": writerMedia,
@@ -92,7 +93,7 @@ async function send(api, { currentProject = project(), destinationProject, pathn
   const mounted = { current: true };
   const calls = [];
   const context = {
-    enabled: true, targetBoardId: destinationProject?.id ?? 15, waitingForBoards: false, queueEnterWhileBoardsLoad: true, textHeldUntilBoardsLoad: { current: null }, textBoardId: undefined, invokeSkills: false, aiStepTimingEnabled: false, fastComposeOpen: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, applyWriterProperties: false, sending: { current: false }, pendingImages: { current: 0 }, dictating: false,
+    enabled: true, targetBoardId: destinationProject?.id ?? 15, waitingForBoards: false, textHeldUntilBoardsLoad: { current: null }, textBoardId: undefined, invokeSkills: false, aiStepTimingEnabled: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, sending: { current: false }, pendingImages: { current: 0 }, dictating: false,
     text, files: [], showProgress: false, composer: { current: null },
     setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {}, setError(error) { if (error) throw new Error(error); },
     taskContextRef: { current: null }, newTaskWindow: Boolean(existingTaskId), destinationProject,

@@ -1,12 +1,12 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const test = require("node:test");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-7061-remind-without-inbox";
 let entryId = 0;
 
-function fixture({ enabled = true, access = true, muted = false, existing = false } = {}) {
+function fixture({ access = true, muted = false, existing = false } = {}) {
   const rows = existing ? [{ id: 10, userId: 7, taskId: 99, projectId: 15, type: "Comment", status: "Normal", seen: true }] : [];
   const calls = { created: [], updated: [], flags: [], locks: 0, scheduled: [] };
   let saved;
@@ -72,13 +72,7 @@ function fixture({ enabled = true, access = true, muted = false, existing = fals
   }
   stub("src/lib/prisma.ts", { default: database });
   stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => ({ userId: 7 }) });
-  stub("src/lib/flags.ts", {
-    HTPR_7061_REMIND_WITHOUT_INBOX_FLAG: flagKey,
-    isFeatureEnabled: async (key, userId) => {
-      calls.flags.push({ key, userId });
-      return key === flagKey && enabled;
-    },
-  });
+  stub("src/lib/flags.ts", stubFlags({}));
   stub("src/utils/controllers/tasks/assertTaskAccess.ts", { userCanAccessTask: async () => access });
   stub("src/utils/controllers/tasks/myTasksSnooze.ts", { syncMyTasksSnoozeFromReminder: async () => {} });
   stub("src/lib/taskCardActions/writeLocks.ts", {
@@ -132,32 +126,20 @@ test("ticket clock payload without remindTask creates a visible TaskReminder onl
     assert.equal(row[key], f.visibleScope[key], `new reminder matches Inbox scope: ${key}`);
   }
   assert.equal(f.visibleScope.NOT.type.in.includes(row.type), false, "self-created TaskReminder is not hidden");
-  assert.deepEqual(f.calls.flags.at(-1), { key: flagKey, userId: 7 });
   assert.equal(await f.fire(), "skipped");
   assert.equal(f.rows.length, 1);
   assert.equal(f.calls.locks, 4);
 });
 
-for (const enabled of [true, false]) {
-  test(`existing Inbox item restores unchanged without duplicates with flag ${enabled ? "on" : "off"}`, async () => {
-    const f = fixture({ existing: true, enabled });
-    await f.schedule();
-    assert.equal(f.rows[0].status, "Archive");
-    f.advance();
-    assert.equal(await f.fire(), "invoked");
-    assert.equal(f.rows.length, 1);
-    assert.equal(f.calls.created.length, 0);
-    assert.deepEqual(f.calls.updated, [{ where: { id: 10 }, data: { status: "Normal", returnedFromReminders: true, seen: false } }]);
-  });
-}
-
-test("flag off keeps the old no-item behavior", async () => {
-  const f = fixture({ enabled: false });
+test("existing Inbox item restores unchanged without duplicates", async () => {
+  const f = fixture({ existing: true });
   await f.schedule();
+  assert.equal(f.rows[0].status, "Archive");
   f.advance();
   assert.equal(await f.fire(), "invoked");
-  assert.equal(f.rows.length, 0);
+  assert.equal(f.rows.length, 1);
   assert.equal(f.calls.created.length, 0);
+  assert.deepEqual(f.calls.updated, [{ where: { id: 10 }, data: { status: "Normal", archivedAt: null, returnedFromReminders: true, seen: false } }]);
 });
 
 test("no ticket access rejects scheduling and creates nothing", async () => {

@@ -73,7 +73,7 @@ export async function handleListAgentsRequest(
     return NextResponse.json({ success: true, agents })
   }
   const projected = tryApplyCollectionQuery(
-    agents as unknown as Array<Record<string, unknown>>,
+    agents,
     listQuery,
     { searchFields: ['display_name', 'id'] },
   )

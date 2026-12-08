@@ -13,9 +13,11 @@ function refusal() {
 }
 
 function fixture({ update, remove, create } = {}) {
+  const reports = [];
   const stubs = {
     '@/lib/mcp/agents/readRoleGuard': { requireAgentWriteRole: async () => null },
-    '@/lib/mcp/operationCrashReport': {},
+    '@/lib/planLimits': { isPlanLimitReachedError: () => false },
+    '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (...args) => reports.push(args) },
     '@/lib/mcp/routeWrapper': {
       wrapMcpRoute: handler => handler,
       checkMcpRouteRateLimit: async () => null,
@@ -40,6 +42,7 @@ function fixture({ update, remove, create } = {}) {
   };
   const route = load('src/lib/mcp/operations/view/[viewId]/operation.ts', stubs);
   return {
+    reports,
     create: () => load('src/lib/mcp/operations/view/operation.ts', stubs).POST(
       new NextRequest('https://app.hypertask.ai/api/mcp/view', { method: 'POST' }),
     ),
@@ -75,13 +78,14 @@ for (const [method, label] of [['update', 'Error updating view'], ['delete', 'Er
     assert.equal(calls[0].args[0], `${label}:`);
   });
 
-  test(`${method} keeps an unexpected failure on the error stream`, async () => {
+  test(`${method} reports an unexpected failure through the shared crash reporter`, async () => {
     const failure = new Error('database unavailable');
     const route = fixture({ [method === 'update' ? 'update' : 'remove']: async () => { throw failure; } });
     const { calls, result } = await capture(() => route[method]());
     assert.equal(result.status, 400);
-    assert.deepEqual(calls.map(call => call.level), ['error']);
-    assert.equal(calls[0].args[1], failure);
+    assert.deepEqual(calls, []);
+    assert.equal(route.reports.length, 1);
+    assert.equal(route.reports[0][1], failure);
   });
 }
 
@@ -96,14 +100,14 @@ test('create logs an assignee refusal as a warning, not an error', async () => {
   assert.equal(calls[0].args[0], 'Error creating view:');
 });
 
-test('create keeps an unexpected failure on the error stream', async () => {
+test('create reports an unexpected failure through the shared crash reporter', async () => {
   const failure = new Error('database unavailable');
   const route = fixture({ create: async () => { throw failure; } });
   const { calls, result } = await capture(() => route.create());
   assert.equal(result.status, 400);
-  assert.deepEqual(calls.map(call => call.level), ['error']);
-  assert.equal(calls[0].args[0], 'Error creating view:');
-  assert.equal(calls[0].args[1], failure);
+  assert.deepEqual(calls, []);
+  assert.equal(route.reports.length, 1);
+  assert.equal(route.reports[0][1], failure);
 });
 
 function service(method, failure) {

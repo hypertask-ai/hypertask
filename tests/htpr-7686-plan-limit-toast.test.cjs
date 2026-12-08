@@ -12,7 +12,6 @@ const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
 }).outputText;
 const loaded = { exports: {} };
 const stubs = {
-  axios: { __esModule: true, default: { isAxiosError: error => error?.isAxiosError === true } },
 };
 new Function("require", "module", "exports", compiled)(name => {
   assert.ok(Object.hasOwn(stubs, name), `Unexpected import: ${name}`);
@@ -27,13 +26,14 @@ const refusal = (status = 402, code = "PLAN_LIMIT_REACHED", text = message) => (
 
 test("axios 402 PLAN_LIMIT_REACHED returns the exact server message", () => {
   assert.equal(planLimitRefusalMessage(refusal()), message);
+  assert.equal(planLimitRefusalMessage({ response: refusal().response }), message);
 });
 
 test("other failures remain outside the new toast path", () => {
   for (const error of [
     refusal(500), refusal(402, "OTHER_ERROR"), refusal(402, null),
     refusal(402, "PLAN_LIMIT_REACHED", null), refusal(402, "PLAN_LIMIT_REACHED", 250),
-    { response: refusal().response }, { isAxiosError: true },
+    { response: {} }, { isAxiosError: true },
     { isAxiosError: true, response: { status: 402 } },
     new Error("Network error"), null, undefined,
   ]) assert.equal(planLimitRefusalMessage(error), null);
@@ -138,7 +138,7 @@ test("board refusal signal crosses useSections without clearing quick entry or a
       generateRanking: () => "rank", getActiveFiltersFromProject: () => ({}),
       getNewTaskViewDefaults: () => ({ tags: viewDefaults ? [{}] : [], assignees: [] }),
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
-      axios: { post: async () => { throw error; } },
+      postJsonWithResponse: async () => { throw error; },
       showPlanLimitToast: enabled, planLimitRefusalMessage, quickAddShowsInColumn: false, toast: { error: text => toasts.push(text) },
       notifyError: (_error, { fallback }) => toasts.push(fallback),
     });
@@ -346,7 +346,7 @@ test("uploadUrl, uploadFinalize and buffered fallback preserve raw 402 refusals 
       },
     };
     const dependencies = {
-      axios: { __esModule: true, default: axios },
+      "@/lib/httpClient": { postJsonWithResponse: axios.post, postFormDataWithResponse: axios.post },
       "@/lib/media/heicToJpeg": { planUploadFiles: async files => files.map(file => ({ file })), isHeicByMetadata: () => false },
       "@/lib/media/heicPreview": { isHeicPreviewUrl: () => false },
       "./directUpload": { directUploadContentType: type => type, getDirectUploadSizeError: () => null },

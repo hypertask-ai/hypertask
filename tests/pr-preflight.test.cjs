@@ -90,6 +90,98 @@ test('deleted flag definitions do not count toward the cap', () => {
   assert.deepEqual(size, { counted: 0, ignored: 500, cap: 400, overCap: false });
 });
 
+test('a flag retirement ignores deleted lines in step with the GitHub guard', () => {
+  const changes = [
+    { filenames: ['src/lib/flags/definitions/expired.ts'], additions: 0, deletions: 600, lines: 600, status: 'removed' },
+    { filenames: ['tests/retired-flag.test.cjs'], additions: 40, deletions: 600, lines: 640, status: 'modified' },
+  ];
+  assert.deepEqual(countHandWritten(changes), { counted: 40, ignored: 1200, cap: 400, overCap: false });
+  assert.deepEqual(countHandWritten([changes[0], { ...changes[1], additions: 450, lines: 1050 }]),
+    { counted: 450, ignored: 1200, cap: 400, overCap: true });
+});
+
+test('preflight ignores deletions on a flag-retirement diff and still counts additions', (t) => {
+  const definition = 'src/lib/flags/definitions/retired.ts';
+  const baseFiles = { [definition]: 500, 'tests/retired-flag.test.cjs': 600 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/next.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new test line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
+  const small = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 40 }, baseFiles);
+  distinctNext(small, 40);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /40 hand-written lines \(cap 400, 1100 .* skipped\)/);
+  const large = gitRepo(t, { [definition]: null, 'tests/retired-flag.test.cjs': null, 'tests/next.test.cjs': 450 }, baseFiles);
+  distinctNext(large, 450);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
+});
+
+test('preflight lets a dead workflow and its tests go while still capping additions', (t) => {
+  const workflow = '.github/workflows/retired-guard.yml';
+  const retiredTest = 'tests/retired-guard.test.cjs';
+  const baseFiles = { [workflow]: 600, [retiredTest]: 500 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/pr-guards.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new guard line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
+  const small = gitRepo(t, { [workflow]: null, [retiredTest]: null, 'tests/pr-guards.test.cjs': 400 }, baseFiles);
+  distinctNext(small, 400);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /400 hand-written lines \(cap 400, 1100 .* skipped\)/);
+  const large = gitRepo(t, { [workflow]: null, [retiredTest]: null, 'tests/pr-guards.test.cjs': 401 }, baseFiles);
+  distinctNext(large, 401);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /401 hand-written lines is over the 400-line cap/);
+});
+
+test('preflight lets a retired doc and skill go while still capping additions', (t) => {
+  const guide = 'docs/retired-guide.md';
+  const skill = '.claude/skills/retired/SKILL.md';
+  const plan = 'STALE_PLAN.md';
+  const baseFiles = { [guide]: 600, [skill]: 500, [plan]: 300 };
+  const distinctNext = (root, lines) => {
+    fs.writeFileSync(path.join(root, 'tests/doc-guards.test.cjs'),
+      Array.from({ length: lines }, (_, index) => `new guard line ${index}\n`).join(''));
+    const git = spawnSync('git', ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.com', 'commit', '-qa', '--amend', '--no-edit'], { cwd: root, encoding: 'utf8' });
+    assert.equal(git.status, 0, git.stderr);
+  };
+  const small = gitRepo(t, { [guide]: null, [skill]: null, [plan]: null, 'tests/doc-guards.test.cjs': 400 }, baseFiles);
+  distinctNext(small, 400);
+  const result = preflight({ title: GOOD, base: 'production', cwd: small });
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /400 hand-written lines \(cap 400, 1400 .* skipped\)/);
+  const large = gitRepo(t, { [guide]: null, [skill]: null, [plan]: null, 'tests/doc-guards.test.cjs': 401 }, baseFiles);
+  distinctNext(large, 401);
+  const refused = preflight({ title: GOOD, base: 'production', cwd: large });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /401 hand-written lines is over the 400-line cap/);
+});
+
+test('preflight still counts deleted operational files beside a retired doc', (t) => {
+  const guide = 'docs/retired-guide.md';
+  const collector = '.claude/skills/ship/scripts/collector.mjs';
+  const shell = 'scripts/retired-tool.sh';
+  const policyDoc = 'docs/ci-policy.yml';
+  const under = gitRepo(t, { [guide]: null, [shell]: null }, { [guide]: 600, [shell]: 100 });
+  const passed = preflight({ title: GOOD, base: 'production', cwd: under });
+  assert.equal(passed.ok, true, passed.output);
+  assert.match(passed.output, /100 hand-written lines \(cap 400, 600 .* skipped\)/);
+  const over = gitRepo(t, { [guide]: null, [collector]: null, [policyDoc]: null },
+    { [guide]: 600, [collector]: 250, [policyDoc]: 200 });
+  const refused = preflight({ title: GOOD, base: 'production', cwd: over });
+  assert.equal(refused.ok, false, refused.output);
+  assert.match(refused.output, /450 hand-written lines is over the 400-line cap/);
+});
+
 for (const status of ['added', 'modified', undefined, 'renamed']) {
   test(`flag definitions with status ${status} still count toward the cap`, () => {
     const change = { filenames: ['src/lib/flags/definitions/a.ts'], lines: 500 };
@@ -158,10 +250,10 @@ test('NUL-delimited counts and statuses preserve unusual paths and renames', () 
     'R090', 'old => file.ts', 'new\tfile.ts', '',
   ].join('\0');
   assert.deepEqual(parseNumstat(numstat, statuses), [
-    { filenames: ['added path.ts'], lines: 1, status: 'added' },
-    { filenames: ['removed path.ts'], lines: 500, status: 'removed' },
-    { filenames: ['modified\tpath\n.ts'], lines: 5, status: 'modified' },
-    { filenames: ['old => file.ts', 'new\tfile.ts'], lines: 12, status: 'renamed' },
+    { filenames: ['added path.ts'], additions: 1, deletions: 0, lines: 1, status: 'added' },
+    { filenames: ['removed path.ts'], additions: 0, deletions: 500, lines: 500, status: 'removed' },
+    { filenames: ['modified\tpath\n.ts'], additions: 2, deletions: 3, lines: 5, status: 'modified' },
+    { filenames: ['old => file.ts', 'new\tfile.ts'], additions: 10, deletions: 2, lines: 12, status: 'renamed' },
   ]);
 });
 

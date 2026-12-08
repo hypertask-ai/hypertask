@@ -11,11 +11,9 @@ const browserTest = { skip: !fs.existsSync(chromium.executablePath()) && "Playwr
 
 const root = path.resolve(__dirname, "..");
 const origin = "https://app.hypertask.ai";
-const flagKey = "htpr-7321-canvas-links";
-let enabled = true;
 const mocks = {
   "next/navigation": { usePathname: () => "/page/example" },
-  "@/hooks/useFlag": { useFlag: (key) => key === flagKey && enabled },
+  "@/hooks/useFlag": { useFlag: () => false },
   "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
 };
 
@@ -49,23 +47,19 @@ const canvasHtml = [
   '</body></html>',
 ].join("");
 
-test("flag on puts the link script in the head before any canvas content; flag off leaves the canvas as before", () => {
+test("the link script sits in the head before any canvas content", () => {
   const on = buildHtmlBlockSrcDoc('<html><head><script>window.mine=1</script></head><body>x</body></html>', false, true);
   const scriptAt = on.indexOf(LINK_READY_MESSAGE);
   assert.ok(scriptAt > 0);
   assert.ok(scriptAt < on.indexOf("window.mine=1"));
   assert.ok(scriptAt < on.indexOf("</head>"));
-  const off = buildHtmlBlockSrcDoc('<html><head><script>window.mine=1</script></head><body>x</body></html>', false, false);
-  assert.equal(off.includes(LINK_READY_MESSAGE), false);
-  assert.equal(off, buildHtmlBlockSrcDoc('<html><head><script>window.mine=1</script></head><body>x</body></html>'));
 });
 
-async function withRenderedFrame(flagOn, run) {
+async function withRenderedFrame(run) {
   const dom = new JSDOM('<div id="root"></div>', { url: `${origin}/page/example` });
   const names = ["window", "document", "Element", "HTMLIFrameElement", "DOMParser", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = names.map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
   for (const name of names) global[name] = name === "IS_REACT_ACT_ENVIRONMENT" ? true : dom.window[name];
-  enabled = flagOn;
   const reactRoot = createRoot(document.getElementById("root"));
   try {
     await React.act(async () => reactRoot.render(React.createElement(HtmlCanvasFrame, { html: canvasHtml })));
@@ -83,12 +77,11 @@ async function withRenderedFrame(flagOn, run) {
       if (descriptor) Object.defineProperty(global, name, descriptor);
       else delete global[name];
     }
-    enabled = true;
   }
 }
 
 test("the app hands one private link channel to its own canvas, once, and keeps the scripts-only sandbox", async () => {
-  await withRenderedFrame(true, async ({ frame, sent, message }) => {
+  await withRenderedFrame(async ({ frame, sent, message }) => {
     assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
     await message({ [LINK_READY_MESSAGE]: 1 }, window);
     assert.equal(sent.length, 0);
@@ -100,16 +93,6 @@ test("the app hands one private link channel to its own canvas, once, and keeps 
     sent[0][2][0].close();
     await message({ __htHtmlBlock: 1, h: 240.5 });
     assert.equal(frame.style.height, "241px");
-  });
-});
-
-test("flag off never hands out a link channel and keeps resizing", async () => {
-  await withRenderedFrame(false, async ({ frame, sent, message }) => {
-    await message({ [LINK_READY_MESSAGE]: 1 });
-    assert.equal(sent.length, 0);
-    assert.equal(frame.getAttribute("sandbox"), "allow-scripts");
-    await message({ __htHtmlBlock: 1, h: 300 });
-    assert.equal(frame.style.height, "300px");
   });
 });
 
@@ -198,12 +181,3 @@ for (const [name, attack] of Object.entries(hostileCanvases)) {
     });
   });
 }
-
-test("canvas link flag is a small-risk bugfix enabled for everyone", () => {
-  const definition = require("./helpers/flag-files.cjs").definitions().find((item) => item.key === flagKey);
-  assert.ok(definition);
-  assert.equal(mocks["@/lib/flags/keys"].HTPR_7321_CANVAS_LINKS_FLAG, flagKey);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-18");
-});

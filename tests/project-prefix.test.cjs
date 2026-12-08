@@ -546,7 +546,7 @@ test("UI create updates the automatic suggestion until edited and submits the ov
   const helpers = load("src/utils/undoActions/helperFuncs.ts", {
     "@/lib/constants/APIRouteConstants": {}, "@/lib/realtime/client": {},
     clsx: require("clsx"), "tailwind-merge": require("tailwind-merge"),
-    axios: {}, "../api/global": {},
+    "@/lib/httpClient": {}, "../api/global": {},
   });
   const Common = load("src/components/Common/CommonModalComponents/index.tsx", {
     "@/utils/undoActions/helperFuncs": helpers,
@@ -623,6 +623,7 @@ function detailPage({ enabled = true, task = { id: 101, projectId: 20, uniqueInd
     "@vercel/functions": { waitUntil: () => {} }, "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "off" },
     "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "../../unauthorized/page": { __esModule: true, default: "Unauthorized" },
+    "@/lib/auth/accountSwitchRedirect": { switchToSiblingAccount: async () => {} },
   });
   const props = identifier => ({ params: Promise.resolve({ slug: [`project-${projectId}`, identifier] }), searchParams: Promise.resolve({}) });
   return { calls, page: identifier => page.default(props(identifier)), metadata: identifier => page.generateMetadata(props(identifier)) };

@@ -23,8 +23,6 @@ import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import axios from "axios";
 import Tooltip from "@/components/Common/Tooltip";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7839_SHARE_SHORTCUT_TOOLTIPS_FLAG } from "@/lib/flags/definitions/htpr-7839-share-shortcut-tooltips";
 import {
   SHARE_TASK_SHORTCUTS,
   shareTaskShortcutFor,
@@ -57,9 +55,6 @@ const ShareTaskModal: React.FC<TProps> = ({ closeHandler }) => {
     copyTaskURL,
   } = useCopyURL({ plainTextOnly: mbl });
   const isApple = useDeviceContext();
-  const showShortcutTooltips = useFlag(
-    HTPR_7839_SHARE_SHORTCUT_TOOLTIPS_FLAG
-  );
 
   const closeMobileSheet = useCallback(
     (fromHistory = false) => {
@@ -249,12 +244,12 @@ const ShareTaskModal: React.FC<TProps> = ({ closeHandler }) => {
         <ShareSection
           type="private"
           titleShortcut={
-            showShortcutTooltips ? (
+            (
               <ShortcutTooltip id="privateFormatted" />
-            ) : null
+            )
           }
           urlShortcut={
-            showShortcutTooltips ? <ShortcutTooltip id="privateUrl" /> : null
+            <ShortcutTooltip id="privateUrl" />
           }
           icon={<Lock strokeWidth={1.75} size={13} />}
           title="PRIVATE (TEAM ONLY)"
@@ -275,12 +270,12 @@ const ShareTaskModal: React.FC<TProps> = ({ closeHandler }) => {
         <ShareSection
           type="public"
           titleShortcut={
-            showShortcutTooltips ? (
+            (
               <ShortcutTooltip id="publicFormatted" />
-            ) : null
+            )
           }
           urlShortcut={
-            showShortcutTooltips ? <ShortcutTooltip id="publicUrl" /> : null
+            <ShortcutTooltip id="publicUrl" />
           }
           icon={<Globe strokeWidth={1.75} size={13} />}
           title="PUBLIC (ANYONE WITH LINK)"

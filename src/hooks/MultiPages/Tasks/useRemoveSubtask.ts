@@ -1,5 +1,5 @@
 import { removeParentTaskRoute } from "@/lib/constants/APIRouteConstants";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import UpdateKanban from "../useUpdateTaskInBoards";
 import { useCallback } from "react";
@@ -33,7 +33,7 @@ import { useCallback } from "react";
       } = options || {};
       
       return toast.promise(
-        axios.post(removeParentTaskRoute, { childId:taskInfo.taskId }),
+        postJsonWithResponse(removeParentTaskRoute, { childId:taskInfo.taskId }),
         {
           loading: loadingMessage,
           success: (response) => {

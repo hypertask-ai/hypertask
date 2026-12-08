@@ -726,6 +726,25 @@ test("a failed expect fails even when the model says PASS", async () => {
   const result = decide({ model: { verdict: "PASS", notes: "" }, plan: plan([{ op: "shot", name: "a" }]), evidence: evidence({ expects: [{ ok: false, error: "missing" }] }), binding });
   assert.equal(result.verdict, "FAIL");
 });
+test("a route planned as expect text becomes a path expect", async () => {
+  const { planExpect, viewportExpect } = await load();
+  assert.deepEqual(planExpect("/snippets"), { path: "/snippets" });
+  assert.deepEqual(planExpect({ text: "/snippets" }), { path: "/snippets" });
+  assert.deepEqual(viewportExpect("/inbox"), { path: "/inbox" });
+  assert.deepEqual(viewportExpect({ text: "/inbox" }), { path: "/inbox" });
+  assert.deepEqual(planExpect("Saved"), { text: "Saved" });
+  assert.deepEqual(planExpect("/help command"), { text: "/help command" });
+  assert.deepEqual(planExpect({ text: "/snippets", force: "empty" }), { text: "/snippets", force: "empty" });
+});
+test("a production board 15 path becomes the seeded board placeholder", async () => {
+  const { allowExpect, planAction } = await load();
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=15" }), { op: "goto", path: "/project?id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=15&view=list" }), { op: "goto", path: "/project?id={id}&view=list" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?view=list&id=15" }), { op: "goto", path: "/project?view=list&id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id={id}" }), { op: "goto", path: "/project?id={id}" });
+  assert.deepEqual(planAction({ op: "goto", path: "/project?id=151" }), { op: "goto", path: "/project?id=151" });
+  assert.deepEqual(allowExpect({ path: "/project?id=15" }), { path: "/project?id={id}" });
+});
 test("a recorded off-origin subresource fails the verdict", async () => {
   const { attachGuard, decide, noteForeign } = await load();
   const origin = "http://127.0.0.1:3100";
@@ -759,6 +778,43 @@ test("a recorded off-origin subresource fails the verdict", async () => {
   const body = plan([{ op: "goto", path: "/" }]);
   assert.equal(decide({ model: { verdict: "PASS", notes: "" }, plan: body, evidence: evidence({ offOrigin }), binding }).verdict, "FAIL");
   assert.equal(decide({ model: { verdict: "PASS", notes: "" }, plan: body, evidence: evidence(), binding, checksPassed: true }).verdict, "PASS");
+});
+
+test("Apple emoji PNGs from jsdelivr are quiet subresources", async () => {
+  const { attachGuard, noteForeign } = await load();
+  const origin = "http://127.0.0.1:3100";
+  const emoji = "https://cdn.jsdelivr.net/npm/emoji-datasource-apple/img/apple/64/1f600.png";
+  const noted = [];
+  assert.equal(noteForeign(noted, emoji, origin, "subresource"), true);
+  assert.deepEqual(noted, []);
+  for (const kind of ["navigation", "websocket"]) assert.equal(noteForeign(noted, emoji, origin, kind), true);
+  const recorded = [
+    "https://cdn.jsdelivr.net/npm/other/index.js",
+    "https://cdn.jsdelivr.net.evil.test/npm/emoji-datasource-apple/img/apple/64/1f600.png",
+    "https://cdn.jsdelivr.net/npm/emoji-datasource-apple/img/apple/64/evil.js",
+  ];
+  for (const url of recorded) assert.equal(noteForeign(noted, url, origin, "subresource"), true);
+  assert.deepEqual(noted.map((item) => [item.url, item.kind]), [
+    [emoji, "navigation"],
+    [emoji, "websocket"],
+    ...recorded.map((url) => [url, "subresource"]),
+  ]);
+  const offOrigin = [], calls = [];
+  const rows = [[`${origin}/app`, false], [emoji, false], [recorded[0], false], [emoji, true]];
+  await attachGuard({
+    async route(_pattern, handler) {
+      for (const [url, navigation] of rows) await handler({ request: () => ({ url: () => url, isNavigationRequest: () => navigation }), abort: async () => { calls.push(`abort ${url}`); }, continue: async () => { calls.push(`continue ${url}`); } });
+    },
+    routeWebSocket(_pattern, handler) {
+      handler({ url: () => emoji, close() { calls.push("close ws"); }, connectToServer() { calls.push("open ws"); } });
+    },
+  }, origin, offOrigin);
+  assert.deepEqual(calls, [`continue ${origin}/app`, ...rows.slice(1).map(([url]) => `abort ${url}`), "close ws"]);
+  assert.deepEqual(offOrigin.map((item) => [item.url, item.kind]), [
+    [recorded[0], "subresource"],
+    [emoji, "navigation"],
+    [emoji, "websocket"],
+  ]);
 });
 
 test("status 500 on the first goto fails", async () => {
@@ -2401,4 +2457,144 @@ test("a driven pass cannot hide changed files beyond the file list cap", async (
   const { decide, takeFileList } = await load();
   const listed = takeFileList(Array.from({ length: 101 }, (_, index) => `src/lib/helper-${index}.ts`));
   for (const verdict of ["PASS", "PASS+NOTES"]) assert.deepEqual(decide({ model: { verdict }, plan: plan([{ op: "goto", path: "/chat" }], { ...listed, unmapped: [] }), evidence: evidence(), binding }), { verdict: "FAIL", notes: "file list truncated" });
+});
+
+test("the judge's reason is saved beside its verdict, and evidence read back keeps it", async () => {
+  const { judgeAskCommand, readJourneyEvidence } = await load();
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pv-judge-note-"));
+  const journey = { journey: "area:inbox", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const judged = { ...binding, actions: [], expect: [], journeys: [journey], authorFamilies: ["deepseek"], verifierModel: "grok/grok-4" };
+  const head = { ...binding, journeys: [{ journey: "area:inbox", steps: [{ action: journey.actions[0], ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] }] };
+  const secrets = ["AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GH_READ_TOKEN", "HYPERTASK_RUNNERS_KEY"];
+  const savedEnv = secrets.map((key) => [key, process.env[key]]);
+  fs.mkdirSync(path.join(dir, "plan"));
+  fs.mkdirSync(path.join(dir, "evidence"));
+  fs.writeFileSync(path.join(dir, "plan", "plan.json"), JSON.stringify(judged));
+  for (const key of secrets) delete process.env[key];
+  try {
+    const saved = await judgeAskCommand({ work: dir, binding, evidence: head, picked: { model: "grok/grok-4", models: ["grok/grok-4"] }, ask: () => ({ verdict: "FAIL", notes: "the comment box\n  never appeared" }) });
+    assert.equal(saved.journeys[0].judged, "FAIL");
+    assert.equal(saved.journeys[0].judgedNote, "the comment box never appeared");
+    const written = JSON.parse(fs.readFileSync(path.join(dir, "evidence", "evidence.json"), "utf8"));
+    assert.equal(written.journeys[0].judgedNote, "the comment box never appeared");
+    assert.equal(readJourneyEvidence(written, binding).journeys[0].judgedNote, "the comment box never appeared");
+  } finally {
+    for (const [key, value] of savedEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a judge-only journey failure carries the judge's reason into the verdict note", async () => {
+  const { judgeJourneys } = await load();
+  const os = require("node:os");
+  const journey = { journey: "change:repro", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const run = { journey: "change:repro", viewport: "desktop", steps: [{ action: journey.actions[0], ok: true, error: "" }], expects: [], navigations: [{ url: "http://127.0.0.1:3000/inbox", status: 200 }], offOrigin: [] };
+  const judged = { ...binding, actions: [], expect: [], journeys: [journey], authorFamilies: ["deepseek"], verifierModel: "grok/grok-4", viewports: ["desktop"], bugfix: true };
+  const secrets = ["AI_GATEWAY_API_KEY", "OPENCODE_API_KEY", "DEEPSEEK_API_KEY", "OPENROUTER_API_KEY", "GH_TOKEN", "GH_READ_TOKEN", "HYPERTASK_RUNNERS_KEY"];
+  const savedEnv = secrets.map((key) => [key, process.env[key]]);
+  for (const key of secrets) delete process.env[key];
+  try {
+    const result = await judgeJourneys({ plan: judged, evidence: { ...binding, journeys: [run] }, picked: { model: "grok/grok-4", models: ["grok/grok-4"] }, work: os.tmpdir(), ask: () => ({ verdict: "FAIL", notes: "the reply box never became editable" }) });
+    assert.equal(result.verdict, "FAIL");
+    assert.match(result.notes, /change:repro \[desktop\]: the judge failed it \(the reply box never became editable\)/);
+  } finally {
+    for (const [key, value] of savedEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+const filmedPlan = (extra = {}) => ({
+  ...binding,
+  actions: [{ op: "goto", path: "/inbox" }],
+  expect: [],
+  authorFamilies: ["deepseek"],
+  verifierModel: "deepseek/deepseek-v4.1-flash",
+  viewports: ["desktop", "phone"],
+  files: ["src/app/inbox/page.tsx"],
+  journeys: [{ journey: "change:primary", page: "", actions: [{ op: "goto", path: "/inbox" }], expect: [] }],
+  ...extra,
+});
+const journeyRun = (item, viewport, ok = true) => ({
+  journey: item.journey,
+  viewport,
+  steps: item.actions.map((action) => ({ action, ok, error: "" })),
+  expects: [],
+  navigations: [{ url: "http://127.0.0.1:3100/inbox", status: 200 }],
+  offOrigin: [],
+});
+
+test("the plan lane seeds the base plan and base-needed only for a visible filmed change", async (t) => {
+  const { eagerBasePlan, readPlan } = await load();
+  const fs = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const visible = fs.mkdtempSync(join(tmpdir(), "eager-base-visible-"));
+  const plain = fs.mkdtempSync(join(tmpdir(), "eager-base-plain-"));
+  const outFile = join(visible, "github-output");
+  const previousOut = process.env.GITHUB_OUTPUT;
+  t.after(() => {
+    if (previousOut === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previousOut;
+    fs.rmSync(visible, { recursive: true, force: true });
+    fs.rmSync(plain, { recursive: true, force: true });
+  });
+  process.env.GITHUB_OUTPUT = outFile;
+  fs.writeFileSync(outFile, "");
+  const seeded = eagerBasePlan(filmedPlan({ visible: true }), visible);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "base-needed=true\n");
+  const written = readPlan(JSON.parse(fs.readFileSync(join(visible, "plan", "base-plan.json"), "utf8")), binding);
+  assert.deepEqual(written.journeys.map((item) => item.journey), ["change:primary"]);
+  assert.deepEqual(written.viewports, ["desktop", "phone"]);
+  assert.equal(written.visible, true);
+  assert.deepEqual(seeded.journeys.map((item) => item.journey), ["change:primary"]);
+
+  process.env.GITHUB_OUTPUT = join(plain, "github-output");
+  fs.writeFileSync(process.env.GITHUB_OUTPUT, "");
+  assert.equal(eagerBasePlan(filmedPlan(), plain), null);
+  assert.equal(fs.readFileSync(process.env.GITHUB_OUTPUT, "utf8"), "base-needed=false\n");
+  assert.equal(fs.existsSync(join(plain, "plan", "base-plan.json")), false);
+});
+
+test("the judge skips the serial base rebuild when the parallel base evidence already covers it", async (t) => {
+  const { basePlanCommand, readBaseEvidence } = await load();
+  const fs = require("node:fs");
+  const { tmpdir } = require("node:os");
+  const { join } = require("node:path");
+  const work = fs.mkdtempSync(join(tmpdir(), "base-parallel-"));
+  const outFile = join(work, "github-output");
+  const previousOut = process.env.GITHUB_OUTPUT;
+  fs.mkdirSync(join(work, "plan"), { recursive: true });
+  fs.mkdirSync(join(work, "evidence"), { recursive: true });
+  t.after(() => {
+    if (previousOut === undefined) delete process.env.GITHUB_OUTPUT;
+    else process.env.GITHUB_OUTPUT = previousOut;
+    fs.rmSync(work, { recursive: true, force: true });
+  });
+  process.env.GITHUB_OUTPUT = outFile;
+  const change = { journey: "change:primary", page: "", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  const area = { journey: "area:inbox", page: "inbox", actions: [{ op: "goto", path: "/inbox" }], expect: [] };
+  fs.writeFileSync(join(work, "plan", "plan.json"), JSON.stringify(filmedPlan({ visible: true, journeys: [change, area] })));
+  fs.writeFileSync(join(work, "evidence", "base-evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone")] }));
+
+  fs.writeFileSync(outFile, "");
+  fs.writeFileSync(join(work, "evidence", "evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone"), journeyRun(area, "desktop"), journeyRun(area, "phone")] }));
+  assert.equal(basePlanCommand({ work, binding }), null);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "needed=false\n");
+  assert.equal(fs.existsSync(join(work, "plan", "base-plan.json")), false);
+
+  fs.writeFileSync(outFile, "");
+  fs.writeFileSync(join(work, "evidence", "evidence.json"), JSON.stringify({ ...binding, journeys: [journeyRun(change, "desktop"), journeyRun(change, "phone"), journeyRun(area, "desktop"), journeyRun(area, "phone", false)] }));
+  const written = basePlanCommand({ work, binding });
+  assert.deepEqual(written.journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
+  assert.equal(fs.readFileSync(outFile, "utf8"), "needed=true\n");
+  assert.deepEqual(JSON.parse(fs.readFileSync(join(work, "plan", "base-plan.json"), "utf8")).journeys.map((item) => item.journey), ["change:primary", "area:inbox"]);
+
+  fs.writeFileSync(join(work, "evidence", "base-evidence-fallback.json"), JSON.stringify({ ...binding, journeys: [journeyRun(area, "phone")] }));
+  assert.deepEqual(readBaseEvidence(work, binding).journeys.map((each) => `${each.journey}:${each.viewport}`), ["change:primary:desktop", "change:primary:phone", "area:inbox:phone"]);
 });

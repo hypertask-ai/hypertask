@@ -18,11 +18,9 @@ function load(file, mocks = {}) {
   return loaded.exports;
 }
 
-const flagFile = "src/lib/flags/definitions/htpr-7685-chat-follows-board.ts";
-const flag = load(flagFile);
 const atoms = { currentProjectAtom: "currentProject", dockedChatScopeAtom: "dockedChatScope", dockedChatScopePickedOnBoardAtom: "pickedOn" };
 
-function chat({ enabled = true, savedScope = null, board = 1 } = {}) {
+function chat({ savedScope = null, board = 1 } = {}) {
   const values = new Map([["currentProject", { id: board }], ["dockedChatScope", savedScope], ["pickedOn", null]]);
   const setter = (atom) => (next) => values.set(atom, typeof next === "function" ? next(values.get(atom)) : next);
   const { useDockedChatScope } = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", {
@@ -33,9 +31,7 @@ function chat({ enabled = true, savedScope = null, board = 1 } = {}) {
       useSetRecoilState: setter,
     },
     "@/store": atoms,
-    "@/hooks/useFlag": { useFlag: (key) => { if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flag.HTPR_7685_CHAT_FOLLOWS_BOARD_FLAG); return enabled; } },
-    "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/definitions/htpr-7685-chat-follows-board": flag,
+    "@/hooks/useFlag": { useFlag: () => false },
   });
   return {
     scope: () => useDockedChatScope()[0],
@@ -74,26 +70,6 @@ test("a hand pick does not come back when you return to the board where it was m
   assert.equal(view.scope(), null);
   view.visit(2);
   assert.equal(view.scope(), null);
-});
-
-test("flag off keeps the saved picker board on every page", () => {
-  const view = chat({ enabled: false, savedScope: 99, board: 1 });
-  assert.equal(view.scope(), 99);
-  view.visit(2);
-  assert.equal(view.scope(), 99);
-  view.pick(5);
-  view.visit(3);
-  assert.equal(view.scope(), 5);
-  assert.equal(view.saved(), 5);
-});
-
-test("bugfix flag is on for Everyone with a release-risk reason", () => {
-  const definition = flag.default;
-  assert.equal(definition.key, "htpr-7685-chat-follows-board");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });
 
 test("every docked chat reader takes the scope from the board-aware hook", () => {

@@ -4,7 +4,6 @@ const { load } = require("./task-route-loader.cjs");
 
 const callerAgentId = "11111111-1111-4111-8111-111111111111";
 const otherAgentId = "22222222-2222-4222-8222-222222222222";
-const flag = "htpr-8896-skip-taken-work";
 
 function at(second) {
   return new Date(`2026-11-07T00:00:${String(second).padStart(2, "0")}.000Z`);
@@ -82,7 +81,7 @@ const doneTitles = new Map([
   [23, new Set(["done"])],
 ]);
 
-function loadNext({ tasks, agentId = callerAgentId, skipTaken = true }) {
+function loadNext({ tasks, agentId = callerAgentId }) {
   const prisma = {
     project: { findFirst: async () => ({ id: 15 }) },
     section: { findMany: async () => [] },
@@ -101,9 +100,7 @@ function loadNext({ tasks, agentId = callerAgentId, skipTaken = true }) {
     },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key) => skipTaken && key === flag,
-    },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/notifications/inboxZero": {
       loadDoneTitlesByProject: async (projectIds) => new Map(
@@ -144,18 +141,6 @@ test("an unanswered owner decision stays out after the waiting fields are cleare
   const ids = await pick(loadNext({ tasks }));
 
   assert.deepEqual(ids, [5]);
-});
-
-test("the same pending decision is picked again while the taken-work filter is off", async () => {
-  const ids = await pick(loadNext({
-    tasks: [
-      task(4, { decisionRequests: [{ status: "Pending" }] }),
-      task(5, { decisionRequests: [{ status: "Answered" }] }),
-    ],
-    skipTaken: false,
-  }));
-
-  assert.deepEqual(ids, [4, 5]);
 });
 
 test("a ticket whose required design is still open is left out, and a finished design is pickable", async () => {
@@ -212,7 +197,7 @@ test("a column-scoped lead watch still leaves out an open pull request and a pen
   assert.deepEqual(ids, [22]);
 });
 
-function contextStubs(showLog, activities) {
+function contextStubs(activities) {
   const prisma = {
     task: { findFirst: async () => ({ id: 42, pullRequests: [] }) },
     comment: {
@@ -244,7 +229,7 @@ function contextStubs(showLog, activities) {
       },
       "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
       "@/lib/prisma": { default: prisma },
-      "@/lib/flags": { isFeatureEnabled: async (key) => showLog && key === flag },
+      "@/lib/flags": { isFeatureEnabled: async () => false },
       "@/lib/mcp/tasks/resolveTask": {
         findTaskByIdentifier: async () => ({ id: 42, projectId: 15 }),
       },
@@ -313,7 +298,7 @@ test("task context includes the active agent log and leaves out a finished run",
     members: [],
   };
   logEntries[1].run.agent = logEntries[0].run.agent;
-  const { stubs } = contextStubs(true, logEntries);
+  const { stubs } = contextStubs(logEntries);
   const { GET } = load("src/lib/mcp/operations/tasks/context/operation.ts", stubs);
   const response = await GET({
     nextUrl: { searchParams: new URLSearchParams({ task_id: "42", project_id: "15" }) },
@@ -339,16 +324,6 @@ test("task context includes the active agent log and leaves out a finished run",
   );
 });
 
-test("task context hides the agent log while the taken-work filter is off", async () => {
-  const { stubs } = contextStubs(false, logEntries);
-  const { GET } = load("src/lib/mcp/operations/tasks/context/operation.ts", stubs);
-  const response = await GET({
-    nextUrl: { searchParams: new URLSearchParams({ task_id: "42", project_id: "15" }) },
-  });
-  assert.equal(response.status, 200);
-  assert.equal(Object.hasOwn(response.body, "agentActivities"), false);
-});
-
 test("the in-app picker leaves out owned, blocked, decided, and open-pull-request work", async () => {
   const tasks = [
     task(30, { pullRequests: [{ lifecycle: "open" }] }),
@@ -368,7 +343,7 @@ test("the in-app picker leaves out owned, blocked, decided, and open-pull-reques
   const { createNextTasksTool } = load("src/lib/ai/tools/nextTasks.ts", {
     ai: { tool: (definition) => definition },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === flag },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/notifications/inboxZero": {
       loadDoneTitlesByProject: async (projectIds) => new Map(

@@ -1318,49 +1318,15 @@ const baseline = {
       ]
     },
     "{}": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Cannot read properties of undefined (reading 'role')\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"sessionId and message are required\"}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": [
-        [
-          "session",
-          [
-            {
-              "where": {
-                "userId": 985,
-                "AND": [
-                  {
-                    "OR": [
-                      {
-                        "agentId": null
-                      },
-                      {
-                        "agent": {
-                          "crossTeamHomeTeamId": null
-                        }
-                      },
-                      {
-                        "agent": {
-                          "userId": 985
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              "select": {
-                "id": true,
-                "agentId": true
-              }
-            }
-          ]
-        ]
-      ]
+      "calls": []
     }
   },
   "revoke": {
@@ -1376,8 +1342,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",
@@ -1387,8 +1353,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",
@@ -1398,8 +1364,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"client_id is required\"}",
       "headers": [
         [
           "content-type",
@@ -1488,8 +1454,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1499,8 +1465,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1510,8 +1476,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"projectId, name, and type are required\"}",
       "headers": [
         [
           "content-type",
@@ -1600,8 +1566,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1611,8 +1577,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1622,8 +1588,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"fieldId required\"}",
       "headers": [
         [
           "content-type",
@@ -1712,8 +1678,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1723,8 +1689,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1734,8 +1700,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"projectId and orderedFieldIds are required\"}",
       "headers": [
         [
           "content-type",
@@ -1824,8 +1790,8 @@ const baseline = {
       "calls": []
     },
     "": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1835,8 +1801,8 @@ const baseline = {
       "calls": []
     },
     "{": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"Invalid JSON\"}",
       "headers": [
         [
           "content-type",
@@ -1846,8 +1812,8 @@ const baseline = {
       "calls": []
     },
     "null": {
-      "status": 500,
-      "text": "{\"error\":\"Internal server error\"}",
+      "status": 400,
+      "text": "{\"error\":\"fieldId and taskId are required\"}",
       "headers": [
         [
           "content-type",

@@ -119,7 +119,7 @@ test("switches to the Nth account through switchAccount with its session token",
   global.window = { location: { assign: (value) => assigned.push(value) } };
   try {
     const accounts = load("src/lib/auth/accounts.ts", {
-      nookies: { __esModule: true, default: {}, parseCookies: () => ({}) },
+      "@/lib/clientCookies": { parseClientCookies: () => ({}) },
       "@/lib/configs/auth.config": { default: { cookies: { user: "nookies_user" } } },
       "@/lib/auth/betterAuthClient": {
         authClient: {

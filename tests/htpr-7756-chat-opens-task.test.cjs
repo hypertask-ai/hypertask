@@ -13,13 +13,9 @@ function lookup({ enabled = true, tasks = [task], sendResult = true, sendError =
     ai: { tool: (definition) => definition },
     "@/lib/flags": {
       isFeatureEnabled: async (key, userId) => {
-        if (key === "htpr-8987-chat-blocker-read") return false;
         flags.push([key, userId]);
         return enabled;
       },
-    },
-    "@/lib/flags/definitions/htpr-8987-chat-blocker-read": {
-      HTPR_8987_CHAT_BLOCKER_READ_FLAG: "htpr-8987-chat-blocker-read",
     },
     "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: flag },
     "@/lib/prisma": { default: { task: { findMany: async (query) => { queries.push(query); return tasks; } } } },
@@ -84,7 +80,7 @@ for (const identifiers of [
     assert.equal(result.navigation_emitted, true);
     assert.deepEqual(h.events, [{ event: "open_task", data: { projectId: 15, uniqueIndex: 7755 } }]);
     assert.deepEqual(h.queries[0].where.project, h.access);
-    assert.deepEqual(h.flags, [[flag, user.id], ["htpr-9542-moved-ticket-old-key", user.id]]);
+    assert.deepEqual(h.flags, [[flag, user.id]]);
     const client = await consume([
       ...h.events,
       { event: "content", data: { content: "Opened: HTPR-7755" } },
@@ -121,10 +117,10 @@ for (const enabled of [true, false]) {
     const h = lookup({ enabled });
     const result = await h.execute({ task_ids: [task.id] });
     assert.equal(result.success, true);
-    assert.deepEqual(result.tasks, [task]);
+    assert.deepEqual(result.tasks, [{ ...task, blockingTasks: [] }]);
     assert.equal(Object.hasOwn(result, "navigation_emitted"), false);
     assert.deepEqual(h.events, []);
-    assert.deepEqual(h.flags, [["htpr-9542-moved-ticket-old-key", user.id]]);
+    assert.deepEqual(h.flags, []);
   });
 }
 

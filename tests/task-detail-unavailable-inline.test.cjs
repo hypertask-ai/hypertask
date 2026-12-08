@@ -21,6 +21,7 @@ const Unavailable = () => null;
 
 stubLocal("src/app/detail/[...slug]/TaskDetailComp.tsx", { default: () => null });
 stubLocal("src/app/unauthorized/page.tsx", { default: Unavailable });
+stubLocal("src/lib/auth/accountSwitchRedirect.ts", { switchToSiblingAccount: async () => {} });
 stubLocal("src/utils/controllers/taskDetail/load.ts", {
   fetchCommentsForSlug: async () => [],
   fetchTaskDetail: async () => null,

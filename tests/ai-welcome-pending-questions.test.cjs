@@ -1,12 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
 
 const atoms = { composeTaskQuestionsTaskIdAtom: "questionsTaskId", currentProjectAtom: "project", inViewObjectAtom: "task", taskDetailNonEssentialReadyAtom: "ready" };
 let dataReady = true;
@@ -27,11 +24,8 @@ const mocks = {
   "@/lib/flags/definitions/htpr-9031-chip-starters": { HTPR_9031_CHIP_STARTERS_FLAG: "htpr-9031-chip-starters" },
   "@/hooks/General/useHydrated": { useHydrated: () => true },
 };
-const compiled = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, "../src/components/AI_CHAT/WelcomeScreen.tsx"), "utf8"), {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const exportsObject = {};
-new Function("require", "exports", compiled)((name) => mocks[name] ?? require(name), exportsObject);
+const { loadModule } = require("./helpers/loadModule.cjs");
+const exportsObject = loadModule("src/components/AI_CHAT/WelcomeScreen.tsx", mocks);
 
 for (const initiallyReady of [false, true]) {
   test(`default ticket questions are actionable ${initiallyReady ? "during" : "before"} the AI request, then generated questions replace them`, async () => {

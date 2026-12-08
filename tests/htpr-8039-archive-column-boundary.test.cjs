@@ -70,12 +70,6 @@ test('single archive keeps the next card in Done and registers its existing undo
   assert.equal(f.undo[0].id, 1);
 });
 
-test('flag off preserves the old cross-column fallback', async () => {
-  const f = fixture(false);
-  for (let press = 0; press < 3; press++) await f.press();
-  assert.deepEqual(f.archived, [1, 2, 3]);
-});
-
 test('moving a card retains the existing neighboring-column fallback', () => {
   const f = fixture();
   f.moveFocus({ sectionIndex: 1, itemIndex: 0, sectionId: 12, scope: 'board' });

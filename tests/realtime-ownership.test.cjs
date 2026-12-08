@@ -106,6 +106,10 @@ function loadPusherAuth({
     "@/lib/realtime/shared": {
       featureFlagsChannel: () => "private-feature-flags",
     },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags/keys": {
+      HTPR_9937_BATCH_REALTIME_ZERO_DUPS_FLAG: "htpr-9937-batch-realtime-zero-dups",
+    },
     "@/lib/auth/getSessionUser": {
       getSessionUser: async () => {
         if (sessionError) throw sessionError;

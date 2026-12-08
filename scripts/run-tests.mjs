@@ -83,6 +83,8 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
   const runStartedAt = performance.now();
   const buffered = [];
   const typeScriptCases = createExecutionCounter();
+  const typeScriptErrors = createExecutionCounter();
+  let standaloneScripts = 0;
   const write = lane > 0 ? (chunk) => buffered.push(chunk) : (chunk) => process.stdout.write(chunk);
   console.log(lane > 0 ? `\n> ${label} (started)` : `\n> ${label}`);
   const parser = createTapParser();
@@ -102,6 +104,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
     });
     child.stderr.on("data", (chunk) => {
       write(chunk);
+      if (!nodeTests) typeScriptErrors.push(chunk);
       parser.push(chunk);
       execution.stderr.push(chunk);
     });
@@ -128,7 +131,10 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
         }
       } else {
         fileDurations.push({ file: args.at(-1), durationMs, concurrency, serial });
-        matchedCases += typeScriptCases.finish().executed;
+        const countedScript = typeScriptCases.finish();
+        matchedCases += countedScript.executed;
+        const printedSummary = countedScript.summaries > 0 || typeScriptErrors.finish().summaries > 0;
+        if (status === 0 && !printedSummary) standaloneScripts += 1;
       }
       const outcome = checkOutcome(status ?? 1, parser.finish(), quarantine);
       if (signal && deferred && files.length > 0) {
@@ -150,7 +156,7 @@ function run(command, args, label, { concurrency = 1, lane = 0, serial = false, 
       if (lane > 0) console.log(`\n< ${label} finished in ${(durationMs / 1000).toFixed(1)}s`);
       if (outcome.failCheck && deferred) return resolve({ failed: status || 1 });
       if (outcome.failCheck) process.exit(status ?? 1);
-      resolve({ failed: 0 });
+      resolve({ failed: 0, standaloneScripts });
     });
   });
 }
@@ -343,8 +349,10 @@ if (cjsTests.length > 0) {
 }
 
 const tsxCli = path.join(root, "node_modules", "tsx", "dist", "cli.mjs");
+let standaloneScripts = 0;
 for (const file of tsTests) {
-  await run(process.execPath, [tsxCli, file], `TypeScript test: ${file}`);
+  const result = await run(process.execPath, [tsxCli, file], `TypeScript test: ${file}`);
+  standaloneScripts += result.standaloneScripts ?? 0;
 }
 
 if (namePatterns.length > 0 && matchedCases === 0) {
@@ -353,7 +361,7 @@ if (namePatterns.length > 0 && matchedCases === 0) {
 }
 
 const counted = combineCounters(execution.stdout.finish(), execution.stderr.finish());
-const skippedRun = isCi && selected.length > 0 ? executionFailure(counted, selected.length) : null;
+const skippedRun = isCi && selected.length > 0 ? executionFailure(counted, selected.length, { standaloneScripts }) : null;
 if (skippedRun) {
   console.error(skippedRun);
   process.exit(1);

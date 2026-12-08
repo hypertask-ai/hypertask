@@ -131,7 +131,6 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
       "@/lib/contexts/mobileContext": { useMobileView: () => isMobile },
       "@/lib/flags/keys": { HTPR_7328_ROUNDED_THEME_FLAG: "htpr-7328-rounded-theme" },
       "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
-      "@/lib/flags/definitions/htpr-7870-appearance-heading-once": { HTPR_7870_APPEARANCE_HEADING_ONCE_FLAG: "htpr-7870-appearance-heading-once" },
       "lucide-react": { Check: () => null },
       "@/hooks/MultiPages/HTC/useDarkMode": { default: () => ({ currentTheme: "system" }) },
       "@/lib/themePreferences": { themeOptions, availableThemeOptions },
@@ -155,7 +154,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
     const code = ts.transpileModule(statements.join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
     const getCommands = new Function("useCallback", "getAllCommands", "roundedEnabled", "isMobile", "keepAiChatClosedKeywords", "aiChatAutoOpenCommandName", "blockerCommentEnabled", "shareKeyLabels", "removeImageGeneration", "graphite2Enabled", "visibility", `${code}; return getCommands;`)((callback) => callback, getAllCommands, enabled, isMobile, "", "", false, false, false, false, { restore: false, loaded: true });
     for (const options of [undefined, { context: "Others" }, { context: "Task", kanbanSelectAllEnabled: true }]) {
-      assert.deepEqual(getCommands(options), getAllCommands(options, options?.kanbanSelectAllEnabled, enabled && !isMobile));
+      assert.deepEqual(getCommands(options), getAllCommands(options, options?.kanbanSelectAllEnabled, enabled && !isMobile, "", "", false, true));
     }
     const loadingCommands = new Function("useCallback", "getAllCommands", "roundedEnabled", "isMobile", "keepAiChatClosedKeywords", "aiChatAutoOpenCommandName", "blockerCommentEnabled", "shareKeyLabels", "removeImageGeneration", "graphite2Enabled", "visibility", `${code}; return getCommands;`)((callback) => callback, getAllCommands, false, isMobile, "", "", false, false, false, false, { restore: false, loaded: false });
     const loadingKeys = loadingCommands({ context: "Others" }).flatMap(group => group.commandLists.map(command => command.key));
@@ -178,7 +177,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
       let resolvedPreference;
       const useDarkMode = load("src/hooks/MultiPages/HTC/useDarkMode.tsx", {
         "next/navigation": { useRouter: () => ({ refresh: () => { refreshes++; } }) },
-        "nookies": { parseCookies: () => ({ theme }), default: { set: (...args) => { written = args; } } },
+        "@/lib/clientCookies": { parseClientCookies: () => ({ theme }), setClientCookie: (...args) => { written = args; } },
         "react": { useEffect: () => {}, useState: () => [dark ? "dark" : "light", () => {}] },
         "@/hooks/useThemeVisibility": { useThemeVisibility: () => ({ restore: false, loaded: true }) },
       "@/hooks/useFlag": { useFlag: key => key === "htpr-8054-graphite-2" || enabled },
@@ -202,7 +201,7 @@ test("component flag branches preserve theme choices, cookie reads and writes, a
       assert.equal(hook.effectiveTheme, resolvedThemeDomMetadata[expectedTheme].classes.includes("dark") ? "dark" : "light");
       for (const option of themeOptions) {
         hook.switchToTheme(option.value);
-        assert.deepEqual(written, [null, "theme", normalizeThemePreference(option.value, enabled) ?? "system", { maxAge: 600 * 60 * 24 * 7, path: "/" }]);
+        assert.deepEqual(written, ["theme", normalizeThemePreference(option.value, enabled) ?? "system", { maxAge: 600 * 60 * 24 * 7, path: "/" }]);
       }
       assert.equal(refreshes, themeOptions.length);
     }

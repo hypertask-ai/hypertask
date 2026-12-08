@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import UpdateKanban from "../useUpdateTaskInBoards";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
+import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { IProject, ITask } from "@/models/model";
 import { ViewVisibility } from "@prisma/client";
@@ -19,9 +19,6 @@ import {
 import useFollowerKanban from "@/hooks/General/useFollowerKanban";
 import { useRemoveParentTask } from "../Tasks";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7185_DELETE_TASK_UNDO_FLAG } from "@/lib/flags/definitions/htpr-7185-delete-task-undo";
-import { HTPR_7473_DELETE_CANCEL_CLOSES_FLAG } from "@/lib/flags/definitions/htpr-7473-delete-cancel-closes";
 
 interface IProps {
   callbackHandler?: (payload: any, mode: string) => void | Promise<void>;
@@ -46,8 +43,6 @@ const useHTCTaskAndComments = ({
   _activeItem,
   toggleCreateTaskGlobally,
 }: IProps) => {
-  const deleteTaskUndo = useFlag(HTPR_7185_DELETE_TASK_UNDO_FLAG);
-  const deleteCancelCloses = useFlag(HTPR_7473_DELETE_CANCEL_CLOSES_FLAG);
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const {
@@ -119,24 +114,24 @@ const useHTCTaskAndComments = ({
 
   const copyPrivateURLHandler = async (formatted: boolean = false) => {
     if (_activeItem) {
-      const copied = await axios.post(`/api/tasks/getTaskMinimal`, {
+      const copied = await postJson(`/api/tasks/getTaskMinimal`, {
         id: _activeItem,
       });
 
       if (formatted)
         copyTaskFormattedURL(
-          copied?.data?.title,
-          copied?.data?.ticketNumber,
-          copied?.data?.uniqueIndex,
-          copied?.data?.projectId
+          copied?.title,
+          copied?.ticketNumber,
+          copied?.uniqueIndex,
+          copied?.projectId
         );
-      else copyTaskURL(copied?.data?.uniqueIndex, copied?.data?.projectId);
+      else copyTaskURL(copied?.uniqueIndex, copied?.projectId);
     }
   };
 
   const copyPublicURLHandler = async (formatted: boolean = false) => {
     if (!inViewObject) return;
-    const response = await axios.post(shareLinkRoute, {
+    const response = await postJsonWithResponse(shareLinkRoute, {
       userId: currentUser?.id,
       taskId: inViewObject.taskId,
       projectId: inViewObject.taskProjectId,
@@ -201,7 +196,7 @@ const useHTCTaskAndComments = ({
     if (pathname?.startsWith("/detail") && callbackHandler)
       callbackHandler(undefined, "MoveTaskToInbox");
     else {
-      const response = await axios.post("/api/notifications/moveTaskToInbox", {
+      const response = await postJsonWithResponse("/api/notifications/moveTaskToInbox", {
         userId: currentUser.id,
         projectId: inViewObject.taskProjectId,
         taskId: inViewObject.taskId,
@@ -284,9 +279,9 @@ const useHTCTaskAndComments = ({
     const taskId = inViewObject?.taskId;
     if (!taskId) return;
     try {
-      const summary = await axios.get(`/api/time/task?taskId=${taskId}`);
-      await axios.post(
-        summary.data.runningEntry ? "/api/time/stop" : "/api/time/start",
+      const summary = await getJson(`/api/time/task?taskId=${taskId}`);
+      await postJson(
+        summary.runningEntry ? "/api/time/stop" : "/api/time/start",
         { taskId }
       );
       await Promise.all([
@@ -308,7 +303,7 @@ const useHTCTaskAndComments = ({
   };
 
   const confirmDelete = async (response: boolean) => {
-    if (deleteCancelCloses && !response) return boardCloseHandler();
+    if (!response) return boardCloseHandler();
     if (
       response &&
       inViewObject.taskId &&
@@ -324,7 +319,7 @@ const useHTCTaskAndComments = ({
     }
     boardCloseHandler();
     if (pathname?.startsWith("/detail") && callbackHandler) {
-      if (deleteTaskUndo && response && _currentProject && inViewObject.sectionId) {
+      if ((response) && _currentProject && inViewObject.sectionId) {
         navigate("Replace", `/project?id=${_currentProject.id}`);
       } else navigate("Back");
     }

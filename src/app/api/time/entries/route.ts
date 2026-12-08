@@ -8,7 +8,36 @@ import {
 } from "@/lib/timeTracking";
 import { parseTimeMinutes } from "@/lib/timeManualEntry";
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getTimeRequestUser, parseTaskId, validateTimeTaskAccess } from "../_lib";
+import {
+  optionalTimeDateSchema,
+  positiveIntegerId,
+  requiredTimeDateSchema,
+  timeMinutesSchema,
+  timeNoteSchema,
+  timezoneOffsetMinutesSchema,
+} from "../_lib/schemas";
+
+const manualEntryBodySchema = z.object({
+  taskId: positiveIntegerId("taskId"),
+  minutes: timeMinutesSchema,
+  date: requiredTimeDateSchema,
+  note: timeNoteSchema,
+  timezoneOffsetMinutes: timezoneOffsetMinutesSchema,
+});
+
+const entryUpdateBodySchema = z.object({
+  entryId: positiveIntegerId("entryId"),
+  minutes: timeMinutesSchema,
+  date: optionalTimeDateSchema,
+  note: timeNoteSchema,
+  timezoneOffsetMinutes: timezoneOffsetMinutesSchema,
+});
+
+const entryDeleteBodySchema = z.object({
+  entryId: positiveIntegerId("entryId"),
+});
 
 const notFoundResponse = () =>
   NextResponse.json(
@@ -63,32 +92,19 @@ export async function POST(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const body = await request.json().catch(() => null);
-  const taskId = parseTaskId(body?.taskId);
-  const minutes = parseTimeMinutes(body?.minutes);
-  const date = body?.date;
-  const note = typeof body?.note === "string" ? body.note : undefined;
-  const timezoneOffsetMinutes =
-    typeof body?.timezoneOffsetMinutes === "number" &&
-    Number.isInteger(body.timezoneOffsetMinutes) &&
-    Math.abs(body.timezoneOffsetMinutes) <= 14 * 60
-      ? body.timezoneOffsetMinutes
-      : undefined;
-  if (!taskId) {
+  const parsed = manualEntryBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: "taskId must be a positive integer" },
+      { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
       { status: 400 }
     );
   }
+  const body = parsed.data;
+  const { taskId, date, note, timezoneOffsetMinutes } = body;
+  const minutes = parseTimeMinutes(body?.minutes);
   if (minutes === null) {
     return NextResponse.json(
       { success: false, error: "minutes must be an integer from 1 to 1440" },
-      { status: 400 }
-    );
-  }
-  if (typeof date !== "string" || date.length === 0) {
-    return NextResponse.json(
-      { success: false, error: "date must be a non-empty string" },
       { status: 400 }
     );
   }
@@ -137,32 +153,19 @@ export async function PATCH(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const body = await request.json().catch(() => null);
-  const entryId = parseTaskId(body?.entryId);
-  const minutes = parseTimeMinutes(body?.minutes);
-  const date = body?.date;
-  const note = typeof body?.note === "string" ? body.note : undefined;
-  const timezoneOffsetMinutes =
-    typeof body?.timezoneOffsetMinutes === "number" &&
-    Number.isInteger(body.timezoneOffsetMinutes) &&
-    Math.abs(body.timezoneOffsetMinutes) <= 14 * 60
-      ? body.timezoneOffsetMinutes
-      : undefined;
-  if (!entryId) {
+  const parsed = entryUpdateBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
-      { success: false, error: "entryId must be a positive integer" },
+      { success: false, error: parsed.error.issues[0]?.message ?? "Invalid request body" },
       { status: 400 }
     );
   }
+  const body = parsed.data;
+  const { entryId, date, note, timezoneOffsetMinutes } = body;
+  const minutes = parseTimeMinutes(body?.minutes);
   if (minutes === null) {
     return NextResponse.json(
       { success: false, error: "minutes must be an integer from 1 to 1440" },
-      { status: 400 }
-    );
-  }
-  if (date !== undefined && typeof date !== "string") {
-    return NextResponse.json(
-      { success: false, error: "date must be a string" },
       { status: 400 }
     );
   }
@@ -193,14 +196,14 @@ export async function DELETE(request: NextRequest) {
   const auth = await getTimeRequestUser(request);
   if (auth.response) return auth.response;
 
-  const body = await request.json().catch(() => null);
-  const entryId = parseTaskId(body?.entryId);
-  if (!entryId) {
+  const parsed = entryDeleteBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
     return NextResponse.json(
       { success: false, error: "entryId must be a positive integer" },
       { status: 400 }
     );
   }
+  const { entryId } = parsed.data;
 
   const deleted = await deleteEntry(auth.userId, entryId);
   if (!deleted) return notFoundResponse();

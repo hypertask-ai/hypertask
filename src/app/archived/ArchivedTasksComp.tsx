@@ -10,7 +10,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 
 import {  ITask, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
-import { parseCookies } from 'nookies';
+import { parseClientCookies } from "@/lib/clientCookies";
 import { Check } from 'lucide-react';
 import {  useQueryClient } from '@tanstack/react-query';
 
@@ -20,8 +20,6 @@ import globalConstants from '@/lib/constants';
 import { useDeviceContext } from '@/lib/contexts/deviceContext';
 import useHypertasksNavigate from '@/hooks/MultiPages/Route/useHypertasksNavigate';
 import { useArchiveInfiniteScroll } from './useArchiveInfiniteScroll';
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
 
 const ArchivedTasksContainer = ({
@@ -42,7 +40,7 @@ const ArchivedTasksContainer = ({
     if (!_currentUser){
         try {
             
-            const cookies = parseCookies()
+            const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
         } catch (error) {
             
@@ -66,7 +64,6 @@ const ArchivedTasksContainer = ({
     const [_activeItem, setActiveItem] = useRecoilState(activeItemAtom);
     const [__, setTasksPlayList] = useRecoilState(tasksPlayListAtom);
     const [showCommands] = useRecoilState(showCommandsAtom);
-    const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
 
     const queryClient = useQueryClient();   
     const router = useRouter();
@@ -79,7 +76,7 @@ const ArchivedTasksContainer = ({
         var cmdControl = osName === "MacOS"&&e.metaKey || osName !== "MacOS"&&e.ctrlKey;
         const classNamesToReturnFrom = ["modal-open","ProseMirror ProseMirror-focused",undefined]
 
-        if (agentChatKeys && isChatSurfaceTarget(e.target)) return;
+        if (isChatSurfaceTarget(e.target)) return;
 
         if (showCommands.show||
             document?.activeElement?.role==="dialog"||
@@ -261,7 +258,7 @@ const ArchivedTasksContainer = ({
       useEffect(() => {
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [agentChatKeys, lastgClick.current, _tasks, tasksFromQuery[selectedIndex], showCommands]);
+    }, [lastgClick.current, _tasks, tasksFromQuery[selectedIndex], showCommands]);
 
     useEffect(()=>{
         setInViewObject({taskId:tasksFromQuery[selectedIndex]?.id??null, taskProjectId:tasksFromQuery[selectedIndex]?.projectId??null})

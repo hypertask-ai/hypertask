@@ -3,6 +3,7 @@ import {
   applyCollectionQuery,
   ListQueryParseError,
   parseListQueryFromSearchParams,
+  type CollectionQueryResult,
   type ParsedListQuery,
 } from './listQuery'
 
@@ -33,12 +34,12 @@ export function readListQuery(
   }
 }
 
-export function tryApplyCollectionQuery<T extends Record<string, unknown>>(
+export function tryApplyCollectionQuery<T extends object>(
   items: T[],
   listQuery: ParsedListQuery,
   options: { searchFields: string[]; idField?: string } = { searchFields: [] },
 ):
-  | { ok: true; value: ReturnType<typeof applyCollectionQuery> }
+  | { ok: true; value: CollectionQueryResult<T> }
   | { ok: false; error: NextResponse } {
   try {
     return { ok: true, value: applyCollectionQuery(items, listQuery, options) }

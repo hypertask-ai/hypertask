@@ -8,8 +8,6 @@ import prisma from '@/lib/prisma'
 import { createSection } from '@/lib/mcp/sections/services'
 import { broadcastBoardChange } from '@/lib/realtime/server'
 import { readListQuery, tryApplyCollectionQuery } from '@/lib/mcp/readListQuery'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8354_SECTION_NAME_FLAG } from '@/lib/flags/definitions/htpr-8354-section-name'
 
 export interface SectionListItem {
   id: number
@@ -60,7 +58,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       if (roleError) return roleError
     }
     const user = ctx.user;
-    const named = await isFeatureEnabled(HTPR_8354_SECTION_NAME_FLAG, user.id)
     const projectId = parseInt(params.projectId)
 
     if (isNaN(projectId) || projectId <= 0) {
@@ -170,7 +167,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
         section: {
           id: section.id,
           section_title: section.section_title,
-          ...(named ? { name: section.section_title } : {}),
+          ...({ name: section.section_title }),
           projectId: section.projectId,
           visibility: section.visibility,
           deleted: section.deleted,
@@ -184,7 +181,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       { status: 200 }
     )
   } catch (error) {
-    console.error('Error creating section:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {
@@ -217,7 +213,6 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
       )
     }
     const user = ctx.user;
-    const named = await isFeatureEnabled(HTPR_8354_SECTION_NAME_FLAG, user.id)
     const projectId = parseInt(params.projectId)
 
     if (isNaN(projectId)) {
@@ -299,7 +294,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
         return {
           id: section.id,
           section_title: section.section_title,
-          ...(named ? { name: section.section_title } : {}),
+          ...({ name: section.section_title }),
           projectId: section.projectId,
           visibility: section.visibility,
           deleted: section.deleted,
@@ -312,22 +307,20 @@ export async function GET(request: NextRequest, props: { params: Promise<{ proje
     )
 
     const projected = listQuery
-      // @ts-expect-error SectionListItem has no string index signature
-      ? tryApplyCollectionQuery(sectionList as Array<Record<string, unknown>>, listQuery, {
+      ? tryApplyCollectionQuery(sectionList, listQuery, {
           searchFields: ['section_title'],
         })
       : null
     if (projected && !projected.ok) return projected.error
     const response: ListSectionsResponse = {
       success: true,
-      sections: (projected?.value.items ?? sectionList) as SectionListItem[],
+      sections: projected?.value.items ?? sectionList,
       projectId,
       nextCursor: projected?.value.nextCursor ?? null,
     }
 
     return NextResponse.json(response)
   } catch (error) {
-    console.error('Error listing sections:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

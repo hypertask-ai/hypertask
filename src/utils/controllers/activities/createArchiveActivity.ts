@@ -1,6 +1,6 @@
 import { IUser } from "@/models/model";
 import createActivity from "./createActivity";
-import { ITaskArchiveActivity } from "@/models/ActivityModels.ts";
+import { ITaskArchiveActivity } from "@/models/ActivityModels";
 import { Status } from "@prisma/client";
 interface IProps {
   taskId: number;

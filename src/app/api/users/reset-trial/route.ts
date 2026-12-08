@@ -2,6 +2,12 @@ import { getSessionUser } from '@/lib/auth/getSessionUser';
 import { isSubscriptionActive } from '@/lib/constants/constants';
 import prisma from '@/lib/prisma';
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+
+const resetTrialBodySchema = z.object({
+    userId: z.number().int().positive(),
+    force: z.boolean().optional().default(false),
+});
 
 function isAdminCaller(request: NextRequest): boolean {
     const adminPassword = process.env.ADMIN_USER_RESET_PW;
@@ -100,24 +106,17 @@ async function resetUserTrialPeriod(
 
 export async function POST(request: NextRequest) {
     try {
-        let body;
-        try {
-            body = await request.json();
-        } catch (parseError) {
-            return NextResponse.json(
-                { error: 'Invalid JSON in request body' },
-                { status: 400 }
-            );
-        }
-        
-        const { userId, force=false } = body;
-
-        if (!userId || typeof userId !== 'number') {
+        const parsed = resetTrialBodySchema.safeParse(
+            await request.json().catch(() => null)
+        );
+        if (!parsed.success) {
             return NextResponse.json(
                 { error: 'userId (number) is required' },
                 { status: 400 }
             );
         }
+
+        const { userId, force } = parsed.data;
 
         if (!isAdminCaller(request)) {
             const session = await getSessionUser(request.headers);
@@ -131,7 +130,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const result = await resetUserTrialPeriod(userId, force || false);
+        const result = await resetUserTrialPeriod(userId, force);
 
         if ('error' in result) {
             return NextResponse.json(

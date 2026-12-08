@@ -116,7 +116,7 @@ const RenderMessageTag: React.FC<IRenderMessageTag> = ({ notification, selectedS
         symbol = "@"
         hint = "You were mentioned"
     } else if (notification.computedSplit === "Important" ||
-        (notification.computedSplit === undefined && inboxConfig.importantSplit.includes(type as any))) {
+        (notification.computedSplit === undefined && (inboxConfig.importantSplit as readonly string[]).includes(type))) {
         symbol = "!"
         hint = "Important update"
     }
@@ -219,7 +219,7 @@ const TitleContainer: React.FC<ITitleContainer> = ({ notification, className, ta
                         className={cn(
                             inboxConfig.bulkSelectionStyling.taskTitle(isIbxSlctd),
                             'xs:whitespace-pre-wrap sm:whitespace-nowrap',
-                            flipMentionHierarchy && !isIbxSlctd && 'font-normal text-[#8E9093]'
+                            flipMentionHierarchy && !isIbxSlctd && 'font-normal text-label-component'
                         )}>
                         {
                             task.title ?? ""

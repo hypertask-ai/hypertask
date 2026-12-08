@@ -23,7 +23,7 @@ function declaration(name) {
   return found;
 }
 
-function fixture({ enabled = true, draft = false, empty = false } = {}) {
+function fixture({ draft = false, empty = false } = {}) {
   const dom = new JSDOM('<main id="active"></main><main id="hidden"></main>');
   const notifications = empty ? [] : [{ id: "-41" }, { id: "12" }, { id: "-42" }];
   const keyboardRows = notifications.map((notification, notificationIndex) => ({
@@ -43,7 +43,7 @@ function fixture({ enabled = true, draft = false, empty = false } = {}) {
   }
   const context = {
     Element: dom.window.Element, document: dom.window.document, Date,
-    setTimeout: () => 0, inboxBoundaryOrder: enabled,
+    setTimeout: () => 0, inboxBoundaryOrder: true,
     _notifications: notifications, keyboardRows,
     value: 0, index: 0, isApple: false, controller: { 71: { pressed: false } },
     selectedKeyboardNotificationIndex: null, bulkHandleKeyDown: () => {},
@@ -96,19 +96,3 @@ test("empty inbox boundary shortcuts do nothing", async () => {
   } finally { f.dom.window.close(); }
 });
 
-test("flag off keeps the previous raw notification boundary", async () => {
-  const f = fixture({ enabled: false });
-  try {
-    await f.gg(false);
-    assert.deepEqual(f.focus, ["notification--41"]);
-    assert.equal(f.scrolls[0].id, "inbox--41");
-  } finally { f.dom.window.close(); }
-});
-
-test("boundary bugfix defaults to Everyone", () => {
-  const { default: definition } = jiti(path.join(root, "src/lib/flags/definitions/htpr-8083-inbox-boundaries.ts"));
-  assert.equal(definition.key, "htpr-8083-inbox-boundaries");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-});

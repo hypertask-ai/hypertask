@@ -8,6 +8,8 @@ on:
 permissions:
   actions: write
   contents: read
+  deployments: write
+  statuses: write
 
 env:
   VERCEL_PROJECT_ID: prj_oEok2iMNFPzj6AWe1KQBaIAcPaAf
@@ -15,7 +17,7 @@ env:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || vars.VERCEL_PREBUILT_DEPLOY == 'true')
+    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || vars.VERCEL_PREBUILT_DEPLOY != 'false')
     concurrency:
       group: vercel-prebuilt-deploy
       cancel-in-progress: true
@@ -27,6 +29,22 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 200
+
+      - name: Check whether the Vercel project is linked to git
+        id: gitlink
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          link=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            | jq -r '.link.type // empty') || link=""
+          if [ -n "$link" ]; then
+            echo "Vercel project is linked to git ($link)."
+            echo "linked=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Vercel git auto-builds already disconnected."
+            echo "linked=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Decide whether app inputs changed since the live deploy
         id: scope
@@ -47,10 +65,28 @@ jobs:
           fi
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: steps.scope.outputs.build == 'true'
+        if: steps.scope.outputs.build == 'true' || steps.gitlink.outputs.linked == 'true'
         with:
           node-version: ^24.22.1
           check-latest: true
+
+      - name: Disconnect Vercel git auto-builds
+        if: steps.gitlink.outputs.linked == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p .vercel
+          jq -n --arg projectId "$VERCEL_PROJECT_ID" --arg orgId "$VERCEL_ORG_ID" \
+            '{projectId: $projectId, orgId: $orgId}' > .vercel/project.json
+          npx --yes vercel@latest git disconnect --yes --token="$VERCEL_TOKEN"
+          remaining=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v9/projects/$VERCEL_PROJECT_ID?teamId=$VERCEL_ORG_ID" \
+            | jq -r '.link.type // empty') || remaining=""
+          if [ -n "$remaining" ]; then
+            echo "::error::Vercel git auto-builds are still linked to git ($remaining) after vercel git disconnect"
+            exit 1
+          fi
+          echo "Vercel git auto-builds disconnected. Vercel will no longer build on git pushes."
 
       - name: Resolve dependency cache version
         id: dependency-cache-version
@@ -112,6 +148,7 @@ jobs:
           key: ${{ steps.restore-nextjs-cache.outputs.cache-primary-key }}
 
       - name: Deploy prebuilt output to production
+        id: deploy
         if: steps.scope.outputs.build == 'true'
         env:
           SHA: ${{ steps.scope.outputs.sha }}
@@ -121,7 +158,37 @@ jobs:
             --meta githubCommitSha="$SHA" --meta githubCommitRef=production \
             --meta githubCommitOrg=hypertask-ai --meta githubCommitRepo=hypertask \
             --meta githubDeployment=1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed $SHA to $url" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Record GitHub Production deployment
+        if: steps.scope.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.scope.outputs.sha }}
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          deploy_id=$(jq -n --arg ref "$SHA" \
+            '{ref: $ref, environment: "Production", auto_merge: false, production_environment: true, required_contexts: []}' \
+            | gh api --method POST "repos/$GITHUB_REPOSITORY/deployments" --input - --jq '.id')
+          gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$deploy_id/statuses" \
+            -f state="success" \
+            -f environment="Production" \
+            -f environment_url="$DEPLOY_URL" \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -f description="Deployed prebuilt output to production"
+
+      - name: Record ignored build status
+        if: steps.scope.outputs.build == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.scope.outputs.sha }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state="success" \
+            -f context="Vercel" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            -f description="Ignored Build Step: no app inputs changed"
 
       - name: Run production health check on the prebuilt deploy
         if: steps.scope.outputs.build == 'true'

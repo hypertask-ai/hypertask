@@ -25,7 +25,7 @@ test('a board member whose log cannot open keeps the retry answer', async () => 
 test('a board member keeps the hidden agent log post', async () => {
   const h = setup()
   const response = await h.post({ text: note })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(h.calls.comments.length, 0)
 })
@@ -33,7 +33,7 @@ test('a board member keeps the hidden agent log post', async () => {
 test('without kind, agent progress stays in the log instead of asking for kind', async () => {
   const h = setup()
   const response = await h.post({ text: note })
-  assert.equal(response.status, 201)
+  assert.equal(response.status, 202)
   assert.equal(response.body.routedTo, 'log')
   assert.equal(h.calls.comments.length, 0)
 })

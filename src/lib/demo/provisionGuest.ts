@@ -9,7 +9,6 @@ import {
   PriorityConstants,
 } from "@/lib/constants/constants";
 import prisma from "@/lib/prisma";
-import { HTPR_7033_CLI_INSTALL_COMMAND_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { getSequentialLetters } from "@/utils/helperFunctions/helperFunctions";
 import { createProjectViewAndCreateDefault } from "@/utils/controllers/projects/create";
 import { createProvisionedProjectWithStableName } from "@/utils/controllers/projects/createProjectWithStableName";
@@ -292,7 +291,7 @@ async function provisionGeneratedBoard(
   const dueDateBase = new Date();
   const seedTasks = boardKind === "skeleton"
     ? getGuestSeedTasksInProgress(
-        await isFeatureEnabled(HTPR_7033_CLI_INSTALL_COMMAND_FLAG, owner.userId),
+        true,
       )
     : [];
   let taskCount = 0;

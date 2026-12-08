@@ -29,6 +29,14 @@ jobs:
         with:
           node-version: "^24.22.1"
           check-latest: true
+      - name: Mint the hypertask-ci read token
+        id: ci-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.CI_APP_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
       - env:
           GH_TOKEN: "${{ github.token }}"
+          GH_READ_TOKEN: "${{ steps.ci-token.outputs.token || github.token }}"
         run: node .github/scripts/pstack-verifier-recheck.mjs

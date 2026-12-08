@@ -1,3 +1,4 @@
+import { forwardedRefusal, ServerError } from '@/lib/api/refusal';
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
 export async function updateTaskPriority(context: TaskUpdateFieldContext, task: TaskUpdateTarget) {
@@ -22,9 +23,10 @@ export async function updateTaskPriority(context: TaskUpdateFieldContext, task: 
         if (!priorityResponse.ok) {
             console.warn(`[MCP Update Task] Failed to update priority for task ${task.id}`)
             if (strictSideEffectFailures) {
-                throw new Error(
-                    `Priority update failed: ${priorityResponse.status}`
-                )
+                const message = `Priority update failed: ${priorityResponse.status}`
+                const errorData = await priorityResponse.json().catch(() => null)
+                const code = (errorData as { code?: unknown } | null)?.code
+                throw (typeof code === 'string' ? forwardedRefusal(priorityResponse.status, code, message, 'priority') : null) ?? new ServerError(message)
             }
         }
     }

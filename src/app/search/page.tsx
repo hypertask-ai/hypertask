@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports -- This server component authorizes the search-only fullscreen behavior.
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_7501_SEARCH_SERVER_START_FLAG, HTPR_7502_SEARCH_ONCE_FLAG } from "@/lib/flags/keys";
+import { HTPR_6936_ASK_AI_FULLSCREEN_FLAG } from "@/lib/flags/keys";
 import { startServerSearch } from "./startServerSearch";
 import SearchComp from "./SearchComp";
 import { Metadata } from "next";
@@ -61,8 +61,7 @@ export default async function Page(
       : null;
 
   const isFullPageLoad = requestHeaders.get("rsc") !== "1";
-  const serverStartedSearch = sessionUser && sessionUser.userId === currentUser.id && isFullPageLoad &&
-    await isFeatureEnabled(HTPR_7501_SEARCH_SERVER_START_FLAG, sessionUser.userId)
+  const serverStartedSearch = sessionUser && sessionUser.userId === currentUser.id && isFullPageLoad
     ? startServerSearch(sessionUser.userId, searchTerm, includeArchived, fromProject).catch(() => null)
     : undefined;
 
@@ -78,8 +77,7 @@ export default async function Page(
         searchOnce={
           !!sessionUser &&
           sessionUser.userId === currentUser.id &&
-          isFullPageLoad &&
-          await isFeatureEnabled(HTPR_7502_SEARCH_ONCE_FLAG, sessionUser.userId)
+          isFullPageLoad
         }
         askAiFullscreenEnabled={
           !!sessionUser &&

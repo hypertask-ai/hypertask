@@ -46,7 +46,7 @@ export default  async function handler(
     return res.status(200).json(draft)
 
   } catch (error) {
-      console.log(error)
+      console.error("[drafts/updateDraft] request failed")
       return res.status(500).json(error)
   }
 }

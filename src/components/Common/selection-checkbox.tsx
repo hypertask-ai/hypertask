@@ -44,6 +44,7 @@ const SelectionCheckbox: FC<SelectionCheckboxProps> = ({
       className={cn(
         'relative  items-center justify-center ease-in-out hidden sm:flex',
         '!border !border-opacity-60 rounded-sm',
+        "before:absolute before:-inset-[5px] before:content-['']",
         borderColorClass,
         visibilityClass,
         className

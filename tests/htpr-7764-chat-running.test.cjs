@@ -14,7 +14,7 @@ function fixture({ mobile = false, parallel = true, sidebar = true, targetKind =
   let streams, select, refresh, minimize, current = "A", minimized = false;
   const mocks = {
     "next/navigation": { usePathname: () => "/project", useSearchParams: () => parameters, useRouter: () => ({ push: noop }) },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-7765-parallel-chats" ? parallel : ["htpr-7688-past-chats-first", "htpr-7773-chat-header-name", "htpr-7708-chat-list-rows"].includes(key) },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-7765-parallel-chats" ? parallel : key === "htpr-7688-past-chats-first" },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
     "@/lib/flags/keys": { HTPR_7765_PARALLEL_CHATS_FLAG: "htpr-7765-parallel-chats" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => React.useContext(Chat) },

@@ -2,6 +2,12 @@ import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/definitions/htpr-6868-ticket-prefix";
+import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
+import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
+import { auth } from "@/lib/auth/betterAuth";
+import { ticketDetailLocator } from "@/lib/auth/ticketDetailLocator";
+import { getSessionSecret } from "@/lib/auth/session";
+import { createHmac, timingSafeEqual } from "crypto";
 import { Status } from "@prisma/client";
 import {
   findTaskByTicketNumber,
@@ -155,4 +161,68 @@ export async function resolveTicketAccountSwitch(input: {
     input.accounts,
     (userId) => open.get(userId) === true,
   );
+}
+
+export type AccountSwitchTarget =
+  | { kind: "board"; projectId: number }
+  | { kind: "ticket"; projectSlug: string; uniqueIndex: string };
+
+export async function siblingAccountSwitch(
+  headers: Headers,
+  currentUserId: number,
+  target: AccountSwitchTarget,
+): Promise<TicketAccountSwitch> {
+  if (process.env.BETTER_AUTH_ENABLED !== "1") return { action: "stay" };
+  const flag = target.kind === "board" ? HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG : HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG;
+  if (!(await isFeatureEnabled(flag, currentUserId))) return { action: "stay" };
+  const sessions = await auth.api.listDeviceSessions({ headers });
+  const accounts = (Array.isArray(sessions) ? sessions : [])
+    .map((row) => ({ userId: Number(row?.user?.id), sessionToken: String(row?.session?.token ?? "") }))
+    .filter((account) => account.userId !== currentUserId);
+  const siblings = (await siblingSessions(accounts)).sort((a, b) => a.userId - b.userId);
+  for (const sibling of siblings) {
+    const decision = target.kind === "board"
+      ? await resolveBoardAccountSwitch(currentUserId, target.projectId, [sibling])
+      : await resolveTicketAccountSwitch({ enabled: true, currentUserId, ...target, accounts: [sibling] });
+    if (decision.action === "switch") return decision;
+  }
+  return { action: "stay" };
+}
+
+const PATH_BASE = "https://app.invalid";
+
+export function accountSwitchDestination(to: string | null): { path: string; target: AccountSwitchTarget } | null {
+  if (!to?.startsWith("/") || to.startsWith("//") || to.includes("\\")) return null;
+  let url: URL;
+  try {
+    url = new URL(to, PATH_BASE);
+  } catch {
+    return null;
+  }
+  if (url.origin !== PATH_BASE) return null;
+  if (url.pathname === "/project") {
+    const id = url.searchParams.get("id") ?? "";
+    if (!/^[1-9]\d{0,14}$/.test(id)) return null;
+    return { path: url.pathname + url.search, target: { kind: "board", projectId: Number(id) } };
+  }
+  const ticket = ticketDetailLocator(url.pathname);
+  if (!ticket) return null;
+  return { path: `/detail/${ticket.projectSlug}/${ticket.uniqueIndex}${url.search}`, target: { kind: "ticket", ...ticket } };
+}
+
+function handoffSignature(userId: number, path: string, exp: number) {
+  return createHmac("sha256", getSessionSecret()).update(`account-switch|${userId}|${exp}|${path}`).digest("base64url");
+}
+
+export function accountSwitchHandoff(userId: number, path: string, exp = Math.floor(Date.now() / 1000) + 30) {
+  return `${exp}.${handoffSignature(userId, path, exp)}`;
+}
+
+export function accountSwitchHandoffValid(token: string | null, userId: number, path: string) {
+  const [rawExp, signature = ""] = token?.split(".") ?? [];
+  const exp = Number(rawExp);
+  if (!Number.isSafeInteger(exp) || exp * 1000 < Date.now()) return false;
+  const expected = Buffer.from(accountSwitchHandoff(userId, path, exp));
+  const given = Buffer.from(`${exp}.${signature}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }

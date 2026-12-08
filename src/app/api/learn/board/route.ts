@@ -1,5 +1,6 @@
 import { prepareAgentScope, withAgentScopeRequest } from "@/lib/auth/agentScope";
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
 import { NextRequest, NextResponse } from "next/server";
 
@@ -18,6 +19,16 @@ import {
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
+
+const databaseIdSchema = z.number().int().positive().max(2147483647);
+const learnBodySchema = z.object({
+  returnBoardId: databaseIdSchema.optional(),
+  tutorialInboxTargets: z.array(z.object({
+    notificationId: databaseIdSchema,
+    taskId: databaseIdSchema,
+  }).passthrough()).optional(),
+  tutorialInboxArchivedNotificationIds: z.array(databaseIdSchema).optional(),
+});
 
 const BOARD_TITLE = "Learn Hypertask";
 const TUTORIAL_COLUMN_TITLE = "Ready to ship";
@@ -66,73 +77,29 @@ async function learnBoard(request: NextRequest) {
 
   await prepareAgentScope(session.userId, session.agentId);
 
-  const parsedBody: unknown = await request.json().catch(() => ({}));
-  if (
-    typeof parsedBody !== "object" ||
-    parsedBody === null ||
-    Array.isArray(parsedBody)
-  ) {
+  const parsedBody: unknown = await request.json().catch(() => undefined);
+  const parsed = learnBodySchema.safeParse(parsedBody);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const error = issue.path[0] === "returnBoardId"
+      ? "Invalid tutorial return board"
+      : issue.path[0] === "tutorialInboxTargets"
+        ? "Invalid tutorial inbox context"
+        : issue.path[0] === "tutorialInboxArchivedNotificationIds"
+          ? "Invalid tutorial inbox archive context"
+          : "Invalid tutorial bootstrap request";
     return NextResponse.json(
-      { error: "Invalid tutorial bootstrap request" },
-      { status: 422 },
+      { error },
+      { status: parsedBody === undefined || issue.code === "too_big" ? 400 : 422 },
     );
   }
-  const body = parsedBody as {
-    returnBoardId?: unknown;
-    tutorialInboxArchivedNotificationIds?: unknown;
-    tutorialInboxTargets?: unknown;
-  };
-  const requestedReturnBoardId =
-    Number.isSafeInteger(body.returnBoardId) && Number(body.returnBoardId) > 0
-      ? Number(body.returnBoardId)
-      : null;
-  if (body.returnBoardId !== undefined && requestedReturnBoardId === null) {
-    return NextResponse.json(
-      { error: "Invalid tutorial return board" },
-      { status: 422 },
-    );
-  }
-  const rawTargets = body.tutorialInboxTargets;
-  const requestedTargets = Array.isArray(rawTargets)
-    ? rawTargets.filter(
-        (target): target is LearnTutorialInboxTarget =>
-          typeof target === "object" &&
-          target !== null &&
-          Number.isSafeInteger(
-            (target as LearnTutorialInboxTarget).notificationId,
-          ) &&
-          (target as LearnTutorialInboxTarget).notificationId > 0 &&
-          Number.isSafeInteger((target as LearnTutorialInboxTarget).taskId) &&
-          (target as LearnTutorialInboxTarget).taskId > 0,
-      )
-    : null;
-  if (rawTargets !== undefined) {
-    if (
-      !Array.isArray(rawTargets) ||
-      requestedTargets === null ||
-      requestedTargets.length !== rawTargets.length
-    ) {
-      return NextResponse.json(
-        { error: "Invalid tutorial inbox context" },
-        { status: 422 },
-      );
-    }
-  }
-  const rawArchivedNotificationIds = body.tutorialInboxArchivedNotificationIds;
-  const requestedArchivedNotificationIds = Array.isArray(
-    rawArchivedNotificationIds,
-  )
-    ? rawArchivedNotificationIds.filter(
-        (notificationId): notificationId is number =>
-          Number.isSafeInteger(notificationId) && notificationId > 0,
-      )
-    : null;
+  const requestedReturnBoardId = parsed.data.returnBoardId ?? null;
+  const requestedTargets = parsed.data.tutorialInboxTargets ?? null;
+  const rawArchivedNotificationIds = parsed.data.tutorialInboxArchivedNotificationIds;
+  const requestedArchivedNotificationIds = rawArchivedNotificationIds ?? null;
   if (
     rawArchivedNotificationIds !== undefined &&
-    (!Array.isArray(rawArchivedNotificationIds) ||
-      requestedArchivedNotificationIds === null ||
-      requestedArchivedNotificationIds.length !==
-        rawArchivedNotificationIds.length ||
+    (requestedArchivedNotificationIds === null ||
       new Set(requestedArchivedNotificationIds).size !==
         requestedArchivedNotificationIds.length ||
       requestedTargets === null ||

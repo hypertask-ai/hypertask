@@ -70,7 +70,7 @@ test("server sign-out failures are not reported as successful client sign-out", 
   try {
     global.fetch = async () => ({ ok: false });
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: () => {} } } },
     })("src/lib/auth/accounts.ts");
     assert.equal(await accounts.signOutAllAccounts(), false);
@@ -87,7 +87,7 @@ test("normal sign-out invalidates client auth state and still succeeds", async (
       return { ok: true, json: async () => ({ browserCookiesCleared: true, serverSessionsRevoked: true }) };
     };
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: signal => events.push(signal) } } },
     })("src/lib/auth/accounts.ts");
     assert.equal(await accounts.signOutAllAccounts(), true);
@@ -101,7 +101,7 @@ test("account switching and current-account-only sign-out still preserve the oth
   global.window = { location: { assign: url => events.push(url) } };
   try {
     const accounts = loader({
-      nookies: {}, "@/lib/configs/auth.config": {},
+      "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
       "@/lib/auth/betterAuthClient": { authClient: {
         getSession: async () => ({ data: { session: { token: "current" } } }),
         multiSession: {
@@ -129,7 +129,7 @@ for (const cleared of [false, true, "blocked"]) {
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: { default: { delete: async () => {}, post: async () => { throw new Error("sign-out must have one authoritative endpoint"); } } },
+        "@/lib/httpClient": { deleteJson: async () => {}, postJson: async () => { throw new Error("sign-out must have one authoritative endpoint"); } },
         "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => { assert.ok(events.includes("signed-out")); return cleared === "blocked" ? new Promise(() => {}) : cleared; } },
         "@/lib/auth/accounts": { signOutAllAccounts: async () => { events.push("signed-out"); return true; } },
@@ -184,7 +184,7 @@ test("failed browser sign-out leaves local account data intact for retry", async
     "@/lib/state": { useResetRecoilState: () => () => {} },
     "@tanstack/react-query": { useQueryClient: () => ({ clear: () => { cleared = true; } }) },
     "@/hooks/General/useFcmToken": { default: () => ({}) },
-    axios: {}, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
+    "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
     "@/lib/auth/accounts": { signOutAllAccounts: async () => false },
   });
   let reset;
@@ -226,7 +226,7 @@ for (const failure of ["throw", "http-error"]) {
     global.localStorage = { clear: () => events.push("storage-cleared") };
     try {
       const accounts = loader({
-        nookies: {}, "@/lib/configs/auth.config": {},
+        "@/lib/clientCookies": {}, "@/lib/configs/auth.config": {},
         "@/lib/auth/betterAuthClient": { authClient: { $store: { notify: () => events.push("auth-invalidated") } } },
       })("src/lib/auth/accounts.ts");
       const signout = loader({
@@ -234,7 +234,7 @@ for (const failure of ["throw", "http-error"]) {
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => events.push("query-cleared") }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: {}, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
+        "@/lib/httpClient": { deleteJson: async () => {} }, "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => { events.push("read-models-cleared"); return true; } },
         "@/lib/auth/accounts": accounts,
       });

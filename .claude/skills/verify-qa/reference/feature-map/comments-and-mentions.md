@@ -12,8 +12,9 @@
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
-- `comment-mic-pattern` With `htpr-8926-comment-mic-pattern` on, the desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time. Off restores the previous microphone, Send row, and recording controls.
-- `one-send-inbox` With `htpr-8962-one-send-clears-inbox` on, the desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left. Off restores the extra Send actions, including Ctrl+Shift+Enter for an inbox task.
+- `comment-mic-pattern` The desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time.
+- `one-send-inbox` The desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left (flag retired; always on).
+- `mention-and-emoji-pickers` In the comment box and the description, `@` opens the mention picker (`src/components/RTE/MentionList.tsx`) and `:` opens the emoji picker (`src/components/RTE/EmojiList.tsx`). Rows have no visible border in any theme, section labels (People, Agents, Tasks) sit apart from the rows, and the last row is not clipped. That editor surface also carries `role="textbox"`, `aria-multiline="true"` and a mode-specific `aria-label` on `.ProseMirror`, built by `editorAttributesForMode` in `src/components/RTE/editorAccessibility.ts` and applied in `src/components/RTE/Tiptap.ts` (`Comment`, `Edit comment`, `Description`, `Snippet content`). Caller labels set the name in `src/components/Modals/Feedback/FeedbackForm.tsx` (`Feedback`) and `src/app/page` (`Page content`, in `src/app/page/[publicId]/PageEditor.tsx`).
 - `person-hover-card` Hovering a comment author, a description author, or a person or agent mention does not open the person card. Keyboard focus, and a tap that is not a mouse hover, can still open it. Escape still closes it.
 
 ## How to get to it (user POV)
@@ -47,9 +48,13 @@ $H fill '#comment-input .ProseMirror[contenteditable="true"]' 'qa probe note'
 Send with Ctrl+Enter (Cmd+Enter on Apple). Require `POST /api/comments/create`
 200, the text visible outside the composer, and
 `[data-testid="ticket-comment"]` count increased. Reload and require the same
-comment, same formatting. For a mention type `@` and require `.mention_container`
+comment, same formatting. For a mention type `@` and require `[data-testid="rte-mention-list"]`
 to open with a People and an Agents group; a saved mention renders
-`a[data-type="mention"]` or `span[data-type="mention"]`.
+`a[data-type="mention"]` or `span[data-type="mention"]`. Screenshot the open
+picker in Graphite 2, AMOLED and Porcelain: no row may show a border, the
+section labels have space above and beside them, and ArrowDown moves the
+highlight. Type `:smi` and check `[data-testid="rte-emoji-list"]` the same way.
+Any change to either picker file needs these screenshots.
 
 Clean up through the product APIs and
 `.claude/skills/verify-qa/scripts/fixture-cleanup <state> <taskId>`:
@@ -91,12 +96,10 @@ member, then one unknown name, then one ambiguous name. Only the unique
 member is saved. Off, a bare name is refused and `{ user_id, display_name }`
 still works.
 
-With `htpr-8926-comment-mic-pattern` on, confirm the white microphone and
-text Send on the desktop comment box, and the white microphone on the
-description. Start dictation and confirm the compact pill. With
-`htpr-8962-one-send-clears-inbox` on, confirm one Send. On an inbox task,
-Send archives that inbox entry and leaves the task on the board. A blank
-comment is refused.
+Confirm the white microphone and text Send on the desktop comment box, and the white microphone on the
+description. Start dictation and confirm the compact pill. Confirm one
+Send. On an inbox task, Send archives that inbox entry and leaves the task
+on the board. A blank comment is refused.
 
 Hover a comment author and a
 mention. The person card stays closed. Focus the name, or tap it without a
@@ -110,8 +113,13 @@ mouse hover, and the card can open. Escape closes it.
 - Attachment styling regressions: border mismatch against the comment card
   ([HTPR-6474](https://app.hypertask.ai/detail/project-15/6474), two rounds, `#684` and `#675`), selected-attachment background
   ([HTPR-6552](https://app.hypertask.ai/detail/project-15/6552)), light-theme comment separation ([HTPR-6554](https://app.hypertask.ai/detail/project-15/6554)).
+- Mention and emoji picker rows showed bright borders after
+  [#4167](https://github.com/hypertask-ai/hypertask/pull/4167): a bare `border` utility hits Bootstrap's
+  `.border { border-color: ... !important }` and beats `border-transparent`
+  ([HTPR-10006](https://app.hypertask.ai/detail/project-15/10006)). `no-forbidden-utilities` now rejects that pair.
 - Direct task closing after posting a comment when it should stay open
   ([HTPR-6559](https://app.hypertask.ai/detail/project-15/6559)).
+- Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/useTaskDetailCommentActions.tsx`, `src/components/Common/AttachmentsUpload/AttachmentControls.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentTaskActivity.tsx`.
 
 ### What proof to collect
 

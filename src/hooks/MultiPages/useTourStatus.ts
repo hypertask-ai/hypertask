@@ -1,9 +1,9 @@
+import { setClientCookie } from "@/lib/clientCookies";
 import { useQueryClient } from '@tanstack/react-query';
 import { ProductToursData, TourId } from '@/models/Tours/types';
 import { IUser } from '@/models/model';
 import useCurrentUser from '../General/useCurrentUserCheckFromCookies';
 import { useState } from 'react';
-import nookies from 'nookies';
 import { useRecoilState } from '@/lib/state';
 import { currentUserAtom } from '@/store';
 import authConfig from '@/lib/configs/auth.config';
@@ -40,8 +40,7 @@ export function useTourStatus({ tourId }: UseTourStatusParams) {
       },
     };
     
-    nookies.set(
-      null,
+    setClientCookie(
       authConfig.cookies.user,
       JSON.stringify(slimUserForCookie(updatedUser)),
       {

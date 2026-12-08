@@ -18,11 +18,8 @@ import { selectMcpTools } from './consolidated-tools'
 import { appendCodeModeTools } from './code-mode'
 import { appendAgentChatTools } from './tools/chat-inbox.tool'
 import { getAgentRole } from '@/lib/mcp/agents/scopes'
-import { isFeatureEnabled, HTPR_7203_MCP_FLAT_SCHEMA_FLAG } from '@/lib/flags'
+import { isFeatureEnabled } from '@/lib/flags'
 import { releaseFlagSnapshotUnless, upstashFlagAudience, withFeatureFlagSnapshot as withUpstashFlagAudience } from '@/lib/flags/modeCache'
-import { HTPR_7917_MCP_INPUT_WRAPPERS_FLAG } from '@/lib/flags/definitions/htpr-7917-mcp-input-wrappers'
-import { HTPR_7914_TICKET_NUMBER_HINT_FLAG } from '@/lib/flags/definitions/htpr-7914-ticket-number-hint'
-import { HTPR_7934_NEAREST_FIELD_HINT_FLAG } from '@/lib/flags/definitions/htpr-7934-nearest-field-hint'
 import { actAsAgentAvailable } from './utils/actAsAgentCatalog'
 import { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG } from '@/lib/flags/definitions/htpr-8978-agent-upstash-skip'
 import type { ManagementPermissions } from '@/lib/mcp/managementPermissions'
@@ -145,16 +142,16 @@ export async function mcpHandler(request: Request): Promise<Response> {
           ...(ctx.agentId ? { agentRole: await getAgentRole(ctx) } : {}),
           ...(actAsAgent ? { actAsAgent } : {}),
         },
-        await isFeatureEnabled(HTPR_7203_MCP_FLAT_SCHEMA_FLAG, ctx.user.id),
+        true,
         true,
         true,
         Boolean(ctx?.user?.id),
         true,
-        await isFeatureEnabled(HTPR_7917_MCP_INPUT_WRAPPERS_FLAG, ctx.user.id),
-        await isFeatureEnabled(HTPR_7914_TICKET_NUMBER_HINT_FLAG, ctx.user.id),
         true,
         true,
-        await isFeatureEnabled(HTPR_7934_NEAREST_FIELD_HINT_FLAG, ctx.user.id),
+        true,
+        true,
+        true,
       ), ctx), ctx.user.id), ctx.user.id)
       if (isLegacySseRequest(working)) {
         return handleLegacySseRequest(working, authInfo, resolvedTools, portableTools)

@@ -25,7 +25,7 @@ for (const [file, exports] of [
     project: { findMany: async () => [{ id: 15 }] },
     task: { findMany: async () => databaseRows },
   } }],
-  ['src/lib/turbopuffer.js', {
+  ['src/lib/turbopuffer.ts', {
     turbopufferNamespaces: { task: { name: 'tasks' }, comment: { name: 'comments' } },
     default: { namespace: (name: string) => ({ query: async () => ({ rows: name === 'tasks' ? taskRows : commentRows }) }) },
   }],

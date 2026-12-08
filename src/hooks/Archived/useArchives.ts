@@ -4,7 +4,7 @@ import {
     ARCHIVED_PAGE_SIZE,
     getAllArchives,
     getArchivedTasksMeta,
-} from "@/utils/api/archived.ts";
+} from "@/utils/api/archived";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ArchiveBoardScope } from "@/store";
 

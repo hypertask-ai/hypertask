@@ -215,7 +215,10 @@ export async function createProjectViewAndCreateDefault(
         project_view_id: project_view.id,
         userId,
         board_sorting_mode: "Manual",
-        board_filters: defaultFilterSettings as any,
+        board_filters: {
+          addedFilters: [],
+          matchFilters: defaultFilterSettings.matchFilters,
+        },
         board_columns_view: project_view.project.section,
         visibility:"Public",
         lastUsedAt: currentDate

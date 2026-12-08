@@ -224,10 +224,26 @@
     "reason": "HTPR-9046 asks Jev, a fast decision model on the team gateway, one yes or no question per similar ticket, at most eight per draft, 16 output tokens each and a 900 ms deadline. The ticket prices a call at about 0.0001 USD, so a draft is under 0.001 USD and 500 drafts a day stay under 0.40 USD. Flag off makes no call, and teams funding AI with their own gateway key are skipped.",
     "source": "https://app.hypertask.ai/detail/project-15/9046"
   },
-  "src/lib/ai/jevAutoModelShadow.ts:1ebb9320f1ac0678007e341095b90bbe4f315f3acd3107d54e5639a36f930faf": {"maxUsdPerDay": 1, "reason": "HTPR-9048 asks Jev, typesafe/jev-1.14 on the OpenRouter decisions API, one choice per Auto chat turn: which effort level fits the message. One call, a 900 ms deadline, no retries and no provider fallback. The ticket prices a call at about 0.0001 USD, so 1,000 Auto turns a day stay under 0.10 USD. The guess is logged only, and Auto's own pick still serves the reply. Flag off makes no call, a missing OpenRouter key makes no call, and teams funding AI with their own gateway key are skipped.", "source": "https://app.hypertask.ai/detail/project-15/9048"},
-  "src/lib/ai/jevInboxTriageRun.ts:804f2471cfc53b6c990586cb2784295ade8442379e346464dec92fa8ac69bdf3": {"maxUsdPerDay": 1, "reason": "HTPR-9045 explicitly approves typesafe/jev-1.14 through OpenRouter decisions. At most ten questions per call, eight calls in flight and 500 items per preview, with a 900 ms deadline and no retries or provider/model fallback. Missing answers keep items. At the ticket estimate of 0.000013 USD per notification, 500 items cost about 0.0065 USD; this is an estimate, not a billing cap. Own-key-only, BYOK plans and customer-funded teams are skipped. Manual production-only evaluation uses the existing capped test key for 300 labelled items and five 500-item trials, about 0.0364 USD estimated; never runs automatically or on a PR.", "source": "https://app.hypertask.ai/detail/project-15/9045"},
-  "src/lib/ai/needsYouScore.ts:502716b2d4b5167e6693b489ef887bcd036549d5f41f45f4e75c958f694275a9": {"maxUsdPerDay": 2, "reason": "HTPR-9055 approves typesafe/jev-1.14 through OpenRouter for arrival-time inbox ranking. Owner + QA only; one request per notification, no retries or model fallback, four-second timeout, 300 title and 2000 body characters. Own-AI-account teams are excluded. The spike measured $0.00315 for 104 notices: even 50000 notices/day is about $1.52. This is an estimate, not a billing cap. Actual response cost is stored on each notice. The reopened fix only corrects the recipient context for this existing call; no provider, retry or token budget changes. The minute cron does not scan the day. Missing credentials and outages use free rules.", "source": "https://app.hypertask.ai/detail/project-15/9055"},
-  "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx:95ebcd9e872942a55fa3840bef80443623ff424a67fcd43eaba46b2f384f8424": {"maxUsdPerDay": 0, "reason": "HTPR-9066 replaces 50 separate archive clicks with one save to Hypertask's own same-origin bulk archive route. No provider, model or paid API call: the row is the same archive the board already made, sent once instead of per card.", "source": "https://app.hypertask.ai/detail/project-15/9066"},
+  "src/lib/ai/jevAutoModelShadow.ts:1ebb9320f1ac0678007e341095b90bbe4f315f3acd3107d54e5639a36f930faf": {
+    "maxUsdPerDay": 1,
+    "reason": "HTPR-9048 asks Jev, typesafe/jev-1.14 on the OpenRouter decisions API, one choice per Auto chat turn: which effort level fits the message. One call, a 900 ms deadline, no retries and no provider fallback. The ticket prices a call at about 0.0001 USD, so 1,000 Auto turns a day stay under 0.10 USD. The guess is logged only, and Auto's own pick still serves the reply. Flag off makes no call, a missing OpenRouter key makes no call, and teams funding AI with their own gateway key are skipped.",
+    "source": "https://app.hypertask.ai/detail/project-15/9048"
+  },
+  "src/lib/ai/jevInboxTriageRun.ts:804f2471cfc53b6c990586cb2784295ade8442379e346464dec92fa8ac69bdf3": {
+    "maxUsdPerDay": 1,
+    "reason": "HTPR-9045 explicitly approves typesafe/jev-1.14 through OpenRouter decisions. At most ten questions per call, eight calls in flight and 500 items per preview, with a 900 ms deadline and no retries or provider/model fallback. Missing answers keep items. At the ticket estimate of 0.000013 USD per notification, 500 items cost about 0.0065 USD; this is an estimate, not a billing cap. Own-key-only, BYOK plans and customer-funded teams are skipped. Manual production-only evaluation uses the existing capped test key for 300 labelled items and five 500-item trials, about 0.0364 USD estimated; never runs automatically or on a PR.",
+    "source": "https://app.hypertask.ai/detail/project-15/9045"
+  },
+  "src/lib/ai/needsYouScore.ts:502716b2d4b5167e6693b489ef887bcd036549d5f41f45f4e75c958f694275a9": {
+    "maxUsdPerDay": 2,
+    "reason": "HTPR-9055 approves typesafe/jev-1.14 through OpenRouter for arrival-time inbox ranking. Owner + QA only; one request per notification, no retries or model fallback, four-second timeout, 300 title and 2000 body characters. Own-AI-account teams are excluded. The spike measured $0.00315 for 104 notices: even 50000 notices/day is about $1.52. This is an estimate, not a billing cap. Actual response cost is stored on each notice. The reopened fix only corrects the recipient context for this existing call; no provider, retry or token budget changes. The minute cron does not scan the day. Missing credentials and outages use free rules.",
+    "source": "https://app.hypertask.ai/detail/project-15/9055"
+  },
+  "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx:95ebcd9e872942a55fa3840bef80443623ff424a67fcd43eaba46b2f384f8424": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9066 replaces 50 separate archive clicks with one save to Hypertask's own same-origin bulk archive route. No provider, model or paid API call: the row is the same archive the board already made, sent once instead of per card.",
+    "source": "https://app.hypertask.ai/detail/project-15/9066"
+  },
   "src/components/notifications/ManageSplitsModal.tsx:9a575505d1bd02e4f4198d8fec32340a250ed093693a1bba4126631dc4477652": {
     "maxUsdPerDay": 0,
     "reason": "HTPR-9080 saves one boolean per person through Hypertask's own same-origin preferences API. No paid provider call, no retries, no token budget.",
@@ -257,5 +273,30 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9266 retries a failed GitHub pull request read once with the ticket board's own GitHub App token. GitHub's REST API is free for these reads; no paid provider, model or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/9266"
+  },
+  "src/lib/realtime/batchAuthorizer.ts:ba4734a9f3996f6af375373b79df808099c497403f4e58db76b7e87f8b8e5d1a": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9937 posts channel names to Hypertask's own same-origin /api/pusher/auth route, and one batched request replaces the per-channel requests the client already sent. No paid provider, model or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9937"
+  },
+  "src/components/RTE/Components/AI_Chat/MentionData.ts:02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5ab207dd5d52": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9965 replaces the existing same-origin axios mention read with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9965"
+  },
+  "src/components/RTE/MentionData.ts:02080ee9df2029343f4a9ce242af5ea993a030cc7d8e206f90eb5ab207dd5d52": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9965 replaces the existing same-origin axios mention read with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9965"
+  },
+  "src/lib/httpClient.ts:c393bf0c8fa143f4a1cef62d69aefc0e14651cb1383dc2695b2898cbc92e6473": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10027 moves the existing same-origin axios calls onto one native fetch helper for Hypertask's own app API. Same request count and payloads; no paid provider, model, or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/10027"
+  },
+  "src/utils/api/archived.ts:8a319a1c8422434481a2d009e03538299d43c59a90ac368cfd5de0a71b792e49": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-9976 replaces the existing same-origin axios archived-items reads with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/9976"
   }
 }

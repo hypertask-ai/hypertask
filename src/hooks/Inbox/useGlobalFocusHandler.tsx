@@ -1,5 +1,4 @@
 import { archiveNotifications, toggleNotificationArchive } from "@/lib/api/typedClient";
-import { HTPR_7970_BULK_BLOCKED_INBOX_FLAG } from "@/lib/flags/definitions/htpr-7970-bulk-blocked-inbox";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import {
@@ -16,9 +15,8 @@ import {
 } from "@/utils/helperFunctions/helperFunctions";
 import { useUndoContext } from "../General/useUndo";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { ReminderConditions } from "@prisma/client";
-import axiosClient from "@/utils/axiosClient";
 import { realtimeEchoHeaders } from "@/lib/realtime/client";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { inboxDataQueryKey } from "./useGetNotifications";
@@ -59,8 +57,7 @@ const isWaitingOnSynthetic = (notification: unknown) => {
 
 const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
   const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
-  const bulkBlockedInboxFlag = useFlag(HTPR_7970_BULK_BLOCKED_INBOX_FLAG);
-  const bulkBlockedInbox = bulkBlockedInboxFlag && blockedInboxArchive;
+  const bulkBlockedInbox = blockedInboxArchive;
   const [globalFocus, setGlobalFocus] = useRecoilState(
     globalNotificationFocusAtom,
   );
@@ -89,7 +86,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
     if (cmdControl === "Remind") {
       removeElementFromState(notification_reminder, undoHandler, cmdControl);
       try {
-        await axios.post("/api/queues/inboxReminder", notification_reminder);
+        await postJson("/api/queues/inboxReminder", notification_reminder);
       } finally {
         await reconcileInbox();
       }

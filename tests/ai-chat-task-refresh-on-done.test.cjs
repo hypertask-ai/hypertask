@@ -10,7 +10,7 @@ const PROJECT_ID = 15;
 const image = { fileName: "request.png", mimeType: "image/png", url: "data:image/png;base64,aW1hZ2U=" };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-async function runTurn({ attachments = [], enabled = true, preserveEditorContent = false, activeTaskId = TASK_ID, status = "complete", navigateDuringSend = false, unmountBeforeSend = false } = {}) {
+async function runTurn({ attachments = [], preserveEditorContent = false, activeTaskId = TASK_ID, status = "complete", navigateDuringSend = false, unmountBeforeSend = false } = {}) {
   const original = { window: global.window, document: global.document, fetch: global.fetch, log: console.log };
   const listeners = new Map();
   const cleanups = [];
@@ -39,7 +39,7 @@ async function runTurn({ attachments = [], enabled = true, preserveEditorContent
     streamingSessionRef: { ...refs }, streamingAssistantMessageRef: { ...refs }, streamingRequestRef: { ...refs },
     setCurrentStreamingSession() {}, chatRoute: "/api/ai/chat/stream",
     setAgentStatus() {}, updateSessionTitle() {}, queryClient, drainQueuedMessage() {}, handleSendMessageRef: { current: null },
-    reloadTaskAfterChat: enabled,
+    reloadTaskAfterChat: true,
   };
   global.fetch = async (url, options) => {
     if (url === context.chatRoute) {
@@ -90,30 +90,6 @@ async function runTurn({ attachments = [], enabled = true, preserveEditorContent
   }
 }
 
-for (const enabled of [false, true]) {
-  test(`chat hook forwards the ticket-specific UI flag to the send path: ${enabled}`, () => {
-    let sendContext;
-    const flag = "htpr-7049-reload-after-image-chat";
-    const { useAiChat } = load("src/hooks/MultiPages/AIChat/useAiChat.ts", {
-      "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask() {} }) },
-      react: { useState: () => [0, () => {}], useEffect: () => {} },
-      "@/lib/state": { useRecoilState: () => [null, () => {}] },
-      "@/store": {},
-      "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled },
-      "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-      "@/lib/flags/keys": { HTPR_7049_RELOAD_AFTER_IMAGE_CHAT_FLAG: flag },
-      "./useAiChatState": { useAiChatState: () => ({}) },
-      "./useAiChatSessions": { useAiChatSessions: () => ({}) },
-      "./useAiChatAttachments": { useAiChatAttachments: () => ({}) },
-      "./aiChatSend": { createAiChatSend: (context) => { sendContext = context; return {}; } },
-      "./aiChatKeyboard": { createAiChatKeyboard: () => ({}) },
-      "./useAiChatPresentation": { useAiChatPresentation: () => ({}) },
-    });
-    useAiChat();
-    assert.equal(sendContext.reloadTaskAfterChat, enabled);
-  });
-}
-
 for (const attachments of [[], [image]]) {
   const name = attachments.length ? "with an image" : "without an image";
   test(`successful task chat ${name} refreshes task detail without a websocket broadcast`, async () => {
@@ -126,11 +102,6 @@ for (const attachments of [[], [image]]) {
     assert.deepEqual(result.payloads[0].attachments, attachments);
     assert.deepEqual(result.payloads[0].images64, attachments);
     assert.equal(result.payloads[0].default_context.task_id, TASK_ID);
-  });
-  test(`flag off leaves task chat ${name} on the existing refresh path`, async () => {
-    const result = await runTurn({ attachments, enabled: false });
-    assert.equal(result.reads.length, 0);
-    assert.equal(result.currentTask.title, "Before");
   });
 }
 

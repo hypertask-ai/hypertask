@@ -26,13 +26,8 @@ source('src/lib/mcp-server/legacy-sse.ts', {
   isLegacySseRequest: (request) => ['/sse', '/message'].includes(new URL(request.url).pathname),
   handleLegacySseRequest: async () => response,
 })
-const flagChecks = []
 source('src/lib/flags.ts', {
-  HTPR_7203_MCP_FLAT_SCHEMA_FLAG: 'htpr-7203-mcp-flat-schema',
-  isFeatureEnabled: async (key, userId) => {
-    flagChecks.push({ key, userId })
-    return false
-  },
+  isFeatureEnabled: async () => false,
 })
 source('src/lib/prisma.ts', { __esModule: true, default: new Proxy({}, {
   get: () => { throw new Error('Analytics tests must not access the database') },
@@ -84,7 +79,6 @@ const routes = {
 async function call(endpoint, method = 'GET') {
   captures.length = 0
   scheduled.length = 0
-  flagChecks.length = 0
   const request = new Request(`https://app.hypertask.ai${endpoint}?sessionId=private-session`, {
     method,
     headers: { Authorization: 'Bearer private-token', 'User-Agent': 'legacy-client/1.0' },
@@ -114,26 +108,6 @@ test('each legacy route and supported method captures verified identity and requ
       assert.ok(!JSON.stringify(capture).includes('private-token'))
       assert.ok(!JSON.stringify(capture).includes('private-session'))
     }
-  }
-})
-
-test('transport analytics evaluates remaining schema flags through an isolated fixture for the verified user', async () => {
-  for (const endpoint of ['/sse', '/message', '/mcp']) {
-    await call(endpoint)
-    assert.deepEqual(flagChecks, [
-      { key: 'htpr-7203-mcp-flat-schema', userId: 2343 },
-      { key: 'htpr-7917-mcp-input-wrappers', userId: 2343 },
-      { key: 'htpr-7914-ticket-number-hint', userId: 2343 },
-      { key: 'htpr-7934-nearest-field-hint', userId: 2343 },
-      { key: 'htpr-9816-mcp-code-mode', userId: 2343 },
-    ])
-  }
-  authenticated = false
-  try {
-    assert.equal((await call('/sse')).status, 401)
-    assert.deepEqual(flagChecks, [])
-  } finally {
-    authenticated = true
   }
 })
 

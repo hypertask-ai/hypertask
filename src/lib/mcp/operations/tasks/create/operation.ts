@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
 import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
@@ -20,9 +21,7 @@ import { buildFieldError } from '@/lib/mcp/fieldError';
 import { requireRole } from '@/lib/mcp/agents/scopes';
 import { isAgentOnBoard } from '@/utils/controllers/agents/boardMembers';
 import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG } from '@/lib/flags/definitions/htpr-7121-mcp-not-found-detail';
 import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules';
-import { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG } from '@/lib/flags/definitions/htpr-8471-board-refusal-next-step';
 import { HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG } from '@/lib/flags/definitions/htpr-7933-plain-language-ticket-template';
 import {
   assertPlainLanguageTicketBlock,
@@ -168,13 +167,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (ctx.agentId && !(await isAgentOnBoard(project_id, ctx.agentId))) {
-            const boardAccessGuidance = await isFeatureEnabled(HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG, user.id)
             return NextResponse.json(
                 {
                     ...buildFieldError('forbidden', 'project_id', 'Permission error'),
-                    message: boardAccessGuidance
-                        ? `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`
-                        : 'This agent is not a member of this board. Ask the board owner to add it.',
+                    message: `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`,
                     ...(dryRun && { valid: false }),
                     ...(correlationId && { correlationId })
                 },
@@ -196,7 +192,7 @@ export async function POST(request: NextRequest) {
         }
 
         let labelIds = labels;
-        if (labels && labels.length > 0 && await isFeatureEnabled(HTPR_7121_MCP_NOT_FOUND_DETAIL_FLAG, user.id)) {
+        if (labels && labels.length > 0) {
             const projectLabels = await prisma.label.findMany({
                 where: { projectId: project_id },
                 select: { id: true, value: true }
@@ -351,8 +347,9 @@ export async function POST(request: NextRequest) {
                 { status: 409 }
             );
         }
-        console.error('[MCP Create Task] Error:', error);
 
+        const refusal = refusalOf(error);
+        if (refusal) return refusalResponse(refusal);
         reportMcpOperationCrash(request, error);
         return NextResponse.json(
             {

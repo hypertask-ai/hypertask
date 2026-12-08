@@ -5,8 +5,6 @@ import { validateMcpAuth } from '@/lib/mcp/auth'
 import { getMcpExecutionContext } from '@/lib/mcp/operationContext'
 import { TOOL_METADATA } from '../config/tool-metadata'
 import { TOOL_ANNOTATIONS } from '../config/tool-annotations'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8275_AGENT_FEEDBACK_NOTE_FLAG } from '@/lib/flags/definitions/htpr-8275-agent-feedback-note'
 
 const OPERATION_ORIGIN = 'http://mcp.internal'
 
@@ -16,8 +14,7 @@ function parseFeedbackArgs(args: unknown) {
 
 export async function feedbackInput(args: unknown, userId: number) {
   const input = parseFeedbackArgs(args)
-  const noteEnabled = await isFeatureEnabled(HTPR_8275_AGENT_FEEDBACK_NOTE_FLAG, userId)
-  if (noteEnabled) return input
+  return input
   return { ...input, kind: undefined }
 }
 

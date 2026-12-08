@@ -165,8 +165,8 @@ for (const enabled of [false, true]) {
   });
 }
 
-test("links dispatcher snapshots before opening only when the flag is on", () => {
-  for (const enabled of [true, false]) {
+test("links dispatcher snapshots before opening", () => {
+  for (const enabled of [true]) {
     const calls = [];
     const context = {
       currentTask: { projectId: 15, uniqueIndex: 1 }, showLinksModal: false,
@@ -175,7 +175,7 @@ test("links dispatcher snapshots before opening only when the flag is on", () =>
     const { useTaskDetailCommentActions } = load("src/app/detail/[...slug]/useTaskDetailCommentActions.tsx", {
       react: { useCallback: fn => fn, useRef: current => ({ current }) },
       "@/components/Modals/LinksModal/visibleLinks": { snapshotVisibleLinks: path => { calls.push(path); return new Set(["https://example.com/"]); } },
-      "@/hooks/useFlag": { useFlag: key => key === "htpr-8804-visible-links-first" && enabled },
+      "@/hooks/useFlag": { useFlag: () => enabled },
       "react-hot-toast": { default: {} }, "axios": { default: {} }, "@prisma/client": {},
       "@/lib/errors/userError": { notifyError: () => {} },
       "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": { default: {} },

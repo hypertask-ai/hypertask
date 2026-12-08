@@ -37,7 +37,7 @@ server-only diff (verified 2026-11-20).
    changed server files.
 5. Final candidate, same shape with `9248c34e…`: exits 0, writes
    `feature-gated-ui`, and names `htpr-7723-task-waiting-on` covering
-   `src/lib/mcp/operations/tasks/waiting-on/operation.ts`.
+   `src/lib/mcp/operations/tasks/waiting-on/operation.ts`. (Historical pinned PR-2034 replay; `htpr-7723-task-waiting-on` is retired in HTPR-10013.)
 6. `git rev-parse refs/remotes/origin/production` still prints `ca43cb83…`.
    If it prints the current tip, or the result says `No changed file matches
    the UI-change path filter.`, the replay was vacuous: re-pin and rerun.

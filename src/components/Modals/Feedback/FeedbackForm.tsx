@@ -121,6 +121,7 @@ export const FeedbackFields = ({
     mode: "create-comment",
     defaultContent: draft.text,
     placeholder: "What's broken, missing, or annoying?",
+    ariaLabel: "Feedback",
   });
 
   const restoreEditorFocus = useCallback(() => {

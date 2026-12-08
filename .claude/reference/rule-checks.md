@@ -5,14 +5,14 @@
 | --- | --- |
 | Board reads use `hypertask`; writes use `vcc`. | nothing yet |
 | Check `ship-identity` before writing. Never copy credentials. | `.github/workflows/gitleaks.yml` |
-| Never access ticket content through database tools. | nothing yet |
+| Never access ticket content through database tools. | `scripts/check-no-db-ticket-reads.mjs`, `tests/no-db-ticket-reads.test.cjs` |
 | Claim before investigating or coding. Respect active claims. | `.claude/skills/ship/scripts/ship-claim.test.sh`, `.github/workflows/ship-scripts-tests.yml` |
 | Add only your agent. Preserve human assignees. | nothing yet |
 | Branch from `origin/production`; target `production`. | nothing yet |
 | Name the PR author family: a bare `Author-Model:` line or a matching commit trailer. | `scripts/pstack-verifier.mjs`, `tests/pstack-verifier.test.cjs` |
 | One ticket, one PR. Leave auto-merge off. | `.github/scripts/pr-title.cjs` binds this pull request only. `.claude/skills/fix-bug/scripts/open-pr.sh` refuses a second open PR for the same runner, tested by `tests/open-pr-script.test.cjs`. Auto-merge is nothing yet |
 | Never stash or discard another session's changes. | nothing yet |
-| Never use the archived `hypertask-ai/hypertasks` repository. | nothing yet |
+| Never use the archived `hypertask-ai/hypertasks` repository. | `scripts/check-no-archived-repo.mjs`, `tests/no-archived-repo.test.cjs` |
 | Verify the successful production deployment and live behavior before Done. | `.github/workflows/prod-health.yml` |
 | Clean only your own finished worktree and branch. | nothing yet |
 | No explanatory code comments. Express intent in code. | `eslint-local-rules/no-comments.mjs` |
@@ -20,10 +20,11 @@
 | Agent and person ids stay distinct in assign, mention and lifecycle code. | `src/lib/identity.ts`, `tests/identity-brands.check.ts`, `tests/identity-brands.test.cjs` |
 | Trashed rows never show in a read; only trash and restore reads spread `anyStatus`. | `eslint-local-rules/soft-delete-reads.mjs`, `tests/htpr-9718-deleted-reads.test.cjs` |
 | A ticket number never changes after creation. | Only getNextUniqueTaskIndex mints it, and a create, board read, move response, manifest seed or update never derives, caps or drops it: `eslint-local-rules/ticket-number-writes.mjs`, `tests/htpr-9842-ticket-number-writes.test.cjs` |
-| Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off. | `.github/workflows/feature-flag-gate.yml`, `tests/feature-flag-gate.test.cjs` |
+| Feature flags are opt-in: only money, access, deletion, email, or root hydration changes require an Owner + QA flag; routine changes ship directly. | `.github/workflows/feature-flag-gate.yml`, `.github/scripts/feature-flag-gate.mjs`, `.github/scripts/feature-flag-ceiling.json`, `tests/feature-flag-gate.test.cjs`, `tests/feature-flag-ceiling.test.cjs` |
 | Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA. | `tests/mcp-flags-route.test.cjs` |
 | Hypertask board: 15 (https://app.hypertask.ai/project?id=15). | `tests/board-sync-stop-hook.test.cjs` |
-| Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only. | nothing yet |
+| Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only. | `scripts/check-no-paid-api-tooling.mjs`, `tests/no-paid-api-tooling.test.cjs` |
+| Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live). | `scripts/check-settled-decisions.mjs`, `tests/settled-decisions.test.cjs`, `.claude/skills/vcc/bin/vcc` |
 ## Codebase and CI gates
 | Constraint | Gate file | Check or ESLint rule |
 | --- | --- | --- |
@@ -37,7 +38,11 @@
 | No explanatory code comments; express intent in code | `eslint-local-rules/no-comments.mjs` | `local/no-comments` |
 | Every skip-list entry names its rule, a human owner and an expiry date; no new skip-list file and no inline `eslint-disable` without them | `scripts/check-skip-metadata.mjs`, `scripts/lib/skip-lists.json` | `tests/rule-skip-metadata.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Access checks run inside the save they protect: guards take the `guardedWrite` transaction client, never the global `prisma`; Stripe seat writes go through `settleSeatBillingWrite`; a change fails only on violations it adds | `scripts/check-guarded-writes.mjs`, `eslint-local-rules/guarded-writes.mjs` | `tests/htpr-9843-guarded-writes-lint.test.cjs`, `.github/workflows/ci-tests.yml`, `hypertask-guarded-write/no-guard-client-cast` |
+| Tests add no literal unkeyed async `isFeatureEnabled` stubs; keyed CommonJS stubs reject retired and unstated keys | `scripts/check-flag-stubs.mjs`, `eslint-local-rules/flag-stubs.mjs`, `tests/helpers/flags.cjs` | `tests/htpr-10106-keyed-flag-stubs.test.cjs`, `.github/workflows/ci-tests.yml` |
 | Source files under `src/` stay within line limit with zero static exemptions | `scripts/check-file-size.mjs` | `tests/file-size-limit.test.cjs` |
 | Required PR status checks cannot deadlock behind narrow workflow `paths:` filters | `.github/workflows/dependabot-lane.yml` | `tests/workflow-path-filters.test.cjs` |
 | One AI model per class across pickers and saved preferences; replace old picks together | `src/lib/aiModelOptions.ts` | `tests/model-class-unique.test.cjs` |
 | Every app change builds the live site at the production memory cap before merge (pstack `principle-prove-it-works`) | `.github/workflows/ci-tests.yml` | `tests/build-memory-config.test.cjs` |
+| Agent scripts under `.claude/` never query task or comment tables directly | `scripts/check-no-db-ticket-reads.mjs` | `tests/no-db-ticket-reads.test.cjs` |
+| Assignee loops guard `agentId` before treating `userId` as a person | `scripts/check-assignee-agent-identity.mjs` | `tests/assignee-agent-identity.test.cjs` |
+| Agent startup instructions stay within byte budget with live links, real hook paths and no retired stubs | `scripts/check-agent-docs-hygiene.mjs` | `tests/agent-docs-hygiene.test.cjs` |

@@ -36,9 +36,6 @@ import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigat
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7892_AGENT_INBOX_KEEPS_SCROLL_FLAG } from "@/lib/flags/definitions/htpr-7892-agent-inbox-keeps-scroll";
-import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { isAIChatElementFocused } from "@/lib/keyboard/chatSurfaceFocus";
 import { resolveInboxFocusScroll } from "@/lib/inboxFocusScroll";
 
@@ -61,8 +58,6 @@ const AgentInbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const agentInboxKeepsScroll = useFlag(HTPR_7892_AGENT_INBOX_KEEPS_SCROLL_FLAG);
-  const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
   const isMbl = useContext(MobileViewContext);
   const queryClient = useQueryClient();
   const [globalFocus, setGlobalFocus] = useRecoilState(
@@ -97,13 +92,7 @@ const AgentInbox = ({
     const modalOpenOrCarouselExists =
       document.querySelector(".modal") ||
       document.getElementById("carousel-container");
-    const isAIChatTiptapFocused = agentChatKeys
-      ? isAIChatElementFocused()
-      : Boolean(
-          document
-            .getElementById("ai-chat-tiptap-editor")
-            ?.contains(document.activeElement)
-        );
+    const isAIChatTiptapFocused = isAIChatElementFocused();
 
     if (
       showCommands.show ||
@@ -228,7 +217,6 @@ const AgentInbox = ({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
-    agentChatKeys,
     lastgClick.current,
     ,
     _selectedInbox,
@@ -313,7 +301,7 @@ const AgentInbox = ({
         ? document.getElementById(`inbox-${focusedNotificationId}`)
         : null;
       const focusScroll = resolveInboxFocusScroll({
-        keepsScroll: agentInboxKeepsScroll,
+        keepsScroll: true,
         focusedRowStillListed,
       });
       if (!focusScroll.scroll) return;
@@ -338,7 +326,7 @@ const AgentInbox = ({
 
   useEffect(() => {
     newCommentsHandler();
-  }, [_notificationsTQ?.structuredData?.data, trigger, agentInboxKeepsScroll]);
+  }, [_notificationsTQ?.structuredData?.data, trigger]);
 
   const { isInboxZero } = useInboxZeroStyling();
   const handleBulkArchive = async (
@@ -455,7 +443,7 @@ const AgentInbox = ({
               borderRadius: 20,
               justifyContent: "center",
             }}
-            className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-[#8E9093] `}
+            className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-label-component `}
           >
             <Image src={Goback} alt="icon" width={28} height={28} />
             <span>Back</span>

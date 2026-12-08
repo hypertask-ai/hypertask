@@ -926,6 +926,12 @@ body {
     min-height: 0;
     height: calc(100svh - var(--mobile-chrome-h));
   }
+  .mobile-tab-bar-content .search-autocomplete {
+    min-height: 0;
+    height: calc(100svh - var(--mobile-chrome-h));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
   // Agent Chat owns its chrome insets on the same node as the scroll shell
   // (AI_Chat_Layout bails out for /agents/chat). Stop bounce on the page body.
   .mobile-tab-bar-content.mobile-agent-chat {
@@ -1174,5 +1180,18 @@ svg.lucide.fill-current {
   &::-webkit-scrollbar-button,
   &::-webkit-scrollbar-corner {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }

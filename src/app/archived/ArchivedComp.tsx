@@ -12,20 +12,19 @@ import {
 } from "@/store";
 import type { ArchiveBoardScope } from "@/store";
 import { ITask, IUser } from "@/models/model";
-import { parseCookies } from "nookies";
+import { parseClientCookies } from "@/lib/clientCookies";
 import { FiChevronDown, FiSearch, FiX } from "react-icons/fi";
 import dynamic from "next/dynamic";
 import { useGetAllInboxArchives, useArchivedInboxMeta } from "@/hooks/Archived/useGetAllInboxArchives";
 import { useArchivedTasksMeta, useGetAllArchivedTasks } from "@/hooks/Archived/useArchives";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import { ArchivedMeta } from "@/utils/api/archived.ts";
+import { ArchivedMeta } from "@/utils/api/archived";
 import { useArchivedRealtime } from "@/hooks/realtime/useArchivedRealtime";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import AppShellRail from "@/components/PageComponents/Kanban/HeaderComponents/AppShellRail";
 import { APP_SHELL_RAIL_OFFSET } from "@/lib/constants/appShellRail";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
 
@@ -68,7 +67,7 @@ const getCurrentUser = (currentUser: IUser): IUser | null => {
     if (currentUser) return currentUser;
 
     try {
-        const cookies = parseCookies();
+        const cookies = parseClientCookies();
         return JSON.parse(cookies.nookies_user);
     } catch {
         return null;
@@ -157,13 +156,12 @@ const Archived = ({
         setSelectedScreen(tab);
     }, []);
 
-    const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
     const steadyTabCount = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
 
     const handleKeyDown = useCallback(async(e: KeyboardEvent) => {
         var cmdControl = isApple&&e.metaKey || !isApple&&e.ctrlKey;
 
-        if (agentChatKeys && isChatSurfaceTarget(e.target)) return;
+        if (isChatSurfaceTarget(e.target)) return;
 
         if (e.key === "Escape") router.back()
     
@@ -181,7 +179,7 @@ const Archived = ({
             setArchiveTab(tabs[0])
         }
     
-    }, [agentChatKeys, isApple, router, selectedScreen.curr, setArchiveTab, toggleShowCommands]);
+    }, [isApple, router, selectedScreen.curr, setArchiveTab, toggleShowCommands]);
 
     useEffect(() => {
         queryClient.refetchQueries({queryKey:["projectsAll"]});

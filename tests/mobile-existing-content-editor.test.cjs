@@ -69,8 +69,8 @@ test("mobile existing content opens in a body portal with the approved shell", (
   assert.match(tiptap, /createPortal\([\s\S]*?data-mobile-existing-content-editor[\s\S]*?document\.body/);
   assert.match(tiptap, /mobileEditViewport\.visibleHeight/);
   assert.match(shell, /"Edit description" : "Edit comment"/);
-  assert.match(shell, /"rounded-\[5px\] bg-comment-description"/);
-  assert.match(shell, /"rounded-\[8px\] bg-newcomment-well"/);
+  assert.match(shell, /"rounded-\[4px\] bg-comment-description"/);
+  assert.match(shell, /"rounded-\[4px\] bg-newcomment-well"/);
 });
 
 test("the shared bottom row exposes one plus menu and the approved actions", () => {

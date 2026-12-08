@@ -29,7 +29,8 @@ const oxlintConfig = JSON.parse(readFileSync(new URL("./.oxlintrc.json", import.
 
 function oxlintOwnedRules() {
   const blocks = [oxlintConfig, ...(oxlintConfig.overrides ?? [])];
-  return [...new Set(blocks.flatMap((block) => Object.keys(block.rules ?? {})))];
+  return [...new Set(blocks.flatMap((block) => Object.keys(block.rules ?? {})))]
+    .map((rule) => rule.replace(/^nextjs\//, "@next/next/").replace(/^typescript\//, "@typescript-eslint/"));
 }
 
 export default defineConfig([
@@ -152,7 +153,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["**/*.{ts,tsx,mts,cts}"],
+    files: ["**/*.{ts,tsx}"],
     rules: {
       "no-redeclare": "off",
       "@typescript-eslint/no-redeclare": "error",

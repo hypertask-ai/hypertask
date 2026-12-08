@@ -1,6 +1,4 @@
 import Tooltip from '@/components/Common/Tooltip'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_7868_EMPTY_FIELD_LABELS_FLAG } from '@/lib/flags/definitions/htpr-7868-empty-field-labels'
 import { ClickableSpan, LocalRightSideInfo, TaskInfoRow, TaskInfoValue } from '@/components/PageComponents/TaskDetail/MainPageComponents'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { useContextCreateTaskInfoColumn } from '@/lib/contexts/Multipages/CreateTaskGloballyContexts/useContextCreateTaskGloballyInfoColumn'
@@ -173,8 +171,7 @@ const TaskInfoColumnGloballyCreate = ({
     const _mbl = useContext(MobileViewContext);
     const [_currentProject, __] = useRecoilState(currentProjectAtom)
     const [createTaskModal] = useRecoilState(showCreateTaskModalAtom)
-    const emptyFieldLabelsEnabled = useFlag(HTPR_7868_EMPTY_FIELD_LABELS_FLAG)
-    const emptySizeLabel = emptyFieldLabelsEnabled ? "No size" : "-"
+    const emptySizeLabel = "No size"
     const sizeValue = formValues.estimate ? EstimateConstants.find(x => x.estimate_index === formValues.estimate?.estimate_index)?.estimate_full_value : undefined
 
     const autoOpenedBoardPicker = useRef(false)
@@ -342,7 +339,7 @@ const TaskInfoColumnGloballyCreate = ({
                                     isTaskInfo={true}
                                 />
                                 :
-                                <ClickableSpan title={emptyFieldLabelsEnabled ? "No due date" : "-"} />
+                                <ClickableSpan title={"No due date"} />
                         }
                     </Suspense>
                 </TaskInfoValue>

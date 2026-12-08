@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import { useRecoilState } from "@/lib/state";
 import { currentUserAtom } from "@/store";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
 import { updateUserSettingOnboarding } from "@/lib/serverActions";
 import { useRouter } from "next/navigation";
 import { USER_API_CONTROLLER } from "@/utils/api/users";
@@ -32,7 +32,7 @@ export const useCompleteOnboarding = () => {
 
       const { user } = await response.data;
 
-      nookies.set(null, "nookies_user", JSON.stringify(slimUserForCookie(user)), {
+      setClientCookie("nookies_user", JSON.stringify(slimUserForCookie(user)), {
         maxAge: 600 * 60 * 24 * 7,
         path: "/",
       });

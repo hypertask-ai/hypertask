@@ -1,4 +1,5 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
+const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -23,9 +24,10 @@ function moduleWithStubs(relativePath, stubs, extra = "") {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const loadedModule = { exports: {} };
+  const requireModule = withModelProviderModules((id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => false } : require(id)), { process, performance, setTimeout, clearTimeout, ReadableStream, Response, console });
   vm.runInNewContext(code + extra, {
     module: loadedModule, exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? (id === "@/lib/ai/htpr7038ModelReset" ? { ensureHtpr7038ModelReset: async () => false } : require(id)),
+    require: requireModule,
     process, performance, setTimeout, clearTimeout, ReadableStream, Response, console,
   }, { filename });
   return loadedModule.exports;

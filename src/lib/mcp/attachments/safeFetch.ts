@@ -1,3 +1,4 @@
+import { RefusalError } from '@/lib/api/refusal';
 import dns from 'node:dns/promises';
 import net, { type LookupFunction } from 'node:net';
 import { Agent } from 'undici';
@@ -223,9 +224,9 @@ export async function publicAddressDispatcher(url: URL, signal: AbortSignal): Pr
   return pinnedDispatcher(await resolvePublicAddress(url.hostname, signal, new Set()));
 }
 
-export class McpAttachmentFetchError extends Error {
+export class McpAttachmentFetchError extends RefusalError {
   constructor(message: string) {
-    super(message);
+    super({ status: 400, reason: 'invalid_field', field: 'url', message });
     this.name = 'McpAttachmentFetchError';
   }
 }

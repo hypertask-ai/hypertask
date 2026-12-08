@@ -19,11 +19,10 @@ function load(file, dependencies) {
   return exports;
 }
 
-const fillFlag = load("src/lib/flags/definitions/htpr-8035-new-task-fill.ts", {}).default;
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });
 
-function renderRail({ fill = true, wide = false, apple = false, settingsNamed = true, graphite2 = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
+function renderRail({ wide = false, apple = false, graphite2 = false, inboxRowFill = true, pathname = "/my-tasks" } = {}) {
   const updates = [];
   const navigation = [];
   const icon = (props) => React.createElement("svg", props);
@@ -54,12 +53,10 @@ function renderRail({ fill = true, wide = false, apple = false, settingsNamed = 
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => navigation.push("settings") }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" ? inboxRowFill : key === "htpr-8054-graphite-2" ? graphite2 : key === "htpr-8146-settings-name" ? settingsNamed : key === fillFlag.key ? fill : false },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8264-inbox-row-fill" ? inboxRowFill : key === "htpr-8054-graphite-2" ? graphite2 : false },
     "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
     "@/lib/flags/definitions/htpr-7309-pages-screens": { HTPR_7309_PAGES_SCREENS_FLAG: "screens" },
-    "@/lib/flags/definitions/htpr-8146-settings-name": { HTPR_8146_SETTINGS_NAME_FLAG: "htpr-8146-settings-name" },
     "@/lib/flags/definitions/htpr-8054-graphite-2": { HTPR_8054_GRAPHITE_2_FLAG: "htpr-8054-graphite-2" },
-    "@/lib/flags/definitions/htpr-8035-new-task-fill": { HTPR_8035_NEW_TASK_FILL_FLAG: fillFlag.key },
     "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: "htpr-8264-inbox-row-fill" },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
     "@/lib/flags/definitions/htpr-9686-hide-left-sidebar": { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG: "htpr-9686-hide-left-sidebar" },
@@ -115,32 +112,6 @@ for (const wide of [false, true]) {
   });
 }
 
-test("the fill flag off restores the primary pair on the same button", () => {
-  for (const wide of [false, true]) {
-    const on = renderRail({ wide });
-    const off = renderRail({ wide, fill: false });
-    const button = (rail) => rail.nodes.find((node) => node.type === "button" && node.props["aria-label"] === "New Task");
-    const classes = (rail) => button(rail).props.className.split(/\s+/);
-    assert.ok(classes(on).includes("bg-white-black"));
-    assert.ok(!classes(on).includes("bg-shadcn-primary"));
-    assert.ok(classes(off).includes("bg-shadcn-primary"));
-    assert.ok(classes(off).includes("text-primary-foreground"));
-    assert.ok(!classes(off).includes("bg-white-black"));
-    button(on).props.onClick();
-    button(off).props.onClick();
-    assert.deepEqual(on.updates, off.updates);
-    assert.deepEqual(on.navigation, off.navigation);
-    assert.match(off.html, /CTRL\+J/);
-  }
-});
-
-test("the fill improvement ships to Everyone with a small reversible risk", () => {
-  assert.equal(fillFlag.key, "htpr-8035-new-task-fill");
-  assert.equal(fillFlag.kind, "improvement");
-  assert.equal(fillFlag.defaultMode, "EVERYONE");
-  assert.equal(fillFlag.releaseRisk.risk, "small");
-});
-
 test("rail keeps its existing glyphs until Graphite 2 replacements are enabled", () => {
   for (const wide of [false, true]) for (const graphite2 of [false, true]) {
     const rail = renderRail({ wide, graphite2 });
@@ -169,17 +140,10 @@ test("New Task is available across sidebar routes with platform-correct tooltip"
 
 for (const wide of [false, true]) {
   test(`Settings has its accessible name and still opens (${wide ? "expanded" : "collapsed"})`, () => {
-    const on = renderRail({ wide });
-    const off = renderRail({ wide, settingsNamed: false });
-    const trigger = (rail) => rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
-    assert.equal(trigger(on).props["aria-label"], "Settings");
-    assert.equal(trigger(off).props["aria-label"], undefined);
-    assert.equal(trigger(on).props.className, trigger(off).props.className);
-    assert.equal(trigger(on).props.tabIndex, trigger(off).props.tabIndex);
-    trigger(on).props.onClick();
-    trigger(off).props.onClick();
-    assert.deepEqual(on.navigation, ["settings"]);
-    assert.deepEqual(off.navigation, ["settings"]);
-    assert.equal(on.html.replace(' aria-label="Settings"', ""), off.html);
+    const rail = renderRail({ wide });
+    const trigger = rail.nodes.find((node) => node.props["data-testid"] === "app-shell-settings");
+    assert.equal(trigger.props["aria-label"], "Settings");
+    trigger.props.onClick();
+    assert.deepEqual(rail.navigation, ["settings"]);
   });
 }

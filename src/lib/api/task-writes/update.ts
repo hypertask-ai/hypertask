@@ -20,6 +20,15 @@ const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveD
   (body) => !!(body as { newTask?: { id?: unknown } } | null)?.newTask?.id,
 );
 
+function taskIdentityFromJson(json: unknown): { projectId?: number; id?: number } {
+  if (typeof json !== "object" || json === null) return {};
+  const body = json as { projectId?: unknown; id?: unknown };
+  return {
+    projectId: typeof body.projectId === "number" ? body.projectId : undefined,
+    id: typeof body.id === "number" ? body.id : undefined,
+  };
+}
+
 async function userCanAccessProject(userId: number, projectId: number, agentId: string | null, teamScope?: AgentTokenTeamScope | null) {
   const project = await prisma.project.findFirst({
     where: { id: projectId, ...taskWriteAccessWhere(userId, agentId, teamScope) },
@@ -84,16 +93,17 @@ export const PUT = taskWriteRoute({
         },
       });
       if (response.status === 200) {
+        const written = taskIdentityFromJson(response.json);
         committedResponse = NextResponse.json(response.json, { status: response.status });
-        void broadcastBoardChange((response.json as any)?.projectId ?? newTask?.projectId, {
+        void broadcastBoardChange(written.projectId ?? newTask?.projectId, {
           originUserId: currentUser?.id,
         });
-        void recordHumanBoardActivity((response.json as any)?.projectId ?? taskToUpdate?.projectId, {
+        void recordHumanBoardActivity(written.projectId ?? taskToUpdate?.projectId, {
           agentId: actingAgentId, source: session.source,
         });
         if (newTask?.description !== undefined || newTask?.title !== undefined || newTask?.status !== undefined) {
           try {
-            await broadcastTaskChange((response.json as any)?.id ?? newTask?.id, {
+            await broadcastTaskChange(written.id ?? newTask?.id, {
               originUserId: currentUser?.id,
             });
           } catch (error) {
@@ -101,7 +111,7 @@ export const PUT = taskWriteRoute({
           }
         }
         if (typeof newTask?.description === "string") {
-          const relatedTaskId = (response.json as any)?.id ?? newTask.id;
+          const relatedTaskId = written.id ?? newTask.id;
           void (async () => {
             try {
               const refs = extractTaskReferencesFromCommentText(newTask.description);

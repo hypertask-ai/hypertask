@@ -55,7 +55,7 @@ export function ControlledComposerEditor({
       ...(agentMentionProjectId ? [LinkableMention.configure({
         HTMLAttributes: { class: "mention" },
         renderText: ({ node }) => `@${node.attrs.text || node.attrs.id}`,
-        suggestion: { ...createMentionData((item: { type: string; id: string | number }) => {
+        suggestion: { ...createMentionData((item) => {
           if (item.type === "agent" && activeEditor.current) {
             const sourceEditor = activeEditor.current;
             window.dispatchEvent(new CustomEvent("ht-sidebar-agent-selected", { detail: {

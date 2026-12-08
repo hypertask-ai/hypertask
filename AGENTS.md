@@ -28,29 +28,15 @@ Shared house rules govern; [HT Product Lead](.claude/agents/product-lead.md) and
 - Agent and person ids stay distinct in assign, mention and lifecycle code.
 - Trashed rows never show in a read; only trash and restore reads spread `anyStatus`.
 - A ticket number never changes after creation.
-- Visible UI ships behind an Owner + QA flag with review notes; no wireframe sign-off.
+- Feature flags are opt-in: only money, access, deletion, email, or root hydration changes require an Owner + QA flag; routine changes ship directly.
 - Agents never switch Off; an agent-set Off returns on its comment link, never Everyone; Valentin's Off needs his yes. Failures hold at Owner + QA.
 - Hypertask board: 15 (https://app.hypertask.ai/project?id=15).
 - Agent work runs on subscriptions; pay-per-use AI APIs need Valentin's yes; monthly free Anthropic and Google API gifts are client-only.
+- Never re-ask a settled policy decision in .claude/reference/settled-decisions.json (Option 1 AI auto-release and 400-line flag-deletion cap exemption are live).
 
 Enforcement: [rule checks](.claude/reference/rule-checks.md).
 
-## Read X when Y
-
-| When | Read |
-|---|---|
-| Starting, claiming, delegating, shipping | [Session rules](.claude/reference/workflow.md#claude-code-and-codex-sessions), [claim rules](.claude/reference/boards.md#claim-a-ticket-before-working-it-collision-avoidance), `/ship` |
-| Reading or writing tickets | [Ticket access](.claude/reference/boards.md#hypertask-ticket-access), [comments](.claude/reference/boards.md#ticket-comments), [board exceptions](.claude/reference/boards.md#repo-board-exceptions), [template](docs/ticket-template.md) |
-| CLI or MCP work | [Repositories and credentials](.claude/reference/cli.md#cli-and-mcp-repositories) |
-| Branching, PRs, merging, deploying, cleanup | [Repository workflow](.claude/reference/workflow.md#repository-workflow), [workflow detail](.claude/reference/workflow.md#repo-workflow-detail), [cleanup safeguards](.claude/reference/workflow.md#worktree-cleanup) |
-| Workflows, runners, rulesets, checks, previews | [CI contract](.claude/reference/ci.md#ci-contract), [docs/ci.md](docs/ci.md), [docs/ci-policy.yml](docs/ci-policy.yml) |
-| Preview creation, polling, or login | [Previews](.claude/reference/previews.md) |
-| UI code, layout, choices, or selection | [Shared UI rules](.claude/reference/ui.md#reuse-existing-ui-enforced), [reuse-existing-ui](.claude/skills/reuse-existing-ui/SKILL.md) |
-| Behavior, flags, design, premerge checks, failed live QA | [Feature flag rules](.claude/reference/flags.md#feature-flags-for-new-user-facing-behavior), [design and approval rules](.claude/reference/flags.md), [verify-hypertask](.claude/skills/verify-hypertask/SKILL.md) |
-| App architecture or tracing a feature | [Stack orientation](.claude/reference/architecture.md#stack-orientation) |
-| pstack skills or model selection | [pstack rules](.claude/reference/architecture.md#pstack-in-hax-and-codex-sessions) |
-| AI models, keys, plans, Auto routing or AI outages | [Model rules](.claude/reference/architecture.md#ai-models), [AI funding](.claude/reference/architecture.md#ai-funding) |
-| Access or security changes | [Still-allowed tests](.claude/reference/workflow.md#repo-workflow-detail) |
+[Feature flag shapes](.claude/reference/flags.md#shapes-accepted-by-feature-flag-gate) govern what the flag gate accepts.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

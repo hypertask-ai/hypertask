@@ -40,7 +40,6 @@ import { listenForCardIntent } from "@/lib/navigation/cardPrefetchIntent";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
-import { HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG } from "@/lib/flags/definitions/htpr-7677-board-card-data-once";
 import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
@@ -587,8 +586,7 @@ const TaskContent = ({
         )?.children;
 
         if (tasksList!.length > 0) {
-          // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-          tasksList![tasksList!.length - 1].focus();
+          (tasksList![tasksList!.length - 1] as HTMLElement).focus();
         }
         e.preventDefault();
       } else {
@@ -650,8 +648,7 @@ const TaskContent = ({
           `tasks-list-${sectionIndex}`
         )!.children;
         if (tasksList.length > 0) {
-          // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-          tasksList[0].focus();
+          (tasksList[0] as HTMLElement).focus();
         }
         e.preventDefault();
       } else {
@@ -978,12 +975,11 @@ const TaskContentWithOwnDrafts = React.memo(function TaskContentWithOwnDrafts(pr
 export default function Task(props: IProps) {
   const phoneHoldSelect = useFlag(HTPR_7263_PHONE_HOLD_SELECT_FLAG);
   const deferBoardWarming = useFlag(HTPR_9922_DEFER_BOARD_WARMING_FLAG);
-  const boardCardDataOnce = useFlag(HTPR_7677_BOARD_CARD_DATA_ONCE_FLAG);
   const boardCardData = useBoardCardData(props.task.projectId);
   const contentProps = deferBoardWarming
     ? { ...props, phoneHoldSelect: Boolean(phoneHoldSelect), deferBoardWarming: true }
     : { ...props, phoneHoldSelect: Boolean(phoneHoldSelect), deferBoardWarming: false };
-  return boardCardDataOnce && boardCardData ? (
+  return (boardCardData) ? (
     <MemoizedTaskContent {...contentProps} hasDraft={boardCardData.draftTaskIds.has(props.task.id)} />
   ) : (
     <TaskContentWithOwnDrafts {...contentProps} />

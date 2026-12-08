@@ -75,6 +75,17 @@ export function activationHarness() {
       findMany: async () => invites,
       create: async ({ data }: any) => { const invite = { ...data, id: `invite-${invites.length + 1}`, invitedBy: users.get(data.userId), project: projects.get(data.projectId) }; invites.push(invite); return invite; },
       update: async () => ({}),
+      updateMany: async ({ where, data }: any) => {
+        const rows = invites.filter((invite) => matches(invite, where));
+        for (const invite of rows) {
+          for (const [key, value] of Object.entries(data) as [string, any][]) {
+            if (value && typeof value === "object" && "decrement" in value) invite[key] = (invite[key] ?? 0) - value.decrement;
+            else if (value && typeof value === "object" && "push" in value) invite[key] = [...(invite[key] ?? []), value.push];
+            else invite[key] = value;
+          }
+        }
+        return { count: rows.length };
+      },
     },
     member: {
       count: async ({ where }: any) => members.filter((member) => member.projectId === where.projectId && member.agentId == null && member.userId !== where.userId?.not).length,
@@ -155,7 +166,7 @@ export function activationHarness() {
     "server-only": {},
     "@/lib/prisma": { default: prisma },
     "@/lib/mcp/agents/selfJoin": { allowAgentSelfJoin: async () => ({ ok: false, projectId: 0 }) },
-    "@/lib/flags": { FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: "htpr-7292-shared-account-category", isFeatureEnabled: async (key: string, userId: number) => { flagChecks.push({ key, userId }); return enabled && !disabledFlags.has(key); } },
+    "@/lib/flags": { FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: "htpr-7292-shared-account-category", HTPR_10125_ATOMIC_BOARD_JOIN_FLAG: "htpr-10125-atomic-board-join", isFeatureEnabled: async (key: string, userId: number) => { flagChecks.push({ key, userId }); return enabled && !disabledFlags.has(key); } },
     "@vercel/functions": { waitUntil: (promise: Promise<unknown>) => { jobs.push(promise); if (failure === "schedule") throw Error("mock schedule unavailable"); } },
     "posthog-node": { PostHog: class {
       constructor() { if (failure === "constructor") throw Error("mock client unavailable"); }
@@ -194,8 +205,8 @@ export function activationHarness() {
     "@/pages/api/invite/createInviteLink": { createNotification: noop, generateInviteLink: (id: string) => `http://localhost/invite?key=${id}`, setViewSlug: () => undefined },
     "@/utils/controllers/projects/create": { createProjectViewAndCreateDefault: noop },
     "@/lib/seatBillingLock": { withTeamSeatBillingLock: async (_id: any, callback: any) => callback(() => {}) },
-    "@/lib/teamMembership": {},
-    "@/lib/syncSeatBilling": {},
+    "@/lib/teamMembership": { ensureTeamMembership: async () => ({ created: false, member: { status: "Accepted", user: {} } }) },
+    "@/lib/syncSeatBilling": { mutateAndSyncSeatBilling: async (_teamId: string, mutate: any) => { const mutation = await mutate(() => {}); return { value: mutation?.value, billing: "OK" }; } },
     "@/utils/controllers/members/updateTrial": { updateTrial: noop },
     "@/lib/planLimits": { isPlanLimitsEnabled: async () => false, isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 402, body: {} }), assertBoardRoom: async () => {}, assertTaskCountTransition: async () => {} },
     "@/lib/tickets/plainLanguageTicket.mjs": { PlainLanguageTicketError: class PlainLanguageTicketError extends Error {}, hasPlainLanguageTicketBlock: () => true, assertPlainLanguageTicketBlock: () => {}, isInternalAgentTicketBoard: () => false, plainLanguageTicketRefusalMessage: () => "" },
@@ -217,6 +228,8 @@ export function activationHarness() {
         return mocked;
       }
       if (key.startsWith("@/")) {
+        if (key === "@/utils/controllers/tasks/singleTaskHelpers") return load("src/utils/controllers/tasks/singleTaskHelpers.ts");
+        if (key === "@/utils/controllers/tasks/singleTaskFieldHelpers") return load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts");
         const allowed = ["@/lib/identity", "@/lib/api/refusal", "@/lib/mcp/fieldError", "@/lib/api/contracts/sectionWrites", "@/lib/flags/approvalWords", "@/lib/auth/crossTeamContext", "@/lib/mcp/agents/delegatedAccess", "@/lib/mcp/agents/scopes", "@/lib/flags/definitions/", "@/lib/funnelProbe/", "@/lib/analytics/", "@/lib/telemetry/", "@/lib/demo/guest", "@/lib/mcp/clientTelemetry", "@/lib/mcp/oauthTokenContract", "@/lib/mcp/boards/columnRole", "@/lib/mcp/tasks/humanMutationOverride", "@/lib/logging/", "@/lib/text/safeHtmlText.mjs"];
         if (!allowed.some((prefix) => key.startsWith(prefix))) throw Error(`Unmocked dependency ${key}`);
         const relative = key.slice(2);

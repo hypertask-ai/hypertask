@@ -59,7 +59,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ versions })
   } catch (error) {
     if (error instanceof Error && error.message.includes('not found')) return NextResponse.json({ error: 'Page not found' }, { status: 404 })
-    console.error('[MCP List Page Versions] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

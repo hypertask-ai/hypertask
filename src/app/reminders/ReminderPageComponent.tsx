@@ -10,7 +10,7 @@ import { ArchivedTaskIndexAtom, activeItemAtom, showCommandsAtom, tasksPlayListA
 import {  IReminder, IUser } from '@/models/model';
 import formatDateDifference from '@/utils/generateTime';
 import axios from 'axios';
-import { parseCookies } from 'nookies';
+import { parseClientCookies } from "@/lib/clientCookies";
 import { ArrowLeft, Check } from 'lucide-react';
 import {  useQueryClient } from '@tanstack/react-query';
 import { scrollToCenterIfNearBottom, scrollToCenterIfNearTop } from '@/utils/helperFunctions/helperFunctions';
@@ -21,8 +21,6 @@ import toast from 'react-hot-toast';
 import globalConstants from '@/lib/constants';
 import useHypertasksRecoilStates from '@/hooks/RecoilRoot/useHypertasksRecoilStates';
 const HypertasksCommands = dynamic(() => import("@/components/commands"),{ssr:false});
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8093_AGENT_CHAT_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8093-agent-chat-keys";
 import { isChatSurfaceTarget } from "@/lib/keyboard/chatSurfaceFocus";
 
 const ReminderPageComponent = ({
@@ -33,7 +31,7 @@ const ReminderPageComponent = ({
     if (!_currentUser){
         try {
             
-            const cookies = parseCookies()
+            const cookies = parseClientCookies()
             _currentUser = JSON.parse(cookies.nookies_user)
             console.log("🚀 ~ file: archived.tsx:40 ~ _currentUser:", _currentUser)
         } catch (error) {
@@ -53,7 +51,6 @@ const ReminderPageComponent = ({
     const [__, setTasksPlayList] = useRecoilState(tasksPlayListAtom);
     const { toggleShowCommands }= useHypertasksRecoilStates()
     const [showCommands, setShowCommands] = useRecoilState(showCommandsAtom);
-    const agentChatKeys = useFlag(HTPR_8093_AGENT_CHAT_KEYS_FLAG);
 
     const queryClient = useQueryClient();   
 
@@ -71,7 +68,7 @@ const ReminderPageComponent = ({
         const classNamesToReturnFrom = ["modal-open","ProseMirror ProseMirror-focused",undefined]
         const index = _reminders.findIndex(rem=>rem.id===_selectedReminder?.id)
 
-        if (agentChatKeys && isChatSurfaceTarget(e.target)) return;
+        if (isChatSurfaceTarget(e.target)) return;
 
         if (showCommands.show||
             document?.activeElement?.role==="dialog"||
@@ -265,7 +262,7 @@ const ReminderPageComponent = ({
       useEffect(() => {
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [agentChatKeys, lastgClick.current,  _selectedReminder, showCommands.show,_reminders]);
+    }, [lastgClick.current,  _selectedReminder, showCommands.show,_reminders]);
 
     useEffect(()=>{
         setInViewObject({taskId:_selectedReminder?.id??null, taskProjectId:_selectedReminder?.projectId??null})

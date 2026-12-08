@@ -11,12 +11,12 @@ const mock = (name, exports) => {
 const Module = require('node:module');
 const originalLoad = Module._load;
 Module._load = function (id, ...args) { return id === 'server-only' ? {} : originalLoad.call(this, id, ...args); };
-let cookies = {}, requestHeaders, calls, response, delay, fail, drafts, access;
+let cookies = {}, requestHeaders, calls, response, delay, fail, drafts, access, coldSsr = false;
 const user = { id: 985, uid: 'qa', displayName: 'QA', email: 'qa@example.invalid', stripe_customer_id: 'billing-secret',
   UserSetting: { id: 1, onboardingTourStatus: true, snippets: 'private-settings' } };
 mock('next/headers', { cookies: async () => ({ get: key => cookies[key] ? { value: cookies[key] } : undefined }), headers: async () => { const headers = new Headers(requestHeaders); headers.set('cookie', Object.entries(cookies).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('; ')); return headers; } });
 mock('src/lib/prisma.ts', { __esModule: true, default: { user: { findUnique: async ({ where }) => where.id === 985 ? user : null } } });
-mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true }; } });
+mock('src/lib/flags.ts', { featureFlagsForUser: async id => { assert.equal(id, 985); return { 'other-flag': true, ...(coldSsr ? { 'htpr-9938-cold-ssr-parallel-db': true } : {}) }; } });
 mock('src/utils/controllers/notifications/getAll.ts', { __esModule: true, default: async id => {
   calls.push(['notifications', id]); if (fail) throw Error('read failed');
   if (delay) await new Promise(resolve => setTimeout(resolve, delay)); return response;
@@ -43,7 +43,7 @@ const row = (id, projectId = 15, overrides = {}) => ({ id, userId: 985, type: 'C
   task: { id, projectId, uniqueIndex: id, title: `Visible ${id}`, ticketNumber: `QA-${id}`, status: 'Normal', section: 'To do' },
   fromUser: { id: 986, displayName: 'Sender', email: 'sender-private@example.invalid' }, ...overrides });
 function reset() {
-  calls = []; fail = false; delay = 0; access = [15];
+  calls = []; fail = false; delay = 0; access = [15]; coldSsr = false;
   response = { status: 200, json: { notifications: [row(1)], structuredData: { tabs: [{ project: 'unsafe stale tabs' }], data: [[777]] }, splitsNoImportant: [], showImportantSplit: false } };
   drafts = [{ id: 1, userId: 985, taskId: 1, type: 'Comment', saved: false, content: '<p>Draft preview</p>', updatedAt: '2026-10-04T01:30:00.000Z', task: row(1).task }];
   cookies = { ht_session: signSession({ id: 985, email: user.email }), nookies_user: JSON.stringify({ id: 985 }), [BOARD_DISPLAY_COOKIE]: JSON.stringify(display) };
@@ -151,4 +151,19 @@ test('the inbox document is still allowed without the ticket flag and never prod
   assert.equal(document.flags.values['htpr-7627-ticket-first-screen'], undefined);
   const { getServerTicketShell } = require('../src/lib/firstScreen/serverTicketShell.ts');
   assert.equal(await getServerTicketShell(), null);
+});
+
+test('flag on, a cold visit without display preferences renders the inbox from the browser first-visit defaults', async () => {
+  reset(); delete cookies[BOARD_DISPLAY_COOKIE];
+  assert.equal(await readInboxDocument('/inbox', undefined), null);
+  assert.deepEqual(calls, []);
+  coldSsr = true;
+  const snapshot = await readInboxDocument('/inbox', undefined);
+  assert.ok(snapshot);
+  assert.equal(snapshot.display.isMobile, false);
+  assert.equal(snapshot.display.boardLayout, 'board');
+  assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
+  assert.deepEqual(snapshot.data.payload.notifications.map(row => row.id), [1]);
+  assert.equal(snapshot.completeness, 'complete');
+  assert.ok(getInboxDocument(snapshot, 985));
 });

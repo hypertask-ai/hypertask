@@ -8,8 +8,6 @@ import AttachmentsUpload from "@/components/Common/AttachmentsUpload";
 import FileDragOverlay from "@/components/Common/FileDragAndDrop";
 import InlineDraftAiFloat from "./InlineDraftAiFloat";
 import { X } from "lucide-react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8962_ONE_SEND_CLEARS_INBOX_FLAG } from "@/lib/flags/definitions/htpr-8962-one-send-clears-inbox";
 
 interface TiptapMainContainerProps {
   mobileEditOpen?: boolean;
@@ -57,7 +55,6 @@ const TiptapMainContainer = ({
     isRecording,
   } = useTiptapGlobalContext();
   const isMbl = useContext(MobileViewContext);
-  const oneSend = useFlag(HTPR_8962_ONE_SEND_CLEARS_INBOX_FLAG);
   const allowedAttachmentModes = [
     "read-edit-description",
     "create-comment",
@@ -73,8 +70,8 @@ const TiptapMainContainer = ({
         mode === "read-edit-description" ? "Edit description" : "Edit comment";
       const wellSurface =
         mode === "read-edit-description"
-          ? "rounded-[5px] bg-comment-description"
-          : "rounded-[8px] bg-newcomment-well";
+          ? "rounded-[4px] bg-comment-description"
+          : "rounded-[4px] bg-newcomment-well";
 
       return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-modalBackground text-white-black">
@@ -364,7 +361,7 @@ const TiptapMainContainer = ({
               callback={getAttachments}
               mode={mode}
               sendOnClick={
-                oneSend && mode === "create-comment"
+                (mode === "create-comment")
                   ? () => sendComment()
                   : () => handleCallback()
               }

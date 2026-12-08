@@ -46,7 +46,7 @@
 - `prompt-caching` With `htpr-7689-prompt-caching` on, Claude gateway chat uses automatic caching and OpenAI gateway chat uses a session cache key. Stable rules stay before live context.
 - `deepseek-flash-fast` The picker lists DeepSeek V4.1 Flash Fast. Saved and requested choices of it are kept.
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
-- `docs-routing` With `htpr-7780-docs-routing` on, product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state.
+- `docs-routing` Product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state (flag retired).
 - `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
 - `chat-prompt-lean` With `htpr-7861-chat-prompt-lean` on, the chat system prompt drops repeated instructions and names the tools this turn can call.
 - `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
@@ -153,10 +153,11 @@ press Ctrl+J on a board, type a note, create. The ticket opens with the
 sidebar intro "I created X from your note. Want me to refine it?" and, under
 "Questions and ideas for this ticket", suggestions from
 `POST /api/ai/task-questions` with `kind: "new-ticket"`
-(`[data-compose-question]`). The usual prompt asks for 2 to 4 chips. With
-`htpr-7534-writing-questions` enabled, suggestions address writing and format
-only and may validly be fewer or absent when no specific improvement is justified.
-Record the effective flag and response. If chips are returned, wait for them
+(`[data-compose-question]`), rendered by `src/components/AI_CHAT/MessageList.tsx`
+and served by `src/app/api/ai/task-questions/route.ts`. The usual prompt asks for 2 to 4
+chips. Suggestions address writing and format only and may validly be fewer
+or absent when no specific improvement is justified (flag retired; always on).
+Record the response. If chips are returned, wait for them
 (about 10 s), click one and check it is sent and answered in the same chat.
 
 ### Ticket-first creation
@@ -196,7 +197,7 @@ Ask the sidebar chat to create a task from a brief. The create path runs the tas
 
 ### Agents in the sidebar
 
-With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on.
+With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`.
 
 ### Keep chat closed
 
@@ -226,7 +227,7 @@ With `htpr-7763-ctrl-tab-session-switch` on, open `/chat` on a desktop window at
 
 ### Answers from the docs
 
-With `htpr-7780-docs-routing` on, ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools. Off answers those product questions from model memory.
+Ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools (flag retired).
 
 ### Reasoning effort map
 
@@ -393,8 +394,8 @@ the chat request carried `claude-haiku-5-5`.
 
 ### On-demand tool discovery
 
-With `htpr-7862-chat-deferred-tools` enabled, common ticket and inbox
-operations stay immediately available. Ask for a read-only saved-view lookup
+Common ticket and inbox operations stay immediately available (flag retired;
+always on). Ask for a read-only saved-view lookup
 on QA 985's own private board. Record the existing view tool's stream
 status and compare the answer's view identifiers with the board's saved views.
 Follow with a common task lookup and verify its result against the board.
@@ -402,7 +403,7 @@ The stream does not expose discovery calls separately. Use
 `tests/ai-chat-deferred-tools.test.cjs` for provider-request evidence that
 `hypertask_search_tools` finds `hypertask_list_views`, describing it activates
 its schema, and the following step executes the original tool. Those tests
-also verify per-conversation isolation and the full original flag-off catalog.
+also verify per-conversation isolation.
 Do not request writes, token minting or revocation for this check.
 
 ### Malformed chat requests
@@ -540,15 +541,15 @@ the previous shared width and viewport clamping behavior.
 
 Native agent heartbeat turns enter through `/api/cron/native-agent-heartbeat`,
 which reserves an execution and calls `/api/ai/chat/stream` with authenticated
-heartbeat headers. With `htpr-7857-heartbeat-step-cap` enabled, the shared
-model-reply dispatch permits four completed AI steps in total, including an
-empty-response retry. User-requested agent chats and flag-off heartbeat turns
-retain 32 steps. Tools and permissions are unchanged.
+heartbeat headers. The shared model-reply dispatch permits four completed AI
+steps in total for a heartbeat, including an empty-response retry.
+User-requested agent chats retain 32 steps (flag retired; always on). Tools and
+permissions are unchanged.
 
 Run the real-SDK dispatch cases in `tests/ai-chat-deferred-tools.test.cjs`:
-four heartbeat steps, 32 user-requested steps, 32 flag-off steps, and one empty
+four heartbeat steps, 32 user-requested steps, and one empty
 stream step plus three retry steps. Preserve the heartbeat durability tests.
-After deploy, check the flag mode and exercise a normal QA chat. Never invoke
+After deploy, exercise a normal QA chat. Never invoke
 the global cron merely for testing: it wakes other owners' agents. If no
 isolated heartbeat trigger and execution-step telemetry are available through
 approved product surfaces, record the live four-step case as UNREACHABLE;
@@ -650,7 +651,8 @@ in `tests/htpr-7855-direct-prompt-cache.test.cjs`; it does not prove live hits.
 
 The scheduled entry point is `GET /api/cron/native-agent-heartbeat`. An
 unchanged inbox already advances the scan watermark without opening a chat
-stream. Keep that behavior with the database probe both enabled and disabled.
+stream. It always runs the database probe now that
+`htpr-7042-neon-work-avoidance` is retired, so keep that behavior.
 Use `node --test tests/htpr-7846-idle-heartbeat.test.cjs` for an isolated day
 of 96 idle ticks, one new inbox item, replay, scan boundaries, probe failure,
 active execution recovery, and rejected cron authorization. External persistence

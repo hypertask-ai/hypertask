@@ -1,20 +1,21 @@
 import prisma from "@/lib/prisma";
+import { anyStatus } from "@/lib/db/softDeleteReads";
 import { parsePositiveInt } from "@/lib/parsePositiveInt";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 const getTrashByProjectId = async ({ projectId, userId }: { projectId: number; userId: number }) => {
     if (!parsePositiveInt(projectId) || !parsePositiveInt(userId)) return null;
 
-    return prisma.project.findFirst({
+    const project = await prisma.project.findFirst({
         where: {
             id: projectId,
-            status: { not: "Deleted" },
             ...projectContentAccessWhere(userId),
+            ...anyStatus,
         },
         include: {
             tasks: {
                 where: {
-                    status: "Deleted"
+                    deletedAt: { not: null },
                 },
                 include: {
                     priority: true,
@@ -27,6 +28,10 @@ const getTrashByProjectId = async ({ projectId, userId }: { projectId: number; u
             }
         },
     });
+
+    if (!project || project.status === "Deleted") return null;
+
+    return { ...project, tasks: project.tasks.filter((task) => task.status === "Deleted") };
 };
 
 export default getTrashByProjectId;

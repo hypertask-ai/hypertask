@@ -6,8 +6,6 @@ import {
   ModalRowElementContainer,
 } from "@/components/Common/CommonModalComponents";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8250_NEW_SUBTASK_BUTTON_FLAG } from "@/lib/flags/definitions/htpr-8250-new-subtask-button";
 import useDebounce from "@/hooks/General/useDebounce";
 import useHandleKeydownBasic from "@/hooks/General/useHandleKeydownBasic";
 import useHandleMouseGlobal from "@/hooks/General/useHandleMouse";
@@ -44,9 +42,8 @@ const SubtaskLinkingModal: React.FC<ISubtaskLinking> = ({
     useHandleMouseGlobal({ setSelectedIndex });
   const [filteredOptions, setFilteredOptions] = useState<ITask[]>([]);
   const [defaultTasks, setDefaultTasks] = useState<ITask[]>([]);
-  const createRowAlwaysOn = useFlag(HTPR_8250_NEW_SUBTASK_BUTTON_FLAG);
 
-  const offset = createRowAlwaysOn ? 1 : 0;
+  const offset = 1;
 
   async function enterHandler(index: number) {
     const option = index - offset >= 0 ? filteredOptions[index - offset] : undefined;
@@ -173,7 +170,7 @@ const SubtaskLinkingModal: React.FC<ISubtaskLinking> = ({
           id="subtask-linking-modal-list-container"
           className="max-h-[230px]"
         >
-          {createRowAlwaysOn && (
+          {(
             <ModalRowElementContainer
               key="el-create"
               onMouseEnter={() => handleMouseEnter(0)}
@@ -206,20 +203,7 @@ const SubtaskLinkingModal: React.FC<ISubtaskLinking> = ({
                   <TaskRow task={item} />
                 </ModalRowElementContainer>
               ))
-            : !createRowAlwaysOn && (
-                <ModalRowElementContainer
-                  key={`el-${0}`}
-                  onMouseEnter={() => handleMouseEnter(0)}
-                  handleMouseLeave={handleMouseLeave}
-                  onClick={() => enterHandler(0)}
-                  id={`${prefixId}${0}`}
-                  index={0}
-                  commandRef={elRef}
-                  isSelected={selectedIndex === 0}
-                >
-                  <span>Create sub-task &quot;{keyword}&quot;</span>
-                </ModalRowElementContainer>
-              )}
+            : false}
         </ModalListContainer>
       </ModalBody>
     </ModalContainerCustom>

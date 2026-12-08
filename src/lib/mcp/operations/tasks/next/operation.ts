@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, checkMcpRouteRateLimit as checkMcpRateLimit, validateMcpRouteAuth as validateMcpAuth } from '@/lib/mcp/routeWrapper'
 import type { Prisma } from '@prisma/client'
@@ -5,9 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG } from '@/lib/flags/definitions/htpr-8786-picker-skips-other-agents'
 import { HTPR_8738_PICKER_SKIPS_PARKED_FLAG } from '@/lib/flags/definitions/htpr-8738-picker-skips-parked'
-import { HTPR_8896_SKIP_TAKEN_WORK_FLAG } from '@/lib/flags/definitions/htpr-8896-skip-taken-work'
 import { priorityScore } from '@/lib/mcp/tasks/priorityScore'
 import { otherAgentAssigneeWhere } from '@/lib/mcp/tasks/otherAgentAssignee'
 import { hasOpenRecordedBlocker, takenWorkWhere } from '@/lib/mcp/tasks/takenWork'
@@ -126,7 +125,6 @@ export async function GET(request: NextRequest) {
     ) {
       return validationError("exclude_blocked must be either 'true' or 'false'")
     }
-    const excludeBlocked = excludeBlockedParam === 'true'
     const labelFilters = (searchParams.get('labels') ?? '')
       .split(',')
       .map((label) => label.trim())
@@ -134,12 +132,6 @@ export async function GET(request: NextRequest) {
     const labelIds = labelFilters.filter(isLabelIdParam)
     const labelNames = labelFilters.filter((label) => !isLabelIdParam(label))
     const now = new Date()
-    const skipOtherAgents =
-      ctx.agentId != null &&
-      (await isFeatureEnabled(
-        HTPR_8786_PICKER_SKIPS_OTHER_AGENTS_FLAG,
-        ctx.user.id,
-      ))
     const skipParked =
       sectionFilter.sectionId === undefined &&
       !section &&
@@ -147,10 +139,6 @@ export async function GET(request: NextRequest) {
         HTPR_8738_PICKER_SKIPS_PARKED_FLAG,
         ctx.user.id,
       ))
-    const skipTaken = await isFeatureEnabled(
-      HTPR_8896_SKIP_TAKEN_WORK_FLAG,
-      ctx.user.id,
-    )
     const doneTitlesByProject = await loadDoneTitlesByProject(
       [projectId],
       mcpDoneNameFallback
@@ -216,16 +204,14 @@ export async function GET(request: NextRequest) {
     }
     const claimableWhere: Prisma.TaskWhereInput = {
       ...where,
-      ...(ctx.agentId != null && skipOtherAgents
-        ? otherAgentAssigneeWhere(ctx.agentId)
-        : {}),
+      ...(ctx.agentId != null ? otherAgentAssigneeWhere(ctx.agentId) : {}),
       ...(skipParked
         ? {
             waitingOnUserId: null,
             blockerCommentId: null,
           }
         : {}),
-      ...(skipTaken ? takenWorkWhere(ctx.agentId ?? null) : {}),
+      ...takenWorkWhere(ctx.agentId ?? null),
     }
 
     const tasks = await prisma.task.findMany({
@@ -276,12 +262,12 @@ export async function GET(request: NextRequest) {
       ...task.relatedFromTasks.map((relation) => relation.targetTask.projectId),
       ...task.relatedToTasks.map((relation) => relation.sourceTask.projectId),
     ])
-    const leaveOutBlockers = excludeBlocked || skipTaken
-    if (leaveOutBlockers) {
+    const missingBlockerProjectIds = blockerProjectIds.filter(
+      (blockerProjectId) => !doneTitlesByProject.has(blockerProjectId)
+    )
+    if (missingBlockerProjectIds.length > 0) {
       const blockerDoneTitlesByProject = await loadDoneTitlesByProject(
-        blockerProjectIds.filter(
-          (blockerProjectId) => !doneTitlesByProject.has(blockerProjectId)
-        ),
+        missingBlockerProjectIds,
         mcpDoneNameFallback
       )
       blockerDoneTitlesByProject.forEach((doneTitles, blockerProjectId) => {
@@ -289,9 +275,7 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const candidates = leaveOutBlockers
-      ? tasks.filter((task) => !hasOpenRecordedBlocker(task, doneTitlesByProject))
-      : tasks
+    const candidates = tasks.filter((task) => !hasOpenRecordedBlocker(task, doneTitlesByProject))
 
     const rankedTasks = candidates
       .map((task) => ({
@@ -327,7 +311,8 @@ export async function GET(request: NextRequest) {
       total: rankedTasks.length,
     })
   } catch (error) {
-    console.error('[MCP] tasks/next', { error })
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

@@ -1,5 +1,3 @@
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG } from "@/lib/flags/keys";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { useEffect, useRef, useState , useContext } from "react";
 import { updateTask } from "@/utils/api/Task Detail";
@@ -35,7 +33,6 @@ const TaskTitle = () => {
     setCurrentTask,
     descriptionStart,
   } = useTaskContext();
-  const titleClearOfNavFlag = useFlag(HTPR_7349_TITLE_CLEAR_OF_NAV_FLAG);
   const _parsedTask = JSON.parse(parsed_task);
   const _mbl = useContext(MobileViewContext);
   const titleStyle: React.CSSProperties = {
@@ -71,7 +68,7 @@ const TaskTitle = () => {
     textAreaRef,
     value,
     undefined,
-    `${showAiChatInterface}:${aiChatSidebarWidthPx}:${titleClearOfNavFlag}`
+    `${showAiChatInterface}:${aiChatSidebarWidthPx}:${true}`
   );
 
   const handleTitleSave = (cmdCtrlEnterPressed?: boolean) => {

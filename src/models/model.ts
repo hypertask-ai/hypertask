@@ -28,7 +28,7 @@ import {
   ITaskUpdateDescriptionActivity,
   IAiFeedbackLogActivity,
   ITaskWaitingOnActivity,
-} from "./ActivityModels.ts";
+} from "./ActivityModels";
 import { IFilter, IFilterSettings } from "@/models/Filters/model.js";
 import { TModelProvider } from "@/lib/constants/constants.js";
 import type { TByokProviderKey } from "@/lib/aiProviders";
@@ -159,7 +159,7 @@ export interface IUserPicture {
 export interface IUserSetting {
   id: string;
   userId: number;
-  user: IUser;
+  user?: IUser;
   notification: boolean;
   shareReadReceipts?: boolean;
   favorites: IFavorites[];

@@ -2,8 +2,8 @@
 
 import UserAvatar from "@/components/Common/UserAvatar";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7563_SEARCH_ESC_FOOTER_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
-import { isMobileSearchSubmit, mobileSearchPickerBounds } from "@/lib/search/mobile";
+import { HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG, HTPR_7559_ENTER_RUNS_SEARCH_FLAG, HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
+import { isMobileSearchSubmit, mobileSearchPickerBounds, mobileSearchPickerStyle, watchMobileDockHeight } from "@/lib/search/mobile";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
 import { MentionListRows } from "@/components/AI_CHAT/MentionListComp";
@@ -44,8 +44,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
   const enterRunsSearchEnabled = enterRunsSearchFlagEnabled && layoutEnabled && !mobileEnabled;
   const labelScopeEnabled = layoutEnabled;
   const escLeavesEnabled = useFlag(HTPR_6994_SEARCH_ESC_LEAVES_FLAG);
-  const escFooterEnabled = useFlag(HTPR_7563_SEARCH_ESC_FOOTER_FLAG);
-  const escFooterText = escFooterEnabled && escLeavesEnabled ? 'Esc to go back' : 'Esc to close';
+  const escFooterText = (escLeavesEnabled) ? 'Esc to go back' : 'Esc to close';
   const operatorColoursEnabled = useFlag(HTPR_7387_SEARCH_OPERATOR_COLOURS_FLAG);
   const logicEnabled = operatorColoursEnabled;
   const [editing, setEditing] = useState(false);
@@ -110,10 +109,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
       ? selectedRow.name.slice(completion.value.length) : '';
 
   const mobileOverlay = mobileEnabled && focused && Boolean(value.trim() || open);
-  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? {
-    position: 'fixed', top: mobileBounds.top, left: mobileBounds.left, width: mobileBounds.width,
-    height: mobileBounds.height, marginTop: 0, overflowY: 'auto', overflowX: 'hidden', zIndex: 301,
-  } : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
+  const pickerStyle: React.CSSProperties | undefined = mobileOverlay && mobileBounds ? mobileSearchPickerStyle(mobileBounds) : stableMobileLayout && mobileOverlay ? { position: 'fixed', visibility: 'hidden', pointerEvents: 'none' } : undefined;
 
   useEffect(() => {
     if (!mobileOverlay) { setMobileBounds(null); return; }
@@ -140,12 +136,14 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(containerRef.current!);
+    const stopWatchingDock = watchMobileDockHeight(document.documentElement, measure);
     viewport?.addEventListener('resize', measure);
     viewport?.addEventListener('scroll', measure);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', onScroll, true);
     return () => {
       observer.disconnect();
+      stopWatchingDock();
       viewport?.removeEventListener('resize', measure);
       viewport?.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
@@ -437,7 +435,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
         className={`grid w-full min-w-0 ${mobileEnabled ? "min-h-[44px] " : ""}grid-cols-1 gap-1 py-2 text-left text-dense text-white-black ${row.email ? '@md:grid-cols-2 @md:gap-4' : ''}${labelScopeEnabled && row.count === 0 ? ' opacity-50' : ''}`}>
         {tip ? <span><strong className="block font-semibold">{tip.example}</strong><span className="text-meta text-text-light-gray">{tip.meaning}</span></span>
           : recent ? <span className="flex min-w-0 flex-wrap items-center gap-1 break-words">{recent.chips.map((chip, i) => <span key={i} className={`min-w-0 max-w-full break-all rounded-sm px-2 py-1 text-micro ${searchFilterColour(chip.operator)}`}>{chipText(chip)}</span>)}<span className="min-w-0 break-all">{recent.text}</span></span>
-          : row.kind === 'ai' ? <span className="flex min-w-0 gap-2"><span className="shrink-0 font-semibold text-hypertasks-ai-purple">Ask AI</span><span className="min-w-0 break-words">{row.name}</span></span>
+          : row.kind === 'ai' ? <span className="flex min-w-0 gap-2"><span className="shrink-0 font-semibold text-text-light-gray">Ask AI</span><span className="min-w-0 break-words">{row.name}</span></span>
           : <span className="flex min-w-0 items-center gap-2 break-words">{row.email && <UserAvatar name={row.name} size={20} alt="" />}<span className="min-w-0 break-words">{matched(row.name)}</span>{labelScopeEnabled && row.count !== undefined && <span className="ml-auto shrink-0 text-right text-meta text-text-light-gray">{row.count}</span>}</span>}
         {row.email && <span className="min-w-0 break-all text-meta text-text-light-gray">{matched(row.email)}</span>}
       </button>
@@ -481,7 +479,7 @@ export default function SearchChipsInput({ value, onChange, onRun, boardId, inpu
           enterKeyHint="search"
           autoComplete="off"
           placeholder={chips.length ? "" : searchConfig.elementIds.input.placeholder}
-          className="relative w-full bg-transparent text-subheading font-medium text-white-black outline-none [&::-webkit-search-cancel-button]:appearance-none"
+          className="relative w-full rounded-sm bg-transparent text-subheading font-medium text-white-black outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary [&::-webkit-search-cancel-button]:appearance-none"
           value={text}
           onChange={change}
           onCompositionStart={mobileEnabled ? () => { composingRef.current = true; setComposing(true); } : undefined}

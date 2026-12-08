@@ -1,0 +1,1 @@
+DELETE FROM "FeatureFlag" WHERE "key" IN ('htpr-7203-mcp-flat-schema', 'htpr-7341-agent-chatter-to-log', 'htpr-7512-attach-keeps-comment', 'htpr-7914-ticket-number-hint', 'htpr-7917-mcp-input-wrappers', 'htpr-7934-nearest-field-hint', 'htpr-8344-log-post-status', 'htpr-8811-agent-note-image-links');

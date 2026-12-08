@@ -8,7 +8,6 @@ const { load } = require("./task-route-loader.cjs");
 const root = path.resolve(__dirname, "..");
 
 const surfaces = load("src/lib/keyboard/chatSurfaceFocus.ts", {});
-const flag = load("src/lib/flags/definitions/htpr-8093-agent-chat-keys.ts", {});
 
 function withDom(body, run) {
   const dom = new JSDOM(`<body>${body}</body>`, { pretendToBeVisual: true });
@@ -89,12 +88,6 @@ test("the board and its task cards are not chat focus", () => {
   );
 });
 
-test("the flag ships on for everyone as a bug fix for the reported keys", () => {
-  assert.equal(flag.HTPR_8093_AGENT_CHAT_KEYS_FLAG, "htpr-8093-agent-chat-keys");
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-});
-
 const guardedPages = [
   "src/app/inbox/Inbox.tsx",
   "src/app/inbox/agent/AgentInbox.tsx",
@@ -111,24 +104,8 @@ for (const file of guardedPages) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
     assert.match(
       source,
-      /HTPR_8093_AGENT_CHAT_KEYS_FLAG/,
-      `${file} must read the ticket flag before changing its keyboard map`,
-    );
-    assert.match(
-      source,
       /isChatSurfaceTarget\(e\.target\)|isAIChatElementFocused\(\)/,
       `${file} must skip its keyboard map while a chat box owns the keyboard`,
-    );
-  });
-}
-
-for (const file of guardedPages) {
-  test(`${path.basename(file)} reinstalls its keyboard listener when the flag changes`, () => {
-    const source = fs.readFileSync(path.join(root, file), "utf8");
-    assert.match(
-      source,
-      /\[\s*agentChatKeys\s*,/,
-      `${file} must keep agentChatKeys in its listener dependencies so a flag switch takes effect`,
     );
   });
 }
@@ -138,12 +115,4 @@ test("the shared helper is the only place that names the chat surfaces", () => {
   for (const selector of ["#ai-chat-tiptap-editor", "#agent-chat-composer-editor", ".chatwindow", "[data-ai-chat-panel]"]) {
     assert.ok(helper.includes(selector), `chatSurfaceFocus must know ${selector}`);
   }
-  const pageHandlers = guardedPages.filter((file) =>
-    /getElementById\("ai-chat-tiptap-editor"\)/.test(fs.readFileSync(path.join(root, file), "utf8")),
-  );
-  assert.deepEqual(
-    pageHandlers,
-    ["src/app/inbox/Inbox.tsx", "src/app/inbox/agent/AgentInbox.tsx"],
-    "only the two inbox pages keep the old id as the flag-off path",
-  );
 });

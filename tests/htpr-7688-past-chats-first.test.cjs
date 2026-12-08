@@ -73,12 +73,10 @@ function menu({ enabled = true, paging = false, mobile = false } = {}) {
     react: { ...state.react, useContext: () => mobile },
     "lucide-react": require("lucide-react"),
     "@/hooks/useFlag": { useFlag: key => {
-      if (key === "htpr-7702-phone-chat-list") return false;
       if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flag.HTPR_7688_PAST_CHATS_FIRST_FLAG); return enabled;
     } },
     "@/lib/flags/definitions/htpr-7688-past-chats-first": flag,
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-    "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => history },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/Modals/commands/HTC/CommandList": { default: "CommandList" },
@@ -276,6 +274,7 @@ function roster(enabled) {
     "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/api/rateLimit": { checkRestRateLimit: noop }, "@/lib/agentRuns/service": { browserMutationIsSameOrigin: noop },
+    "@/lib/api/bodySchemas": { agentChatTargetSchema: { safeParse: () => ({ success: false }) }, agentChatSessionSchema: { safeParse: () => ({ success: false }) } },
     "@/lib/agents/runtimeState": {
       readAgentRuntimeSnapshot: async id => { snapshots.push(id); return id === "working" ? { status: "waiting" } : null; },
       filterRuntimeSnapshotToBoards: snapshot => snapshot, classifyRuntimeHealth: snapshot => snapshot.status,

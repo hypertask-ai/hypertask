@@ -18,16 +18,14 @@ const definitions = definitionKeys.map((key) => ({
   description: `Registry description for ${key}`,
   shippedOn: '2026-10-11',
 }))
+const improvement = { key: 'htpr-999-improvement', kind: 'improvement', description: 'An improvement', shippedOn: '2026-10-10' }
+const unmappedProduct = { key: 'htpr-998-unmapped-product', kind: 'feature', description: 'No verified destination', shippedOn: '2026-10-11' }
 const reader = { user: { id: 47, email: 'reader@example.test' }, agentId: 'read-agent' }
 
 function catalog(availability = {}, registryDefinitions = definitions, discoveryEnabled = true) {
   const users = []
   const mod = load('src/lib/mcp/featureCatalog.ts', {
-    '@/lib/flags/definitions': { FEATURE_FLAG_DEFINITIONS: [
-      ...registryDefinitions,
-      { key: 'htpr-999-improvement', kind: 'improvement', description: 'An improvement', shippedOn: '2026-10-10' },
-      { key: 'htpr-998-unmapped-product', kind: 'feature', description: 'No verified destination', shippedOn: '2026-10-11' },
-    ] },
+    '@/lib/flags/definitions': { FEATURE_FLAG_DEFINITIONS: [...registryDefinitions, improvement, unmappedProduct] },
     '@/lib/flags': {
       featureFlagsForUser: async (userId) => { users.push(userId); return availability },
       isFeatureEnabled: async (key, userId) => {

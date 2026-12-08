@@ -31,6 +31,8 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 ## Gotchas
 
+- `htpr-10125-atomic-board-join` (`OWNER_AND_QA`) claims finite invite uses, team seats, and board membership inside one locked transaction, and lets a Free team with no saved Stripe customer id add members; off restores the legacy split-lock redemption.
+
 - Routes trusting an id from the request body (`userId`) instead of the login, or skipping the owner/member check on the board (HTPR-7176 for resend).
 - Resend on an address with no pending invite answers 500 (no invite to resend); not a regression.
 - A signed-in join that does not return 200 leaves the login screen up. This page does not show its own error.

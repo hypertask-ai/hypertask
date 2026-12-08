@@ -1,7 +1,7 @@
 "use client";
 
-import axios from "axios";
-import nookies from "nookies";
+import { setClientCookie } from "@/lib/clientCookies";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useState } from "react";
 
 import useFcmToken from "@/hooks/General/useFcmToken";
@@ -52,7 +52,7 @@ export function useNotificationNudge() {
   const enableEmail = async () => {
     setPending("email");
     try {
-      const response = await axios.post("/api/users/changeStatus", {
+      const response = await postJsonWithResponse("/api/users/changeStatus", {
         notification: true,
       });
       if (response.status === 200) {
@@ -63,8 +63,7 @@ export function useNotificationNudge() {
             notification: true,
           },
         };
-        nookies.set(
-          null,
+        setClientCookie(
           "nookies_user",
           JSON.stringify(slimUserForCookie(nextUser)),
           {

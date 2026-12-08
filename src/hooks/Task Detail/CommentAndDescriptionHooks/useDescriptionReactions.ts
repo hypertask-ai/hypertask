@@ -3,7 +3,7 @@ import { thumbsUpEmoji } from "@/lib/constants/constants";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
 import { currentUserAtom } from "@/store";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { preserveTaskAssigneesChangedDuringFetch } from "@/lib/realtime/taskDetailRefresh";
 import { useEffect, useMemo, useState } from "react";
 import { useRecoilState } from "@/lib/state";
@@ -25,7 +25,7 @@ const useDescriptionReactions = ()=>{
   
         const emojiClickHandlerDescriptionr = async (emojiData: any) => {
           setShowEmojiPickerDescription(false)
-          const response = await axios.post("/api/tasks/reactToDescription",{
+          const response = await postJson("/api/tasks/reactToDescription",{
             descriptionId:_parsedTask.description_.id,
             taskId:currentTask?.id,
             userId:currentUser.id,
@@ -39,7 +39,7 @@ const useDescriptionReactions = ()=>{
               ...currentTask,
               description_: {
                 ...currentTask?.description_,
-                reactions: response.data
+                reactions: response
               }
             }; 
             
