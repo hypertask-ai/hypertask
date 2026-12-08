@@ -519,10 +519,7 @@ test('three-switch creation marks the new ticket and leaves opening to its page 
 });
 
 test('HTPR-8945 plus-composer Tab from New Task switches to Search instead of Add or mic', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const textarea = document.querySelector('[data-compose-task-writer] textarea');
     assert.ok(textarea);
     textarea.focus();
@@ -534,10 +531,7 @@ test('HTPR-8945 plus-composer Tab from New Task switches to Search instead of Ad
 });
 
 test('HTPR-8996 Tab from the plus row, mic or Send in New Task still switches to Search', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const control = document.querySelector('[data-compose-plus-row] summary, [data-compose-plus-row] button');
     assert.ok(control);
     control.focus();
@@ -548,10 +542,7 @@ test('HTPR-8996 Tab from the plus row, mic or Send in New Task still switches to
 });
 
 test('HTPR-8996 Shift+Tab from New Task switches back to Search', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const textarea = document.querySelector('[data-compose-task-writer] textarea');
     assert.ok(textarea);
     await press('Tab', { shiftKey: true }, textarea);

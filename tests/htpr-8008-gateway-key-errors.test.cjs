@@ -4,7 +4,7 @@ const path = require("node:path");
 const { loadModule: load, root } = require("./helpers/loadModule.cjs");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
 const usage = jiti(path.join(root, "src/app/api/settings/ai-usage/gatewayUsage.ts"));
-let enabled, source, statuses, user, allowed;
+let source, statuses, user, allowed;
 const { GET } = load("src/app/api/settings/ai-usage/route.ts", {
   "@/app/api/ai/_lib/planAllowancePolicy": { resolveTeamAllowancePolicy: async () => ({ mode: "legacy" }) },
   "@/app/api/ai/_lib/sharedAllowance": { billedCostEnabled: async () => false },
@@ -20,14 +20,11 @@ const { GET } = load("src/app/api/settings/ai-usage/route.ts", {
   "./gatewayUsage": usage,
   "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => "Pro" },
   "@/lib/aiAllowancePolicy": { teamAiAllowanceUsd: () => 5 },
-  "@/lib/flags": { isFeatureEnabled: async key => key === "htpr-8008-gateway-key-errors" && enabled },
-  "@/lib/flags/definitions/htpr-7743-ai-usage-auth": { HTPR_7743_AI_USAGE_AUTH_FLAG: "htpr-7743-ai-usage-auth" },
-  "@/lib/flags/definitions/htpr-8008-gateway-key-errors": { HTPR_8008_GATEWAY_KEY_ERRORS_FLAG: "htpr-8008-gateway-key-errors" },
 });
 const originalFetch = global.fetch;
 const originalError = console.error;
 test.beforeEach(() => {
-  enabled = true; source = "customer"; statuses = [401, 401, 401];
+  source = "customer"; statuses = [401, 401, 401];
   user = { id: 3412, accountId: 1 }; allowed = true;
   global.fetch = async () => Response.json({ results: [], secret: "never-show-this-key" }, { status: statuses.shift() });
   console.error = () => {};
@@ -52,10 +49,6 @@ for (const funding of ["managed", "shared"]) {
     assert.deepEqual(await (await request()).json(), { message: "Could not load AI Gateway usage" });
   });
 }
-test("flag off preserves the generic failure", async () => {
-  enabled = false;
-  assert.deepEqual(await (await request()).json(), { message: "Could not load AI Gateway usage" });
-});
 test("an upstream outage is not labeled as a key rejection", async () => {
   statuses = [503, 503, 503];
   assert.deepEqual(await (await request()).json(), { message: "Could not load AI Gateway usage" });
@@ -81,12 +74,4 @@ test("signed-out callers remain unauthorized", async () => {
   user = null;
   assert.equal((await request()).status, 401);
   assert.equal(statuses.length, 3);
-});
-
-test("the rollback switch is a small Everyone bugfix", () => {
-  const definition = load("src/lib/flags/definitions/htpr-8008-gateway-key-errors.ts").default;
-  assert.equal(definition.key, "htpr-8008-gateway-key-errors");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
 });

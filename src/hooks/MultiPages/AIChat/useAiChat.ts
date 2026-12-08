@@ -29,8 +29,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   }
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const { navigateToTask } = useHypertasksNavigate();
-  let skillDraftsEnabled = false;
-  skillDraftsEnabled = true;
+  const skillDraftsEnabled = true;
   const chatOpensTask = useFlag(HTPR_7756_CHAT_OPENS_TASK_FLAG);
   const agentSidebarChatsFlag = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   let agentSidebarChatsEnabled = false;

@@ -153,8 +153,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     queryFn: () => globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
     enabled: active && Boolean(user?.id),
   });
-  const waitingForBoards = (loadingBoards) && !boards.length;
-  const textBoardId = (selectedBoardId === undefined) ? matchComposeTaskBoard(text, boards) : undefined;
+  const waitingForBoards = loadingBoards && !boards.length;
+  const textBoardId = selectedBoardId === undefined ? matchComposeTaskBoard(text, boards) : undefined;
   const target = resolveComposeBoardTarget({
     url: typeof window === "undefined" ? "/" : window.location.href,
     focusedTicketBoardId: inView?.taskId ? inView.taskProjectId : undefined,
@@ -163,8 +163,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     selectedBoardId: selectedBoardId ?? textBoardId,
   });
   const targetBoardId: number | undefined = target.boardId;
-  let showBoardChip = target.showChip;
-  showBoardChip = true;
   const targetBoard: IProject | undefined = boards.find((board) => board.id === targetBoardId)
     ?? (destinationProject?.id === targetBoardId ? destinationProject : undefined)
     ?? (currentProject && currentProject.id === targetBoardId ? currentProject : undefined);
@@ -519,7 +517,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   useEffect(() => {
     const heldText = textHeldUntilBoardsLoad.current;
     if (heldText === null) return;
-    const holdStillValid = (active) && !dictating && text === heldText;
+    const holdStillValid = active && !dictating && text === heldText;
     if (holdStillValid && (waitingForBoards || addingImages)) return;
     textHeldUntilBoardsLoad.current = null;
     if (holdStillValid && boardsLoaded) void send();
@@ -555,7 +553,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     </div>
   );
 
-  const boardControl = showBoardChip && <div className="min-w-0 max-w-full">
+  const boardControl = <div className="min-w-0 max-w-full">
     {<Tooltip portal bottom={0} left={0} text="Change board" keyCombination={boardShortcut.split("+")} />}
     <ChatScopeChip ref={boardChip} compose mobile={mobile} kind="board" label={targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")} title={targetBoard?.title} isOpen={boardPickerOpen} data-compose-board-chip
       aria-label={`Change target board: ${targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")}`}
@@ -578,7 +576,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     recording,
     transcribing,
     commandKey,
-    board: Boolean(showBoardChip),
+    board: true,
     dictate: Boolean(true),
   });
 
@@ -645,7 +643,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 if (mentionConsumed) return;
                 skillMenuConsumedKey.current = skillMenuEnabled && !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
                 if (skillMenuConsumedKey.current) return;
-                if (showBoardChip && !plusLayout && event.key === "Tab" && !event.shiftKey &&
+                if (!plusLayout && event.key === "Tab" && !event.shiftKey &&
                     !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
@@ -776,7 +774,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         {<button type="button" aria-label={newTaskWindow ? "Attach files" : "Add images"} className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || addingImages || dictating} onClick={handleAttachmentClick}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 85, modifiers: ["ctrl"], description: "Attach" }, isApple).join("+") : "Ctrl+U"}</HintKey> {newTaskWindow ? "Attach files" : "Add images"}</button>}
         {<button type="button" aria-label="Search" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} onClick={onSearch}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple).join("+") : "Ctrl+K"}</HintKey> Search</button>}
         {(<button type="button" aria-label="Board" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || dictating} onClick={openBoardPicker}><HintKey>{boardShortcut}</HintKey> Board</button>)}
-        {((!newTaskWindow) || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
+        {(!newTaskWindow || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
       </div>)}
       {active && boardPickerOpen && <MoveTaskGlobal
         boards={loadingBoards && !boards.length ? undefined : boards}

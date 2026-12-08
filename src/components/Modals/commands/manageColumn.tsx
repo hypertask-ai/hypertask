@@ -607,7 +607,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       const matches = (section: ISection) =>
         (section.id ?? section.sectionId) === editSection.id;
       const removeSection = (list?: ISection[]) =>
-        (list?.every(matches))
+        list?.every(matches)
           ? list
           : list?.filter((section) => !matches(section));
       const restoreSection = (list?: ISection[], original?: ISection[]) => {
@@ -632,16 +632,14 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       setEditMode(false);
       setDeleteModal(false);
       await queueSave(async () => {
-        {
-          const latestProject = queryClient.getQueryData<IProjectsAll>(["projectsAll"])
-            ?.updatedProjects.find((project) => project.id === projectId) ?? currentProject;
-          if (refuseLastColumnDelete(editSection, latestProject)) return;
-          if ([latestProject.section, latestProject.sections, latestProject.filteredSections, sections].some(
-            (list) => list?.some(matches) && !list.some((section: ISection) => !matches(section))
-          )) {
-            await handleSectionUpdateVis(editSection, "DELETE", undefined, undefined, () => {});
-            return;
-          }
+        const latestProject = queryClient.getQueryData<IProjectsAll>(["projectsAll"])
+          ?.updatedProjects.find((project) => project.id === projectId) ?? currentProject;
+        if (refuseLastColumnDelete(editSection, latestProject)) return;
+        if ([latestProject.section, latestProject.sections, latestProject.filteredSections, sections].some(
+          (list) => list?.some(matches) && !list.some((section: ISection) => !matches(section))
+        )) {
+          await handleSectionUpdateVis(editSection, "DELETE", undefined, undefined, () => {});
+          return;
         }
         void queryClient.cancelQueries({ queryKey: ["projectsAll"], exact: true });
         void queryClient.cancelQueries({ queryKey: ["projectsAllMinimal"] });

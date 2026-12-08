@@ -741,9 +741,9 @@ const Commands = (props: Props) => {
       if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.isComposing || writing) return;
       if (skillMenuOwnsKeys && document.querySelector("[data-compose-skill-menu-open]")) return;
       const target = event.target as HTMLElement;
-      if (!(!isMobile) && isCompose && target.matches("[data-compose-task-writer] textarea") &&
+      if (isMobile && isCompose && target.matches("[data-compose-task-writer] textarea") &&
           document.querySelector("[data-compose-board-chip]")) return;
-      const paletteTabOwnsTab = (!isMobile) && isCompose &&
+      const paletteTabOwnsTab = !isMobile && isCompose &&
         Boolean(target.closest("[data-compose-task-writer]")) &&
         !target.closest("details[open], [data-compose-board-picker-open]");
       if (!paletteTabOwnsTab && !target.matches('#htc-mobile-search, #htc-search, [data-compose-task-writer] textarea, [aria-label="Commands mode"] [role="tab"]')) return;

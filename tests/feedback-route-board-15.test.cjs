@@ -11,11 +11,6 @@ function stubModule(relativePath, exports) {
 }
 
 const calls = { sectionWhere: null, labelFindWhere: null, labelCreates: [], createTaskCoreArgs: null }
-const flag = { brain: false }
-
-stubModule('src/lib/flags.ts', {
-  isFeatureEnabled: async (key) => key === 'htpr-8887-feedback-brain-tag' && flag.brain,
-})
 
 stubModule('src/lib/auth/getSessionUser.ts', {
   getSessionUser: async () => ({ userId: 6 }),
@@ -132,8 +127,7 @@ test('feedback submission creates the user-feedback label when it does not exist
   }
 })
 
-test('feedback submission tags brain-medium on a new ticket when the flag is on', async () => {
-  flag.brain = true
+test('feedback submission tags brain-medium on a new ticket', async () => {
   const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async (args) => {
@@ -152,13 +146,11 @@ test('feedback submission tags brain-medium on a new ticket when the flag is on'
     assert.equal(calls.labelCreates.length, 0)
     assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback', 'label-brain-medium'])
   } finally {
-    flag.brain = false
     prismaStub.label.findFirst = originalFindFirst
   }
 })
 
 test('feedback submission creates brain-medium when that label is missing', async () => {
-  flag.brain = true
   const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async (args) => {
@@ -175,7 +167,6 @@ test('feedback submission creates brain-medium when that label is missing', asyn
     ])
     assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback', 'label-created'])
   } finally {
-    flag.brain = false
     prismaStub.label.findFirst = originalFindFirst
   }
 })

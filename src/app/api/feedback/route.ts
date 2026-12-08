@@ -228,9 +228,7 @@ export async function POST(request: NextRequest) {
         },
       }),
       Promise.all(
-        [FEEDBACK_LABEL_VALUE, ...([BRAIN_LABEL_VALUE])].map(
-          labelIdFor
-        )
+        [FEEDBACK_LABEL_VALUE, BRAIN_LABEL_VALUE].map(labelIdFor)
       ),
     ]);
 

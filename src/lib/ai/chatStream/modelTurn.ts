@@ -24,9 +24,9 @@ import { resolveSkillsForAiRequest } from "@/app/api/ai/_lib/chatSkillResolution
 import { ChatRequest } from "@/lib/ai/chatStream/request";
 import { ToolExecution } from "@/lib/ai/chatStream/types";
 
-import { AGENT_SYSTEM_PROMPT, LEAN_AGENT_SYSTEM_PROMPT, CHAT_REQUEST_WRITING_STYLE, PRODUCT_ANSWERS_FROM_DOCS_PROMPT, chatSurfacePrompt } from "@/lib/ai/chatStream/prompt";
+import { LEAN_AGENT_SYSTEM_PROMPT, CHAT_REQUEST_WRITING_STYLE, PRODUCT_ANSWERS_FROM_DOCS_PROMPT, chatSurfacePrompt } from "@/lib/ai/chatStream/prompt";
 import { aiPromptCachingEnabled, configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
-import { createUserContent, createImageAwareUserContent } from "@/lib/ai/chatStream/content";
+import { createImageAwareUserContent } from "@/lib/ai/chatStream/content";
 import { writeToolNames } from "@/lib/ai/tools/metadata";
 import { generateConversationTitle } from "@/lib/ai/chatStream/title";
 import { buildTools } from "@/lib/ai/tools";

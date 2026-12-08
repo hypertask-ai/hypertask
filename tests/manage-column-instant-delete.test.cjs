@@ -11,7 +11,7 @@ const source = fs.readFileSync(
   "utf8",
 );
 const file = ts.createSourceFile("manageColumn.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const names = new Set(["updateSection", "handleSectionUpdateVis", "queueSave", "confirmDelete"]);
+const names = new Set(["refuseLastColumnDelete", "updateSection", "handleSectionUpdateVis", "queueSave", "confirmDelete"]);
 const declarations = [];
 function visit(node) {
   if (ts.isVariableStatement(node) && node.declarationList.declarations.some((d) => names.has(d.name.getText(file)))) {

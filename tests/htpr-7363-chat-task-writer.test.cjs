@@ -322,7 +322,6 @@ test("chat turn checks flags for the authenticated user and forwards cancellatio
   const { runModelTurn } = moduleWithStubs("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: "htpr-7683-ai-chat-ticket-rows" },
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
-    "@/lib/flags/definitions/htpr-7861-chat-prompt-lean": { HTPR_7861_CHAT_PROMPT_LEAN_FLAG: "htpr-7861-chat-prompt-lean" },
     "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
     "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
     "./ticketGroups": {},

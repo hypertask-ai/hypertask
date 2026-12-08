@@ -45,7 +45,7 @@ const useRenderedViews = (project: IProject | null) => {
       defaultViewId,
       activeViewId,
       hiddenViewTabIds,
-      keepOpenViewVisible: !true,
+      keepOpenViewVisible: false,
     }))
   ), [activeViewId, defaultViewId, hiddenViewTabIds, orderedViews, project?.id])
 

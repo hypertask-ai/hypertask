@@ -51,7 +51,7 @@ function harness({ redisFailure = false, existing = false } = {}) {
   const aliases = {
     ...straightBoardRouteStubs,
     '@/lib/redis': { getRedis: async () => { if (redisFailure) throw new Error('Redis down'); return redis } },
-    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7290-durable-signup-identify' || key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return true } },
+    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return true } },
     '@/lib/prisma': {
       user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
       googleAccount: { findFirst: async () => null },

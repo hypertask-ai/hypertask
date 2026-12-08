@@ -253,7 +253,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
     const toggleViewTabVisibility = (viewId: string) => {
         const key = viewTabPreferenceKey(currentProject?.id, viewId)
         const willHide = !hiddenViewTabIds[key]
-        if ((willHide) && currentProject) {
+        if (willHide && currentProject) {
             const nextView = getViewToActivateWhenHidden(currentProject, activeBuiltinViews, orderedViews, viewId)
             if (nextView) void switchViewHandler(nextView)
         }

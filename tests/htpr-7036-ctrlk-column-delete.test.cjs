@@ -12,13 +12,13 @@ const source = read(columnFile);
 const tree = ts.createSourceFile(columnFile, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = [];
 function visit(node) {
-  if (ts.isVariableDeclaration(node) && ["updateSection", "handleSectionUpdateVis"].includes(node.name.getText(tree))) {
+  if (ts.isVariableDeclaration(node) && ["refuseLastColumnDelete", "updateSection", "handleSectionUpdateVis"].includes(node.name.getText(tree))) {
     declarations.push(`const ${node.getText(tree)};`);
   }
   ts.forEachChild(node, visit);
 }
 visit(tree);
-assert.equal(declarations.length, 2);
+assert.equal(declarations.length, 3);
 const clientCode = ts.transpileModule(declarations.join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
