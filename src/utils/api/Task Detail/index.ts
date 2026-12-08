@@ -30,16 +30,28 @@ export const getDraftsHelper= async(taskId:number, userId:number )=>{
   }
 }
 
-let draftController: AbortController | null = null;
+const pendingDraftSources = new Map<string, AbortController>();
+const draftGenerations = new Map<string, number>();
+let globalDraftGeneration = 0;
+const draftKey = (taskId: number, type: unknown) => `${taskId}:${String(type)}`;
 
-export const cancelPendingDraftUpdates = () => {
-  if (draftController) {
-    draftController.abort("Canceled before description save");
-    draftController = null;
+export const cancelPendingDraftUpdates = (taskId?: number, type?: unknown) => {
+  if (taskId != null && type != null) {
+    const key = draftKey(taskId, type);
+    draftGenerations.set(key, (draftGenerations.get(key) ?? 0) + 1);
+    pendingDraftSources.get(key)?.abort("Canceled before description save");
+    pendingDraftSources.delete(key);
+    return;
   }
+  globalDraftGeneration += 1;
+  for (const source of pendingDraftSources.values()) {
+    source.abort("Canceled before description save");
+  }
+  pendingDraftSources.clear();
 };
 
-export const updateDraftHelper = async (projectId:number, taskId: number, userId: number, type: any,content:string|undefined, draftId?: number) => {
+export const updateDraftHelper = async (projectId:number, taskId: number, userId: number, type: any,content:string|undefined, draftId?: number, baseTaskUpdatedAt?: string | Date | null) => {
+ const key = draftKey(taskId, type);
  try {
     const requestBody = {
       taskId: taskId,
@@ -47,22 +59,32 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
       userId: userId,
       type: type,
       content:content,
-      projectId
+      projectId,
+      clientUpdatedAt: Date.now(),
+      ...(baseTaskUpdatedAt != null ? { baseTaskUpdatedAt: baseTaskUpdatedAt instanceof Date ? baseTaskUpdatedAt.toISOString() : baseTaskUpdatedAt } : {}),
     };
 
-    if (draftController) {
-      draftController.abort('Operation canceled due to new request.');
+    pendingDraftSources.get(key)?.abort('Operation canceled due to new request.');
+
+    const globalGen = globalDraftGeneration;
+    const keyGen = (draftGenerations.get(key) ?? 0) + 1;
+    draftGenerations.set(key, keyGen);
+
+    const source = new AbortController();
+    pendingDraftSources.set(key, source);
+
+    try {
+      const response = await postJsonWithResponse("/api/drafts/updateDraft", requestBody, { signal: source.signal }).catch((error) => {
+        if (source.signal.aborted) return undefined;
+        throw error;
+      });
+
+      if (globalGen !== globalDraftGeneration || draftGenerations.get(key) !== keyGen) return undefined;
+
+      if (response?.status === 200) return response;
+    } finally {
+      if (pendingDraftSources.get(key) === source) pendingDraftSources.delete(key);
     }
-
-    draftController = new AbortController();
-
-    const signal = draftController.signal;
-    const response = await postJsonWithResponse("/api/drafts/updateDraft", requestBody, { signal }).catch((error) => {
-      if (signal.aborted) return undefined;
-      throw error;
-    });
-
-    if (response?.status === 200) return response;
  } catch (error) {
     console.log("🚀 ~ updateDraft ~ error:", error);
     throw error;
@@ -179,8 +201,13 @@ export const updateComment = async(updatedComment:commentBody,resultUrls:any[], 
 
 }
 
-export const updateTask = async(updatedTaskBody:any, otherPayload?:any, mode?:string)=>{
-  const response = await putJsonWithResponse('/api/tasks/single', {newTask:updatedTaskBody})
+export const updateTask = async(updatedTaskBody:any, otherPayload?:any, mode?:string, concurrency?: { expectedUpdatedAt?: string | Date; expectedDescription?: string; expectedTitle?: string })=>{
+  const response = await putJsonWithResponse('/api/tasks/single', {
+    newTask: updatedTaskBody,
+    ...(concurrency?.expectedUpdatedAt !== undefined ? { expectedUpdatedAt: concurrency.expectedUpdatedAt instanceof Date ? concurrency.expectedUpdatedAt.toISOString() : concurrency.expectedUpdatedAt } : {}),
+    ...(concurrency?.expectedDescription !== undefined ? { expectedDescription: concurrency.expectedDescription } : {}),
+    ...(concurrency?.expectedTitle !== undefined ? { expectedTitle: concurrency.expectedTitle } : {}),
+  })
   
   if (otherPayload && mode==="SaveDescription"){
     putJsonWithResponse(`/api/urls/addIntoTaskDesc`,otherPayload )

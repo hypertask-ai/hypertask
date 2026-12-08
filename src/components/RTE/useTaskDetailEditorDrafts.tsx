@@ -125,14 +125,30 @@ export function useTaskDetailEditorDrafts(context: TaskDetailEditorState) {
       return;
     }
 
-    void updateDraftHelper(
-      projectId,
-      taskId,
-      currentUser.id!,
-      draftType,
-      input
+    const baseTaskUpdatedAt =
+      draftType === "Description" && typeof currentTask !== "undefined"
+        ? currentTask?.updatedAt
+        : undefined;
+
+    void (baseTaskUpdatedAt != null
+      ? updateDraftHelper(
+          projectId,
+          taskId,
+          currentUser.id!,
+          draftType,
+          input,
+          undefined,
+          baseTaskUpdatedAt
+        )
+      : updateDraftHelper(
+          projectId,
+          taskId,
+          currentUser.id!,
+          draftType,
+          input
+        )
     ).then((response) => {
-      if (response?.status === 200) invalidateUserDrafts();
+      if (response?.status === 200 && !response.data?.skipped) invalidateUserDrafts();
     });
 
     const currentDrafts: IDraft[] =
