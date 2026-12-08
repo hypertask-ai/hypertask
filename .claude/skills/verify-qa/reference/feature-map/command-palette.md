@@ -321,16 +321,22 @@ No tasks need creating.
 
 ### Task writer mentions
 
-Because desktop and phone open the task writer with different clicks, return a
-top-level `byViewport` object with `desktop` and `phone` entries (each having
-its own `actions` and `expect` lists, and omit top-level `actions` and
-`expect`). Never put `byViewport` inside `actions`, never use `press` key
-actions, and never submit the task writer.
+Because desktop and phone open the task writer with different clicks, and the
+change also touches `Search`, return a top-level `byViewport` object with
+`desktop` and `phone` entries (each having its own `actions` and `expect`
+lists, and omit top-level `actions` and `expect`). Visit `/search` first in
+each entry so the plan opens the changed Search surface, then `/project?id={id}`.
+Never put `byViewport` inside `actions`, never use `press` key actions, and
+never submit the task writer.
 
-- `desktop` actions: `goto` `/project?id={id}`, `click` `New Task`, `fill`
-  `Describe the task` with `@`, `shot` `mention-picker`.
-- `phone` actions: `goto` `/project?id={id}`, `click` `Commands`, `click`
+- `desktop` actions: `goto` `/search`, `goto` `/project?id={id}`, `click`
   `New Task`, `fill` `Describe the task` with `@`, `shot` `mention-picker`.
+- `phone` actions: `goto` `/search`, `goto` `/project?id={id}`, `click`
+  `Commands`, `click` `New Task`, `fill` `Describe the task` with `@`, `shot`
+  `mention-picker`.
+
+Because `/project?id={id}` is the last `goto`, every entry's `expect` is
+`[{"path": "/project?id={id}"}]`.
 
 The mention listbox must list board people and agents from
 `GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
