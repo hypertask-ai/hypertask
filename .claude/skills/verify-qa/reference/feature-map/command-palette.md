@@ -321,12 +321,16 @@ No tasks need creating.
 
 ### Task writer mentions
 
-Open the task writer without keyboard shortcuts and stop at the mention
-listbox. Never use `press` key actions and never submit the task writer.
+Because desktop and phone open the task writer with different clicks, return a
+top-level `byViewport` object with `desktop` and `phone` entries (each having
+its own `actions` and `expect` lists, and omit top-level `actions` and
+`expect`). Never put `byViewport` inside `actions`, never use `press` key
+actions, and never submit the task writer.
 
-Open `/project?id={id}`. On desktop click `New Task`; on phone click `Commands`
-then `New Task`. Type `@` in `Describe the task` to verify the mention picker
-opens. Do not submit.
+- `desktop` actions: `goto` `/project?id={id}`, `click` `New Task`, `fill`
+  `Describe the task` with `@`, `shot` `mention-picker`.
+- `phone` actions: `goto` `/project?id={id}`, `click` `Commands`, `click`
+  `New Task`, `fill` `Describe the task` with `@`, `shot` `mention-picker`.
 
 The mention listbox must list board people and agents from
 `GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
