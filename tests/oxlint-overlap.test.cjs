@@ -23,6 +23,32 @@ test("every rule handed to Oxlint exists and no Hypertask rule is handed over", 
   }
 });
 
+test("core correctness rules are enabled repository-wide without taking redeclaration checks", () => {
+  const expected = [
+    "for-direction",
+    "no-compare-neg-zero",
+    "no-const-assign",
+    "no-debugger",
+    "no-dupe-class-members",
+    "no-dupe-else-if",
+    "no-loss-of-precision",
+    "no-self-assign",
+    "no-setter-return",
+    "no-unsafe-negation",
+    "use-isnan",
+    "valid-typeof",
+    "no-ex-assign",
+    "no-import-assign",
+    "no-obj-calls",
+    "no-this-before-super",
+  ];
+  const core = Object.fromEntries(Object.entries(oxlintConfig.rules).filter(([id]) => !id.includes("/")));
+  assert.deepEqual(core, Object.fromEntries(expected.map((id) => [id, "error"])));
+  for (const id of expected) assert.ok(implemented.has(id), `Oxlint does not implement ${id}`);
+  assert.equal(overlap["no-redeclare"], undefined);
+  assert.equal(overlap["typescript/no-redeclare"], undefined);
+});
+
 test("ESLint turns off exactly the rules Oxlint owns", async () => {
   const { default: config } = await import("../eslint.config.mjs");
   const namespaces = { nextjs: "@next/next", typescript: "@typescript-eslint" };
@@ -34,14 +60,17 @@ test("ESLint turns off exactly the rules Oxlint owns", async () => {
   assert.deepEqual(handoff.rules, expected);
   const { ESLint } = require("eslint");
   const eslint = new ESLint({ cwd: root });
-  for (const file of [probePath, "src/lib/oxlint-overlap-probe.tsx"]) {
+  for (const file of [probePath, "src/lib/oxlint-overlap-probe.tsx", "scripts/oxlint-overlap-probe.cjs"]) {
     const effective = await eslint.calculateConfigForFile(file);
     for (const id of Object.keys(expected)) {
       assert.equal(effective.rules[id]?.[0], 0, `ESLint still runs ${id} in ${file}`);
     }
-    assert.equal(effective.rules["import/no-duplicates"][0], 2);
-    assert.equal(effective.rules["@typescript-eslint/no-redeclare"][0], 2);
-    assert.equal(effective.rules["@next/next/no-location-assign-relative-destination"][0], 1);
+    const redeclare = file.endsWith(".cjs") ? "no-redeclare" : "@typescript-eslint/no-redeclare";
+    assert.equal(effective.rules[redeclare][0], 2);
+    if (!file.endsWith(".cjs")) {
+      assert.equal(effective.rules["import/no-duplicates"][0], 2);
+      assert.equal(effective.rules["@next/next/no-location-assign-relative-destination"][0], 1);
+    }
   }
 });
 
@@ -53,7 +82,8 @@ test("supported Next rules retain the preset severity without re-enabling disabl
     .filter(([id]) => id.startsWith("@next/next/") && !staysDisabled.includes(id))
     .map(([id, value]) => [id.replace("@next/next/", "nextjs/"), value])
     .filter(([id]) => implemented.has(id)));
-  assert.deepEqual(oxlintConfig.rules, expected);
+  const nextRules = Object.fromEntries(Object.entries(oxlintConfig.rules).filter(([id]) => id.startsWith("nextjs/")));
+  assert.deepEqual(nextRules, expected);
   for (const id of ["react/display-name", "react/jsx-key", "jsx-a11y/alt-text", "nextjs/no-html-link-for-pages"]) {
     assert.equal(overlap[id], undefined, `${id} must stay owned by ESLint`);
     assert.notEqual(preset[id.replace("nextjs/", "@next/next/")], "off", `${id} must stay enabled for ESLint`);
