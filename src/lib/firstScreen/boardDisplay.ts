@@ -1,6 +1,8 @@
 import { hasFirstScreenDisplayPreferences, type FirstScreenDisplayPreferences } from "./contract";
 import { AI_CHAT_SIDEBAR_MIN_PX } from "@/lib/configs/style.config";
 import { DEFAULT_TABLE_COLUMNS, TABLE_COLUMN_KEYS } from "@/utils/helperFunctions/Views/TableColumnsHelperFunctions";
+import { useFlag } from "@/hooks/useFlag";
+import { HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG } from "@/lib/flags/keys";
 
 export const BOARD_DISPLAY_COOKIE = "ht_board_display_v1";
 export type BoardDisplaySurface = {
@@ -28,6 +30,19 @@ export type ServerFallbackBoardDisplay = FirstScreenDisplayPreferences & BoardDi
 export type BoardDisplay = SavedCookieBoardDisplay | ServerFallbackBoardDisplay;
 
 export const isSavedCookieDisplay = (display: BoardDisplay): display is SavedCookieBoardDisplay => display.displaySource === "cookie";
+
+export type DisplaySeeder = (display: BoardDisplay) => SavedCookieBoardDisplay | null;
+
+export const enforcedDisplaySeeder: DisplaySeeder = (display) => (isSavedCookieDisplay(display) ? display : null);
+
+export const legacyDisplaySeeder: DisplaySeeder = (display) =>
+  (isSavedCookieDisplay(display) ? display : { ...display, displaySource: "cookie" });
+
+export function useSeedableDisplay(display: BoardDisplay | null): SavedCookieBoardDisplay | null {
+  const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
+  if (!display) return null;
+  return enforceDisplayTypeBoundary ? enforcedDisplaySeeder(display) : legacyDisplaySeeder(display);
+}
 
 const DISPLAY_THEMES = ["porcelain", "graphite", "graphite-2", "amoled", "dia"] as const;
 const MOBILE_USER_AGENT = /Mobi|Android|iPhone|iPad|iPod/i;

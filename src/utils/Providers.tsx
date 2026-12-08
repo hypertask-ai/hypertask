@@ -7,7 +7,7 @@ import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDoc
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { isSavedCookieDisplay, type BoardDisplay, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
+import { enforcedDisplaySeeder, legacyDisplaySeeder, useSeedableDisplay, type BoardDisplay, type DisplaySeeder, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import BoardDisplayMirror from "@/lib/firstScreen/BoardDisplayMirror";
 import FathomSignupCompleted from "@/lib/analytics/FathomSignupCompleted";
 import MobileViewFlagBridge from "@/lib/contexts/MobileViewFlagBridge";
@@ -31,7 +31,8 @@ import ThemeListener from "@/lib/contexts/ThemeListener";
 import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
-import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { useFlag, FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG } from "@/lib/flags/keys";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -69,6 +70,19 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
   } };
 };
 
+const stateInitialValues = (
+  snapshot: BoardDocument | InboxDocument | null,
+  shellDisplay: SavedCookieBoardDisplay | null,
+  authenticatedUserId: number,
+  seedable: DisplaySeeder,
+): StateInitialValues | undefined => {
+  if (!snapshot) return shellInitialValues(shellDisplay);
+  const inbox = getInboxDocument(snapshot, authenticatedUserId);
+  return inbox
+    ? inboxInitialValues(inbox, seedable)
+    : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId), seedable);
+};
+
 const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateInitialValues[number][] => {
   const values: StateInitialValues[number][] = [[boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
@@ -89,23 +103,23 @@ const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: Sav
   [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
   [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
 
-const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
+const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
   if (!snapshot) return undefined;
-  const display = snapshot.display as BoardDisplay;
+  const display = seedable(snapshot.display as BoardDisplay);
   const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
     [currentProjectAtom, snapshot.data.projects.updatedProjects[0]], [boardLayoutAtom, snapshot.selection.surface]];
-  return isSavedCookieDisplay(display) ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
+  return display ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
 };
 
-const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
-  const display = snapshot.display as BoardDisplay;
+const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues => {
   const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
     [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
-  return isSavedCookieDisplay(display) ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
+  const display = seedable(snapshot.display as BoardDisplay);
+  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
 };
 
-const shellInitialValues = (display: BoardDisplay): StateInitialValues | undefined =>
-  isSavedCookieDisplay(display) ? savedPreferenceInitialValues(display) : undefined;
+const shellInitialValues = (display: SavedCookieBoardDisplay | null): StateInitialValues | undefined =>
+  display ? savedPreferenceInitialValues(display) : undefined;
 
 function isPublicSharePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
@@ -154,11 +168,6 @@ export default function Provider({
   const snapshot = initialDocument?.scope.accountId === authenticatedUserId ? initialDocument : null;
   const [initialShell] = useState(() => getTicketShellSeed(shellSeed ?? null, authenticatedUserId ?? 0));
   const shell = getTicketShellSeed(initialShell, authenticatedUserId ?? 0);
-  const initialValues = useMemo(() => {
-    if (!snapshot && shell) return shellInitialValues(shell.display);
-    const inbox = getInboxDocument(snapshot, authenticatedUserId ?? 0);
-    return inbox ? inboxInitialValues(inbox) : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId ?? 0));
-  }, [snapshot, shell, authenticatedUserId]);
   const queryBoundary = useMemo(
     () => createQueryBoundary(authenticatedUserId, snapshot),
     [authenticatedUserId, snapshot],
@@ -204,16 +213,18 @@ export default function Provider({
       >
         <DeviceProvider initialIsApple={initialIsApple}>
           <MobileViewProvider initialIsMobile={initialIsMobile}>
-            <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
-              <TicketAccountSwitchSlot />
-              <UndoProvider>
-                <MobileBlockingProvider>
-                  <AuthProvider authenticatedUserId={authenticatedUserId}>
-                    <TourProvider>
-                      {publicShare ? (
-                        <PublicShell><ThemeListener />{children}</PublicShell>
-                      ) : (
-                        <FlagProvider userId={authenticatedUserId} initialFlags={snapshot?.flags ?? shell?.flags ?? flagSeed ?? undefined}>
+            {publicShare ? (
+              <GatedStateRoot snapshot={snapshot} shell={shell} authenticatedUserId={authenticatedUserId}>
+                <PublicShell><ThemeListener />{children}</PublicShell>
+              </GatedStateRoot>
+            ) : (
+              <FlagProvider userId={authenticatedUserId} initialFlags={snapshot?.flags ?? shell?.flags ?? flagSeed ?? undefined}>
+                <GatedStateRoot snapshot={snapshot} shell={shell} authenticatedUserId={authenticatedUserId}>
+                  <TicketAccountSwitchSlot />
+                  <UndoProvider>
+                    <MobileBlockingProvider>
+                      <AuthProvider authenticatedUserId={authenticatedUserId}>
+                        <TourProvider>
                           <ThemeListener />
                           <BoardDisplayMirror accountId={authenticatedUserId} />
                           <FathomSignupCompleted accountId={authenticatedUserId} />
@@ -221,16 +232,36 @@ export default function Provider({
                           <GlobalProvider authenticatedUserId={authenticatedUserId}>
                             {children}
                           </GlobalProvider>
-                        </FlagProvider>
-                      )}
-                    </TourProvider>
-                  </AuthProvider>
-                </MobileBlockingProvider>
-              </UndoProvider>
-            </StateRoot>
+                        </TourProvider>
+                      </AuthProvider>
+                    </MobileBlockingProvider>
+                  </UndoProvider>
+                </GatedStateRoot>
+              </FlagProvider>
+            )}
           </MobileViewProvider>
         </DeviceProvider>
       </PersistQueryClientProvider>
     </FirstScreenSurfaceProvider>
+  );
+}
+
+function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
+  snapshot: BoardDocument | InboxDocument | null;
+  shell: TicketShellSeed | null;
+  authenticatedUserId: number | null;
+  children: ReactNode;
+}) {
+  const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
+  const shellDisplay = useSeedableDisplay(shell?.display ?? null);
+  const initialValues = useMemo(
+    () => stateInitialValues(snapshot, shellDisplay, authenticatedUserId ?? 0,
+      enforceDisplayTypeBoundary ? enforcedDisplaySeeder : legacyDisplaySeeder),
+    [snapshot, shellDisplay, authenticatedUserId, enforceDisplayTypeBoundary],
+  );
+  return (
+    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
+      {children}
+    </StateRoot>
   );
 }
