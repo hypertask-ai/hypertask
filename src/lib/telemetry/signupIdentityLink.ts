@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
 import { decideSignupIdentityLink, strictestConsent, type SignupIdentityContext, type SignupLinkDecision } from "@/lib/analytics/signupIdentity";
 import { consumeSignupContext, warnSignupContextUnavailable } from "@/lib/auth/signupAttributionContext";
-import { recordServerCapture, scheduleAnalytics } from "./signupAnalytics";
+import { scheduleAnalytics } from "./signupAnalytics";
 import { deliverAnalyticsOutbox } from "./analyticsOutbox";
 
 export function signupIdentityUuid(userId: number): string {
@@ -57,13 +57,6 @@ export async function recordSignupIdentityLink(
       }
       if (!row) return unlinked(decision, "anonymous_id_already_linked");
       if (!row.deliveredAt) scheduleAnalytics(() => deliverAnalyticsOutbox(row));
-    } else if (decision.link) {
-      recordServerCapture({
-        distinctId: String(userId),
-        event: "$identify",
-        properties: { $anon_distinct_id: decision.anonymousId },
-        uuid: signupIdentityUuid(userId),
-      });
     } else {
       console.warn("[signup-identity] unlinked", { reason: decision.reason });
     }

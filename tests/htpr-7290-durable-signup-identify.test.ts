@@ -41,7 +41,7 @@ function harness() {
       assert.equal(rows.some((row) => row.key === data.key), false);
       const row = {
         id: `outbox-${rows.length + 1}`, attempts: 0, nextAttemptAt: new Date(), deliveredAt: null,
-        lastError: null, createdAt: new Date(), ...data, properties: JSON.parse(JSON.stringify(data.properties)),
+        lastError: null, createdAt: new Date(), committed: false, ...data, properties: JSON.parse(JSON.stringify(data.properties)),
       };
       rows.push(row);
       phases.push("outbox");
@@ -68,10 +68,12 @@ function harness() {
     assert.deepEqual(options, { timeout: 20000, maxWait: 1500 });
     if (transactionFailure) throw Error("mock transaction unavailable");
     const oldRows = [...rows];
+    const firstNewRow = rows.length;
     inTransaction = true;
     try {
       const result = await callback(tx);
       phases.push("commit");
+      for (const row of rows.slice(firstNewRow)) row.committed = true;
       return result;
     } catch (error) {
       rows.splice(0, rows.length, ...oldRows);
@@ -89,7 +91,7 @@ function harness() {
       super();
       const capture = this.captureImmediate;
       this.captureImmediate = async (payload: any) => {
-        assert.equal(inTransaction, false);
+        assert.equal(rows.find((row) => row.uuid === payload.uuid)?.committed, true);
         phases.push("capture");
         await capture(payload);
       };

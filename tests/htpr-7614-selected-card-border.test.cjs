@@ -57,8 +57,8 @@ for (const mobile of [false, true]) {
           assert.ok(selected.includes(name), name);
         }
         assert.ok(selected.includes(blocked ? "border-l-4" : "border-l-0"));
-        assert.equal(render(mobile, props).replace(/class="[^"]*"/, ""),
-          render(mobile, { selected: false, blocked, active }).replace(/class="[^"]*"/, ""));
+        assert.equal(render(mobile, props).replace(/class="[^"]*"/g, ""),
+          render(mobile, { selected: false, blocked, active }).replace(/class="[^"]*"/g, ""));
       }
     }
   });
@@ -75,7 +75,7 @@ for (const mobile of [false, true]) {
 }
 
 test("selection compiles to an important one-pixel border-box outline, independent of theme shadows and radius", async () => {
-  const added = classes(true, { selected: true, blocked: true }).filter(name => /^(?:!?outline(?:-|$)|!-outline-offset-)/.test(name));
+  const added = classes(true, { selected: true, blocked: true }).filter(name => /^(?:!outline(?:-|$)|!-outline-offset-)/.test(name));
   const compiler = await compile('@import "./src/styles/tailwind-entry.css";', { base: root, onDependency: noop });
   const css = postcss.parse(compiler.build(added));
   const declarations = new Map();

@@ -314,9 +314,10 @@ test("chat uses one server-evaluated decision for prompt ordering and provider c
       "./modelReply": { generateModelReply: async (_state, inputs) => { userPrompt = inputs.messages[0].content; } },
       "./chatNames": { nameChatFromFirstMessage: async () => null },
     });
-    await turn.runModelTurn({ body, dbUser: user, selected: { model }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
+    await turn.runModelTurn({ body, dbUser: user, selected: { model, resolvedModelId: "openai/gpt-fixture" }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
     const userText = Array.isArray(userPrompt) ? userPrompt.filter((part) => part.type === "text").map((part) => part.text).join("\n") : userPrompt;
-    assert.equal(userText, content.createUserPrompt(body, user, "Ticket snapshot", enabled));
+    const expectedPrompt = `${content.createUserPrompt(body, user, "Ticket snapshot", enabled)}\nIMAGE CAPABILITY: The selected model accepts images. Describe supplied image content; do not claim you cannot read images.`;
+    assert.equal(userText, expectedPrompt);
     const input = params();
     const output = await transform(input);
     if (enabled) {

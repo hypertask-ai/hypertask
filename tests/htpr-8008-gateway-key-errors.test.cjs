@@ -46,7 +46,12 @@ for (const [status, message] of [
 for (const funding of ["managed", "shared"]) {
   test(`${funding} report refusal never blames a customer key`, async () => {
     source = funding;
-    assert.deepEqual(await (await request()).json(), { message: "Could not load AI Gateway usage" });
+    const response = await request();
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.fundingSource, funding);
+    assert.doesNotMatch(data.usageMessage, /Bring your own key|key was rejected|permissions with your provider/);
+    assert.match(data.usageMessage, /AI usage totals are unavailable because the AI service could not authorize usage reporting/);
   });
 }
 test("an upstream outage is not labeled as a key rejection", async () => {

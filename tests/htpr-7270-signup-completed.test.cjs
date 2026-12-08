@@ -126,6 +126,12 @@ function harness({ enabled = true, redisFailure = false, existing = false } = {}
     }
     return row[key] === value
   })
+  const outboxRows = []
+  prisma.analyticsOutbox = {
+    findUnique: async ({ where }) => outboxRows.find((row) => row.key === where.key) ?? null,
+    findFirst: async () => null,
+    create: async ({ data }) => { const row = { id: outboxRows.length + 1, attempts: 0, deliveredAt: null, ...data }; outboxRows.push(row); return row },
+  }
   prisma.analyticsIntent = {
     createMany: async ({ data }) => { for (const row of data) if (!intents.some(({ key }) => key === row.key)) intents.push({ ...row, payload: JSON.parse(JSON.stringify(row.payload)), attempts: 0, processedAt: null, nextAttemptAt: new Date(), createdAt: new Date() }) },
     findUniqueOrThrow: async ({ where }) => ({ ...intents.find((row) => matches(row, where)) }),

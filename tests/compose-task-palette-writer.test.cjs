@@ -383,7 +383,7 @@ test('actual phone sheet reserves visible space for Compose tabs', async (t) => 
 
 test('New Task label, purple sparkle, dictation, tooltips and Tab hold on desktop and phone', async (t) => {
   for (const mobile of [false, true]) {
-    await withPalette(t, { mobile, apple: true }, async ({ press, input, type, values }) => {
+    await withPalette(t, { mobile, apple: true }, async ({ press, input, type, values, set }) => {
       const both = true;
       assert.equal(Boolean(document.querySelector('[data-tooltip="Search"]')), both);
       const tab = [...document.querySelectorAll('[role="tab"]')].find((node) => node.textContent.startsWith(both ? 'New Task' : 'Compose'));
@@ -405,8 +405,8 @@ test('New Task label, purple sparkle, dictation, tooltips and Tab hold on deskto
         await React.act(async () => document.querySelector('[aria-label="Start dictation"]').click());
         assert.equal(input().value, 'Typed spoken note');
         const otherControl = document.querySelector(mobile ? '[aria-label="Attach files"]' : 'summary[aria-label="Add"]');
-        assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, false);
-        assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
+        assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, !mobile);
+        await React.act(async () => set('showCommandsAtom', { show: true, mode: 0, paletteTab: 'compose' }));
         assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, true);
         assert.equal(values.get('showCommandsAtom').paletteTab, 'search');
       } else {

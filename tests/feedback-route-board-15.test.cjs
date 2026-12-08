@@ -10,7 +10,7 @@ function stubModule(relativePath, exports) {
   require.cache[filename] = { id: filename, filename, loaded: true, exports }
 }
 
-const calls = { sectionWhere: null, labelFindWhere: null, labelCreates: [], createTaskCoreArgs: null }
+const calls = { sectionWhere: null, labelFindWheres: [], labelCreates: [], createTaskCoreArgs: null }
 
 stubModule('src/lib/auth/getSessionUser.ts', {
   getSessionUser: async () => ({ userId: 6 }),
@@ -35,12 +35,12 @@ stubModule('src/lib/prisma.ts', {
     },
     label: {
       findFirst: async (args) => {
-        calls.labelFindWhere = args.where
-        return { id: 'label-user-feedback' }
+        calls.labelFindWheres.push(args.where)
+        return { id: args.where.value === 'brain-medium' ? 'label-brain-medium' : 'label-user-feedback' }
       },
       create: async (args) => {
         calls.labelCreates.push(args)
-        return { id: 'label-created' }
+        return { id: `label-created-${args.data.value}` }
       },
     },
     member: {
@@ -82,7 +82,7 @@ function feedbackRequest(body) {
   })
 }
 
-test('feedback submission routes to board 15, renamed Backlog, labeled user-feedback, priority Urgent', async () => {
+test('feedback submission routes to board 15, renamed Backlog, labeled user-feedback and brain-medium, priority Urgent', async () => {
   const response = await POST(feedbackRequest({ text: 'Something is broken', kind: 'Bug' }))
   const body = await response.json()
 
@@ -94,23 +94,23 @@ test('feedback submission routes to board 15, renamed Backlog, labeled user-feed
     visibility: true,
     id: 4389,
   })
-  assert.deepEqual(calls.labelFindWhere, { projectId: 15, value: 'user-feedback' })
+  assert.deepEqual(calls.labelFindWheres, [
+    { projectId: 15, value: 'user-feedback' },
+    { projectId: 15, value: 'brain-medium' },
+  ])
   assert.equal(calls.labelCreates.length, 0)
 
   assert.ok(calls.createTaskCoreArgs)
   assert.equal(calls.createTaskCoreArgs.projectId, 15)
   assert.equal(calls.createTaskCoreArgs.sectionId, 4389)
-  assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback'])
+  assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback', 'label-brain-medium'])
   assert.equal(calls.createTaskCoreArgs.priorityIndex, 1)
 })
 
-test('feedback submission creates the user-feedback label when it does not exist yet', async () => {
+test('feedback submission creates both labels when they do not exist yet', async () => {
   const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
   const originalFindFirst = prismaStub.label.findFirst
-  prismaStub.label.findFirst = async (args) => {
-    calls.labelFindWhere = args.where
-    return null
-  }
+  prismaStub.label.findFirst = async () => null
   calls.labelCreates.length = 0
 
   try {
@@ -119,9 +119,11 @@ test('feedback submission creates the user-feedback label when it does not exist
 
     assert.equal(response.status, 200)
     assert.equal(body.success, true)
-    assert.equal(calls.labelCreates.length, 1)
-    assert.deepEqual(calls.labelCreates[0].data, { value: 'user-feedback', projectId: 15 })
-    assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-created'])
+    assert.deepEqual(calls.labelCreates.map((created) => created.data), [
+      { value: 'user-feedback', projectId: 15 },
+      { value: 'brain-medium', projectId: 15 },
+    ])
+    assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-created-user-feedback', 'label-created-brain-medium'])
   } finally {
     prismaStub.label.findFirst = originalFindFirst
   }
@@ -131,7 +133,6 @@ test('feedback submission tags brain-medium on a new ticket', async () => {
   const prismaStub = require.cache[path.join(root, 'src/lib/prisma.ts')].exports.default
   const originalFindFirst = prismaStub.label.findFirst
   prismaStub.label.findFirst = async (args) => {
-    calls.labelFindWhere = args.where
     if (args.where.value === 'brain-medium') return { id: 'label-brain-medium' }
     return { id: 'label-user-feedback' }
   }
@@ -165,7 +166,7 @@ test('feedback submission creates brain-medium when that label is missing', asyn
     assert.deepEqual(calls.labelCreates.map((created) => created.data), [
       { value: 'brain-medium', projectId: 15 },
     ])
-    assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback', 'label-created'])
+    assert.deepEqual(calls.createTaskCoreArgs.labelIds, ['label-user-feedback', 'label-created-brain-medium'])
   } finally {
     prismaStub.label.findFirst = originalFindFirst
   }
