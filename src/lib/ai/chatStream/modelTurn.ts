@@ -7,7 +7,7 @@ import type { ChatTicketGroupReferences } from "@/models/model";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { settingsPages, type SettingProposalCard } from "@/lib/ai/settings/catalog";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7761_CHAT_IMAGE_URLS_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7756_CHAT_OPENS_TASK_FLAG, HTPR_7769_AI_TEAM_SETTINGS_FLAG } from "@/lib/flags/keys";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 
@@ -25,7 +25,6 @@ import { ChatRequest } from "@/lib/ai/chatStream/request";
 import { ToolExecution } from "@/lib/ai/chatStream/types";
 
 import { AGENT_SYSTEM_PROMPT, LEAN_AGENT_SYSTEM_PROMPT, CHAT_REQUEST_WRITING_STYLE, PRODUCT_ANSWERS_FROM_DOCS_PROMPT, chatSurfacePrompt } from "@/lib/ai/chatStream/prompt";
-import { HTPR_7861_CHAT_PROMPT_LEAN_FLAG } from "@/lib/flags/definitions/htpr-7861-chat-prompt-lean";
 import { aiPromptCachingEnabled, configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
 import { createUserContent, createImageAwareUserContent } from "@/lib/ai/chatStream/content";
 import { writeToolNames } from "@/lib/ai/tools/metadata";
@@ -53,15 +52,13 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const settingsScope = settingsEnabled ? resolvedBody.settings_context : undefined;
   const teamSettingsEnabled = await isFeatureEnabled(HTPR_7769_AI_TEAM_SETTINGS_FLAG, dbUser.id);
   const chatOpensTaskEnabled = await isFeatureEnabled(HTPR_7756_CHAT_OPENS_TASK_FLAG, dbUser.id);
-  const skillDraftsEnabled = await isFeatureEnabled(HTPR_7768_CHAT_SKILL_DRAFTS_FLAG, dbUser.id);
   const ticketRowsEnabled = Boolean(body.session_id && body.assistant_message_id) && await isFeatureEnabled(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG, dbUser.id);
   let ticketGroups: ChatTicketGroupReferences | undefined;
-  const leanPromptEnabled = await isFeatureEnabled(HTPR_7861_CHAT_PROMPT_LEAN_FLAG, dbUser.id);
   const instructions = [
-    leanPromptEnabled ? LEAN_AGENT_SYSTEM_PROMPT : AGENT_SYSTEM_PROMPT,
-    leanPromptEnabled ? CHAT_REQUEST_WRITING_STYLE : null,
+    LEAN_AGENT_SYSTEM_PROMPT,
+    CHAT_REQUEST_WRITING_STYLE,
     PRODUCT_ANSWERS_FROM_DOCS_PROMPT,
-    skillDraftsEnabled ? renderPrompt("chat-skill-drafts") : null,
+    renderPrompt("chat-skill-drafts"),
     chatOpensTaskEnabled ? "When the user asks to open a task, including one from a previous list, call hypertask_get_tasks with open=true and exactly that task. This is navigation, not detail enrichment. Do not say Opened or claim navigation happened before the tool returns navigation_emitted=true. If it fails or no navigation was emitted, say you could not open the task." : null,
     settingsScope ? `The person is in Settings, section ${settingsScope.section}: ${settingsPages[settingsScope.section]}. Use hypertask_settings to read current values before proposing one change. You can propose theme, notification category/channel and board roles only on their open page. Every change requires the app's Apply/Cancel card; never apply through any other action or claim it is done. The app renders the real card; do not fabricate buttons or review links. For unsupported changes, explain the location and use open. The page catalog covers nearby settings, but other pages' values and actions require navigating there first. This Settings scope overrides unrelated board/task instructions.` : null,
     teamSettingsEnabled && settingsScope && (settingsScope.section === "members" || settingsScope.section === "board-members") ? "Team changes apply only to the team that owns the board open in Settings. Read first for team member IDs and board label IDs. You may propose: team-label to create a label on this board or rename one by labelId; team-role for a board role (team owner who also owns the board); team-member with value Removed to remove someone from the team (team owner only). Never target another team, even one the person belongs to: say it is refused and that they must switch teams in Settings. Invitations, label colors and label deletion stay manual." : null,
@@ -91,9 +88,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   const messages: ModelMessage[] = [
     {
       role: "user",
-      content: await isFeatureEnabled(HTPR_7761_CHAT_IMAGE_URLS_FLAG, dbUser.id)
-        ? await createImageAwareUserContent(resolvedBody, dbUser, currentTaskContext, state.selected.resolvedModelId, state.providerAbort.signal, promptCachingEnabled)
-        : createUserContent(resolvedBody, dbUser, currentTaskContext, promptCachingEnabled),
+      content: await createImageAwareUserContent(resolvedBody, dbUser, currentTaskContext, state.selected.resolvedModelId, state.providerAbort.signal, promptCachingEnabled),
     },
   ];
   const toolExecutions: ToolExecution[] = [];
@@ -137,7 +132,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
     state.providerAbort.signal,
     inlineAgentImagesEnabled,
     actingAgent ? actingAgent.teamScope : null,
-    skillDraftsEnabled,
+    true,
     ticketRowsEnabled ? { executions: toolExecutions, setGroups: (groups) => { ticketGroups = groups; } } : undefined,
     true,
   );
@@ -169,7 +164,7 @@ export async function runModelTurn(state: StreamState, resolvedBody: ChatRequest
   let reply: Awaited<ReturnType<typeof generateModelReply>> = undefined;
   let replyFailure: { error: unknown } | undefined;
   try {
-    reply = await generateModelReply(state, { instructions, messages, tools: leanPromptEnabled ? compactChatToolSchemas(tools) : tools, toolExecutions, onContent: (content) => streamedContent.push(content) });
+    reply = await generateModelReply(state, { instructions, messages, tools: compactChatToolSchemas(tools), toolExecutions, onContent: (content) => streamedContent.push(content) });
   } catch (error) {
     if (!taskProgress.length) throw error;
     replyFailure = { error };

@@ -1,7 +1,6 @@
 import { useThemeVisibility } from "@/hooks/useThemeVisibility";
 import { HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG } from "@/lib/flags/definitions/htpr-7859-remove-image-generation";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8945_CTRL_TAB_PALETTE_FLAG } from "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { isRailHiddenOnPage, LEFT_SIDEBAR_KEY, LEFT_SIDEBAR_TOGGLE_EVENT, leftSidebarCommandName } from "@/lib/leftSidebar";
 import {
@@ -119,7 +118,6 @@ const Commands = (props: Props) => {
     focusProxy,
   } = props;
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
-  const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
   const hideLeftSidebar = useFlag(HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG);
   const safeInboxBatches = useFlag("htpr-8045-inbox-batches");
   const freshChatHandoff = useFlag(HTPR_6936_ASK_AI_FULLSCREEN_FLAG);
@@ -743,9 +741,9 @@ const Commands = (props: Props) => {
       if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey || event.isComposing || writing) return;
       if (skillMenuOwnsKeys && document.querySelector("[data-compose-skill-menu-open]")) return;
       const target = event.target as HTMLElement;
-      if (!(tabPaletteCycle && !isMobile) && isCompose && target.matches("[data-compose-task-writer] textarea") &&
+      if (!(!isMobile) && isCompose && target.matches("[data-compose-task-writer] textarea") &&
           document.querySelector("[data-compose-board-chip]")) return;
-      const paletteTabOwnsTab = tabPaletteCycle && !isMobile && isCompose &&
+      const paletteTabOwnsTab = (!isMobile) && isCompose &&
         Boolean(target.closest("[data-compose-task-writer]")) &&
         !target.closest("details[open], [data-compose-board-picker-open]");
       if (!paletteTabOwnsTab && !target.matches('#htc-mobile-search, #htc-search, [data-compose-task-writer] textarea, [aria-label="Commands mode"] [role="tab"]')) return;
@@ -755,7 +753,7 @@ const Commands = (props: Props) => {
     };
     document.addEventListener("keydown", switchTab, true);
     return () => document.removeEventListener("keydown", switchTab, true);
-  }, [newTaskWindow, isCompose, writing, setShowCommands, skillMenuOwnsKeys, tabPaletteCycle, isMobile]);
+  }, [newTaskWindow, isCompose, writing, setShowCommands, skillMenuOwnsKeys, isMobile]);
 
   const integratedTabs = newTaskWindow && !isMobile && !isDemo && !isInteractive;
   const modeSwitch = !isDemo && !isInteractive ? (

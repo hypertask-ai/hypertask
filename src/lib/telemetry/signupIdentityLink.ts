@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG } from "@/lib/flags/definitions/htpr-7290-durable-signup-identify";
 import { decideSignupIdentityLink, strictestConsent, type SignupIdentityContext, type SignupLinkDecision } from "@/lib/analytics/signupIdentity";
 import { consumeSignupContext, warnSignupContextUnavailable } from "@/lib/auth/signupAttributionContext";
 import { recordServerCapture, scheduleAnalytics } from "./signupAnalytics";
@@ -50,7 +48,7 @@ export async function recordSignupIdentityLink(
     const decision: SignupLinkDecision = context && strictestConsent("all", cookieHeader) !== "all"
       ? { link: false, reason: "consent_withdrawn", attribution: {}, attributionStatus: "withheld" }
       : decideSignupIdentityLink(userId, context);
-    if (decision.link && await isFeatureEnabled(HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG, userId)) {
+    if (decision.link) {
       let row;
       try {
         row = await queueSignupIdentify(userId, decision.anonymousId);

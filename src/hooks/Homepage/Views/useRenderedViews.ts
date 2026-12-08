@@ -1,5 +1,4 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG } from "@/lib/flags/definitions/htpr-9362-hide-active-view";
 import { useMemo } from 'react'
 import { useRecoilValue } from '@/lib/state'
 import { IProject, ISection, IView } from '@/models/model'
@@ -23,7 +22,6 @@ import { HTPR_7804_BLOCKED_BY_ME_FLAG } from '@/lib/flags/definitions/htpr-7804-
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 
 const useRenderedViews = (project: IProject | null) => {
-  const hideOpenView = useFlag(HTPR_9362_HIDE_ACTIVE_VIEW_FLAG)
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
   const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
@@ -47,9 +45,9 @@ const useRenderedViews = (project: IProject | null) => {
       defaultViewId,
       activeViewId,
       hiddenViewTabIds,
-      keepOpenViewVisible: !hideOpenView,
+      keepOpenViewVisible: !true,
     }))
-  ), [activeViewId, defaultViewId, hiddenViewTabIds, hideOpenView, orderedViews, project?.id])
+  ), [activeViewId, defaultViewId, hiddenViewTabIds, orderedViews, project?.id])
 
   const savedViewTaskCounts = useMemo(() => {
     if (!project) return [] as (readonly [string, number])[]

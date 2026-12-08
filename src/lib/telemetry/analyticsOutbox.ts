@@ -1,7 +1,5 @@
 import type { AnalyticsOutbox } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG } from "@/lib/flags/definitions/htpr-7290-durable-signup-identify";
 import { isActivationEligible } from "./activationAnalytics";
 import { postHogClient } from "./signupAnalytics";
 
@@ -15,7 +13,7 @@ export async function isAnalyticsOutboxEnabled(userId: number): Promise<boolean>
 }
 
 export async function isSignupIdentifyOutboxEnabled(userId: number): Promise<boolean> {
-  return await isFeatureEnabled(HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG, userId);
+  return true;
 }
 
 export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<DeliveryResult> {

@@ -1,6 +1,5 @@
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 import { updateSection as writeSection } from "@/lib/api/typedClient";
-import { HTPR_7040_LAST_COLUMN_DELETE_MESSAGE_FLAG, HTPR_7043_NO_EMPTY_BOARD_FLASH_FLAG } from "@/lib/flags/keys";
 import { IMember, IProject, IProjectsAll, ISection, IUser } from "@/models/model";
 import type { IAgent } from "@/models/model";
 import { currentProjectAtom, currentUserAtom, showCommandsAtom } from "@/store";
@@ -52,8 +51,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void }) => {
   const queryClient = useQueryClient();
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
-  const lastColumnDeleteMessage = useFlag(HTPR_7040_LAST_COLUMN_DELETE_MESSAGE_FLAG);
-  const noEmptyBoardFlash = useFlag(HTPR_7043_NO_EMPTY_BOARD_FLASH_FLAG);
   const isMobile = useContext(MobileViewContext);
   const [title, setTitle] = useState("");
   const [updating, setUpdating] = useState<boolean>(false);
@@ -200,7 +197,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
   };
 
   const refuseLastColumnDelete = (section: ISection, project = currentProject) => {
-    if (!noEmptyBoardFlash || !project) return false;
+    if (!project) return false;
     const sectionId = section.id ?? section.sectionId;
     if (typeof sectionId !== "number") return false;
     const columns = project.section ?? project.sections;
@@ -232,7 +229,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
     try {
       var updatedSections = [...sections];
       if (!section || (updating && !rollbackDelete && saveMode !== "RENAME" && saveMode !== "LIMIT")) return;
-      if (saveMode === "DELETE" && noEmptyBoardFlash && refuseLastColumnDelete(
+      if (saveMode === "DELETE" && refuseLastColumnDelete(
         section,
         queryClient.getQueryData<IProjectsAll>(["projectsAll"])
           ?.updatedProjects.find((project) => project.id === currentProject?.id) ?? currentProject
@@ -334,7 +331,6 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       rollbackDelete?.();
       if (
         saveMode === "DELETE" &&
-        (lastColumnDeleteMessage || noEmptyBoardFlash) &&
         axios.isAxiosError(error) &&
         error.response?.status === 400 &&
         error.response.data?.code === "LAST_COLUMN_HAS_CARDS" &&
@@ -611,7 +607,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       const matches = (section: ISection) =>
         (section.id ?? section.sectionId) === editSection.id;
       const removeSection = (list?: ISection[]) =>
-        noEmptyBoardFlash && list?.every(matches)
+        (list?.every(matches))
           ? list
           : list?.filter((section) => !matches(section));
       const restoreSection = (list?: ISection[], original?: ISection[]) => {
@@ -636,7 +632,7 @@ const ManageColumns = ({ toggleModal }: { toggleModal: (add: boolean) => void })
       setEditMode(false);
       setDeleteModal(false);
       await queueSave(async () => {
-        if (noEmptyBoardFlash) {
+        {
           const latestProject = queryClient.getQueryData<IProjectsAll>(["projectsAll"])
             ?.updatedProjects.find((project) => project.id === projectId) ?? currentProject;
           if (refuseLastColumnDelete(editSection, latestProject)) return;
