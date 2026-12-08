@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-7042-neon-work-avoidance", target = "htpr-6921-slack-marketplace";
+const flag = "htpr-9896-skip-deleted-reminders", target = "htpr-6921-slack-marketplace";
 function load(file, mocks = {}, modules = new Map()) {
   if (modules.has(file)) return modules.get(file).exports;
   const javascript = ts.transpileModule(read(file), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
@@ -260,7 +260,6 @@ test("HTPR-8978 agent flag requests stay off Redis on cold, warm and expired rea
   assert.equal(await h.agentRead(target, 6), true);
   assert.equal(await h.agentRead(target, 985), true);
   h.modeCache.clearProcessFlagCache();
-  h.rows.get(flag).mode = "OFF";
   assert.equal(await h.agentRead(target, 6), true);
   assert.equal(await h.agentRead(target, 7), false);
   assert.equal(h.redisAcquisitions, 0);
@@ -401,14 +400,7 @@ test("flag cache miss, hit, TTL and per-tick single-flight preserve raw modes an
   assert.equal(await h.read(target, 985), true); assert.equal(h.users, 2);
   assert.equal(await h.read("undeclared-key"), false);
 });
-test("flag off uses original single-key reads and Redis errors fall back to DB", async () => {
-  const h = flagHarness(); h.rows.get(flag).mode = "OFF";
-  await h.flags.withFeatureFlagSnapshot(async () => { await h.flags.isFeatureEnabled(target, 7); await h.flags.isFeatureEnabled(target, 7); });
-  assert.equal(h.single, 2); assert.equal(await redis.get("flags:raw-modes:7042"), null);
-  h.failRedis = true; assert.equal(await h.read(), true); assert.equal(h.single, 3);
-  h.rows.get(target).mode = "OFF"; assert.equal(await h.read(), false);
-});
-test("admin mode and Keep writes invalidate before returning, including the optimization flag itself", async () => {
+test("admin mode and Keep writes invalidate before returning, including a bugfix flag itself", async () => {
   const h = flagHarness(); await h.read();
   const admin = load("src/app/api/admin/flags/route.ts", { "@/lib/flags": h.flags, "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) }, "@/lib/realtime/server": { broadcastFeatureFlagsChange: async () => { assert.equal(await redis.get("flags:raw-modes:7042"), null); } } });
   const req = new (require("next/server").NextRequest)("https://app.hypertask.ai/api/admin/flags", { method: "PATCH", headers: { origin: "https://app.hypertask.ai", host: "app.hypertask.ai", "content-type": "application/json" }, body: JSON.stringify({ key: target, mode: "OFF" }) });
@@ -573,23 +565,23 @@ test("sweep cycle gate skips empty heavy scans for 10 minutes and runs at the ex
   await h.sweep(new Date("2026-10-10T00:00:00Z"), undefined, true); assert.equal(h.scans, 3);
   assert.deepEqual(h.calls[0].slice(2), ["EX", 600, "NX"]);
 });
-test("sweep Redis error, scan failure, backlog and flag off retain the original scan cadence", async () => {
-  for (const mode of ["fail", "backlog", "off", "dbFail"]) {
+test("sweep Redis error, scan failure and backlog retain the full scan cadence", async () => {
+  for (const mode of ["fail", "backlog", "dbFail"]) {
     const h = cycleHarness(); h[mode] = true;
-    for (let i = 0; i < 2; i++) { if (mode === "dbFail") await assert.rejects(h.sweep(undefined, undefined, true), /DB failed/); else await h.sweep(undefined, undefined, mode !== "off"); }
-    assert.equal(h.scans, 2, mode); if (mode === "off") assert.equal(h.calls.length, 0);
+    for (let i = 0; i < 2; i++) { if (mode === "dbFail") await assert.rejects(h.sweep(undefined, undefined, true), /DB failed/); else await h.sweep(undefined, undefined, true); }
+    assert.equal(h.scans, 2, mode);
   }
 });
-test("sweep minute deadlines and timestamp-granularity sources are never gated; flag off has identical work calls", async () => {
-  async function tick(enabled) {
-    const calls = [], mocks = { "@/lib/flags": { HTPR_7042_NEON_WORK_AVOIDANCE_FLAG: flag, HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders", isFeatureEnabled: async () => { calls.push("flag"); return enabled; } }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
+test("sweep minute deadlines and timestamp-granularity sources are never gated", async () => {
+  async function tick() {
+    const calls = [], mocks = { "@/lib/flags": { HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders", isFeatureEnabled: async (_key) => { calls.push("flag"); return true; } }, "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run() }, "@/lib/redis": { getRedis: async () => redis }, "@/lib/qstash": { withQstashSignature: (run) => run }, "@/lib/prisma": { default: { reminder: { findMany: async () => { calls.push("reminders"); return []; } }, chatSession: { findMany: async () => { calls.push("chat-expiry"); return []; } }, $queryRaw: async (sql) => { calls.push(sql.join("").includes("UPDATE") ? "due" : "delete"); return []; } } } };
     for (const [file, name] of [["tasks/sweepAutoArchive", "sweepAutoArchives"], ["tasks/sweepStaleNudges", "sweepStaleNudges"], ["tasks/sweepValentinWaitingOn", "sweepValentinWaitingOn"], ["reminders/invokeReminder", "invokeDueReminder"], ["tasks/invokeDueDate", "createDueDateOverdueNotifications"], ["tasks/invokeTaskDelete", "claimAndInvokeTaskDelete"], ["ai-chat/invokeChatSessionExpiry", "recreateSessionIfEmpty"]]) mocks[`@/utils/controllers/${file}`] = { [name]: async () => { calls.push(name); return 0; }, CHAT_SESSION_EXPIRY_DAYS: 30 };
-    for (const [file, name] of [["cycleService", "sweepCycleRollovers"], ["agentWebhooks/delivery", "sweepAgentWebhookDeliveries"], ["agentWebhooks/taskCreatedRecovery", "sweepPendingAgentTaskCreatedWebhooks"], ["mcp/webhooks/outboxDelivery", "sweepBoardWebhookDeliveries"], ["agentRuns/service", "sweepExpiredAgentChatTurns"], ["googleCalendar/sync", "sweepGoogleCalendarConnections"]]) mocks[`@/lib/${file}`] = { [name]: async (...args) => { calls.push(name); if (name === "sweepCycleRollovers") assert.equal(args[2] ?? false, enabled); return 0; } };
+    for (const [file, name] of [["cycleService", "sweepCycleRollovers"], ["agentWebhooks/delivery", "sweepAgentWebhookDeliveries"], ["agentWebhooks/taskCreatedRecovery", "sweepPendingAgentTaskCreatedWebhooks"], ["mcp/webhooks/outboxDelivery", "sweepBoardWebhookDeliveries"], ["agentRuns/service", "sweepExpiredAgentChatTurns"], ["googleCalendar/sync", "sweepGoogleCalendarConnections"]]) mocks[`@/lib/${file}`] = { [name]: async (...args) => { calls.push(name); if (name === "sweepCycleRollovers") assert.equal(args[2], true); return 0; } };
     const handler = load("src/pages/api/queues/sweep.ts", mocks).default;
     await handler({}, { status: () => ({ json: () => {} }) }); return calls;
   }
-  const expected = ["flag", "flag", "reminders", "due", "delete", "chat-expiry", "sweepAutoArchives", "sweepStaleNudges", "sweepValentinWaitingOn", "sweepCycleRollovers", "sweepAgentWebhookDeliveries", "sweepExpiredAgentChatTurns", "sweepPendingAgentTaskCreatedWebhooks", "sweepBoardWebhookDeliveries", "sweepGoogleCalendarConnections"];
-  assert.deepEqual(await tick(false), expected); assert.deepEqual(await tick(true), expected);
+  const expected = ["flag", "reminders", "due", "delete", "chat-expiry", "sweepAutoArchives", "sweepStaleNudges", "sweepValentinWaitingOn", "sweepCycleRollovers", "sweepAgentWebhookDeliveries", "sweepExpiredAgentChatTurns", "sweepPendingAgentTaskCreatedWebhooks", "sweepBoardWebhookDeliveries", "sweepGoogleCalendarConnections"];
+  assert.deepEqual(await tick(), expected);
 });
 test("granularity and retention exclusions are grounded in exact predicates and visible history", () => {
   assert.match(read("src/utils/controllers/tasks/sweepAutoArchive.ts"), /dueDate.*<= now\(\)/);
@@ -620,14 +612,14 @@ test("slack where-clause rewrite is excluded: float predicates and the original 
   const source = read("src/app/api/cron/slack-thread-summaries/route.ts");
   assert.match(source, /take: 50/); assert.match(source, /candidates.filter/);
 });
-function heartbeatHarness(enabled = true) {
+function heartbeatHarness() {
   const agent = { id: "a1", userId: 7, heartbeatAt: new Date("2026-10-09T00:00:00Z"), displayName: "Agent" };
-  const claimedAt = new Date("2026-10-09T00:10:00Z"), events = [], updates = [], h = { enabled, visible: false, gone: false, probeError: false, graph: { ok: true, notifications: [] } };
+  const claimedAt = new Date("2026-10-09T00:10:00Z"), events = [], updates = [], h = { visible: false, gone: false, probeError: false, graph: { ok: true, notifications: [] } };
   const controller = load("src/utils/controllers/notifications/getStructuredInboxForAgent.ts", { "@/lib/prisma": {}, "@/utils/helperFunctions/helperFunctions": {}, "@/utils/controllers/notifications/getAll": {} });
   const { GET } = load("src/app/api/cron/native-agent-heartbeat/route.ts", {
     "next/server": { NextResponse: require("next/server").NextResponse, after: () => {} },
     "@/lib/prisma": { default: { agent: { findMany: async () => [agent], findFirst: async (query) => { events.push("probe"); h.query = query; if (h.probeError) throw new Error("Probe failed"); return h.gone ? null : { notificationsToAgent: h.visible ? [{ id: "n1" }] : [] }; }, updateMany: async (query) => { updates.push(query); return { count: 1 }; } }, $queryRaw: async () => { events.push("watermark"); return [{ databaseNow: new Date(claimedAt.getTime() + 1000) }]; }, chatMessage: { findMany: async () => { events.push("recovery-db"); return []; } } } },
-    "@/lib/flags": { HTPR_7042_NEON_WORK_AVOIDANCE_FLAG: flag, isFeatureEnabled: async () => { events.push("flag"); return h.enabled; }, withFeatureFlagSnapshot: (run) => run() },
+    "@/lib/flags": { withFeatureFlagSnapshot: (run) => run() },
     "@/utils/controllers/notifications/getStructuredInboxForAgent": { agentInboxVisibilityWhere: controller.agentInboxVisibilityWhere, getStructuredInboxForAgent: async (query) => { events.push("graph"); h.graphQuery = query; return h.graph; } },
     "@/app/api/ai/_lib/heartbeatExecution": { heartbeatExecutionIds: () => ({ executionId: "e1" }), getHeartbeatExecution: async () => { events.push("recovery"); return null; }, heartbeatRecoveryAllowsNewClaim: (value) => value === "clear" },
     "@/lib/cronAuthorization": { hasValidCronAuthorization: () => true }, "@/lib/ai/chatAlerts/service": {}, "@/lib/realtime/server": {}, "@/lib/aiAllowancePolicy": {}, "./agentMessageDelivery": {},
@@ -637,7 +629,7 @@ function heartbeatHarness(enabled = true) {
 }
 test("heartbeat quiet probe skips the graph but preserves recovery, heartbeat update and the cursor fence", async () => {
   const h = heartbeatHarness(); assert.equal((await h.run()).status, 200);
-  assert.deepEqual(h.events, ["flag", "recovery", "recovery-db", "watermark", "probe"]);
+  assert.deepEqual(h.events, ["recovery", "recovery-db", "watermark", "probe"]);
   assert.deepEqual(h.updates, [{ where: { id: h.agent.id, heartbeatAt: h.agent.heartbeatAt }, data: { heartbeatAt: h.claimedAt } }]);
   assert.deepEqual(h.query.where, { id: "a1", userId: 7, revokedAt: null });
   const probe = h.query.select.notificationsToAgent;
@@ -646,11 +638,11 @@ test("heartbeat quiet probe skips the graph but preserves recovery, heartbeat up
   assert.deepEqual(probe.where.OR, [{ task: { status: "Normal", project: { status: "Normal" } } }, { taskId: null }]);
   assert.equal(probe.where.status, "Normal"); assert.equal(probe.where.userId, 7);
 });
-test("heartbeat visible probe, probe error and flag off load the original graph; missing agents do not advance", async () => {
-  for (const mode of ["visible", "probeError", "off", "gone"]) {
-    const h = heartbeatHarness(mode !== "off"); h[mode] = true;
+test("heartbeat visible probe, probe error and missing agents load the original graph; missing agents do not advance", async () => {
+  for (const mode of ["visible", "probeError", "gone"]) {
+    const h = heartbeatHarness(); h[mode] = true;
     assert.equal((await h.run()).status, mode === "gone" ? 500 : 200);
-    assert.equal(h.events.includes("graph"), mode !== "gone"); assert.equal(h.events.includes("probe"), mode !== "off");
+    assert.equal(h.events.includes("graph"), mode !== "gone"); assert.equal(h.events.includes("probe"), true);
     assert.equal(h.updates.length, mode === "gone" ? 0 : 1);
     if (mode !== "gone") assert.deepEqual(h.graphQuery.window, { after: h.agent.heartbeatAt, through: h.claimedAt });
   }

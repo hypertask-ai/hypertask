@@ -32,7 +32,7 @@ function caretViewportRect(el: HTMLTextAreaElement, index: number) {
   s.whiteSpace = "pre-wrap";
   s.wordWrap = "break-word";
   s.overflow = "hidden";
-  for (const p of MIRROR_PROPS) (s as any)[p] = (cs as any)[p];
+  for (const p of MIRROR_PROPS) s[p] = cs[p];
   div.textContent = el.value.slice(0, index);
   const marker = document.createElement("span");
   marker.textContent = el.value.slice(index) || ".";

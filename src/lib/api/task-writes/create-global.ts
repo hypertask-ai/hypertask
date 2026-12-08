@@ -12,7 +12,6 @@ import { Prisma } from "@prisma/client";
 import { isEmptyComposeTarget } from "@/lib/ai/composeTaskTarget";
 import { AgentWritingError } from "@/lib/agents/writing";
 import { enforceAgentWriting } from "@/lib/agents/writingEnforcement";
-import { HTPR_8905_SHARED_TICKET_WRITING_FLAG } from "@/lib/flags/definitions/htpr-8905-shared-ticket-writing";
 import { isFeatureEnabled } from "@/lib/flags";
 import type { IAgent, ILabel, IUser } from "@/models/model";
 import prisma from "@/lib/prisma";
@@ -40,14 +39,6 @@ export async function refuseSharedTicketWriting(
   headers: Headers,
 ) {
   if (!agentId) return null;
-  let sharedWriting = true;
-  try {
-    const sharedWritingOn = await isFeatureEnabled(HTPR_8905_SHARED_TICKET_WRITING_FLAG, userId);
-    if (!sharedWritingOn) sharedWriting = false;
-  } catch {
-    sharedWriting = true;
-  }
-  if (!sharedWriting) return null;
   try {
     await enforceAgentWriting(userId, agentId, fields, {}, { create: true });
   } catch (error) {
@@ -143,9 +134,6 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const boardRefusal = await archivedBoardTicketRefusal(authorizedProject, userId);
     if (boardRefusal) {
       return NextResponse.json(boardRefusal, { status: 400, headers: responseHeaders });
-    }
-    if (authorizedProject.status === "Archive") {
-      return NextResponse.json({ message: "Forbidden" }, { status: 403, headers: responseHeaders });
     }
     recordAgentBoardScopeMiss(authorizedProject.id, "write");
     if (Array.isArray(urlsToAdd) && urlsToAdd.some((url) => url.Attachment)) {

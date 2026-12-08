@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { HTPR_8038_CHAT_OPENER_READY_FLAG } from "@/lib/flags/definitions/htpr-8038-chat-opener-ready";
 import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
-import { HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-9245-chat-waits-for-saved-switches";
 import { HTPR_7983_FREE_MODE_SIGNUP_FLAG } from "@/lib/flags/definitions/htpr-7983-free-mode-signup";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "@/lib/state";
@@ -30,8 +29,7 @@ export function useAiChatAutoOpen(mobile: boolean) {
   useSyncAiChatOpenPreferences();
   const { enabled, ready, flagReady, values } = useAiChatOpenPreferences();
   const { keepChatClosed, ready: keepChatClosedReady } = useKeepChatClosed();
-  const waitsForSavedSwitches = useFlag(HTPR_9245_CHAT_WAITS_FOR_SAVED_SWITCHES_FLAG);
-  const savedSwitchesReadyForOpen = !waitsForSavedSwitches || keepChatClosedReady;
+  const savedSwitchesReadyForOpen = keepChatClosedReady;
   const chatAutoOpenAllowed = savedSwitchesReadyForOpen && !keepChatClosed;
   const user = useRecoilValue(currentUserAtom);
   const board = useRecoilValue(currentProjectAtom);

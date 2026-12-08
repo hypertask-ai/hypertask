@@ -13,7 +13,6 @@ import { SendArrow } from "@/components/Common/SendArrow";
 import type { DictationCoordinator } from "@/lib/dictationCoordinator";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_8054_GRAPHITE_2_FLAG } from "@/lib/flags/definitions/htpr-8054-graphite-2";
-import { HTPR_8926_COMMENT_MIC_PATTERN_FLAG } from "@/lib/flags/definitions/htpr-8926-comment-mic-pattern";
 import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 
 export interface IPropsSaveButtonMobile {
@@ -327,13 +326,12 @@ export const DesktopAttachment = ({
   hideComposerDictation?: boolean;
   dictationCoordinator?: DictationCoordinator;
 }) => {
-  const micPatternEnabled = useFlag(HTPR_8926_COMMENT_MIC_PATTERN_FLAG);
   const graphite2Enabled = useFlag(HTPR_8054_GRAPHITE_2_FLAG);
   const isApple = useDeviceContext();
   const ctrlCmd = isApple ? "CMD" : "CTRL";
   const altOptions = isApple ? "OPT" : "ALT";
   const commentMode = mode === "create-comment" || mode === "read-edit-comments";
-  const micPattern = micPatternEnabled && (commentMode || mode === "read-edit-description");
+  const micPattern = commentMode || mode === "read-edit-description";
   const discardDraftButton = (
     <span className="relative group">
       <Trash2
@@ -371,7 +369,7 @@ export const DesktopAttachment = ({
       {!isRecording && mode === "create-comment" && showDeleteComment === true && discardDraftButton}
       <div
         className={`flex gap-2 items-center ${
-          micPattern || (mode === "create-comment") ? "ml-auto" : isRecording ? "flex-1 w-full" : ""
+          micPattern ? "ml-auto" : isRecording ? "flex-1 w-full" : ""
         }`}
       >
         {!isRecording && mode !== "read-edit-comments" && (
@@ -416,7 +414,7 @@ export const DesktopAttachment = ({
             hoverTooltip={{ text: "Dictate", keyCombination: [altOptions, "V"] }}
           />
         )}
-        {((micPatternEnabled && commentMode) || (mode === "create-comment")) && (
+        {commentMode && (
           <span>
             <SendMessageButton
               label="Send"
@@ -491,7 +489,6 @@ export const BottomButtons = ({
   altOptions,
   status,
 }: IBottomButtonProps) => {
-  const micPatternEnabled = useFlag(HTPR_8926_COMMENT_MIC_PATTERN_FLAG);
   const commentMode = mode === "create-comment" || mode === "read-edit-comments";
   const spanClassName =
     "text-content text-icon-dark-gray hover:text-white-black  cursor-pointer font-semibold relative group whitespace-nowrap";
@@ -627,7 +624,7 @@ export const BottomButtons = ({
         ) : (
           <></>
         )}
-        {micPatternEnabled && commentMode ? null : <span
+        {commentMode ? null : <span
           onClick={() => sendOnClick && sendOnClick()}
           className={spanClassName}
         >
