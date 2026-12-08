@@ -46,6 +46,14 @@ test("a draft based on an older task version is skipped", async () => {
   assert.equal(route.upserts.length, 0);
 });
 
+test("a newly created task with no updatedAt falls back to createdAt for the freshness check", async () => {
+  const route = draftRoute({
+    task: { id: 101, status: "Normal", updatedAt: null, createdAt: new Date("2026-10-06T12:00:10.000Z") },
+  });
+  assert.deepEqual(await route.send(draft({ baseTaskUpdatedAt: "2026-10-06T12:00:00.000Z" })), skipped);
+  assert.equal(route.upserts.length, 0);
+});
+
 test("a draft for a deleted task is skipped", async () => {
   const route = draftRoute({ task: { id: 101, status: "Deleted", updatedAt: new Date("2026-10-06T12:00:00.000Z") } });
   assert.deepEqual(await route.send(draft({ baseTaskUpdatedAt: "2026-10-06T12:00:00.000Z" })), skipped);

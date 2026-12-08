@@ -40,9 +40,10 @@ export default  async function handler(
             id: Number(taskId),
             project: taskWriteAccessWhere(userId, session.agentId ?? null, session.teamScope),
           },
-          select: { id: true, status: true, updatedAt: true },
+          select: { id: true, status: true, updatedAt: true, createdAt: true },
         })
-        if (!task || task.status === "Deleted" || (task.updatedAt && task.updatedAt.getTime() > baseDate.getTime())) {
+        const taskTimestamp = task?.updatedAt ?? task?.createdAt ?? null;
+        if (!task || task.status === "Deleted" || (taskTimestamp && taskTimestamp.getTime() > baseDate.getTime())) {
           return res.status(200).json({ skipped: true, stale: true })
         }
       }

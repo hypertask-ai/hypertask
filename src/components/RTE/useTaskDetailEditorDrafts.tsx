@@ -127,7 +127,7 @@ export function useTaskDetailEditorDrafts(context: TaskDetailEditorState) {
 
     const baseTaskUpdatedAt =
       draftType === "Description" && typeof currentTask !== "undefined"
-        ? currentTask?.updatedAt
+        ? (currentTask?.updatedAt ?? currentTask?.createdAt)
         : undefined;
 
     void (baseTaskUpdatedAt != null
