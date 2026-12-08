@@ -473,13 +473,14 @@ const SplitTitle = ({
   onClick: any;
 }) => {
   return (
-    <div
+    <button
+      type="button"
       suppressHydrationWarning
-      key={tab.project?.toString()}
-      className={`cursor-pointer relative group @md:h-8 justify-start whitespace-nowrap items-center text-content  flex  gap-1 `}
+      aria-pressed={isSelected}
+      className={`cursor-pointer relative group @md:h-8 justify-start whitespace-nowrap items-center text-content flex shrink-0 gap-1 border-0 bg-transparent p-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary`}
       onClick={onClick}
     >
-      <div
+      <span
         className={`flex items-baseline gap-1 font-normal ${
           isSelected ? "text-white-black" : "text-text-light-gray"
         }`}
@@ -487,10 +488,10 @@ const SplitTitle = ({
         <span className="footer_tags">{tab.project}</span>
 
         {tab.length > 0 && (
-          <p className="font-normal footer_tags text-micro tabular-nums">{tab.length}</p>
+          <span className="font-normal footer_tags text-micro tabular-nums">{tab.length}</span>
         )}
-      </div>
-    </div>
+      </span>
+    </button>
   );
 };
 

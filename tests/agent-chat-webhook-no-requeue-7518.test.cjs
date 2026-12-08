@@ -34,6 +34,7 @@ const prisma = {
       delivery.status = "processing"; return { count: 1 };
     },
     findUnique: async () => delivery,
+    findFirst: async () => delivery,
     update: async ({ data }) => Object.assign(delivery, data),
   },
 };

@@ -8,7 +8,7 @@ const CalendarIcon = () => {
   const { navigate } = useHypertasksNavigate();
 
   return (
-    <HeaderIconWrapper onClick={() => navigate("Calendar")}>
+    <HeaderIconWrapper label="Go to calendar" onClick={() => navigate("Calendar")}>
       <CalendarDays size={16} strokeWidth={1.75} fill="none" className="group-hover:text-header-hover-text" />
       <Tooltip
         left={-10}

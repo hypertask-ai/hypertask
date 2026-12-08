@@ -89,7 +89,7 @@ function harness({ projectId = 101, taskId = 1001, subscriptionProjectId = 101 }
       },
       findFirst: async ({ where }) => {
         const row = deliveries.find((candidate) => matches(candidate, where));
-        return row ? { ...row, subscription: { ...subscription } } : null;
+        return row ? { ...row, subscription: { ...subscription, agent: { ...agent } } } : null;
       },
       update: async ({ where, data }) => {
         const row = deliveries.find((candidate) => matches(candidate, where));

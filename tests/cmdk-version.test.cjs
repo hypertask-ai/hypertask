@@ -132,34 +132,8 @@ function footer(html) {
 }
 
 if (require.main === module) {
-  test("desktop palette always renders the line, with every flag off", () => {
-    assert.ok(footer(renderPalette()));
-  });
-
-  test("shows seven-character SHA and the viewer's local short-month time", () => {
-    const previous = process.env.TZ;
-    try {
-      process.env.TZ = "UTC";
-      assert.equal(footer(renderPalette()), "v a91d448 · 3 Oct 13:55");
-      process.env.TZ = "America/New_York";
-      assert.equal(footer(renderPalette()), "v a91d448 · 3 Oct 09:55");
-      process.env.TZ = "Asia/Tokyo";
-      assert.equal(footer(renderPalette()), "v a91d448 · 3 Oct 22:55");
-    } finally {
-      if (previous === undefined) delete process.env.TZ;
-      else process.env.TZ = previous;
-    }
-  });
-
-  test("missing and invalid metadata never produces an invalid date", () => {
-    assert.equal(footer(renderPalette({ env: {} })), "v dev");
-    assert.equal(footer(renderPalette({ env: { NEXT_PUBLIC_BUILD_TIME: buildEnv.NEXT_PUBLIC_BUILD_TIME } })), "v dev");
-    for (const time of [undefined, "", "not-a-date"]) {
-      assert.equal(footer(renderPalette({ env: { ...buildEnv, NEXT_PUBLIC_BUILD_TIME: time } })), "v a91d448");
-    }
-  });
-
-  test("mobile bottom sheet has no version line", () => {
+  test("desktop palette renders no build version line", () => {
+    assert.equal(footer(renderPalette()), null);
     assert.equal(footer(renderPalette({ mobile: true })), null);
   });
 
@@ -189,8 +163,8 @@ if (require.main === module) {
   test("client uses static metadata, not the live version endpoint or current clock", () => {
     const source = read(paletteFile);
     assert.match(source, /process\.env\.NEXT_PUBLIC_BUILD_ID/);
-    assert.match(source, /process\.env\.NEXT_PUBLIC_BUILD_TIME/);
     assert.doesNotMatch(source, /fetch\(|\/api\/version/);
+    assert.doesNotMatch(source, /data-cmdk-version|ModalHintBar/);
     const before = renderPalette();
     const previous = process.env.NEXT_PUBLIC_BUILD_ID;
     try {
@@ -200,18 +174,6 @@ if (require.main === module) {
       if (previous === undefined) delete process.env.NEXT_PUBLIC_BUILD_ID;
       else process.env.NEXT_PUBLIC_BUILD_ID = previous;
     }
-  });
-
-  test("the removed flag is gone and the line reuses muted micro footer styles", () => {
-    assert.doesNotMatch(require("./helpers/flag-files.cjs").source(), /htpr-6892-cmdk-version/);
-    assert.doesNotMatch(read(paletteFile), /HTPR_6892_CMDK_VERSION_FLAG|cmdkVersionEnabled/);
-    const dom = new JSDOM(renderPalette());
-    try {
-      const line = dom.window.document.querySelector("[data-cmdk-version]");
-      assert.equal(line.className, "px-4 pb-2 text-micro text-text-light-gray");
-      assert.equal(line, line.parentElement.lastElementChild);
-      assert.match(line.previousElementSibling.textContent, /navigate.*select.*close/);
-    } finally { dom.window.close(); }
   });
 }
 

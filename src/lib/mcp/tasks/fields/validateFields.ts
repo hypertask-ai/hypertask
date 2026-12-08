@@ -8,7 +8,6 @@ import { parseContractFieldsInput, type ContractFieldUpdates } from "@/lib/mcp/t
 import { hasSingleTaskUpdate } from "@/lib/mcp/tasks/updateFields";
 import { parseGithubPullRequestUrl } from "@/lib/pullRequests/githubPullRequests";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9276_UNLINK_PULL_REQUEST_FLAG } from "@/lib/flags/definitions/htpr-9276-unlink-pull-request";
 import { HTPR_9365_REMOVE_AGENTS_FLAG } from "@/lib/flags/definitions/htpr-9365-remove-agents";
 import type { UpdateTaskBody } from './types';
 
@@ -193,8 +192,7 @@ export async function validateTaskUpdateFields(requestBody: UpdateTaskBody, dryR
         )
     }
 
-    const clearPullRequest = clearingPullRequest && userId !== undefined &&
-        await isFeatureEnabled(HTPR_9276_UNLINK_PULL_REQUEST_FLAG, userId);
+    const clearPullRequest = clearingPullRequest && userId !== undefined;
     const parsedPullRequest = hasPullRequestUpdate && !clearPullRequest
         ? parseGithubPullRequestUrl(requestBody.pull_request_url)
         : null;

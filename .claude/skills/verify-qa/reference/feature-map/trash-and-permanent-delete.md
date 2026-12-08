@@ -116,6 +116,9 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - The recover tooltip shows `#` while the binding that works is `Shift+3`.
 - Legacy cross-board sub-tasks are detached instead of trashed with the parent
   ([HTPR-7187](https://app.hypertask.ai/detail/project-15/7187)).
+- `htpr-10124-atomic-task-cleanup` (`OWNER_AND_QA`) moves permanent task tree
+  cleanup into one transaction, so a mid-delete failure rolls back cleanly
+  instead of leaving a trashed ticket stripped of comments or details.
 
 ### What proof to collect
 

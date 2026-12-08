@@ -5,7 +5,7 @@ import { hasValidCronAuthorization } from "@/lib/cronAuthorization";
 import { after } from "next/server";
 import { sweepAiChatAlerts } from "@/lib/ai/chatAlerts/service";
 import { agentInboxVisibilityWhere, getStructuredInboxForAgent } from "@/utils/controllers/notifications/getStructuredInboxForAgent";
-import { HTPR_7042_NEON_WORK_AVOIDANCE_FLAG, isFeatureEnabled, withFeatureFlagSnapshot } from "@/lib/flags";
+import { withFeatureFlagSnapshot } from "@/lib/flags";
 import { broadcastInboxChange } from "@/lib/realtime/server";
 import {
   completeHeartbeatExecution,
@@ -414,7 +414,6 @@ async function runHeartbeat(request: NextRequest) {
     );
   }
 
-  const avoidRepeatedWork = await isFeatureEnabled(HTPR_7042_NEON_WORK_AVOIDANCE_FLAG, 0).catch(() => false);
   const agents: AgentCandidate[] = await prisma.agent.findMany({
     where: { runtimeType: "NATIVE", revokedAt: null },
     select: { id: true, userId: true, displayName: true, heartbeatAt: true },
@@ -448,18 +447,16 @@ async function runHeartbeat(request: NextRequest) {
       const claimedAt = await getScanWatermark();
       if (agent.heartbeatAt && claimedAt <= agent.heartbeatAt) continue;
       const previousHeartbeatAt = agent.heartbeatAt?.toISOString() ?? null;
-      const probe = avoidRepeatedWork
-        ? await prisma.agent.findFirst({
-            where: { id: agent.id, userId: agent.userId, revokedAt: null },
-            select: {
-              notificationsToAgent: {
-                where: agentInboxVisibilityWhere(agent.userId, { after: agent.heartbeatAt, through: claimedAt }),
-                select: { id: true },
-                take: 1,
-              },
-            },
-          }).catch(() => undefined)
-        : undefined;
+      const probe = await prisma.agent.findFirst({
+        where: { id: agent.id, userId: agent.userId, revokedAt: null },
+        select: {
+          notificationsToAgent: {
+            where: agentInboxVisibilityWhere(agent.userId, { after: agent.heartbeatAt, through: claimedAt }),
+            select: { id: true },
+            take: 1,
+          },
+        },
+      }).catch(() => undefined);
       const inbox = probe === null
         ? { ok: false as const, kind: "not_found" as const }
         : probe?.notificationsToAgent.length === 0
