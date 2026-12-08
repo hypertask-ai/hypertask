@@ -51,6 +51,12 @@ server-only diff (verified 2026-11-20).
 
 ## Gotchas
 
+- Runtime high-risk scanning skips flag definition and key metadata files
+  (`src/lib/flags/definitions/`, `src/lib/flags/definitions.ts`,
+  `src/lib/flags/keys.ts`) and `src/lib/flags.ts` lines that only add retired
+  keys, so retiring an expired flag never reads as an ungated money, access,
+  deletion or email change. Those files are validated by the definition rules
+  instead.
 - Server-only changes bypass the UI-only early return: today's evaluator has a
   server branch, but a pinned historical base may not.
 - A client hook pretends to gate server behavior.
