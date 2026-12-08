@@ -1,9 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function harness(userId) {
   const calls = [];
@@ -26,16 +24,8 @@ function harness(userId) {
       return { title: "Private title", ticketNumber: "PRIVATE-318" };
     } } } },
   };
-  const filename = path.resolve(__dirname, "../src/app/detail/[...slug]/page.tsx");
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", compiled)(name => {
-    if (name === "@/lib/prisma") return { __esModule: true, ...mocks[name] };
-    return mocks[name] ?? {};
-  }, loadedModule, loadedModule.exports);
-  return { generateMetadata: loadedModule.exports.generateMetadata, calls };
+  const { generateMetadata } = loadModule("src/app/detail/[...slug]/page.tsx", new Proxy({}, { has: () => true, get: (_, name) => name === "@/lib/prisma" ? { __esModule: true, ...mocks[name] } : mocks[name] ?? {} }));
+  return { generateMetadata, calls };
 }
 
 for (const userId of [2343, 43, null, 985, 42]) {
