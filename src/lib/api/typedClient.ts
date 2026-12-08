@@ -15,7 +15,7 @@ import {
   taskCycleResponseSchema,
 } from "@/lib/api/contracts/taskReads";
 import type { BoardDetailBody, TaskCycleQuery } from "@/lib/api/contracts/taskReads";
-import { apiReadErrorSchema ,
+import { apiReadErrorSchema,
   boardMemoryResponseSchema,
   skillsListResponseSchema,
 } from "@/lib/api/contracts/settingsReads";
