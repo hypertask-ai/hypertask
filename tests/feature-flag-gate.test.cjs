@@ -3505,6 +3505,40 @@ for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {
   });
 }
 
+test("flag definition and key metadata files are not runtime high-risk files", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  const base = commit(git, "base");
+  writeFile(dir, "src/lib/flags/definitions/htpr-9926-subscription-state-guards.ts", `export const HTPR_9926_SUBSCRIPTION_STATE_GUARDS = "htpr-9926-subscription-state-guards";
+export default { key: HTPR_9926_SUBSCRIPTION_STATE_GUARDS, kind: "feature", defaultMode: "OWNER_AND_QA", shippedOn: "2026-10-20", description: "Subscription state guards", releaseRisk: { risk: "new", reason: "Blocks Stripe subscription state changes." } } as const;`);
+  writeFile(dir, "src/components/Widget.tsx", 'import { useFlag } from "@/hooks/useFlag";\nimport { HTPR_9926_SUBSCRIPTION_STATE_GUARDS } from "@/lib/flags/keys";\nexport const Widget = () => useFlag(HTPR_9926_SUBSCRIPTION_STATE_GUARDS) ? <div /> : null;\n');
+  writeFile(dir, "src/lib/subscription.ts", 'import { isFeatureEnabled } from "@/lib/flags";\nimport { HTPR_9926_SUBSCRIPTION_STATE_GUARDS } from "@/lib/flags/keys";\nexport async function cancel(userId) { return (await isFeatureEnabled(HTPR_9926_SUBSCRIPTION_STATE_GUARDS, userId)) ? "guarded" : "legacy"; }\n');
+  const head = commit(git, "guard subscription state");
+  const result = await evaluate("HTPR-9926 [FEATURE] guard subscription state", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "feature-gated-ui");
+  assert.match(result.reason, /src\/lib\/subscription\.ts/);
+  assert.doesNotMatch(result.reason, /flags\/definitions/);
+});
+
+test("a refactor retirement of a high-risk-named flag is not a high-risk runtime edit", async (t) => {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  const key = "htpr-9926-stripe-subscription-guards";
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
+  writeFile(dir, `src/lib/flags/definitions/${key}.ts`, `export const RETIRED_FLAG = "${key}";
+export default { key: RETIRED_FLAG, defaultMode: "EVERYONE", shippedOn: "2026-10-09", description: "Stripe subscription guards", releaseRisk: { risk: "small", reason: "Blocked stripe subscription state changes." } } as const;`);
+  writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => (\n  <div>\n    <span>alpha</span>\n    <span>beta</span>\n  </div>\n);\n");
+  const base = commit(git, "expired stripe flag");
+  fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${key}.ts`));
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(key));
+  writeFile(dir, "src/components/Widget.tsx", "export const Widget = () => (\n  <div>\n    <span>beta</span>\n    <span>alpha</span>\n  </div>\n);\n");
+  const head = commit(git, "retire the expired stripe flag");
+  const result = await evaluate("HTPR-9926 [REFACTOR] retire the expired stripe flag", base, head, dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+});
+
 test("a normal UI change ships without the flag check", async (t) => {
   const { dir, git } = makeRepo(t);
   const base = commit(git, "base");
