@@ -1,3 +1,4 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -6,7 +7,6 @@ const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { flushSync } = require("react-dom");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -25,14 +25,12 @@ const parentWithChild = { ...parent, subTasks: [child] };
 const href = task => `/detail/project-${task.projectId}/${task.uniqueIndex}`;
 
 function load(file, mocks) {
-  const source = fs.readFileSync(path.join(root, file), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", "queueMicrotask", compiled)(name => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports, mocks.queueMicrotask ?? queueMicrotask);
-  return exports.default;
+  return loadModule(file, new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(name in target, `Unexpected dependency: ${name}`);
+      return Reflect.has(target, name);
+    },
+  }), { globals: { queueMicrotask: mocks.queueMicrotask ?? queueMicrotask } }).default;
 }
 
 function fixture(t, { direct = false } = {}) {

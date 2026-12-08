@@ -90,20 +90,7 @@ test("a phone guest sees the invite sentence and the sign-in action on separate 
   assert.equal(desktop.stacked, false);
 });
 
-test("switching the flag off restores the old phone bar completely", () => {
-  const offHtml = inviteHtml(true, false);
-  const flagOff = inviteText(offHtml);
-  assert.equal(flagOff.ticket, "HOME-9");
-  assert.equal(flagOff.sentence, message);
-  assert.equal(flagOff.action, "Sign up or Login");
-  assert.equal(flagOff.actionInsideSentence, false);
-  assert.equal(flagOff.stacked, false);
-  assert.equal(offHtml.includes("h-32"), false);
-  assert.equal(offHtml.includes("safe-area-inset-bottom"), false);
-  assert.equal(offHtml.includes("min-h-fit"), true);
-});
-
-test("the flag on a phone adds the spacer and the home-indicator padding", () => {
+test("a phone adds the spacer and the home-indicator padding", () => {
   const onHtml = inviteHtml(true, true);
   assert.equal(inviteText(onHtml).stacked, true);
   assert.equal(onHtml.includes("h-32"), true);

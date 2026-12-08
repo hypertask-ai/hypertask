@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9017_SMART_PAGE_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-9017-smart-page-search";
 import turbopuffer, { turbopufferNamespaces } from "@/lib/turbopuffer";
 import {
   buildProjectFilter,
@@ -35,19 +33,11 @@ function normalizePageRow(row: TurbopufferPageRow): TurbopufferPageRow {
   };
 }
 
-export async function smartPageSearchEnabled(userId: number): Promise<boolean> {
-  if (await isFeatureEnabled(HTPR_9017_SMART_PAGE_SEARCH_FLAG, userId)) return true;
-  return false;
-}
-
 export async function searchPagesInTurbopuffer({
   searchQuery,
   projectIds,
-  userId,
   topK = PAGE_SEARCH_RESULT_LIMIT,
 }: SearchPagesParams): Promise<TurbopufferPageRow[]> {
-  if (!await smartPageSearchEnabled(userId)) return [];
-
   const query = searchQuery.trim();
   const projectFilter = buildProjectFilter(projectIds);
   if (!query || !projectFilter) return [];

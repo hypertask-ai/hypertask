@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { webhookCredentialAllows } from "@/lib/webhooks/credentialScope";
 import prisma from "@/lib/prisma";
 import { openWebhookSigningKey } from "@/lib/webhooks/signingKeyStore";
@@ -17,6 +18,53 @@ export type AgentWebhookAttemptResult =
   | { status: "skipped" }
   | { status: "delivered"; statusCode: number }
   | { status: "retrying" | "failed"; statusCode: number | null; error: string | null };
+
+type DeliveryClaim = {
+  id: string;
+  subscriptionId: string;
+  attemptCount: number;
+  processingAt: Date;
+};
+
+async function recordDelivered(
+  tx: Prisma.TransactionClient,
+  claim: DeliveryClaim,
+  result: { statusCode: number | null },
+): Promise<boolean> {
+  const deliveredAt = new Date();
+  const attemptCount = claim.attemptCount + 1;
+  const owned = await tx.agentWebhookDelivery.updateMany({
+    where: { id: claim.id, processingAt: claim.processingAt },
+    data: {
+      status: "delivered",
+      attemptCount,
+      processingAt: null,
+      lastAttemptAt: deliveredAt,
+      statusCode: result.statusCode,
+      error: null,
+      deliveredAt,
+    },
+  });
+  if (owned.count === 0) {
+    const kept = await tx.agentWebhookDelivery.updateMany({
+      where: { id: claim.id, status: { notIn: ["delivered", "cancelled"] } },
+      data: {
+        status: "delivered",
+        processingAt: null,
+        lastAttemptAt: deliveredAt,
+        statusCode: result.statusCode,
+        error: null,
+        deliveredAt,
+      },
+    });
+    if (kept.count === 0) return false;
+  }
+  await tx.agentWebhookSubscription.updateMany({
+    where: { id: claim.subscriptionId },
+    data: { lastDeliveryAt: deliveredAt, lastDeliveryOk: true },
+  });
+  return true;
+}
 
 function openAuthHeader(
   subscription: { authHeaderName: string | null; authHeaderValue: string | null },
@@ -40,7 +88,8 @@ export async function deliverAgentWebhook(
   const claimed = await prisma.agentWebhookDelivery.updateMany({
     where: {
       id: deliveryId,
-      status: { in: ["pending", "retrying", "processing"] },
+      status: { in: ["pending", "retrying"] },
+      attemptCount: { lt: AGENT_WEBHOOK_MAX_ATTEMPTS },
       nextAttemptAt: { lte: now },
       OR: [{ processingAt: null }, { processingAt: { lt: staleBefore } }],
     },
@@ -48,8 +97,8 @@ export async function deliverAgentWebhook(
   });
   if (claimed.count === 0) return { status: "skipped" };
 
-  const delivery = await prisma.agentWebhookDelivery.findUnique({
-    where: { id: deliveryId },
+  const delivery = await prisma.agentWebhookDelivery.findFirst({
+    where: { id: deliveryId, processingAt: now },
     include: {
       subscription: {
         include: { agent: { select: { revokedAt: true, userId: true } } },
@@ -64,7 +113,7 @@ export async function deliverAgentWebhook(
     !await webhookCredentialAllows(delivery.subscription.agentId, delivery.payload, delivery.subscription)
   ) {
     await prisma.agentWebhookDelivery.updateMany({
-      where: { id: delivery.id },
+      where: { id: delivery.id, processingAt: now },
       data: { status: "cancelled", processingAt: null },
     });
     return { status: "skipped" };
@@ -105,7 +154,7 @@ export async function deliverAgentWebhook(
     }
     if (!authorized) {
       await prisma.agentWebhookDelivery.updateMany({
-        where: { id: delivery.id },
+        where: { id: delivery.id, processingAt: now },
         data: { status: "cancelled", processingAt: null },
       });
       return { status: "skipped" };
@@ -124,55 +173,46 @@ export async function deliverAgentWebhook(
           deliveryId: delivery.id,
           body: JSON.stringify(delivery.payload),
         });
-  const attemptCount = delivery.attemptCount + 1;
+  const claim: DeliveryClaim = {
+    id: delivery.id,
+    subscriptionId: delivery.subscriptionId,
+    attemptCount: delivery.attemptCount,
+    processingAt: now,
+  };
+  const attemptCount = claim.attemptCount + 1;
 
   if (result.ok) {
-    const deliveredAt = new Date();
-    const [updated] = await prisma.$transaction([
-      prisma.agentWebhookDelivery.updateMany({
-        where: { id: delivery.id },
-        data: {
-          status: "delivered",
-          attemptCount,
-          processingAt: null,
-          lastAttemptAt: deliveredAt,
-          statusCode: result.statusCode,
-          error: null,
-          deliveredAt,
-        },
-      }),
-      prisma.agentWebhookSubscription.updateMany({
-        where: { id: delivery.subscriptionId },
-        data: { lastDeliveryAt: deliveredAt, lastDeliveryOk: true },
-      }),
-    ]);
-    if (updated.count === 0) return { status: "skipped" };
+    const recorded = await prisma.$transaction((tx) => recordDelivered(tx, claim, result));
+    if (!recorded) return { status: "skipped" };
     return { status: "delivered", statusCode: result.statusCode! };
   }
 
   const nextDelay = agentWebhookRetryDelaySeconds(attemptCount);
   const failedPermanently = nextDelay == null;
-  const nextAttemptAt = new Date(Date.now() + (nextDelay ?? 0) * 1000);
-  const [updated] = await prisma.$transaction([
-    prisma.agentWebhookDelivery.updateMany({
-      where: { id: delivery.id },
+  const failedAt = new Date();
+  const nextAttemptAt = new Date(failedAt.getTime() + (nextDelay ?? 0) * 1000);
+  const recorded = await prisma.$transaction(async (tx) => {
+    const fenced = await tx.agentWebhookDelivery.updateMany({
+      where: { id: delivery.id, processingAt: now },
       data: {
         status: failedPermanently ? "failed" : "retrying",
         attemptCount,
         processingAt: null,
-        lastAttemptAt: new Date(),
+        lastAttemptAt: failedAt,
         nextAttemptAt,
         statusCode: result.statusCode,
         error: result.error,
       },
-    }),
-    prisma.agentWebhookSubscription.updateMany({
+    });
+    if (fenced.count === 0) return false;
+    await tx.agentWebhookSubscription.updateMany({
       where: { id: delivery.subscriptionId },
-      data: { lastDeliveryAt: new Date(), lastDeliveryOk: false },
-    }),
-  ]);
+      data: { lastDeliveryAt: failedAt, lastDeliveryOk: false },
+    });
+    return true;
+  });
 
-  if (updated.count === 0) return { status: "skipped" };
+  if (!recorded) return { status: "skipped" };
 
   if (failedPermanently) {
     console.error(
@@ -224,8 +264,23 @@ export async function sweepAgentWebhookDeliveries(limit = 100): Promise<number> 
   });
   await prisma.agentWebhookDelivery.updateMany({
     where: { status: "processing", processingAt: { lt: staleBefore } },
-    data: { status: "retrying", processingAt: null, nextAttemptAt: now },
+    data: {
+      status: "retrying",
+      processingAt: null,
+      nextAttemptAt: now,
+      attemptCount: { increment: 1 },
+    },
   });
+  const exhausted = await prisma.agentWebhookDelivery.updateMany({
+    where: {
+      status: { in: ["pending", "retrying"] },
+      attemptCount: { gte: AGENT_WEBHOOK_MAX_ATTEMPTS },
+    },
+    data: { status: "failed", processingAt: null },
+  });
+  for (let i = 0; i < exhausted.count; i++) {
+    console.error("[agent-webhook] delivery failed after its worker stopped (no response)");
+  }
 
   const due = await prisma.agentWebhookDelivery.findMany({
     where: {
