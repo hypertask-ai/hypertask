@@ -11,6 +11,7 @@ const {
   filterComposeMentionItems,
   insertMentionText,
   mentionSpanHtml,
+  placeMentionAnchor,
   resolveTaskWriterTitle,
   restoreTaskWriterMentions,
   stripTaskWriterMentionTokens,
@@ -320,4 +321,25 @@ test("editing inside an anchored mention drops that anchor cleanly", () => {
     { start: 0, end: 6, mention: agentScout },
   ]);
   assert.deepEqual(syncAnchoredMentions("@Scout", "@Sco", [{ start: 0, end: 6, mention: agentScout }]), []);
+});
+
+test("repicking a colliding identity over the same name replaces the overlapping anchor", () => {
+  const anchors = [{ start: 4, end: 10, mention: personScout }];
+  const { nextValue } = insertMentionText("ask @Scout", 4, 10, agentScout.displayName);
+  assert.equal(nextValue, "ask @Scout ");
+  const synced = syncAnchoredMentions("ask @Scout", nextValue, anchors);
+  const next = placeMentionAnchor(synced, { start: 4, end: 10, mention: agentScout });
+  assert.deepEqual(next, [{ start: 4, end: 10, mention: agentScout }]);
+  const extraction = extractTaskWriterMentions("ask @Scout ", next);
+  assert.equal(extraction.text, "ask [[HT_MENTION_1]] ");
+  assert.deepEqual(extraction.tokens.map((item) => item.mention), [agentScout]);
+  assert.equal(
+    restoreTaskWriterMentions("<p>[[HT_MENTION_1]]</p>", extraction.tokens),
+    `<p>${mentionSpanHtml(agentScout)}</p>`,
+  );
+  assert.equal(placeMentionAnchor([], { start: 0, end: 6, mention: agentScout }).length, 1);
+  assert.deepEqual(
+    placeMentionAnchor([{ start: 20, end: 26, mention: personScout }], { start: 0, end: 6, mention: agentScout }).map((anchor) => anchor.start),
+    [20, 0],
+  );
 });

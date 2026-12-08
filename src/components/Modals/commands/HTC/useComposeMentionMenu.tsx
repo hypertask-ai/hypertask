@@ -8,6 +8,7 @@ import {
   detectMentionQuery,
   filterComposeMentionItems,
   insertMentionText,
+  placeMentionAnchor,
   syncAnchoredMentions,
   toComposeTaskMention,
   type AnchoredComposeMention,
@@ -215,10 +216,10 @@ export function useComposeMentionMenu({
     const caret = el.selectionStart ?? el.value.length;
     const tokenStart = tokenStartRef.current;
     const { nextValue, nextCaret } = insertMentionText(el.value, tokenStart, caret, mention.displayName);
-    const next = [
-      ...syncAnchoredMentions(el.value, nextValue, anchorsRef.current),
+    const next = placeMentionAnchor(
+      syncAnchoredMentions(el.value, nextValue, anchorsRef.current),
       { start: tokenStart, end: tokenStart + 1 + mention.displayName.length, mention },
-    ];
+    );
     syncedTextRef.current = nextValue;
     anchorsRef.current = next;
     setMentions(next);

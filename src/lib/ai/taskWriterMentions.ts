@@ -108,6 +108,16 @@ export function syncAnchoredMentions(
   return synced.filter((anchor) => anchorHoldsText(nextText, anchor));
 }
 
+export function placeMentionAnchor(
+  anchors: readonly AnchoredComposeMention[],
+  anchor: AnchoredComposeMention,
+): AnchoredComposeMention[] {
+  return [
+    ...anchors.filter((existing) => !(existing.start < anchor.end && existing.end > anchor.start)),
+    anchor,
+  ];
+}
+
 export function insertMentionText(
   value: string,
   tokenStart: number,
