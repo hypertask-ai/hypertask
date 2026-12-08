@@ -1240,7 +1240,6 @@
   "tests/htpr-8905-shared-ticket-writing.test.cjs": 331,
   "tests/htpr-8909-abandoned-work.test.ts": 229,
   "tests/htpr-8926-comment-mic-pattern.test.cjs": 507,
-  "tests/htpr-8926-flag.test.cjs": 116,
   "tests/htpr-8927-board-card-overflow.test.cjs": 2,
   "tests/htpr-8928-bulk-archive-instant-hide.test.cjs": 1,
   "tests/htpr-8929-column-select-all-flag.test.cjs": 1,
