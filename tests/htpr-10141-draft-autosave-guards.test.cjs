@@ -7,7 +7,7 @@ function draftRoute({ task = null, existing = null } = {}) {
   const handler = loadModule("src/pages/api/drafts/updateDraft.ts", {
     "@/lib/prisma": {
       default: {
-        task: { findUnique: async () => task },
+        task: { findFirst: async () => task, findUnique: async () => task },
         drafts: {
           findUnique: async () => existing,
           upsert: async (args) => {
@@ -18,6 +18,7 @@ function draftRoute({ task = null, existing = null } = {}) {
       },
     },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
+    "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
   }).default;
   const send = async (body, method = "POST") => {
     const result = { status: 200, body: undefined };

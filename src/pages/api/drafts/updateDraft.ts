@@ -2,6 +2,7 @@
 import prisma from '@/lib/prisma'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getSessionUser } from "@/lib/auth/getSessionUser";
+import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
 function parseTimestamp(value: unknown): Date | null {
   if (typeof value !== "number" && typeof value !== "string") return null
@@ -33,9 +34,12 @@ export default  async function handler(
     if (baseTaskUpdatedAt !== undefined && baseTaskUpdatedAt !== null) {
       baseDate = parseTimestamp(baseTaskUpdatedAt)
       if (!baseDate) return res.status(400).json({ message: "Invalid baseTaskUpdatedAt" })
-      if (prisma.task?.findUnique) {
-        const task = await prisma.task.findUnique({
-          where: { id: Number(taskId) },
+      if (typeof prisma.task?.findFirst === "function") {
+        const task = await prisma.task.findFirst({
+          where: {
+            id: Number(taskId),
+            project: taskWriteAccessWhere(userId, session.agentId ?? null, session.teamScope),
+          },
           select: { id: true, status: true, updatedAt: true },
         })
         if (!task || task.status === "Deleted" || (task.updatedAt && task.updatedAt.getTime() > baseDate.getTime())) {
