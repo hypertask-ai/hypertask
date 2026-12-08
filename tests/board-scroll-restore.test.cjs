@@ -1,3 +1,4 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -29,18 +30,13 @@ async function fixture(run, { mobile = false, pageScroll = false } = {}) {
   let frameId = 0;
   window.requestAnimationFrame = callback => { frames.set(++frameId, callback); return frameId; };
   window.cancelAnimationFrame = id => frames.delete(id);
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, hookFile), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
   const mocks = {
     "next/navigation": {
       usePathname: () => boardUrl.split("?")[0],
       useSearchParams: () => new URLSearchParams(boardUrl.split("?")[1]),
     },
   };
-  new Function("require", "module", "exports", compiled)(name => mocks[name] ?? require(name), loaded, loaded.exports);
-  const { useBoardScrollRestore } = loaded.exports;
+  const { useBoardScrollRestore } = loadModule(hookFile, mocks);
   let contentHeight = 1400;
   let contentWidth = 1600;
   const measured = new WeakSet();
