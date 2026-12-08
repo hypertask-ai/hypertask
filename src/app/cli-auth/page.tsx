@@ -11,7 +11,6 @@ import Image from 'next/image';
 import useCurrentUser from '@/hooks/General/useCurrentUserCheckFromCookies';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
-import { notifyError } from '@/lib/errors/userError';
 import { cn } from '@/utils/undoActions/helperFuncs';
 import logo from '@/assets/hypertaskLogoWhite.png';
 import darkMark from '@/assets/HTC_without_text.png';
@@ -80,7 +79,7 @@ function CopyableField({
       await navigator.clipboard.writeText(value);
       toast.success(`${copyLabel} copied to clipboard.`);
     } catch {
-      notifyError(undefined, { action: 'copy-cli-auth-field', fallback: 'Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).', bucket: 'user' });
+      toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
     }
   };
 
@@ -181,7 +180,7 @@ function CliAuthContent() {
         }
       }
       console.error('Failed to generate CLI auth code', err);
-      notifyError(err, { action: 'generate-cli-auth-code', fallback: 'Failed to connect to CLI. Please try again.' });
+      toast.error('Failed to connect to CLI. Please try again.');
       setError('Failed to generate authentication code.');
       setStep('error');
     }
