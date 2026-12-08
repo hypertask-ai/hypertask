@@ -31,6 +31,7 @@ test("core correctness rules are enabled repository-wide without taking redeclar
     "no-debugger",
     "no-dupe-class-members",
     "no-dupe-else-if",
+    "no-dupe-keys",
     "no-loss-of-precision",
     "no-self-assign",
     "no-setter-return",
