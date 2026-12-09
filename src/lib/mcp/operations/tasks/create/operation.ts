@@ -256,7 +256,7 @@ export async function POST(request: NextRequest) {
                 teamScope: ctx.teamScope,
                 title,
                 titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,
-                description,
+                description: description ?? '',
                 prompt: validation.data.prompt,
                 customInstructions: validation.data.custom_instructions,
                 priorityWasExplicit: body.priority !== undefined,
