@@ -57,7 +57,6 @@ import { AiComposerTextarea } from "./AiComposerTextarea";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
-import { HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG } from "@/lib/flags/definitions/htpr-9670-phone-chat-field-mic";
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
 import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
@@ -264,8 +263,7 @@ export function AI_Tiptap_Container({
   const hasComposerText = controlledComposer
     ? controlledComposer.value.trim().length > 0
     : !isEditorEmpty;
-  const phoneFieldMic = useFlag(HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG);
-  const phoneComposerMic = phoneFieldMic && isMbl && !controlledComposer;
+  const phoneComposerMic = isMbl && !controlledComposer;
   let recorderWrapperClassName: string | undefined;
   if (phoneComposerMic) {
     recorderWrapperClassName = isRecording ? "min-w-0 flex-1" : "shrink-0";
@@ -451,7 +449,7 @@ export function AI_Tiptap_Container({
               <div className="h-[21px]" />
             )}
           </div>
-          {phoneFieldMic && isMbl && !controlledComposer && chatRecorder}
+          {isMbl && !controlledComposer && chatRecorder}
         </div>
         {oneComposer ? (
           <AiChatOneComposerRow

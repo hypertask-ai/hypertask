@@ -19,7 +19,6 @@ function harness(t, options) {
   t.mock.method(console, "error", (...args) => logs.push(args));
   const flags = { isFeatureEnabled: async (key) => {
     flagReads.push(key);
-    if (key === "htpr-9685-anthropic-credit-first") return true;
     if (key !== "htpr-9732-token-pass-order") return false;
     if (options.flagError) throw new Error("flag storage unavailable");
     return options.enabled !== false;

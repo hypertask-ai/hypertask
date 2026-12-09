@@ -86,7 +86,8 @@ test("sort adapter uses controlled BoardPriorityMode and keeps board outside the
 });
 
 test("Commands uses board picker commands and dispatches matching local events", () => {
-  const memo = declaration(commandsFile, "allCommands_");
+  assert.match(declaration(commandsFile, "allCommands_"), /buildPaletteCommands\(/);
+  const memo = read("src/components/Modals/commands/HTC/buildPaletteCommands.ts");
   assert.match(memo, /getBoardCommands\(\{[\s\S]*?onMyTasks[\s\S]*?myTasksViewsEnabled[\s\S]*?myTasksScopesEnabled/);
   assert.match(memo, /group: "Boards", commandLists: boardCommands/);
   const options = { projects: [], onMyTasks: true, myTasksViewsEnabled: true, myTasksScopesEnabled: true, columnArchiveEnabled: false };

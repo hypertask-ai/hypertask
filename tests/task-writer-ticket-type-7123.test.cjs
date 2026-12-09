@@ -8,7 +8,6 @@ const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") 
 const prompt = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
 const promptParts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts"));
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
-const key = "htpr-7123-writer-ticket-type";
 const MARKER = "TICKET TYPE MARKER";
 const typeSpan = (value) => `<span id="ai-generated-task-type" style="display:none">${value}</span>`;
 const { Output } = require("ai");
@@ -33,7 +32,7 @@ function moduleWithStubs(file, stubs, globals = {}) {
   return loadedModule.exports;
 }
 
-function harness({ enabled = true, output = "", tasks, finishReason = "stop", mode = "task_writer", requestKind } = {}) {
+function harness({ output = "", tasks, finishReason = "stop", mode = "task_writer", requestKind } = {}) {
   const checks = [], calls = [];
   const editor = {
     ...moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {}),
@@ -49,16 +48,18 @@ function harness({ enabled = true, output = "", tasks, finishReason = "stop", mo
       project: { findFirst: async () => ({ id: 7123, section: [], labels: [] }) },
       taskTemplate: { findMany: async () => [] }, section: { findMany: async () => [] },
     } },
-    "@/lib/flags": { HTPR_7123_WRITER_TICKET_TYPE_FLAG: key, HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer",isFeatureEnabled: async (flag, userId) => {
+    "@/lib/flags": { HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "htpr-6929-compose-task-writer", isFeatureEnabled: async (flag, userId) => {
       checks.push([flag, userId]);
-      if (flag === "htpr-6929-compose-task-writer") return true;
-      return flag === key ? enabled : false;
+      return flag === "htpr-6929-compose-task-writer";
     } },
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {}, "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },
+    "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
+    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
     "@/app/api/ai/_lib/editorAi": editor,
     "@/app/api/ai/_lib/taskWriterPrompt": prompt,
     "@/app/api/ai/_lib/providerGate": { getProjectTeamProviderContext: async () => ({ settings: {} }) },
@@ -124,12 +125,13 @@ const RULE = "TICKET TYPE (bug, improvement, feature)";
 
 async function instructionsFor(options) {
   const h = harness({ output: draft, ...options });
-  await h.post("app");
+  const res = await h.post("app");
+  if (!h.calls[0]) throw new Error(`no model call: ${res.status} ${res.content}`);
   return h.calls[0].instructions;
 }
 
-test("flag on adds the ticket type rule that separates defects from improvements", async () => {
-  const on = await instructionsFor({ enabled: true });
+test("the ticket type rule that separates defects from improvements is always in the writer instructions", async () => {
+  const on = await instructionsFor({});
   assert.ok(on.includes(RULE));
   assert.match(on, /A bug is a defect/);
   assert.match(on, /new or better behavior is an improvement/);
@@ -138,15 +140,8 @@ test("flag on adds the ticket type rule that separates defects from improvements
   assert.match(on, /"Problem" heading and the Tags and Status examples[^.]*never mean the ticket is a bug/);
 });
 
-test("flag off leaves the instructions exactly as before", async () => {
-  const off = await instructionsFor({ enabled: false });
-  const on = await instructionsFor({ enabled: true });
-  assert.ok(!off.includes(RULE));
-  assert.equal(on, `${off}\n\n${prompt.TASK_WRITER_TICKET_TYPE_RULE}`);
-});
-
 test("the rule applies to the AI Task Writer only", async () => {
-  const h = harness({ enabled: true, output: draft, mode: "write" });
+  const h = harness({ output: draft, mode: "write" });
   await h.post("app");
   assert.ok(!h.calls[0].instructions.includes(RULE));
 });
@@ -160,7 +155,7 @@ test("a defect stays a bug, while an improvement or feature gets no bug label or
 });
 
 test("structured compose normalizes each task's type and announces it with a header", async () => {
-  const h = harness({ enabled: true, tasks: [{ title: "Agents react with emoji", description: draft + typeSpan("improvement") }], requestKind: "compose-task" });
+  const h = harness({ tasks: [{ title: "Agents react with emoji", description: draft + typeSpan("improvement") }], requestKind: "compose-task" });
   const r = await h.post("app");
   assert.ok(h.calls[0].instructions.includes(MARKER));
   assert.equal(r.headers.get("X-Task-Writer-Ticket-Type"), "enabled");
@@ -168,21 +163,16 @@ test("structured compose normalizes each task's type and announces it with a hea
 });
 
 test("the server keeps only a valid structured type and drops junk", async () => {
-  const junk = await harness({ enabled: true, tasks: [{ title: "T", description: draft + typeSpan("chore") }], requestKind: "compose-task" }).post("app");
+  const junk = await harness({ tasks: [{ title: "T", description: draft + typeSpan("chore") }], requestKind: "compose-task" }).post("app");
   assert.equal(JSON.parse(junk.content).tasks[0].description, draft);
-  const messy = await harness({ enabled: true, tasks: [{ title: "T", description: draft + typeSpan("Bug") + typeSpan("feature") }], requestKind: "compose-task" }).post("app");
+  const messy = await harness({ tasks: [{ title: "T", description: draft + typeSpan("Bug") + typeSpan("feature") }], requestKind: "compose-task" }).post("app");
   const description = JSON.parse(messy.content).tasks[0].description;
   assert.ok(description.endsWith(typeSpan("bug")));
   assert.equal(description.split("ai-generated-task-type").length - 1, 1);
 });
 
-test("flag off or not a compose request: no marker prompt, no header, output untouched", async () => {
-  const off = harness({ enabled: false, tasks: [{ title: "T", description: draft + typeSpan("improvement") }], requestKind: "compose-task" });
-  const offResult = await off.post("app");
-  assert.ok(!off.calls[0].instructions.includes(MARKER));
-  assert.equal(offResult.headers.get("X-Task-Writer-Ticket-Type"), null);
-  assert.equal(JSON.parse(offResult.content).tasks[0].description, draft + typeSpan("improvement"));
-  const manual = harness({ enabled: true, output: draft });
+test("a request that is not a compose request gets no marker prompt, no header and untouched output", async () => {
+  const manual = harness({ output: draft });
   const manualResult = await manual.post("app");
   assert.ok(!manual.calls[0].instructions.includes(MARKER));
   assert.equal(manualResult.headers.get("X-Task-Writer-Ticket-Type"), null);

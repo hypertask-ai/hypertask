@@ -103,6 +103,14 @@ test("Pages API keeps no tainted console allowance", async () => {
   rejects(messages, "no-tainted-console-format");
 });
 
+test("lib, pages, and hooks keep no axios allowance", () => {
+  assert.deepEqual(
+    baseline.axios.filter(file => /^src\/(lib|pages|hooks)\//.test(file)),
+    [],
+    "every src/lib/, src/pages/, and src/hooks/ axios import is replaced by native fetch, so the baseline allows none",
+  );
+});
+
 test("baselines are sorted, unique, and contain only existing paths", () => {
   assert.deepEqual(baseline.nookies, [], "the nookies baseline stays empty, so every nookies import fails");
   for (const files of [baseline.pagesApi, baseline.axios, Object.keys(baseline.taintedConsole)]) assert.ok(files.length > 0);
