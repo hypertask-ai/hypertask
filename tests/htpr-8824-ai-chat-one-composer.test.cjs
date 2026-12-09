@@ -83,7 +83,7 @@ function container({ on, mobile = false, pathname = '/project' }) {
     react: { useCallback: (callback) => callback, useRef: (current) => ({ current }), useEffect: noop, useContext: () => mobile, useMemo: (callback) => callback(), useState: (value) => [value, noop], useId: () => 'general' },
     '@tiptap/react': { useEditorState: () => true },
     '@/styles/tiptap.module.scss': { default: {} },
-    '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => chat },
+    '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => chat, useComposerChatContext: () => chat },
     '@/lib/contexts/mobileContext': { MobileViewContext: {} },
     './AiChatComposerActionRow': { AiChatComposerActionRow: 'ActionRow' },
     './AiChatOneComposer': { AiChatOneComposerRow: 'OneRow', AiChatOneComposerBelowRow: 'BelowRow' },

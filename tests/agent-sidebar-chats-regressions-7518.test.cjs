@@ -884,7 +884,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     react: { ...hooks, useContext: () => false, useMemo: (callback) => callback(), useState: (value) => [value, noop], useId: () => "general" },
     "@tiptap/react": { useEditorState: () => true },
     "@/styles/tiptap.module.scss": { default: {} },
-    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat, useComposerChatContext: () => chat },
     "../RTE/Components/AudioButton": { default: AudioButton },
     "./AiChatComposerActionRow": { AiChatComposerActionRow: "ActionRow" },
     "next/navigation": { usePathname: () => "/project" },

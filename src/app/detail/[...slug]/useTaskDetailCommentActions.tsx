@@ -7,7 +7,6 @@ import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { ViewVisibility } from "@prisma/client";
 import globalConstants from "@/lib/constants";
-import { hasFigmaEmbed } from "@/utils/helperFunctions/hasFigmaEmbed";
 import axios from "axios";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
@@ -124,9 +123,9 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
     const comment = comments[commentIndex];
     if (!comment) return;
 
-    const commentElement = hasFigmaEmbed(comment.text)
-      ? document.getElementById(`comment-${commentIndex}-input`)
-      : document.getElementById(`comment-${comment.id}-input`);
+    const commentElement = document.getElementById(
+      `comment-${comment.id}-input`
+    );
     if (!commentElement) return;
 
     const range = document.createRange();

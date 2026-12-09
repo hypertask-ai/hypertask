@@ -144,6 +144,7 @@ test('background server closes captured output descriptors, with a retained-stde
         encoding: 'utf8', timeout: 1000,
         env: { ...process.env, root, state: root, app_port: '3100' },
       });
+      let cleanupError;
       try {
         if (retainStderr) assert.equal(result.error?.code, 'ETIMEDOUT');
         else {
@@ -154,8 +155,9 @@ test('background server closes captured output descriptors, with a retained-stde
         }
       } finally {
         const pid = Number(readFileSync(path.join(root, 'pid'), 'utf8'));
-        try { process.kill(-pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+        try { process.kill(-pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') cleanupError = error; }
       }
+      if (cleanupError) throw cleanupError;
     }
   } finally {
     spawnSync('pkill', ['-KILL', '-f', root]);
