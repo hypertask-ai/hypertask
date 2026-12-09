@@ -18,7 +18,7 @@ export const LEGACY_MAX_LINES = {
   "src/app/my-tasks/MyTasks.tsx": 1171,
   "src/app/time/TimeComp.tsx": 1400,
   "src/components/AI_CHAT/ChatHeader.tsx": 985,
-  "src/components/Global/ModelSelectorDropdown.tsx": 1008,
+  "src/components/Global/ModelSelectorDropdown.tsx": 881,
   "src/components/Modals/Settings/ApiKeysSection.tsx": 868,
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,
   "src/components/Modals/commands/manageColumn.tsx": 1037,
