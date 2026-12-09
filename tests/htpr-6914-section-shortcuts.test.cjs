@@ -1,12 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-
-const sectionPath = path.resolve(__dirname, "../src/hooks/Homepage/useSections.ts");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 test("active column shortcuts survive rerenders without changing the active column", async () => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
@@ -37,18 +33,12 @@ test("active column shortcuts survive rerenders without changing the active colu
     "../MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigate: () => {} }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   };
-  const source = fs.readFileSync(process.env.HTPR_6914_SECTION_SOURCE || sectionPath, "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (name) => {
-      assert.ok(name in mocks, `unexpected dependency: ${name}`);
-      return { __esModule: true, ...mocks[name] };
-    }, loaded, loaded.exports,
-  );
-  const useSections = loaded.exports.default;
+  const useSections = loadModule(process.env.HTPR_6914_SECTION_SOURCE || "src/hooks/Homepage/useSections.ts", new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(Object.hasOwn(target, name), `unexpected dependency: ${name}`);
+      return Reflect.has(target, name);
+    },
+  })).default;
   const items = [];
   const Column = ({ index }) => {
     const state = useSections({ items, active: index === 0, index, title: `Column ${index}`, sectionId: 10 + index, projectId: 15 });

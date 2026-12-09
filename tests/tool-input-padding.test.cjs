@@ -1,8 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("./helpers/chat-stream-source.cjs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const REAL_MODEL_PAYLOAD = {
   task_id: 22802,
@@ -31,17 +29,9 @@ const UPDATE_FIELDS = [
 ];
 
 function loadDropEmptyPadding() {
-  const source = fs.readFileSync(
-    path.join(__dirname, "../src/app/api/ai/chat/stream/route.ts"),
-    "utf8"
-  );
-  const start = source.indexOf("function dropEmptyPadding");
-  assert.notEqual(start, -1, "dropEmptyPadding must exist in the chat route");
-  const end = source.indexOf("function withToolErrors<T", start);
-  const js = ts.transpileModule(source.slice(start, end), {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  return new Function(`${js}; return dropEmptyPadding;`)();
+  const { dropEmptyPadding } = loadModule("src/lib/ai/tools/execution.ts", new Proxy({}, { has: () => true, get: () => ({}) }));
+  assert.equal(typeof dropEmptyPadding, "function", "dropEmptyPadding must exist in the chat route");
+  return dropEmptyPadding;
 }
 
 const dropEmptyPadding = loadDropEmptyPadding();

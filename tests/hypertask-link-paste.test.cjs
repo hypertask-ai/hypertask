@@ -1,26 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const filename = path.join(
-  __dirname,
-  "..",
-  "src/components/RTE/Extensions/Hypertask-Links/parseHypertaskPasteUrl.ts",
-);
-const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const loaded = new Module(filename);
-loaded.filename = filename;
-loaded._compile(javascript, filename);
-
-const { createShareLookupUrl, parseHypertaskPasteUrl } = loaded.exports;
+const { createShareLookupUrl, parseHypertaskPasteUrl } = loadModule("src/components/RTE/Extensions/Hypertask-Links/parseHypertaskPasteUrl.ts");
 
 test("recognizes a standalone Hypertask detail URL", () => {
   assert.deepEqual(
