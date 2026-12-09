@@ -72,6 +72,7 @@ import {
 } from "@/lib/analytics/productPerformance";
 import { createAutoTitleGenerationCoordinator } from "@/lib/ai/autoTitleGeneration";
 import { bindCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
+import { getJsonWithResponse, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
 const useCreateTaskModalGlobalStates = () => {
   const autoTitleRecoveryEnabled = useFlag(HTPR_8031_AUTO_TITLE_FLAG);
@@ -692,19 +693,11 @@ const useCreateTaskModalGlobalStates = () => {
 
   async function handleAgentMention(agentId: string, taskId: number) {
     try {
-      const response = await fetch("/api/follower/createFollower", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          agentId,
-          taskId,
-          mentionById: currentUser.id,
-        }),
+      await postJson("/api/follower/createFollower", {
+        agentId,
+        taskId,
+        mentionById: currentUser.id,
       });
-      if (!response.ok) {
-        throw new Error(`Request failed with status code ${response.status}`);
-      }
     } catch (error) {
       console.log("🚀 ~ handleAgentMention ~ error:", error);
     }
@@ -717,47 +710,31 @@ const useCreateTaskModalGlobalStates = () => {
     console.log("already exist not", taskOwnerId === userId);
     if (taskOwnerId === userId) {
       console.log("you are owner");
-    } else {
-      try {
-        const response = await fetch("/api/follower/createFollower", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: userId,
-            taskId: task.id,
-            mentionById: currentUser?.id,
-          }),
-        });
-        if (!response.ok) {
-          throw new Error(`Request failed with status code ${response.status}`);
+      return;
+    }
+    try {
+      const { status } = await postJsonWithResponse("/api/follower/createFollower", {
+        userId: userId,
+        taskId: task.id,
+        mentionById: currentUser?.id,
+      });
+      if (status === 200) {
+        try {
+          await postJson("/api/notifications/sendEmailToFollower", {
+            receiver: userId,
+            sender: currentUser?.displayName,
+            taskTitle: task?.title,
+            taskLink: path,
+            taskId: task?.id,
+          });
+        } catch (error) {
+          console.log("error sending mail");
         }
-        if (response.status === 200) {
-          try {
-            const notificationResponse = await fetch("/api/notifications/sendEmailToFollower", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                receiver: userId,
-                sender: currentUser?.displayName,
-                taskTitle: task?.title,
-                taskLink: path,
-                taskId: task?.id,
-              }),
-            });
-            if (!notificationResponse.ok) {
-              throw new Error(`Request failed with status code ${notificationResponse.status}`);
-            }
-          } catch (error) {
-            console.log("error sending mail");
-          }
-        } else if (response.status === 201) {
-          console.log("You are Already in Assignees");
-        }
-      } catch (error) {
-        console.log(error);
+      } else if (status === 201) {
+        console.log("You are Already in Assignees");
       }
+    } catch (error) {
+      console.log(error);
     }
   };
 
@@ -776,15 +753,12 @@ const useCreateTaskModalGlobalStates = () => {
       }
       query.set("position", createTaskModal.column_payload?.position ?? "top");
 
-      const response = await fetch(`/api/tasks/createGlobally?${query}`, {
-        credentials: "same-origin",
-        signal: controller.signal,
-      });
-      if (
-        response.ok &&
-        sectionDefaultsRequestRef.current === controller
-      ) {
-        const data = await response.json();
+      const { data } = await getJsonWithResponse<{
+        sectionId: number;
+        section: string;
+        ranking: string;
+      }>(`/api/tasks/createGlobally?${query}`, { signal: controller.signal });
+      if (sectionDefaultsRequestRef.current === controller) {
         handleChange("status", {
           sectionId: data.sectionId,
           sectionIdx: 0,
