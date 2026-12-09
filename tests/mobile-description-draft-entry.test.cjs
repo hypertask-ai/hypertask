@@ -62,7 +62,7 @@ async function fixture(t, { mobile = true, hasDraft = false, hasDraftInit = fals
     "@/utils/api/Task Detail": { updateDraftHelper: () => { mutations.push("draft save"); return Promise.resolve({ status: 200 }); } },
     "@/hooks/General/useDebounceWithCancel": () => [() => mutations.push("draft debounce"), () => {}],
     "@/hooks/General/useGetUserDrafts": { USER_DRAFTS_QUERY_KEY: id => ["drafts", id] },
-    axios: { post: () => assert.fail("must not discard") },
+    "@/lib/httpClient": { postJsonWithResponse: () => assert.fail("must not discard") },
     "@/lib/constants/TaskDetail": { descriptionContainerId: "description-container" },
   });
   const { useTaskDetailEditorSave } = load("src/components/RTE/useTaskDetailEditorSave.tsx", {

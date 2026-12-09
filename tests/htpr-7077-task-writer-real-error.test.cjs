@@ -1,30 +1,13 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const failure = load(path.join(root, "src/utils/helperFunctions/describeTaskWriterFailure.ts"));
 const { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE } = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
 const flagName = "htpr-7077-task-writer-real-error";
 const genericMessage = "Could not write this task, try again";
-
-function moduleWithStubs(file, stubs) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => (id in stubs ? stubs[id] : id.startsWith("@/") || id.startsWith("./") ? {} : require(id)),
-    ReadableStream, Response, TextEncoder, TextDecoder, Error, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-  }, { filename });
-  return loadedModule.exports;
-}
 
 function allowanceError() {
   const error = new Error(SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE);
@@ -60,7 +43,7 @@ async function post({ enabled = true, validate = true, output = "", error } = {}
     },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
-  const route = moduleWithStubs("src/app/api/ai/task-writer/route.ts", stubs);
+  const route = loadModule("src/app/api/ai/task-writer/route.ts", stubs);
   const response = await route.POST({ json: async () => ({ projectId: 7077, PROMPT: "Write a task", aiMode: "AiTaskWriter" }) });
   return { content: await response.text(), checks };
 }

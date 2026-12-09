@@ -131,7 +131,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
   const common = { "react-hot-toast": { default: noop }, "@/lib/errors/userError": { notifyError: () => {} }, "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": constants };
   const useActions = load("src/app/detail/[...slug]/useTaskDetailCommentActions.tsx", {
     ...common, "@prisma/client": {}, "@/utils/helperFunctions/hasFigmaEmbed": { hasFigmaEmbed: () => false },
-    "axios": { default: { post: async () => assert.fail("Unexpected blocker write") } },
+    "@/lib/httpClient": { postJsonWithResponse: async () => assert.fail("Unexpected blocker write") },
     "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
     "@/components/Modals/LinksModal/visibleLinks": {},
   }, "useTaskDetailCommentActions");
