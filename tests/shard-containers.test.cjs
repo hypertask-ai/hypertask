@@ -80,3 +80,27 @@ test("the printed lines are the key=value pairs $GITHUB_OUTPUT accepts", async (
     for (const line of outputLines(needed)) assert.match(line, /^[A-Za-z_]+=[^\n]*$/);
   }
 });
+
+test("every pg_isready probe waits for the container's TCP server", () => {
+  const files = [
+    ...readdirSync("tests")
+      .filter((name) => name.endsWith("-postgres.test.cjs"))
+      .map((name) => path.join("tests", name)),
+    path.join("tests", "fixtures", "agent-token-backfill", "lib.mjs"),
+  ];
+  const probes = [];
+  for (const file of files) {
+    const body = readFileSync(file, "utf8");
+    for (let at = body.indexOf("pg_isready"); at !== -1; at = body.indexOf("pg_isready", at + 1)) {
+      probes.push({ file, line: body.slice(0, at).split("\n").length, call: body.slice(at, at + 120) });
+    }
+  }
+  assert.ok(probes.length > 0, "postgres suites must actually probe the server before connecting");
+  for (const { file, line, call } of probes) {
+    assert.match(
+      call,
+      /-h["',\s]+127\.0\.0\.1/,
+      `${file}:${line} probes pg_isready without -h 127.0.0.1. The image serves a Unix-socket-only server while initdb runs and then shuts it down, so a socket probe reports ready a moment before the real TCP server exists and the next psql or Prisma connection dies with FATAL: the database system is shutting down. Add -h 127.0.0.1 -p 5432 to that probe.`,
+    );
+  }
+});

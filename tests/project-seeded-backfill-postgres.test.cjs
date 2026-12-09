@@ -32,7 +32,7 @@ function psql(container, sql) {
 
 async function waitForPostgres(container) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (run("docker", ["exec", container, "pg_isready", "-U", "ht", "-d", "ht_seeded"]).status === 0) return;
+    if (run("docker", ["exec", container, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "ht", "-d", "ht_seeded"]).status === 0) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   assert.fail("throwaway PostgreSQL did not become ready within 30 seconds");
