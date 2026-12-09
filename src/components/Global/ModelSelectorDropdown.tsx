@@ -18,8 +18,6 @@ import {
   aiModelDefinitions,
   AUTO_MODEL_OPTION_ID,
   toAutoModelOption,
-  aiModelOptions,
-  isAiModelOptionVisible,
   isGrokGemini4ModelKey,
   isHtpr8207ModelKey,
   defaultAiModelOption,
@@ -68,30 +66,18 @@ import {
   isGuestAllowedModelKey,
 } from "@/lib/demo/guestModels";
 
-type Submenu = "model" | "effort";
-type SubmenuPlacement =
-  | "right"
-  | "left"
-  | "above"
-  | "below"
-  | "right-up"
-  | "left-up";
-
-const MENU_WIDTH_PX = 250;
-const MOBILE_MENU_WIDTH_PX = 210;
-const VIEWPORT_GUTTER_PX = 8;
-
-const thinkingEffortLabels: Record<TAiThinkingEffort, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-};
-
-const effortNotes: Record<TAiEffort, string> = {
-  light: "fastest",
-  standard: "balanced",
-  high: "deep reasoning",
-};
+import {
+  MENU_WIDTH_PX,
+  MOBILE_MENU_WIDTH_PX,
+  VIEWPORT_GUTTER_PX,
+  effortNotes,
+  thinkingEffortLabels,
+  getMenuModelOptions,
+  getAvailableModelOptions,
+  getVisibleModelOptions,
+  type Submenu,
+  type SubmenuPlacement,
+} from "./modelSelectorHelpers";
 
 const AIModelDropDownList = ({
   optionCallback,
@@ -159,12 +145,7 @@ const AIModelDropDownList = ({
   const { enabledProviders, isLoading: providerSettingsLoading, ownKeyOnly } =
     useTeamAiProviders(resolvedTeamId);
   const forcedProvider = alwaysUseThisKey && !ownKeyOnly ? forcedByokProvider(scopedBilling?.byokProviderFlags) : null;
-  const menuModelOptions: TAiModelOption[] = [];
-  for (const option of visibleModelOptions) {
-    if (!forcedProvider || modelOptionMatchesForcedKey(option, forcedProvider)) {
-      menuModelOptions.push(option);
-    }
-  }
+  const menuModelOptions = getMenuModelOptions(visibleModelOptions, forcedProvider);
   const customEndpoint = useTeamCustomEndpoint(resolvedTeamId);
   const enabledProviderSet = useMemo(
     () => new Set(enabledProviders),
@@ -189,18 +170,9 @@ const AIModelDropDownList = ({
   );
   const availableOptions = useMemo(
     () =>
-      menuModelOptions.filter((option) => {
-        if (!listedIds.has(option.id)) return false;
-        if (isGuest) return isGuestAllowedModelKey(option.modelKey);
-        if (forcedProvider) return option.source !== "custom" || customEndpoint.configured;
-        if (option.source === "custom") return customEndpoint.configured;
-        if (!respectTeamAvailability) return true;
-        const definition = getAiModelDefinition(option.modelKey);
-        return Boolean(
-          definition &&
-            definition.provider !== "custom" &&
-            enabledProviderSet.has(definition.provider)
-        );
+      getAvailableModelOptions(menuModelOptions, {
+        listedIds, isGuest, forcedProvider, customEndpoint,
+        respectTeamAvailability, enabledProviderSet,
       }),
     [
       customEndpoint.configured,
@@ -970,13 +942,7 @@ const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
-  const gatedModelOptions = grokGemini4Enabled
-    ? aiModelOptions
-    : aiModelOptions.filter((option) => !isGrokGemini4ModelKey(option.modelKey));
-  const ticketModelOptions = gatedModelOptions;
-  const visibleModelOptions = haikuDefaultEnabled || haiku55Enabled
-    ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
-    : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));
+  const visibleModelOptions = getVisibleModelOptions(grokGemini4Enabled, haikuDefaultEnabled, haiku55Enabled);
   return <AIModelDropDownList {...props} haikuDefaultEnabled={haikuDefaultEnabled} haiku55Enabled={haiku55Enabled} visibleModelOptions={visibleModelOptions} />;
 };
 

@@ -1,7 +1,7 @@
 
 "use client";
 import { useAiChatAutoOpen } from "@/hooks/General/useAiChatAutoOpen";
-import { HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
+import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG } from "@/lib/flags/keys";
 import { useAccountSwitchShortcut } from "@/hooks/General/useAccountSwitchShortcut";
 import {
   lazy,
@@ -131,7 +131,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
-import { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts";
 import { sidebarChatTypingBlocksShortcuts, sidebarChatTypingCapture } from "@/lib/keyboard/sidebarChatTyping";
 import { isControlQFocusShortcut } from "@/lib/aiChat/chatFocusShortcut";
 import { shouldRenderGlobalCommandMenu } from "@/lib/constants/commandCenterShortcut";
@@ -345,8 +344,6 @@ export default function GlobalProvider({
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
   useTaskBoxOutlinesFlag();
-  const myTasksSingleCommandCenter = useFlag(HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG);
-  const keepSidebarChatTyping = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
   const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   useAccountSwitchShortcut(accountSwitchShortcut && authenticatedUserId !== null);
   const isApple = useDeviceContext();
@@ -1233,10 +1230,10 @@ export default function GlobalProvider({
     }
   }, [pathname, showAiChatInterface, closeAIChatInterface]);
 
-  useEffect(keepSidebarChatTyping ? () => {
+  useEffect(() => {
     document.addEventListener("keydown", sidebarChatTypingCapture, true);
     return () => document.removeEventListener("keydown", sidebarChatTypingCapture, true);
-  } : () => {}, [keepSidebarChatTyping]);
+  }, []);
 
   useEffect(() => {
     document.addEventListener("keydown", handleKeyPress);
@@ -1380,7 +1377,7 @@ export default function GlobalProvider({
 
       {authenticatedUserId !== null &&
         showCommands.show &&
-        shouldRenderGlobalCommandMenu(pathname, myTasksSingleCommandCenter) && <HypertasksCommands />}
+        shouldRenderGlobalCommandMenu(pathname, true) && <HypertasksCommands />}
 
       {authenticatedUserId !== null && showCommands.show && pathname === "/new" && <HypertasksCommands />}
       {inboxFavicon && <InboxFavicon accountId={currentUser && !isGuestUser(currentUser) ? currentUser.id : 0} enabled={secondaryStartupEnabled} />}

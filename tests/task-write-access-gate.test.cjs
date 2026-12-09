@@ -6,6 +6,7 @@ const path = require("node:path");
 test("only server-internal callers opt out of the membership check", () => {
   const allowed = new Set([
     "src/utils/controllers/tasks/single.ts",
+    "src/utils/controllers/tasks/singleTaskHelpers.ts",
     "src/utils/controllers/tasks/sweepAutoArchive.ts",
     "src/app/api/webhooks/github/route.ts",
     "src/app/api/cron/slack-thread-summaries/route.ts",

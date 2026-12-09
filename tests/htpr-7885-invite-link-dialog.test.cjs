@@ -10,7 +10,6 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 const { load: loadRoute } = require("./task-route-loader.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-const flagKey = "htpr-7885-invite-link-dialog";
 const { CommandMode } = loadRoute("src/models/enums.ts", {});
 const { getNextRouterAwareHistoryState } = loadRoute("src/lib/navigation/nextHistoryState.ts", {});
 const state = load("src/lib/state.tsx", { "@/hooks/General/useHydrated": { useHydrated: () => true } });
@@ -28,7 +27,7 @@ function sourceNode(file, predicate) {
   return found.getText(tree);
 }
 
-function inviteLinkComponent(atoms, flags) {
+function inviteLinkComponent(atoms) {
   const source = read("src/app/[...boardURL]/LandingPage.tsx");
   const start = source.indexOf("const inviteRequested =");
   const end = source.indexOf("const readyBoardRender =", start);
@@ -38,8 +37,6 @@ function inviteLinkComponent(atoms, flags) {
     const { useRecoilState, useRecoilValue, useSetRecoilState } = state;
     const { showCommandsAtom, currentProjectAtom } = atoms;
     const HTPR_7028_FIRST_TASK_EMAIL_FLAG = "htpr-7028-first-task-email";
-    const HTPR_7885_INVITE_LINK_DIALOG_FLAG = "htpr-7885-invite-link-dialog";
-    const useFlag = (key) => flags[key] === true;
     function InviteLink({ settings }) {
       const { searchParams, authenticated, isGuest, boardDataReady, currentBoardAccessStatus,
         readyProject, requestedProjectId, user, isMblForChat } = settings;
@@ -47,8 +44,8 @@ function inviteLinkComponent(atoms, flags) {
       return null;
     }
   `);
-  return new Function("React", "state", "atoms", "flags", "CommandMode", "getNextRouterAwareHistoryState", `${code}\nreturn InviteLink;`)(
-    React, state, atoms, flags, CommandMode, getNextRouterAwareHistoryState,
+  return new Function("React", "state", "atoms", "CommandMode", "getNextRouterAwareHistoryState", `${code}\nreturn InviteLink;`)(
+    React, state, atoms, CommandMode, getNextRouterAwareHistoryState,
   );
 }
 
@@ -62,8 +59,7 @@ async function withInvite(options, check) {
   const commandDeclaration = sourceNode("src/store/index.ts", (node, tree) => ts.isVariableDeclaration(node) && node.name.getText(tree) === "showCommandsAtom");
   const showCommandsAtom = new Function("atom", "CommandMode", compile(`return ${commandDeclaration.slice(commandDeclaration.indexOf("=") + 1)};`))(state.atom, CommandMode);
   const currentProjectAtom = state.atom({ key: "invite-link-project", default: { id: 7 } });
-  const flags = { [flagKey]: options.enabled !== false };
-  const InviteLink = inviteLinkComponent({ showCommandsAtom, currentProjectAtom }, flags);
+  const InviteLink = inviteLinkComponent({ showCommandsAtom, currentProjectAtom });
   const resetEffect = sourceNode("src/components/ProviderGlobal/GloablProviders.tsx", (node, tree) =>
     ts.isCallExpression(node) && node.expression.getText(tree) === "useEffect" && node.arguments[0]?.getText(tree).trim() === "() => {\n    resetShowCommands();\n  }");
   const useStartupReset = new Function("useEffect", "resetShowCommands", "pathname", compile(resetEffect));
@@ -110,7 +106,7 @@ async function withInvite(options, check) {
   }
 }
 
-test("flag on restores InviteMember after startup reset, then consumes the link without reopening on close", async () => {
+test("a desktop link restores InviteMember after startup reset, then consumes the link without reopening on close", async () => {
   await withInvite({}, async ({ store, showCommandsAtom, writes, visibleModes, strips, render, close }) => {
     assert.deepEqual(writes.map(({ show, mode, invite }) => [show, mode, invite]), [
       [true, CommandMode.InviteMember, "1"],
@@ -133,23 +129,22 @@ test("flag on restores InviteMember after startup reset, then consumes the link 
   });
 });
 
-for (const [name, options] of [["flag off", { enabled: false }], ["phone", { mobile: true }]]) {
-  test(`${name} keeps the existing one-shot link behavior and does not reopen after startup reset`, async () => {
-    await withInvite(options, async ({ store, showCommandsAtom, writes, strips, visibleModes, render }) => {
-      assert.deepEqual(writes.map(({ show, mode, invite }) => [show, mode, invite]), [
-        [true, CommandMode.InviteMember, "1"],
-        [false, CommandMode.Command, null],
-      ]);
-      assert.deepEqual(store.get(showCommandsAtom), { show: false, mode: CommandMode.Command });
-      assert.equal(document.querySelector('[role="dialog"]'), null);
-      assert.deepEqual(visibleModes, []);
-      assert.equal(strips.length, 1);
-      assert.equal(window.location.search, "?id=7&view=board");
-      await render();
-      assert.equal(writes.filter(({ show }) => show).length, 1);
-    });
+test("phone keeps the existing one-shot link behavior and does not reopen after startup reset", async () => {
+  const options = { mobile: true };
+  await withInvite(options, async ({ store, showCommandsAtom, writes, strips, visibleModes, render }) => {
+    assert.deepEqual(writes.map(({ show, mode, invite }) => [show, mode, invite]), [
+      [true, CommandMode.InviteMember, "1"],
+      [false, CommandMode.Command, null],
+    ]);
+    assert.deepEqual(store.get(showCommandsAtom), { show: false, mode: CommandMode.Command });
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.deepEqual(visibleModes, []);
+    assert.equal(strips.length, 1);
+    assert.equal(window.location.search, "?id=7&view=board");
+    await render();
+    assert.equal(writes.filter(({ show }) => show).length, 1);
   });
-}
+});
 
 test("a ready desktop link without the startup race opens once and does not reopen after a user closes it", async () => {
   await withInvite({ settings: { boardDataReady: false } }, async ({ writes, settings, render, close, visibleModes, strips }) => {
@@ -184,19 +179,3 @@ for (const [name, options] of [
     });
   });
 }
-
-test("invite-link flag follows the approved low-risk bugfix definition", () => {
-  const definition = loadRoute("src/lib/flags/definitions/htpr-7885-invite-link-dialog.ts", {});
-  assert.equal(definition.HTPR_7885_INVITE_LINK_DIALOG_FLAG, flagKey);
-  assert.deepEqual(definition.default, {
-    key: flagKey,
-    kind: "bugfix",
-    defaultMode: "EVERYONE",
-    shippedOn: "2026-10-25",
-    description: "Restores the invite dialog for desktop board links carrying invite=1 after the startup palette reset.",
-    releaseRisk: {
-      risk: "small",
-      reason: "Only re-opens the invite dialog for a board link carrying invite=1 on desktop. Off keeps today's behavior; phone and board Invite button behavior are unchanged.",
-    },
-  });
-});

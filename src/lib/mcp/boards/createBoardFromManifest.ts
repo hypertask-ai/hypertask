@@ -1,3 +1,4 @@
+import { ServerError } from '@/lib/api/refusalError'
 import { LogType, Status, type Priority, type Estimate } from '@prisma/client'
 import prisma from '@/lib/prisma'
 import { generalConfig } from '@/lib/configs/general.config'
@@ -148,7 +149,7 @@ export async function createBoardFromManifest(
     })
 
     if (!projectRow.uniqueIdentifier) {
-      throw new Error('Could not assign project unique identifier')
+      throw new ServerError('Could not assign project unique identifier')
     }
 
     const sectionRows = await prisma.section.findMany({
@@ -160,7 +161,7 @@ export async function createBoardFromManifest(
     const sectionIdByIndex = manifest.sections.map((s, idx) => {
       const sec = titleToSection.get(s.title)
       if (!sec) {
-        throw new Error(`Section "${s.title}" missing after create (index ${idx})`)
+        throw new ServerError(`Section "${s.title}" missing after create (index ${idx})`)
       }
       return sec.id
     })
@@ -191,7 +192,7 @@ export async function createBoardFromManifest(
       const labelIds = task.labelNames.map((n) => {
         const id = nameToLabelId.get(n)
         if (!id) {
-          throw new Error(`Label id missing for "${n}"`)
+          throw new ServerError(`Label id missing for "${n}"`)
         }
         return id
       })
@@ -215,7 +216,7 @@ export async function createBoardFromManifest(
 
       const uniqueIndex = createdTask.uniqueIndex
       if (uniqueIndex == null) {
-        throw new Error('Created task is missing uniqueIndex')
+        throw new ServerError('Created task is missing uniqueIndex')
       }
 
       tasksOut.push({
@@ -283,13 +284,13 @@ export async function createBoardFromManifest(
       }
       createLog(createLogBody)
     } catch (sideEffectErr) {
-      console.error('[MCP Create Board] log after success:', sideEffectErr)
+      console.warn('[MCP Create Board] log after success:', sideEffectErr)
     }
 
     try {
       processAnalyticsIntentSoon(await enqueueBoardCreated(prisma, projectId, creation.method, { userId, agentId: creation.agentId }, project.createdAt))
     } catch {
-      console.error('[saved-work-analytics] intent enqueue failed')
+      console.warn('[saved-work-analytics] intent enqueue failed')
     }
     return result
   } catch (err) {
@@ -389,7 +390,7 @@ async function createManifestBoardAtomically(
     }
     const pointer = creation.firstTaskPointerIndex == null ? null : tasks[creation.firstTaskPointerIndex]
     if (creation.firstTaskPointerIndex != null && !pointer) {
-      throw new Error('First task pointer is missing from manifest')
+      throw new ServerError('First task pointer is missing from manifest')
     }
     if (tasks.length > 0 || pointer) {
       await tx.project.update({
@@ -436,7 +437,7 @@ async function createManifestBoardAtomically(
     }),
   ]).then((results) => {
     for (const result of results) {
-      if (result.status === 'rejected') console.error('[MCP Create Board] post-create handoff failed:', result.reason)
+      if (result.status === 'rejected') console.warn('[MCP Create Board] post-create handoff failed:', result.reason)
     }
   }))
   try {
@@ -446,7 +447,7 @@ async function createManifestBoardAtomically(
       type: LogType.Board, status: Status.Normal, LoggedById: userId,
     })
   } catch (error) {
-    console.error('[MCP Create Board] log after success:', error)
+    console.warn('[MCP Create Board] log after success:', error)
   }
   return committed.result
 }

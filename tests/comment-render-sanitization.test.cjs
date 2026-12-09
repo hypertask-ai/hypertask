@@ -1,20 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
-const source = fs.readFileSync(path.join(root,
-  "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/InnerHTMLComment.tsx"), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
 const noop = () => {};
 const mocks = {
   "next/dynamic": { __esModule: true, default: () => () => null },
@@ -29,13 +19,8 @@ const mocks = {
   "../ContextMenu/QuoteButton": { __esModule: true, default: () => null },
   "./CommentTldr": { __esModule: true, default: () => null },
 };
-const componentModule = { exports: {} };
-new Function("require", "module", "exports", compiled)(
-  (specifier) => mocks[specifier] ?? (specifier.startsWith("@/")
-    ? jiti(path.join(root, "src", specifier.slice(2))) : require(specifier)),
-  componentModule, componentModule.exports,
-);
-const InnerHTMLComment = componentModule.exports.default;
+const InnerHTMLComment = loadModule(
+  "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/InnerHTMLComment.tsx", mocks).default;
 function renderComment(commentText) {
   return new JSDOM(renderToStaticMarkup(React.createElement(InnerHTMLComment, {
     commentText, id: "comment-under-test", allowQuote: false,

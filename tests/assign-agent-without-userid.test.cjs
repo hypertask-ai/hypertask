@@ -1,12 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
+const stubs = {};
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 const owner = { id: 6, email: "owner@example.test", displayName: "Owner" };
@@ -78,17 +77,9 @@ stubModule("src/utils/controllers/assignees/assign.ts", {
   },
 });
 
-const jiti = require("jiti")(path.join(root, "tests/assign-agent-without-userid.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
+const { getProjectWhere } = loadModule("src/utils/controllers/projects/getAllIncludes.ts", stubs);
 
-const { getProjectWhere } = jiti(
-  path.join(root, "src/utils/controllers/projects/getAllIncludes.ts")
-);
-
-const route = jiti(path.join(root, "src/pages/api/assignees/assign.ts"));
+const route = loadModule("src/pages/api/assignees/assign.ts", stubs);
 const handler = typeof route === "function" ? route : route.default;
 
 function mockResponse() {

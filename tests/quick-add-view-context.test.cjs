@@ -7,9 +7,7 @@ const { load } = require("./helpers/create-view-context.cjs");
 
 const root = path.resolve(__dirname, "..");
 const emptyFilters = { addedFilters: [], matchFilters: "ALL" };
-const { planLimitRefusalMessage } = load("src/lib/planLimitsClient.ts", {
-  axios: { default: { isAxiosError: error => error?.isAxiosError === true } },
-});
+const { planLimitRefusalMessage } = load("src/lib/planLimitsClient.ts", {});
 const constants = load("src/lib/constants/constants.ts", {
   "../configs/general.config": { generalConfig: {} },
   "@/lib/aiModelOptions": { aiModelOptions: [], defaultAiModelOption: {} },
@@ -67,7 +65,7 @@ async function create({ activeFilters = emptyFilters, position = "bottom", view 
     "@/lib/state": { useRecoilValue: (atom) => atom === "project" ? project : { id: 6 } },
     "jotai": { useStore: () => ({ get: () => 0, set: () => {} }) },
     "@/utils/generateRank": { default: (before, after) => { assert.equal(before, position === "bottom" && existing ? "a" : undefined); assert.equal(after, position === "top" && existing ? "a" : undefined); return "rank-new"; } },
-    "axios": { default: { post: async (url, body) => { posts.push({ url, body }); if (error) throw error; return { status: 200, data: { ...body, id: 101, taskLabels: [] } }; } } },
+    "@/lib/httpClient": { postJsonWithResponse: async (url, body) => { posts.push({ url, body }); if (error) throw error; return { status: 200, data: { ...body, id: 101, taskLabels: [] } }; } },
     "./useUpdateTaskInBoards": { default: () => ({
       getProjectIdxAndAllData: async () => ({ allData, projectToUpdateIndex: 0 }),
       mutationHandler: (index, next, _all, tasksArg) => { assert.equal(index, 0); inserted = next[0].items; writtenSections = next; writtenTasks = tasksArg; },

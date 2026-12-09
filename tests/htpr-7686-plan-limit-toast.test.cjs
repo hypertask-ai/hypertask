@@ -6,13 +6,13 @@ const ts = require("typescript");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
+const { saveContentNavigation } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
 }).outputText;
 const loaded = { exports: {} };
 const stubs = {
-  axios: { __esModule: true, default: { isAxiosError: error => error?.isAxiosError === true } },
 };
 new Function("require", "module", "exports", compiled)(name => {
   assert.ok(Object.hasOwn(stubs, name), `Unexpected import: ${name}`);
@@ -27,13 +27,14 @@ const refusal = (status = 402, code = "PLAN_LIMIT_REACHED", text = message) => (
 
 test("axios 402 PLAN_LIMIT_REACHED returns the exact server message", () => {
   assert.equal(planLimitRefusalMessage(refusal()), message);
+  assert.equal(planLimitRefusalMessage({ response: refusal().response }), message);
 });
 
 test("other failures remain outside the new toast path", () => {
   for (const error of [
     refusal(500), refusal(402, "OTHER_ERROR"), refusal(402, null),
     refusal(402, "PLAN_LIMIT_REACHED", null), refusal(402, "PLAN_LIMIT_REACHED", 250),
-    { response: refusal().response }, { isAxiosError: true },
+    { response: {} }, { isAxiosError: true },
     { isAxiosError: true, response: { status: 402 } },
     new Error("Network error"), null, undefined,
   ]) assert.equal(planLimitRefusalMessage(error), null);
@@ -139,7 +140,7 @@ test("board refusal signal crosses useSections without clearing quick entry or a
       generateRanking: () => "rank", getActiveFiltersFromProject: () => ({}),
       getNewTaskViewDefaults: () => ({ tags: viewDefaults ? [{}] : [], assignees: [] }),
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
-      axios: { post: async () => { throw error; } },
+      postJsonWithResponse: async () => { throw error; },
       ...require("./helpers/create-view-context.cjs").load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
       showPlanLimitToast: enabled, planLimitRefusalMessage, quickAddShowsInColumn: false, toast: { error: text => toasts.push(text) },
       notifyError: (_error, { fallback }) => toasts.push(fallback),
@@ -205,7 +206,7 @@ test("a pending create save does not duplicate the attachment refusal already to
 
 function commentRedirect(enabled, upload, queued, toasts, verify = async () => ({ data: { success: true } })) {
   return evaluate(initializer(saveHook, "redirectAPI"), {
-    showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
+    saveContentNavigation, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
     axios: { post: verify },
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
@@ -348,7 +349,7 @@ test("uploadUrl, uploadFinalize and buffered fallback preserve raw 402 refusals 
       },
     };
     const dependencies = {
-      axios: { __esModule: true, default: axios },
+      "@/lib/httpClient": { postJsonWithResponse: axios.post, postFormDataWithResponse: axios.post },
       "@/lib/media/heicToJpeg": { planUploadFiles: async files => files.map(file => ({ file })), isHeicByMetadata: () => false },
       "@/lib/media/heicPreview": { isHeicPreviewUrl: () => false },
       "./directUpload": { directUploadContentType: type => type, getDirectUploadSizeError: () => null },

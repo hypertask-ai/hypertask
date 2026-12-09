@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { getJsonWithResponse, postJson } from "@/lib/httpClient";
 import type { TAiModelPreferences } from "@/lib/aiModelPreferences";
 import type { BoardSortMode } from "@/lib/configs/boardSortMode.config";
 import type { ISnippet } from "@/lib/snippets";
@@ -99,7 +99,7 @@ export const useAnnouncementMute = () => {
     const next = !current;
     setMutedOptimistic(next);
     try {
-      await axios.post("/api/users/preferences", { muteAnnouncements: next });
+      await postJson("/api/users/preferences", { muteAnnouncements: next });
     } catch {
       setMutedOptimistic(current);
     } finally {
@@ -118,7 +118,7 @@ export const fetchUserPreference = async (
       await consumeEarlyAppShellBootstrapSlice<IUserPreferences>("preferences");
     if (bootstrapped && !Array.isArray(bootstrapped)) return bootstrapped;
 
-    const response = await axios.get("/api/users/preferences");
+    const response = await getJsonWithResponse("/api/users/preferences");
     if (response.status == 200) {
       return response.data.settings as IUserPreferences;
     } else {

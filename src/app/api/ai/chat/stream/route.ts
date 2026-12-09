@@ -9,7 +9,7 @@ import { getCronServiceRequestUser } from "@/app/api/ai/_lib/cronServiceAuth";
 import { decodeHeartbeatTurnMessage } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7765_PARALLEL_CHATS_FLAG, HTPR_7048_CTRLJ_CHAT_LEASE_FLAG, HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
+import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import { ensureNativeChatTurn, findNativeAssistantReplay } from "@/app/api/ai/chat/stream/ensureNativeChatTurn";
 import { resolveAiUsageTaskId } from "@/app/api/ai/_lib/currentTaskContext";
 
@@ -213,14 +213,14 @@ export async function POST(request: NextRequest) {
   const { selected, titleByokApiKey, streamCredential, streamModelOption, gatewayTags, usageProjectId, actingAgent, teamProviderSettings, trustedChatSessionId } = turnModel;
 
   const streamId = body.stream_id ?? randomUUID();
-  const isolateAgentLease = !!actingAgent && await isFeatureEnabled(HTPR_7048_CTRLJ_CHAT_LEASE_FLAG, dbUser.id);
+  const isolateAgentLease = !!actingAgent;
   const streamLease = await acquireAiChatStreamLease(
     dbUser.id,
     body.session_id ? { sessionId: body.session_id, streamId } : undefined,
     undefined,
     actingAgent?.id,
     isolateAgentLease,
-    await isFeatureEnabled(HTPR_7765_PARALLEL_CHATS_FLAG, dbUser.id),
+    true,
   );
   if (streamLease === "busy") {
     return createSseErrorResponse(

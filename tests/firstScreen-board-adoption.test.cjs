@@ -164,8 +164,7 @@ test('delayed document metadata preserves a newer scoped catch-up without resurr
   const { FirstScreenSurfaceProvider } = require('../src/lib/firstScreen/SurfaceContext.tsx');
   const { useGetAllBoards } = require('../src/hooks/Homepage/useGetBoards.ts');
   const { patchProjectIntoCache } = require('../src/utils/api/Homepage/index.ts');
-  const axios = require('axios').default;
-  const originalPost = axios.post;
+  const originalFetch = global.fetch;
   const seed = { ...snapshot, fetchedAt: new Date().toISOString(), now: new Date().toISOString(),
     display: { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'board',
       theme: 'porcelain', railCollapsed: true, quickTips: true, draftsFirst: false } };
@@ -178,9 +177,9 @@ test('delayed document metadata preserves a newer scoped catch-up without resurr
       Object.assign(global, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
       let releaseMetadata, metadataStarted, query, pending;
       const started = new Promise(resolve => { metadataStarted = resolve; });
-      axios.post = async url => {
+      global.fetch = async url => {
         assert.equal(url, '/api/projects/getAll'); metadataStarted();
-        return new Promise(resolve => { releaseMetadata = () => resolve({ data: revoked ? [] : [project] }); });
+        return new Promise(resolve => { releaseMetadata = () => resolve(new Response(JSON.stringify(revoked ? [] : [project]))); });
       };
       function Board() { query = useGetAllBoards({ id: 985 }, '15', { enabled: false }); return null; }
       const instance = createRoot(document.getElementById('root'));
@@ -204,7 +203,7 @@ test('delayed document metadata preserves a newer scoped catch-up without resurr
         for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete global[key]; else global[key] = value; }
       }
     }
-  } finally { axios.post = originalPost; }
+  } finally { global.fetch = originalFetch; }
 });
 
 test('document critical references do not stream real cards into JavaScript-only hidden segments', async () => {

@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const jwt = require("jsonwebtoken");
 const { NextRequest } = require("next/server");
 
@@ -21,9 +22,10 @@ process.env[SIGNING_KEY_ENV] = TEST_SIGNING_KEY;
 process.env.JWT_ISSUER = "hypertask";
 process.env.JWT_OAUTH_AUDIENCE = "https://mcp.hypertask.ai";
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 const owner = { id: 6, email: "owner@example.test", displayName: "Owner" };
@@ -70,12 +72,6 @@ stubModule("src/lib/prisma.ts", {
   },
 });
 
-const jiti = require("jiti")(path.join(root, "tests/agent-token-hash.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-
 const {
   agentTokenCredentialFields,
   agentTokenMatchesStored,
@@ -84,7 +80,7 @@ const {
   hashAgentToken,
   storedAgentTokenGeneration,
   validateMcpAuth,
-} = jiti(path.join(root, "src/lib/mcp/auth.ts"));
+} = loadModule("src/lib/mcp/auth.ts", stubs);
 
 function requestWith(token) {
   return new NextRequest("https://app.hypertask.ai/api/mcp/tasks/list", {
@@ -306,7 +302,7 @@ test("another JWT_SECRET-signed flow cannot claim its way out of the digest chec
 test("a credential cannot donate authority across owners", async () => {
   mintAndStore();
   const generation = state.agent.mcpTokenJti;
-  const foreignLookup = await require(path.join(root, "src/lib/prisma.ts"))
+  const foreignLookup = await stubs["@/lib/prisma"]
     .default.agent.findFirst({
       where: { id: agentId, userId: owner.id + 1, revokedAt: null },
       select: { mcpTokenJti: true },

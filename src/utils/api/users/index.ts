@@ -1,10 +1,10 @@
+import { postJsonWithResponse } from "@/lib/httpClient";
 import globalConstants from "@/lib/constants";
 import { IUser } from "@/models/model";
-import axiosClient, { ApiResponse } from "@/utils/axiosClient";
-import axios from "axios";
+import { httpClient, type ApiResponse } from "@/lib/api/httpClient";
 
 export const addDevice = async (fcmToken: string) => {
-  const response = await axios.post(`/api/users/addDevice`, { fcmToken: fcmToken });
+  const response = await postJsonWithResponse(`/api/users/addDevice`, { fcmToken: fcmToken });
   return response.data
 
 }
@@ -28,6 +28,6 @@ type TRes = {
 
 export const USER_API_CONTROLLER = {
   getorUpdateUser: async (payload: TReqPayload): Promise<ApiResponse<TRes>> => {
-    return axiosClient.post<TRes>(globalConstants.GetORUpdateUserAPIRoute, payload);
+    return httpClient.post<TRes>(globalConstants.GetORUpdateUserAPIRoute, payload);
   },
 }

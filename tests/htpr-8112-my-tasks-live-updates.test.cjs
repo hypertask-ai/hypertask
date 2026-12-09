@@ -1,17 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { NextRequest, NextResponse } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const scopesModule = { exports: {} };
-new Function("exports", ts.transpileModule(
-  fs.readFileSync(path.join(root, "src/lib/myTasksScopes.ts"), "utf8"),
-  { compilerOptions: { module: ts.ModuleKind.CommonJS } },
-).outputText)(scopesModule.exports);
-const scopes = scopesModule.exports;
 const keys = {};
 
 function fixture(userId = 985) {
@@ -25,7 +16,6 @@ function fixture(userId = 985) {
       return false;
     } },
     "@/lib/flags/keys": keys,
-    "@/lib/myTasksScopes": scopes,
     "@/utils/controllers/tasks/myTasks": { default: async (...args) => {
       calls.push(["tasks", ...args]);
       return payload;
@@ -35,16 +25,7 @@ function fixture(userId = 985) {
       return { json: [{ id: 7049 }, { id: 7283 }] };
     } },
   };
-  const filename = path.join(root, "src/app/api/my-tasks/route.ts");
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: false },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("module", "exports", "require", compiled)(loadedModule, loadedModule.exports, (name) => {
-    assert.ok(name in stubs, `Unexpected dependency: ${name}`);
-    return stubs[name];
-  });
-  return { GET: loadedModule.exports.GET, calls, payload };
+  return { GET: loadModule("src/app/api/my-tasks/route.ts", stubs).GET, calls, payload };
 }
 
 test("My Tasks GET always loads snoozed rows without a retired snooze flag check", async () => {

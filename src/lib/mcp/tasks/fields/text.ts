@@ -1,3 +1,4 @@
+import { forwardedRefusal, ServerError } from '@/lib/api/refusal';
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { persistUrlsForDescription } from "@/utils/controllers/urls/extractUrlsFromContent";
 import { sanitizeRichHtml } from "@/utils/helperFunctions/sanitizeRichHtml";
@@ -42,12 +43,12 @@ export async function updateTaskText(context: TaskUpdateFieldContext, task: Task
             })
         }, saveDeadline)
         if (!singleResponse.ok) {
-            throw new Error(
-                toErrorMessage(
-                    singleResponse.data,
-                    `Task update failed: ${singleResponse.status}`
-                )
+            const message = toErrorMessage(
+                singleResponse.data,
+                `Task update failed: ${singleResponse.status}`
             )
+            const code = (singleResponse.data as { code?: unknown } | null)?.code
+            throw (typeof code === 'string' ? forwardedRefusal(singleResponse.status, code, message, 'title') : null) ?? new ServerError(message)
         }
         saved = true;
         if (sanitizedDescription) {

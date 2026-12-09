@@ -1,11 +1,10 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { NextRequest } = require('next/server')
-const root = path.resolve(__dirname, '..')
+const stubs = {}
 const stub = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubs[file.replace(/^src\//, '@/').replace(/\.tsx?$/, '')] = exports
 }
 let authorized, userId, counts, calls, redisFails, authRequests
 stub('src/lib/mcp/auth.ts', {
@@ -33,8 +32,7 @@ stub('src/lib/redis.ts', { getRedis: async () => {
     return count
   } }
 } })
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-const cli = jiti('../src/app/api/mcp/cli-error/route.ts')
+const cli = loadModule('src/app/api/mcp/cli-error/route.ts', stubs)
 const report = { command: 'task create', error: 'ApiFailure', status: 503, version: '0.2.0', os: 'linux' }
 const request = (body = report) => new NextRequest('https://api.hypertask.ai/api/mcp/cli-error', {
   method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' },
