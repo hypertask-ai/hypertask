@@ -99,6 +99,7 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
   };
   const router = { replace: route => { routes.push(route); remountComposer(); } };
   const { default: Chat } = load("src/app/chat/Chat.tsx", {
+    "./chatRailHelpers": load("src/app/chat/chatRailHelpers.ts"),
     react,
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: shared }) },
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },

@@ -28,6 +28,7 @@ const { taskDetailNavigationKeymap } = load("src/app/detail/[...slug]/taskDetail
   "@/lib/taskDetailArchiveNavigation": { shouldAdvanceAfterNotificationArchive: () => false },
   "@/models/enums": { CommandMode: {} },
   "@/lib/constants/keyboard-handler": { KeyCodes },
+  "@/lib/errors/userError": { notifyError: () => {} },
 });
 
 function pressCopyShortcut(sharedLink, shiftKey) {
