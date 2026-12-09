@@ -51,19 +51,21 @@ for (const mobile of [false, true]) {
     assert.deepEqual(on.link.sort(), ["flex", "flex-wrap", "gap-1.5", "items-center", "pl-3", "pr-2", "py-2"].sort());
   });
 
-  test(`${mobile ? "phone" : "desktop"} active and blocked cards carry one 4px stroke and 8px padding`, () => {
-    for (const [props, stroke] of [
-      [{ active: true }, "border-white-black"],
-      [{ blocked: true }, "border-[hsl(0_62.8%_30.6%)]"],
-      [{ active: true, blocked: true }, "border-[hsl(0_62.8%_30.6%)]"],
+  test(`${mobile ? "phone" : "desktop"} active and blocked cards paint one bar on the card edge and keep 12px padding`, () => {
+    for (const [props, bar, color] of [
+      [{ active: true }, "before:border-l-2", "before:border-selected-item-border"],
+      [{ blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"],
+      [{ active: true, blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"],
     ]) {
       const on = parts(mobile, props);
-      assert.ok(on.card.includes("border-l-4"), `${JSON.stringify(props)} keeps the 4px stroke`);
+      assert.ok(on.card.includes("border-l-0"), `${JSON.stringify(props)} never shifts the card content`);
       assert.ok(!on.card.includes("hover:shadow-md"), "a stroked card keeps one shadow");
-      assert.ok(on.card.includes(stroke));
+      assert.ok(on.card.includes(bar), `${JSON.stringify(props)} paints its bar on the card edge`);
+      assert.ok(on.card.includes(color), `${JSON.stringify(props)} keeps its bar colour`);
+      assert.ok(!on.card.includes("border-l-4"), "no layout border stripe remains");
       assert.ok(!on.card.includes("border-l-[3px]"), "the blocked stripe is no longer 3px");
-      assert.ok(on.link.includes("p-2"));
-      assert.ok(!on.link.includes("pl-3"));
+      assert.ok(on.link.includes("pl-3"), "the content keeps its 12px inset");
+      assert.ok(!on.link.includes("p-2"));
     }
   });
 }

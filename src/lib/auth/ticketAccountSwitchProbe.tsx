@@ -9,6 +9,7 @@ import {
   submitTicketAccountSwitch,
   ticketAccountSwitchFlagOn,
 } from "@/lib/auth/ticketDetailLocator";
+import { HTPR_9754_ESCAPE_STAYS_ON_BOARD_FLAG } from "@/lib/flags/definitions/htpr-9754-escape-stays-on-board";
 
 export function TicketAccountSwitchProbe() {
   const pathname = usePathname() ?? "";
@@ -25,7 +26,7 @@ export function TicketAccountSwitchProbe() {
       void import("@/store").then((mod) => {
         submitTicketAccountSwitch(pathname, () => {
           store.set(mod.showAccountSwitcherAtom, true);
-        }, true);
+        }, flags?.[HTPR_9754_ESCAPE_STAYS_ON_BOARD_FLAG] === true);
       });
     };
     ask();

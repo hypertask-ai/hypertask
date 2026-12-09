@@ -163,9 +163,11 @@ test("focused and selected containers do not introduce vertical borders or paddi
       try {
         const card = dom.window.document.body.firstElementChild;
         const stroked = blocked || (state.active && !state.selected);
-        assert.ok(card.classList.contains(stroked ? "border-l-4" : "border-l-0"));
+        assert.ok(card.classList.contains("border-l-0"), "the bar paints on the card edge, not as layout padding");
+        assert.equal(card.className.includes("before:border-l-4"), blocked);
+        assert.equal(card.className.includes("before:border-l-2"), Boolean(stroked) && !blocked);
         assert.doesNotMatch(card.className, /(?:^|\s)(?:border(?:-[tyb])?(?:-\d+|-\[\d[^\]]*\])?|p[tyb]?-\S+)(?:\s|$)/);
-        assert.equal(card.querySelector("a").className, `flex items-center gap-1.5 flex-wrap ${stroked ? "p-2" : "py-2 pr-2 pl-3"}`);
+        assert.equal(card.querySelector("a").className, "flex items-center gap-1.5 flex-wrap py-2 pr-2 pl-3");
       } finally {
         dom.window.close();
       }
@@ -202,12 +204,13 @@ test("card selection and content layout keep the stable hover inset", () => {
   let opened = 0;
   const props = {
     task: { id: 42, projectId: 15, uniqueIndex: 42, ticketNumber: "HTPR-42", title: "Example card", notifications: [{ seen: false }], _count: { notifications: 1 }, parentTask: { ticketNumber: "HTPR-1", title: "Parent card" } },
-    currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false,
+    currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false, phoneHoldSelect: true,
     hover: false, hasDraft: false, openDetail: () => opened++, onSelectionClick: (id, event) => selections.push([id, event.shiftKey]),
   };
   try {
     for (const state of [{}, { selected: true }, { selectionMode: true }]) {
-      app.render(React.createElement(Card, { ...props, ...state }));
+      app.render(React.createElement(MobileViewContext.Provider, { value: true },
+        React.createElement(Card, { ...props, ...state })));
       const link = app.container.querySelector("a[href='/detail/project-15/42']");
       const button = app.container.querySelector("button[aria-label$='item']");
       const selecting = !!(state.selected || state.selectionMode);

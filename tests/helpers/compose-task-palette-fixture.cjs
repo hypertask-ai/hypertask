@@ -47,6 +47,11 @@ const oneWindowPerFile = () => {
   return (url) => {
     if (!state.dom) {
       state.dom = new JSDOM('<div id="root"></div>', { url: `https://example.test${url}` });
+      state.dom.window.matchMedia = (media) => ({
+        matches: false, media, onchange: null,
+        addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {},
+        dispatchEvent: () => false,
+      });
       const proto = state.dom.window.HTMLElement.prototype;
       proto.attachEvent = () => {};
       proto.detachEvent = () => {};

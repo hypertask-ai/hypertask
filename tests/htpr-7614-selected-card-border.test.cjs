@@ -55,7 +55,8 @@ for (const mobile of [false, true]) {
         for (const name of ["!outline-solid", "!outline-1", "!-outline-offset-1", "!outline-hypertasks-purple", "bg-kanban-active-cardbg", "rounded-[5px]", "kanban-task-card"]) {
           assert.ok(selected.includes(name), name);
         }
-        assert.ok(selected.includes(blocked ? "border-l-4" : "border-l-0"));
+        assert.ok(selected.includes("border-l-0"), "the bar paints on the card edge instead of shifting content");
+        assert.equal(selected.includes("before:border-l-4"), blocked, "only a blocked card paints the red bar on top");
         assert.equal(render(mobile, props).replace(/class="[^"]*"/g, ""),
           render(mobile, { selected: false, blocked, active }).replace(/class="[^"]*"/g, ""));
       }

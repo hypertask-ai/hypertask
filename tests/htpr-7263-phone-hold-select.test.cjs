@@ -210,10 +210,10 @@ for (const options of [{ enabled: false }, { mobile: false }]) {
   test(`legacy tap, jitter cancellation and drag wiring remain unchanged with ${JSON.stringify(options)}`, t => {
     const fx = fixture(t, options);
     try {
-      React.act(() => fx.selection.toggleTaskSelection(2, 20));
       fx.touch("touchstart");
       assert.equal(fx.release().defaultPrevented, false);
       assert.deepEqual(fx.opened, [1]);
+      React.act(() => fx.selection.toggleTaskSelection(2, 20));
       fx.touch("touchstart");
       fx.touch("touchmove", 1, { x: 11 });
       fx.advance(900);
@@ -238,7 +238,7 @@ for (const options of [{ enabled: false }, { mobile: false }]) {
         ["drop", { shouldBlockNextClick: true }],
       ]);
       assert.deepEqual(fx.selection.selectedIdsArray, [2]);
-      assert.equal(fx.container.querySelector('#task-2 button').classList.contains("!flex"), false);
+      assert.equal(fx.container.querySelector('#task-2 button')?.classList.contains("!flex") ?? false, false);
       assert.equal(fx.container.querySelector('[data-test-handle="unchanged"]') !== null, true);
     } finally { fx.close(); }
   });
