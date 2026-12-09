@@ -3,15 +3,15 @@
 ## Sub-features
 
 - `feature-map-in-app-feedback` Feature map: in-app feedback.
-- `htpr-8887-feedback-brain-tag` New feedback tickets also get `brain-medium`.
+- `brain-medium-label` New feedback tickets also get `brain-medium` (`htpr-8887-feedback-brain-tag` retired; always on).
 
 ## How to get to it (user POV)
 
 The feedback form posts to `POST /api/feedback`.
 `src/components/Modals/Feedback/sendFeedbackRequest.ts` sends the text, kind,
 notify flag, and page context. The route in `src/app/api/feedback/route.ts`
-creates a board 15 ticket in section 4389 with the `user-feedback` label. When
-`htpr-8887-feedback-brain-tag` is on, the same create also adds `brain-medium`.
+creates a board 15 ticket in section 4389 with the `user-feedback` label and
+also adds `brain-medium` (`htpr-8887-feedback-brain-tag` retired; always on).
 
 ## Driving it with agent-browser
 

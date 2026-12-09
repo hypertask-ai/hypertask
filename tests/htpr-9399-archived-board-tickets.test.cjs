@@ -287,7 +287,6 @@ function appCreateRoute(board) {
     "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: null }) },
     "@/lib/media/inlineAgentImages.server": {},
     "@/lib/flags": flags,
-    "@/lib/flags/keys": { HTPR_7740_CREATE_RESPONSE_FLAG: "htpr-7740-create-response" },
     "@/lib/prisma": {
       default: {
         project: { findFirst: async () => board },

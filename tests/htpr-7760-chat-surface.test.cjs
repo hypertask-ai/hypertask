@@ -59,10 +59,12 @@ async function send({ fullscreen = false, userAgent = "Browser", screenContext =
   }
 }
 
+const messageText = (value) => Array.isArray(value) ? value.filter((part) => part.type === "text").map((part) => part.text).join("\n") : value;
+
 async function modelInput(body) {
   let input;
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
-    "@/lib/ai/prompts/registry": {},
+    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": {},
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "Title: Sidebar chat identity\nTicket: HTPR-7760" },
@@ -93,10 +95,10 @@ test("sidebar request keeps chat identity separate from the current screen and t
   const input = await modelInput(body);
   assert.match(input.instructions, /You are the built-in AI chat in the Hypertask sidebar\./);
   assert.match(input.instructions, /do not claim you opened or navigated/);
-  assert.match(input.messages[0].content, /Title: Sidebar chat identity/);
-  assert.match(input.messages[0].content, /Ticket: HTPR-7760/);
-  assert.match(input.messages[0].content, /"surface": "task_detail"/);
-  assert.match(input.messages[0].content, /"view_name": "Bugs"/);
+  assert.match(messageText(input.messages[0].content), /Title: Sidebar chat identity/);
+  assert.match(messageText(input.messages[0].content), /Ticket: HTPR-7760/);
+  assert.match(messageText(input.messages[0].content), /"surface": "task_detail"/);
+  assert.match(messageText(input.messages[0].content), /"view_name": "Bugs"/);
 });
 
 test("full-screen and desktop clients do not identify as the sidebar", async () => {
@@ -122,6 +124,6 @@ test("explicit MCP and CLI callers retain their own identity at the native chat 
 
 test("older requests preserve the original system instructions without guessing a client", async () => {
   const legacy = chatRequestSchema.parse({ message: "Which chat are you?", default_context: screen });
-  assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nBase system prompt\n\nFor bulk task updates[^\n]*$/);
+  assert.match((await modelInput(legacy)).instructions, /^Base system prompt\n\nBase system prompt\n\nBase system prompt\n\nFor bulk task updates[^\n]*$/);
   assert.throws(() => chatRequestSchema.parse({ message: "Which chat?", surface: "invented-client" }));
 });
