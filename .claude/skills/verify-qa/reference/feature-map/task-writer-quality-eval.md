@@ -23,6 +23,8 @@ The one screen worth opening is the board at `/project?id={id}`, and the visible
 
 Agent ticket creates and task updates are not writing-checked (HTPR-10148). Agent comments and questions still are. The agent create tool writes through `src/lib/mcp/operations/tasks/create/operation.ts` and `src/lib/mcp/tasks/services.ts`; the app create route through `src/lib/api/task-writes/create-global.ts`, `src/utils/controllers/tasks/create.ts` and `src/utils/controllers/tasks/createTaskCore.ts`; the agent update through `src/lib/mcp/tasks/updateTask.ts` and `src/utils/controllers/tasks/single.ts`; a description edit through `src/utils/controllers/description/common-description-create.ts`; a draft publish through `src/lib/mcp/operations/drafts/[draft_id]/publish/operation.ts`. Boards 15 and 4060 are the internal boards for the plain-language move gate. The Valentin Review column is a section on those boards, not a separate page.
 
+To verify agent ticket creation directly via API, send `POST /api/mcp/tasks/create` with action-level `auth: "agent"`, body `{"project_id": "{id}", "title": "...", "description": "..."}` (note snake_case `project_id`, never `projectId`, and no `agentId` or `auth` inside `body`), and expect HTTP `200` with `"Task created successfully"`. Messy titles and descriptions containing backticks, code identifiers, long sentences, and no template headings must succeed.
+
 ## Driving it with agent-browser
 
 1. Confirm the merge's Production deployment succeeded.
