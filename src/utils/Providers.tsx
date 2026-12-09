@@ -253,20 +253,11 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   children: ReactNode;
 }) {
   const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
-  const initialValues = useMemo(
-    () => stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder),
-    [snapshot, shell, authenticatedUserId],
-  );
-  const legacyInitialValues = useMemo(
-    () => stateInitialValues(snapshot, shell?.display ? legacyDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, legacyDisplaySeeder),
-    [snapshot, shell, authenticatedUserId],
-  );
-  return enforceDisplayTypeBoundary ? (
+  const initialValues = enforceDisplayTypeBoundary
+    ? stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder)
+    : stateInitialValues(snapshot, shell?.display ? legacyDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, legacyDisplaySeeder);
+  return (
     <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
-      {children}
-    </StateRoot>
-  ) : (
-    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={legacyInitialValues}>
       {children}
     </StateRoot>
   );
