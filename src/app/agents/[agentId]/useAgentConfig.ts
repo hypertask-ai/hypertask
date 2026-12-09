@@ -1,6 +1,6 @@
 "use client";
 
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { PROMPT_MAX } from "./agentDetailTypes";
 import type { useAgentDetailState } from "./useAgentDetailState";
 import type { useAgentProviderKey } from "./useAgentProviderKey";
@@ -149,7 +149,7 @@ export function useAgentConfig({
       await patchAgent({ postsToImportant: next });
     } catch (e) {
       setAgent((prev) => (prev ? { ...prev, postsToImportant: !next } : prev));
-      toast.error(e instanceof Error ? e.message : "Could not save");
+      notifyError(e, { action: "toggle-agent-important", fallback: e instanceof Error ? e.message : "Could not save" });
     } finally {
       setSavingImportant(false);
     }

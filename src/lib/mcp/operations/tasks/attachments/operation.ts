@@ -2,7 +2,7 @@ import { assertUploadAllowedForProject, isPlanLimitsEnabled } from '@/lib/planLi
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { findIdParamOutOfRange, idOutOfRangeMessage } from '@/lib/mcp/listParams';
-import { refusalOf } from '@/lib/api/refusal';
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { reportServerFault, wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server';
 import { validateMcpAuth, checkMcpRateLimit } from '@/lib/mcp/auth';
@@ -214,7 +214,8 @@ export async function POST(request: NextRequest) {
     });
   } catch (e) {
     const inputRefusal = e instanceof AttachmentInputRefusalError ? e : null;
-    if (refusalOf(e) && !inputRefusal) throw e;
+    const refusal = refusalOf(e);
+    if (refusal && !inputRefusal) return refusalResponse(refusal);
     const batchError = e instanceof AttachmentBatchError ? e : null;
     const failedFiles = batchError?.failedFiles ?? inputRefusal?.failedFiles ?? [];
     const status = batchError ? batchError.status : inputRefusal ? inputRefusal.refusal.status : 500;

@@ -12,13 +12,13 @@ const source = read(columnFile);
 const tree = ts.createSourceFile(columnFile, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = [];
 function visit(node) {
-  if (ts.isVariableDeclaration(node) && ["updateSection", "handleSectionUpdateVis"].includes(node.name.getText(tree))) {
+  if (ts.isVariableDeclaration(node) && ["refuseLastColumnDelete", "updateSection", "handleSectionUpdateVis"].includes(node.name.getText(tree))) {
     declarations.push(`const ${node.getText(tree)};`);
   }
   ts.forEachChild(node, visit);
 }
 visit(tree);
-assert.equal(declarations.length, 2);
+assert.equal(declarations.length, 3);
 const clientCode = ts.transpileModule(declarations.join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
@@ -117,10 +117,10 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
       noEmptyBoardFlash: false, lastColumnDeleteMessage: false,
       updating: false, title: "Unused", ticketsFinished: false,
       writeSection: (body) => post(body, true),
-      axios: { post: (url, body) => { assert.equal(url, "/api/section/update"); return post(body, false); } },
+      axios: { post: (url, body) => { assert.equal(url, "/api/section/update"); return post(body, false); }, isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },
       setUpdating() {}, setCurrentProject() {}, setEditSection() {}, updateCache() {},
       globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
-      queryClient: { setQueryData() {}, refetchQueries: async (...args) => refetches.push(args), invalidateQueries: async () => {} },
+      queryClient: { getQueryData: () => undefined, setQueryData() {}, refetchQueries: async (...args) => refetches.push(args), invalidateQueries: async () => {} },
       console: { log() {} }, notifyError() {},
     };
     return new Function(...Object.keys(bindings), `${clientCode}\nreturn handleSectionUpdateVis;`)(...Object.values(bindings));

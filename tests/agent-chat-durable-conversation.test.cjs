@@ -2,21 +2,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-let loadId = 0;
+
+const stubs = {};
 
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 function load(relativePath) {
-  return createJiti(
-    path.join(root, `tests/agent-chat-durable-conversation-${++loadId}.cjs`),
-    { alias: { "@": path.join(root, "src") }, interopDefault: true },
-  )(path.join(root, relativePath));
+  return loadModule(relativePath, stubs);
 }
 
 const AGENTS = {

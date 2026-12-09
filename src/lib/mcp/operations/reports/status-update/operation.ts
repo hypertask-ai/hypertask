@@ -69,7 +69,6 @@ export const POST = wrapMcpRoute(async (request: NextRequest) => {
       reportMcpOperationCrash(request, error.cause ?? error)
       return NextResponse.json({ success: false, error: error.message }, { status: 502 })
     }
-    console.error('[MCP Status Update] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Could not generate the status update' },

@@ -195,7 +195,7 @@ export const ModalRowElementContainer: React.FC<IModalRowProps> = ({
       ref={commandRef}
       onMouseLeave={handleMouseLeave}
       className={
-        cn(`h-[36px] mx-1.5 rounded-sm px-3 text-dense cursor-pointer transition-all gap-3 duration-75 flex justify-between items-center ${isSelected ? "bg-active-modal-element" : ""}`
+        cn(`h-[36px] mx-1.5 rounded-sm px-3 text-dense cursor-pointer transition-colors gap-3 duration-75 flex justify-between items-center ${isSelected ? "bg-active-modal-element" : ""}`
         , className)
       }
       id={id}

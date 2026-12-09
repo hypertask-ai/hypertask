@@ -15,6 +15,7 @@ const lanes = [
   "contracts",
   "eslint",
   "feature-map-change",
+  "flag-stubs",
   "github-comments",
   "guarded-writes",
   "lint-overlap-guard",

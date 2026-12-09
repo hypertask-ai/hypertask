@@ -335,8 +335,8 @@ export function useUniversalMovement(props: TProps) {
       index += step;
     }
     if (index >= 0 && index < sectionEls.length) {
-      // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-      sectionEls[index].focus({ preventScroll: props.type === "Kanban" });
+      const sectionEl = sectionEls[index];
+      if (sectionEl instanceof HTMLElement) sectionEl.focus({ preventScroll: props.type === "Kanban" });
       setActiveSection(index);
       const sectionLength = filteredSections[index].items.length;
       if (sectionLength > 0) {

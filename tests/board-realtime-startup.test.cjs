@@ -1,11 +1,9 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 
 function bindingTarget(properties) {
   const bindings = new Map();
@@ -102,14 +100,7 @@ async function mountBoardRealtime(t, { realtime = false, subscribed = false, see
       createBoardRealtimeEventHandler: (refetch) => () => refetch("event"),
     },
   };
-  const source = fs.readFileSync(path.join(__dirname, "../src/hooks/realtime/useBoardRealtime.ts"), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(
-    (specifier) => mocks[specifier] ?? require(specifier), loaded, loaded.exports,
-  );
+  const loaded = { exports: loadModule("src/hooks/realtime/useBoardRealtime.ts", mocks) };
   function Board({ projectId = 15, accountId = 8, options = { accountId } }) {
     loaded.exports.useBoardRealtime(projectId, options);
     return null;

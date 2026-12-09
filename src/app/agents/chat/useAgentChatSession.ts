@@ -5,7 +5,7 @@ import { readDraft, writeDraft } from "@/lib/agents/chatDrafts";
 import { markChatRead, saveDraftToServer, } from "@/lib/agents/chatViewerState";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { TAgent } from "../AgentsRegister";
 import { TChatMessage, TProposalAction } from "./agentChatTypes";
 import type { useAgentChatState } from "./useAgentChatState";
@@ -134,12 +134,10 @@ export function useAgentChatSession({
           error?: string;
         };
         if (!res.ok || !data.success) {
-          toast.error(data.error ?? "Could not update the proposal");
+          notifyError(Object.assign(new Error(data.error ?? "Could not update the proposal"), { status: res.status, response: { status: res.status, data } }), { action: "update-agent-proposal", fallback: data.error ?? "Could not update the proposal" });
         }
       } catch (e) {
-        toast.error(
-          e instanceof Error ? e.message : "Could not update the proposal",
-        );
+        notifyError(e, { action: "update-agent-proposal", fallback: e instanceof Error ? e.message : "Could not update the proposal" });
       } finally {
         await loadMessages(activeSessionId);
       }

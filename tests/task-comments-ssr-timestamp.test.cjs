@@ -1,20 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 test("the real task page sends task and comments snapshots once, preserving their server timestamp", async () => {
-  const filename = path.join(__dirname, "../src/app/detail/[...slug]/page.tsx");
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-      jsx: ts.JsxEmit.ReactJSX,
-      esModuleInterop: true,
-    },
-    fileName: filename,
-  }).outputText;
   const comments = [{ id: 1, text: "Server comment ".repeat(1000) }];
   const taskSnapshot = { id: 42, project: { team: {} }, description: "Long task ".repeat(1000) };
   let fetchStartedAt;
@@ -49,15 +37,8 @@ test("the real task page sends task and comments snapshots once, preserving thei
     "@/lib/ai/detailPageBoardActivity": { recordDetailPageBoardActivity: async () => {} },
     "next/navigation": { redirect: () => { throw new Error("Unexpected redirect"); } },
   };
-  const loaded = { exports: {} };
-  const localRequire = (request) => {
-    if (request in stubs) return stubs[request];
-    assert.ok(["react", "react/jsx-runtime"].includes(request), `Unstubbed import: ${request}`);
-    return require(request);
-  };
-  new Function("module", "exports", "require", javascript)(loaded, loaded.exports, localRequire);
   const before = Date.now();
-  const tree = await loaded.exports.default({
+  const tree = await loadModule("src/app/detail/[...slug]/page.tsx", stubs).default({
     params: Promise.resolve({ slug: ["project-6859", "43"] }),
     searchParams: Promise.resolve({}),
   });

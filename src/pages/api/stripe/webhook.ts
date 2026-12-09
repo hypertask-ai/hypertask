@@ -133,7 +133,7 @@ export default async function checkoutsWebhooksHandler(
       }
       return res.status(200).json({ message: "success" });
     } catch (e) {
-      console.log(e);
+      console.error("[stripe/webhook] request failed");
       return res.status(500).json(e);
     }
   }

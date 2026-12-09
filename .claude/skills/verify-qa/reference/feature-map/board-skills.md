@@ -6,7 +6,7 @@
 - `a-repeated-instruction-becomes-a-skill-offer` A repeated instruction becomes a skill offer.
 - `skill-chat-followup` With `htpr-7319-skill-chat-followup` on, Ctrl+J that used a skill opens AI chat at once. The first message still says it created the ticket from your note, then adds how that skill changed the ticket.
 - `scoped-agent-skills` With `htpr-7663-scoped-agent-skills` on, a team-bound agent can list board skills on readable boards in its team without a project id. Off, that list is refused.
-- `chat-skill-drafts` With `htpr-7768-chat-skill-drafts` on, AI chat shows a full skill draft and saves it only after you approve that draft in a new message.
+- `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` With `htpr-7779-skill-offers` on, the same instruction repeated on one board can show one Skill suggestion card. Off hides the card and stops counting.
 - `skill-runs-in-sidebar` With `htpr-7800-skill-runs-in-sidebar` on, picking a `/slug` in a ticket comment runs it in the AI chat sidebar with the ticket and the comment draft. Off opens the comment skill writer.
 
@@ -33,8 +33,8 @@ to see the list and the save.
 
 ### Save a workflow from AI chat
 
-This approval flow is `htpr-7768-chat-skill-drafts`. Off, chat can write
-the skill on the first save, with no separate draft approval.
+This approval flow is always on (`htpr-7768-chat-skill-drafts` is retired), so
+chat never writes a skill on the first save.
 
 On a private QA board, ask the sidebar chat to turn the current session
 into a skill, or ask `/chat` to create one from a plain description.
@@ -105,9 +105,9 @@ board with the flag on or off.
 
 ### Run a comment skill in the sidebar
 
-On a ticket, open the comment box. `htpr-7480-comment-skill-run` and
-`htpr-7393-comment-inline-ai` must be on, or the slash menu cannot
-start a skill. Type `/` and pick a skill. With
+On a ticket, open the comment box. `htpr-7393-comment-inline-ai` must be
+on, or the slash menu cannot start a skill. Comment skill picks no longer
+have their own flag. Type `/` and pick a skill. With
 `htpr-7800-skill-runs-in-sidebar` on, the AI chat sidebar opens and the
 first message is `/slug` plus the current comment text. The comment
 skill writer stays closed. If chat is already sending, the toast says

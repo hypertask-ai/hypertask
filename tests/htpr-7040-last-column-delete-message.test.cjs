@@ -6,22 +6,22 @@ const ts = require("typescript");
 const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const message = "This is the board's last column. Move or delete its cards first.";
 const code = "LAST_COLUMN_HAS_CARDS";
-const key = "htpr-7040-last-column-delete-message";
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const source = read("src/components/Modals/commands/manageColumn.tsx");
 const tree = ts.createSourceFile("manageColumn.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const declarations = [];
 function visit(node) {
-  if (ts.isVariableDeclaration(node) && ["updateSection", "handleSectionUpdateVis", "confirmDelete"].includes(node.name.getText(tree))) {
+  if (ts.isVariableDeclaration(node) && ["refuseLastColumnDelete", "updateSection", "handleSectionUpdateVis", "confirmDelete"].includes(node.name.getText(tree))) {
     declarations.push(`const ${node.getText(tree)};`);
   }
   ts.forEachChild(node, visit);
 }
 visit(tree);
-assert.equal(declarations.length, 3);
+assert.equal(declarations.length, 4);
 const clientCode = ts.transpileModule(declarations.join("\n"), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
@@ -36,7 +36,7 @@ function serverFixture() {
       project: { findFirst: async () => ({ id: 15 }) },
       task: { count: async () => cards.length },
     } },
-    "@/lib/flags": { isFeatureEnabled: async () => true },
+    "@/lib/flags": stubFlags({ "htpr-7036-ctrlk-column-delete-keeps-cards": true, "htpr-7975-column-work-limits": false }),
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({ ownerId: 985 }) },
     "@/utils/controllers/notifications/agentFirstTaskEmail": {},
     "@/lib/telemetry/savedWork": { enqueueColumnCreated: async () => "column-key", enqueueColumnRenamed: async () => "rename-key", processAnalyticsIntentSoon: () => {} },
@@ -66,16 +66,18 @@ function serverFixture() {
   return { service, post, section, cards, effects };
 }
 
-function clientFixture({ enabled = true, response, succeeds = false } = {}) {
+function clientFixture({ response, succeeds = false } = {}) {
   const section = { id: 91, section_title: "Todo", deleted: false };
+  const other = { id: 92, section_title: "Done", deleted: false };
+  const columns = [section, other];
   const cards = [{ id: 42, sectionId: 91 }];
-  const project = { id: 15, section: [section], sections: [section], filteredSections: [section], tasks: cards };
+  const project = { id: 15, section: columns, sections: columns, filteredSections: columns, tasks: cards };
   let current = project;
   const columnsKey = ["manageColumns", 15, 985];
   const cache = new Map([
     [JSON.stringify(["projectsAll"]), { updatedProjects: [project] }],
     [JSON.stringify(["projectsAllMinimal"]), [project]],
-    [JSON.stringify(columnsKey), [section]],
+    [JSON.stringify(columnsKey), columns],
   ]);
   const toasts = [], requests = [], observedColumns = [], refetches = [];
   const setQueryData = (key, update) => {
@@ -92,9 +94,8 @@ function clientFixture({ enabled = true, response, succeeds = false } = {}) {
     throw error;
   };
   const bindings = {
-    sections: [section], currentProject: project, currentUser: { id: 985 },
+    sections: columns, currentProject: project, currentUser: { id: 985 },
     updating: false, title: "Todo", ticketsFinished: false, editSection: section,
-    noEmptyBoardFlash: false, lastColumnDeleteMessage: enabled,
     writeSection: post,
     axios: { isAxiosError: axios.isAxiosError, post: (url, body) => {
       assert.equal(url, "/api/section/update"); return post(body);
@@ -130,32 +131,26 @@ for (const typed of [false, true]) {
   });
 }
 
-test(`typed optimistic confirmation shows one toast and restores every cache`, async () => {
+test(`a refused delete shows one toast and restores every cache`, async () => {
   const f = clientFixture();
   await f.confirmDelete();
   assert.deepEqual(f.toasts, [message]);
   assert.equal(f.requests.length, 1);
-  assert.deepEqual(f.observedColumns, [0]);
+  assert.deepEqual(f.observedColumns, [1]);
   for (const field of ["section", "sections", "filteredSections"]) {
-    assert.deepEqual(f.current()[field].map((s) => s.id), [91]);
-    assert.deepEqual(f.cache.get(JSON.stringify(["projectsAll"])).updatedProjects[0][field].map((s) => s.id), [91]);
-    assert.deepEqual(f.cache.get(JSON.stringify(["projectsAllMinimal"]))[0][field].map((s) => s.id), [91]);
+    assert.deepEqual(f.current()[field].map((s) => s.id), [91, 92]);
+    assert.deepEqual(f.cache.get(JSON.stringify(["projectsAll"])).updatedProjects[0][field].map((s) => s.id), [91, 92]);
+    assert.deepEqual(f.cache.get(JSON.stringify(["projectsAllMinimal"]))[0][field].map((s) => s.id), [91, 92]);
   }
-  assert.deepEqual(f.cache.get(JSON.stringify(f.columnsKey)).map((s) => s.id), [91]);
+  assert.deepEqual(f.cache.get(JSON.stringify(f.columnsKey)).map((s) => s.id), [91, 92]);
   assert.deepEqual(f.current().tasks, f.cards);
   assert.deepEqual(f.refetches, []);
-});
-test(`flag OFF rolls back optimistically and the shared handler shows the server refusal`, async () => {
-  const f = clientFixture({ enabled: false });
-  await f.confirmDelete();
-  assert.deepEqual(f.toasts, [message]);
-  assert.equal(f.current().sections.length, 1);
 });
 test(`successful delete is unaffected`, async () => {
   const f = clientFixture({ succeeds: true });
   await f.confirmDelete();
   assert.deepEqual(f.toasts, []);
-  assert.deepEqual(f.cache.get(JSON.stringify(f.columnsKey)), []);
+  assert.deepEqual(f.cache.get(JSON.stringify(f.columnsKey)).map((s) => s.id), [92]);
   assert.deepEqual(f.refetches, [[{ queryKey: ["projectsAll"] }]]);
 });
 
@@ -169,12 +164,10 @@ for (const [response, shown] of [
   const f = clientFixture({ response: response ?? { status: 400 } });
   await f.confirmDelete();
   assert.deepEqual(f.toasts, [shown]);
-  assert.equal(f.current().sections.length, 1);
+  assert.equal(f.current().sections.length, 2);
 });
 
-test("header and Ctrl+K use the shared flagged toast handler", () => {
-  assert.match(source, /useFlag\(HTPR_7040_LAST_COLUMN_DELETE_MESSAGE_FLAG\)/);
-  assert.equal(load("src/lib/flags/keys.ts", {}).HTPR_7040_LAST_COLUMN_DELETE_MESSAGE_FLAG, key);
+test("header and Ctrl+K use the shared toast handler", () => {
   assert.match(read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx"), /setShowCommands\(\{ show: true, mode: CommandMode\.ManageColumn \}\)/);
   assert.match(read("src/components/commandModalPanels2.tsx"), /commandMode === CommandMode\.ManageColumn \|\|\s*commandMode === CommandMode\.DeleteColumn \|\|\s*commandMode === CommandMode\.RenameColumn\) && \(\s*<ManageColumns/);
   assert.match(read("src/components/Modals/commands/HTC/AllCommands.ts"), /name: "Delete board column",\s*commandMode: CommandMode\.DeleteColumn/);

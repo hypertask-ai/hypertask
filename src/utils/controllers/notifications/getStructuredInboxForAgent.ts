@@ -1,6 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { notificationBoardAccessWhere } from "./boardAccess";
-import type { INotification } from "@/models/model";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
@@ -31,7 +30,9 @@ export type GetStructuredInboxForAgentResult =
   | {
       ok: true;
       structuredData: InboxStructuredDataCompact;
-      notifications: INotification[];
+      notifications: Prisma.NotificationGetPayload<{
+        include: ReturnType<typeof notificationInboxInclude>;
+      }>[];
     }
   | { ok: false; kind: "not_found" }
   | { ok: false; kind: "internal" };
@@ -67,12 +68,12 @@ export async function getStructuredInboxForAgent(params: {
     }
 
     const notifications = agent.notificationsToAgent;
-    const structuredData = getInboxTabs(notifications as any);
+    const structuredData = getInboxTabs(notifications);
 
     return {
       ok: true,
       structuredData,
-      notifications: notifications as any as INotification[],
+      notifications: notifications,
     };
   } catch {
     return { ok: false, kind: "internal" };

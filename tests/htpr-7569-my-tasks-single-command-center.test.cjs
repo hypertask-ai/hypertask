@@ -8,7 +8,6 @@ const { createJiti } = require("jiti");
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const { shouldRenderGlobalCommandMenu, isCommandCenterShortcut, isComposePaletteShortcut } = jiti("../src/lib/constants/commandCenterShortcut.ts");
-const { default: flag, HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG } = jiti("../src/lib/flags/definitions/htpr-7569-my-tasks-single-command-center.ts");
 const provider = "src/components/ProviderGlobal/GloablProviders.tsx";
 const table = "src/components/PageComponents/Kanban/TableView/TableView.tsx";
 
@@ -76,16 +75,9 @@ function hosts(file, bindings) {
   return commands;
 }
 
-function shellHosts(pathname, enabled, show = true, authenticatedUserId = 985) {
-  const myTasksSingleCommandCenter = evaluate(initializer(provider, "myTasksSingleCommandCenter"), {
-    useFlag: (key) => {
-      assert.equal(key, HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG);
-      return enabled;
-    },
-    HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG,
-  });
+function shellHosts(pathname, show = true, authenticatedUserId = 985) {
   return hosts(provider, {
-    pathname, myTasksSingleCommandCenter, shouldRenderGlobalCommandMenu,
+    pathname, shouldRenderGlobalCommandMenu,
     showCommands: { show }, authenticatedUserId, composeTaskWriterEnabled: false,
   });
 }
@@ -101,37 +93,27 @@ function tableContext(selected, project = null) {
   })();
 }
 
-test("ticket flag is a client-safe, Everyone bugfix with a small release risk", () => {
-  assert.equal(HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG, "htpr-7569-my-tasks-single-command-center");
-  assert.equal(flag.key, HTPR_7569_MY_TASKS_SINGLE_COMMAND_CENTER_FLAG);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.ok(flag.releaseRisk.reason);
-});
-
-for (const enabled of [false, true]) {
-  for (const selected of [false, true]) {
-    test(`My Tasks flag ${enabled}, selected task ${selected}: actual shell/table expressions keep the table context`, () => {
-      const context = tableContext(selected);
-      const local = hosts(table, { showCommands: { show: true }, buildCommandContext: () => context });
-      assert.equal(local.length, 1);
-      assert.equal(local[0].contextOptions, context);
-      assert.equal(context.context, selected ? "Task" : "Others");
-      assert.deepEqual(context.task, selected ? { taskId: 7, projectId: 15, sectionId: 3 } : undefined);
-      if (selected) assert.equal(context.taskOptions.isMyTasks, true);
-      assert.equal(shellHosts("/my-tasks", enabled).length + local.length, enabled ? 1 : 2);
-      assert.equal(shellHosts("/my-tasks", enabled, false).length, 0);
-      assert.equal(hosts(table, { showCommands: { show: false }, buildCommandContext: () => context }).length, 0);
-    });
-  }
+for (const selected of [false, true]) {
+  test(`My Tasks with selected task ${selected}: the table owns the command host and keeps its context`, () => {
+    const context = tableContext(selected);
+    const local = hosts(table, { showCommands: { show: true }, buildCommandContext: () => context });
+    assert.equal(local.length, 1);
+    assert.equal(local[0].contextOptions, context);
+    assert.equal(context.context, selected ? "Task" : "Others");
+    assert.deepEqual(context.task, selected ? { taskId: 7, projectId: 15, sectionId: 3 } : undefined);
+    if (selected) assert.equal(context.taskOptions.isMyTasks, true);
+    assert.equal(shellHosts("/my-tasks").length + local.length, 1);
+    assert.equal(shellHosts("/my-tasks", false).length, 0);
+    assert.equal(hosts(table, { showCommands: { show: false }, buildCommandContext: () => context }).length, 0);
+  });
 }
 
-test("only My Tasks route ownership changes; omitted/false flag keeps the legacy result", () => {
+test("My Tasks keeps one command host and every other route keeps its own", () => {
   for (const pathname of ["/my-tasks", "/my-tasks/", "/my-tasks/view"]) {
     assert.equal(shouldRenderGlobalCommandMenu(pathname), true);
     assert.equal(shouldRenderGlobalCommandMenu(pathname, false), true);
     assert.equal(shouldRenderGlobalCommandMenu(pathname, true), false);
+    assert.equal(shellHosts(pathname).length, 0, pathname);
   }
   for (const pathname of [
     "/project", "/project/15", "/detail/project-15/7569", "/page/example", "/search", "/search/results",
@@ -140,13 +122,13 @@ test("only My Tasks route ownership changes; omitted/false flag keeps the legacy
   ]) {
     assert.equal(shouldRenderGlobalCommandMenu(pathname, true), false, String(pathname));
     assert.equal(shouldRenderGlobalCommandMenu(pathname, false), false, String(pathname));
-    assert.equal(shellHosts(pathname, true).length, shellHosts(pathname, false).length, String(pathname));
+    assert.equal(shellHosts(pathname).length, pathname === "/new" ? 1 : 0, String(pathname));
   }
   for (const pathname of ["/settings", "/settings/profile", "/agents", "/agents/1", "/my-tasks-extra", "/unknown"]) {
     assert.equal(shouldRenderGlobalCommandMenu(pathname, true), true, pathname);
     assert.equal(shouldRenderGlobalCommandMenu(pathname, false), true, pathname);
-    assert.equal(shellHosts(pathname, true).length, 1, pathname);
-    assert.equal(shellHosts(pathname, true, true, null).length, 0, pathname);
+    assert.equal(shellHosts(pathname).length, 1, pathname);
+    assert.equal(shellHosts(pathname, true, null).length, 0, pathname);
   }
   assert.equal(tableContext(false, { id: 15 }).context, "Kanban");
   assert.equal(tableContext(true, { id: 15 }).context, "Task");
@@ -168,16 +150,14 @@ test("board table/kanban, ticket, inbox and search retain one host and their ori
       context: "Others", searchOptions: { includeArchived: true },
     }],
   ];
-  for (const enabled of [false, true]) {
-    for (const [pathname, file, bindings, expectedContext] of cases) {
-      const local = hosts(file, { showCommands: { show: true }, ...bindings });
-      assert.equal(shellHosts(pathname, enabled).length + local.length, 1, file);
-      assert.deepEqual(local[0].contextOptions, expectedContext, file);
-      if (bindings.callback || bindings.htcCallbackHandler || bindings.handleCommand) {
-        assert.equal(local[0].callbackHandler, callback, file);
-      }
-      assert.equal(hosts(file, { showCommands: { show: false }, ...bindings }).length, 0, file);
+  for (const [pathname, file, bindings, expectedContext] of cases) {
+    const local = hosts(file, { showCommands: { show: true }, ...bindings });
+    assert.equal(shellHosts(pathname).length + local.length, 1, file);
+    assert.deepEqual(local[0].contextOptions, expectedContext, file);
+    if (bindings.callback || bindings.htcCallbackHandler || bindings.handleCommand) {
+      assert.equal(local[0].callbackHandler, callback, file);
     }
+    assert.equal(hosts(file, { showCommands: { show: false }, ...bindings }).length, 0, file);
   }
 });
 

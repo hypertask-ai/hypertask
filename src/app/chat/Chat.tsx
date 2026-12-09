@@ -10,7 +10,6 @@ import { WelcomeScreen } from "@/components/AI_CHAT/WelcomeScreen";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
-import { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-7762-chat-new-session-focus";
 import { useAiChatContext, type ChatContextType } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   buildFullScreenChatPath,
@@ -46,61 +45,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-const FULL_SCREEN_CHAT_RAIL_MIN_PX = 200;
-const FULL_SCREEN_CHAT_RAIL_MAX_PX = 480;
-
-function clampFullScreenChatRailWidth(width: number) {
-  return Math.max(
-    FULL_SCREEN_CHAT_RAIL_MIN_PX,
-    Math.min(FULL_SCREEN_CHAT_RAIL_MAX_PX, width)
-  );
-}
-
-type HistorySession = ChatContextType["historySessions"][number];
-
-type SessionGroup = {
-  title: "Today" | "Previous 7 days" | "Older";
-  sessions: HistorySession[];
-};
-
-type FullScreenChatScope = number | null;
+import {
+  FULL_SCREEN_CHAT_RAIL_MIN_PX,
+  FULL_SCREEN_CHAT_RAIL_MAX_PX,
+  clampFullScreenChatRailWidth,
+  projectLabel,
+  focusChatComposer,
+  getChatRailSessions,
+  type HistorySession,
+  type FullScreenChatScope,
+} from "./chatRailHelpers";
 
 type ChatProps = {
   initialSessionId?: string;
 };
-
-function projectLabel(project: IProject) {
-  return project.title ?? project.name;
-}
-
-function groupSessions(sessions: HistorySession[]): SessionGroup[] {
-  const now = new Date();
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
-  ).getTime();
-  const previousSevenDays = startOfToday - 7 * MS_PER_DAY;
-  const groups: SessionGroup[] = [
-    { title: "Today", sessions: [] },
-    { title: "Previous 7 days", sessions: [] },
-    { title: "Older", sessions: [] },
-  ];
-
-  sessions.forEach((session) => {
-    const updatedAt = new Date(session.updatedAt).getTime();
-    if (updatedAt >= startOfToday) {
-      groups[0].sessions.push(session);
-    } else if (updatedAt >= previousSevenDays) {
-      groups[1].sessions.push(session);
-    } else {
-      groups[2].sessions.push(session);
-    }
-  });
-
-  return groups.filter((group) => group.sessions.length > 0);
-}
 
 function FullScreenChatRailResizeHandle() {
   const [widthState, setWidthPx] = useRecoilState(fullScreenChatRailWidthAtom);
@@ -346,13 +304,6 @@ function ChatRailFilterRow({
   );
 }
 
-function focusChatComposer(editor: ChatContextType["editor"]) {
-  const dom = editor?.view?.dom as HTMLElement | undefined;
-  if (!dom || !document.contains(dom)) return false;
-  try { dom.focus({ preventScroll: true }); } catch {}
-  return document.activeElement === dom;
-}
-
 function CtrlTabSessionSwitch({
   groups,
   currentSessionId,
@@ -420,7 +371,6 @@ function CtrlTabSessionSwitch({
 export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const newSessionFocusEnabled = useFlag(HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
@@ -500,10 +450,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
 
     sessionsBeforeNewSession.current = null;
     const path = buildFullScreenChatPath(returnPath, newSession.id);
-    if (!newSessionFocusEnabled) {
-      router.replace(path);
-      return;
-    }
     window.history.replaceState(null, "", path);
     const focusComposer = () => { try { editor?.view.dom.focus(); } catch {} };
     const first = setTimeout(focusComposer, 0);
@@ -514,7 +460,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
       clearTimeout(first);
       clearTimeout(retry);
     };
-  }, [activeSession, editor, newSessionFocusEnabled, returnPath, router, sessions]);
+  }, [activeSession, editor, returnPath, router, sessions]);
 
   useEffect(() => {
     if (fullScreenChatScopeState !== fullScreenChatScope) {
@@ -526,36 +472,9 @@ export default function Chat({ initialSessionId }: ChatProps) {
     setFullScreenChatScope,
   ]);
 
-  const { pinnedSessions, sessionGroups } = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    const visibleSessions = railSessions
-      .filter((session) => "hasMessages" in session ? session.hasMessages : (session.messages?.length ?? 0) > 0)
-      .filter((session) =>
-        fullScreenChatScope === null
-          ? true
-          : session.projectId === fullScreenChatScope
-      )
-      .filter((session) => session.title.toLowerCase().includes(query))
-      .sort(
-        (a, b) =>
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
-    const pinnedSessionIds = new Set(aiChatPinnedSessionIds);
-
-    return {
-      pinnedSessions: visibleSessions.filter((session) =>
-        pinnedSessionIds.has(session.id)
-      ),
-      sessionGroups: groupSessions(
-        visibleSessions.filter((session) => !pinnedSessionIds.has(session.id))
-      ),
-    };
-  }, [
-    aiChatPinnedSessionIds,
-    searchQuery,
-    railSessions,
-    fullScreenChatScope,
-  ]);
+  const { pinnedSessions, sessionGroups } = useMemo(() => getChatRailSessions(
+    railSessions, fullScreenChatScope, aiChatPinnedSessionIds, searchQuery
+  ), [aiChatPinnedSessionIds, searchQuery, railSessions, fullScreenChatScope]);
   const displayedSessionGroups = useMemo(() => [
     ...(pinnedSessions.length > 0
       ? [{ title: "Pinned" as const, sessions: pinnedSessions }]
@@ -581,7 +500,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
       sessions.map((session) => session.id)
     );
     const creation = startNewSession();
-    if (!newSessionFocusEnabled) setTimeout(() => { try { editor?.view.dom.focus(); } catch {} }, 0);
     return creation;
   };
 

@@ -12,7 +12,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { AI_Tiptap_Container } from "@/components/AI_CHAT/AI_Tiptap_Container";
 import AgentAvatar from "@/components/Agents/AgentAvatar";
 import { TypingIndicator } from "@/components/AI_CHAT/TypingIndicator";
@@ -306,12 +306,12 @@ export default function AgentRoomClient() {
         error?: string;
       };
       if (!response.ok || !body.success) {
-        throw new Error(body.error ?? "Failed to send message");
+        throw Object.assign(new Error(body.error ?? "Failed to send message"), { status: response.status, response: { status: response.status, data: body } });
       }
       await loadDetails(details.room.id);
     } catch (reason) {
       setDraft(text);
-      toast.error(reason instanceof Error ? reason.message : "Failed to send message");
+      notifyError(reason, { action: "send-agent-room-message", fallback: reason instanceof Error ? reason.message : "Failed to send message" });
     } finally {
       setSending(false);
     }
@@ -330,11 +330,11 @@ export default function AgentRoomClient() {
         error?: string;
       };
       if (!response.ok || !body.success) {
-        throw new Error(body.error ?? "Failed to stop turn");
+        throw Object.assign(new Error(body.error ?? "Failed to stop turn"), { status: response.status, response: { status: response.status, data: body } });
       }
       await loadDetails(details.room.id);
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Failed to stop turn");
+      notifyError(reason, { action: "stop-agent-room-turn", fallback: reason instanceof Error ? reason.message : "Failed to stop turn" });
     } finally {
       setStoppingMessageId(null);
     }

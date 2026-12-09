@@ -67,4 +67,15 @@ from the real files in `src/lib/flags/definitions`, so adding or renaming a flag
 edit. Override one field per real key, for example
 `stubFlags({ "htpr-7582-agent-access-request": { defaultMode: "EVERYONE" } })`. An unknown key
 throws instead of passing a stale test. ESLint fails any hand-made `FEATURE_FLAG_DEFINITIONS`
-list and any hand mock of `@/lib/flags` in `tests/`, with no baseline file.
+list and `vi.mock`/`jest.mock` calls for `@/lib/flags` in `tests/`.
+
+CommonJS tests use `const { stubFlags } = require('./helpers/flags.cjs')` for
+`isFeatureEnabled`, for example `stubFlags({ "htpr-8917-agent-waiting-person": true })`.
+Values may be booleans or callbacks receiving the flag key and remaining call arguments.
+The helper reads the same registry, rejects retired keys at setup and lookup, and rejects
+any lookup absent from the map. Use `stubFlags({})` when no flag should be queried.
+
+`node scripts/check-flag-stubs.mjs <base> <head>` rejects newly added literal unkeyed async
+`isFeatureEnabled` stubs against the merge base. Existing unchanged stubs pass without a
+baseline file. CI runs it in the `flag-stubs` lane of `ci-checks`; historical regression
+fixtures and runtime-helper checks live in `htpr-10106-keyed-flag-stubs.test.cjs`.

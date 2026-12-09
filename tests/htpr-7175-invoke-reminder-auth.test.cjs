@@ -1,17 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let session = null;
 let lookups = [];
 let invoked = [];
 const rows = [{ id: 11, userId: 6, taskId: 100, projectId: 15, status: "Normal" }];
 
+const stubs = {};
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 stub("src/lib/prisma.ts", {
@@ -29,10 +27,7 @@ stub("src/utils/controllers/reminders/invokeReminder.ts", {
   default: async (reminder) => { invoked.push(reminder); return "invoked"; },
 });
 
-const loaded = createJiti(path.join(root, "tests/htpr-7175.cjs"), {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-})(path.join(root, "src/pages/api/reminders/invokeReminder.ts"));
+const loaded = loadModule("src/pages/api/reminders/invokeReminder.ts", stubs);
 const handler = loaded.default ?? loaded;
 
 async function call(body, method = "POST") {

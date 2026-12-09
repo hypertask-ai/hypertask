@@ -1,13 +1,10 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
 const fixtures = require("./fixtures/typed-api-task-reads.json");
 const schemas = load("src/lib/api/contracts/taskReads.ts", {});
 const client = load("src/lib/api/typedClient.ts", {});
-const originalAdapter = axios.defaults.adapter;
-test.beforeEach(() => { axios.defaults.adapter = async () => assert.fail("Tests must not make live HTTP requests"); });
-test.afterEach(() => { axios.defaults.adapter = originalAdapter; });
+test.beforeEach((t) => { t.mock.method(global, "fetch", async () => assert.fail("No live HTTP allowed")); });
 
 for (const [name, schema, data, bad] of [
   ["versions", schemas.descriptionVersionsResponseSchema, fixtures.versions, { hasMore: "false" }],
@@ -67,37 +64,37 @@ for (const [name, method, path, data, invoke] of [
   ["versions", "get", `/api/tasks/${fixtures.taskId}/description-versions`, fixtures.versions, (signal) => client.getDescriptionVersions(fixtures.taskId, signal)],
   ["board", "post", "/api/projects/boardTasks", fixtures.board, (signal) => client.getBoardDetail({ projectId: fixtures.projectId, userId: 985 }, signal)],
 ]) {
-  test(`${name}: preserves bare Axios transport, signal, rejection and drift data`, async (t) => {
+  test(`${name}: preserves fetch transport, signal, rejection and drift data`, async (t) => {
     const signal = new AbortController().signal;
     const seen = [];
     const checks = [];
     const previousWindow = global.window;
     global.window = { requestIdleCallback: (check) => { checks.push(check); } };
     t.after(() => { if (previousWindow === undefined) delete global.window; else global.window = previousWindow; });
-    t.mock.method(axios.defaults, "adapter", async (config) => {
+    t.mock.method(global, "fetch", async (url, config) => {
+      config = { ...config, url };
       seen.push(config);
-      return { data: JSON.stringify(data), status: 200, statusText: "OK", headers: {}, config };
+      return Response.json(data);
     });
     assert.deepEqual((await invoke(signal)).data, data);
     assert.equal(seen.length, 1);
-    assert.equal(seen[0].method, method);
+    assert.equal(seen[0].method, method.toUpperCase());
     assert.equal(seen[0].url, path);
     assert.equal(seen[0].signal, signal);
     assert.equal(seen[0].headers.get("X-Hypertask-Client"), "htpr-6925");
-    assert.equal(seen[0].baseURL, undefined);
-    assert.equal(seen[0].timeout, 0);
-    if (method === "post") assert.deepEqual(JSON.parse(seen[0].data), { projectId: fixtures.projectId, userId: 985 });
-    const error = new axios.AxiosError("denied", "ERR_BAD_REQUEST", {}, null, { status: 403, data: { error: "denied" } });
-    t.mock.method(axios.defaults, "adapter", async () => { throw error; });
+    assert.equal(seen[0].credentials, "same-origin");
+    if (method === "post") assert.deepEqual(JSON.parse(seen[0].body), { projectId: fixtures.projectId, userId: 985 });
+    const error = Object.assign(new Error("denied"), { response: { status: 403, data: { error: "denied" } } });
+    t.mock.method(global, "fetch", async () => { throw error; });
     await assert.rejects(invoke(signal), (caught) => caught === error);
-    const canceled = new axios.CanceledError();
-    t.mock.method(axios.defaults, "adapter", async () => { throw canceled; });
-    await assert.rejects(invoke(signal), (caught) => caught === canceled && axios.isCancel(caught));
+    const canceled = new DOMException("aborted", "AbortError");
+    t.mock.method(global, "fetch", async () => { throw canceled; });
+    await assert.rejects(invoke(signal), (caught) => caught === canceled && caught.name === "AbortError");
     const warnings = [];
     t.mock.method(console, "warn", (...args) => warnings.push(args));
     const drift = { future: true };
-    t.mock.method(axios.defaults, "adapter", async (config) => ({ data: drift, status: 200, headers: {}, config }));
-    assert.equal((await invoke(signal)).data, drift);
+    t.mock.method(global, "fetch", async () => Response.json(drift));
+    assert.deepEqual((await invoke(signal)).data, drift);
     assert.equal(warnings.length, name === "board" ? 0 : 1);
     checks.forEach((check) => check());
     assert.equal(warnings.length, 1);
@@ -137,12 +134,12 @@ for (const scheduler of ["idle", "timer"]) {
       const schema = client.boardDetailRoute.success;
       const safeParse = schema.safeParse.bind(schema);
       let parsed = 0;
-      t.mock.method(schema, "safeParse", (answer) => { parsed++; assert.equal(answer, data); return safeParse(answer); });
+      t.mock.method(schema, "safeParse", (answer) => { parsed++; assert.deepEqual(answer, data); return safeParse(answer); });
       const warnings = [];
       t.mock.method(console, "warn", (...args) => warnings.push(args));
-      t.mock.method(axios.defaults, "adapter", async (config) => ({ data, status: 200, headers: {}, config }));
+      t.mock.method(global, "fetch", async () => Response.json(data));
       const response = await client.getBoardDetail({ projectId: fixtures.projectId, userId: 985 });
-      assert.equal(response.data, data);
+      assert.deepEqual(response.data, data);
       assert.equal(parsed, 0);
       assert.deepEqual(warnings, []);
       assert.equal(scheduled.length, 1);
@@ -150,7 +147,7 @@ for (const scheduler of ["idle", "timer"]) {
       else assert.equal(scheduled[0].delay, 0);
       scheduled[0].check();
       assert.equal(parsed, 1);
-      assert.equal(response.data, data);
+      assert.deepEqual(response.data, data);
       assert.equal(warnings.length, valid ? 0 : 1);
       if (!valid) {
         assert.equal(warnings[0][0], "Typed API contract mismatch: getBoardDetail");
@@ -166,8 +163,8 @@ test("board diagnostics do not run or schedule in a non-browser", async (t) => {
   t.mock.method(client.boardDetailRoute.success, "safeParse", () => assert.fail("Server must not validate deferred diagnostics"));
   t.mock.method(global, "setTimeout", () => assert.fail("Server must not schedule browser diagnostics"));
   t.mock.method(console, "warn", () => assert.fail("Server must not warn on deferred diagnostics"));
-  t.mock.method(axios.defaults, "adapter", async (config) => ({ data, status: 200, headers: {}, config }));
-  assert.equal((await client.getBoardDetail({ projectId: fixtures.projectId, userId: 985 })).data, data);
+  t.mock.method(global, "fetch", async () => Response.json(data));
+  assert.deepEqual((await client.getBoardDetail({ projectId: fixtures.projectId, userId: 985 })).data, data);
 });
 
 test("board HTTP rejection and cancellation never schedule deferred validation", async (t) => {
@@ -178,8 +175,8 @@ test("board HTTP rejection and cancellation never schedule deferred validation",
   };
   t.after(() => { if (previousWindow === undefined) delete global.window; else global.window = previousWindow; });
   t.mock.method(client.boardDetailRoute.success, "safeParse", () => assert.fail("Rejected reads must not validate"));
-  for (const error of [new axios.AxiosError("denied"), new axios.CanceledError()]) {
-    t.mock.method(axios.defaults, "adapter", async () => { throw error; });
+  for (const error of [new Error("denied"), new DOMException("aborted", "AbortError")]) {
+    t.mock.method(global, "fetch", async () => { throw error; });
     await assert.rejects(client.getBoardDetail({ projectId: fixtures.projectId, userId: 985 }), (caught) => caught === error);
   }
 });

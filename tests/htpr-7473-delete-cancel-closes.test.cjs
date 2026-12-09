@@ -44,6 +44,7 @@ function fixture() {
     "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: () => {} },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: kanban },
     "react-hot-toast": { default: () => {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const palette = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },
@@ -60,6 +61,7 @@ function fixture() {
     "@/hooks/General/useProjectQuery": { useProjectQuery: () => ({}) },
     "@/hooks/useFlag": { useFlag },
     "@/lib/errors/userError": { notifyError() {} },
+    "@/lib/httpClient": {},
   }).default({
     inViewObject: { taskId: 101, sectionId: 9, taskProjectId: 42 }, _currentProject: { id: 42 }, currentUser: { id: 985 },
     callbackHandler: () => {}, boardCloseHandler: () => { calls.boardCloses++; },

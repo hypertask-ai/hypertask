@@ -1,4 +1,3 @@
-import { HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-8629-kanban-hover-layout";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8960_BORDER_ONLY_SELECT_FLAG } from "@/lib/flags/definitions/htpr-8960-border-only-select";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
@@ -108,7 +107,6 @@ const KanbanTaskCard = ({
   phoneHoldSelect = false,
 }: KanbanTaskCardProps) => {
   const isMobile = useContext(MobileViewContext);
-  const stableHoverLayout = useFlag(HTPR_8629_KANBAN_HOVER_LAYOUT_FLAG);
   const borderOnlySelect = useFlag(HTPR_8960_BORDER_ONLY_SELECT_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
@@ -161,7 +159,7 @@ const KanbanTaskCard = ({
             groupName="kanban-selection"
             className={cn(
               "absolute top-2 z-20 bg-cardBackground group-hover/kanban-selection:!visible",
-              stableHoverLayout && !selectionMode && !selected ? "-left-2" : "left-2",
+              (!selectionMode) && !selected ? "-left-2" : "left-2",
               phoneHoldSelect && isMobile && (selectionMode || selected) && "!flex",
               selected
                 ? "!border-hypertasks-purple !bg-hypertasks-purple"
@@ -179,7 +177,7 @@ const KanbanTaskCard = ({
       blocked={card.blocked}
       linkClassName={cn(
         "px-3 py-2 gap-2",
-        !stableHoverLayout && !borderOnlySelect && "group-hover/kanban-selection:pl-7",
+        false,
         !borderOnlySelect && (selectionMode || selected) && "pl-7",
       )}
       parentClassName={cn(isArchivedOnBoard && "opacity-50", "rounded-[4px]")}

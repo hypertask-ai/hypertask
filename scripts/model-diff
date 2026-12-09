@@ -10,13 +10,15 @@ const SOURCES = {
 };
 
 function readCatalog(source) {
-  function rows(name) {
-    const body = source.match(new RegExp(`export const ${name}[^=]*= \\[([\\s\\S]*?)\\n\\];`))?.[1];
+  function rows(name, input = source) {
+    const body = input.match(new RegExp(`export const ${name}[^=]*= \\[([\\s\\S]*?)\\n\\];`))?.[1];
     if (!body) throw new Error(`Cannot read ${name}`);
     return [...body.matchAll(/^  \{\n([\s\S]*?)^  \},/gm)].map((match) =>
       Object.fromEntries([...match[1].matchAll(/^    (\w+): "([^"]*)"/gm)].map((field) => [field[1], field[2]])));
   }
-  const definitions = rows("aiModelDefinitions").filter((row) => row.provider !== "custom");
+  const definitionsSource = source.includes('import { aiModelDefinitions } from "./aiModelDefinitions"')
+    ? fs.readFileSync(path.join(ROOT, "src/lib/aiModelDefinitions.ts"), "utf8") : source;
+  const definitions = rows("aiModelDefinitions", definitionsSource).filter((row) => row.provider !== "custom");
   const options = rows("aiModelOptions").filter((row) => row.source !== "custom");
   if (!definitions.length || !options.length || definitions.some((row) => !row.key || !row.provider || !row.modelClass) ||
       options.some((row) => !row.model || !definitions.some((definition) => definition.key === row.modelKey))) {

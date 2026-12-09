@@ -61,6 +61,7 @@ const project = (activeFilters = allFilters(), id = 15) => ({ id, project_view: 
 function modal({ board = project(), payload, duplicate } = {}) {
   let helperCalls = 0;
   const context = {
+    ...load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": viewHelpers, "@/utils/helperFunctions/Views/NewTaskViewDefaults": { getNewTaskViewDefaults: active => { helperCalls++; return getNewTaskViewDefaults(active); } }, "@/lib/createTaskFormDate": { normalizeCreateTaskFormDate: value => value } }),
     createTaskModal: { column_payload: payload, duplicate },
     _currentProject: board,
     getActiveFiltersFromProject: viewHelpers.getActiveFiltersFromProject,
@@ -81,7 +82,7 @@ function modal({ board = project(), payload, duplicate } = {}) {
     generatedTitleTrackerRef: { current: { reset() {} } },
     taskWriterFieldDiffTrackerRef: { current: { reset() {} } },
     autoTitleCoordinator: { boardChanged: () => false, manualTitleChanged() {}, emptyTitleChanged() {}, reset() {}, cancelPending() {} },
-    descriptionText: evaluate(initializer(source, "descriptionText").getText(source), {}), lastDescriptionTextRef: { current: "" },
+    descriptionText: context.descriptionText, lastDescriptionTextRef: { current: "" },
     pathname: "/kanban", router: { replace() {} }, localStorage: { setItem() {} },
     setFormValues: next => { formValuesRef.current = typeof next === "function" ? next(formValuesRef.current) : next; },
     setShowConfirmationModal: next => { confirmations = typeof next === "function" ? next(confirmations) : next; },
@@ -125,6 +126,7 @@ test("prefilled picker values reach the existing create payload unchanged", asyn
   const form = modal().form;
   let payload;
   const create = evaluate(initializer(source, "CreateNewTask").arguments[0].getText(source), {
+    ...load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
     formValues: form, currentUser: { id: 6 }, parentTaskInfo: undefined, createTaskFromComment: undefined,
     createNewTaskGloballyAPIHandler: async body => { payload = body; return { error: false, resposne: { newTask: { id: 101 } } }; },
   });
