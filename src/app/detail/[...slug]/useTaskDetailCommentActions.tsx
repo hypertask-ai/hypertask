@@ -7,7 +7,7 @@ import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { ViewVisibility } from "@prisma/client";
 import globalConstants from "@/lib/constants";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
@@ -47,7 +47,7 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
     const comment = commentIndex == null ? undefined : comments[commentIndex];
     if (!blockerCommentEnabled || !task || !comment || comment.activity) return;
     try {
-      const response = await axios.post("/api/tasks/waiting-on", {
+      const response = await postJsonWithResponse("/api/tasks/waiting-on", {
         taskId: task.id,
         blockerCommentId: task.blockerCommentId === Number(comment.id) ? null : Number(comment.id),
       });

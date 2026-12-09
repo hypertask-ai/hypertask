@@ -26,7 +26,7 @@ import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilSta
 import { useKanbanModalStatesContext } from "@/lib/contexts/Kanban/KanbanContainer/KanbanModalContext";
 import { CommandMode } from "@/models/enums";
 import useCopyURL from "@/hooks/General/useCopyURL";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { shareLinkRoute } from "@/lib/constants/APIRouteConstants";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
@@ -200,7 +200,7 @@ const TaskContent = ({
   };
 
   const shareTaskHandler = async (formatted: boolean = false) => {
-    const response = await axios.post(shareLinkRoute, {
+    const response = await postJsonWithResponse(shareLinkRoute, {
       userId: currentUser?.id,
       taskId: task.id,
       projectId: task.projectId,

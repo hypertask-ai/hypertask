@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import { ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -126,7 +126,7 @@ const Drafts = ({ currentUser }: { currentUser: IUser }) => {
         );
 
         try {
-          await axios.post("/api/drafts/archiveDraft", { draftId });
+          await postJsonWithResponse("/api/drafts/archiveDraft", { draftId });
         } catch (error) {
           queryClient.setQueryData<IUserDraft[]>(
             queryKey,
