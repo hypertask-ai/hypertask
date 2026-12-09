@@ -23,8 +23,18 @@ import { GUEST_DEFAULT_OPTION_ID, isGuestAllowedModelKey } from "@/lib/demo/gues
 import { hasHaikuByokProviderFlags, isByokProviderEnabledForSource } from "@/lib/byokSelectedProviderGate";
 import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
 import type { TAiModal } from "@/models/AI_Task_writer_model";
-import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type SetStateAction } from "react";
 import type { ClassNameValue } from "tailwind-merge";
+import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
+import { useAiModelPreference } from "@/hooks/General/useAiModelPreference";
+import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
+import { currentProjectAtom } from "@/store";
+import { useRecoilValue } from "@/lib/state";
+import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
+import { aiOptions } from "@/lib/constants/constants";
+import { taskWriterDefersModel, taskWriterShowsAuto, withTaskWriterAutoOption } from "@/lib/taskWriterPickerAuto";
+import { resolveTaskWriterBoardContext } from "@/lib/ai/taskWriterBoardContext";
+import type { IProject } from "@/models/model";
 
 export type Submenu = "model" | "effort";
 export type SubmenuPlacement =
@@ -264,4 +274,137 @@ export function createKeyboardNavProps({
       }
     },
   };
+}
+
+export function openSubmenuAt({
+  nextSubmenu, currentSubmenu, menuElement, setSubmenu, setSubmenuPlacement,
+}: {
+  nextSubmenu: Submenu;
+  currentSubmenu: Submenu | null;
+  menuElement: HTMLDivElement | null;
+  setSubmenu: Dispatch<SetStateAction<Submenu | null>>;
+  setSubmenuPlacement: Dispatch<SetStateAction<SubmenuPlacement>>;
+}) {
+  if (currentSubmenu === nextSubmenu) {
+    setSubmenu(null);
+    return;
+  }
+
+  const menuRect = menuElement?.getBoundingClientRect();
+  if (menuRect) {
+    if (window.innerWidth <= 640) {
+      setSubmenuPlacement(menuRect.top > 330 ? "above" : "below");
+    } else {
+      const side = window.innerWidth - menuRect.right >= 226 ? "right" : "left";
+      const openUp = window.innerHeight - menuRect.top < 380;
+      setSubmenuPlacement(openUp ? `${side}-up` : side);
+    }
+  }
+  setSubmenu(nextSubmenu);
+}
+
+export function useSelectedOptionSync({
+  enabled, autoSelected, availableOptionsLength, requestedOptionId, selectedOption, optionCallback,
+}: {
+  enabled: boolean;
+  autoSelected: boolean;
+  availableOptionsLength: number;
+  requestedOptionId: string;
+  selectedOption: TAiModelOption;
+  optionCallback: (item: TAiModal) => void;
+}) {
+  useEffect(() => {
+    if (!enabled || autoSelected || requestedOptionId === selectedOption.id || availableOptionsLength === 0) return;
+    optionCallback(selectedOption);
+  }, [autoSelected, availableOptionsLength, enabled, optionCallback, requestedOptionId, selectedOption]);
+}
+
+export function useCloseOnOutsideInteraction({
+  isOpen, rootRef, triggerRef, keyboardNavigation, onKeyboardClose, setOpen, setSubmenu,
+}: {
+  isOpen: boolean;
+  rootRef: { current: HTMLDivElement | null };
+  triggerRef: { current: HTMLButtonElement | null };
+  keyboardNavigation: boolean;
+  onKeyboardClose?: () => void;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+  setSubmenu: Dispatch<SetStateAction<Submenu | null>>;
+}) {
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+      setSubmenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      setOpen(false);
+      setSubmenu(null);
+      if (keyboardNavigation) onKeyboardClose?.();
+      else triggerRef.current?.focus();
+    };
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [isOpen, keyboardNavigation, onKeyboardClose, rootRef, setOpen, setSubmenu, triggerRef]);
+}
+
+export function useMobileQuickPickerInitialFocus({
+  mobileQuickPicker, isOpen, menuRef,
+}: {
+  mobileQuickPicker: boolean;
+  isOpen: boolean;
+  menuRef: { current: HTMLDivElement | null };
+}) {
+  useEffect(() => {
+    if (!mobileQuickPicker || !isOpen) return;
+    const frame = window.requestAnimationFrame(() => {
+      const selected = menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
+      const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"]:not([disabled])');
+      (selected ?? first)?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isOpen, menuRef, mobileQuickPicker]);
+}
+
+export function useTaskWriterBoardContext(destinationProject: IProject | null | undefined) {
+  const openProject = useRecoilValue(currentProjectAtom);
+  const openBilling = useCurrentBoardBilling();
+  return resolveTaskWriterBoardContext({ destinationProject: destinationProject ?? undefined, openProject, openBilling });
+}
+
+export function useTaskWriterPicker(destinationProject: IProject | null | undefined) {
+  const { teamId, billing, boardDefaultId } = useTaskWriterBoardContext(destinationProject);
+  const preference = useAiModelPreference("taskWriter", { teamId, billing, boardDefaultId });
+  const { data: userPreferences } = useGetUserPreferences();
+  const [override, setOverride] = useState<{ teamId: typeof teamId; auto: boolean } | null>(null);
+  const stored = getAiModelPreferenceIds(userPreferences.aiModelPreferences, "taskWriter", teamId);
+  const storedPick = stored.teamScoped ?? stored.global;
+  const autoOverride = override?.teamId === teamId ? override.auto : null;
+  const autoSettled = preference.teamModelPending ? false : taskWriterShowsAuto(storedPick, preference.usesPlanDefault);
+  const showAuto = autoOverride ?? autoSettled;
+  const currentAiOption = showAuto ? toAutoModelOption(preference.currentAiOption) : preference.currentAiOption;
+  const currentOptions = withTaskWriterAutoOption(aiOptions, preference.currentAiOption);
+  const setAiOption = (option: TAiModal) => {
+    setOverride({ teamId, auto: option.id === AUTO_MODEL_OPTION_ID });
+    preference.setAiOption(option);
+  };
+  const namedPick = Boolean(storedPick && getAiModelOptionById(storedPick));
+  const deferModel = taskWriterDefersModel(preference.teamModelPending, autoOverride, namedPick);
+  return { teamId, billing, currentAiOption, setAiOption, currentOptions, deferModel };
+}
+
+export function useTaskWriterModel(destinationProject: IProject | null | undefined) {
+  const { currentAiOption, deferModel } = useTaskWriterPicker(destinationProject);
+  if (deferModel) return undefined;
+  return currentAiOption
+    ? { id: currentAiOption.id, source: currentAiOption.source }
+    : undefined;
 }
