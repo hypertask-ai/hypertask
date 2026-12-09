@@ -31,6 +31,10 @@ function load({ task = null } = {}) {
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
   };
   mocks["@/utils/controllers/projects/getAllIncludes"] = require("./task-route-loader.cjs").load("src/utils/controllers/projects/getAllIncludes.ts", mocks);
+  mocks["./loadHelpers"] = loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", {
+    "@/lib/agents/publicAgent": mocks["@/lib/agents/publicAgent"],
+    "@/lib/agents/visibility": mocks["@/lib/agents/visibility"],
+  });
   const exports = loadModule(file, new Proxy(mocks, {
     has(target, name) {
       assert.ok(name in target, `Unexpected dependency: ${name}`);
