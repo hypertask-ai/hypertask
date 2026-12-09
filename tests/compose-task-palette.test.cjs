@@ -422,7 +422,7 @@ test('HTPR-7547 buffered Compose Enter submits the transferred draft once after 
   for (const preserveColdCommandInput of [true, false, undefined]) {
     for (const mobile of [false, true]) {
       const bufferedText = 'first line\nsecond line';
-      await withPalette(t, { tab: 'compose', mobile, strict: true, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText }, async ({ requests, rerender, focusProxy }) => {
+      await withPalette(t, { tab: 'compose', mobile, strict: true, boards: composeBoards, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText }, async ({ requests, rerender, focusProxy }) => {
         assert.equal(requests.length, 1);
         assert.equal(requests[0].body.text, bufferedText);
         assert.equal(focusProxy.pendingEnter, undefined);
@@ -482,7 +482,7 @@ test('HTPR-7547 queued Compose Enter submits once when mobile focus lands in a l
   for (const strict of [false, true]) {
     for (const preserveColdCommandInput of [true, false, undefined]) {
       const bufferedText = 'first line\nsecond line';
-      await withPalette(t, { tab: 'compose', mobile: true, strict, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText, focusFailures: strict ? 2 : 1, deferAnimationFrames: true }, async ({ input, focusProxy, requests, flushAnimationFrame, rerender }) => {
+      await withPalette(t, { tab: 'compose', mobile: true, strict, boards: composeBoards, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText, focusFailures: strict ? 2 : 1, deferAnimationFrames: true }, async ({ input, focusProxy, requests, flushAnimationFrame, rerender }) => {
         assert.equal(input().value, bufferedText, 'text commits before the focus retry');
         assert.equal(document.activeElement, focusProxy.current);
         assert.equal(requests.length, 0, 'queued Enter waits for the focus handoff');
