@@ -1,23 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-
-function load(relPath, stubs) {
-  const source = fs.readFileSync(path.join(root, relPath), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    assert.ok(request in stubs, `Unexpected import in ${relPath}: ${request}`);
-    return stubs[request];
-  });
-  return mod.exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const ACCESS = { 7: new Set([1, 2]) };
 const projectWhere = { getProjectWhere: (userId) => ({ acl: userId }) };
@@ -39,7 +22,7 @@ function reorderHarness() {
     },
     $transaction: async () => { calls.transaction += 1; },
   };
-  const { default: handler } = load("src/pages/api/favorites/reorderFavorites.ts", {
+  const { default: handler } = loadModule("src/pages/api/favorites/reorderFavorites.ts", {
     next: {},
     "@/lib/prisma": prisma,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 7 }) },
@@ -90,7 +73,7 @@ test("an empty favorites list still clears without a board query", async () => {
 
 test("the favorites list only returns boards the user can still open", async () => {
   let where = null;
-  const { getFavoritesForUser } = load("src/utils/controllers/favorites/getAll.ts", {
+  const { getFavoritesForUser } = loadModule("src/utils/controllers/favorites/getAll.ts", {
     "@/lib/prisma": { favorites: { findMany: async (args) => { where = args.where; return []; } } },
     "@/lib/agents/publicAgent": { publicAgentSelect: { id: true } },
     "@/utils/controllers/projects/getAllIncludes": projectWhere,
