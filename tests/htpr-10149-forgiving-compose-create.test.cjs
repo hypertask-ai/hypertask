@@ -318,3 +318,75 @@ test("a dry run with compose reports the raw note and calls no model", async () 
   assert.equal(body.would.title, "Broken pdf link on inne site");
   assert.equal(tool.calls.writes.length, 0);
 });
+
+test("composeCreate gives up on a writer that never settles and falls back", async () => {
+  const { composeCreate } = composeHelper();
+  const started = Date.now();
+  const result = await composeCreate({
+    projectId: 15,
+    userId: 6,
+    title: "Broken pdf link on inne site",
+    titleWasExplicit: false,
+    description: "broken pdf link on inne site",
+    prompt: "broken pdf link on inne site",
+    priorityWasExplicit: false,
+    estimateWasExplicit: false,
+    existingLabels: ["label-bug"],
+    timeoutMs: 20,
+    generateDraft: () => new Promise(() => {}),
+  });
+
+  assert.equal(result.composed, false);
+  assert.match(result.compose_fallback_reason, /timed out after 20ms/);
+  assert.equal(result.title, "Broken pdf link on inne site");
+  assert.equal(result.description, "broken pdf link on inne site");
+  assert.deepEqual(result.labelIds, ["label-bug"]);
+  assert.ok(Date.now() - started < 2000);
+});
+
+test("an idempotent replay returns the cached response without composing again", async () => {
+  const cache = new Map();
+  let composed = 0;
+  const tool = taskCreate({
+    ...aiStubs(async () => {
+      composed += 1;
+      return {
+        success: true,
+        html: writerHtml,
+        title: "Pricing page PDF link is dead",
+        priority: 2,
+        estimate: 3,
+        labelIds: ["label-pricing"],
+      };
+    }),
+    "@/lib/mcp/idempotency/idempotencyStore": {
+      normalizeIdempotencyKey: (key) => key ?? null,
+      withIdempotency: async (_operation, _user, _key, body, write) => {
+        const cacheKey = JSON.stringify(body);
+        if (cache.has(cacheKey)) {
+          return { ...cache.get(cacheKey), idempotent_replayed: true };
+        }
+        const value = await write();
+        cache.set(cacheKey, value);
+        return value;
+      },
+      IdempotencyAccessError: class extends Error {},
+      IdempotencyInProgressError: class extends Error {},
+    },
+  });
+
+  const fields = { compose: true, prompt: "broken pdf link on pricing page" };
+  const first = await tool.post(fields, 15);
+  const firstBody = await first.json();
+  const second = await tool.post(fields, 15);
+  const secondBody = await second.json();
+
+  assert.equal(first.status, 200, JSON.stringify(firstBody));
+  assert.equal(second.status, 200, JSON.stringify(secondBody));
+  assert.equal(firstBody.composed, true);
+  assert.equal(secondBody.composed, true);
+  assert.equal(secondBody.idempotent_replayed, true);
+  assert.deepEqual(secondBody.task, firstBody.task);
+  assert.equal(composed, 1);
+  assert.equal(tool.calls.writes.length, 1);
+});

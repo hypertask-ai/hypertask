@@ -39,6 +39,7 @@ export type ComposeCreateInput = {
     estimateWasExplicit: boolean;
     existingLabels: (string | number)[];
     generateDraft?: ComposeDraftRunner;
+    timeoutMs?: number;
 };
 
 export type ComposeCreateResult = {
@@ -111,19 +112,31 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
         return { ...fallback, compose_fallback_reason: 'Nothing to compose from' };
     }
 
+    const timeoutMs = input.timeoutMs ?? COMPOSE_TIMEOUT_MS;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error(`Task Writer timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+    });
+
+    const writerPromise = runWriter(
+        input,
+        {
+            projectId: input.projectId,
+            aiMode: 'AiTaskWriter',
+            PROMPT: brief,
+            taskTitle: input.titleWasExplicit ? input.title : '',
+            taskDescription: input.description,
+            customInstructions: input.customInstructions ?? ''
+        },
+        controller.signal
+    );
+
     try {
-        const draft = await runWriter(
-            input,
-            {
-                projectId: input.projectId,
-                aiMode: 'AiTaskWriter',
-                PROMPT: brief,
-                taskTitle: input.titleWasExplicit ? input.title : '',
-                taskDescription: input.description,
-                customInstructions: input.customInstructions ?? ''
-            },
-            AbortSignal.timeout(COMPOSE_TIMEOUT_MS)
-        );
+        const draft = await Promise.race([writerPromise, timedOut]);
 
         if (!draft.success) {
             return { ...fallback, compose_fallback_reason: shortReason(draft.error) };
@@ -144,5 +157,8 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
         };
     } catch (error) {
         return { ...fallback, compose_fallback_reason: shortReason(error) };
+    } finally {
+        clearTimeout(timer);
+        void writerPromise.catch(() => {});
     }
 }

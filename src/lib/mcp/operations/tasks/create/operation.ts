@@ -241,41 +241,41 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        let createdTitle = title;
-        let createdDescription = description;
-        let createdPriority = priority;
-        let createdEstimate = estimate;
-        let createdLabelIds = labelIds;
-        let composition: Awaited<ReturnType<typeof composeCreate>> | null = null;
-
-        if (validation.data.compose && !dryRun) {
-            composition = await composeCreate({
-                projectId: project_id,
-                userId: user.id,
-                agentId: ctx.agentId,
-                teamScope: ctx.teamScope,
-                title,
-                titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,
-                description: description ?? '',
-                prompt: validation.data.prompt,
-                customInstructions: validation.data.custom_instructions,
-                priorityWasExplicit: body.priority !== undefined,
-                estimateWasExplicit: body.estimate !== undefined,
-                existingLabels: labelIds ?? []
-            });
-            createdTitle = composition.title;
-            createdDescription = composition.description;
-            createdPriority = composition.priority ?? priority;
-            createdEstimate = composition.estimate ?? estimate;
-            createdLabelIds = composition.labelIds;
-        }
-
         const response = await withIdempotency(
             'create_task',
             user.id,
             clientIdempotencyKey,
             idempotencyBody,
             async (): Promise<CreateTaskResponse> => {
+                let createdTitle = title;
+                let createdDescription = description;
+                let createdPriority = priority;
+                let createdEstimate = estimate;
+                let createdLabelIds = labelIds;
+                let composition: Awaited<ReturnType<typeof composeCreate>> | null = null;
+
+                if (validation.data.compose) {
+                    composition = await composeCreate({
+                        projectId: project_id,
+                        userId: user.id,
+                        agentId: ctx.agentId,
+                        teamScope: ctx.teamScope,
+                        title,
+                        titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,
+                        description: description ?? '',
+                        prompt: validation.data.prompt,
+                        customInstructions: validation.data.custom_instructions,
+                        priorityWasExplicit: body.priority !== undefined,
+                        estimateWasExplicit: body.estimate !== undefined,
+                        existingLabels: labelIds ?? []
+                    });
+                    createdTitle = composition.title;
+                    createdDescription = composition.description;
+                    createdPriority = composition.priority ?? priority;
+                    createdEstimate = composition.estimate ?? estimate;
+                    createdLabelIds = composition.labelIds;
+                }
+
                 const task = await createTask({
                     projectId: project_id,
                     title: createdTitle,
