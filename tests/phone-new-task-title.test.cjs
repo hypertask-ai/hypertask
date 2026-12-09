@@ -1,34 +1,28 @@
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { act } = React;
 const { createRoot } = require('react-dom/client');
 const { JSDOM } = require('jsdom');
-const root = path.resolve(__dirname, '..');
-const originalCache = new Map(Object.entries(require.cache));
+const { loadModule } = require('./helpers/loadModule.cjs');
 const noop = () => {};
 const context = {
   currentFocusedElement: null, editMode: null, setEditMode: noop,
   formValues: { title: '', description: '' }, handleChange: noop,
   setCurrentFocusedElement: noop, closeHandler: noop,
 };
-const stub = (file, exports) => {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+const stubs = {
+  '@/lib/contexts/deviceContext': { useDeviceContext: () => false },
+  '@/hooks/Task Detail/useSetStickyHeight': { default: () => ({ dynamicElementRef: React.createRef() }) },
+  '@/hooks/MultiPages/useClickOutside': { default: noop },
+  '@/lib/tours/context/TourContext': { useTourContext: () => ({ endTour: noop }) },
+  '@/components/RTE/Components/AudioButton': { AudioButton: () => null },
+  '@/lib/contexts/Multipages/CreateTaskGloballyContexts/useContextCreateTaskModal': { useContextCreateTaskModal: () => context },
 };
-stub('src/lib/contexts/deviceContext.tsx', { useDeviceContext: () => false });
-stub('src/hooks/Task Detail/useSetStickyHeight.ts', { default: () => ({ dynamicElementRef: React.createRef() }) });
-stub('src/hooks/MultiPages/useClickOutside.ts', { default: noop });
-stub('src/lib/tours/context/TourContext.tsx', { useTourContext: () => ({ endTour: noop }) });
-stub('src/components/RTE/Components/AudioButton.tsx', { AudioButton: () => null });
-stub('src/lib/contexts/Multipages/CreateTaskGloballyContexts/useContextCreateTaskModal.tsx', { useContextCreateTaskModal: () => context });
-const jiti = require('jiti')(__filename, { interopDefault: true, jsx: true, alias: { '@': path.join(root, 'src') } });
-const { MobileViewContext } = jiti(path.join(root, 'src/lib/contexts/mobileContext.tsx'));
-const titleModule = jiti(path.join(root, 'src/components/Modals/CreateTaskGloballyModal/TaskTitleModal.tsx'));
+const cache = new Map();
+const { MobileViewContext } = loadModule('src/lib/contexts/mobileContext.tsx', stubs, { cache });
+const titleModule = loadModule('src/components/Modals/CreateTaskGloballyModal/TaskTitleModal.tsx', stubs, { cache });
 const TaskTitleModal = titleModule.default ?? titleModule;
-for (const filename of Object.keys(require.cache)) if (!originalCache.has(filename)) delete require.cache[filename];
-for (const [filename, cached] of originalCache) require.cache[filename] = cached;
 
 async function checkExpansion({ mobile }) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://app.hypertask.ai' });
