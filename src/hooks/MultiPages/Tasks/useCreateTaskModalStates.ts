@@ -36,7 +36,6 @@ import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import useAddDeleteTaskInBoards from "../useAddDeleteTaskInBoards";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
-import axios from "axios";
 import { usePathname, useRouter } from "next/navigation";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { shouldShowGuestWriterIntro } from "@/lib/demo/guestBoardBuild";
@@ -693,11 +692,19 @@ const useCreateTaskModalGlobalStates = () => {
 
   async function handleAgentMention(agentId: string, taskId: number) {
     try {
-      const response = await axios.post("/api/follower/createFollower", {
-        agentId,
-        taskId,
-        mentionById: currentUser.id,
+      const response = await fetch("/api/follower/createFollower", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          agentId,
+          taskId,
+          mentionById: currentUser.id,
+        }),
       });
+      if (!response.ok) {
+        throw new Error(`Request failed with status code ${response.status}`);
+      }
     } catch (error) {
       console.log("🚀 ~ handleAgentMention ~ error:", error);
     }
@@ -712,29 +719,42 @@ const useCreateTaskModalGlobalStates = () => {
       console.log("you are owner");
     } else {
       try {
-        await axios
-          .post("/api/follower/createFollower", {
+        const response = await fetch("/api/follower/createFollower", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
             userId: userId,
             taskId: task.id,
             mentionById: currentUser?.id,
-          })
-          .then((response) => {
-            if (response.status === 200) {
-              try {
-                axios.post("/api/notifications/sendEmailToFollower", {
-                  receiver: userId,
-                  sender: currentUser?.displayName,
-                  taskTitle: task?.title,
-                  taskLink: path,
-                  taskId: task?.id,
-                });
-              } catch (error) {
-                console.log("error sending mail");
-              }
-            } else if (response.status === 201) {
-              console.log("You are Already in Assignees");
+          }),
+        });
+        if (!response.ok) {
+          throw new Error(`Request failed with status code ${response.status}`);
+        }
+        if (response.status === 200) {
+          try {
+            const notificationResponse = await fetch("/api/notifications/sendEmailToFollower", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                receiver: userId,
+                sender: currentUser?.displayName,
+                taskTitle: task?.title,
+                taskLink: path,
+                taskId: task?.id,
+              }),
+            });
+            if (!notificationResponse.ok) {
+              throw new Error(`Request failed with status code ${notificationResponse.status}`);
             }
-          });
+          } catch (error) {
+            console.log("error sending mail");
+          }
+        } else if (response.status === 201) {
+          console.log("You are Already in Assignees");
+        }
       } catch (error) {
         console.log(error);
       }
@@ -750,31 +770,34 @@ const useCreateTaskModalGlobalStates = () => {
     sectionDefaultsRequestRef.current = controller;
 
     try {
-      const response = await axios.get("/api/tasks/createGlobally", {
-        params: {
-          projectId,
-          sectionId: formValues.status?.sectionId,
-          position: createTaskModal.column_payload?.position ?? "top",
-        },
+      const query = new URLSearchParams({ projectId: String(projectId) });
+      if (formValues.status?.sectionId != null) {
+        query.set("sectionId", String(formValues.status.sectionId));
+      }
+      query.set("position", createTaskModal.column_payload?.position ?? "top");
+
+      const response = await fetch(`/api/tasks/createGlobally?${query}`, {
+        credentials: "same-origin",
         signal: controller.signal,
       });
       if (
-        response.status === 200 &&
+        response.ok &&
         sectionDefaultsRequestRef.current === controller
       ) {
+        const data = await response.json();
         handleChange("status", {
-          sectionId: response.data.sectionId,
+          sectionId: data.sectionId,
           sectionIdx: 0,
-          sectionTitle: response.data.section,
-          ranking: response.data.ranking,
+          sectionTitle: data.section,
+          ranking: data.ranking,
         });
         if (initializeDefaults) {
           setInitializeDefaults(false);
           setCreateTaskModal((prev) => ({
             ...prev,
             column_payload: {
-              sectionId: response.data.sectionId,
-              sectionTitle: response.data.section,
+              sectionId: data.sectionId,
+              sectionTitle: data.section,
               position: "top",
             },
           }));
@@ -783,7 +806,7 @@ const useCreateTaskModalGlobalStates = () => {
         }
       }
     } catch (error) {
-      if (!axios.isCancel(error)) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
         console.error("Could not load create-task section defaults", error);
       }
     } finally {
