@@ -44,7 +44,7 @@ export const LEGACY_MAX_LINES = {
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
   "src/lib/slack/actions.ts": 900,
-  "src/models/model.ts": 1139,
+  "src/models/model.ts": 979,
   "src/store/index.ts": 825,
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,

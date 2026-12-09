@@ -1,10 +1,8 @@
-import type { BoardAccessSummary } from "@/lib/agents/boardAccessRequests/contracts";
 import type { JSONContent } from "@tiptap/react";
 import type {
   DraftType,
   EmptySections,
   LogType,
-  NotificationType,
   ReminderConditions,
   SortingMode,
   SortingOrder,
@@ -16,23 +14,12 @@ import type {
   View_Last_Used,
   ViewVisibility,
 } from "@prisma/client";
-import {
-  ITaskArchiveActivity,
-  ITaskAssignedActivity,
-  ITaskDueDateActivity,
-  ITaskEstimateActivity,
-  ITaskLabelActivity,
-  ITaskMoveActivity,
-  ITaskPriorityActivity,
-  ITaskPullRequestActivity,
-  ITaskUpdateDescriptionActivity,
-  IAiFeedbackLogActivity,
-  ITaskWaitingOnActivity,
-} from "./ActivityModels";
 import { IFilter, IFilterSettings } from "@/models/Filters/model.js";
 import { TModelProvider } from "@/lib/constants/constants.js";
 import type { TByokProviderKey } from "@/lib/aiProviders";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
+
+import type { IComment, INotification, IReaction } from "./notificationModels";
 
 export type {
   RedirectMode,
@@ -55,6 +42,20 @@ export type {
   HTCContext,
   IAllCommands,
 } from "./TaskActionModels";
+
+export type {
+  IComment,
+  IReaction,
+  INotification,
+  INotificationCount,
+  ICommentBody,
+  CreateInviteInterface,
+  IFCMReqBody,
+  FCMDeviceInfo,
+  ITasksPlaylist,
+  INotification_Invite,
+  IUser_Notification_Invites,
+} from "./notificationModels";
 
 export type IChatRole = "human" | "assistant";
 
@@ -462,46 +463,6 @@ export interface IAgent {
   heartbeatAt?: string | null;
 }
 
-export interface IComment {
-  id: string;
-  text: string;
-  summary?: string | null;
-  createdAt: string;
-  taskId: string;
-  creatorId?: number;
-  task?: ITask;
-  creator?: IUser;
-  agentId?: string;
-  agent?: IAgent;
-  agentDisplayName?: string | null;
-  seen?: number[];
-  project?: IProject;
-  attachments?: IAttachment[];
-  reactions?: IReaction[];
-  savedContent?: ISavedContent[];
-  activity?:
-    | ITaskMoveActivity
-    | ITaskPriorityActivity
-    | ITaskAssignedActivity
-    | ITaskEstimateActivity
-    | ITaskLabelActivity
-    | ITaskArchiveActivity
-    | ITaskDueDateActivity
-    | ITaskPullRequestActivity
-    | ITaskUpdateDescriptionActivity
-    | ITaskWaitingOnActivity
-    | IAiFeedbackLogActivity;
-}
-
-export interface IReaction {
-  id: string;
-  unified: string;
-  emoji: string;
-  count: number;
-  users: IUser[];
-  names?: string[];
-  user?: IUser;
-}
 export interface ITaskPullRequest {
   id: string;
   repositoryOwner: string;
@@ -683,99 +644,8 @@ export interface ISection {
   items: ITask[];
 }
 
-export interface INotification {
-  needsYouEnabled?: boolean;
-  needsYouOnly?: boolean;
-  needsYouScore?: number | null;
-  needsYouReason?: string | null;
-  needsYouSource?: string | null;
-  boardAccessRequest?: BoardAccessSummary;
-  id: string;
-  waitingOnSynthetic?: boolean;
-  type: NotificationType;
-  computedSplit?: string;
-  activeNotificationTypes?: NotificationType[];
-  agentOnlyTypes?: NotificationType[];
-  mutedTypes?: string[];
-  returnedFromReminders?: boolean | null;
-  isDecision?: boolean;
-  decisionCommentId?: number;
-  directReply?: boolean;
-  directReplyTypes?: NotificationType[];
-  quietImportant?: boolean;
-  earnedAt?: string;
-  comment?: IComment;
-  commentId?: number;
-  status: string;
-  seen: boolean;
-  userId: number;
-  user: IUser;
-  createdAt: string;
-  assignId?: number;
-  assignee?: IAssignees;
-  project?: IProject;
-  task: ITask;
-  taskId: number;
-  unreadCount?: number;
-  projectId: number;
-  reaction?: IReaction;
-  fromUserId: number;
-  fromUser: IUser;
-  notification_invite?: INotification_Invite;
-  agentId?: string | null;
-  agent?: IAgent;
-  fromAgentId?: string | null;
-  fromAgent?: IAgent;
-  recentActors?: { displayName: string; photoURL: string | null }[];
-  staleNudgeDays?: number;
-  message?: string | null;
-}
-
-export interface INotificationCount {
-  all: number;
-  unseen: number;
-}
-
-export interface ICommentBody {
-  comment: IComment;
-  commentText: any;
-  textOnly: string;
-  taskId: number;
-  taskTitle: string;
-  commentId: any;
-  taskLink: string;
-  creatorName: string;
-  emailArray?: (string | undefined)[];
-}
-
-export interface CreateInviteInterface {
-  emails: string[];
-  userId: number;
-  projectId: number;
-  projectName: string;
-  invitedBy: string;
-}
-
 export interface QueryParams {
   [key: string]: string;
-}
-
-export interface IFCMReqBody {
-  taskId: number;
-  devices: any[];
-  to?: string;
-  type: string;
-  notificationTitle: string;
-  notificationBody: string;
-  payload: any;
-  taskTitle: string;
-  afterAppDomain: string;
-}
-export interface FCMDeviceInfo {
-  id: string;
-  firebaseId: string;
-  sendNotifications: boolean;
-  userId: number;
 }
 
 export interface CreateCheckoutParams {
@@ -839,14 +709,6 @@ export interface IGoogleAccount {
   teams: ITeam[];
   members: any[];
   projects: IProject[];
-}
-
-export interface ITasksPlaylist {
-  decisionCommentId?: number;
-  id?: number;
-  uniqueIndex: number;
-  projectId: number;
-  notification?: INotification;
 }
 
 export interface ILog {
@@ -976,28 +838,6 @@ export interface ITips {
   key: string[];
   hint: string;
   startText?: string;
-}
-
-export interface INotification_Invite {
-  id: number;
-  inviteURL: string;
-  notificationId: number;
-  notification: Notification;
-  inviteId: string;
-  invite: any;
-  createdAt: Date;
-  userIdTo: number;
-  userTo: IUser_Notification_Invites;
-  userIdBy: number;
-  userBy: IUser_Notification_Invites;
-}
-
-export interface IUser_Notification_Invites {
-  id: number;
-  userId: number;
-  user: IUser;
-  notificationInviteBy?: INotification_Invite;
-  notificationInviteTo?: INotification_Invite;
 }
 
 export interface ITaskSummary {
