@@ -1820,9 +1820,23 @@ export async function resolveCommand(io = {}) {
   output({ stop: "false", mark: "pending", description: "Planning a user check", pr: String(item.number), sha, base: baseSha, files: listed.files.join("\n"), authors: JSON.stringify(request.authors) });
 }
 export const GROUND_FILE_LIMIT = 10;
-export function groundingFiles(files = [], reach = []) {
+export const SHELL_GROUND_FILES = [
+  "src/components/PageComponents/Kanban/HeaderComponents/AppShellRail.tsx",
+  "src/components/Global/MobileTopBar.tsx",
+  "src/components/Global/MobileTopBarActions.tsx",
+  "src/components/Global/MobileTabBar.tsx",
+  "src/components/Global/MobileCreateTaskButton.tsx",
+  "src/components/Global/MobileFloatingActionButton.tsx",
+  "src/components/Global/BottomSettings_QuickTips.tsx",
+  "src/components/Modals/commands/HTC/commands.tsx",
+  "src/components/Modals/commands/HTC/AllCommands.ts",
+];
+export function groundingFiles(files = [], reach = [], routes = []) {
   const via = reach.flatMap((item) => (Array.isArray(item?.via) ? item.via : []));
-  return [...new Set([...files, ...via].map(String))].filter((file) => groundLib.SOURCE_FILE.test(file) && !groundLib.TEST_FILE.test(file)).slice(0, GROUND_FILE_LIMIT);
+  const changed = [...new Set([...files, ...via].map(String))].filter((file) => groundLib.SOURCE_FILE.test(file) && !groundLib.TEST_FILE.test(file)).slice(0, GROUND_FILE_LIMIT);
+  const routeSet = new Set(Array.isArray(routes) ? routes.map(String) : []);
+  const shell = SHELL_GROUND_FILES.filter((file) => routeSet.has(file));
+  return [...new Set([...changed, ...shell])];
 }
 export function headGrounding({ repo = "", sha = "", files = [], call = gh } = {}) {
   const ground = { corpus: "", routes: [] };
@@ -1831,8 +1845,11 @@ export function headGrounding({ repo = "", sha = "", files = [], call = gh } = {
     const tree = JSON.parse(call(["api", `repos/${repo}/git/trees/${sha}?recursive=1`]));
     ground.routes = (Array.isArray(tree?.tree) ? tree.tree : []).filter((entry) => entry?.type === "blob").map((entry) => String(entry.path));
   } catch (error) { console.log(`grounding: head file list unread (${failureText(error, 80)})`); }
+  const routeSet = new Set(ground.routes);
+  const shellFiles = SHELL_GROUND_FILES.filter((file) => routeSet.has(file));
+  const targets = [...new Set([...files.slice(0, GROUND_FILE_LIMIT), ...shellFiles])];
   const texts = [];
-  for (const file of files.slice(0, GROUND_FILE_LIMIT)) {
+  for (const file of targets) {
     try { texts.push(Buffer.from(String(JSON.parse(call(["api", `repos/${repo}/contents/${file}?ref=${sha}`]))?.content ?? ""), "base64").toString("utf8")); } catch { continue; }
   }
   ground.corpus = groundLib.corpusOf({ text: texts.join("\n") });
