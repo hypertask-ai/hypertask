@@ -44,6 +44,7 @@ function fixture() {
     "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: () => {} },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: kanban },
     "react-hot-toast": { default: () => {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
   });
   const palette = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },

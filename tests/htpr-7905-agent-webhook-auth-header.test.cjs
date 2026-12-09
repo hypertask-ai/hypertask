@@ -126,10 +126,11 @@ function delivery({ header, corrupt }) {
     agentWebhookDelivery: {
       updateMany: async (input) => { await update(input); return { count: 1 }; },
       findUnique: async () => row,
+      findFirst: async () => row,
       update,
     },
     agentWebhookSubscription: { updateMany: async () => ({ count: 1 }) },
-    $transaction: async ops => Promise.all(ops),
+    $transaction: async ops => Array.isArray(ops) ? Promise.all(ops) : ops(db),
   };
   const mocks = {
     '@/lib/prisma': { default: db },

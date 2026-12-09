@@ -12,7 +12,7 @@ const boards = Object.freeze([
   { id: 5, title: 'Beta' },
 ].map(Object.freeze));
 
-async function picker({ enabled = true, compose = true, history = { 2: 200, 4: 100 } } = {}) {
+async function picker({ compose = true, history = { 2: 200, 4: 100 } } = {}) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://app.hypertask.ai/my-tasks' });
   global.window = dom.window;
   global.document = dom.window.document;
@@ -34,8 +34,6 @@ async function picker({ enabled = true, compose = true, history = { 2: 200, 4: 1
     '@/lib/state': { useRecoilState: () => [{}, () => {}], useRecoilValue: () => history },
     '@/utils/helperFunctions/multiPages': { returnActiveOrDefaultColumnSections: () => [] },
     '@/lib/constants/APIRouteConstants': { moveTaskToDifferentBoardAPI: '/unused' },
-    '@/hooks/useFlag': { useFlag: key => key === 'order' ? enabled : true },
-    '@/lib/flags/keys': { HTPR_8014_COMPOSE_BOARD_ORDER_FLAG: 'order' },
     'next/navigation': { usePathname: () => '/my-tasks', useRouter: () => ({}) },
     formik: { useFormik: () => ({ values: {}, setValues() {} }) },
     reactstrap: { ModalBody: block },
@@ -90,17 +88,8 @@ test('first use without history is alphabetical', async () => {
   finally { await p.cleanup(); }
 });
 
-for (const options of [{ enabled: false }, { compose: false }]) {
-  test(`unchanged API order when ${options.compose === false ? 'moving an existing task' : 'the flag is off'}`, async () => {
-    const p = await picker(options);
-    try { assert.deepEqual(p.rows(), ['Zulu', 'Software Factory', 'Alpha', 'Hypertask Product', 'Beta']); }
-    finally { await p.cleanup(); }
-  });
-}
-
-test('flag is an improvement live for Everyone', () => {
-  const definition = load('src/lib/flags/definitions/htpr-8014-compose-board-order.ts').default;
-  assert.equal(definition.key, 'htpr-8014-compose-board-order');
-  assert.equal(definition.kind, 'improvement');
-  assert.equal(definition.defaultMode, 'EVERYONE');
+test('unchanged API order when moving an existing task', async () => {
+  const p = await picker({ compose: false });
+  try { assert.deepEqual(p.rows(), ['Zulu', 'Software Factory', 'Alpha', 'Hypertask Product', 'Beta']); }
+  finally { await p.cleanup(); }
 });

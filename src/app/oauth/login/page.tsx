@@ -20,7 +20,7 @@ export default function OAuthLoginPage() {
   return (
     <div className={cn(
       "min-h-[100svh] w-full flex items-center justify-center",
-      "bg-[#0a0012] text-white"
+      "bg-pageBackground text-white-black"
     )}>
       <div className="flex flex-col items-center gap-4">
         <LoadingSpinner1 size={32} thickness={2} />

@@ -281,9 +281,11 @@ for (const { keys, flag, dependency = flag, file, uiFlag } of gatedCommands) {
     assert.equal(flagKey(menuFile, flag), flagKey(file.startsWith("src/") ? file : `${settingsDir}/${file}`, uiFlag));
     let predicate;
     let dependencies;
-    walk(source(menuFile), (node) => {
+    walk(source("src/components/Modals/commands/HTC/buildPaletteCommands.ts"), (node) => {
       if (ts.isCallExpression(node) && node.expression.getText().replace(/\s+/g, "") === "group.commandLists.filter") predicate = node.arguments[0];
-      if (ts.isCallExpression(node) && node.expression.getText() === "useMemo" && /get(All)?Commands\(/.test(node.arguments[0].getText())) dependencies = node.arguments[1];
+    });
+    walk(source(menuFile), (node) => {
+      if (ts.isCallExpression(node) && node.expression.getText() === "useMemo" && /buildPaletteCommands\(/.test(node.arguments[0].getText())) dependencies = node.arguments[1];
     });
     assert.ok(predicate, "Command availability filter missing");
     assert.ok(dependencies.elements.some((item) => item.getText() === dependency), `${dependency}: missing memo dependency`);

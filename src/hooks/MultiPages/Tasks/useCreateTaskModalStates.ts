@@ -1,3 +1,6 @@
+import {
+  canShowGuestWriterIntro, copyOpeningViewDefaults, descriptionText, createDefaultFormValues, getDefaultViewFieldOwnership, getProjectViewFields, hasFormChanges, buildCreateTaskPayload, buildProcessedPayload, buildFollowerPayloads, type IProccessed,
+} from "./createTaskModalStateHelpers";
 import { HTPR_8031_AUTO_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8031-auto-title";
 import { describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
 import { PlanLimitRefusal, planLimitRefusalMessage } from "@/lib/planLimitsClient";
@@ -19,6 +22,7 @@ import {
 } from "@/models/CreateTaskModalModels/model";
 import { IProject, ITask } from "@/models/model";
 import { purgeLegacyCreateTaskDrafts } from "@/lib/createTaskDraftCleanup";
+import { normalizeCreateTaskFormDate } from "@/lib/createTaskFormDate";
 import {
   currentProjectAtom,
   newTaskCreatedAtom,
@@ -63,29 +67,12 @@ import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { createDictationCoordinator } from "@/lib/dictationCoordinator";
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
-import { normalizeCreateTaskFormDate } from "@/lib/createTaskFormDate";
 import {
   beginTaskCreatePerformanceTrace,
   type TaskCreateTraceScope,
 } from "@/lib/analytics/productPerformance";
 import { createAutoTitleGenerationCoordinator } from "@/lib/ai/autoTitleGeneration";
 import { bindCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
-
-const descriptionText = (description: string) => {
-  if (typeof DOMParser === "undefined") {
-    return description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  }
-  return new DOMParser()
-    .parseFromString(description, "text/html")
-    .body.textContent?.replace(/\s+/g, " ")
-    .trim() ?? "";
-};
-
-interface IProccessed {
-  description: String;
-  urlsToAdd: any[];
-  relationsToAdd: any;
-}
 
 const useCreateTaskModalGlobalStates = () => {
   const autoTitleRecoveryEnabled = useFlag(HTPR_8031_AUTO_TITLE_FLAG);
@@ -108,11 +95,7 @@ const useCreateTaskModalGlobalStates = () => {
   const [_currentProject, setCurrentProject] =
     useRecoilState(currentProjectAtom);
   const guestWriterIntro =
-    !createTaskModal.defaultEditFocus?.defaultEditMode &&
-    !createTaskModal.duplicate &&
-    !createTaskModal.column_payload?.createTaskFromComment &&
-    !createTaskModal.column_payload?.prefilledTitle &&
-    !createTaskModal.column_payload?.prefilledDescription &&
+    canShowGuestWriterIntro(createTaskModal) &&
     shouldShowGuestWriterIntro();
   const [editMode, setEditMode] = useState<TEditModeCTModal>(
     createTaskModal.defaultEditFocus?.defaultEditMode ??
@@ -190,63 +173,8 @@ const useCreateTaskModalGlobalStates = () => {
   const pathname = usePathname();
 
   const defaultFormValues: IForm = useMemo(
-    () => {
-      const viewProject =
-        createTaskModal.column_payload?.projectId !== undefined &&
-        createTaskModal.column_payload.projectId !== _currentProject?.id
-          ? undefined
-          : _currentProject;
-      const viewDefaults = getNewTaskViewDefaults(getActiveFiltersFromProject(viewProject));
-      return {
-        title:
-          createTaskModal.duplicate?.title ??
-          createTaskModal.column_payload?.prefilledTitle ??
-          "",
-        description:
-          createTaskModal.duplicate?.description ??
-          createTaskModal.column_payload?.prefilledDescription ??
-          "<p></p>",
-        assignees: !createTaskModal.duplicate
-          ? createTaskModal.column_payload?.assignees ?? viewDefaults.assignees
-          : [],
-        attachments:
-          createTaskModal.column_payload?.prefilledAttachments?.map(
-            (attachment: any) => attachment
-          ) ?? [],
-        status: createTaskModal.duplicate
-          ? {
-            sectionId: createTaskModal.duplicate?.sectionId,
-            sectionTitle: createTaskModal.duplicate?.section,
-            position: "top",
-          }
-          : createTaskModal.column_payload!,
-        priority:
-          createTaskModal.duplicate?.priority ??
-          createTaskModal.column_payload?.priority ??
-          (!createTaskModal.duplicate
-            ? viewDefaults.priority
-            : undefined),
-        estimate: createTaskModal.duplicate?.estimate ??
-          (!createTaskModal.duplicate
-            ? createTaskModal.column_payload?.estimate ?? viewDefaults.estimate
-            : undefined),
-        dueDate: normalizeCreateTaskFormDate(
-          createTaskModal.column_payload?.prefilledDueDate,
-        ),
-        startDate: undefined,
-        tags:
-          createTaskModal.duplicate?.taskLabels.map(
-            (taskLabel: any) => taskLabel.label
-          ) ??
-          viewDefaults.tags,
-        currentProject: _currentProject ?? undefined,
-      };
-    },
-    [
-      createTaskModal.duplicate,
-      createTaskModal.column_payload,
-      _currentProject,
-    ]
+    () => createDefaultFormValues(createTaskModal, _currentProject),
+    [createTaskModal.duplicate, createTaskModal.column_payload, _currentProject]
   );
 
   const parentTaskInfo: IParentTask | undefined = useMemo(
@@ -256,18 +184,9 @@ const useCreateTaskModalGlobalStates = () => {
   const [formValues, setFormValues] = useState<IForm>(defaultFormValues);
   const formValuesRef = useRef(formValues);
   formValuesRef.current = formValues;
-  const defaultViewFieldOwnership = {
-    assignees: !!createTaskModal.duplicate || createTaskModal.column_payload?.assignees !== undefined,
-    priority: !!createTaskModal.duplicate || createTaskModal.column_payload?.priority !== undefined,
-    estimate: !!createTaskModal.duplicate || createTaskModal.column_payload?.estimate !== undefined,
-    tags: !!createTaskModal.duplicate,
-  };
+  const defaultViewFieldOwnership = getDefaultViewFieldOwnership(createTaskModal);
   const editedViewFieldsRef = useRef<Partial<Record<TFormKey, boolean>>>({ ...defaultViewFieldOwnership });
-  const openingViewDefaultsRef = useRef<IForm>({
-    ...defaultFormValues,
-    assignees: [...defaultFormValues.assignees],
-    tags: defaultFormValues.tags?.slice(),
-  });
+  const openingViewDefaultsRef = useRef<IForm>(copyOpeningViewDefaults(defaultFormValues));
   const aiModelPreferencesRef = useRef(userPreferences.aiModelPreferences);
   aiModelPreferencesRef.current = userPreferences.aiModelPreferences;
   const [canSave, setUploadingStateCreateTaskModal] = useRecoilState(
@@ -512,18 +431,7 @@ const useCreateTaskModalGlobalStates = () => {
     const tags = editedViewFieldsRef.current.tags || (!boardChanged && formValuesRef.current.tags?.length)
       ? formValuesRef.current.tags
       : viewDefaults.tags;
-    const viewFields = {
-      assignees: editedViewFieldsRef.current.assignees ||
-        (!boardChanged && formValuesRef.current.assignees.length > 0)
-          ? formValuesRef.current.assignees
-          : viewDefaults.assignees,
-      priority: editedViewFieldsRef.current.priority
-        ? formValuesRef.current.priority
-        : boardChanged ? viewDefaults.priority : formValuesRef.current.priority ?? viewDefaults.priority,
-      estimate: editedViewFieldsRef.current.estimate
-        ? formValuesRef.current.estimate
-        : boardChanged ? viewDefaults.estimate : formValuesRef.current.estimate ?? viewDefaults.estimate,
-    };
+    const viewFields = getProjectViewFields(formValuesRef, editedViewFieldsRef, boardChanged, viewDefaults);
     formValuesRef.current = {
       ...formValuesRef.current,
       title: clearGeneratedTitle ? "" : formValuesRef.current.title,
@@ -579,24 +487,7 @@ const useCreateTaskModalGlobalStates = () => {
   };
 
   const hasUnsavedChanges = useCallback(() => {
-    const currentFormValues = formValuesRef.current;
-    const openingDefaults = openingViewDefaultsRef.current;
-    return !(
-      currentFormValues.assignees.length === openingDefaults.assignees.length &&
-      currentFormValues.assignees.every(assignee =>
-        openingDefaults.assignees.some(value => value.id === assignee.id)) &&
-      currentFormValues.priority?.priority_index === openingDefaults.priority?.priority_index &&
-      currentFormValues.estimate?.estimate_index === openingDefaults.estimate?.estimate_index &&
-      (currentFormValues.tags?.length ?? 0) === (openingDefaults.tags?.length ?? 0) &&
-      (currentFormValues.tags ?? []).every(tag =>
-        openingDefaults.tags?.some(value => value.id === tag.id)) &&
-      currentFormValues.attachments.length === 0 &&
-      currentFormValues.description?.replace(/(<p><\/p>)+/g, "") === "" &&
-      currentFormValues.title.trim().length === 0 &&
-      !currentFormValues.dueDate &&
-      !currentFormValues.startDate &&
-      currentFormValues.status?.sectionId === defaultFormValues.status?.sectionId
-    );
+    return hasFormChanges(formValuesRef.current, openingViewDefaultsRef.current, defaultFormValues);
   }, [defaultFormValues]);
 
   useEffect(() => {
@@ -641,25 +532,7 @@ const useCreateTaskModalGlobalStates = () => {
       const formValuesAtSave = formValuesOverride ?? formValues;
       if (!currentUser?.id || !formValuesAtSave.currentProject) return;
       const res = await createNewTaskGloballyAPIHandler(
-        {
-          userId: currentUser.id,
-          projectId: formValuesAtSave.currentProject.id,
-          projectIdentifier:
-            formValuesAtSave.currentProject.uniqueIdentifier ?? "TASK",
-          title: titleOverride ?? formValuesAtSave.title ?? "",
-          ranking: formValuesAtSave.status?.ranking,
-          sectionId: formValuesAtSave.status?.sectionId!,
-          section_title: formValuesAtSave.status?.sectionTitle!,
-          priority: formValuesAtSave.priority,
-          estimate: formValuesAtSave.estimate,
-          dueDate: formValuesAtSave.dueDate,
-          startDate: formValuesAtSave.startDate,
-          tags: formValuesAtSave.tags,
-          parentTask: parentTaskInfo,
-          assignees: formValuesAtSave.assignees,
-          createTaskFromComment,
-          ...processed,
-        },
+        buildCreateTaskPayload(formValuesAtSave, currentUser.id, processed, titleOverride, parentTaskInfo, createTaskFromComment),
         traceScope,
       );
 
@@ -711,15 +584,7 @@ const useCreateTaskModalGlobalStates = () => {
     const { AttachmentUrls } = uploadAttachmentsDescription(
       formValuesAtSave.attachments
     );
-    const updatedURLs = result.urls.map((url: any) => ({
-      ...url,
-    }));
-
-    const processedPayload = {
-      description: result.html,
-      urlsToAdd: [...updatedURLs, ...AttachmentUrls],
-      relationsToAdd: result.relations,
-    };
+    const processedPayload = buildProcessedPayload(result, AttachmentUrls);
 
     const task = await CreateNewTask(
       processedPayload,
@@ -816,15 +681,7 @@ const useCreateTaskModalGlobalStates = () => {
     task: ITask,
     assignees: IForm["assignees"] = formValues.assignees,
   ) => {
-    const uniquePostFollowerBody = result.PostFollowerBody.filter(
-      (x: any, index: number, self: any[]) =>
-        index === self.findIndex((y: any) => y.userId === x.userId)
-    );
-
-    const updatedPostFollowerBody = uniquePostFollowerBody.map(
-      (follower: any) => ({ ...follower, currentTaskId: task.id })
-    );
-    updatedPostFollowerBody.forEach((x: any) => {
+    buildFollowerPayloads(result, task).forEach((x: any) => {
       const userIdExists = assignees.some(
         (assignee: any) => assignee.id === x.userId
       );

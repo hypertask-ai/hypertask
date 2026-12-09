@@ -12,7 +12,7 @@
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
-- `comment-mic-pattern` With `htpr-8926-comment-mic-pattern` on, the desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time. Off restores the previous microphone, Send row, and recording controls.
+- `comment-mic-pattern` The desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time.
 - `one-send-inbox` The desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left (flag retired; always on).
 - `mention-and-emoji-pickers` In the comment box and the description, `@` opens the mention picker (`src/components/RTE/MentionList.tsx`) and `:` opens the emoji picker (`src/components/RTE/EmojiList.tsx`). Rows have no visible border in any theme, section labels (People, Agents, Tasks) sit apart from the rows, and the last row is not clipped. That editor surface also carries `role="textbox"`, `aria-multiline="true"` and a mode-specific `aria-label` on `.ProseMirror`, built by `editorAttributesForMode` in `src/components/RTE/editorAccessibility.ts` and applied in `src/components/RTE/Tiptap.ts` (`Comment`, `Edit comment`, `Description`, `Snippet content`). Caller labels set the name in `src/components/Modals/Feedback/FeedbackForm.tsx` (`Feedback`) and `src/app/page` (`Page content`, in `src/app/page/[publicId]/PageEditor.tsx`).
 - `person-hover-card` Hovering a comment author, a description author, or a person or agent mention does not open the person card. Keyboard focus, and a tap that is not a mouse hover, can still open it. Escape still closes it.
@@ -96,8 +96,7 @@ member, then one unknown name, then one ambiguous name. Only the unique
 member is saved. Off, a bare name is refused and `{ user_id, display_name }`
 still works.
 
-With `htpr-8926-comment-mic-pattern` on, confirm the white microphone and
-text Send on the desktop comment box, and the white microphone on the
+Confirm the white microphone and text Send on the desktop comment box, and the white microphone on the
 description. Start dictation and confirm the compact pill. Confirm one
 Send. On an inbox task, Send archives that inbox entry and leaves the task
 on the board. A blank comment is refused.
@@ -121,6 +120,7 @@ mouse hover, and the card can open. Escape closes it.
 - Direct task closing after posting a comment when it should stay open
   ([HTPR-6559](https://app.hypertask.ai/detail/project-15/6559)).
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/useTaskDetailCommentActions.tsx`, `src/components/Common/AttachmentsUpload/AttachmentControls.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentTaskActivity.tsx`.
+- Read-only comments with Figma embeds now render through `InnerHTMLComment` as lightweight Linear-style Figma cards instead of mounting a full Tiptap editor, so `useTaskDetailCommentActions.tsx` copies all read-only comments from `#comment-${comment.id}-input`.
 
 ### What proof to collect
 
@@ -237,10 +237,9 @@ or reply target. Read the real comment list after posting a hidden note and
 confirm its unique marker is absent. Reload the thread and confirm the
 short typed summary remains. A people comment edit is refused when any line
 breaks a rule, including a line that was already stored. An agent run reply
-on the ticket is checked the same way. Agent task create/update must also
-reject long new titles and descriptions before any mutation. A task
-description edit may still keep lines that were already there, while new
-lines are checked. Repeat with a human QA credential: the same long text
+on the ticket is checked the same way. Agent task creates and task updates
+are not writing-checked (HTPR-10148); agent comments and questions still are.
+Repeat with a human QA credential: the same long text
 must remain valid. Delete only the temporary QA fixtures.
 
 Targeted regression: `npm run test:file -- tests/yper4-910-agent-writing.test.cjs tests/htpr-8889-comment-writing.test.cjs tests/mcp-comments-agent-chatter-routing.test.cjs tests/htpr-7512-comment-attachments-routing.test.cjs`.

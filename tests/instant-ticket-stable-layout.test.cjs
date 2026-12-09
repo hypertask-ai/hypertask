@@ -170,7 +170,7 @@ const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskI
   "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
   "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
   "@/lib/api/typedClient": { getTaskCycle: noop },
-  axios: { default: {} },
+  "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
   "@/lib/errors/userError": { notifyError: () => {} },
   "@tanstack/react-query": { useQueryClient: () => ({}) },

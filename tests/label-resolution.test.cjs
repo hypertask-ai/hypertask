@@ -1,8 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadMatchLabelIds() {
   const source = fs.readFileSync(
@@ -13,10 +14,14 @@ function loadMatchLabelIds() {
   assert.notEqual(start, -1, "matchLabelIds must exist in services.ts");
   const end = source.indexOf("export async function resolveLabelIds");
   const snippet = source.slice(start, end).replace("export function", "function");
-  const js = ts.transpileModule(snippet, {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  return new Function(`${js}; return matchLabelIds;`)();
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "ht-label-resolution-"));
+  const filename = path.join(directory, "matchLabelIds.ts");
+  fs.writeFileSync(filename, `${snippet}\nmodule.exports = { matchLabelIds };`);
+  try {
+    return loadModule(filename).matchLabelIds;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 const matchLabelIds = loadMatchLabelIds();

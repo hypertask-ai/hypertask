@@ -1,9 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const state = {
   enabledFlags: new Set(),
@@ -21,9 +18,10 @@ const state = {
   },
 };
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 stubModule("src/lib/prisma.ts", {
@@ -51,13 +49,7 @@ stubModule("src/lib/flags.ts", {
   isFeatureEnabled: async (key) => state.enabledFlags.has(key),
 });
 
-const jiti = createJiti(__filename, {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-});
-const { manageAgentWebhook } = jiti(
-  path.join(root, "src/lib/agentWebhooks/management.ts"),
-);
+const { manageAgentWebhook } = loadModule("src/lib/agentWebhooks/management.ts", stubs);
 
 async function getWebhook(flags) {
   state.enabledFlags = new Set(flags);

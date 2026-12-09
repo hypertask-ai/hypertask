@@ -4,6 +4,7 @@ const path = require("node:path");
 const Module = require("node:module");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
@@ -30,12 +31,12 @@ function transpileHandler(relativePath) {
   }).outputText;
 }
 
-function loadArchiveHandler(columnFlag = true) {
+function loadArchiveHandler() {
   const broadcasts = [];
   const updated = [];
   const targets = [];
   const stubs = {
-    "@/lib/flags": { isFeatureEnabled: async () => columnFlag },
+    "@/lib/flags": stubFlags({}),
     "@/lib/prisma": {
       __esModule: true,
       default: {
@@ -255,17 +256,15 @@ test("auto-archive sweep broadcasts task detail changes for each archived row", 
 });
 
 
-test("column archive entry point validates its flag and target without changing single-ticket archive", async () => {
+test("column archive entry point validates its target without changing single-ticket archive", async () => {
   const column = { projectId: MEMBER_PROJECT, sectionId: 11 };
   const allowed = loadArchiveHandler();
   assert.equal((await callArchive(allowed.handler, { taskId: TASK_ID, status: "Archive", column })).status, 200);
   assert.deepEqual(allowed.targets, [{ teamScope: undefined, expectedProjectId: MEMBER_PROJECT, expectedSectionId: 11, expectedStatus: "Normal" }]);
-  for (const [target, status] of [[column, 403], [{ projectId: MEMBER_PROJECT, sectionId: "11" }, 400]]) {
-    const disabled = loadArchiveHandler(false);
-    assert.equal((await callArchive(disabled.handler, { taskId: TASK_ID, status: "Archive", column: target })).status, status);
-    assert.equal(disabled.updated.length, 0);
-  }
-  const legacy = loadArchiveHandler(false);
+  const invalid = loadArchiveHandler();
+  assert.equal((await callArchive(invalid.handler, { taskId: TASK_ID, status: "Archive", column: { projectId: MEMBER_PROJECT, sectionId: "11" } })).status, 400);
+  assert.equal(invalid.updated.length, 0);
+  const legacy = loadArchiveHandler();
   assert.equal((await callArchive(legacy.handler, { taskId: TASK_ID, status: "Archive" })).status, 200);
   assert.deepEqual(legacy.targets, [{ teamScope: undefined }]);
 });

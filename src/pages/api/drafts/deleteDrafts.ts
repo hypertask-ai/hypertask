@@ -19,7 +19,7 @@ export default async function handler(
       const response = await deleteDrafts(taskId, userId, draftType);
       return res.status(response.status).json(response.json);
     } catch (error) {
-      console.error(error);
+      console.error("[drafts/deleteDrafts] request failed");
       return res.status(500).json({ error: "Failed to add new section" });
     }
   } else {

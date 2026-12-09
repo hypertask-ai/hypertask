@@ -24,7 +24,7 @@ function ui({ mobile = false, external = true, embedded = true, ticketScopeEnabl
     "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: () => ({ data: [{ id: 1, title: "Pinned boards", projects: [{ id: 22, title: "Pinned board" }] }] }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ queuedMessages: [], contextList: [], editor: null, fileItems: [] }) },
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ queuedMessages: [], contextList: [], editor: null, fileItems: [] }), useComposerChatContext: () => ({ queuedMessages: [], contextList: [], editor: null, fileItems: [] }) },
     "@/lib/configs/aiTaskWriter.config": { aiTaskWriterConfig: { shortcutsAndTooltips: { ai_chat: { attachment_button: () => ({}), send_button: {}, cancel_stream_button: {}, add_context_button: {} } } } },
     "@tiptap/react": { EditorContent: () => null, useEditorState: () => true },
     "@/lib/controlledComposerEditor": { ControlledComposerEditor: () => null },

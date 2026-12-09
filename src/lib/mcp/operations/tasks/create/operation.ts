@@ -1,33 +1,22 @@
-import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 
-import type { McpAgentSummary } from '@/lib/mcp/agents';
-import { getMcpSessionAgentSummary } from '@/lib/mcp/agents';
+import { getMcpSessionAgentSummary, type McpAgentSummary } from '@/lib/mcp/agents';
 import { getMcpOperationContext } from '@/lib/mcp/operationContext';
 import { NextRequest, NextResponse } from 'next/server';
 import { validateCreateTaskBody } from '@/lib/mcp/tasks/validators';
 import { validateProjectAccess, getSectionForTask, createTask, validateParentTask, validateProjectMemberIds, matchLabelIds } from '@/lib/mcp/tasks/services';
+import { composeCreate } from '@/lib/mcp/tasks/composeCreate';
 import { mapTaskToDetail } from '@/lib/mcp/tasks/mappers';
 import { CreateTaskBody, TaskDetail } from '@/lib/mcp/tasks/types';
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml';
-import { IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
+import { IdempotencyAccessError, IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
 import { buildFieldError } from '@/lib/mcp/fieldError';
 import { requireRole } from '@/lib/mcp/agents/scopes';
 import { isAgentOnBoard } from '@/utils/controllers/agents/boardMembers';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules';
-import { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG } from '@/lib/flags/definitions/htpr-8471-board-refusal-next-step';
-import { HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG } from '@/lib/flags/definitions/htpr-7933-plain-language-ticket-template';
-import {
-  assertPlainLanguageTicketBlock,
-  isInternalAgentTicketBoard,
-  PlainLanguageTicketError,
-} from '@/lib/tickets/plainLanguageTicket.mjs';
 import prisma from '@/lib/prisma';
 
 export interface CreateTaskResponse {
@@ -36,6 +25,8 @@ export interface CreateTaskResponse {
     task: TaskDetail;
     agent?: McpAgentSummary;
     message?: string;
+    composed?: boolean;
+    compose_fallback_reason?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -103,7 +94,7 @@ export async function POST(request: NextRequest) {
             return validation.response;
         }
 
-        if (typeof body.description === 'string' && body.description.trim().length === 0) {
+        if (typeof body.description === 'string' && body.description.trim().length === 0 && !validation.data.compose) {
             return NextResponse.json(
                 {
                     ...buildFieldError('invalid_field', 'description', 'Description cannot be empty'),
@@ -116,38 +107,6 @@ export async function POST(request: NextRequest) {
 
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
-        try {
-            if (await isFeatureEnabled(HTPR_8798_WRITING_HOUSE_RULES_FLAG, user.id)) {
-                await enforceAgentWriting(user.id, ctx.agentId, { title, description }, {}, { create: true, houseRules: true });
-            } else {
-                await enforceAgentWriting(user.id, ctx.agentId, { title, description });
-            }
-        } catch (error) {
-            if (error instanceof AgentWritingError) throw error;
-            await enforceAgentWriting(user.id, ctx.agentId, { title, description }, {}, { create: true, houseRules: true });
-        }
-        if (
-            ctx.agentId &&
-            isInternalAgentTicketBoard(project_id) &&
-            (await isFeatureEnabled(HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG, user.id))
-        ) {
-            try {
-                assertPlainLanguageTicketBlock(description);
-            } catch (error) {
-                if (error instanceof PlainLanguageTicketError) {
-                    return NextResponse.json(
-                        {
-                            ...buildFieldError('invalid_field', 'description', error.message),
-                            message: error.message,
-                            ...(dryRun && { valid: false }),
-                            ...(correlationId && { correlationId }),
-                        },
-                        { status: 400 },
-                    );
-                }
-                throw error;
-            }
-        }
         const projectCheck = await validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
         if (projectCheck.error) {
             const status = projectCheck.error.status;
@@ -167,13 +126,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (ctx.agentId && !(await isAgentOnBoard(project_id, ctx.agentId))) {
-            const boardAccessGuidance = await isFeatureEnabled(HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG, user.id)
             return NextResponse.json(
                 {
                     ...buildFieldError('forbidden', 'project_id', 'Permission error'),
-                    message: boardAccessGuidance
-                        ? `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`
-                        : 'This agent is not a member of this board. Ask the board owner to add it.',
+                    message: `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`,
                     ...(dryRun && { valid: false }),
                     ...(correlationId && { correlationId })
                 },
@@ -261,8 +217,7 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        if (dryRun) {
-            const sanitizedDescription = await inlineAgentImagesForUser(sanitizeRichHtml(description || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) });
+        if (dryRun) {            const sanitizedDescription = await inlineAgentImagesForUser(sanitizeRichHtml(description || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) });
             return NextResponse.json(
                 {
                     success: true,
@@ -292,25 +247,63 @@ export async function POST(request: NextRequest) {
             clientIdempotencyKey,
             idempotencyBody,
             async (): Promise<CreateTaskResponse> => {
+                let createdTitle = title;
+                let createdDescription = description;
+                let createdPriority = priority;
+                let createdEstimate = estimate;
+                let createdLabelIds = labelIds;
+                let composition: Awaited<ReturnType<typeof composeCreate>> | null = null;
+
+                if (validation.data.compose) {
+                    composition = await composeCreate({
+                        projectId: project_id,
+                        userId: user.id,
+                        agentId: ctx.agentId,
+                        teamScope: ctx.teamScope,
+                        title,
+                        titleWasExplicit: typeof body.title === 'string' && body.title.trim().length > 0,
+                        description: description ?? '',
+                        prompt: validation.data.prompt,
+                        customInstructions: validation.data.custom_instructions,
+                        priorityWasExplicit: body.priority !== undefined,
+                        estimateWasExplicit: body.estimate !== undefined,
+                        existingLabels: labelIds ?? []
+                    });
+                    createdTitle = composition.title;
+                    createdDescription = composition.description;
+                    createdPriority = composition.priority ?? priority;
+                    createdEstimate = composition.estimate ?? estimate;
+                    createdLabelIds = composition.labelIds;
+                }
+
                 const task = await createTask({
                     projectId: project_id,
-                    title,
-                    description: await inlineAgentImagesForUser(sanitizeRichHtml(description || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) }),
+                    title: createdTitle,
+                    description: await inlineAgentImagesForUser(sanitizeRichHtml(createdDescription || ''), user.id, { inlineImages: validation.data.inline_images, attachments: images?.map((url) => ({ url })) }),
                     sectionId: sectionCheck.section.id,
                     sectionTitle: sectionCheck.section.section_title,
                     userId: user.id,
-                    priorityIndex: priority ?? 0,
-                    estimateIndex: estimate ?? 0,
+                    priorityIndex: createdPriority ?? 0,
+                    estimateIndex: createdEstimate ?? 0,
                     dueDate: due_date ? new Date(due_date) : undefined,
                     projectUniqueIdentifier: projectCheck.project.uniqueIdentifier,
                     teamId: projectCheck.project.teamId,
                     images: images || [],
-                    labels: labelIds || [],
+                    labels: createdLabelIds || [],
                     parentTaskId: parent_task_id || undefined,
                     assigneeIds: assignee_ids && assignee_ids.length > 0 ? assignee_ids : undefined,
                     agentId: ctx.agentId || undefined, teamScope: ctx.teamScope, agentTokenGeneration: ctx.agentTokenGeneration,
                     creationChannel: getMcpOperationContext(request) ? 'mcp' : 'api',
                 });
+
+                if (composition?.customFields?.length) {
+                    try {
+                        const { saveWriterCustomFieldValues } = await import('@/utils/controllers/customFields');
+                        await saveWriterCustomFieldValues(task.id, composition.customFields);
+                    } catch (error) {
+                        console.warn('[mcp/create_task] custom field save failed', { taskId: task.id, error });
+                    }
+                }
 
                 const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
@@ -319,6 +312,10 @@ export async function POST(request: NextRequest) {
                     task: mapTaskToDetail(task, user.id),
                     message: 'Task created successfully',
                     ...(sessionAgent ? { agent: sessionAgent } : {}),
+                    ...(composition ? {
+                        composed: composition.composed,
+                        ...(composition.composed ? {} : { compose_fallback_reason: composition.compose_fallback_reason })
+                    } : {})
                 };
             },
             ctx.teamScope != null ? ctx.agentId : undefined,
@@ -327,18 +324,6 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json(response, { status: 200 });
     } catch (error) {
-        if (error instanceof AgentWritingError) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: error.message,
-                    code: error.code,
-                    field: error.field,
-                    details: agentWritingDetails(error),
-                },
-                { status: 400 }
-            )
-        }
         if (isPlanLimitReachedError(error)) {
             const refusal = planLimitResponse(error);
             return NextResponse.json(refusal.body, { status: refusal.status });
@@ -350,8 +335,9 @@ export async function POST(request: NextRequest) {
                 { status: 409 }
             );
         }
-        console.error('[MCP Create Task] Error:', error);
 
+        const refusal = refusalOf(error);
+        if (refusal) return refusalResponse(refusal);
         reportMcpOperationCrash(request, error);
         return NextResponse.json(
             {

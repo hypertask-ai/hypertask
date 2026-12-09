@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { linkifyHtml } from "./linkifyHtml.ts";
+import { createRequire } from "node:module";
+const { linkifyHtml } = createRequire(import.meta.url)("./linkifyHtml.ts") as typeof import("./linkifyHtml");
 
 assert.strictEqual(
   linkifyHtml("<p>https://claude.ai/code/session_01XmB3</p>"),

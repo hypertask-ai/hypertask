@@ -15,10 +15,12 @@ const jiti = require("jiti")(__filename, {
 const limits = jiti(path.join(root, "src/lib/storage/uploadLimits.ts"));
 const direct = jiti(path.join(root, "src/lib/storage/directUpload.ts"));
 const uploadRoute = jiti(path.join(root, "src/pages/api/tasks/n8nUpload.ts"));
-const { uploadFilesViaApi, uploadSingleTaskAttachment } = jiti(
-  path.join(root, "src/lib/storage/uploadViaApi.ts")
-);
-const axios = require("axios");
+const { uploadFilesViaApi, uploadSingleTaskAttachment } = require("./helpers/loadModule.cjs").loadModule("src/lib/storage/uploadViaApi.ts", {
+  "@/lib/httpClient": { postJsonWithResponse: (...args) => api.post(...args), postFormDataWithResponse: (...args) => api.post(...args) },
+  "@/lib/media/heicToJpeg": jiti(path.join(root, "src/lib/media/heicToJpeg.ts")),
+  "./uploadLimits": limits,
+});
+const api = { post: async () => assert.fail("Unexpected upload request") };
 
 const {
   UPLOAD_MAX_FILE_BYTES,
@@ -93,9 +95,9 @@ test("a batch over the request limit is rejected even when each file fits", () =
 });
 
 test("uploadFilesViaApi rejects a file above the direct-upload ceiling without sending a request", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   let posted = false;
-  axios.post = async () => {
+  api.post = async () => {
     posted = true;
     return { data: { fileUrls: ["https://example.com/x"] } };
   };
@@ -109,7 +111,7 @@ test("uploadFilesViaApi rejects a file above the direct-upload ceiling without s
     );
     assert.equal(posted, false);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
   }
 });
 
@@ -118,14 +120,12 @@ function tinyFile(name) {
 }
 
 test("a server 413 becomes a readable message instead of a raw axios error", async () => {
-  const originalPost = axios.post;
-  const originalIsAxiosError = axios.isAxiosError;
-  axios.post = async () => {
+  const originalPost = api.post;
+  api.post = async () => {
     const error = new Error("Request failed with status code 413");
     error.response = { status: 413, data: { error: "Upload request is too large" } };
     throw error;
   };
-  axios.isAxiosError = () => true;
   try {
     await assert.rejects(
       () => uploadFilesViaApi([tinyFile("ok.png")]),
@@ -134,20 +134,17 @@ test("a server 413 becomes a readable message instead of a raw axios error", asy
         error.message === "Upload request is too large"
     );
   } finally {
-    axios.post = originalPost;
-    axios.isAxiosError = originalIsAxiosError;
+    api.post = originalPost;
   }
 });
 
 test("a platform 413 with no JSON body still yields a readable message", async () => {
-  const originalPost = axios.post;
-  const originalIsAxiosError = axios.isAxiosError;
-  axios.post = async () => {
+  const originalPost = api.post;
+  api.post = async () => {
     const error = new Error("Request failed with status code 413");
     error.response = { status: 413, data: "" };
     throw error;
   };
-  axios.isAxiosError = () => true;
   try {
     await assert.rejects(
       () => uploadFilesViaApi([tinyFile("ok.png")]),
@@ -155,8 +152,7 @@ test("a platform 413 with no JSON body still yields a readable message", async (
         error instanceof UploadTooLargeError && /too large/i.test(error.message)
     );
   } finally {
-    axios.post = originalPost;
-    axios.isAxiosError = originalIsAxiosError;
+    api.post = originalPost;
   }
 });
 
@@ -189,9 +185,9 @@ function ticketFor(name) {
 }
 
 test("a file far above the buffered cap uploads straight to storage", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const calls = [];
-  axios.post = async (url, body) => {
+  api.post = async (url, body) => {
     calls.push({ url, body });
     return { data: { uploads: [ticketFor("demo.mp4")], grant: "g" } };
   };
@@ -216,15 +212,15 @@ test("a file far above the buffered cap uploads straight to storage", async () =
     assert.equal(xhr.sent[0].headers["Content-Type"], "video/mp4");
     assert.match(xhr.sent[0].url, /^https:\/\/storage\.example\//);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("a task-link upload requests and returns a server receipt", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const calls = [];
-  axios.post = async (url, body) => {
+  api.post = async (url, body) => {
     calls.push({ url, body });
     if (url === "/api/tasks/uploadUrl") {
       return { data: { uploads: [ticketFor("linked.png")], grant: "g" } };
@@ -251,15 +247,15 @@ test("a task-link upload requests and returns a server receipt", async () => {
     assert.equal(calls[0].body.purpose, "task-attachment-link");
     assert.equal(calls[1].body.issueTaskLinkReceipts, true);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("a small file falls back to the buffered route when storage is unreachable", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const urlsCalled = [];
-  axios.post = async (url) => {
+  api.post = async (url) => {
     urlsCalled.push(url);
     if (url === "/api/tasks/uploadUrl") {
       return { data: { uploads: [ticketFor("ok.png")], grant: "g" } };
@@ -276,15 +272,15 @@ test("a small file falls back to the buffered route when storage is unreachable"
       "/api/tasks/uploadFinalize",
     ]);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("a large file does not fall back to a route that could never carry it", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const urlsCalled = [];
-  axios.post = async (url) => {
+  api.post = async (url) => {
     urlsCalled.push(url);
     return { data: { uploads: [ticketFor("demo.mp4")], grant: "g" } };
   };
@@ -295,14 +291,14 @@ test("a large file does not fall back to a route that could never carry it", asy
     );
     assert.deepEqual(urlsCalled, ["/api/tasks/uploadUrl"]);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("a storage rejection surfaces instead of silently retrying", async () => {
-  const originalPost = axios.post;
-  axios.post = async () => ({ data: { uploads: [ticketFor("ok.png")], grant: "g" } });
+  const originalPost = api.post;
+  api.post = async () => ({ data: { uploads: [ticketFor("ok.png")], grant: "g" } });
   const xhr = stubXhr((request) => {
     request.status = 403;
     request.onload();
@@ -313,14 +309,14 @@ test("a storage rejection surfaces instead of silently retrying", async () => {
       /403/
     );
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("direct upload reports combined progress across a batch", async () => {
-  const originalPost = axios.post;
-  axios.post = async () => ({
+  const originalPost = api.post;
+  api.post = async () => ({
     data: { uploads: [ticketFor("a.mp4"), ticketFor("b.mp4")], grant: "g" },
   });
   const xhr = stubXhr((request) => {
@@ -340,7 +336,7 @@ test("direct upload reports combined progress across a batch", async () => {
     assert.ok(seen.some((percent) => percent > 0 && percent < 100));
     assert.equal(seen[seen.length - 1], 100);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
@@ -443,10 +439,10 @@ test("finalize only accepts keys inside the attachments prefix", () => {
 });
 
 test("only the failed file falls back, the successful one is not sent again", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const bufferedBodies = [];
   const finalizeBodies = [];
-  axios.post = async (url, body) => {
+  api.post = async (url, body) => {
     if (url === "/api/tasks/uploadUrl") {
       return { data: { uploads: [ticketFor("good.png"), ticketFor("bad.png")], grant: "g" } };
     }
@@ -485,15 +481,15 @@ test("only the failed file falls back, the successful one is not sent again", as
       },
     ]);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });
 
 test("a failed batch asks the server to delete what already uploaded", async () => {
-  const originalPost = axios.post;
+  const originalPost = api.post;
   const finalizeBodies = [];
-  axios.post = async (url, body) => {
+  api.post = async (url, body) => {
     if (url === "/api/tasks/uploadUrl") {
       return { data: { uploads: [ticketFor("good.png"), ticketFor("bad.png")], grant: "g" } };
     }
@@ -518,7 +514,7 @@ test("a failed batch asks the server to delete what already uploaded", async () 
       { grant: "g", keep: [], discard: ["tasks/attachments/1_good.png"] },
     ]);
   } finally {
-    axios.post = originalPost;
+    api.post = originalPost;
     xhr.restore();
   }
 });

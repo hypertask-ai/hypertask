@@ -1,3 +1,5 @@
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
@@ -24,7 +26,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ view
     const result = await applyView({ viewId, userId: ctx.user.id, agentId: ctx.agentId, teamScope: ctx.teamScope });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    console.error("Error switching view:", error);
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
+    if (!isViewCallerError(error)) reportMcpOperationCrash(request, error)
     return isViewCallerError(error) ? viewMutationRefusal(error) : plainViewError(error);
   }
 

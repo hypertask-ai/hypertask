@@ -84,7 +84,7 @@ const MarkTaskAsDone = (
                 disabled={!!pendingAction}
                 onClick={() => void handleArchive()}
                 onKeyDown={stopArchiveEnterPropagation}
-                className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline"
+                className="flex min-h-6 min-w-6 -m-0.5 items-center justify-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline"
               >
                 {archiveIcon}
               </button>

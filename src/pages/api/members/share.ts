@@ -22,7 +22,7 @@ const handler: NextApiHandler = async (
       const response = await membersShare(session.userId, shareId);
       return res.status(200).json(response.json);
     } catch (error) {
-      console.log(error);
+      console.error("[members/share] request failed");
       return res.status(400).json({ message: JSON.stringify(error) });
     }
   } else {
