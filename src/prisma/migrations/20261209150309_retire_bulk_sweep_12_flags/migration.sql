@@ -1,6 +1,4 @@
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7029-keep-demo-board-on-email-signup';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7032-email-expiry-copy';
-DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7035-demo-login-own-board';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7036-ctrlk-column-delete-keeps-cards';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7091-static-description-first';
 DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7395-cached-static-first';

@@ -119,12 +119,12 @@ test("fresh task Ctrl+J opens only the existing sidebar on that task, including 
 test("empty saved detail Ctrl+J wins over the global compose capture listener in either mount order", async () => {
   for (const apple of [false, true]) {
     for (const composeFirst of [false, true]) {
-      for (const options of [{}, { enabled: false }, { task: { title: "Existing task" } }]) {
+      for (const options of [{}, { task: { title: "Existing task" } }]) {
         await detail({ apple, composeFirst, competingCompose: true, ...options }, async ({ calls, press }) => {
           document.getElementById("title-input").focus();
           assert.equal(document.activeElement.id, "title-input");
           assert.equal(press({ code: "KeyJ" }).defaultPrevented, true);
-          if (options.enabled === false || options.task) {
+          if (options.task) {
             assert.equal(calls.length, 1);
             assert.equal(calls[0][0], "global-palette");
             assert.equal(calls[0][1].paletteTab, "compose");
@@ -231,7 +231,6 @@ test("C's unsaved new task screen saves exactly once then hands off to its detai
   await detail({ openRequest: true, task: { title: "Typed title" } }, async ({ calls }) => {
     assert.deepEqual(calls, [["replace", "/detail/project-6859/43"], ["sidebar", 43]]);
   });
-  await detail({ openRequest: true, enabled: false }, async ({ calls }) => assert.deepEqual(calls, []));
 });
 
 test("phone handoff waits for armed back-dismiss cleanup with or without loaded section defaults", { timeout: 5000 }, async () => {
@@ -296,6 +295,7 @@ function composePaletteListener(enabled, calls, dom, apple) {
   function visit(node) {
     if (ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) => declaration.name.getText(file) === "composeShortcutCapture")) captureSelection.push(node.getText(file));
     if (ts.isIfStatement(node) && node.expression.getText(file) === "ctrlJSidebarOnNewTask") captureSelection.push(node.getText(file));
+    if (ts.isExpressionStatement(node) && node.getText(file).includes("composeShortcutCapture = false")) captureSelection.push(node.getText(file));
     if (ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" && node.arguments[0]?.getText(file).includes("const openNewTask =")) effect = node.arguments[0].getText(file);
     ts.forEachChild(node, visit);
   }

@@ -36,8 +36,6 @@ export const FEATURE_FLAG_QA_USER = {
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7029-keep-demo-board-on-email-signup",
-  "htpr-7032-email-expiry-copy",
-  "htpr-7035-demo-login-own-board",
   "htpr-7036-ctrlk-column-delete-keeps-cards",
   "htpr-7091-static-description-first",
   "htpr-7395-cached-static-first",

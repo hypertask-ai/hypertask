@@ -95,7 +95,7 @@ test("a template chip overrides priority, estimate and labels", () => {
 
 test("desktop Ctrl+J writes inline and phones keep the AI chat path", () => {
   const body = read("src/components/Modals/CreateTaskGloballyModal/CreateTaskModalBody.tsx");
-  assert.match(body, /useEffect\(ctrlJSidebarOnNewTask && _mbl \?/);
+  assert.match(body, /useEffect\(\(_mbl\) \?/);
   const modal = read("src/components/RTE/TiptapCreateTaskModal.tsx");
   assert.match(modal, /if \(!isMbl\) composeShortcutCapture = false;/);
   assert.match(modal, /newTaskWindow && !isMbl && inlineAiOpen && editor/);

@@ -3,11 +3,10 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
-const flag = "htpr-7756-chat-opens-task";
 const task = { id: 75293, projectId: 15, uniqueIndex: 7755, ticketNumber: "HTPR-7755" };
 const user = { id: 985, email: "qa@example.test" };
 
-function lookup({ enabled = true, tasks = [task], sendResult = true, sendError = false } = {}) {
+function lookup({ tasks = [task], sendResult = true, sendError = false } = {}) {
   const events = [], queries = [], flags = [];
   const access = { members: { some: { userId: user.id } } };
   const { createGetTasksTool } = load("src/lib/ai/tools/getTasks.ts", {
@@ -15,10 +14,9 @@ function lookup({ enabled = true, tasks = [task], sendResult = true, sendError =
     "@/lib/flags": {
       isFeatureEnabled: async (key, userId) => {
         flags.push([key, userId]);
-        return enabled;
+        return true;
       },
     },
-    "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: flag },
     "@/lib/prisma": { default: { task: { findMany: async (query) => { queries.push(query); return tasks; } } } },
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: (userId) => { assert.equal(userId, user.id); return access; },
@@ -113,17 +111,15 @@ test("a partially unresolved request cannot open a different task", async () => 
   assert.equal(h.events.length, 0);
 });
 
-for (const enabled of [true, false]) {
-  test(`ordinary detail lookup does not navigate or claim to open: flag ${enabled}`, async () => {
-    const h = lookup({ enabled });
-    const result = await h.execute({ task_ids: [task.id] });
-    assert.equal(result.success, true);
-    assert.deepEqual(result.tasks, [{ ...task, blockingTasks: [] }]);
-    assert.equal(Object.hasOwn(result, "navigation_emitted"), false);
-    assert.deepEqual(h.events, []);
-    assert.deepEqual(h.flags, []);
-  });
-}
+test("ordinary detail lookup does not navigate or claim to open", async () => {
+  const h = lookup();
+  const result = await h.execute({ task_ids: [task.id] });
+  assert.equal(result.success, true);
+  assert.deepEqual(result.tasks, [{ ...task, blockingTasks: [] }]);
+  assert.equal(Object.hasOwn(result, "navigation_emitted"), false);
+  assert.deepEqual(h.events, []);
+  assert.deepEqual(h.flags, []);
+});
 
 for (const navigate of [null, () => { throw new Error("Router unavailable"); }]) {
   test(`client navigation failure replaces a later success claim: ${navigate === null ? "flag off" : "router failure"}`, async () => {
@@ -157,7 +153,7 @@ test("the real chat hook always wires the task navigator for open_task events", 
     "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask }) },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: flag },
+    "@/lib/flags/keys": {},
     "@/lib/state": { useRecoilState: () => [null, () => {}] },
     "@/store": {},
     "./useAiChatState": { useAiChatState: () => ({}) },
@@ -171,38 +167,32 @@ test("the real chat hook always wires the task navigator for open_task events", 
   assert.equal(context.navigateToTask, navigateToTask);
 });
 
-for (const enabled of [true]) {
-  test(`the model receives the navigation-before-claim rule: ${enabled}`, async () => {
-    let instructions;
-    const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
-      "@/lib/prisma": {},
-      "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7756-chat-opens-task": enabled, "htpr-7769-ai-team-settings": false }),
-      "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
-      "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
-      "@/app/api/ai/chat/stream/streamLease": {},
-      "@/app/api/ai/_lib/heartbeatExecution": {},
-      "@/app/api/ai/chat/stream/persistAssistantMessage": {},
-      "@/utils/controllers/comments/linkifyTicketRefs": {},
-      "@/app/api/ai/_lib/chatSkillResolution": {},
-      "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: "Existing instructions" },
-      "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
-      "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "Open the task" },
-      "@/lib/ai/tools/metadata": {},
-      "@/lib/ai/chatStream/title": {},
-      "@/lib/ai/tools": { buildTools: () => ({}) },
-      "./modelReply": { generateModelReply: async (_, inputs) => { instructions = inputs.instructions; return null; } },
-      "./chatNames": { nameChatFromFirstMessage: async () => null },
-    });
-    await runModelTurn({ body: {}, dbUser: user, selected: { model: "fixture" }, providerAbort: new AbortController() }, {}, {});
-    if (enabled) {
-      assert.match(instructions, /call hypertask_get_tasks with open=true/);
-      assert.match(instructions, /before the tool returns navigation_emitted=true/);
-      assert.match(instructions, /say you could not open the task/);
-    } else {
-      assert.match(instructions, /^Existing instructions\n\nFor bulk task updates[^\n]*$/);
-    }
+test("the model receives the navigation-before-claim rule", async () => {
+  let instructions;
+  const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
+    "@/lib/prisma": {},
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
+    "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
+    "@/app/api/ai/chat/stream/streamLease": {},
+    "@/app/api/ai/_lib/heartbeatExecution": {},
+    "@/app/api/ai/chat/stream/persistAssistantMessage": {},
+    "@/utils/controllers/comments/linkifyTicketRefs": {},
+    "@/app/api/ai/_lib/chatSkillResolution": {},
+    "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: "Existing instructions" },
+    "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
+    "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "Open the task" },
+    "@/lib/ai/tools/metadata": {},
+    "@/lib/ai/chatStream/title": {},
+    "@/lib/ai/tools": { buildTools: () => ({}) },
+    "./modelReply": { generateModelReply: async (_, inputs) => { instructions = inputs.instructions; return null; } },
+    "./chatNames": { nameChatFromFirstMessage: async () => null },
   });
-}
+  await runModelTurn({ body: {}, dbUser: user, selected: { model: "fixture" }, providerAbort: new AbortController() }, {}, {});
+  assert.match(instructions, /call hypertask_get_tasks with open=true/);
+  assert.match(instructions, /before the tool returns navigation_emitted=true/);
+  assert.match(instructions, /say you could not open the task/);
+});
 
 for (const mode of ["connected", "disconnected", "enqueue failure"]) {
   test(`the real stream acknowledges navigation only after enqueue: ${mode}`, async () => {

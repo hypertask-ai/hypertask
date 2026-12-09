@@ -164,14 +164,6 @@ test("clearing a ticket that has no blocker writes no note", async () => {
   assert.deepEqual(world.activities, []);
 });
 
-test("with the flag off the clear works as before: no note, no reason needed", async () => {
-  const world = waitingOnWorld({ clearFlag: false });
-  const result = await agentClear(world, { reason: undefined });
-  assert.equal(result.status, 200);
-  assert.deepEqual(world.activities, []);
-  assert.deepEqual(world.inboxes, []);
-});
-
 test("clearing the person and the blocker together writes one note", async () => {
   const world = waitingOnWorld({ task: { projectId: 15, waitingOnUserId: 6, blockerCommentId: 900 } });
   await agentClear(world, { userId: null });
@@ -211,14 +203,6 @@ function clearToolWorld(clearFlag) {
   const tool = createClearTaskBlockerTool({ sendStatus: () => {}, user: { id: 19 }, actingAgentId: "agent-19", teamScope: null });
   return { run: (input) => tool.hypertask_clear_task_blocker.execute(input), calls };
 }
-
-test("AI chat tool with the flag off refuses before touching the task", async () => {
-  const world = clearToolWorld(false);
-  const result = await world.run({ task_id: 42, reason: "Answered in the ticket" });
-  assert.equal(result.success, false);
-  assert.deepEqual(world.calls.setters, []);
-  assert.deepEqual(world.calls.flags, [{ key: FLAG, userId: 19 }]);
-});
 
 test("still allowed: AI chat tool with the flag on clears through the shared write", async () => {
   const world = clearToolWorld(true);
