@@ -10,11 +10,11 @@
 - `new-task-model-picker` New Task model picker.
 - `new-task-dictation-shortcut` New Task dictation shortcut.
 - `new-task-board-shortcut-tooltip` New Task board shortcut tooltip.
-- `ctrlj-board-from-text` With `htpr-7305-board-from-text` on, New Task moves the board chip when the note names exactly one board after for, on, in, into, or to. A board you already picked stays put.
-- `ctrlj-footer-one-line` With `htpr-7306-ctrlj-footer-one-line` on, the desktop New Task footer hides the Esc Close hint so the other hints stay on one line. Escape still closes the window. Phones still show Close.
+- `ctrlj-board-from-text` New Task moves the board chip when the note names exactly one board after for, on, in, into, or to. A board you already picked stays put (flag retired; always on).
+- `ctrlj-footer-one-line` The desktop New Task footer hides the Esc Close hint so the other hints stay on one line. Escape still closes the window. Phones still show Close (flag retired; always on).
 - `ctrlj-footer-clickable` With `htpr-7307-ctrlj-footer-clickable` on, the footer hints are buttons. Send creates the ticket, Attach files opens the file picker, Search switches to the Search tab, Board opens the board picker, and Close closes the window.
 - `ctrlj-skills` With `htpr-7312-ctrlj-skills` on, a known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note.
-- `ctrlj-always-board-chip` With `htpr-7313-ctrlj-always-board-chip` on, the board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page.
+- `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
 - `ctrlj-ticket-questions` With `htpr-7317-ctrlj-ticket-questions` on, a created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket". The default prompt asks for 2 to 4.
 - `ctrlj-sidebar-on-empty-task` With `htpr-7544-ctrlj-sidebar-on-new-task` on, Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task.
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
@@ -134,11 +134,11 @@ path as the closest check for the phone footer.
 
 ### Board named in the note
 
-Turn `htpr-7305-board-from-text` on. Open New Task and type a note that says "for" and then one board title you belong to. The chip must name that board before you send. Two boards that share the name, or a title with no for, on, in, into, or to, leave the chip alone. Open the board picker, pick a different board, and type the first title again. The chip must keep your pick. Turn the flag off and type the same "for" note. The chip must stay on the page's board.
+Open New Task and type a note that says "for" and then one board title you belong to. The chip must name that board before you send. Two boards that share the name, or a title with no for, on, in, into, or to, leave the chip alone. Open the board picker, pick a different board, and type the first title again. The chip must keep your pick. Type a note with no board name. The chip must stay on the page's board (flag retired; always on).
 
 ### Footer on one line
 
-Turn `htpr-7306-ctrlj-footer-one-line` on. Open New Task on desktop. The footer must not show Close. Press Escape. The window must close. Open New Task on a phone. Close must still be in the footer. Turn the flag off on desktop. Close must return.
+Open New Task on desktop. The footer must not show Close. Press Escape. The window must close. Open New Task on a phone. Close must still be in the footer (flag retired; always on).
 
 ### Clickable footer
 
@@ -150,7 +150,7 @@ Turn `htpr-7312-ctrlj-skills` on. Open New Task and type a note that contains a 
 
 ### Board chip on every page
 
-Turn `htpr-7313-ctrlj-always-board-chip` on. Open New Task on a board, on a ticket from that board, in Inbox, and on My Tasks. The board chip must be visible in each place before you type. Turn the flag off. On that board, and on a ticket from that board, the chip must stay hidden until the destination differs from the page.
+Open New Task on a board, on a ticket from that board, in Inbox, and on My Tasks. The board chip must be visible in each place before you type (flag retired; always on).
 
 ### Questions after create
 

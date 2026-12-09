@@ -18,7 +18,7 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7305_BOARD_FROM_TEXT_FLAG, HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG } from "@/lib/flags/keys";
+import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
@@ -36,7 +36,6 @@ import { matchComposeTaskBoard } from "@/lib/ai/composeTaskBoard";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { useSkillSlashMenu } from "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu";
 import { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys";
-import { HTPR_8945_CTRL_TAB_PALETTE_FLAG } from "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette";
 import { composeWriterFooterKeys } from "@/lib/configs/composeWriterFooterKeys";
 import { resolveComposeBoardTarget } from "./composeBoardTarget";
 import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
@@ -64,7 +63,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const chatAutoOpenAllowed = useRef(false);
   chatAutoOpenAllowed.current = false;
   if (!aiChatOpenSwitchesEnabled) chatAutoOpenAllowed.current = aiChatOpenSwitchesReady && chatAutoOpenReady && !keepAiChatClosed;
-  const ctrljFooterOneLine = useFlag(HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG);
   const skillFollowupFlag = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   let skillFollowupEnabled = false;
   if (skillFollowupFlag) skillFollowupEnabled = true;
@@ -76,11 +74,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const newTaskWindow = true;
   const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
-  const boardFromTextEnabled = useFlag(HTPR_7305_BOARD_FROM_TEXT_FLAG);
-  const alwaysShowBoardChip = useFlag(HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
-  const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
   const sharedPlusMenu = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
@@ -105,7 +100,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const mobile = Boolean(useContext(MobileViewContext));
   const phoneTaskWriterSheet = mobile && active;
   const plusLayout = Boolean(newTaskWindow && !mobile && !phoneTaskWriterSheet);
-  const tabPaletteCycleActive = plusLayout && tabPaletteCycle;
+  const tabPaletteCycleActive = plusLayout;
   const composerKeysLayout = Boolean(composerKeysEnabled && newTaskWindow && !plusLayout);
   const [text, setText] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
@@ -158,8 +153,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     queryFn: () => globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
     enabled: active && Boolean(user?.id),
   });
-  const waitingForBoards = boardFromTextEnabled && loadingBoards && !boards.length;
-  const textBoardId = boardFromTextEnabled && selectedBoardId === undefined ? matchComposeTaskBoard(text, boards) : undefined;
+  const waitingForBoards = loadingBoards && !boards.length;
+  const textBoardId = selectedBoardId === undefined ? matchComposeTaskBoard(text, boards) : undefined;
   const target = resolveComposeBoardTarget({
     url: typeof window === "undefined" ? "/" : window.location.href,
     focusedTicketBoardId: inView?.taskId ? inView.taskProjectId : undefined,
@@ -168,8 +163,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     selectedBoardId: selectedBoardId ?? textBoardId,
   });
   const targetBoardId: number | undefined = target.boardId;
-  let showBoardChip = target.showChip;
-  if (alwaysShowBoardChip) showBoardChip = true;
   const targetBoard: IProject | undefined = boards.find((board) => board.id === targetBoardId)
     ?? (destinationProject?.id === targetBoardId ? destinationProject : undefined)
     ?? (currentProject && currentProject.id === targetBoardId ? currentProject : undefined);
@@ -524,11 +517,11 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   useEffect(() => {
     const heldText = textHeldUntilBoardsLoad.current;
     if (heldText === null) return;
-    const holdStillValid = boardFromTextEnabled && active && !dictating && text === heldText;
+    const holdStillValid = active && !dictating && text === heldText;
     if (holdStillValid && (waitingForBoards || addingImages)) return;
     textHeldUntilBoardsLoad.current = null;
     if (holdStillValid && boardsLoaded) void send();
-  }, [waitingForBoards, addingImages, active, boardFromTextEnabled, boardsLoaded, dictating, text]);
+  }, [waitingForBoards, addingImages, active, boardsLoaded, dictating, text]);
 
   const attachments = fileItems.length > 0 && (
     <Suspense fallback={null}>
@@ -560,7 +553,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     </div>
   );
 
-  const boardControl = showBoardChip && <div className="min-w-0 max-w-full">
+  const boardControl = <div className="min-w-0 max-w-full">
     {<Tooltip portal bottom={0} left={0} text="Change board" keyCombination={boardShortcut.split("+")} />}
     <ChatScopeChip ref={boardChip} compose mobile={mobile} kind="board" label={targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")} title={targetBoard?.title} isOpen={boardPickerOpen} data-compose-board-chip
       aria-label={`Change target board: ${targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")}`}
@@ -583,7 +576,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     recording,
     transcribing,
     commandKey,
-    board: Boolean(showBoardChip),
+    board: true,
     dictate: Boolean(true),
   });
 
@@ -650,7 +643,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 if (mentionConsumed) return;
                 skillMenuConsumedKey.current = skillMenuEnabled && !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
                 if (skillMenuConsumedKey.current) return;
-                if (showBoardChip && !plusLayout && event.key === "Tab" && !event.shiftKey &&
+                if (!plusLayout && event.key === "Tab" && !event.shiftKey &&
                     !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
@@ -781,7 +774,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         {<button type="button" aria-label={newTaskWindow ? "Attach files" : "Add images"} className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || addingImages || dictating} onClick={handleAttachmentClick}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 85, modifiers: ["ctrl"], description: "Attach" }, isApple).join("+") : "Ctrl+U"}</HintKey> {newTaskWindow ? "Attach files" : "Add images"}</button>}
         {<button type="button" aria-label="Search" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} onClick={onSearch}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple).join("+") : "Ctrl+K"}</HintKey> Search</button>}
         {(<button type="button" aria-label="Board" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || dictating} onClick={openBoardPicker}><HintKey>{boardShortcut}</HintKey> Board</button>)}
-        {(!ctrljFooterOneLine || !newTaskWindow || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
+        {(!newTaskWindow || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
       </div>)}
       {active && boardPickerOpen && <MoveTaskGlobal
         boards={loadingBoards && !boards.length ? undefined : boards}

@@ -39,7 +39,7 @@
 - `bulk-archive-instant-hide` Archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path (flag retired; always on).
 - `column-select-all` With `htpr-7260-kanban-select-all` on, Shift+A selects every card in the focused column, else the hovered column, else the last focused card's column. Commands shows Select all in this column with Shift+A, and the shortcuts panel lists it under Board. A held key selects once.
 - `board-github-repos` With `htpr-7515-connect-github-per-board` on for Owner + QA, an agent can read and replace the board's GitHub repositories at `/api/mcp/projects/<projectId>/github`. Off returns 404 not_found.
-- `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card keeps the blue border. Off restores the checkbox.
+- `border-only-select` With `htpr-8960-border-only-select` on, board cards have no selection checkbox. Shift+click or X starts a selection. A click toggles a card while a selection exists. The selected card draws a one-pixel `!outline-hypertasks-purple` border on its own edge instead of an inset ring (`htpr-7614-selected-card-border` retired; always on). Off restores the checkbox.
 - `selection-bar-button` Open actions on the board selection bar uses the neutral filled button. The label stays Open actions.
 - `mouse-multiselect` Ctrl+click or Cmd+click on a card adds or removes it and does not open a new tab. Shift+click selects every card from the last clicked card to this one, in board order across columns. A click on empty board space clears the selection, and the selection bar shows one short hint the first time on desktop. Plain click opens the card, middle click opens a new tab, and Esc clears (flag retired; always on).
 - `calm-cards` Cards use 4px corners and one avatar stack. Tags stop at two, and brain- and design-pass tags stay off the card. The In inbox pill is hidden. The agent status line on the tag row is hidden.
@@ -157,7 +157,7 @@ Instant bulk archive: select two disposable cards and archive. They leave the co
 
 Shift+A: with `htpr-7260-kanban-select-all` on, focus a column and press Shift+A. Every card in that column is selected, and a repeat while held does not select again. Commands and the shortcuts panel both show Select all in this column. Esc clears.
 
-Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has the blue border. Off, the checkbox returns.
+Border select: with `htpr-8960-border-only-select` on, cards show no checkbox. Shift+click or X selects. A later click toggles. The selected card has a one-pixel blue outline on its own edge (flag retired; always on). Off, the checkbox returns.
 
 Open actions colour: select a card. Open actions is the neutral filled button. The words stay Open actions.
 

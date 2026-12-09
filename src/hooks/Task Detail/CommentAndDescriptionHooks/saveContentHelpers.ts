@@ -1,0 +1,151 @@
+import type {
+  IAttachment,
+  ITask,
+  IUrl,
+  NavigateToNextTaskParams,
+  RedirectAPIParams,
+  TPostFollowerBody,
+} from "@/models/model";
+import { measuredSizeNumber, measuredSizeString } from "@/lib/attachments/measuredSize";
+
+export const buildDescriptionAttachments = (
+  attachments: any[] | undefined,
+  taskId: number,
+  descriptionId: string,
+  timenow: number,
+) => {
+  var AttachmentUrls: IUrl[] = [];
+  var AttachmentObjectsToPush: IAttachment[] = [];
+
+  if (attachments) {
+    const attachmentsToUpload = attachments.filter(
+      (item) => !(item.id > -1)
+    );
+    const previousAttachments: any[] = attachments.filter((attachment) =>
+      attachment.id > -1 ? attachment : null
+    );
+
+    if (previousAttachments || attachmentsToUpload) {
+      attachmentsToUpload.forEach((attch, index) => {
+        if (attch) {
+          let urlToAdd: IUrl = {
+            TaskId: taskId,
+            urlString: attch.source as string,
+            Attachment: true,
+            title: attch.name,
+            attachmentType: attch.type,
+            fileSize: measuredSizeNumber(attch.size),
+          };
+          AttachmentObjectsToPush.push({
+            id: index,
+            createdAt: timenow,
+            fileType: attch.type,
+            fileSource: attch.source as string,
+            fileName: attch.name,
+            fileSize: measuredSizeString(attch.size),
+            descriptionId: descriptionId,
+            taskId: taskId,
+          });
+          AttachmentUrls.push(urlToAdd);
+        }
+      });
+
+      previousAttachments.forEach((attachment, index) => {
+        let urlToAdd: IUrl = {
+          TaskId: taskId,
+          urlString: attachment.source as string,
+          Attachment: true,
+          title: attachment.name,
+          attachmentType: attachment.type,
+          fileSize: measuredSizeNumber(attachment.size ?? attachment.fileSize),
+        };
+        AttachmentUrls.push(urlToAdd);
+        AttachmentObjectsToPush.push({
+          id: index,
+          createdAt: timenow,
+          fileType: attachment.type,
+          fileSource: attachment.source,
+          fileName: attachment.name,
+          fileSize: measuredSizeString(attachment.size ?? attachment.fileSize),
+          descriptionId: descriptionId,
+          taskId: taskId,
+        });
+      });
+    }
+  }
+  return { AttachmentUrls, AttachmentObjectsToPush };
+};
+
+export const buildCommentAttachment = (
+  newAtt: any,
+  index: number,
+  commentId: number,
+  taskId: number,
+  timenow: number,
+) => {
+  let urlToAdd: IUrl = {
+    TaskId: taskId,
+    urlString: newAtt.source as string,
+    Attachment: true,
+    title: newAtt.name,
+    attachmentType: newAtt.type,
+    fileSize: measuredSizeNumber(newAtt.size),
+  };
+  const attachment: IAttachment = {
+    id: index,
+    createdAt: timenow,
+    fileType: newAtt.type,
+    fileSource: newAtt.source as string,
+    fileName: newAtt.name,
+    fileSize: measuredSizeString(newAtt.size),
+    commentId,
+    taskId: taskId,
+  };
+  return { urlToAdd, attachment };
+};
+
+export const saveContentTaskIds = (currentTask: ITask) => (
+  [
+    currentTask.id,
+    currentTask.parentTask?.id,
+    ...(currentTask.subTasks || []).flatMap((item) => item.id),
+    ...(currentTask.relatedFromTasks || []).flatMap(
+      (item) => item.targetTask?.id
+    ),
+    ...(currentTask.relatedToTasks || []).flatMap(
+      (item) => item.sourceTask?.id
+    ),
+  ].filter(Boolean)
+);
+
+export const saveContentNavigation = (
+  inbox: boolean,
+  movetonext: boolean,
+  inboxFlow: RedirectAPIParams["inboxFlow"],
+  markAsDone: RedirectAPIParams["markAsDone"],
+  taskStatus: RedirectAPIParams["taskStatus"],
+): NavigateToNextTaskParams => ({
+  archiveNotification: inbox,
+  shouldNavigate: movetonext,
+  remindMe: movetonext ? false : undefined,
+  force: movetonext ? "forceNavigate" : undefined,
+  inboxFlow,
+  markAsDone,
+  taskStatus,
+});
+
+export const uniqueSaveContentFollowers = (followers: TPostFollowerBody[]) =>
+  followers.filter(
+    (x, index, self) =>
+      index === self.findIndex((y) => y.userId === x.userId)
+  );
+
+export const savedCommentAttachmentFields = (attachments: IAttachment[]) =>
+  attachments.map(
+    ({ fileType, fileSource, fileName, fileSize }) => ({
+      fileType,
+      fileSource,
+      fileName,
+      fileSize,
+    }),
+  );

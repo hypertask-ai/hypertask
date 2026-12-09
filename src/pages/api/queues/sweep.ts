@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
+import { randomUUID } from "node:crypto";
 import { subDays } from "date-fns";
 import prisma from "@/lib/prisma";
 import { withQstashSignature } from "@/lib/qstash";
@@ -32,6 +33,25 @@ const SWEEP_LEASE_TTL_SECONDS = 55;
 const SWEEP_BATCH = 500;
 const SWEEP_DELETE_BATCH = 100;
 
+const RELEASE_SWEEP_LEASE = 'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) else return 0 end';
+
+async function releaseSweepLease(
+  redis: Awaited<ReturnType<typeof getRedis>> | undefined,
+  leaseToken: string,
+): Promise<void> {
+  if (!redis) return;
+  if (typeof redis.eval === "function") {
+    try {
+      await redis.eval(RELEASE_SWEEP_LEASE, 1, SWEEP_LEASE_KEY, leaseToken);
+      return;
+    } catch {
+    }
+  }
+  if (typeof redis.get === "function" && (await redis.get(SWEEP_LEASE_KEY)) === leaseToken) {
+    await redis.del(SWEEP_LEASE_KEY);
+  }
+}
+
 interface SweepSummary {
   reminders: number;
   dueDates: number;
@@ -63,6 +83,7 @@ type ClaimedDueDateRow = {
   id: number;
   userId: number;
   projectId: number;
+  dueDateNotifiedAt: Date;
 };
 
 type ClaimedTaskDeleteRow = {
@@ -107,9 +128,10 @@ async function sweepDueDates(): Promise<number> {
       LIMIT ${SWEEP_BATCH}
       FOR UPDATE SKIP LOCKED
     )
-    RETURNING id, "userId", "projectId"
+    RETURNING id, "userId", "projectId", "dueDateNotifiedAt"
   `;
 
+  let notified = 0;
   for (const task of claimed) {
     try {
       await createDueDateOverdueNotifications(
@@ -117,12 +139,25 @@ async function sweepDueDates(): Promise<number> {
         task.projectId,
         task.userId,
       );
+      notified += 1;
     } catch (error) {
       console.log("🚀 ~ sweepDueDates ~ row error:", error);
+      try {
+        if (task.dueDateNotifiedAt && typeof prisma.$executeRaw === "function") {
+          await prisma.$executeRaw`
+            UPDATE "Task"
+            SET "dueDateNotifiedAt" = NULL
+            WHERE id = ${task.id}
+              AND "dueDateNotifiedAt" = ${task.dueDateNotifiedAt}
+          `;
+        }
+      } catch (rollbackError) {
+        console.log("🚀 ~ sweepDueDates ~ rollback error:", rollbackError);
+      }
     }
   }
 
-  return claimed.length;
+  return notified;
 }
 
 async function sweepTaskDeletes(): Promise<number> {
@@ -182,17 +217,20 @@ async function sweepChatExpiries(): Promise<number> {
 async function handler(req: NextApiRequest, res: NextApiResponse) {
   let haveLease = true;
   let redis: Awaited<ReturnType<typeof getRedis>> | undefined;
+  let acquiredLease = false;
+  const leaseToken = randomUUID();
   const leaseStartedAt = Date.now();
   try {
     redis = await getRedis();
-    haveLease =
+    acquiredLease =
       (await redis.set(
         SWEEP_LEASE_KEY,
-        "1",
+        leaseToken,
         "EX",
         SWEEP_LEASE_TTL_SECONDS,
         "NX",
       )) === "OK";
+    haveLease = acquiredLease;
   } catch (error) {
     console.log(
       "🚀 ~ sweep ~ redis lease unavailable, proceeding lockless:",
@@ -303,9 +341,8 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
     return res.status(200).json(summary);
   } finally {
-    try {
-      await redis?.del(SWEEP_LEASE_KEY);
-    } catch {
+    if (acquiredLease) {
+      await releaseSweepLease(redis, leaseToken);
     }
   }
 }

@@ -1,0 +1,30 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const helpers = loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
+
+test("description attachments retain measured sizes, ordering and task ownership", () => {
+  const files = [{ id: 7, name: "old", source: "/old", type: "text/plain", fileSize: "0" }, { name: "new", source: "/new", type: "image/png", size: 12 }];
+  const result = helpers.buildDescriptionAttachments(files, 42, "description-42", 123);
+  assert.deepEqual(result.AttachmentUrls.map(row => [row.title, row.fileSize, row.TaskId]), [["new", 12, 42], ["old", 0, 42]]);
+  assert.deepEqual(result.AttachmentObjectsToPush.map(row => [row.fileName, row.fileSize, row.descriptionId, row.createdAt]), [["new", "12", "description-42", 123], ["old", "0", "description-42", 123]]);
+  assert.deepEqual(helpers.buildDescriptionAttachments(undefined, 42, "d", 123), { AttachmentUrls: [], AttachmentObjectsToPush: [] });
+});
+
+test("comment attachments preserve unknown sizes and serialize only saved fields", () => {
+  const result = helpers.buildCommentAttachment({ name: "file", source: "/file", type: "text/plain" }, 3, 9, 42, 123);
+  assert.deepEqual(result.urlToAdd, { TaskId: 42, urlString: "/file", Attachment: true, title: "file", attachmentType: "text/plain", fileSize: undefined });
+  assert.deepEqual(result.attachment, { id: 3, createdAt: 123, fileType: "text/plain", fileSource: "/file", fileName: "file", fileSize: null, commentId: 9, taskId: 42 });
+  assert.deepEqual(helpers.savedCommentAttachmentFields([result.attachment]), [{ fileType: "text/plain", fileSource: "/file", fileName: "file", fileSize: null }]);
+});
+
+test("mention helpers retain task order and the first mention per user", () => {
+  assert.deepEqual(helpers.saveContentTaskIds({ id: 42, parentTask: { id: 1 }, subTasks: [{ id: 2 }], relatedFromTasks: [{ targetTask: { id: 3 } }, {}], relatedToTasks: [{ sourceTask: { id: 2 } }] }), [42, 1, 2, 3, 2]);
+  const first = { userId: 1, currentTaskId: 42 };
+  assert.deepEqual(helpers.uniqueSaveContentFollowers([first, { userId: 1, currentTaskId: 9 }, { userId: 2, currentTaskId: 42 }]), [first, { userId: 2, currentTaskId: 42 }]);
+});
+
+test("navigation preserves inbox context with and without moving to the next task", () => {
+  assert.deepEqual(helpers.saveContentNavigation(true, true, "inbox", false, "Archive"), { archiveNotification: true, shouldNavigate: true, remindMe: false, force: "forceNavigate", inboxFlow: "inbox", markAsDone: false, taskStatus: "Archive" });
+  assert.deepEqual(helpers.saveContentNavigation(false, false, undefined, undefined, "Normal"), { archiveNotification: false, shouldNavigate: false, remindMe: undefined, force: undefined, inboxFlow: undefined, markAsDone: undefined, taskStatus: "Normal" });
+});

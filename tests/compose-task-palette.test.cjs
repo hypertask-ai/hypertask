@@ -211,7 +211,7 @@ test('inbox chip shows the rule target and submission uses exactly the displayed
   }
 });
 
-test('mixed-board views show a chip; board and ticket views hide it until choosing a different board', async (t) => {
+test('mixed-board, board and ticket views show a chip and keep draft when switching boards', async (t) => {
   for (const url of ['/my-tasks', '/search', '/all-tasks', '/calendar', '/starred', '/inbox']) {
     await withPalette(t, { tab: 'compose', boards: composeBoards, previousBoard: 'project-7', url }, async () => {
       assert.equal(chip().textContent, 'QA Sandbox');
@@ -219,11 +219,11 @@ test('mixed-board views show a chip; board and ticket views hide it until choosi
   }
   for (const url of ['/project?id=7', '/detail/project-7/42']) {
     await withPalette(t, { tab: 'compose', boards: composeBoards, url, previousBoard: 'project-8', inView: { taskId: 42, taskProjectId: 7 }, targetTask: { id: 42, projectId: 7, uniqueIndex: 42, title: '', description_: { content: '' } } }, async ({ input, type, press, requests }) => {
-      assert.equal(chip(), null);
+      assert.equal(chip()?.textContent, 'QA Sandbox');
       await type('Keep my draft');
       input().setSelectionRange(3, 7, 'backward');
       await press('B', boardKey());
-      assert.ok(boardList(), 'shortcut works even while chip is hidden');
+      assert.ok(boardList(), 'shortcut opens board picker from board and ticket views');
       await press('ArrowDown', { code: 'ArrowDown' });
       await press('Enter', { code: 'Enter' });
       await React.act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
@@ -422,7 +422,7 @@ test('HTPR-7547 buffered Compose Enter submits the transferred draft once after 
   for (const preserveColdCommandInput of [true, false, undefined]) {
     for (const mobile of [false, true]) {
       const bufferedText = 'first line\nsecond line';
-      await withPalette(t, { tab: 'compose', mobile, strict: true, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText }, async ({ requests, rerender, focusProxy }) => {
+      await withPalette(t, { tab: 'compose', mobile, strict: true, boards: composeBoards, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText }, async ({ requests, rerender, focusProxy }) => {
         assert.equal(requests.length, 1);
         assert.equal(requests[0].body.text, bufferedText);
         assert.equal(focusProxy.pendingEnter, undefined);
@@ -482,7 +482,7 @@ test('HTPR-7547 queued Compose Enter submits once when mobile focus lands in a l
   for (const strict of [false, true]) {
     for (const preserveColdCommandInput of [true, false, undefined]) {
       const bufferedText = 'first line\nsecond line';
-      await withPalette(t, { tab: 'compose', mobile: true, strict, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText, focusFailures: strict ? 2 : 1, deferAnimationFrames: true }, async ({ input, focusProxy, requests, flushAnimationFrame, rerender }) => {
+      await withPalette(t, { tab: 'compose', mobile: true, strict, boards: composeBoards, preserveColdCommandInput, bufferedText, pendingEnter: bufferedText, focusFailures: strict ? 2 : 1, deferAnimationFrames: true }, async ({ input, focusProxy, requests, flushAnimationFrame, rerender }) => {
         assert.equal(input().value, bufferedText, 'text commits before the focus retry');
         assert.equal(document.activeElement, focusProxy.current);
         assert.equal(requests.length, 0, 'queued Enter waits for the focus handoff');
@@ -519,10 +519,7 @@ test('three-switch creation marks the new ticket and leaves opening to its page 
 });
 
 test('HTPR-8945 plus-composer Tab from New Task switches to Search instead of Add or mic', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const textarea = document.querySelector('[data-compose-task-writer] textarea');
     assert.ok(textarea);
     textarea.focus();
@@ -534,10 +531,7 @@ test('HTPR-8945 plus-composer Tab from New Task switches to Search instead of Ad
 });
 
 test('HTPR-8996 Tab from the plus row, mic or Send in New Task still switches to Search', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const control = document.querySelector('[data-compose-plus-row] summary, [data-compose-plus-row] button');
     assert.ok(control);
     control.focus();
@@ -548,10 +542,7 @@ test('HTPR-8996 Tab from the plus row, mic or Send in New Task still switches to
 });
 
 test('HTPR-8996 Shift+Tab from New Task switches back to Search', async (t) => {
-  await withPalette(t, { tab: 'compose' }, async ({ flags, rerender, press, values }) => {
-    flags['htpr-7313-ctrlj-always-board-chip'] = true;
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
+  await withPalette(t, { tab: 'compose' }, async ({ press, values }) => {
     const textarea = document.querySelector('[data-compose-task-writer] textarea');
     assert.ok(textarea);
     await press('Tab', { shiftKey: true }, textarea);
@@ -568,7 +559,11 @@ for (const mobile of [false, true]) {
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
       assert.ok(input());
-      await press('Tab', {}, input());
+      if (mobile) {
+        await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('Search')).click());
+      } else {
+        await press('Tab', {}, input());
+      }
       assert.equal(values.get('showCommandsAtom').paletteTab, 'search');
     });
   });

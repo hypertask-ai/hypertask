@@ -1,36 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-const Module = require("node:module");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function loadTsModule(relativePath) {
-  const filename = path.join(__dirname, "..", relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (request) =>
-    request.startsWith("@/")
-      ? loadTsModule(path.join("src", request.slice(2) + ".ts"))
-      : require(request);
-  loaded._compile(javascript, filename);
-  return loaded.exports;
-}
-
-const { sortViewsByOrder } = loadTsModule(
-  "src/utils/helperFunctions/Views/ViewOrderHelperFunctions.ts",
-);
-const { BUILTIN_VIEW_IDS, BUILTIN_VIEWS } = loadTsModule(
-  "src/lib/constants/builtinViews.ts",
-);
+const { sortViewsByOrder } = loadModule("src/utils/helperFunctions/Views/ViewOrderHelperFunctions.ts");
+const { BUILTIN_VIEW_IDS, BUILTIN_VIEWS } = loadModule("src/lib/constants/builtinViews.ts");
 
 const savedView = (id, createdAt) => ({ id, title: id, createdAt });
 const ids = (views) => views.map((view) => view.id);

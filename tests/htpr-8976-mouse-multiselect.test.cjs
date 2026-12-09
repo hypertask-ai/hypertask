@@ -8,7 +8,7 @@ const empty = () => null;
 function cardHarness() {
   const Card = loader({
     "@/hooks/useFlag": { useFlag: key => key === borderOnlyKey },
-    "@/lib/flags/keys": { HTPR_7614_SELECTED_CARD_BORDER_FLAG: "htpr-7614-selected-card-border" },
+    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/state": { useRecoilState: () => [null, empty] },
     "@/store": {},
