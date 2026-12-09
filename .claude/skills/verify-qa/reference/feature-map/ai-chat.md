@@ -458,6 +458,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Ctrl+J chips vanishing once the intro reloads from the server under a new
   id ([HTPR-7317](https://app.hypertask.ai/detail/project-15/7317)): wait a
   few seconds after they appear and check they are still there.
+- Queued AI chat sends in `src/hooks/MultiPages/AIChat/aiChatSend.ts` and `src/lib/aiChat/sessionMessageQueue.ts` isolate attachment preparation per session, clear the composer atomically on persist before releasing the preparing guard, and drain immediately if the stream finished while preparing.
 
 ### What proof to collect
 

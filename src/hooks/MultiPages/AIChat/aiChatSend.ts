@@ -86,22 +86,28 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
         html: editor?.getHTML() ?? "",
         files,
       };
+      const clearSubmittedComposer = () => {
+        if (!persistentQueue || (persistentQueue.sessionId === queueSessionId && editor?.getHTML() === queued.html)) {
+          editor?.commands.clearContent();
+          if (persistentQueue) fileUpload.setFileItems((currentFiles) => currentFiles.filter((file) => !files.includes(file)));
+          else fileUpload.clearFiles();
+        }
+      };
       if (persistentQueue) {
         if (!queueSessionId) return false;
         try {
-          if (!await persistentQueue.enqueue(queueSessionId, queued, () => processAttachments(queued.html, files))) return false;
+          if (!await persistentQueue.enqueue(queueSessionId, queued, () => processAttachments(queued.html, files), clearSubmittedComposer)) return false;
         } catch (error) {
           notifyError(error, { action: "queue-ai-chat-message", fallback: "Could not save the queued message. Your draft is still in the composer." });
           return false;
         }
+        if (!(runtime ? runtime.isTyping : isTyping) && !sendInFlightRef.current) {
+          queueMicrotask(() => { drainQueuedMessage(queueSessionId); });
+        }
       } else {
         messageQueueRef.current = [...messageQueueRef.current, queued];
         setQueuedMessages(messageQueueRef.current);
-      }
-      if (!persistentQueue || (persistentQueue.sessionId === queueSessionId && editor?.getHTML() === queued.html)) {
-        editor?.commands.clearContent();
-        if (persistentQueue) fileUpload.setFileItems((currentFiles) => currentFiles.filter((file) => !files.includes(file)));
-        else fileUpload.clearFiles();
+        clearSubmittedComposer();
       }
       return true;
     }

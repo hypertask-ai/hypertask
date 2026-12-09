@@ -14,7 +14,7 @@ export function createSessionMessageQueue(userId: number, storage: Storage | nul
   const queues = new Map<string, QueuedAiChatMessage[]>();
   const preparing = new Map<string, QueuedAiChatMessage[]>();
   const key = (sessionId: string) => `ht:aiChatQueue:${userId}:${sessionId}`;
-  let pending = Promise.resolve();
+  const pendingBySession: Record<string, Promise<void> | undefined> = Object.create(null);
   const queue = {
     sessionId: undefined as string | undefined,
     get(sessionId: string): QueuedAiChatMessage[] {
@@ -38,23 +38,29 @@ export function createSessionMessageQueue(userId: number, storage: Storage | nul
     hasPending(sessionId: string): boolean {
       return (preparing.get(sessionId)?.length ?? 0) > 0;
     },
-    enqueue(sessionId: string, message: QueuedAiChatMessage, prepare: () => Promise<AiChatProcessedAttachment[]>): Promise<boolean> {
+    enqueue(sessionId: string, message: QueuedAiChatMessage, prepare: () => Promise<AiChatProcessedAttachment[]>, onStored?: () => void): Promise<boolean> {
       const submissions = preparing.get(sessionId) ?? [];
       if (submissions.some((item) => item.content === message.content && item.html === message.html &&
           item.files.length === message.files.length && item.files.every((file, index) => file === message.files[index]))) {
         return Promise.resolve(false);
       }
       preparing.set(sessionId, [...submissions, message]);
-      const addition = pending.then(async () => {
+      const previous = pendingBySession[sessionId] ?? Promise.resolve();
+      const addition = previous.then(async () => {
         try {
           const attachments = await prepare();
           queue.set(sessionId, [...queue.get(sessionId), { ...message, attachments }]);
+          onStored?.();
           return true;
         } finally {
           preparing.set(sessionId, (preparing.get(sessionId) ?? []).filter((item) => item !== message));
         }
       });
-      pending = addition.then(() => {}, () => {});
+      const tail = addition.then(() => {}, () => {});
+      pendingBySession[sessionId] = tail;
+      void tail.then(() => {
+        if (pendingBySession[sessionId] === tail) pendingBySession[sessionId] = undefined;
+      });
       return addition;
     },
   };
