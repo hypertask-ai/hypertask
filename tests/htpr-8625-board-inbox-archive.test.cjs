@@ -35,6 +35,7 @@ function evaluate(expression, bindings) {
 }
 
 const { getTaskShortcutAction } = loadModule("src/lib/keyboard/taskShortcuts.ts");
+const { runTaskShortcutTail } = loadModule("src/components/PageComponents/Kanban/KanbanTaskComponents/kanbanTaskHelpers.ts", { "@/lib/constants": { default: { gThenKeyDelay: 500 } } });
 const event = () => ({ keyCode: 69, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, cancelBubble: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.cancelBubble = true; } });
 
 function board(enabled, task) {
@@ -49,7 +50,7 @@ function board(enabled, task) {
     useCallback: fn => fn, task, handleBulkKeyDown: () => false,
     latestRef: { current: { task, isActive: true, isApple: false, taskRef: { current: element }, showCommands: {}, boardInboxArchive: enabled, eHandler: handler } },
     document: { activeElement: element, body: {} },
-    getTaskShortcutAction, returnIfModalOrInputActive: () => false,
+    getTaskShortcutAction, returnIfModalOrInputActive: () => false, runTaskShortcutTail,
     KeyCodes: loadModule("src/lib/constants/keyboard-handler.ts").KeyCodes,
     lastgPress: { current: null }, lastgClick: { current: null }, lastM_APress: { current: null },
   });
