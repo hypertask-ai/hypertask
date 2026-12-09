@@ -60,6 +60,7 @@ Internal build, release and monitoring recipes: [Ops map](../ops-map/INDEX.md).
 | Legacy MCP SSE transport | [mcp-legacy-sse.md](mcp-legacy-sse.md) | `feature-map-drive.mjs mcp-legacy-sse`; no-token JSON-RPC refusals |
 | Next-task pick | [mcp-next-task.md](mcp-next-task.md) | read-only next-task and task context for project 15 |
 | MCP and CLI project listing | [mcp-project-list.md](mcp-project-list.md) | read-only pagination, malformed-input refusals, metadata and scoped caller checks |
+| MCP and CLI rate limits | [mcp-rate-limits.md](mcp-rate-limits.md) | no smoke id; `GET /api/mcp/hello` on an agent token returns 200 |
 | MCP task lookup and hello | [mcp-task-lookup.md](mcp-task-lookup.md) | no smoke id; real `tools/call` lookups and read-only hello/catalog checks |
 | MCP task moves | [mcp-task-moves.md](mcp-task-moves.md) | disposable fixture refusal, unchanged column, successful moves; delete fixture |
 | MCP token revoke | [mcp-token-revoke.md](mcp-token-revoke.md) | no smoke id; single-token mint/revoke steps in the file; never revoke-all on QA 2343 (MCP watcher) or on 985 (shared agent token) |
