@@ -1,6 +1,4 @@
 import { archiveNotifications, toggleNotificationArchive } from "@/lib/api/typedClient";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import {
   globalNotificationFocusAtom,
   currentUserAtom,
@@ -56,8 +54,7 @@ const isWaitingOnSynthetic = (notification: unknown) => {
 };
 
 const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
-  const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
-  const bulkBlockedInbox = blockedInboxArchive;
+  const bulkBlockedInbox = true;
   const [globalFocus, setGlobalFocus] = useRecoilState(
     globalNotificationFocusAtom,
   );
@@ -81,7 +78,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
     cmdControl: TRemoveFromInboxMode,
     undoHandler: any,
   ): Promise<boolean> => {
-    if (isWaitingOnSynthetic(notification_reminder) && (!blockedInboxArchive || cmdControl === "Remind")) return false;
+    if (isWaitingOnSynthetic(notification_reminder) && (cmdControl === "Remind")) return false;
 
     if (cmdControl === "Remind") {
       removeElementFromState(notification_reminder, undoHandler, cmdControl);
@@ -230,7 +227,7 @@ const useGlobalFocusHandler = (queryKey?: readonly unknown[]) => {
           accountId: currentUser.id,
           mutation: {
             ...createInboxRemovalMutation([elementToRemove]),
-            ...(blockedInboxArchive && cmdControl !== "Remind"
+            ...((cmdControl !== "Remind")
               ? { notificationIds: [String(elementToRemove.id), `-${elementToRemove.taskId}`] }
               : {}),
           },

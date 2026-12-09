@@ -177,22 +177,6 @@ for (const options of [{ accessible: false }, { tasks: [{ ...blockedTask, waitin
   });
 }
 
-test("flag off keeps archived blocked entries visible and rejects synthetic archive", async () => {
-  const f = fixture({ flagOn: false, rows: [{ id: 600, taskId: 42, userId, agentId: null, status: "Archive", archivedAt: new Date() }] });
-  assert.equal((await f.reload()).json.notifications[0].id, "-42");
-  assert.equal((await f.archive()).status, 404);
-  assert.deepEqual(f.writes, []);
-});
-
-test("the bugfix flag defaults to Everyone with a small release risk", () => {
-  const { default: flag } = load("src/lib/flags/definitions/htpr-7840-blocked-inbox-archive.ts", {});
-  assert.equal(flag.key, key);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.ok(flag.releaseRisk.reason);
-});
-
 
 const realNotification = () => ({
   id: 701, taskId: 42, userId, projectId: 15, agentId: null, type: "Comment",
@@ -229,12 +213,6 @@ test("undoing a later real archive keeps the dismissal marker archived and the b
   assert.equal(marker.status, "Archive", "the dismissal marker stays archived");
   assert.equal(marker.archivedAt, markerArchivedAt, "the dismissal marker keeps its own archive time");
   assert.deepEqual((await f.reload()).json.notifications.map((row) => row.id), [702]);
-});
-
-test("with the flag off a real archive leaves the blocked row visible", async () => {
-  const f = fixture({ flagOn: false, rows: [realNotification()] });
-  assert.equal((await f.archive({ id: "701" })).status, 200);
-  assert.deepEqual((await f.reload()).json.notifications.map((row) => row.id), ["-42"]);
 });
 
 test("archiving a synthetic row also archives its real siblings and returns the typed notification shape", async () => {
