@@ -3,7 +3,7 @@
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout";
 import { IUser } from "@/models/model";
 import { createTeam } from "@/utils/api/Homepage";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useState } from "react";
 import { notifyError } from "@/lib/errors/userError";
 
@@ -24,7 +24,7 @@ const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
         userId: user.id,
         teamTitle: name.trim(),
       });
-      const { data: board } = await axios.post("/api/projects/create", {
+      const { data: board } = await postJsonWithResponse("/api/projects/create", {
         userId: user.id,
         title: name.trim(),
         teamId: teamRes.data.id,
