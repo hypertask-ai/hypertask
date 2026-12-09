@@ -58,6 +58,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Team-owner checks: only the team owner can manage workspace webhooks (403 otherwise), and a board must belong to the chosen team.
 - A sealed header that cannot be opened. The delivery fails and no request is sent.
 - Combining `bearer_secret` with `auth_header_name`. The save is rejected.
+- Both board and agent webhook deliveries fence outcome writes by `processingAt`, spend an attempt when a sweep reclaims a stale lease, and skip requeuing when a failure write loses its lease.
 
 ### What proof to collect
 

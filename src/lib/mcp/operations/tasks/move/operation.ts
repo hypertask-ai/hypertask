@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
@@ -19,8 +20,6 @@ import {
 } from "@/lib/mcp/tasks/services";
 import { broadcastBoardChange } from "@/lib/realtime/server";
 import { getAccessibleAgentBoard } from "@/utils/controllers/agents/boardMembers";
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG } from '@/lib/flags/definitions/htpr-8471-board-refusal-next-step';
 import { buildFieldError } from '@/lib/mcp/fieldError';
 
 
@@ -274,7 +273,7 @@ export async function POST(request: NextRequest) {
         const canRequestAccess = Boolean(
           requestableBoard?.teamId && (!ctx.teamScope || ctx.teamScope.teamId === requestableBoard.teamId),
         );
-        const boardAccessGuidance = canRequestAccess && await isFeatureEnabled(HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG, user.id);
+        const boardAccessGuidance = canRequestAccess;
         return NextResponse.json(
           {
             ...buildFieldError("forbidden", "target_project_id", "Permission error"),
@@ -406,7 +405,8 @@ export async function POST(request: NextRequest) {
     }
     const identifierResponse = taskIdentifierErrorResponse(err);
     if (identifierResponse) return identifierResponse;
-    console.error("[MCP Move Task] Error:", err);
+    const refusal = refusalOf(err);
+    if (refusal) return refusalResponse(refusal);
     reportMcpOperationCrash(request, err);
     return NextResponse.json(
       {

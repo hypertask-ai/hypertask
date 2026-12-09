@@ -171,7 +171,7 @@ export async function deliverBoardWebhook(
   const failedPermanently = nextDelay == null
   const failedAt = new Date()
   const nextAttemptAt = new Date(failedAt.getTime() + (nextDelay ?? 0) * 1000)
-  await prisma.$transaction(async (tx) => {
+  const recorded = await prisma.$transaction(async (tx) => {
     const fenced = await tx.boardWebhookDelivery.updateMany({
       where: { id: delivery.id, processingAt: now },
       data: {
@@ -184,7 +184,7 @@ export async function deliverBoardWebhook(
         error: result.error,
       },
     })
-    if (fenced.count === 0) return
+    if (fenced.count === 0) return false
     await tx.boardWebhookAttempt.create({
       data: {
         deliveryId: delivery.id,
@@ -198,10 +198,13 @@ export async function deliverBoardWebhook(
       where: { id: delivery.subscriptionId },
       data: { lastDeliveryAt: failedAt, lastDeliveryOk: false },
     })
+    return true
   })
 
+  if (!recorded) return { status: 'skipped' }
+
   if (failedPermanently) {
-    console.error(
+    console.warn(
       `[board-webhook] delivery failed after ${attemptCount} attempts (${result.statusCode ? `HTTP ${result.statusCode}` : 'no response'})`
     )
   } else {
@@ -249,7 +252,7 @@ export async function sweepBoardWebhookDeliveries(limit = 100): Promise<number> 
     data: { status: 'failed', processingAt: null },
   })
   for (let i = 0; i < exhausted.count; i++) {
-    console.error('[board-webhook] delivery failed after its worker stopped (no response)')
+    console.warn('[board-webhook] delivery failed after its worker stopped (no response)')
   }
 
   const due = await prisma.boardWebhookDelivery.findMany({

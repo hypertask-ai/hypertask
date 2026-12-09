@@ -16,7 +16,7 @@ import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
 import { isTaskSaveTimeout, taskSaveBudget, TASK_SAVE_LIMIT_MS, TASK_SAVE_TOO_LONG } from "@/lib/tasks/saveLimit";
 
-const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveDeadline?: unknown }>(
+const schema = z.custom<{ newTask: Record<string, any>; agentId?: unknown; saveDeadline?: unknown; expectedUpdatedAt?: unknown; expectedDescription?: unknown; expectedTitle?: unknown }>(
   (body) => !!(body as { newTask?: { id?: unknown } } | null)?.newTask?.id,
 );
 
@@ -42,12 +42,29 @@ export const PUT = taskWriteRoute({
   schema,
   validationMessage: "Task id is required",
   validateBeforeAuth: true,
-  operation: async ({ newTask, agentId, saveDeadline }, session) => {
+  operation: async ({ newTask, agentId, saveDeadline, expectedUpdatedAt, expectedDescription, expectedTitle }, session) => {
     const callerDeadline = typeof saveDeadline === "number" && Number.isFinite(saveDeadline) ? saveDeadline : Infinity;
     const budget = taskSaveBudget(Math.min(Date.now() + TASK_SAVE_LIMIT_MS, callerDeadline));
     let committedResponse: ReturnType<typeof NextResponse.json> | undefined;
     try {
       return await budget.run(async () => {
+      let parsedExpectedUpdatedAt: Date | undefined;
+      if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null) {
+        if (typeof expectedUpdatedAt !== "string" && typeof expectedUpdatedAt !== "number") {
+          return NextResponse.json({ message: "Invalid expectedUpdatedAt" }, { status: 400 });
+        }
+        const parsed = new Date(expectedUpdatedAt);
+        if (Number.isNaN(parsed.getTime())) {
+          return NextResponse.json({ message: "Invalid expectedUpdatedAt" }, { status: 400 });
+        }
+        parsedExpectedUpdatedAt = parsed;
+      }
+      if (expectedDescription !== undefined && typeof expectedDescription !== "string") {
+        return NextResponse.json({ message: "Invalid expectedDescription" }, { status: 400 });
+      }
+      if (expectedTitle !== undefined && typeof expectedTitle !== "string") {
+        return NextResponse.json({ message: "Invalid expectedTitle" }, { status: 400 });
+      }
       const actingAgent = resolveActingAgent({ sessionAgentId: session.agentId, bodyAgentId: agentId });
       if (!actingAgent.ok) {
         return NextResponse.json({ message: actingAgent.message }, { status: actingAgent.status });
@@ -88,6 +105,9 @@ export const PUT = taskWriteRoute({
       const response = await updateTaskSingle(newTask, currentUser, actingAgentId, {
         teamScope: session.teamScope,
         saveDeadline: budget.deadline,
+        ...(parsedExpectedUpdatedAt ? { expectedUpdatedAt: parsedExpectedUpdatedAt } : {}),
+        ...(typeof expectedDescription === "string" ? { expectedDescription } : {}),
+        ...(typeof expectedTitle === "string" ? { expectedTitle } : {}),
         onCommitted: (saved) => {
           committedResponse = NextResponse.json(saved.json, { status: saved.status });
         },

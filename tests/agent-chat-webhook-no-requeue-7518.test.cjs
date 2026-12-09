@@ -1,12 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 let active, fresh, rows, deliveries, delivery, attemptOk, sentPayloads, claims;
+const stubs = {};
 const stub = (file, exports) => {
-  const id = path.join(root, file);
-  require.cache[id] = { id, filename: id, loaded: true, exports };
+  stubs[file.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 };
 const prisma = {
   $transaction: async (fn) => typeof fn === "function" ? fn(prisma) : Promise.all(fn),
@@ -36,6 +34,7 @@ const prisma = {
       delivery.status = "processing"; return { count: 1 };
     },
     findUnique: async () => delivery,
+    findFirst: async () => delivery,
     update: async ({ data }) => Object.assign(delivery, data),
   },
 };
@@ -62,7 +61,7 @@ stub("src/lib/agentWebhooks/queue.ts", { queueAgentWebhookDelivery: async () => 
 stub("src/lib/mcp/webhooks/delivery.ts", {
   postSignedWebhook: async ({ body }) => { sentPayloads.push(JSON.parse(body)); return { ok: attemptOk, statusCode: attemptOk ? 200 : 503, error: attemptOk ? null : "retry" }; },
 });
-const load = (file) => createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, file));
+const load = (file) => loadModule(file, stubs);
 const sendRoute = load("src/app/api/agent-chat/[sessionId]/messages/route.ts");
 const pendingRoute = load("src/app/api/mcp/chat/pending/route.ts");
 const { deliverAgentWebhook } = load("src/lib/agentWebhooks/delivery.ts");

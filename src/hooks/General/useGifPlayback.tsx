@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { Pause, Play } from "lucide-react";
 import {
   type RefObject,
@@ -72,8 +72,7 @@ export const useGifPlayback = (
         }),
       );
 
-      void axios
-        .post("/api/users/preferences", { playGifs: nextPlayGifs })
+      void postJsonWithResponse("/api/users/preferences", { playGifs: nextPlayGifs })
         .then((response) => {
           if (
             updateId === updateIdRef.current &&

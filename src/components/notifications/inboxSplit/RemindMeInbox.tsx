@@ -71,13 +71,15 @@ const RemindMeInbox: React.FC<ArchiveTaskNotificationProps> = ({ children, show,
         <>
 
             <button
+                type="button"
+                aria-label={mode === "Bulk" ? "Snooze selected notifications" : "Snooze notification"}
                 onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     toggleRemindMeModal()
                 }
                 }
-                className={` ${show ? "sm:block relative group flex items-center gap-1" : "hidden"}`}
+                className={` ${show ? "relative group flex min-h-6 min-w-6 -m-[3px] items-center justify-center gap-1" : "hidden"}`}
             >
                 {
                     shouldShowToolTip && 

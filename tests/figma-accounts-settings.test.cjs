@@ -1,15 +1,11 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-function stub(file, exports) {
-  const filename = file.startsWith("src/") ? path.join(root, file) : require.resolve(file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const stubs = {};
+const stub = (file, exports) => { stubs[file.startsWith("src/") ? `@/${file.slice(4).replace(/\.tsx?$/, "")}` : file] = exports; };
 stub("next/navigation", { useSearchParams: () => new URLSearchParams() });
 stub("src/hooks/MultiPages/HTC/useSignout.ts", { useSignout: () => ({ handleHardReset: async () => true }) });
 stub("src/hooks/useFlag.tsx", { useFlag: () => true });
@@ -23,9 +19,7 @@ stub("src/lib/auth/accounts.ts", {
 });
 stub("src/components/Modals/SignOut/SignOutModal.tsx", { default: () => null });
 stub("src/components/Common/UserAvatar.tsx", { default: () => null });
-const AccountsSection = createJiti(__filename, {
-  alias: { "@": path.join(root, "src") }, interopDefault: true, jsx: true,
-})(path.join(root, "src/components/Modals/Settings/AccountsSection.tsx")).default;
+const AccountsSection = loadModule("src/components/Modals/Settings/AccountsSection.tsx", stubs).default;
 
 test("Accounts disables unconfigured Figma, enables configured OAuth, and keeps disconnect", async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/settings/accounts" });

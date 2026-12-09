@@ -104,7 +104,11 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
     describeTaskWriterStreamFailure,
     fetch: async (_url, options) => { requests.push(JSON.parse(options.body)); return fetchReply ? fetchReply(options.signal) : new Response(reply, { status }); },
   };
-  context.descriptionText = callback('descriptionText', context);
+  const { descriptionText } = load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} });
+  context.descriptionText = html => {
+    const previous = global.DOMParser; global.DOMParser = context.DOMParser;
+    try { return descriptionText(html); } finally { global.DOMParser = previous; }
+  };
   context.requestTitleFromDescription = callback('requestTitleFromDescription', context);
   return { generate: callback('generateTitleFromDescription', context), coordinator, epoch, requests, notices, get title() { return title; }, close: () => dom.window.close() };
 }

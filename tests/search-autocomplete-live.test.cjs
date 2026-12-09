@@ -46,6 +46,7 @@ test('search waits for submission, rejects stale results, and exposes submitted 
     source('src/lib/constants/keyboard-handler.ts', { KeyCodes: { ARROW_DOWN: 40, ARROW_UP: 38, ENTER: 13, ESCAPE: 27 } })
     const post = (_url, body) => new Promise((resolve) => requests.push({ body, resolve }))
     stub(require.resolve('axios'), { default: { post }, post })
+    source('src/lib/httpClient.ts', { postJsonWithResponse: post })
     stub(require.resolve('next/navigation'), { useRouter: () => ({ replace(url) { navigations.push(url) }, push() {}, back() {} }) })
     stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({ invalidateQueries() {}, setQueryData(_key, data) { history = data.history; updateCache(data) } }) })
     const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })

@@ -8,7 +8,7 @@ const ts = require("typescript");
 const { z } = require("zod");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7048-ctrlj-chat-lease";
+const { stubFlags } = require("./helpers/flags.cjs");
 const agentId = "00000000-0000-4000-8000-000000000001";
 const taskSession = "00000000-0000-4000-8000-000000000002";
 const agentSession = "00000000-0000-4000-8000-000000000003";
@@ -85,18 +85,13 @@ function memoryRedis() {
   };
 }
 
-function harness({ enabled = true } = {}) {
+function harness() {
   const redis = memoryRedis();
   const leases = load("src/app/api/ai/chat/stream/streamLease.ts", {
     "@/lib/redis": { getRedis: async () => redis },
   });
   const started = [];
-  const checks = [];
   const user = { id: 7 };
-  const isFeatureEnabled = async (key, userId) => {
-    checks.push([key, userId]);
-    return key === flag && enabled;
-  };
   const next = { NextResponse: { json: (body, options) => Response.json(body, options) } };
   const route = load("src/app/api/ai/chat/stream/route.ts", {
     "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: "htpr-7683-ai-chat-ticket-rows" },
@@ -109,8 +104,8 @@ function harness({ enabled = true } = {}) {
     "@/app/api/ai/_lib/cronServiceAuth": { getCronServiceRequestUser: async () => user },
     "@/lib/nativeAgent/heartbeatTurnEnvelope": { decodeHeartbeatTurnMessage: () => ({ prompt: "heartbeat", metadata: { executionId: streamId, agentId, claimedAt: "2026-10-09T00:00:00.000Z", scanWatermark: "2026-10-09T00:00:00.000Z" } }) },
     "@/lib/prisma": { default: { user: { findUnique: async () => user }, chatSession: { updateMany: async () => ({ count: 1 }) } } },
-    "@/lib/flags": { isFeatureEnabled },
-    "@/lib/flags/keys": { HTPR_7048_CTRLJ_CHAT_LEASE_FLAG: flag },
+    "@/lib/flags": stubFlags({ "htpr-7316-chat-scope-ticket": false }),
+    "@/lib/flags/keys": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: "htpr-7316-chat-scope-ticket" },
     "@/app/api/ai/chat/stream/ensureNativeChatTurn": { ensureNativeChatTurn: async () => "persisted", findNativeAssistantReplay: async () => ({ status: "missing" }) },
     "@/app/api/ai/_lib/currentTaskContext": { resolveAiUsageTaskId: async () => null },
     "@/app/api/ai/chat/stream/streamLease": leases,
@@ -136,7 +131,7 @@ function harness({ enabled = true } = {}) {
     json: async () => ({ message: "Refine the saved task", session_id: sessionId, stream_id: streamId, user_message_id: assistantId, assistant_message_id: assistantId, ...(heartbeat ? { heartbeat_execution_id: streamId } : {}), ...extra }),
   });
   const stop = (sessionId) => cancel.POST({ headers: new Headers(), json: async () => ({ session_id: sessionId, stream_id: streamId, assistant_message_id: assistantId }) });
-  return { redis, leases, started, checks, send, stop, setEnabled: (value) => { enabled = value; } };
+  return { redis, leases, started, send, stop };
 }
 
 async function composeTask() {
@@ -144,6 +139,7 @@ async function composeTask() {
   const { createComposedTask } = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": load("src/lib/ai/taskWriterTicketType.ts", {}),
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 1 }) },
     axios: { default: { get: async () => ({ data: { sectionId: 1 } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: () => ({ projectId: 15 }) },
@@ -179,13 +175,19 @@ test("a saved-task chat can send immediately while its owner's background heartb
   assert.equal((await h.send(taskSession)).status, 200);
   assert.equal(h.started.length, 2);
   assert.notEqual(h.started[0].streamLease.key, h.started[1].streamLease.key);
-  assert.ok(h.checks.some(([key, userId]) => key === flag && userId === 7));
 });
 
-test("the human guard still rejects genuinely concurrent replies across task chats", async () => {
+test("two task chats stream at the same time", async () => {
   const h = harness();
   assert.equal((await h.send(taskSession)).status, 200);
-  const second = await h.send("another-task-session");
+  assert.equal((await h.send("another-task-session")).status, 200);
+  assert.equal(h.started.length, 2);
+});
+
+test("a second reply in the same chat is refused", async () => {
+  const h = harness();
+  assert.equal((await h.send(taskSession)).status, 200);
+  const second = await h.send(taskSession);
   assert.equal(second.status, 409);
   assert.match(await second.text(), /Another AI reply is already in progress/);
   assert.equal(h.started.length, 1);
@@ -207,65 +209,36 @@ test("an isolated agent reply waits for a legacy user-only agent reply from befo
   assert.equal(h.redis.values.has("ai-chat:stream-active:user:7"), false);
 });
 
-test("flag OFF preserves the original per-user lease behavior", async () => {
-  const h = harness({ enabled: false });
+test("a same-agent overlap is refused", async () => {
+  const h = harness();
   assert.equal((await h.send(agentSession, true)).status, 200);
-  assert.equal((await h.send(taskSession)).status, 409);
-  assert.equal(h.started[0].streamLease.key, `ai-chat:stream-active:user:7:agent:${agentId}`);
-  assert.equal(h.redis.values.get("ai-chat:stream-active:user:7"), h.started[0].streamLease.token);
+  const firstLease = h.started[0].streamLease;
+  const secondStreamId = "00000000-0000-4000-8000-000000000006";
+  assert.equal((await h.send(agentSession, false, { stream_id: secondStreamId })).status, 409);
+  assert.equal(h.started.length, 1);
+  assert.equal(h.redis.values.get(firstLease.key), firstLease.token);
+  assert.equal(h.redis.values.has(`ai-chat:stream-identity:user:7:session:${agentSession}:stream:${secondStreamId}`), false);
+  await h.leases.releaseAiChatStreamLease(firstLease);
+  assert.equal((await h.send(agentSession, false, { stream_id: secondStreamId })).status, 200);
 });
 
-for (const [before, after] of [[false, true], [true, false]]) {
-  test(`same-agent overlap is refused when the flag toggles ${before ? "On" : "Off"}->${after ? "On" : "Off"}`, async () => {
-    const h = harness({ enabled: before });
-    assert.equal((await h.send(agentSession, true)).status, 200);
-    const firstLease = h.started[0].streamLease;
-    h.setEnabled(after);
-    const secondStreamId = "00000000-0000-4000-8000-000000000006";
-    assert.equal((await h.send(agentSession, false, { stream_id: secondStreamId })).status, 409);
-    assert.equal(h.started.length, 1);
-    assert.equal(h.redis.values.get(firstLease.key), firstLease.token);
-    assert.equal(h.redis.values.has(`ai-chat:stream-identity:user:7:session:${agentSession}:stream:${secondStreamId}`), false);
-    await h.leases.releaseAiChatStreamLease(firstLease);
-    assert.equal((await h.send(agentSession, false, { stream_id: secondStreamId })).status, 200);
-  });
-}
-
-test("flag Off agent release frees both active keys and its cancellable identity", async () => {
-  const h = harness({ enabled: false });
+test("agent release frees its chat keys and cancellable identity", async () => {
+  const h = harness();
   await h.send(agentSession, true);
   const lease = h.started[0].streamLease;
   const keys = [
-    `ai-chat:stream-active:user:7:agent:${agentId}`,
-    "ai-chat:stream-active:user:7",
+    `ai-chat:stream-active:user:7:session:${agentSession}`,
     `ai-chat:stream-identity:user:7:session:${agentSession}:stream:${streamId}`,
   ];
   for (const key of keys) assert.equal(h.redis.values.get(key), lease.token);
   await h.leases.releaseAiChatStreamLease(lease);
   for (const key of keys) assert.equal(h.redis.values.has(key), false);
   assert.equal((await h.send(taskSession)).status, 200);
-  h.setEnabled(true);
-  assert.equal((await h.send(agentSession)).status, 409);
-  await h.leases.releaseAiChatStreamLease(lease);
-  assert.equal((await h.send(taskSession)).status, 409);
+  assert.equal((await h.send(agentSession)).status, 200);
 });
 
-test("busy user key leaves no agent key or cancellable identity behind with flag Off", async () => {
-  const h = harness({ enabled: false });
-  assert.equal((await h.send(taskSession)).status, 200);
-  const humanLease = h.started[0].streamLease;
-  assert.equal((await h.send(agentSession, true)).status, 409);
-  assert.equal(h.redis.values.has(`ai-chat:stream-active:user:7:agent:${agentId}`), false);
-  assert.equal(h.redis.values.has(`ai-chat:stream-identity:user:7:session:${agentSession}:stream:${streamId}`), false);
-  assert.equal(h.redis.values.get(humanLease.key), humanLease.token);
-  h.setEnabled(true);
-  assert.equal((await h.send(agentSession, true)).status, 409);
-  await h.leases.releaseAiChatStreamLease(humanLease);
-  assert.equal((await h.send(agentSession, true)).status, 200);
-});
-
-test("agent leases without a cancellation identity still acquire and release both keys with flag Off", async () => {
-  const h = harness({ enabled: false });
+test("agent leases without a cancellation identity still acquire and release both keys", async () => {
+  const h = harness();
   const lease = await h.leases.acquireAiChatStreamLease(7, undefined, async () => h.redis, agentId, false);
   assert.notEqual(typeof lease, "string");
   assert.equal(h.redis.values.get(`ai-chat:stream-active:user:7:agent:${agentId}`), lease.token);
@@ -275,24 +248,21 @@ test("agent leases without a cancellation identity still acquire and release bot
   assert.equal(h.redis.values.has("ai-chat:stream-active:user:7"), false);
 });
 
-test("request-supplied agent identity cannot bypass the human concurrency guard", async () => {
+test("request-supplied agent identity cannot open a second reply in the same chat", async () => {
   const h = harness();
   await h.send(taskSession);
   assert.equal((await h.send(taskSession, false, { agentId })).status, 409);
 });
 
-test("Stop recognizes both scoped and legacy agent leases, including after a flag toggle", async () => {
-  for (const enabled of [true, false]) {
-    const h = harness({ enabled });
-    await h.send(agentSession, true);
-    await h.send(taskSession);
-    h.setEnabled(!enabled);
-    const response = await h.stop(agentSession);
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).status, "cancelling");
-    assert.equal(await h.leases.isAiChatCancellationRequested(h.redis, 7, agentSession, streamId), true);
-    assert.equal(await h.leases.isAiChatCancellationRequested(h.redis, 7, taskSession, streamId), false);
-  }
+test("Stop recognizes both scoped and legacy agent leases", async () => {
+  const h = harness();
+  await h.send(agentSession, true);
+  await h.send(taskSession);
+  const response = await h.stop(agentSession);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status, "cancelling");
+  assert.equal(await h.leases.isAiChatCancellationRequested(h.redis, 7, agentSession, streamId), true);
+  assert.equal(await h.leases.isAiChatCancellationRequested(h.redis, 7, taskSession, streamId), false);
 });
 
 test("Stop still recognizes a legacy user-only agent lease", async () => {

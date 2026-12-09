@@ -91,6 +91,7 @@ stubSourceModule(
   "src/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context.tsx",
   {
     useAiChatContext: () => React.useContext(TestChatContext),
+    useComposerChatContext: () => React.useContext(TestChatContext),
   },
 );
 stubSourceModule(

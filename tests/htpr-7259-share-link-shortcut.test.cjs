@@ -1,33 +1,15 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const compile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-}).outputText;
-function load(file, mocks) {
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compile(read(file)))(
-    (key) => {
-      if (Object.hasOwn(mocks, key)) return { __esModule: true, ...mocks[key] };
-      if (key.startsWith("@/")) throw new Error(`Unstubbed dependency: ${key}`);
-      return require(key);
-    }, mod, mod.exports,
-  );
-  return mod.exports;
-}
-
-const { KeyCodes } = load("src/lib/constants/keyboard-handler.ts", {});
-const { taskDetailNavigationKeymap } = load("src/app/detail/[...slug]/taskDetailNavigationKeymap.ts", {
+const { KeyCodes } = loadModule("src/lib/constants/keyboard-handler.ts");
+const { taskDetailNavigationKeymap } = loadModule("src/app/detail/[...slug]/taskDetailNavigationKeymap.ts", {
   "@/lib/configs/taskDetail.config": { default: {} },
   "@/lib/keyboard/archiveShortcutGuard": { shouldRunArchiveShortcut: () => false },
   "@/lib/taskDetailArchiveNavigation": { shouldAdvanceAfterNotificationArchive: () => false },
   "@/models/enums": { CommandMode: {} },
   "@/lib/constants/keyboard-handler": { KeyCodes },
+  "@/lib/errors/userError": { notifyError: () => {} },
 });
 
 function pressCopyShortcut(sharedLink, shiftKey) {

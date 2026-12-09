@@ -1,6 +1,6 @@
 import { CreateInviteInterface, IAgent, IProject, IUser } from "@/models/model";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { boardAgentsQueryKey } from "@/hooks/MultiPages/useAgents";
@@ -23,7 +23,7 @@ const useInviteCallbackHandlers = () => {
       projectName: _currentProject.title ?? "",
       invitedBy: currentUser.displayName ?? "",
     };
-    const response = await axios.post("/api/invite/createInviteLink", body);
+    const response = await postJsonWithResponse("/api/invite/createInviteLink", body);
     if (response.status === 200) {
       toast("Invitation Sent Successfully");
       queryClient.refetchQueries({ queryKey: ["projectsAll"] });
@@ -35,7 +35,7 @@ const useInviteCallbackHandlers = () => {
   const removeMemberFromBoard = async (member: IUser, _currentProject: IProject) => {
     if (!_currentProject) return;
 
-    axios.post("/api/projects/removeMember", {
+    postJson("/api/projects/removeMember", {
       projectId: _currentProject.id,
       userId: member.id,
     });
@@ -55,7 +55,7 @@ const useInviteCallbackHandlers = () => {
   ) => {
     if (!_currentProject) return;
 
-    await axios.post("/api/projects/setMemberRole", {
+    await postJson("/api/projects/setMemberRole", {
       projectId: _currentProject.id,
       targetUserId: member.id,
       role,
@@ -72,7 +72,7 @@ const useInviteCallbackHandlers = () => {
   const addAgentToBoard = async (agent: IAgent, _currentProject: IProject) => {
     if (!_currentProject) return;
 
-    const response = await axios.post("/api/members/addAgent", {
+    const response = await postJsonWithResponse("/api/members/addAgent", {
       projectId: _currentProject.id,
       agentId: agent.id,
     });
@@ -96,7 +96,7 @@ const useInviteCallbackHandlers = () => {
   ) => {
     if (!_currentProject) return;
 
-    await axios.post("/api/members/removeAgent", {
+    await postJson("/api/members/removeAgent", {
       projectId: _currentProject.id,
       agentId: agent.id,
     });
@@ -120,7 +120,7 @@ const useInviteCallbackHandlers = () => {
     currentUser: IUser
   ) => {
     if (!_currentProject) return;
-    axios.post("/api/invite/reSendInvite", {
+    postJson("/api/invite/reSendInvite", {
       projectId: _currentProject.id,
       email,
       userId: currentUser.id,
@@ -130,7 +130,7 @@ const useInviteCallbackHandlers = () => {
 
   const cancelInvite = async (email: string, _currentProject: IProject) => {
     if (!_currentProject) return;
-    axios.post("/api/invite/cancelInvite", {
+    postJson("/api/invite/cancelInvite", {
       projectId: _currentProject.id,
       email,
     });

@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `drafts` Drafts surface.
+- `drafts` Drafts surface (`src/app/drafts`, `src/app/drafts/Drafts.tsx`).
 
 ## How to get to it (user POV)
 

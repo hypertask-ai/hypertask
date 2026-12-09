@@ -129,7 +129,7 @@ export function useBulkActions<T extends BulkActionItem>({
 
     }
 
-    if (e.shiftKey && [KeyCodes.J, KeyCodes.K, KeyCodes.ARROW_DOWN, KeyCodes.ARROW_UP].includes(e.keyCode as any)) {
+    if (e.shiftKey && [KeyCodes.J, KeyCodes.K, KeyCodes.ARROW_DOWN, KeyCodes.ARROW_UP].some(keyCode => keyCode === e.keyCode)) {
       e.preventDefault()
       const from = currentFocusIndex
 

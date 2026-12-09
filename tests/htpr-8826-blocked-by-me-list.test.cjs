@@ -6,7 +6,6 @@ const { fixture, sectionIds } = require('./board-filters/fixture.cjs');
 const builtin = load('lib/constants/builtinViews.ts');
 const subtasks = load('utils/helperFunctions/Views/SubtaskHelperFunction.ts');
 const empty = load('utils/helperFunctions/Views/EmptySectionsHelperFunction.ts');
-const flag = load('lib/flags/definitions/htpr-8826-blocked-by-me-list.ts');
 const id = builtin.BUILTIN_VIEW_IDS.blockedByMe;
 const context = { currentUserId: 6 };
 
@@ -25,7 +24,7 @@ function restrictedProject() {
   return project;
 }
 
-function landing(project, enabled) {
+function landing(project) {
   const state = { activeBuiltinViewsAtom: 'active' };
   const stubs = {
     react: { useMemo: (fn) => fn(), useState: (value) => [value, () => {}], useRef: () => ({ current: null }), useEffect: () => {}, useLayoutEffect: () => {}, useContext: () => false },
@@ -43,9 +42,8 @@ function landing(project, enabled) {
     '@/hooks/Task Detail/useTimeTracking': { useBoardRunningTimers: () => ({ timers: new Map(), timerDataReady: true }) },
     '@/lib/contexts/boardStartupContext': { useBoardStartup: () => ({}) },
     '@/lib/lastBoardTeam': {},
-    '@/hooks/useFlag': { useFlag: (key) => key === flag.HTPR_8826_BLOCKED_BY_ME_LIST_FLAG ? enabled : true },
+    '@/hooks/useFlag': { useFlag: () => true },
         '@/lib/flags/definitions/htpr-7865-agent-creator-filter': {},
-    '@/lib/flags/keys': flag,
   };
   const { useLandingSectionState } = loadModule('src/app/[...boardURL]/useLandingSectionState.ts', stubs);
   return useLandingSectionState({ _allProjects: [project], _projectIndex: 0, _currentUser: { id: 6 }, _boardLayout: 'board' }).filteredSectionsForActiveView;
@@ -69,8 +67,7 @@ function tabCount(project) {
 test('Blocked by me count and landing rows agree after selecting a Done-only saved view', () => {
   const project = restrictedProject();
   const before = structuredClone(project);
-  assert.deepEqual(sectionIds(landing(project, false)), []);
-  const rows = landing(project, true);
+  const rows = landing(project);
   const counted = builtin.getBlockedByMeSections(project, context);
   assert.deepEqual(sectionIds(rows).sort(), ['a', 'g']);
   assert.deepEqual(sectionIds(rows).sort(), sectionIds(counted).sort());
@@ -83,13 +80,13 @@ test('Blocked by me count and landing rows agree after selecting a Done-only sav
 test('blocker changes remove a child row and its count together; another viewer stays isolated', () => {
   const project = restrictedProject();
   project.tasks[0].waitingOnUserId = null;
-  assert.deepEqual(sectionIds(landing(project, true)), ['g']);
+  assert.deepEqual(sectionIds(landing(project)), ['g']);
   assert.equal(tabCount(project), 1);
   assert.deepEqual(sectionIds(builtin.getBlockedByMeSections(project, context)), ['g']);
   assert.deepEqual(sectionIds(builtin.getBlockedByMeSections(project, { currentUserId: 7 })), ['b']);
   assert.deepEqual(sectionIds(builtin.getBlockedByMeSections(project, {})), []);
   project.tasks[6].waitingOnUserId = null;
-  assert.deepEqual(sectionIds(landing(project, true)), []);
+  assert.deepEqual(sectionIds(landing(project)), []);
 });
 
 test('live update projection restores counted rows even after saved subtask filtering', () => {
@@ -101,11 +98,6 @@ test('live update projection restores counted rows even after saved subtask filt
     filters.getFilteredSections(restricted, project, builtin.BUILTIN_VIEW_IDS.blocked, context, { blockedByMeListEnabled: true }),
     filters.getFilteredSections(restricted, project, builtin.BUILTIN_VIEW_IDS.blocked, context),
   );
-});
-
-test('restored rows ship to Everyone', () => {
-  assert.equal(flag.default.defaultMode, 'EVERYONE');
-  assert.equal(flag.default.kind, 'bugfix');
 });
 
 test('section-only optimistic moves keep rows in the new column without changing blocker data', () => {
@@ -128,8 +120,8 @@ test('section-only optimistic moves keep rows in the new column without changing
   assert.deepEqual(project, before);
   project.sections = sections;
   assert.equal(tabCount(project), 1);
-  assert.equal(landing(project, true).find((section) => section.id === 2).items[0].id, 'a');
+  assert.equal(landing(project).find((section) => section.id === 2).items[0].id, 'a');
   project.tasks[0].waitingOnUserId = null;
   assert.equal(tabCount(project), 0, 'stale section blocker fields cannot resurrect a cleared blocker');
-  assert.deepEqual(sectionIds(landing(project, true)), []);
+  assert.deepEqual(sectionIds(landing(project)), []);
 });

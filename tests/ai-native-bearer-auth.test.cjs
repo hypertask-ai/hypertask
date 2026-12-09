@@ -1,10 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const jwt = require("jsonwebtoken");
 const { NextRequest } = require("next/server");
 
-const root = path.resolve(__dirname, "..");
 const SIGNING_KEY_ENV = "JWT_" + "SECRET";
 const TEST_SIGNING_KEY = ["ai", "native", "bearer", "test", "signing", "key", "0000000000"]
   .join("-");
@@ -12,9 +11,10 @@ process.env[SIGNING_KEY_ENV] = TEST_SIGNING_KEY;
 process.env.JWT_ISSUER = "hypertask";
 process.env.JWT_OAUTH_AUDIENCE = "https://mcp.hypertask.ai";
 
+const stubs = {};
+
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[relativePath.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 }
 
 const owner = { id: 6, email: "owner@example.test", displayName: "Owner" };
@@ -75,18 +75,8 @@ stubModule("src/lib/prisma.ts", {
   },
 });
 
-const jiti = require("jiti")(path.join(root, "tests/ai-native-bearer-auth.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-
-const { getAiRequestUser } = jiti(
-  path.join(root, "src/app/api/ai/_lib/requestUser.ts")
-);
-const { createMcpToken, createOAuthToken } = jiti(
-  path.join(root, "src/lib/mcp/auth.ts")
-);
+const { getAiRequestUser } = loadModule("src/app/api/ai/_lib/requestUser.ts", stubs);
+const { createMcpToken, createOAuthToken } = loadModule("src/lib/mcp/auth.ts", stubs);
 
 function requestWith(token) {
   return new NextRequest("https://app.hypertask.ai/api/ai/chat/stream", {

@@ -4,7 +4,7 @@ import { writeDraft } from "@/lib/agents/chatDrafts";
 import { AGENT_CHAT_COMMAND_EVENT, type TAgentChatCommand, } from "@/lib/agents/chatPaletteCommands";
 import { saveDraftToServer } from "@/lib/agents/chatViewerState";
 import { useEffect } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { DETAILS_COLLAPSED_KEY } from "./agentChatTypes";
 import type { useAgentChatFeed } from "./useAgentChatFeed";
 import type { useAgentChatNavigation } from "./useAgentChatNavigation";
@@ -95,11 +95,11 @@ export function useAgentLifecycle({
         error?: string;
       };
       if (!res.ok || !data.success || !data.session) {
-        throw new Error(data.error ?? "Could not open agent chat");
+        throw Object.assign(new Error(data.error ?? "Could not open agent chat"), { status: res.status, response: { status: res.status, data } });
       }
       router.push(`/chat/${data.session.id}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not open agent chat");
+      notifyError(e, { action: "open-agent-full-chat", fallback: e instanceof Error ? e.message : "Could not open agent chat" });
       setOpeningFullChat(false);
     }
   };

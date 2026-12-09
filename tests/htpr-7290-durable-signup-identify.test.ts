@@ -4,7 +4,6 @@ import { activationHarness } from "./helpers/activation-harness";
 
 process.env.POSTHOG_SERVER_PROJECT_TOKEN = "mock-local-only";
 
-const durableFlag = "htpr-7290-durable-signup-identify";
 const cookie = "ht_cookie_consent=all";
 const anonymousId = "anon-original-visitor";
 const input = { anonymousId, consent: "all", attribution: { utm_source: "website" } };
@@ -17,7 +16,6 @@ function harness() {
   const values = new Map<string, string>();
   let inTransaction = false;
   let transactionFailure = false;
-  h.mocks[`@/lib/flags/definitions/${durableFlag}`] = h.load(`src/lib/flags/definitions/${durableFlag}.ts`);
   h.mocks["@/lib/analytics/signupIdentity"] = h.load("src/lib/analytics/signupIdentity.ts");
   h.mocks["@/lib/redis"] = { getRedis: async () => ({
     set: async (key: string, value: string) => { values.set(key, value); return "OK"; },
@@ -43,7 +41,7 @@ function harness() {
       assert.equal(rows.some((row) => row.key === data.key), false);
       const row = {
         id: `outbox-${rows.length + 1}`, attempts: 0, nextAttemptAt: new Date(), deliveredAt: null,
-        lastError: null, createdAt: new Date(), ...data, properties: JSON.parse(JSON.stringify(data.properties)),
+        lastError: null, createdAt: new Date(), committed: false, ...data, properties: JSON.parse(JSON.stringify(data.properties)),
       };
       rows.push(row);
       phases.push("outbox");
@@ -70,10 +68,12 @@ function harness() {
     assert.deepEqual(options, { timeout: 20000, maxWait: 1500 });
     if (transactionFailure) throw Error("mock transaction unavailable");
     const oldRows = [...rows];
+    const firstNewRow = rows.length;
     inTransaction = true;
     try {
       const result = await callback(tx);
       phases.push("commit");
+      for (const row of rows.slice(firstNewRow)) row.committed = true;
       return result;
     } catch (error) {
       rows.splice(0, rows.length, ...oldRows);
@@ -91,7 +91,7 @@ function harness() {
       super();
       const capture = this.captureImmediate;
       this.captureImmediate = async (payload: any) => {
-        assert.equal(inTransaction, false);
+        assert.equal(rows.find((row) => row.uuid === payload.uuid)?.committed, true);
         phases.push("capture");
         await capture(payload);
       };
@@ -140,36 +140,12 @@ test("PostHog failure retains signup identify for a successful cron retry", asyn
   assert.equal(h.captures.length, 1);
 });
 
-test("identify delivery uses only signup flags for outbox gating", async () => {
+test("identify delivery ignores activation gating and delivers through the outbox", async () => {
   const h = harness();
-  assert.equal(await h.outbox.isAnalyticsOutboxEnabled(123), true);
-  h.flagChecks.length = 0;
-  assert.equal(await h.outbox.isSignupIdentifyOutboxEnabled(123), true);
   assert.equal((await h.link()).link, true);
   await h.drain();
   assert.equal(h.captures.length, 1);
   assert.ok(h.rows[0].deliveredAt instanceof Date);
-});
-
-test("queued identify waits when durable flag is off and delivers when restored", async () => {
-  const h = harness();
-  h.setFailure("capture");
-  await h.link();
-  await h.drain();
-  const row = h.rows[0];
-  row.nextAttemptAt = new Date(0);
-  h.setFailure(null);
-  h.setFlagEnabled(durableFlag, false);
-  assert.equal(await h.outbox.isSignupIdentifyOutboxEnabled(123), false);
-  assert.deepEqual(await h.outbox.retryAnalyticsOutbox(), { delivered: 0, failed: 0, skipped: 1 });
-  assert.equal(row.attempts, 1);
-  assert.equal(row.deliveredAt, null);
-  assert.ok(row.nextAttemptAt.getTime() >= Date.now() + 3590000);
-  assert.equal(h.captureAttempts.length, 1);
-  h.setFlagEnabled(durableFlag, true);
-  row.nextAttemptAt = new Date(0);
-  assert.deepEqual(await h.outbox.retryAnalyticsOutbox(), { delivered: 1, failed: 0, skipped: 0 });
-  assert.equal(h.captures.length, 1);
 });
 
 for (const scenario of ["essential", "missing consent", "missing context", "withdrawn"] as const) {
@@ -225,27 +201,3 @@ test("transaction failure returns an unlinked decision with attribution and no c
   assert.equal(h.captureAttempts.length, 0);
 });
 
-test("durable flag off preserves immediate capture without an outbox transaction", async () => {
-  const h = harness();
-  h.setFlagEnabled(durableFlag, false);
-  h.failTransaction();
-  assert.equal((await h.link()).link, true);
-  await h.drain();
-  assert.equal(h.rows.length, 0);
-  assert.equal(h.captureAttempts.length, 1);
-  assert.deepEqual(h.captureAttempts[0], {
-    distinctId: "123", event: "$identify", uuid: h.api.signupIdentityUuid(123), properties: { $anon_distinct_id: anonymousId },
-  });
-  assert.deepEqual(h.phases, ["capture"]);
-});
-
-test("durable signup identify flag defaults to Everyone as a small-risk bugfix", () => {
-  const h = harness();
-  const definition = h.mocks[`@/lib/flags/definitions/${durableFlag}`];
-  assert.equal(definition.HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG, durableFlag);
-  assert.equal(definition.default.key, durableFlag);
-  assert.equal(definition.default.kind, "bugfix");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  assert.equal(definition.default.shippedOn, "2026-10-17");
-  assert.equal(definition.default.releaseRisk.risk, "small");
-});

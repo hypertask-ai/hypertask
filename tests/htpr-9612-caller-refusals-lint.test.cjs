@@ -33,7 +33,7 @@ test('the rule rejects new raw throws, assigned raw throws, error logs, and Erro
   assert.deepEqual(linter.verify('throw new RefusalError({status: 400, reason: "invalid_field", field: "title", message: "Required"})', config), []);
   assert.deepEqual(linter.verify('console.warn("refused"); throw fault', config), []);
   const filename = path.resolve('src/lib/mcp/attachments/storeBatch.ts');
-  const count = baseline['src/lib/mcp/attachments/storeBatch.ts'];
+  const count = baseline['src/lib/mcp/attachments/storeBatch.ts'] ?? 0;
   const code = Array.from({ length: count + 1 }, (_, index) => `class Fault${index} extends Error {}`).join('\n');
   assert.equal(linter.verify(code, config, { filename }).length, 1);
 });

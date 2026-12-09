@@ -3,11 +3,11 @@ import { operatorMatches, parseSearchQuery, SEARCH_OPERATORS, LOGIC_OPERATORS, t
 
 export type SearchCandidate = { id: number | string; name: string; email?: string }
 export const SEARCH_TIPS: Record<SearchFilterKey | 'exclude', { example: string; meaning: string }> = {
-  commenter: { example: 'commenter:@Hicham', meaning: 'Commented by this person' },
-  from: { example: 'from:@Kamil', meaning: 'Created by this person' },
-  assignee: { example: 'assignee:@Kamil', meaning: 'Assigned to this person' },
-  in: { example: 'in:"Product Board"', meaning: 'In this board' },
-  board: { example: 'board:"Product Board"', meaning: 'In this board (same as in:)' },
+  commenter: { example: 'commenter:@alex', meaning: 'Commented by this person' },
+  from: { example: 'from:@sam', meaning: 'Created by this person' },
+  assignee: { example: 'assignee:@sam', meaning: 'Assigned to this person' },
+  in: { example: 'in:"Roadmap"', meaning: 'In this board' },
+  board: { example: 'board:"Roadmap"', meaning: 'In this board (same as in:)' },
   label: { example: 'label:Bug', meaning: 'Has this label' },
   is: { example: 'is:done', meaning: 'Open, done or archived tasks' },
   has: { example: 'has:attachment', meaning: 'Has an attachment, comment or due date' },

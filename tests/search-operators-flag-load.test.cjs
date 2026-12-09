@@ -36,6 +36,7 @@ test('URL searches always post the full operator query without duplicate request
     stub('src/lib/constants/index.ts', { default: { multipleKeys: {}, gThenKeyDelay: 500 } })
     stub('src/lib/constants/APIRouteConstants.ts', { searchDocumentsRoute: '/api/search/document' })
     stub('src/lib/constants/keyboard-handler.ts', { KeyCodes: {} })
+    stub('src/lib/httpClient.ts', { postJsonWithResponse: async (_url, body) => { posts.push(body); return { status: 204 } } })
     stub('node_modules/axios/dist/node/axios.cjs', { default: { post: async (_url, body) => { posts.push(body); return { status: 204 } } }, post: async (_url, body) => { posts.push(body); return { status: 204 } } })
     stub('node_modules/next/navigation.js', { useRouter: () => ({ replace() {}, push() {} }) })
     stub('node_modules/@tanstack/react-query/build/modern/index.cjs', { useQueryClient: () => ({ invalidateQueries() {} }) })

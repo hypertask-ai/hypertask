@@ -147,20 +147,9 @@ test("visual viewport offsets keep the sheet on the visible area", () => {
 
 
 test("tall phone sheets keep editor content inside the description card", () => {
-  const flagFile = "src/lib/flags/definitions/htpr-9440-phone-sheet-editor-card.ts";
-  assert.equal(
-    fs.existsSync(path.join(root, flagFile)),
-    true,
-    "tall phone editor is not contained in the card",
-  );
-  const definition = load(flagFile).default;
-  assert.equal(definition.key, "htpr-9440-phone-sheet-editor-card");
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.match(modal, /useFlag\(HTPR_9440_PHONE_SHEET_EDITOR_CARD_FLAG\)/);
   assert.match(
     modal,
-    /data-phone-sheet-editor-card=\{phoneLayout && phoneSheetEditorCard \? "on" : undefined\}/,
+    /data-phone-sheet-editor-card=\{phoneLayout \? "on" : undefined\}/,
   );
   const editor = sheetRule(
     "#createTaskModal[data-phone-new-task-sheet][data-phone-sheet-editor-card] [data-phone-new-task-card] #create-task-tiptap-description",

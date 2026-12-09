@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { sanitizeRichHtml } from "./sanitizeRichHtml.ts";
+import { createRequire } from "node:module";
+const { sanitizeRichHtml } = createRequire(import.meta.url)("./sanitizeRichHtml.ts") as typeof import("./sanitizeRichHtml");
 
 const xss = sanitizeRichHtml(
   `<p>Hello<img src="https://example.com/x.png" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)" onclick="bad()">bad</a></p>`,

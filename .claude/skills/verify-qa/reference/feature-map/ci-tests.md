@@ -50,6 +50,8 @@ is no standalone summary shell file.
 - Pull requests publish untrusted cache contents.
 - A shard omits or repeats a planned test file.
 - Queue or cache differences masquerade as speedups.
+- A new `ci-checks` lane (for example `flag-stubs`, HTPR-10106) must also join the
+  `lanes` list in `tests/ci-parallel-checks.test.cjs`, or the summary test fails.
 - Docs written against an older layout cite "both shards" and a `Typecheck`
   step that do not exist; the matrix is 4 shards on a PR and 8 on a push, and
   `Run independent static checks` is a single step.
