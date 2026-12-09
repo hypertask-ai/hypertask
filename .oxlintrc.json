@@ -28,6 +28,7 @@
     "no-debugger": "error",
     "no-dupe-class-members": "error",
     "no-dupe-else-if": "error",
+    "no-dupe-keys": "error",
     "no-loss-of-precision": "error",
     "no-self-assign": "error",
     "no-setter-return": "error",
