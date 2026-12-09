@@ -115,7 +115,7 @@ test("page actions are transient, with desktop navigation only behind Pages, usi
 
 test("This page group is first, single-action, and gated by mobile and matching page route", () => {
   const guard = find(palette, (node) => ts.isVariableDeclaration(node) && node.name.getText() === "pageActions").initializer.getText();
-  const prepend = find(palette, (node) => ts.isVariableDeclaration(node) && node.name.getText() === "rankedGroups" && node.initializer.getText().includes("This page")).initializer.getText();
+  const prepend = find(read("src/components/Modals/commands/HTC/buildPaletteCommands.ts"), (node) => ts.isVariableDeclaration(node) && node.name.getText() === "rankedGroups" && node.initializer.getText().includes("This page")).initializer.getText();
   for (const [mobile, pathname, active] of [
     [true, "/page/example", true], [false, "/page/example", false],
     [true, "/project/15", false], [true, "/page/stale", false], [true, "/page/example/other", false],

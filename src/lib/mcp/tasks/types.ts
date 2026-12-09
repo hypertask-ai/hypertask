@@ -105,6 +105,9 @@ export interface CreateTaskBody {
     labels?: (string | number)[];
     parent_task_id?: number;
     assignee_ids?: number[];
+    compose?: boolean;
+    prompt?: string;
+    custom_instructions?: string;
 }
 
 export interface ValidationError {
