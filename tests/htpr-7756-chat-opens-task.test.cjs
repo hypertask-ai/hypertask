@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const flag = "htpr-7756-chat-opens-task";
 const task = { id: 75293, projectId: 15, uniqueIndex: 7755, ticketNumber: "HTPR-7755" };
@@ -80,7 +81,7 @@ for (const identifiers of [
     assert.equal(result.navigation_emitted, true);
     assert.deepEqual(h.events, [{ event: "open_task", data: { projectId: 15, uniqueIndex: 7755 } }]);
     assert.deepEqual(h.queries[0].where.project, h.access);
-    assert.deepEqual(h.flags, [[flag, user.id], ["htpr-9542-moved-ticket-old-key", user.id]]);
+    assert.deepEqual(h.flags, [[flag, user.id]]);
     const client = await consume([
       ...h.events,
       { event: "content", data: { content: "Opened: HTPR-7755" } },
@@ -120,7 +121,7 @@ for (const enabled of [true, false]) {
     assert.deepEqual(result.tasks, [{ ...task, blockingTasks: [] }]);
     assert.equal(Object.hasOwn(result, "navigation_emitted"), false);
     assert.deepEqual(h.events, []);
-    assert.deepEqual(h.flags, [["htpr-9542-moved-ticket-old-key", user.id]]);
+    assert.deepEqual(h.flags, []);
   });
 }
 
@@ -184,18 +185,17 @@ for (const enabled of [true, false]) {
     let instructions;
     const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
       "@/lib/prisma": {},
-      "@/lib/flags": { isFeatureEnabled: async (key) => key === flag && enabled },
-      "@/lib/flags/keys": { HTPR_7756_CHAT_OPENS_TASK_FLAG: flag },
-      "@/lib/ai/prompts/registry": {},
+      "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7756-chat-opens-task": enabled, "htpr-7769-ai-team-settings": false }),
+      "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
       "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
       "@/app/api/ai/chat/stream/streamLease": {},
       "@/app/api/ai/_lib/heartbeatExecution": {},
       "@/app/api/ai/chat/stream/persistAssistantMessage": {},
       "@/utils/controllers/comments/linkifyTicketRefs": {},
       "@/app/api/ai/_lib/chatSkillResolution": {},
-      "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "Existing instructions" },
+      "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: "Existing instructions" },
       "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
-      "@/lib/ai/chatStream/content": { createUserContent: () => "Open the task" },
+      "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "Open the task" },
       "@/lib/ai/tools/metadata": {},
       "@/lib/ai/chatStream/title": {},
       "@/lib/ai/tools": { buildTools: () => ({}) },

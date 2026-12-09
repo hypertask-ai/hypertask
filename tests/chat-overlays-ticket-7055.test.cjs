@@ -1,3 +1,4 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -5,17 +6,12 @@ const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const RETIRED_KEY = "htpr-7055-chat-overlays-ticket";
 const noop = () => null;
 
 function frame(pathname) {
-  const source = fs.readFileSync(path.join(root, "src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
   const dependencies = {
     react: React,
     "next/navigation": { usePathname: () => pathname },
@@ -31,13 +27,13 @@ function frame(pathname) {
     "@/lib/flags/definitions/htpr-8038-chat-opener-ready": { HTPR_8038_CHAT_OPENER_READY_FLAG: "htpr-8038-chat-opener-ready" },
     "@/lib/flags/definitions/htpr-7622-ai-settings": { HTPR_7622_AI_SETTINGS_FLAG: "htpr-7622-ai-settings" },
   };
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports.default;
+  return loadModule("src/components/AI_CHAT/AI_Chat_Closed_Layout.tsx", new Proxy(dependencies, {
+    has(target, name) {
+      if (name === "react/jsx-runtime") return false;
+      assert.ok(name in dependencies, `Unexpected dependency ${name}`);
+      return Reflect.has(target, name);
+    },
+  })).default;
 }
 
 async function overlays(Frame, viewport, sidebar = 420) {

@@ -30,7 +30,7 @@ const handler: NextApiHandler = async (
 
     return res.status(200).json(team);
   } catch (error) {
-    console.log(error);
+    console.error("[teams/getByUserId] request failed");
     return {
       status: 400,
       json: [],

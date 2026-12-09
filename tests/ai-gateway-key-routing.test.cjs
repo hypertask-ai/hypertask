@@ -1052,7 +1052,7 @@ test("model and effort dimensions resolve every supported provider configuration
   const legacyDimensions = {
     "gpt-5.5-instant": ["gpt-6.1-sol", "light"],
     "gpt-5.5-thinking": ["gpt-6.1-sol", "high"],
-    "gpt-6-luna": ["gpt-6-luna", "standard"],
+    "gpt-5.6-luna": ["gpt-6-luna", "standard"],
     "gpt-5.6-terra": ["gpt-6.1-terra", "standard"],
     "gpt-6.1-terra": ["gpt-6.1-terra", "standard"],
     "gpt-6-sol": ["gpt-6.1-sol", "standard"],

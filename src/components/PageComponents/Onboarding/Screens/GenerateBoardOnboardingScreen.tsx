@@ -1,6 +1,6 @@
 "use client";
 
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useState } from "react";
 
@@ -57,7 +57,7 @@ export const GenerateBoardOnboardingScreen: React.FC<
     setLoadingAction(skipAi ? "sample" : "generate");
 
     try {
-      const response = await axios.post("/api/ai/generate-board", {
+      const response = await postJsonWithResponse("/api/ai/generate-board", {
         prompt: trimmedPrompt,
         teamId: params?.get("id"),
         teamTitle: params?.get("teamTitle"),

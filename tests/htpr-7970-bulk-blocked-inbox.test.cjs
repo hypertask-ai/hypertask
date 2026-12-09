@@ -28,7 +28,7 @@ function fixture(t, { rows = [blocked(42), blocked(43)], failTask = null, typed 
     "@/utils/helperFunctions/helperFunctions": {},
     "../General/useUndo": { useUndoContext: () => ({ performActionAndStoreUndoData: (...args) => undos.push(args) }) },
     "next/navigation": { usePathname: () => "/inbox", useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
-    axios: {}, "@prisma/client": {},
+    "@/lib/httpClient": {}, "@prisma/client": {},
     "@/utils/axiosClient": { default: { post: async (url, body) => requests.push({ url, body }) } },
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
     "./useGetNotifications": { inboxDataQueryKey: () => queryKey },

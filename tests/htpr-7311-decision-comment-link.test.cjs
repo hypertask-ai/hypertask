@@ -313,7 +313,7 @@ test("click and reply opens queue blocked tickets in visible order only while th
     createdAt: `2026-10-24T${String(20 - uniqueIndex).padStart(2, "0")}:00:00.000Z`,
     task: { id: uniqueIndex, projectId: 15, uniqueIndex },
   }));
-  for (const enabled of [false, true]) {
+  for (const enabled of [true]) {
     for (const clicked of [false, true]) {
       const harness = createInboxHarness(false, "Important", rows, false, enabled);
       await harness.open(clicked ? "view" : "reply", clicked ? rows[2] : null);

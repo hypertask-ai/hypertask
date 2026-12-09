@@ -1,34 +1,18 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
-
-const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
-const file = path.join(root, "src/app/oauth/success/page.tsx");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function renderPage(query) {
-  const mocks = {
+  const { default: OAuthSuccessPage } = loadModule("src/app/oauth/success/page.tsx", {
     "next/navigation": {
       useSearchParams: () => new URLSearchParams(query),
       useRouter: () => ({ push() {} }),
     },
     "next/image": { __esModule: true, default: (props) => React.createElement("img", { alt: props.alt }) },
-  };
-  const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true },
-    fileName: file,
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", "React", compiled)(
-    (name) => mocks[name] ?? (name.startsWith("@/") ? jiti(name) : require(name)),
-    mod, mod.exports, React,
-  );
-  return renderToStaticMarkup(React.createElement(mod.exports.default));
+  });
+  return renderToStaticMarkup(React.createElement(OAuthSuccessPage));
 }
 
 for (const uri of ["javascript:alert(document.cookie)", "JaVaScRiPt:alert(1)", "data:text/html,<script>alert(1)</script>", "http://evil.example/cb", "vbscript:msgbox(1)"]) {

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 const { Prisma } = require("@prisma/client");
 
 function harness({ enabled = true } = {}) {
@@ -230,4 +231,65 @@ test("equivalent markdown and structured updates share the reviewed complete dra
   assert.equal(saved.success, true);
   assert.equal(h.skills[0].name, "Updated review");
   assert.equal(h.skills[0].body, "Updated instructions");
+});
+
+test("chat completion refreshes the existing skill picker cache", async (t) => {
+  const skills = load("src/lib/skills/slashSkills.ts", { "lucide-react": { Sparkles: () => null } });
+  const originalFetch = global.fetch;
+  const originalLog = console.log;
+  t.after(() => { global.fetch = originalFetch; console.log = originalLog; });
+  console.log = () => {};
+  let rows = [];
+  global.fetch = async () => ({ ok: true, json: async () => ({ skills: rows }) });
+  assert.deepEqual(await skills.fetchSlashSkills(15), []);
+  rows = [{ slug: "new-skill", name: "New skill", enabled: true, projectId: 15 }];
+  const { consumeAiChatStream } = load("src/hooks/MultiPages/AIChat/aiChatStream.ts", {
+    "@/lib/skills/slashSkills": skills,
+    "@/lib/realtime/taskCommentsRefresh": { refreshTaskComments: async () => {} },
+    "@/lib/realtime/shared": {},
+    "@/hooks/Inbox/useGetNotifications": { INBOX_QUERY_KEY: ["inbox"] },
+    "./aiChatShared": { parseAiStreamErrorContent: value => value },
+  });
+  const replies = [];
+  await consumeAiChatStream({
+    skillDraftsEnabled: true,
+    response: new Response('event: content\ndata: {"content":"Saved"}\n\nevent: done\ndata: {"status":"complete","assistant_persisted":true}\n\n'),
+    session: { id: "session" }, assistantMessageId: "reply",
+    setAgentStatus() {}, setIsTyping() {}, updateSessionTitle() {},
+    queryClient: { refetchQueries: async () => {} },
+    addMessageToSessionQuery: (_, reply) => replies.push(reply),
+  });
+  assert.equal(replies.at(-1).content, "Saved");
+  assert.deepEqual((await skills.fetchSlashSkills(15)).map(skill => skill.slug), ["new-skill"]);
+});
+
+test("the server sends the skill draft prompt and enables its tools", async () => {
+  const calls = [], prompts = [];
+  const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
+    "@/lib/prisma": {},
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7756-chat-opens-task": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/ai/chatStream/ticketGroups": { hydrateTicketGroups: async () => undefined },
+    "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
+    "@/app/api/ai/chat/stream/streamLease": {},
+    "@/app/api/ai/_lib/heartbeatExecution": {},
+    "@/app/api/ai/chat/stream/persistAssistantMessage": {},
+    "@/utils/controllers/comments/linkifyTicketRefs": {},
+    "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: "chat prompt", CHAT_REQUEST_WRITING_STYLE: "writing style", PRODUCT_ANSWERS_FROM_DOCS_PROMPT: "", chatSurfacePrompt: () => "" },
+    "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
+    "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "request" },
+    "@/lib/ai/tools/metadata": {}, "@/lib/ai/chatStream/title": {},
+    "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
+    "@/lib/ai/tools": { buildTools: (...args) => { calls.push(args); return {}; } },
+    "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: "" },
+    "@/lib/ai/settings/catalog": { settingsPages: {}, settingProposalCard: () => ({}) },
+    "@/app/api/ai/_lib/chatSkillResolution": {},
+    "./modelReply": { generateModelReply: async (_, inputs) => { prompts.push(inputs.instructions); return null; } },
+    "./chatNames": { nameChatFromFirstMessage: async () => null },
+  });
+  const providerAbort = new AbortController();
+  await runModelTurn({ body: { user_context: { id: 999 } }, dbUser: { id: 985 }, selected: { model: "test-model" }, providerAbort, send() {} }, {}, {});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][10], true, "skill drafts tools stay on");
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].includes("SAVE A WORKFLOW AS A SKILL"), true);
 });

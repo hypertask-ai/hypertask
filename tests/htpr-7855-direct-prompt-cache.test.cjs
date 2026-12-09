@@ -114,7 +114,7 @@ test("chat assembly keeps real clock, user and ticket changes beyond the cached 
   const content = load("src/lib/ai/chatStream/content.ts");
   let snapshot = "Ticket A snapshot";
   const turn = load("src/lib/ai/chatStream/modelTurn.ts", {
-    "@/lib/ai/prompts/registry": {},
+    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/flags/keys": {},
     "@/lib/prisma": {},
     "@/lib/flags": { isFeatureEnabled: async () => false },
@@ -123,7 +123,7 @@ test("chat assembly keeps real clock, user and ticket changes beyond the cached 
     "@/app/api/ai/_lib/heartbeatExecution": {},
     "@/app/api/ai/chat/stream/persistAssistantMessage": {},
     "@/utils/controllers/comments/linkifyTicketRefs": {},
-    "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: fixed },
+    "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: fixed },
     "@/app/api/ai/_lib/modelProvider": h.api,
     "@/lib/ai/chatStream/content": content,
     "@/lib/ai/tools/metadata": {},

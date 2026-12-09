@@ -1,45 +1,25 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
 const { compile } = require("@tailwindcss/node");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const componentPath = "src/components/sidebars/keyboardShortcuts.tsx";
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
-const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
-const shortcuts = jiti(path.join(root, "src/lib/constants/shortcuts.ts"));
+const keys = loadModule("src/lib/flags/keys.ts");
+const shortcuts = loadModule("src/lib/constants/shortcuts.ts");
 const phoneLayer = "max-sm:!z-toast";
 
-function load(file, dependencies, source = fs.readFileSync(path.join(root, file), "utf8")) {
-  const js = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports.default;
-}
-
 function render() {
-  const BackDrop = load("src/components/sidebars/BackDropContainer.tsx", {
-    react: React,
+  const BackDrop = loadModule("src/components/sidebars/BackDropContainer.tsx", {
     "@/utils/undoActions/helperFuncs": { cn: (...parts) => parts.filter(Boolean).join(" ") },
-  });
-  const source = fs.readFileSync(path.join(root, componentPath), "utf8");
-  const Component = load(componentPath, {
-    react: React,
+  }).default;
+  const Component = loadModule(componentPath, {
     "lucide-react": require("lucide-react"),
     "@/lib/flags/keys": keys,
-    "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts": { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG: "htpr-9078-sidebar-chat-shortcuts" },
     "@/lib/keyboard/sidebarChatTyping": { shortcutsPanelRight: () => undefined },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useRecoilValue: () => false, useRecoilState: () => [true, () => {}] },
@@ -53,7 +33,7 @@ function render() {
       INPUT_ID_CONSTANTS: { KeyboardShortcuts: "shortcuts-search" },
     },
     "@/lib/constants/shortcuts": shortcuts,
-  }, source);
+  }).default;
   return renderToStaticMarkup(React.createElement(Component));
 }
 

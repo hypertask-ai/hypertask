@@ -1,16 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const { NextRequest } = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let created;
 
-require.cache[path.join(root, "src/lib/prisma.ts")] = {
-  id: path.join(root, "src/lib/prisma.ts"),
-  filename: path.join(root, "src/lib/prisma.ts"),
-  loaded: true,
-  exports: {
+const { POST } = loadModule("src/app/oauth/register/route.ts", {
+  "@/lib/prisma": {
     default: {
       oAuthClient: {
         create: async ({ data }) => {
@@ -20,14 +16,7 @@ require.cache[path.join(root, "src/lib/prisma.ts")] = {
       },
     },
   },
-};
-
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
 });
-const { POST } = jiti(path.join(root, "src/app/oauth/register/route.ts"));
 
 function request(body) {
   return new NextRequest("https://app.hypertask.ai/oauth/register", {

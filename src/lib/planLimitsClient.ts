@@ -1,5 +1,3 @@
-import axios from "axios";
-
 export class PlanLimitRefusal extends Error {
   constructor(message: string) {
     super(message);
@@ -8,13 +6,10 @@ export class PlanLimitRefusal extends Error {
 }
 
 export function planLimitRefusalMessage(error: unknown): string | null {
-  if (
-    !axios.isAxiosError(error) ||
-    error.response?.status !== 402 ||
-    error.response.data?.code !== "PLAN_LIMIT_REACHED"
-  ) return null;
+  const response = (error as { response?: { status: number; data?: { code?: string; message?: unknown } } } | null)?.response;
+  if (response?.status !== 402 || response.data?.code !== "PLAN_LIMIT_REACHED") return null;
 
-  return typeof error.response.data.message === "string"
-    ? error.response.data.message
+  return typeof response.data.message === "string"
+    ? response.data.message
     : null;
 }

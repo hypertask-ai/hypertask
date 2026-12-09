@@ -287,11 +287,12 @@ test("queued run payloads deliver without a flag row", async () => {
     },
   };
   const prisma = {
-    $transaction: async (operations) => Promise.all(operations),
+    $transaction: async (operations) => Array.isArray(operations) ? Promise.all(operations) : operations(prisma),
     agentWebhookSubscription: { updateMany: async () => ({ count: 1 }) },
     agentWebhookDelivery: {
       updateMany: async ({ data }) => { Object.assign(row, data); return { count: 1 }; },
       findUnique: async () => row,
+      findFirst: async () => row,
       update: async ({ data }) => Object.assign(row, data),
     },
   };

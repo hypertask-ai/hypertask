@@ -39,6 +39,7 @@ For the negative control, branch a throwaway PR from current production. Append 
 - Python or Semgrep install drift: the step pins Python 3.12 from the tool cache and installs from hash-locked requirements.
 - Stale debt after a refactor moves a listed call; the fix is deleting that debt entry, never re-adding it.
 - Exceptions edited without the PR body approval line.
+- `ci-checks` runs other diff-only lanes in the same step (`guarded-writes`, `flag-stubs`, `no-raw-toast-error`). A red `ci-checks` can come from any of them; judge this guard only by the `static gate agent-board-scope` group and its `new=0` line.
 
 ### What proof to collect
 

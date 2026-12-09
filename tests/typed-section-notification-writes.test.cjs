@@ -3,11 +3,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
-const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
 const root = path.resolve(__dirname, "..");
-const wrappedAxios = load("src/utils/axiosClient.ts", {}).default;
-const client = load("src/lib/api/typedClient.ts", { "@/utils/axiosClient": { default: wrappedAxios } });
+const client = load("src/lib/api/typedClient.ts", {});
 const section = { id: 12, projectId: 15, section_title: "Next", visibility: true, deleted: false, ranking: "A0150", isDone: null };
 const notification = { id: 20, userId: 985, taskId: 12, projectId: 15, type: "TaskMovedToInbox", status: "Normal", seen: true, archivedAt: null, createdAt: "2026-10-06T09:00:00.000Z" };
 const operations = [
@@ -17,10 +15,7 @@ const operations = [
   ["unarchiveNotification", "notificationUnarchiveRoute", { notificationId: 20 }, notification],
   ["archiveNotifications", "notificationBulkArchiveRoute", { notificationIds: [{ notificationId: 20, taskId: null, userId: 985 }], status: "Archive" }, { message: "Notifications processed successfully", archivedCount: 1, deletedCount: 0 }],
 ];
-const originalAdapter = axios.defaults.adapter;
-const originalWrappedAdapter = wrappedAxios.instance.defaults.adapter;
-test.beforeEach(() => { axios.defaults.adapter = wrappedAxios.instance.defaults.adapter = async () => assert.fail("No live HTTP allowed"); });
-test.afterEach(() => { axios.defaults.adapter = originalAdapter; wrappedAxios.instance.defaults.adapter = originalWrappedAdapter; });
+test.beforeEach((t) => { t.mock.method(global, "fetch", async () => assert.fail("No live HTTP allowed")); });
 
 for (const [name, descriptor, input, good] of operations) {
   test(`${name}: caller contract, transport parity, header, drift and no retry`, async (t) => {
@@ -35,24 +30,23 @@ for (const [name, descriptor, input, good] of operations) {
     assert.equal((isGet ? route.body : route.query).safeParse({}).success, false);
     const calls = [], warnings = [];
     let data = good, failure;
-    const adapter = async (config) => {
+    const respond = async (url, config) => {
+      config = { ...config, url };
       calls.push(config);
       if (failure) throw failure;
-      return { data: typeof data === "string" ? data : JSON.stringify(data), status: data === "" ? 204 : 200, statusText: "OK", headers: {}, config };
+      return data === "" ? new Response(null, { status: 204 }) : Response.json(data);
     };
-    t.mock.method(axios.defaults, "adapter", adapter);
-    t.mock.method(wrappedAxios.instance.defaults, "adapter", adapter);
+    t.mock.method(global, "fetch", respond);
     t.mock.method(console, "warn", (...args) => warnings.push(args));
     const echo = { "X-Socket-Id": "123.456" };
     const write = () => client[name](input, echo);
     assert.deepEqual((await write()).data, good);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].headers.get("X-Hypertask-Client"), "htpr-6925");
-    assert.equal(calls[0].method, isGet ? "get" : "post");
-    assert.equal(calls[0].url, name === "archiveNotifications" ? route.path().slice(4) : isGet ? `${route.path()}?notificationId=20&seen=0` : route.path());
-    assert.equal(calls[0].baseURL, name === "archiveNotifications" ? "/api" : undefined);
-    assert.equal(calls[0].timeout, name === "archiveNotifications" ? 30000 : 0);
-    if (!isGet) assert.deepEqual(JSON.parse(calls[0].data), input);
+    assert.equal(calls[0].method, isGet ? "GET" : "POST");
+    assert.equal(calls[0].url, isGet ? `${route.path()}?notificationId=20&seen=0` : route.path());
+    assert.equal(calls[0].credentials, "same-origin");
+    if (!isGet) assert.deepEqual(JSON.parse(calls[0].body), input);
     if (name === "archiveNotifications") assert.equal(calls[0].headers.get("X-Socket-Id"), "123.456");
     assert.equal(warnings.length, 0);
     if (name === "updateSection") {
@@ -63,7 +57,7 @@ for (const [name, descriptor, input, good] of operations) {
     data = { schemaDrift: true };
     assert.deepEqual((await write()).data, data);
     assert.equal(warnings.length, 1);
-    failure = new axios.AxiosError("denied", "ERR_BAD_REQUEST", {}, null, { status: 403, data: { message: "Forbidden" } });
+    failure = Object.assign(new Error("denied"), { response: { status: 403, data: { message: "Forbidden" } } });
     const before = calls.length;
     await assert.rejects(write(), (error) => error === failure);
     assert.equal(calls.length, before + 1, "never retry a write");
@@ -184,11 +178,12 @@ test(`rename and delete exact patches, same cache behavior and failure settling`
   const write = async (...args) => { calls.push(["write", ...args]); if (failure) throw new Error("denied"); };
   const fn = declaration("src/components/Modals/commands/manageColumn.tsx", "handleSectionUpdateVis", {
     writeSection: (...args) => write(...args),
-    sections: [section], updating: false, lastColumnDeleteMessage: false, noEmptyBoardFlash: false, title: "Renamed", ticketsFinished: true, currentUser: { id: 985 }, currentProject: { id: 15, section: [section], sections: [section] },
+    sections: [section], updating: false, title: "Renamed", ticketsFinished: true, currentUser: { id: 985 }, currentProject: { id: 15, section: [section], sections: [section] }, refuseLastColumnDelete: () => false,
+    axios: { isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },
     setUpdating: (value) => calls.push(["updating", value]),
     updateSection: (rows, updated, mode) => mode === "Delete" ? [] : rows.map((row) => ({ ...row, ...updated })),
     globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
-    queryClient: { getQueryData: () => [section], setQueryData: (...args) => calls.push(["cache", ...args]), refetchQueries: async (...args) => calls.push(["refetch", ...args]), invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
+    queryClient: { getQueryData: (key) => key[0] === "projectsAll" ? { updatedProjects: [] } : [section], setQueryData: (...args) => calls.push(["cache", ...args]), refetchQueries: async (...args) => calls.push(["refetch", ...args]), invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
     updateCache: (...args) => calls.push(["updateCache", ...args]),
     setCurrentProject: (update) => calls.push(["project", typeof update === "function" ? update({ id: 15, section: [{ ...section, wipLimit: 7 }], sections: [{ ...section, wipLimit: 7 }] }) : update]),
     setEditSection() {}, console: { log() {} },

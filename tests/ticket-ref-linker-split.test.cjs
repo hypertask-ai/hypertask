@@ -2,13 +2,19 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const os = require("node:os");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/utils/controllers/comments/ticketRefLinker.ts"), "utf8");
-const js = ts.transpileModule(source + "\nexport { splitHtmlTags };", { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const mod = { exports: {} };
-new Function("module", "exports", "require", js)(mod, mod.exports, require);
-const { splitHtmlTags } = mod.exports;
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), "ticket-ref-linker-"));
+let splitHtmlTags;
+try {
+  const fixture = path.join(directory, "ticketRefLinker.ts");
+  fs.writeFileSync(fixture, source + "\nexport { splitHtmlTags };");
+  ({ splitHtmlTags } = loadModule(fixture));
+} finally {
+  fs.rmSync(directory, { recursive: true, force: true });
+}
 
 test("splitHtmlTags matches the old tag-splitting regex", () => {
   const alphabet = ["<", ">", "a", " ", "/", "H"];

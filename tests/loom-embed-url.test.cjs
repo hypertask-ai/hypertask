@@ -1,21 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const source = fs.readFileSync(
-  path.join(__dirname, "../src/components/RTE/Extensions/LoomTiptap/index.ts"),
-  "utf8",
-);
-
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const stubs = {
   "@tiptap/core": {
@@ -28,15 +13,7 @@ const stubs = {
   "@tiptap/pm/state": { Plugin: class {}, PluginKey: class {} },
 };
 
-const module_ = { exports: {} };
-new Function(
-  "module",
-  "exports",
-  "require",
-  javascript,
-)(module_, module_.exports, (id) => stubs[id] ?? {});
-
-const { getEmbedUrlFromloomUrl } = module_.exports;
+const { getEmbedUrlFromloomUrl } = loadModule("src/components/RTE/Extensions/LoomTiptap/index.ts", stubs);
 
 const ID = "0e04d1f3fdd44b0f9b1b1b1b1b1b1b1b";
 const EMBED = `https://www.loom.com/embed/${ID}`;

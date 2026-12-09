@@ -197,10 +197,7 @@ const handler: NextApiHandler = async (
             maskedKey = maskByokSecret(decrypted);
           }
         } catch (e) {
-          console.error(
-            `[byokKeys] decrypt failed for provider=${provider}`,
-            e,
-          );
+          console.error("[byokKeys] decrypt failed");
         }
       }
       return {
@@ -314,7 +311,7 @@ const handler: NextApiHandler = async (
         if (e instanceof AlwaysUseKeyError || e instanceof GdprSafeModeByokError) {
           return res.status(400).json({ message: e.message });
         }
-        console.error(e);
+        console.error("[teams/byokKeys] request failed");
         return res.status(500).json({ message: "Save failed" });
       }
     }
@@ -332,7 +329,7 @@ const handler: NextApiHandler = async (
         );
         return res.status(200).json({ ok: true });
       } catch (e) {
-        console.error(e);
+        console.error("[teams/byokKeys] request failed");
         return res.status(500).json({ message: "Delete failed" });
       }
     }
@@ -478,7 +475,7 @@ const handler: NextApiHandler = async (
             .status(500)
             .json({ message: "Server encryption not configured" });
         }
-        console.error(`[byokKeys] save failed for provider=${provider}`);
+        console.error("[byokKeys] save failed");
         return res.status(500).json({ message: "Save failed" });
       }
     }
@@ -523,7 +520,7 @@ const handler: NextApiHandler = async (
         if (e instanceof GdprSafeModeByokError) {
           return res.status(400).json({ message: e.message });
         }
-        console.error(e);
+        console.error("[teams/byokKeys] request failed");
         return res.status(500).json({ message: "Save failed" });
       }
     }

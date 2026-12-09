@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
 const downloadRead = { key: "htpr-8742-attachment-download-hint", userId: 985 };
-const oldKeyRead = { key: "htpr-9542-moved-ticket-old-key", userId: 985 };
 const summary = {
   content: "Stored private AI summary",
   createdAt: new Date("2026-10-20T10:00:00.000Z"),
@@ -104,7 +103,7 @@ test("person can read the newest AI summary through every task identifier", asyn
     });
     assert.equal(f.queries.length, 1);
     assert.deepEqual(f.queries[0].include.Task_Summary, summaryInclude);
-    assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
+    assert.deepEqual(f.flagReads, [downloadRead]);
   }
 });
 
@@ -125,7 +124,7 @@ test("agent caller omits ai_summary", async () => {
   assert.equal(response.status, 200);
   assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
   assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-    assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
+    assert.deepEqual(f.flagReads, [downloadRead]);
 });
 
 test("person receives null when the task has no AI summary", async () => {
@@ -142,7 +141,7 @@ test("management caller omits ai_summary", async () => {
   assert.equal(response.status, 200);
   assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
   assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-    assert.deepEqual(f.flagReads, [downloadRead, oldKeyRead]);
+    assert.deepEqual(f.flagReads, [downloadRead]);
 });
 
 test("AI summary updated_at falls back to createdAt when updatedAt is null", async () => {

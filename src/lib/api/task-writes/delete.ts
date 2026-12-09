@@ -9,7 +9,10 @@ import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllInclude
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 
 const route = taskWriteRoute({
-  schema: z.custom<{ parsedTaskId: number }>((body) => Number.isInteger((body as any)?.parsedTaskId) && (body as any).parsedTaskId >= 0),
+  schema: z.custom<{ parsedTaskId: number }>((body) => {
+    const parsedTaskId = (body as { parsedTaskId?: unknown } | null | undefined)?.parsedTaskId;
+    return typeof parsedTaskId === "number" && Number.isInteger(parsedTaskId) && parsedTaskId >= 0;
+  }),
   validationMessage: "Missing required information",
   operation: async ({ parsedTaskId }, session) => {
     const visibleTask = await prisma.task.findFirst({

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const flag = "htpr-7316-chat-scope-ticket";
 const user = { id: 7, email: "reader@example.test" };
@@ -11,10 +12,9 @@ const ticket = {
 };
 
 function server({ enabled = true, readable = true } = {}) {
-  const started = [], queries = [], writes = [], flags = [];
+  const started = [], queries = [], writes = [];
   const access = { OR: [{ creatorId: user.id }, { members: { some: { userId: user.id } } }] };
   const currentTask = load("src/app/api/ai/_lib/currentTaskContext.ts", {
-    "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/prisma": { default: { task: {
       findFirst: async (query) => { queries.push(query); return readable && query.where.id === ticket.id && query.where.projectId === 15 ? { id: ticket.id } : null; },
       findMany: async (query) => { queries.push(query); return readable && query.where.id.in.includes(ticket.id) ? [ticket] : []; },
@@ -30,7 +30,7 @@ function server({ enabled = true, readable = true } = {}) {
     "@/app/api/ai/_lib/cronServiceAuth": { getCronServiceRequestUser: async () => null },
     "@/lib/nativeAgent/heartbeatTurnEnvelope": {},
     "@/lib/prisma": { default: { user: { findUnique: async () => user }, chatSession: { updateMany: async (query) => { writes.push(query); return { count: 1 }; } } } },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { flags.push([key, userId]); return key === flag && enabled; } },
+    "@/lib/flags": stubFlags({ "htpr-7316-chat-scope-ticket": enabled }),
     "@/app/api/ai/chat/stream/ensureNativeChatTurn": {},
     "@/app/api/ai/_lib/currentTaskContext": currentTask,
     "@/app/api/ai/chat/stream/streamLease": { acquireAiChatStreamLease: async () => ({}) },
@@ -42,7 +42,7 @@ function server({ enabled = true, readable = true } = {}) {
     headers: new Headers(),
     json: async () => ({ message: "Summarize this", default_context, context_list: [{ type: "task", id: 999 }], user_context: { id: 999 } }),
   });
-  return { send, started, queries, writes, flags, access, currentTask };
+  return { send, started, queries, writes, access, currentTask };
 }
 
 test("unreadable ticket scope is refused before a stream or session write", async () => {
@@ -53,7 +53,6 @@ test("unreadable ticket scope is refused before a stream or session write", asyn
   assert.equal(h.started.length, 0);
   assert.equal(h.writes.length, 0);
   assert.deepEqual(h.queries[0].where, { id: 42, projectId: 15, project: h.access });
-  assert.deepEqual(h.flags, [[flag, user.id]]);
 });
 
 test("readable ticket scope is still allowed through the same access boundary", async () => {
@@ -89,7 +88,6 @@ for (const default_context of [{ project_id: 15, task_id: 42 }, { project_id: 22
     assert.equal((await h.send(default_context)).status, 200);
     assert.deepEqual(h.started[0].body.default_context, default_context);
     assert.deepEqual(h.started[0].body.context_list, [{ type: "task", id: 999 }]);
-    assert.deepEqual(h.flags, [["htpr-7765-parallel-chats", user.id]]);
   });
 }
 
@@ -99,7 +97,7 @@ test("model turn uses the existing authorized builder for only the chosen ticket
   const replies = [];
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/prisma": {},
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7756-chat-opens-task": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": h.currentTask,
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
@@ -116,7 +114,8 @@ test("model turn uses the existing authorized builder for only the chosen ticket
   });
   const options = h.started[0];
   await runModelTurn({ ...options, selected: options.selected ?? { model: "test-model" }, providerAbort: new AbortController(), send() {} }, options.body, {});
-  const prompt = replies[0].messages[0].content;
+  const raw = replies[0].messages[0].content;
+  const prompt = Array.isArray(raw) ? raw.filter((part) => part.type === "text").map((part) => part.text).join("\n") : raw;
   assert.match(prompt, /Title: Scoped ticket/);
   assert.match(prompt, /Scoped description/);
   assert.match(prompt, /Reader: Scoped comment/);

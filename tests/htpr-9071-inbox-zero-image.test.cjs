@@ -5,7 +5,6 @@ const test = require("node:test");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const flagKey = "htpr-9071-inbox-zero-image";
 const gateFile = "src/lib/inboxSplitTabs.ts";
 
 function load(file) {
@@ -24,17 +23,6 @@ function gate(overrides) {
   });
 }
 
-test("the flag is a bugfix that starts on for everyone", () => {
-  const { default: flag, HTPR_9071_INBOX_ZERO_IMAGE_FLAG: exported } = load(
-    "src/lib/flags/definitions/htpr-9071-inbox-zero-image.ts",
-  );
-  assert.equal(exported, flagKey);
-  assert.equal(flag.key, flagKey);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});
-
 test("a fully empty inbox drops the split tabs", () => {
   assert.equal(gate({}), true);
   assert.equal(gate({ splitLengths: [0] }), true);
@@ -48,7 +36,6 @@ test("tabs stay when a split still has something, a draft remains, or the inbox 
   assert.equal(gate({ splitLengths: [4, 0] }), false);
 });
 
-test("tabs stay with the flag off, and stay before the split lengths are known", () => {
-  assert.equal(gate({ enabled: false }), false);
+test("tabs stay before the split lengths are known", () => {
   assert.equal(gate({ splitLengths: [] }), false);
 });
