@@ -326,33 +326,25 @@ const useCreateTaskModalGlobalStates = () => {
       project.ai_custom_instructions?.[0]?.source_selected ??
       titleDefaultOption.source;
 
-    const response = await fetch(taskWriterRoute, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal,
-      body: JSON.stringify({
-        ...buildTaskWriterRequestScope(project, deriveCurrentBoardBilling(project)),
-        PROMPT:
-          "Write a title for the task described below. Use only details from the description, do not invent any. Keep the title under 80 characters.\n\nTask description:\n" +
-          plainDescription,
-        customInstructions:
-          project.ai_custom_instructions?.[0]?.customInstruction ?? "",
-        sourceSelected: titleSource,
-        modelSelected: titleModel,
-        modelOptionId: titleModel,
-        aiMode: "AiTaskWriter",
-        ...(autoTitleRecoveryEnabled ? { requestKind: "auto-title" } : {}),
-        images64: [],
-        pdfs64: [],
-        docx64: [],
-        taskIds: [],
-        taskDescription: description,
-        taskTitle: "",
-      }),
-    });
-    if (!response.ok) throw new Error("Title generation is unavailable");
-
-    const generatedHtml = await response.text();
+    const { data: generatedHtml } = await postJsonWithResponse<string>(taskWriterRoute, {
+      ...buildTaskWriterRequestScope(project, deriveCurrentBoardBilling(project)),
+      PROMPT:
+        "Write a title for the task described below. Use only details from the description, do not invent any. Keep the title under 80 characters.\n\nTask description:\n" +
+        plainDescription,
+      customInstructions:
+        project.ai_custom_instructions?.[0]?.customInstruction ?? "",
+      sourceSelected: titleSource,
+      modelSelected: titleModel,
+      modelOptionId: titleModel,
+      aiMode: "AiTaskWriter",
+      ...(autoTitleRecoveryEnabled ? { requestKind: "auto-title" } : {}),
+      images64: [],
+      pdfs64: [],
+      docx64: [],
+      taskIds: [],
+      taskDescription: description,
+      taskTitle: "",
+    }, { signal });
     if (autoTitleRecoveryEnabled) {
       const failure = describeTaskWriterStreamFailure(generatedHtml);
       if (failure) throw new Error(failure);
