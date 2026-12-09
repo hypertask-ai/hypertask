@@ -101,9 +101,6 @@ export function createAiChatSend(context: Context, searchHandoff?: { preserveCom
           notifyError(error, { action: "queue-ai-chat-message", fallback: "Could not save the queued message. Your draft is still in the composer." });
           return false;
         }
-        if (!(runtime ? runtime.isTyping : isTyping) && !sendInFlightRef.current) {
-          queueMicrotask(() => { drainQueuedMessage(queueSessionId); });
-        }
       } else {
         messageQueueRef.current = [...messageQueueRef.current, queued];
         setQueuedMessages(messageQueueRef.current);

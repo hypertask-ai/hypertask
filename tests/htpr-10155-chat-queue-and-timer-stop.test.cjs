@@ -137,32 +137,26 @@ test("the composer clears on persist before the preparing guard releases", async
   assert.equal(fixture.state.draft, "");
 });
 
-test("a stream that finishes while attachments prepare drains the queue by itself", async () => {
-  const queue = createSessionMessageQueue(985, memoryStorage(), () => {});
+test("a storage write failure keeps the composer draft intact and releases the preparing guard", async () => {
+  let writes = 0;
+  const storage = {
+    getItem: () => null,
+    setItem: () => {
+      writes += 1;
+      if (writes === 1) throw new Error("QuotaExceeded");
+    },
+    removeItem: () => {},
+  };
+  const queue = createSessionMessageQueue(985, storage, () => {});
   queue.sessionId = "A";
-  let releasePreparation;
-  const preparation = new Promise((resolve) => { releasePreparation = resolve; });
-  const fixture = chatFixture({ queue, draft: "late question", processAttachments: () => preparation });
-  fixture.context.sendInFlightRef.current = true;
-  const sending = fixture.send(false).handleSendMessage();
-  fixture.context.sendInFlightRef.current = false;
-  releasePreparation([]);
-  assert.equal(await sending, true);
-  await flush();
-  assert.deepEqual(fixture.drains, ["A"]);
-  assert.deepEqual(queue.get("A").map((item) => item.content), ["late question"]);
-
-  const stillRunningQueue = createSessionMessageQueue(985, memoryStorage(), () => {});
-  stillRunningQueue.sessionId = "A";
-  let releaseStillRunning;
-  const stillRunningPreparation = new Promise((resolve) => { releaseStillRunning = resolve; });
-  const stillRunning = chatFixture({ queue: stillRunningQueue, draft: "still running", processAttachments: () => stillRunningPreparation });
-  stillRunning.context.sendInFlightRef.current = true;
-  const stillRunningSend = stillRunning.send(false).handleSendMessage();
-  releaseStillRunning([]);
-  assert.equal(await stillRunningSend, true);
-  await flush();
-  assert.deepEqual(stillRunning.drains, []);
+  const fixture = chatFixture({ queue, draft: "keep my draft", typing: true });
+  const send = fixture.send(true);
+  assert.equal(await send.handleSendMessage(), false);
+  assert.equal(fixture.state.draft, "keep my draft");
+  assert.equal(queue.hasPending("A"), false);
+  assert.equal(await send.handleSendMessage(), true);
+  assert.deepEqual(queue.get("A").map((item) => item.content), ["keep my draft"]);
+  assert.equal(fixture.state.draft, "");
 });
 
 test("stopping a paused timer writes and returns a cleared pausedAt", async () => {
