@@ -16,7 +16,6 @@ import {
   TPostFollowerBody,
 } from "@/models/model";
 import {
-  base64ToFile,
   cancelPendingDraftUpdates,
   updateComment,
   updateTask,
@@ -44,8 +43,6 @@ import {
   defaultAiModelOption,
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
-  resolveAiImageModelMention,
-  resolveAiModelMention,
 } from "@/lib/aiModelOptions";
 import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
 import { LEARN_TUTORIAL_COMMENT_SAVED_EVENT } from "@/lib/tutorial/learnTutorialState";
@@ -54,7 +51,6 @@ import { UploadTooLargeError } from "@/lib/storage/uploadLimits";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import {
   agentMentionIds,
-  blobToBase64,
   buildDescriptionAttachments,
   buildCommentAttachment,
   collectAnchorUrls,
@@ -63,11 +59,17 @@ import {
   commentUpdatePayload,
   createdCommentEntry,
   descriptionUpdateCommentEntry,
-  embedUrlTitle,
   saveContentTaskIds,
   saveContentNavigation,
   uniqueSaveContentFollowers,
 } from "./saveContentHelpers";
+import {
+  addEmbedUrls,
+  localizeInlineImages,
+  resolveUserMentions,
+  rewriteProjectSpans,
+  rewriteTaskSpans,
+} from "./saveContentHtml";
 
 export default function useSaveContent() {
   let showPlanLimitToast = false;
@@ -165,184 +167,25 @@ export default function useSaveContent() {
           }
         };
 
-        const spanProjectElements = doc.querySelectorAll(
-          'span[data-label^="project"]'
+        rewriteProjectSpans(doc, addUrlIfUnique);
+        rewriteTaskSpans(doc, addUrlIfUnique, relatedTasks);
+        const mentions = resolveUserMentions(
+          doc,
+          hyperAiId,
+          currentTask?.id,
+          haiku55Enabled,
+          PostFollowerBody,
         );
-        spanProjectElements.forEach((spanElement) => {
-          try {
-            const projectId = spanElement.getAttribute("projectId");
-            if (!projectId) return;
-
-            const aElement = doc.createElement("a");
-            aElement.innerHTML = spanElement.innerHTML;
-            aElement.setAttribute("href", `/project?id=${projectId}`);
-
-            Array.from(spanElement.attributes).forEach((attr) => {
-              aElement.setAttribute(attr.name, attr.value);
-            });
-
-            spanElement.replaceWith(aElement);
-            const url = aElement.getAttribute("href");
-            if (url) {
-              addUrlIfUnique(url, aElement.innerHTML);
-            }
-          } catch (error) {
-            console.error("Error processing project span:", error);
-          }
-        });
-
-        const spanElements = doc.querySelectorAll('span[data-label="task"]');
-        spanElements.forEach((spanElement) => {
-          try {
-            const projectId = spanElement.getAttribute("projectId");
-            const index = spanElement.getAttribute("uniqueIndex");
-            if (!projectId || !index) return;
-
-            const aElement = doc.createElement("a");
-            aElement.innerHTML = spanElement.innerHTML;
-            aElement.setAttribute(
-              "href",
-              `/detail/project-${projectId}/${index}`
-            );
-
-            Array.from(spanElement.attributes).forEach((attr) => {
-              aElement.setAttribute(attr.name, attr.value);
-            });
-
-            spanElement.replaceWith(aElement);
-            const url = aElement.getAttribute("href");
-            if (url) {
-              addUrlIfUnique(url, aElement.innerHTML);
-              relatedTasks.push({ uniqueIndex: index, projectId });
-            }
-          } catch (error) {
-            console.error("Error processing task span:", error);
-          }
-        });
-
-        const userSpans = doc.querySelectorAll('[data-label^="name"]');
-        let hyperMentionProcessed = false;
-
-        userSpans.forEach((userSpan) => {
-          try {
-            const dataLabel = userSpan.getAttribute("data-label");
-            if (!dataLabel) return;
-
-            const parts = dataLabel.split("-");
-            const userIdNum = Number(parts.at(-1));
-            const currentTaskIdNum = Number(currentTask?.id);
-
-            if (isNaN(userIdNum) || isNaN(currentTaskIdNum)) return;
-
-            const mentionBody = {
-              userId: userIdNum,
-              currentTaskId: currentTaskIdNum,
-            };
-
-            const isHyperMention = String(userIdNum) === String(hyperAiId);
-
-            if (isHyperMention && !hyperMentionProcessed) {
-              hyperMentionProcessed = true;
-              const hyperMentionSpans = doc.querySelectorAll(
-                `[data-label="name-${hyperAiId}"]`
-              );
-
-              const isNotInBlockquote = Array.from(hyperMentionSpans).some(
-                (span) => !span.closest("blockquote")
-              );
-
-              if (isNotInBlockquote) {
-                hyperMentionSpans.forEach((span) => {
-                  if (!span.closest("blockquote")) {
-                    const displayName = span.getAttribute("data-id");
-                    const imageModelMention =
-                      resolveAiImageModelMention(displayName);
-                    const modelMention = resolveAiModelMention(displayName, haiku55Enabled);
-                    if (imageModelMention) {
-                      imageMention = {
-                        ...mentionBody,
-                        modelKey: imageModelMention.key,
-                      };
-                    } else if (modelMention) {
-                      hyperMention = {
-                        ...mentionBody,
-                        modelLabel: modelMention.definition.label,
-                        modelOptionId: modelMention.modelOption.id,
-                        modelSource: modelMention.modelOption.source,
-                      };
-                    } else if (displayName === "HyperAI" && !hyperMention) {
-                      hyperMention = mentionBody;
-                    }
-                  }
-                });
-              }
-
-              hyperMentionSpans.forEach((span, idx) =>
-                span.setAttribute("hyper-index", `${idx}`)
-              );
-            } else if (!isHyperMention) {
-              PostFollowerBody.push(mentionBody);
-            }
-          } catch (error) {
-            console.error("Error processing user mention:", error);
-          }
-        });
+        hyperMention = mentions.hyperMention;
+        imageMention = mentions.imageMention;
 
         agentMentions.push(...agentMentionIds(doc, currentTask?.id));
 
-        const convertImages = async (): Promise<void> => {
-          for (const imgTag of imgTags) {
-            try {
-              const src = imgTag.getAttribute("src");
-              if (!src) {
-                callback?.((prev) => prev + 1);
-                continue;
-              }
-
-              if (src.startsWith("data:image")) {
-                const newUrl = await base64ToFile(src, "image.png");
-                addUrlIfUnique(
-                  src,
-                  newUrl.substring(newUrl.lastIndexOf("/") + 1)
-                );
-                imgTag.setAttribute("src", newUrl);
-              } else if (src.startsWith("blob:")) {
-                const base64FromBlob = await blobToBase64(src);
-                const newUrl = await base64ToFile(base64FromBlob, "image.png");
-                addUrlIfUnique(
-                  src,
-                  newUrl.substring(newUrl.lastIndexOf("/") + 1)
-                );
-                imgTag.setAttribute("src", newUrl);
-              } else {
-                addUrlIfUnique(src, src.substring(src.lastIndexOf("/") + 1));
-              }
-            } catch (error) {
-              console.error("Error processing image:", error);
-            } finally {
-              callback?.((prev) => prev + 1);
-            }
-          }
-        };
-
-        const processEmbedUrls = (): void => {
-          embedTags.forEach((embed) => {
-            try {
-              const url = embed.getAttribute("src");
-              if (!url || urlsArray.includes(url)) return;
-
-              addUrlIfUnique(url, embedUrlTitle(url));
-            } catch (error) {
-              console.error("Error processing embed:", error);
-            }
-          });
-        };
-
-        convertImages()
+        localizeInlineImages(imgTags, addUrlIfUnique, callback)
           .then(() => {
             collectAnchorUrls(anchorTags).forEach(({ url, title }) => addUrlIfUnique(url, title));
 
-            processEmbedUrls();
+            addEmbedUrls(embedTags, urlsArray, addUrlIfUnique);
 
             const returnHtml: modifiedHtml = {
               html: doc.documentElement.outerHTML,

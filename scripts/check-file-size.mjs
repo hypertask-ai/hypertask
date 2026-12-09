@@ -39,7 +39,6 @@ export const LEGACY_MAX_LINES = {
   "src/hooks/General/useScenes.ts": 1092,
   "src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts": 876,
   "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts": 941,
-  "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts": 934,
   "src/hooks/Task Detail/useTaskDetailGlobalStates.ts": 877,
   "src/lib/ai/prompts/definitions.ts": 1441,
   "src/lib/mcp-server/lib/services/task.service.ts": 1039,
