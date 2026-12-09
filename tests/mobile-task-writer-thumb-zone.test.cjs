@@ -14,6 +14,9 @@ const input = read(
 const audio = read("src/components/RTE/Components/AudioButton.tsx");
 const autosize = read("src/hooks/General/useAutosizeTextarea.ts");
 const appSheet = read("src/components/Modals/Sheets/AppSheet.tsx");
+const { getMobilePromptMaxHeight, getMobileWriterPlaceholder } = require("./task-route-loader.cjs").load(
+  "src/components/PageComponents/TaskDetail/AI Task Writer/aiTaskWriterHelpers.ts",
+);
 const jiti = require("jiti")(__filename, { interopDefault: true });
 const { mobileMicPresentation } = jiti(
   path.join(
@@ -115,8 +118,26 @@ test("mobile controls sit in a left-aligned row with the primary pushed right", 
   assert.match(container, /aria-label=\{isMobile \? "Send prompt"/);
 });
 
+test("mobile writer placeholder preserves the create-flow and form-summary states", () => {
+  assert.match(container, /getMobileWriterPlaceholder\(\s*isMobileCreateFlow,\s*mobileCreateTask,/);
+  for (const task of [undefined, {}, { formSummary: undefined }]) {
+    assert.equal(getMobileWriterPlaceholder(true, task), "Tap to type, or hit the mic and just talk…");
+    assert.equal(getMobileWriterPlaceholder(false, task), undefined);
+  }
+  for (const formSummary of [{}, { title: "Existing task" }]) {
+    assert.equal(getMobileWriterPlaceholder(true, { formSummary }), "Say what is missing, or just hit the mic…");
+    assert.equal(getMobileWriterPlaceholder(false, { formSummary }), undefined);
+  }
+});
+
 test("prompt growth remains bounded by the keyboard-visible viewport", () => {
-  assert.match(container, /writerViewport\.visibleHeight \* 0\.32/);
+  assert.match(container, /getMobilePromptMaxHeight\(isMobile, writerViewport\)/);
+  for (const [visibleHeight, expected] of [[0, 96], [299, 96], [300, 96], [301, 96], [500, 160], [749, 239], [750, 240], [751, 240], [1200, 240]]) {
+    assert.equal(getMobilePromptMaxHeight(true, { visibleHeight }), expected);
+    assert.equal(getMobilePromptMaxHeight(false, { visibleHeight }), undefined);
+  }
+  assert.equal(getMobilePromptMaxHeight(true, null), undefined);
+  assert.equal(getMobilePromptMaxHeight(false, null), undefined);
   assert.match(container, /maxHeightPx: mobilePromptMaxHeight/);
   assert.match(container, /\},\s*mobilePromptMaxHeight,\s*\);/);
   assert.match(autosize, /let maxHeight = taskWriterDetails\.maxHeightPx/);

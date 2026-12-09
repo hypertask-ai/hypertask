@@ -2,12 +2,11 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-7792-reply-inbox";
 const task = { id: 42, projectId: 15, _count: { notifications: 0 }, notifications: [] };
 const row = { id: 71, taskId: 42, projectId: 15, userId: 985, status: "Normal" };
 
-for (const missingCache of [false, true]) for (const enabled of [false, true]) for (const inboxFlow of [null, "true"]) for (const advance of [false, true]) {
-  test(`reply uses current inbox membership: missing=${missingCache}, flag=${enabled}, flow=${inboxFlow}, advance=${advance}`, async () => {
+for (const missingCache of [false, true]) for (const inboxFlow of [null, "true"]) for (const advance of [false, true]) {
+  test(`reply uses current inbox membership: missing=${missingCache}, flow=${inboxFlow}, advance=${advance}`, async () => {
     const view = mount();
     const saves = [];
     let editable = true;
@@ -15,8 +14,7 @@ for (const missingCache of [false, true]) for (const enabled of [false, true]) f
     let notifications = missingCache ? undefined : [];
     const client = { getQueryData: () => notifications && ({ notifications }), setQueryData: () => {}, invalidateQueries: async () => {} };
     const mocks = {
-      "@/lib/flags/keys": { HTPR_7792_REPLY_INBOX_FLAG: flag, HTPR_7659_ARCHIVE_EVERY_SEND_FLAG: "old-archive" },
-      "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === "old-archive" },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@tanstack/react-query": { useQueryClient: () => client },
       "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: async () => { assert.equal(editable, false); html = "<p>Late change</p>"; notifications = [row]; } },
       "@/lib/state": { useRecoilState: () => [{ id: 985 }, () => {}], useSetRecoilState: () => () => {} },
@@ -51,8 +49,8 @@ for (const missingCache of [false, true]) for (const enabled of [false, true]) f
       assert.equal(saves.length, 1);
       assert.equal(saves[0].content, "<p>Reply</p>");
       assert.equal(editable, true);
-      assert.equal(saves[0].inbox, enabled);
-      assert.equal(saves[0].navigateToNext, enabled && inboxFlow === "true" && advance);
+      assert.equal(saves[0].inbox, true);
+      assert.equal(saves[0].navigateToNext, inboxFlow === "true" && advance);
       assert.equal(saves[0].inboxFlow, inboxFlow);
     } finally { view.close(); }
   });

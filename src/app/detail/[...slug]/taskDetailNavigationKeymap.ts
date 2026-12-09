@@ -1,4 +1,4 @@
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { shouldRunArchiveShortcut } from "@/lib/keyboard/archiveShortcutGuard";
 import { shouldAdvanceAfterNotificationArchive } from "@/lib/taskDetailArchiveNavigation";
@@ -267,7 +267,7 @@ export function taskDetailNavigationKeymap(context: TaskDetailKeyboardContext & 
       taskTimer
         .toggle()
         .catch((error: any) =>
-          toast.error(error?.message ?? "Unable to update timer")
+          notifyError(error, { action: "toggle-task-timer", fallback: error?.message ?? "Unable to update timer" })
         );
       return { stop: true };
     },

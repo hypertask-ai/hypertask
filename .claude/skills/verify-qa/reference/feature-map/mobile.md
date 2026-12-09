@@ -84,8 +84,8 @@ Open `/new?id=<board id>` at 390x844 with an iPhone user agent and
 `htpr-8029-phone-new-task-layout` on. `#createTaskModal` has
 `data-phone-new-task-sheet="on"`. `#body` padding-top is the safe area, and at
 least 28px, so the sheet starts below the status bar. The description card has
-`data-phone-new-task-card="on"`. With `htpr-9440-phone-sheet-editor-card` on,
-the description text stays inside that card on a tall screen and scrolls there.
+`data-phone-new-task-card="on"`. The description text stays inside that card on a
+tall screen and scrolls there.
 The bar
 inside `.attachment-upload-container` (Attach files, and dictate) sits
 at the bottom of that card. Open the keyboard. The modal gets

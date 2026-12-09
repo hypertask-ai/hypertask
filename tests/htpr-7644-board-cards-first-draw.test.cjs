@@ -2,21 +2,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 
-function load(relative) {
-  const compiled = ts.transpileModule(read(relative), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(require, exports);
-  return exports;
-}
-
-const { rememberLoadedModule } = load("src/lib/boardStartup/loadedModule.ts");
+const { rememberLoadedModule } = loadModule("src/lib/boardStartup/loadedModule.ts");
 const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
 
 test("the card module is unknown until its import resolves, then the same module is returned", async () => {

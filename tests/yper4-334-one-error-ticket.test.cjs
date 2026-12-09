@@ -1,11 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
-const root = path.resolve(__dirname, '..');
-const load = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, fsCache: false });
+const { loadModule } = require('./helpers/loadModule.cjs');
 
 function loadReporter({ posthogCaptured, sectionTitle = 'Bugs' }) {
   const calls = { posthog: 0, tickets: [] };
@@ -16,32 +11,19 @@ function loadReporter({ posthogCaptured, sectionTitle = 'Bugs' }) {
   };
   const stubs = {
     '@/lib/prisma': { __esModule: true, default: prisma },
-    '@/lib/aiAllowancePolicy': load(path.join(root, 'src/lib/aiAllowancePolicy')),
     '@/lib/flags': {},
     '@/lib/redis': { getRedis: async () => redis },
     '@/lib/mcp/tasks/services': {
       validateProjectAccess: async () => ({ project: { uniqueIdentifier: 'HTPR', teamId: 1 } }),
       createTask: async (task) => { calls.tickets.push(task); },
     },
-    '@/utils/helperFunctions/sanitizeRichHtml': load(path.join(root, 'src/utils/helperFunctions/sanitizeRichHtml')),
-    './errorFingerprint': load(path.join(root, 'src/lib/errors/errorFingerprint')),
-    './errorTicketThreshold': load(path.join(root, 'src/lib/errors/errorTicketThreshold')),
-    './errorBoardTarget': load(path.join(root, 'src/lib/errors/errorBoardTarget')),
     './symbolicateStack': { symbolicateStack: async (stack) => ({ stack, resolvedFrames: 0 }) },
-    './plainIncident.mjs': load(path.join(root, 'src/lib/errors/plainIncident.mjs')),
     '@/lib/telemetry/posthogErrorTracking': {
       capturePostHogException: async () => { calls.posthog += 1; return posthogCaptured; },
     },
   };
-  const filename = path.join(root, 'src/lib/errors/reportError.ts');
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  const fakeProcess = { env: { NODE_ENV: 'production', VERCEL_ENV: 'production', ERROR_BOARD_PROJECT_ID: '15' } };
-  const quietConsole = { log() {}, error() {} };
-  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: (id) => stubs[id] ?? require(id), process: fakeProcess, console: quietConsole, Date, Math, Number }, { filename });
-  return { reportError: loaded.exports.reportError, calls };
+  const { reportError } = loadModule('src/lib/errors/reportError.ts', stubs, { globals: { process: { env: { NODE_ENV: 'production', VERCEL_ENV: 'production', ERROR_BOARD_PROJECT_ID: '15' } }, console: { log() {}, error() {} } } });
+  return { reportError, calls };
 }
 
 const report = { message: 'yper4-334 canary', stack: 'Error: yper4-334 canary\n    at handler (route.ts:1:1)', source: 'server' };

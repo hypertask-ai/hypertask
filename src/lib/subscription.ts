@@ -10,6 +10,8 @@ import {
 import { allMonthlyPrices, allYearlyPrices } from "./subscriptionPlans";
 import { planKindFromStripePriceId } from "./planFromStripePriceId";
 import { stripeCustomerName } from "@/lib/stripeCustomerName";
+import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
+import { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { logPersonal, recordId } from "@/utils/controllers/logs/quietPersonalLog";
 
 export const stripe = new Stripe(String(process.env.STRIPE_SECRET_KEY), {
@@ -100,52 +102,73 @@ export async function getInvoices(
   }
 }
 
-export async function hasSubscription(teamId: any) {
-  const team = await prisma.team.findFirst({
-    where: { id: teamId ?? undefined },
-  });
+export type HasSubscriptionDeps = { prisma: typeof prisma; stripe: typeof stripe; withTeamSeatBillingLock: typeof withTeamSeatBillingLock };
 
-  const PaidTeam = await prisma.team.findFirst({
-    where: {
-      stripe_customer_id: String(team?.stripe_customer_id),
-    },
-    include: {
-      projects: {
-        select: { id: true },
-      },
-      subscriptionPlan: {
-        where: {
-          subscriptionStatus: { not: "Expired" },
-        },
-      },
-    },
-  });
+const hasSubscriptionDeps: HasSubscriptionDeps = { prisma, stripe, withTeamSeatBillingLock };
 
-  const subscriptionCheck = await stripe.subscriptions.list({
-    customer: String(team?.stripe_customer_id),
-    status: "all",
-  });
+const freeSubscriptionState = () => ({ monthly: false, yearly: false, activeStorePlan: "Free" as const, activeBillingInterval: null });
 
-  const filteredSubscriptions = subscriptionCheck.data.find((sub) =>
-    isSubscriptionActive(sub.status)
+const activeStripeSubscription = async (stripeClient: HasSubscriptionDeps["stripe"], customerId: string) => {
+  const subscriptions = await stripeClient.subscriptions.list({ customer: customerId, status: "all" });
+  return subscriptions.data.find((sub) => isSubscriptionActive(sub.status));
+};
+
+const hasStorePrice = (subscription: Stripe.Subscription | undefined) =>
+  !!subscription?.items.data.some(
+    (item) =>
+      allMonthlyPrices.includes(item.price.id) ||
+      allYearlyPrices.includes(item.price.id)
   );
 
-  const monthlySubscription = filteredSubscriptions?.items.data.find(item => allMonthlyPrices.includes(item.price.id))
-  const yearlySubscription = filteredSubscriptions?.items.data.find(item => allYearlyPrices.includes(item.price.id))
+export async function hasSubscription(teamId: any, deps: HasSubscriptionDeps = hasSubscriptionDeps) {
+  const team = teamId
+    ? await deps.prisma.team.findFirst({
+        where: { id: teamId },
+        select: {
+          id: true,
+          stripe_customer_id: true,
+          activeSubscriptionPlanId: true,
+          googleAccount: { select: { userId: true } },
+          subscriptionPlan: { where: { subscriptionStatus: { not: "Expired" } }, select: { id: true } },
+        },
+      })
+    : null;
+  const customerId = team?.stripe_customer_id;
+  const guardEnabled = await isFeatureEnabled(HTPR_9926_PLAN_STATE_GUARDS_FLAG, team?.googleAccount?.userId ?? 0);
+  if (!team || !customerId) return freeSubscriptionState();
 
+  let activeSubscription = await activeStripeSubscription(deps.stripe, customerId);
+
+  if (!guardEnabled && !hasStorePrice(activeSubscription)) {
+    await deps.prisma.subscriptionPlan.updateMany({
+      where: { teamId: team.id, subscriptionStatus: { not: "Expired" } },
+      data: { subscriptionStatus: "Expired" },
+    });
+    await deps.prisma.team.update({
+      where: { id: team.id },
+      data: { activeSubscriptionPlanId: null, activeSubscriptionPlanItemId: null },
+    });
+    return freeSubscriptionState();
+  }
+
+  if (!activeSubscription) {
+    if (team.activeSubscriptionPlanId || team.subscriptionPlan.length > 0)
+      activeSubscription = await expireTeamWithoutStripeSubscription(team.id, customerId, deps);
+    if (!activeSubscription) return freeSubscriptionState();
+  }
+
+  const monthlySubscription = activeSubscription.items.data.find((item) =>
+    allMonthlyPrices.includes(item.price.id)
+  );
+  const yearlySubscription = activeSubscription.items.data.find((item) =>
+    allYearlyPrices.includes(item.price.id)
+  );
   const activeLine =
     monthlySubscription ??
     yearlySubscription ??
-    filteredSubscriptions?.items.data[0];
+    activeSubscription.items.data[0];
   const { storePlanId: activeStorePlan, billingInterval: activeBillingInterval } =
-    activeLine
-      ? planKindFromStripePriceId(activeLine.price.id)
-      : { storePlanId: "Free" as const, billingInterval: null };
-
-  console.log("🚀 ~ hasSubscription ~ subscription:", filteredSubscriptions)
-
-  if (!yearlySubscription && !monthlySubscription && PaidTeam)
-    updateTeamInDBToExpired(String(team?.stripe_customer_id), PaidTeam.id);
+    planKindFromStripePriceId(activeLine?.price.id);
 
   return {
     monthly: !!monthlySubscription,
@@ -327,23 +350,28 @@ export async function createInvoiceAndPay(
   return "Error";
 }
 
-const updateTeamInDBToExpired = async (stripeId: string, teamId: string) => {
-  console.log("============> resetting to expired. ");
-  await prisma.subscriptionPlan.updateMany({
-    where: {
-      teamId: teamId,
-    },
-    data: {
-      subscriptionStatus: "Expired",
-    },
+const expireTeamWithoutStripeSubscription = (teamId: string, customerId: string, deps: HasSubscriptionDeps) =>
+  deps.withTeamSeatBillingLock(teamId, async (assertHeld) => {
+    assertHeld();
+    const team = await deps.prisma.team.findFirst({ where: { id: teamId }, select: { stripe_customer_id: true } });
+    if (team?.stripe_customer_id !== customerId) return;
+
+    assertHeld();
+    const liveSubscription = await activeStripeSubscription(deps.stripe, customerId);
+    if (liveSubscription) return liveSubscription;
+
+    assertHeld();
+    await deps.prisma.$transaction(async (tx) => {
+      await tx.subscriptionPlan.updateMany({
+        where: { teamId, subscriptionStatus: { not: "Expired" } },
+        data: { subscriptionStatus: "Expired" },
+      });
+      await tx.team.updateMany({
+        where: { id: teamId, stripe_customer_id: customerId },
+        data: {
+          activeSubscriptionPlanId: null,
+          activeSubscriptionPlanItemId: null,
+        },
+      });
+    });
   });
-  await prisma.team.update({
-    where: {
-      id: teamId,
-    },
-    data: {
-      activeSubscriptionPlanId: null,
-      activeSubscriptionPlanItemId: null,
-    },
-  });
-};

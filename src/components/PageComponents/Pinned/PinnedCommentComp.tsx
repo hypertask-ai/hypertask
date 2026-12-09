@@ -151,7 +151,6 @@ const PinnedCommentsContainer = ({
     if (e.keyCode === 80 && cmdControl && e.shiftKey && !e.altKey) {
       e.preventDefault();
       return handlePinComment();
-      return handlePinComment();
     }
   };
 

@@ -32,6 +32,7 @@ const { taskDetailNavigationKeymap } = load("src/app/detail/[...slug]/taskDetail
   "@/lib/taskDetailArchiveNavigation": {},
   "@/models/enums": { CommandMode: { Command: "command" } },
   "@/lib/constants/keyboard-handler": { KeyCodes: { J: 74 } },
+  "@/lib/errors/userError": { notifyError: () => {} },
 });
 
 async function detail(options, run) {

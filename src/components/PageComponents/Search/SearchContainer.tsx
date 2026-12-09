@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import SearchList from './SearchList'
 import { useSearchListContext } from '@/lib/contexts/Search/SearchCompContext'
-import axios from 'axios'
+import { postJsonWithResponse } from '@/lib/httpClient'
 import { useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRecoilState } from '@/lib/state'
@@ -111,7 +111,7 @@ const useHandleInput = (_searchTerm:string)=>{
         router.replace(`search?searchTerm=${searchTerm}&index=${0}`)
   
      
-            const response = await axios.post("/api/tasks/searchAll",{
+            const response = await postJsonWithResponse("/api/tasks/searchAll",{
                 projectIds : _parsedProjects.map((item,index)=>item.id),
                 searchQuery:searchTerm            
             })
