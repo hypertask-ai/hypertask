@@ -69,7 +69,6 @@ function createFakeRedis() {
 function createHarness({
   plan = "Pro",
   comped = false,
-  creditFirstEnabled = true,
   anthropicApiKey = PLATFORM_ANTHROPIC_KEY,
   anthropicSpentUsd = 0,
   anthropicLimitUsd = 200,
@@ -195,7 +194,6 @@ function createHarness({
 
   const flagsStub = {
     isFeatureEnabled: async (key) => {
-      if (key === "htpr-9685-anthropic-credit-first") return creditFirstEnabled;
       if (key === "htpr-8049-always-use-this-key") return Boolean(forcedRow);
       return false;
     },
@@ -308,31 +306,6 @@ function createHarness({
     },
   };
 }
-
-test("htpr-9685-anthropic-credit-first flag defaults to Everyone and off keeps legacy gateway routing", async () => {
-  const def = loadModule("src/lib/flags/definitions/htpr-9685-anthropic-credit-first.ts").default;
-  assert.equal(def.key, "htpr-9685-anthropic-credit-first");
-  assert.equal(def.kind, "improvement");
-  assert.equal(def.defaultMode, "EVERYONE");
-
-  const h = createHarness({
-    plan: "Pro",
-    creditFirstEnabled: false,
-    byokRows: { managed_gateway: MANAGED_KEY },
-    anthropicSpentUsd: 0,
-  });
-  try {
-    const pick = auto.pickAutoModelOption({ feature: "taskWriter", settings: {}, plan: "Pro" });
-    const cred = await h.byokKeys.getByokOrTeamGatewayApiKeyForModelOption(pick, [], {
-      trustedTeamId: "team-1",
-      userId: 985,
-    });
-    assert.equal(cred, MANAGED_KEY);
-    assert.equal(h.reportedErrors.length, 0);
-  } finally {
-    h.restore();
-  }
-});
 
 test("Hypertask-paid Auto picks the cheapest Claude model for the job and never hits gateway while Anthropic credit remains", async () => {
   for (const plan of ["Free", "Pro", "AI"]) {
@@ -1142,7 +1115,6 @@ test("generation failure reports exclude credential-derived model metadata and p
 test("funded batches stay off the gateway while the monthly Anthropic credit can serve them", async () => {
   const available = createHarness({ anthropicSpentUsd: 10 });
   const exhausted = createHarness({ anthropicSpentUsd: 200 });
-  const flaggedOff = createHarness({ creditFirstEnabled: false });
   try {
     assert.equal(
       await available.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
@@ -1159,11 +1131,6 @@ test("funded batches stay off the gateway while the monthly Anthropic credit can
       true,
       "batching resumes on the gateway once the credit is spent",
     );
-    assert.equal(
-      await flaggedOff.aiFunding.fundedBatchAllowed({ gatewayApiKey: MANAGED_KEY, fundingSource: "managed", teamId: "team-1", userId: 985 }),
-      true,
-      "flag off keeps the legacy gateway batch path",
-    );
     assert.match(
       read("src/lib/ai/labelClassifier.ts"),
       /fundedBatchAllowed\(\{ gatewayApiKey: gatewayKey/,
@@ -1175,7 +1142,6 @@ test("funded batches stay off the gateway while the monthly Anthropic credit can
   } finally {
     available.restore();
     exhausted.restore();
-    flaggedOff.restore();
   }
 });
 

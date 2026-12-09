@@ -171,7 +171,7 @@ for (const mobile of [false, true]) {
       const writerRequests = [];
       const targetTask = { id: 52, projectId: 7, uniqueIndex: 4, title: '', description: '' };
       await withPalette(t, {
-        tab: 'compose', mobile,
+        tab: 'compose', mobile, boards: [{ id: 7, title: 'QA Sandbox' }, { id: 8, title: 'Product' }],
         ...(existingTask ? { url: '/detail/project-7/4', inView: { taskId: 52, taskProjectId: 7 }, targetTask } : {}),
         taskWriterFetch: async (url, options) => {
           assert.equal(url, '/api/ai/task-writer');
@@ -191,7 +191,7 @@ for (const mobile of [false, true]) {
         assert.equal(values.get('composeTaskChatIntroAtom'), null);
         assert.equal(values.get('showCommandsAtom').show, true);
         assert.equal(input().value, text);
-        assert.equal(document.activeElement, input());
+        assert.equal(document.activeElement === input(), true);
         assert.match(document.querySelector('[role="alert"]').textContent, /task writer failed.*Your note is still here.*Try again/s);
         await press('Enter', { code: 'Enter', ctrlKey: true });
         assert.equal(writerRequests.length, 2);
@@ -199,7 +199,7 @@ for (const mobile of [false, true]) {
         assert.equal(taskSaves.length, 1);
         assert.equal(taskSaves[0].title, 'Fix spacing');
         assert.equal(taskSaves[0].existingTaskId, existingTask ? 52 : undefined);
-        assert.equal(document.querySelector('[role="alert"]'), null);
+        assert.equal(document.querySelector('[role="alert"]') === null, true);
         assert.deepEqual(navigations, ['/detail/project-7/44']);
       });
     });
