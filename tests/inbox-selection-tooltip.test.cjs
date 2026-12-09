@@ -4,13 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 
 test("inbox select-all hints sit beyond the desktop checkbox gutter", () => {
-  const jiti = createJiti(__filename, { interopDefault: true });
-  const { inboxConfig } = jiti(path.join(root, "src/lib/configs/inbox.config.ts"));
+  const { inboxConfig } = loadModule("src/lib/configs/inbox.config.ts");
   const styles = fs.readFileSync(path.join(root, "src/styles/globals.scss"), "utf8");
   const desktopOffset = Number(styles.match(/@media \(min-width: 768px\)[\s\S]*?--inbox-text-left-offset: (\d+)px/)[1]);
   const gutterInset = Number(styles.match(/\.inbox-row-gutter\s*\{\s*width: calc\(var\(--inbox-text-left-offset\) - (\d+)px\)/)[1]);
@@ -23,19 +22,13 @@ test("string-only hover hints ignore mouse input in inline and portal placements
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
   const keys = ["window", "document", "React", "IS_REACT_ACT_ENVIRONMENT"];
   const globals = keys.map((key) => Object.getOwnPropertyDescriptor(global, key));
-  const cached = new Map(Object.entries(require.cache));
   let reactRoot;
   try {
     Object.assign(global, { window: dom.window, document: dom.window.document, React, IS_REACT_ACT_ENVIRONMENT: true });
     window.HTMLElement.prototype.showPopover = function () {};
-    const stub = (file, exports) => {
-      const filename = path.join(root, file);
-      require.cache[filename] = { id: filename, filename, loaded: true, exports };
-    };
-    stub("src/utils/undoActions/helperFuncs.ts", { cn: (...classes) => classes.filter(Boolean).join(" ") });
-    const jiti = createJiti(__filename, { interopDefault: true, fsCache: false, jsx: true, alias: { "@": path.join(root, "src") } });
-    const Tooltip = jiti(path.join(root, "src/components/Common/Tooltip.tsx")).default;
-    const TooltipPortal = jiti(path.join(root, "src/components/Common/TooltipPortal.tsx")).default;
+    const stubs = { "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") } };
+    const Tooltip = loadModule("src/components/Common/Tooltip.tsx", stubs).default;
+    const TooltipPortal = loadModule("src/components/Common/TooltipPortal.tsx", stubs).default;
     const css = require("sass").compile(path.join(root, "src/styles/_tooltip-portal.scss")).css;
     const sheet = document.createElement("style");
     sheet.textContent = `${css}\n.pointer-events-none { pointer-events: none; }`;
@@ -63,8 +56,6 @@ test("string-only hover hints ignore mouse input in inline and portal placements
     assert.equal(clicks, 1);
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount());
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key];
-    for (const [key, value] of cached) require.cache[key] = value;
     keys.forEach((key, i) => globals[i] ? Object.defineProperty(global, key, globals[i]) : delete global[key]);
     dom.window.close();
   }

@@ -4,28 +4,16 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const commentDir = "src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/";
 
-function compile(source, mocks) {
-  const exports = {};
-  const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
-}
-
 function renderComment() {
   const comment = { id: 7, text: "<p>Long thread comment</p>" };
   const marker = (name) => () => React.createElement("span", { "data-part": name });
   const mocks = {
-    react: React,
-    "react/jsx-runtime": require("react/jsx-runtime"),
     "@/lib/contexts/CommentsContext": { useCommentsContext: () => ({ comment, i: 0, isStacked: false }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/styles/tiptap.module.scss": { __esModule: true, default: {} },
@@ -40,7 +28,6 @@ function renderComment() {
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
     "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
-    "@/lib/taskDetailEditTarget": compile(read("src/lib/taskDetailEditTarget.ts"), {}),
     "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },
     "@/components/Common/AttachmentsView": { __esModule: true, default: () => null },
     "./CommentBodyDesktop": { __esModule: true, default: ({ children }) => React.createElement("div", { "data-part": "body" }, children) },
@@ -52,7 +39,7 @@ function renderComment() {
     "./CommentTaskActivity": { __esModule: true, default: () => null },
     "./CommentReactions": { __esModule: true, default: marker("reactions") },
   };
-  const Comments = compile(read(`${commentDir}CommentsContainer.tsx`), mocks).default;
+  const Comments = loadModule(`${commentDir}CommentsContainer.tsx`, mocks).default;
   return renderToString(React.createElement(Comments));
 }
 
