@@ -50,7 +50,7 @@ import { Check, ChevronDown, ChevronRight, Gauge, RotateCcw } from "lucide-react
 import { ClassNameValue } from "tailwind-merge";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { TAiModal } from "@/models/AI_Task_writer_model";
-import { isGuestCookieUser" from "@/lib/demo/isGuestClient";
+import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import { isGuestAllowedModelKey } from "@/lib/demo/guestModels";
 
 import {
