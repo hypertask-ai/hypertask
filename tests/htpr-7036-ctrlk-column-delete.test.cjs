@@ -120,7 +120,7 @@ function fixture({ enabled = true, last = false, empty = false, denied = false, 
       axios: { post: (url, body) => { assert.equal(url, "/api/section/update"); return post(body, false); }, isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },
       setUpdating() {}, setCurrentProject() {}, setEditSection() {}, updateCache() {},
       globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
-      queryClient: { setQueryData() {}, refetchQueries: async (...args) => refetches.push(args), invalidateQueries: async () => {} },
+      queryClient: { getQueryData: () => undefined, setQueryData() {}, refetchQueries: async (...args) => refetches.push(args), invalidateQueries: async () => {} },
       console: { log() {} }, notifyError() {},
     };
     return new Function(...Object.keys(bindings), `${clientCode}\nreturn handleSectionUpdateVis;`)(...Object.values(bindings));
