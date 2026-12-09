@@ -28,11 +28,11 @@ function fixture({ enabled = true, failed = false, activity = false } = {}) {
   };
   const { useTaskDetailCommentActions } = load("src/app/detail/[...slug]/useTaskDetailCommentActions.tsx", {
     react: { useCallback: (fn) => fn, useRef: current => ({ current }) },
-    axios: { default: { post: async (url, body) => {
+    "@/lib/httpClient": { postJsonWithResponse: async (url, body) => {
       posts.push({ url, body });
       if (failed) throw new Error("Write failed");
-      return { data: { id: 42, blockerCommentId: body.blockerCommentId, waitingOnUserId: 8 } };
-    } } },
+      return { status: 200, data: { id: 42, blockerCommentId: body.blockerCommentId, waitingOnUserId: 8 } };
+    } },
     "react-hot-toast": { default: { error: (message) => errors.push(message) } },
     "@/lib/errors/userError": { notifyError: (_error, options) => errors.push(options.fallback) },
     "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
