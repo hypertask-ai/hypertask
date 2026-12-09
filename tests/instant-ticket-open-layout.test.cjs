@@ -1,12 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const query = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const task = { id: 42, projectId: 15, uniqueIndex: 42, title: "Cached title", description_: { content: "Cached description" } };
@@ -65,19 +64,18 @@ test("disabled pages and comments queries stay pending without blocking an insta
     "@/utils/api/Task Detail": { fetchCommentsHelper: async () => { commentsRequests++; return new Promise(() => {}); } },
     "@/app/detail/[...slug]/TaskDetailComp": { default: () => React.createElement("article", null, task.title, " ", task.description_.content) },
   };
-  const source = fs.readFileSync(path.join(root, "src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx"), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name === "@/lib/taskDetailReads") return require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
-    if (name === "@/hooks/useFlag") return { ...mocks[name], useFlagReady: () => true, useFlag: key => key !== "htpr-7009-dedupe-task-detail-reads" };
-    if (name === "@/lib/flags/keys") return { ...mocks[name], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" };
-    if (name in mocks) return { __esModule: true, ...mocks[name] };
-    assert.ok(["react", "react/jsx-runtime"].includes(name), `Unexpected dependency: ${name}`);
-    return require(name);
-  }, exports);
+  const taskDetailReads = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, "src/lib/taskDetailReads.ts"));
+  const exports = loadModule("src/components/Modals/SwipeUnread/EmbeddedTaskDetail.tsx", new Proxy({
+    ...mocks,
+    "@/lib/taskDetailReads": taskDetailReads,
+    "@/hooks/useFlag": { ...mocks["@/hooks/useFlag"], useFlagReady: () => true, useFlag: key => key !== "htpr-7009-dedupe-task-detail-reads" },
+    "@/lib/flags/keys": { ...mocks["@/lib/flags/keys"], HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009-dedupe-task-detail-reads" },
+  }, {
+    has: (target, name) => {
+      assert.ok(name in target || ["react", "react/jsx-runtime"].includes(name), `Unexpected dependency: ${String(name)}`);
+      return name in target;
+    },
+  }));
   await React.act(async () => renderer.render(React.createElement(query.QueryClientProvider, { client },
     React.createElement(exports.default, { taskId: task.id, projectId: task.projectId, uniqueIndex: task.uniqueIndex, initialTask: task, embedded: false }))));
   await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

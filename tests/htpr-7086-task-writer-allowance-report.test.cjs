@@ -1,29 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE, DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE } = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
 const realErrorFlag = "htpr-7077-task-writer-real-error";
 const skipFlag = "htpr-7086-skip-allowance-report";
-
-function moduleWithStubs(file, stubs) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => (id in stubs ? stubs[id] : id.startsWith("@/") || id.startsWith("./") ? {} : require(id)),
-    ReadableStream, Response, TextEncoder, TextDecoder, Error, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} },
-  }, { filename });
-  return loadedModule.exports;
-}
 
 function allowanceError(message = SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE) {
   const error = new Error(message);
@@ -61,7 +44,7 @@ async function post({ skipEnabled = true, error } = {}) {
     },
     "@/lib/errors/reportError": { reportError: async (payload) => { reports.push(payload); } },
   };
-  const route = moduleWithStubs("src/app/api/ai/task-writer/route.ts", stubs);
+  const route = loadModule("src/app/api/ai/task-writer/route.ts", stubs);
   const response = await route.POST({ json: async () => ({ projectId: 7086, PROMPT: "Write a task", aiMode: "AiTaskWriter" }) });
   return { content: await response.text(), reports };
 }

@@ -1,33 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const source = fs.readFileSync(
-  path.join(__dirname, "../src/lib/agents/messageLinks.ts"),
-  "utf8",
-);
-
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
-function loadMessageLinksModule() {
-  const messageLinksModule = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    messageLinksModule,
-    messageLinksModule.exports,
-    require,
-  );
-  return messageLinksModule.exports;
-}
-
-const { tokenizeMessageLinks, extractMessageLinks } = loadMessageLinksModule();
+const { tokenizeMessageLinks, extractMessageLinks } = loadModule("src/lib/agents/messageLinks.ts");
 
 test("tokenizeMessageLinks links a bare URL", () => {
   assert.deepEqual(tokenizeMessageLinks("see https://example.com/x for it"), [
