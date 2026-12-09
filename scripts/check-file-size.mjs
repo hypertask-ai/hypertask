@@ -42,15 +42,12 @@ export const LEGACY_MAX_LINES = {
   "src/lib/ai/prompts/definitions.ts": 1441,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
-  "src/lib/slack/actions.ts": 900,
   "src/models/model.ts": 979,
   "src/store/index.ts": 825,
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,
-  "src/utils/controllers/taskDetail/load.ts": 820,
   "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1499,
   "src/utils/helperFunctions/helperFunctions.ts": 931,
-  "src/utils/queryIndexedDbPersister.ts": 821,
 };
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
