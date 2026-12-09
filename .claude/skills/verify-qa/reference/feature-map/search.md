@@ -3,17 +3,20 @@
 Ticket: https://app.hypertask.ai/detail/project-15/6688
 Autocomplete is always available; its rollout switch has been removed. No new endpoint or permission is added: entity values use the existing access-scoped `/api/search/values` route; statuses, dates and `has:` values are local suggestions for already supported server filters.
 
-Commenter search is on for everyone (no feature flag): with search layout on, pick `commenter:@Hicham` for an exact person or type a name/email using permanent fuzzy-person matching; results show that person’s newest matching comment and open at it, text matches only their comments, and `-commenter:` excludes their tickets without exposing inaccessible boards.
+Commenter search is on for everyone (no feature flag): with search layout on, pick `commenter:@alex` for an exact person or type a name/email using permanent fuzzy-person matching; results show that person’s newest matching comment and open at it, text matches only their comments, and `-commenter:` excludes their tickets without exposing inaccessible boards.
 Fuzzy-person search is permanent for everyone: typed `from:`/`assignee:` names or emails match every case/accent-insensitive substring in accessible requested boards; numeric chips stay exact and negation excludes all matches.
 
 ## Sub-features
 
+- `search-main-landmark` `/search` exposes one main landmark, with a visually hidden h1 reading Search above the input, and its split counts use fixed-width digits. The screen shell is `src/app/search/SearchComp.tsx`.
 - `search-autocomplete` Search autocomplete.
 - `ask-ai-fullscreen` With `htpr-6936-ask-ai-fullscreen` on, Ask AI on `/search` opens the full-screen AI chat with that question in a new conversation. Exit full-screen AI chat returns to the search address, which still has the query. Off, Ask AI opens the existing chat panel.
 - `search-server-start` With `htpr-7501-search-server-start` on, a full page load of `/search` with a query starts that search on the server. Results, tabs and order are that same search. A missing or mismatched server result falls back to the page searching itself.
 - `search-once` With `htpr-7502-search-once` on, that full page load does not send the search a second time when the server already started the same query. Off, the page sends the search again.
+- `index-drift-cron` `GET /api/cron/search-index-drift` (`src/app/api/cron/search-index-drift/route.ts`) compares every indexed comment copy with its ticket on each pass, repairs drifted rows, and posts the daily drift count once on ticket HTPR-9016. This is permanent: `htpr-9016-comment-copy-labels` is retired. Proof: `node --test tests/htpr-9016-index-sync.test.cjs`.
 - `search-lookups` With `htpr-9015-search-lookups` on, AI search remembers one team route for a minute, reuses the Task Writer ticket search, and skips the memory list when board memory is off. The tickets returned stay the same. Off repeats those lookups.
 - `phone-search-stable` With `htpr-9829-board-mobile-layout-stability` on, phone `/search` (`src/app/search/SearchChipsInput.tsx`) reserves a 44px chip row, and suggestions stay invisible and out of the page flow until their fixed position is measured. Off keeps the 40px row and shows suggestions in place first.
+- `phone-search-dock` Phone `/search` at 390x844 (`src/styles/globals.scss` rule `.mobile-tab-bar-content .search-autocomplete`) ends at the top of the bottom navigation bar and scrolls on its own; the last Recent search, Tip or result row sits fully above the bar and a scroll at the end does not move the page behind. The focused suggestion overlay (`mobileSearchPickerStyle`, `watchMobileDockHeight` in `src/lib/search/mobile.ts`) contains overscroll and re-measures when the bar mounts or changes height, so it never paints over the bar icons. Desktop is unchanged. Proof: `node --test tests/htpr-9882-mobile-search-dock.test.cjs`.
 
 ## How to get to it (user POV)
 

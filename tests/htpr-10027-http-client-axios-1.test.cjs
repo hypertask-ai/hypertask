@@ -36,6 +36,41 @@ test("JSON methods preserve options, send same-origin credentials and serialize 
   assert.equal(calls.at(-1)[1].body, undefined);
 });
 
+test("POST response helpers preserve status, data and optional request bodies", async () => {
+  for (const body of [undefined, { taskId: 7, userId: null }]) {
+    const calls = [];
+    const client = load(clientPath, async (...args) => {
+      calls.push(args);
+      return new Response('{"projectId":15}', {
+        status: 201, statusText: "Created", headers: { "X-Result": "saved" },
+      });
+    });
+    const response = await client.postJsonWithResponse("/api/example", body);
+    assert.deepEqual(response.data, { projectId: 15 });
+    assert.equal(response.status, 201);
+    assert.equal(response.statusText, "Created");
+    assert.equal(response.headers.get("X-Result"), "saved");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], "/api/example");
+    assert.equal(calls[0][1].method, "POST");
+    assert.equal(calls[0][1].credentials, "same-origin");
+    assert.equal(calls[0][1].body, body === undefined ? undefined : JSON.stringify(body));
+  }
+});
+
+test("POST response helpers reject HTTP and network failures without losing error details", async () => {
+  for (const status of [403, 429, 500]) {
+    const client = load(clientPath, async () => new Response('{"message":"Denied"}', { status }));
+    await assert.rejects(client.postJsonWithResponse("/api/example", { taskId: 7 }), error => {
+      assert.deepEqual(error.response, { status, data: { message: "Denied" } });
+      return true;
+    });
+  }
+  const error = new TypeError("Failed to fetch");
+  const client = load(clientPath, async () => { throw error; });
+  await assert.rejects(client.postJsonWithResponse("/api/example"), actual => actual === error);
+});
+
 test("empty and non-JSON success bodies retain axios return values", async () => {
   for (const [body, status, expected] of [[null, 204, ""], ["plain", 200, "plain"], ["null", 200, null]]) {
     assert.equal(await load(clientPath, async () => new Response(body, { status })).getJson("/read"), expected);

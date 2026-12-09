@@ -3,10 +3,10 @@ import { IUser, IAttachment, IAssignees } from "@/models/model";
 import { useCallback, useRef } from "react";
 import { snapshotVisibleLinks } from "@/components/Modals/LinksModal/visibleLinks";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { ViewVisibility } from "@prisma/client";
 import globalConstants from "@/lib/constants";
-import { hasFigmaEmbed } from "@/utils/helperFunctions/hasFigmaEmbed";
 import axios from "axios";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
@@ -55,8 +55,8 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
       updateTaskInCache(response.data, task.id, task.projectId, task.sectionId, currentProject);
       if (currentUser?.id) refreshTaskDetailReadAfterWrite(queryClient, currentUser.id, task.id, response.data);
       await queryClient.invalidateQueries({ queryKey: ["task-", task.id] });
-    } catch {
-      toast.error("Unable to update blocker comment");
+    } catch (error) {
+      notifyError(error, { action: "toggle-blocker-comment", fallback: "Unable to update blocker comment" });
     }
   };
 
@@ -123,9 +123,9 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
     const comment = comments[commentIndex];
     if (!comment) return;
 
-    const commentElement = hasFigmaEmbed(comment.text)
-      ? document.getElementById(`comment-${commentIndex}-input`)
-      : document.getElementById(`comment-${comment.id}-input`);
+    const commentElement = document.getElementById(
+      `comment-${comment.id}-input`
+    );
     if (!commentElement) return;
 
     const range = document.createRange();
@@ -162,7 +162,7 @@ export function useTaskDetailCommentActions(getContext: () => TaskDetailContext)
         }
       } catch (error) {
         console.error("Failed to copy comment content:", error);
-        toast.error(taskDetailConfig.toastMessages.errorCopyCommentContent);
+        notifyError(undefined, { action: "copy-comment-content", fallback: taskDetailConfig.toastMessages.errorCopyCommentContent, bucket: "user" });
       }
     }
   };

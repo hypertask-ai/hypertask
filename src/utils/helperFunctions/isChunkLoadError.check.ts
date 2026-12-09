@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { isChunkLoadError } from "./isChunkLoadError.ts";
+import { createRequire } from "node:module";
+const { isChunkLoadError } = createRequire(import.meta.url)("./isChunkLoadError.ts") as typeof import("./isChunkLoadError");
 
 assert.strictEqual(isChunkLoadError({ name: "ChunkLoadError" }), true, "name match");
 

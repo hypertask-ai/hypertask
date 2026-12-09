@@ -2,9 +2,7 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { loadModule } = require('./helpers/loadModule.cjs')
 
-const FLAG_KEY = 'htpr-9276-unlink-pull-request'
 const canonicalUrl = 'https://github.com/hypertask-ai/hypertask/pull/110'
-const definition = loadModule('src/lib/flags/definitions/htpr-9276-unlink-pull-request.ts')
 
 class NextResponse {
   constructor(body, init = {}) {
@@ -17,16 +15,10 @@ class NextResponse {
   }
 }
 
-function loadValidation(flagEnabled, flagReads = []) {
+function loadValidation() {
   return loadModule('src/lib/mcp/tasks/fields/validateFields.ts', {
     'next/server': { NextResponse },
-    '@/lib/flags': {
-      isFeatureEnabled: async (key, userId) => {
-        flagReads.push([key, userId])
-        return flagEnabled
-      },
-    },
-    [`@/lib/flags/definitions/${FLAG_KEY}`]: definition,
+    '@/lib/flags': { isFeatureEnabled: async (_key, _userId) => false },
     '@/lib/mcp/tasks/validators': {
       CONTENT_TYPE_ALLOWED_VALUES: ['html', 'markdown'],
       parseAssigneeIds: () => ({ ok: true, ids: [] }),
@@ -124,41 +116,22 @@ function fakeDb({
   return db
 }
 
-test('the ticket flag is a bugfix released to everyone', () => {
-  assert.equal(definition.HTPR_9276_UNLINK_PULL_REQUEST_FLAG, FLAG_KEY)
-  assert.equal(definition.default.key, FLAG_KEY)
-  assert.equal(definition.default.kind, 'bugfix')
-  assert.equal(definition.default.defaultMode, 'EVERYONE')
-  assert.ok(definition.default.description.length > 0)
-  assert.ok(definition.default.releaseRisk.reason.length > 0)
-})
-
-test('a task update with no pull request URL clears the attachment when the flag is on', async () => {
-  const flagReads = []
-  const validate = loadValidation(true, flagReads)
+test('a task update with no pull request URL clears the attachment', async () => {
+  const validate = loadValidation()
   const fields = await validate({ task_id: 1, pull_request_url: null }, false, 6)
   assert.equal(fields.clearPullRequest, true)
   assert.equal(fields.parsedPullRequest, null)
-  assert.deepEqual(flagReads, [[FLAG_KEY, 6]])
 })
 
 test('a blank pull request URL clears the attachment too', async () => {
-  const validate = loadValidation(true)
+  const validate = loadValidation()
   const fields = await validate({ task_id: 1, pull_request_url: '   ' }, false, 6)
   assert.equal(fields.clearPullRequest, true)
   assert.equal(fields.parsedPullRequest, null)
 })
 
-test('the flag off keeps refusing a task update with no pull request URL', async () => {
-  const validate = loadValidation(false)
-  const response = await validate({ task_id: 1, pull_request_url: null }, false, 6)
-  assert.equal(response.status, 400)
-  assert.equal(response.body.field, 'pull_request_url')
-})
-
-test('a real pull request URL still links and reads no flag', async () => {
-  const flagReads = []
-  const validate = loadValidation(true, flagReads)
+test('a real pull request URL still links', async () => {
+  const validate = loadValidation()
   const fields = await validate(
     { task_id: 1, pull_request_url: 'https://github.com/Hypertask-AI/Hypertask/pull/110/' },
     false,
@@ -166,7 +139,6 @@ test('a real pull request URL still links and reads no flag', async () => {
   )
   assert.equal(fields.parsedPullRequest.url, canonicalUrl)
   assert.equal(fields.clearPullRequest, false)
-  assert.deepEqual(flagReads, [])
 })
 
 test('the update unlinks instead of linking when the attachment is cleared', async () => {

@@ -60,6 +60,7 @@ test("team provider remounts reuse settings while invalidation still fetches cha
   t.after(() => { observers.forEach(fn => fn()); queryClient.clear(); });
   const { useTeamAiProviders } = load("src/hooks/useTeamAiProviders.ts", {
     "@tanstack/react-query": { useQuery: options => { assert.ok(options.staleTime > 0); assert.equal(options.refetchOnWindowFocus, false); const observer = new QueryObserver(queryClient, options); observers.push(observer.subscribe(() => {})); return observer.getCurrentResult(); } },
+    "@/lib/httpClient": { getJson: async () => { calls++; return { providers: [] }; } },
     axios: { get: async () => { calls++; return { data: { providers: [] } }; } }, "@/lib/aiProviders": { AI_PROVIDERS: [], enabledProvidersForTeam: () => [] },
   });
   useTeamAiProviders("team"); await new Promise(resolve => setImmediate(resolve)); useTeamAiProviders("team");

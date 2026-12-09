@@ -104,7 +104,7 @@ function boardApi(early) {
   const calls = [];
   const data = { project: { id: 15 }, tasks: [{ id: 1 }], allViews: [] };
   const api = load("src/utils/api/Homepage/index.ts", {
-    axios: { default: { post: async (...args) => { calls.push(["legacy", ...args]); return { data }; } } },
+    "@/lib/httpClient": { postJsonWithResponse: async (...args) => { calls.push(["legacy", ...args]); return { data }; } },
     "@/utils/axiosClient": {}, "@/utils/helperFunctions/helperFunctions": {}, "@/lib/firstScreen/boardPayload": {}, "@/utils/api/Homepage/sidebarTeamsResponse": {},
     "@/lib/boardBootstrap/earlyBoardBootstrap": { consumeEarlyBoardBootstrap: async () => early }, "@/lib/appShellBootstrap/client": {}, "@/lib/boardSync/startupRace": {},
     "@/lib/analytics/boardReadinessPhases": { getBoardReadinessTraceScope: () => null, markBoardReadinessPhase() {} },

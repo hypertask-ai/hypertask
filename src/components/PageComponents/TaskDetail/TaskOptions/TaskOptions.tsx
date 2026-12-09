@@ -41,7 +41,6 @@ const TaskOptions = () => {
         <ShareTaskButton />
         {headerActions.includes("remove-notification") && (
           <ArchiveTaskNotification
-            selected={true}
             navigateToNextTask={navigateToNextTask}
           />
         )}

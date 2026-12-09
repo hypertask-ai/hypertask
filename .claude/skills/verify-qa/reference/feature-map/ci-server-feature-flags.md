@@ -51,8 +51,15 @@ server-only diff (verified 2026-11-20).
 
 ## Gotchas
 
+- Runtime high-risk scanning skips flag definition and key metadata files
+  (`src/lib/flags/definitions/`, `src/lib/flags/definitions.ts`,
+  `src/lib/flags/keys.ts`) and `src/lib/flags.ts` lines that only add retired
+  keys, so retiring an expired flag never reads as an ungated money, access,
+  deletion or email change. Those files are validated by the definition rules
+  instead.
 - Server-only changes bypass the UI-only early return: today's evaluator has a
   server branch, but a pinned historical base may not.
+- A retirement PR deletes the flag definition, keys and retired `e2e/smoke/flag-modes` entries, and lowers `maxFlags` in `.github/scripts/feature-flag-ceiling.json` to the new definition count plus three slack slots. The gate refuses any increase, so a retirement that leaves the ceiling above the count passes but wastes the headroom.
 - A client hook pretends to gate server behavior.
 - Discarded, unrelated or unchanged reads count as coverage.
 - Real MCP wrapper callbacks appear unreachable.

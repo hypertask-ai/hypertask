@@ -104,7 +104,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    console.error('[MCP Delete Report] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

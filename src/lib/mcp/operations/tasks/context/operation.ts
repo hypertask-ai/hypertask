@@ -338,7 +338,6 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     const identifierResponse = taskIdentifierErrorResponse(error);
     if (identifierResponse) return identifierResponse;
-    console.error('[MCP Task Context] Error:', error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       { success: false, error: 'Internal server error' },

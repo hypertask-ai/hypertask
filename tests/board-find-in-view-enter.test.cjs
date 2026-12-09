@@ -1,10 +1,8 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { test } = require('node:test')
 const React = require('react')
 const { JSDOM } = require('jsdom')
-const { createJiti } = require('jiti')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 test('Find in view Enter blurs without clearing the filter or bubbling into board shortcuts', async () => {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/project' })
@@ -14,19 +12,15 @@ test('Find in view Enter blurs without clearing the filter or bubbling into boar
   Object.defineProperty(global, 'navigator', { configurable: true, value: dom.window.navigator })
   dom.window.HTMLElement.prototype.attachEvent = () => {}
   dom.window.HTMLElement.prototype.detachEvent = () => {}
-  const cached = new Map(Object.entries(require.cache))
-  const stub = (file, exports) => {
-    const filename = path.join(root, file)
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
   let reactRoot
   let boardSearch = { open: true, keyword: 'test', projectId: 7 }
   let toggled = false
   let bubbled = 0
   try {
-    stub('src/store/index.ts', { boardSearchAtom: {} })
-    stub('src/lib/state.tsx', { useRecoilState: () => [boardSearch, (next) => { boardSearch = typeof next === 'function' ? next(boardSearch) : next }] })
-    const SearchFilter = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false, jsx: { runtime: 'automatic' } })(path.join(root, 'src/components/PageComponents/Kanban/HeaderComponents/SearchFilter.tsx')).default
+    const SearchFilter = loadModule('src/components/PageComponents/Kanban/HeaderComponents/SearchFilter.tsx', {
+      '@/store': { boardSearchAtom: {} },
+      '@/lib/state': { useRecoilState: () => [boardSearch, (next) => { boardSearch = typeof next === 'function' ? next(boardSearch) : next }] },
+    }).default
     reactRoot = require('react-dom/client').createRoot(document.getElementById('root'))
     await React.act(async () => reactRoot.render(React.createElement(SearchFilter, { project: { id: 7 }, toggleFilter: () => { toggled = true } })))
     const input = document.getElementById('search-tasks-filter-input')
@@ -48,8 +42,6 @@ test('Find in view Enter blurs without clearing the filter or bubbling into boar
     assert.equal(bubbled, 0)
   } finally {
     if (reactRoot) await React.act(async () => reactRoot.unmount())
-    for (const key of Object.keys(require.cache)) if (!cached.has(key)) delete require.cache[key]
-    for (const [key, value] of cached) require.cache[key] = value
     for (const [key, descriptor] of globals) {
       if (descriptor) Object.defineProperty(global, key, descriptor)
       else delete global[key]

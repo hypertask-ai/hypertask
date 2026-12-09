@@ -21,6 +21,7 @@ function mount(t, { cachedLayout, cachedNavigation = false, cachedTaskId = 57094
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ deleteTodo: () => {} }) },
     axios: { default: {} },
     "react-hot-toast": { default: () => {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
     react: { useEffect: (callback, dependencies) => effects.push({ callback, dependencies }), useLayoutEffect: () => {} },
     "@tanstack/react-query": { focusManager: { setEventListener: () => {} } },
     "@/lib/analytics/productPerformance": {},

@@ -1,32 +1,20 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const calls = [];
-stubModule("src/lib/prisma.ts", {
-  default: {
-    user: {
-      findUnique: async (args) => {
-        calls.push(args);
-        return { id: 6 };
+const loaded = loadModule("src/utils/controllers/users/getById.ts", {
+  "@/lib/prisma": {
+    default: {
+      user: {
+        findUnique: async (args) => {
+          calls.push(args);
+          return { id: 6 };
+        },
       },
     },
   },
 });
-
-const jiti = require("jiti")(path.join(root, "tests/user-get-by-id-select.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-const loaded = jiti(path.join(root, "src/utils/controllers/users/getById.ts"));
 const getUserById = loaded.default ?? loaded;
 
 test("the cookie-feeding user response keeps the fields cookie readers use", async () => {

@@ -15,6 +15,7 @@ const PriorityHeaderKanban = ({_currentProject}:{_currentProject:IProject})=>{
     return (
       <>
       <HeaderIconWrapper
+        label="Show sorting levels"
         className={sortingView !== "Manual" ? "board-header-icon-active" : undefined}
         onClick={()=>toggleBoardSortingHandler()}
       >

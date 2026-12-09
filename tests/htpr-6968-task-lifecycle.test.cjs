@@ -106,10 +106,9 @@ function fixture(kind, scenario) {
     "@/lib/auth/session": { SESSION_COOKIE: "ht_session", verifySession: (token) => { effects.push(["signed-session", token]); return token === "agent-token" ? { agentId: "owned" } : null; } },
     "@/lib/auth/resolveActingAgent": { resolveActingAgent: load("src/lib/auth/resolveActingAgent.ts", {}).resolveActingAgent },
     "@/lib/ai/taskWriterDueDate": { taskWriterDueDateForSave: () => { throw new Error("Legacy parity must not resolve writer dates"); } },
-    "@/lib/flags/keys": { HTPR_7054_CTRLJ_DUE_DATE_FLAG: "htpr-7054-ctrlj-due-date", HTPR_7740_CREATE_RESPONSE_FLAG: "htpr-7740-create-response" },
+    "@/lib/flags/keys": { HTPR_7054_CTRLJ_DUE_DATE_FLAG: "htpr-7054-ctrlj-due-date" },
     "@/lib/flags": {
       isFeatureEnabled: async (key, userId) => {
-        if (key === "htpr-7740-create-response" || key === "htpr-8905-shared-ticket-writing") return false;
         effects.push(["product-flag", key, userId]); return true;
       },
     },
@@ -182,8 +181,8 @@ const scenarios = {
     ["fullscreen created row disappeared", { body: { ...defaults.create, fullScreenTask: true }, noCreatedTask: true }],
     ["global fallback uses actor and discards description", { body: { ...defaults.create, ranking: undefined, userId: 6 } }],
     ["empty section uses supplied ranking", { body: { ...defaults.create, ranking: undefined }, noRankTask: true }],
-    ["unresolved section sends no response", { body: { ...defaults.create, ranking: undefined }, noRankTask: true, missingSection: true, noResponse: true }],
-    ["unresolved rank sends no response", { body: { ...defaults.create, ranking: undefined }, noRank: true, noResponse: true }],
+    ["unresolved section returns 400", { body: { ...defaults.create, ranking: undefined }, noRankTask: true, missingSection: true, expected: error(400, "Section does not belong to this project") }],
+    ["unresolved rank returns 500", { body: { ...defaults.create, ranking: undefined }, noRank: true, expected: error(500, "Could not resolve task position") }],
     ["missing title", { body: { projectId: 15 }, expected: error(400, "Missing Required Information") }],
     ["missing project", { body: { title: "Created" }, expected: error(400, "Missing Required Information") }],
     ["null body", { body: null, expected: error(500, "Internal server error") }],

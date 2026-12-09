@@ -30,7 +30,7 @@ export async function cancelDueDateJob(taskId: number, projectId: number) {
 }
 
 async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const job = req.body as any;
+  const job = req.body as Parameters<typeof invokeDueDate>[0];
   console.log("🚀 ~ job:", job);
 
   try {

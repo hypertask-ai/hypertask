@@ -347,11 +347,11 @@ test("both sort choices round-trip through POST, cached GET, the preferences que
     assert.equal(saved.status, 200);
     const query = load("src/hooks/General/useGetUserPreferences.tsx", {
       "@tanstack/react-query": { useQuery: (options) => options },
-      axios: { __esModule: true, default: { get: async (url) => {
+      "@/lib/httpClient": { getJsonWithResponse: async (url) => {
         assert.equal(url, "/api/users/preferences");
         const response = await api.get();
         return { status: response.status, data: response.body };
-      } } },
+      } },
       "@/lib/appShellBootstrap/client": { consumeEarlyAppShellBootstrapSlice: async () => undefined },
       "@/hooks/General/useHydrated": { useHydrated: () => true },
     });
@@ -430,11 +430,11 @@ test("preferences query carries the saved choice from bootstrap or its API fallb
     const preferences = { boardSortMode: "lastUsed" };
     const query = load("src/hooks/General/useGetUserPreferences.tsx", {
       "@tanstack/react-query": { useQuery: (options) => options },
-      axios: { __esModule: true, default: { get: async (url) => {
+      "@/lib/httpClient": { getJsonWithResponse: async (url) => {
         assert.equal(url, "/api/users/preferences");
         apiReads += 1;
         return { status: 200, data: { settings: preferences } };
-      } } },
+      } },
       "@/lib/appShellBootstrap/client": { consumeEarlyAppShellBootstrapSlice: async (slice) => {
         assert.equal(slice, "preferences");
         return bootstrapped ? preferences : undefined;

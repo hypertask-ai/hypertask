@@ -1,5 +1,5 @@
 import { isPlanLimitReachedError } from '@/lib/planLimits';
-import { RefusalError } from '@/lib/api/refusal';
+import { RefusalError, ServerError } from '@/lib/api/refusal';
 import { REFUSAL_REASON } from '@/lib/api/refusalReason';
 import { createHash } from 'node:crypto';
 import {
@@ -38,7 +38,7 @@ export interface FailedAttachmentFile {
   error: string;
 }
 
-export class AttachmentBatchError extends Error {
+export class AttachmentBatchError extends ServerError {
   constructor(
     message: string,
     readonly status: number,
@@ -61,14 +61,14 @@ export class AttachmentInputRefusalError extends RefusalError {
   }
 }
 
-export class AttachmentPersistenceUncertainError extends Error {
+export class AttachmentPersistenceUncertainError extends ServerError {
   constructor() {
     super('Attachment persistence outcome could not be confirmed');
     this.name = 'AttachmentPersistenceUncertainError';
   }
 }
 
-class AttachmentBatchTimeoutError extends Error {
+class AttachmentBatchTimeoutError extends ServerError {
   constructor() {
     super('Attachment batch timed out');
     this.name = 'AttachmentBatchTimeoutError';

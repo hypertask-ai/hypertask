@@ -14,7 +14,7 @@ export default async function handler(
 
         return res.status(200).json({ message: "Successfully upserted all tasks." })
     } catch (error) {
-        console.log(error)
+        console.error("[queues/Ai/upsertAllTasksByTeamIdInvoke] request failed")
         return res.status(500).json(error)
     }
 }

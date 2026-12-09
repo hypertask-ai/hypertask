@@ -1,3 +1,5 @@
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { NextRequest, NextResponse } from "next/server";
 import { requireAgentWriteRole } from "@/lib/mcp/agents/readRoleGuard";
 import {
@@ -70,7 +72,9 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ success: true, ...result.body }, { status: result.status });
     } catch (error) {
-      console.error("/api/mcp/tasks/follow", error);
+      const refusal = refusalOf(error);
+      if (refusal) return refusalResponse(refusal);
+      reportMcpOperationCrash(request, error);
       return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   })(request);

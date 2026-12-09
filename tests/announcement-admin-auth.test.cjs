@@ -1,43 +1,15 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 
-const root = path.resolve(__dirname, "..");
 
 function loadTypeScript(relativePath, stubs = {}) {
-  const filename = path.join(root, relativePath);
-  const source = fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
+  return loadModule(relativePath, new Proxy(stubs, {
+    get(target, request) {
+      if (target[request] instanceof Error) throw target[request];
+      return target[request];
     },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-
-  new Function(
-    "module",
-    "exports",
-    "require",
-    "__filename",
-    "__dirname",
-    javascript,
-  )(
-    loadedModule,
-    loadedModule.exports,
-    (request) => {
-      if (stubs[request] instanceof Error) throw stubs[request];
-      return stubs[request] ?? require(request);
-    },
-    filename,
-    path.dirname(filename),
-  );
-
-  return loadedModule.exports;
+  }));
 }
 
 function responseRecorder() {

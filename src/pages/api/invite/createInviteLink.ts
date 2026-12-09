@@ -113,9 +113,7 @@ export const addMemberController = async (
       if (currentProject?.owner.email === email) return {status: 201, json: "Cannot add owner email"};
 
       const isInTeamAlready = teamMemberEmails.includes(email);
-      console.log(
-        "Is user already in the team? " + `${isInTeamAlready ? "Yes" : "No"}`,
-      );
+      console.log("Team membership checked", { isInTeamAlready });
 
       if (!isInTeamAlready) await sendInviteToNonMember(userId, projectId, email, actingAgentId);
       else await sendInviteToAlreadyExistingMember(email, currentProject.id, userId, actingAgentId);
