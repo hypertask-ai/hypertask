@@ -187,6 +187,9 @@ function loadRoute({ tasks, sectionsByProject, agentId = null, skipParked = fals
     if (request === '@/lib/mcp/tasks/priorityScore') {
       return { priorityScore: () => 0 }
     }
+    if (request === '@/lib/api/refusal') {
+      return { refusalOf: () => null, refusalResponse: () => null }
+    }
     if (request === '@/lib/mcp/tasks/blockerStillOpen') {
       return { blockerStillOpen }
     }

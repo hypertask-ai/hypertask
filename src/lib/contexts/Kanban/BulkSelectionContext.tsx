@@ -10,7 +10,7 @@ import {
 } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
@@ -316,11 +316,6 @@ export const KanbanBulkSelectionProvider = ({
       );
       return;
     }
-
-    await runTaskOperation(
-      onArchiveTask,
-      `${selectedTasks.length} tasks archived`,
-    );
   }, [
     clearSelection,
     isProcessing,
@@ -353,7 +348,7 @@ export const KanbanBulkSelectionProvider = ({
     if (!sourceProjectId || snapshot.some((task) => task.projectId !== sourceProjectId)) return;
     setIsProcessing(true);
     try {
-      const { data } = await axios.post<{ movedIds: number[]; failedIds: number[]; issues: { id: number; message: string }[] }>("/api/tasks/bulk-move-board", {
+      const data = await postJson<{ movedIds: number[]; failedIds: number[]; issues: { id: number; message: string }[] }>("/api/tasks/bulk-move-board", {
         ids: snapshot.map((task) => task.id), sourceProjectId, projectId, sectionId,
       });
       const failed = new Set(data.failedIds);

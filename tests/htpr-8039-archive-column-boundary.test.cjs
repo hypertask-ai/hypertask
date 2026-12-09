@@ -1,13 +1,14 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { QueryClient } = require("@tanstack/react-query");
-const { refreshTaskDetailReadAfterWrite } = require("jiti")(__filename, { alias: { "@": path.resolve(__dirname, "../src") }, interopDefault: true })(path.resolve(__dirname, "../src/lib/taskDetailReads.ts"));
 const ts = require('typescript');
 const root = path.resolve(__dirname, '..');
-const jiti = require('jiti')(__filename);
-const { nextFocusAfterRemoval } = jiti(path.join(root, 'src/utils/helperFunctions/focusAfterRemoval.ts'));
+const { loadModule } = require('./helpers/loadModule.cjs');
+const { refreshTaskDetailReadAfterWrite } = loadModule("src/lib/taskDetailReads.ts");
+const { nextFocusAfterRemoval } = loadModule("src/utils/helperFunctions/focusAfterRemoval.ts");
 
 function handlers(env) {
   const file = 'src/hooks/MultiPages/useUpdateTaskInBoards.tsx';
@@ -22,8 +23,14 @@ function handlers(env) {
   }
   visit(source);
   assert.equal(declarations.size, names.length);
-  const compiled = ts.transpileModule([...declarations.values()].join('\n'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  return new Function(...Object.keys(env), `${compiled}\nreturn {${names.join(',')}};`)(...Object.values(env));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ht-archive-column-'));
+  const filename = path.join(directory, 'handlers.ts');
+  fs.writeFileSync(filename, `${[...declarations.values()].join('\n')}\nmodule.exports = {${names.join(',')}};`);
+  try {
+    return loadModule(filename, {}, { globals: env });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 function fixture(enabled = true) {

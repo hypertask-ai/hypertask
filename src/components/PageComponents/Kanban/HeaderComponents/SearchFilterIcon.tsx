@@ -25,6 +25,7 @@ const SearchTasksHeader = ({
   const router = useRouter();
   return (
     <HeaderIconWrapper
+      label="Search for tasks"
       className={className}
       onClick={
         readOnly && onClick

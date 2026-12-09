@@ -20,5 +20,8 @@ export async function sendFeedbackRequest(
     body: JSON.stringify({ text, ...options }),
   });
 
-  if (!response.ok) throw new Error("Feedback request failed");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Feedback request failed"), { status: response.status, response: { status: response.status, data } });
+  }
 }

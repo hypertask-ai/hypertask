@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import UpdateKanban from "../useUpdateTaskInBoards";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
+import { getJson, postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { IProject, ITask } from "@/models/model";
 import { ViewVisibility } from "@prisma/client";
@@ -114,24 +114,24 @@ const useHTCTaskAndComments = ({
 
   const copyPrivateURLHandler = async (formatted: boolean = false) => {
     if (_activeItem) {
-      const copied = await axios.post(`/api/tasks/getTaskMinimal`, {
+      const copied = await postJson(`/api/tasks/getTaskMinimal`, {
         id: _activeItem,
       });
 
       if (formatted)
         copyTaskFormattedURL(
-          copied?.data?.title,
-          copied?.data?.ticketNumber,
-          copied?.data?.uniqueIndex,
-          copied?.data?.projectId
+          copied?.title,
+          copied?.ticketNumber,
+          copied?.uniqueIndex,
+          copied?.projectId
         );
-      else copyTaskURL(copied?.data?.uniqueIndex, copied?.data?.projectId);
+      else copyTaskURL(copied?.uniqueIndex, copied?.projectId);
     }
   };
 
   const copyPublicURLHandler = async (formatted: boolean = false) => {
     if (!inViewObject) return;
-    const response = await axios.post(shareLinkRoute, {
+    const response = await postJsonWithResponse(shareLinkRoute, {
       userId: currentUser?.id,
       taskId: inViewObject.taskId,
       projectId: inViewObject.taskProjectId,
@@ -196,7 +196,7 @@ const useHTCTaskAndComments = ({
     if (pathname?.startsWith("/detail") && callbackHandler)
       callbackHandler(undefined, "MoveTaskToInbox");
     else {
-      const response = await axios.post("/api/notifications/moveTaskToInbox", {
+      const response = await postJsonWithResponse("/api/notifications/moveTaskToInbox", {
         userId: currentUser.id,
         projectId: inViewObject.taskProjectId,
         taskId: inViewObject.taskId,
@@ -279,9 +279,9 @@ const useHTCTaskAndComments = ({
     const taskId = inViewObject?.taskId;
     if (!taskId) return;
     try {
-      const summary = await axios.get(`/api/time/task?taskId=${taskId}`);
-      await axios.post(
-        summary.data.runningEntry ? "/api/time/stop" : "/api/time/start",
+      const summary = await getJson(`/api/time/task?taskId=${taskId}`);
+      await postJson(
+        summary.runningEntry ? "/api/time/stop" : "/api/time/start",
         { taskId }
       );
       await Promise.all([

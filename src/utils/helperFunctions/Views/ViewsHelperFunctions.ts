@@ -11,7 +11,6 @@ import {
   TBoardSubtaskSetting,
 } from "@/models/Views/model";
 import { deepCopy, getCurrentProject, getFromLocalStorage } from "@/utils/helperFunctions/helperFunctions";
-import axios from "axios";
 import { defaultFilterSettings, getFilteredSections } from "./FilterHelperFunctions";
 import sortByStringParam from "@/utils/sortByParam";
 import { TABLE_COLUMN_KEYS } from "./TableColumnsHelperFunctions";

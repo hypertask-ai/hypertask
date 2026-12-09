@@ -67,6 +67,7 @@ for (const scenario of [
         return { status: 200, data: { processedData: { All: [task], Visible: [task] }, tabs: ["All", "Visible"] } };
       };
       stub(require.resolve("axios"), { default: { post }, post });
+      source("src/lib/httpClient.ts", { postJsonWithResponse: post });
       stub(require.resolve("next/navigation"), { useRouter: () => ({ replace(url) { if (scenario.modern) navigate(new URL(url, dom.window.location.href).searchParams.get("searchTerm") ?? ""); }, push() {}, back() {} }) });
       const toast = { error: (message) => errors.push(message) };
       stub(require.resolve("react-hot-toast"), { default: toast, ...toast });

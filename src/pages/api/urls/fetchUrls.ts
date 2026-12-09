@@ -26,7 +26,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
                 : response.json;
             return res.status(response.status).json(urls);
         } catch (error) {
-            console.log(error);
+            console.error("[urls/fetchUrls] request failed");
             return res.status(500).json({ message: "Internal server error" });
         }
     } else {

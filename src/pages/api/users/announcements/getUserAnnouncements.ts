@@ -24,7 +24,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             if (!announcements) return res.status(404).json(null)
             return res.status(200).json(announcements)
         } catch (error) {
-            console.log(error);
+            console.error("[users/announcements/getUserAnnouncements] request failed");
             return res.status(500).json(null)
         }
     } 

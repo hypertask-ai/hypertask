@@ -75,11 +75,11 @@ async function mountAiModels(t, { flag, browserUserId, server }) {
     previous.set(key, Object.getOwnPropertyDescriptor(global, key));
     Object.defineProperty(global, key, { configurable: true, writable: true, value });
   }
-  const hook = loadModule("src/hooks/useTeamAiProviders.ts", { "@tanstack/react-query": { useQuery: () => ({}) }, axios: { default: {} } });
+  const hook = loadModule("src/hooks/useTeamAiProviders.ts", { "@tanstack/react-query": { useQuery: () => ({}) }, "@/lib/httpClient": {}, axios: { default: {} } });
   const providerState = { canManage: server.canManage, gdprSafeMode: false, isLoading: false, ownerName: server.ownerName, providers };
   const box = ({ children }) => React.createElement("section", null, children);
   const Section = loadModule("src/components/Modals/Settings/AiModelsSection.tsx", {
-    axios: { default: {} },
+    "@/lib/httpClient": {}, axios: { default: {} },
     "@tanstack/react-query": { useQueryClient: () => ({ setQueryData() {} }) },
     "react-hot-toast": { default: { error() {} } },
     "@/store": { currentUserAtom: {} },

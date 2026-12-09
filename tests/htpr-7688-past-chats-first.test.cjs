@@ -73,12 +73,10 @@ function menu({ enabled = true, paging = false, mobile = false } = {}) {
     react: { ...state.react, useContext: () => mobile },
     "lucide-react": require("lucide-react"),
     "@/hooks/useFlag": { useFlag: key => {
-      if (key === "htpr-7702-phone-chat-list") return false;
       if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flag.HTPR_7688_PAST_CHATS_FIRST_FLAG); return enabled;
     } },
     "@/lib/flags/definitions/htpr-7688-past-chats-first": flag,
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
-    "@/lib/flags/definitions/htpr-7702-phone-chat-list": { HTPR_7702_PHONE_CHAT_LIST_FLAG: "htpr-7702-phone-chat-list" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => history },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/Modals/commands/HTC/CommandList": { default: "CommandList" },
@@ -167,6 +165,7 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
   };
   const { AI_Chat_Sidebar } = load("src/components/AI_CHAT/AI_Chat_Sidebar.tsx", {
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     react: { ...state.react, default: state.react },
     "@/hooks/useFlag": { useFlag: key => !["htpr-7800-skill-runs-in-sidebar", "htpr-9021-no-empty-chats"].includes(key) }, "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "sidebar" },
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },

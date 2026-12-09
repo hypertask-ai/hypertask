@@ -1,9 +1,6 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-
-const root = path.resolve(__dirname, "..");
-const modulePath = (relativePath) => path.join(root, relativePath);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadDescriptionService() {
   const calls = [];
@@ -25,32 +22,10 @@ function loadDescriptionService() {
     $transaction: async (run) => run(transaction),
   };
 
-  for (const relativePath of [
-    "src/utils/controllers/description/common-description-create.ts",
-    "src/lib/prisma.ts",
-    "src/lib/mcp/tasks/agentMutationFence.ts",
-  ]) {
-    delete require.cache[modulePath(relativePath)];
-  }
-
-  require.cache[modulePath("src/lib/prisma.ts")] = {
-    id: modulePath("src/lib/prisma.ts"),
-    filename: modulePath("src/lib/prisma.ts"),
-    loaded: true,
-    exports: { default: prisma },
-  };
-  require.cache[modulePath("src/lib/mcp/tasks/agentMutationFence.ts")] = {
-    id: modulePath("src/lib/mcp/tasks/agentMutationFence.ts"),
-    filename: modulePath("src/lib/mcp/tasks/agentMutationFence.ts"),
-    loaded: true,
-    exports: { assertAgentAssignmentChangeAllowed: async () => {} },
-  };
-
-  const jiti = require("jiti")(
-    path.join(root, `tests/task-description-save-${Date.now()}-${Math.random()}.cjs`),
-    { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
-  );
-  const loaded = jiti(modulePath("src/utils/controllers/description/common-description-create.ts"));
+  const loaded = loadModule("src/utils/controllers/description/common-description-create.ts", {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/mcp/tasks/agentMutationFence": { assertAgentAssignmentChangeAllowed: async () => {} },
+  });
   return { upsertTaskDescription: loaded.default, calls };
 }
 

@@ -1,3 +1,4 @@
+import { ServerError } from '@/lib/api/refusal'
 import { NextRequest, NextResponse } from 'next/server'
 import jwt from 'jsonwebtoken'
 import { LogType, Status } from '@prisma/client'
@@ -139,7 +140,7 @@ export async function handleMcpTokenRefresh(
   const token = dependencies.createToken(user.id, user.email, '30d')
   const decoded = jwt.decode(token) as jwt.JwtPayload | null
   if (!decoded?.exp) {
-    throw new Error('Failed to decode refreshed MCP token expiration')
+    throw new ServerError('Failed to decode refreshed MCP token expiration')
   }
 
   const claimed = await dependencies.claimRotation(
@@ -162,7 +163,7 @@ export async function handleMcpTokenRefresh(
       LoggedById: user.id,
     })
   } catch (error) {
-    console.error('Failed to record MCP token refresh audit log:', error)
+    console.warn('Failed to record MCP token refresh audit log:', error)
   }
 
   return NextResponse.json({

@@ -98,7 +98,6 @@ export async function GET(
       transitions: 'any',
     })
   } catch (error) {
-    console.error('Error getting board manifest:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

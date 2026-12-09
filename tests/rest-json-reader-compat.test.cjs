@@ -1318,49 +1318,15 @@ const baseline = {
       ]
     },
     "{}": {
-      "status": 500,
-      "text": "{\"success\":false,\"error\":\"Cannot read properties of undefined (reading 'role')\"}",
+      "status": 400,
+      "text": "{\"success\":false,\"error\":\"sessionId and message are required\"}",
       "headers": [
         [
           "content-type",
           "application/json"
         ]
       ],
-      "calls": [
-        [
-          "session",
-          [
-            {
-              "where": {
-                "userId": 985,
-                "AND": [
-                  {
-                    "OR": [
-                      {
-                        "agentId": null
-                      },
-                      {
-                        "agent": {
-                          "crossTeamHomeTeamId": null
-                        }
-                      },
-                      {
-                        "agent": {
-                          "userId": 985
-                        }
-                      }
-                    ]
-                  }
-                ]
-              },
-              "select": {
-                "id": true,
-                "agentId": true
-              }
-            }
-          ]
-        ]
-      ]
+      "calls": []
     }
   },
   "revoke": {

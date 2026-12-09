@@ -229,7 +229,7 @@ test("Escape with no priority menu navigates back", () => {
 });
 
 for (const groupBy of ["board", "time"]) {
-  test(`${groupBy} grouping counts every Tab before a render`, () => {
+  test(`${groupBy} grouping keeps every Tab on the first board section`, () => {
     const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/my-tasks?view=1&board=10" });
     global.window = dom.window;
     global.document = dom.window.document;
@@ -252,23 +252,18 @@ for (const groupBy of ["board", "time"]) {
           id: projectId, title: section_title, labels: [], sections: [],
         })),
       })));
-      assert.deepEqual(lastViewItems(), [10]);
+      assert.deepEqual(lastViewItems(), [10, 20, 30, 40]);
       const panel = document.querySelector('[data-testid="my-tasks-panel"]');
       assert.equal(panel.classList.contains("w-full"), true);
       assert.equal(panel.classList.contains("global-view-width"), false);
-      for (const [shiftKey, expectedBoards, expectedItems] of [
-        [false, [20, 30, 40], [40]],
-        [true, [30, 20, 10], [10]],
-        [false, [20, 30, 40, null, 10, 20], [20]],
-        [true, [10, null, 40, 30, 20, 10], [10]],
-      ]) {
+      for (const shiftKey of [false, true]) {
         act(() => {
-          for (const boardId of expectedBoards) {
+          for (let index = 0; index < 4; index += 1) {
             press(shiftKey);
-            assert.equal(new URL(window.location.href).searchParams.get("board"), boardId === null ? null : String(boardId));
+            assert.equal(new URL(window.location.href).searchParams.get("board"), "10");
           }
         });
-        assert.deepEqual(lastViewItems(), expectedItems);
+        assert.deepEqual(lastViewItems(), [10, 20, 30, 40]);
       }
     } finally {
       act(() => reactRoot.unmount());

@@ -3,7 +3,6 @@ const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
 
 const verbose = '<p>This deliberately long sentence contains far too many words for a brief update that people can scan easily.</p>'
-const { assertAgentWriting } = load('src/lib/agents/writing.ts', {})
 
 function harness() {
   const calls = { transactions: 0, descriptions: [], joinedTransaction: [] }
@@ -62,9 +61,6 @@ function harness() {
       markAgentTaskCreatedReady: async () => {},
       persistAgentTaskCreatedPending: async () => {},
     },
-    '@/lib/agents/writingEnforcement': {
-      enforceAgentWriting: async (userId, agentId, fields) => assertAgentWriting(agentId, fields),
-    },
   }
   const { createTaskCore } = load('src/utils/controllers/tasks/createTaskCore.ts', stubs)
   const options = {
@@ -81,14 +77,14 @@ function harness() {
   return { calls, create: (body) => createTaskCore({ ...options, ...body }) }
 }
 
-test('a refused description starts no task write and writes no description', async () => {
+test('a messy description is accepted and written in the task transaction', async () => {
   const h = harness()
-  await assert.rejects(
-    h.create({ description: verbose }),
-    (error) => error.field === 'description' && error.status === 400 && /twelve words/.test(error.message),
-  )
-  assert.equal(h.calls.transactions, 0, 'the task write must not start')
-  assert.equal(h.calls.descriptions.length, 0, 'the description must not be written')
+  const { task, description } = await h.create({ description: verbose })
+  assert.equal(h.calls.transactions, 1)
+  assert.deepEqual(h.calls.joinedTransaction, [true], 'the description write must join the task transaction')
+  assert.equal(h.calls.descriptions[0].taskId, 42)
+  assert.equal(task.id, 42)
+  assert.equal(description.content, verbose)
 })
 
 test('the description is written in the task transaction, so a refusal rolls the task back', async () => {

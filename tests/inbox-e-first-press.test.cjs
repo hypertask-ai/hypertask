@@ -91,7 +91,7 @@ function makeFlow(t, {
     "@/utils/helperFunctions/helperFunctions": {},
     "../General/useUndo": { useUndoContext: () => ({ performActionAndStoreUndoData: () => {} }) },
     "next/navigation": nextNavigation,
-    axios: {},
+    "@/lib/httpClient": {},
     "@prisma/client": {},
     "@/utils/axiosClient": {},
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
@@ -290,11 +290,11 @@ for (const [name, changes] of [
   });
 }
 
-test("the early fallback does not change directly opened tickets", t => {
+test("E on a directly opened ticket archives the Inbox notification the cache still holds", t => {
   const flow = makeFlow(t, { inboxFlow: null });
   flow.pressE();
-  assert.deepEqual(flow.archived, []);
-  assert.deepEqual(flow.navigations, []);
+  assert.deepEqual(flow.archived, [{ item: notification, mode: "Notification" }]);
+  assert.deepEqual(flow.navigations, [["Refresh"]]);
 });
 
 test("a second E cannot reuse removed membership, even through the original handler", t => {
@@ -306,11 +306,11 @@ test("a second E cannot reuse removed membership, even through the original hand
   assert.equal(flow.navigations.length, 1);
 });
 
-test("a known zero membership count does not reuse a stale Inbox row", t => {
+test("a zero membership count still archives the Inbox row the cache holds", t => {
   const flow = makeFlow(t, { currentTask: { ...task, _count: { notifications: 0 } } });
   flow.pressE();
-  assert.deepEqual(flow.archived, []);
-  assert.deepEqual(flow.navigations, []);
+  assert.deepEqual(flow.archived, [{ item: notification, mode: "Notification" }]);
+  assert.deepEqual(flow.navigations, [["Replace", "/detail/project-15/7003?inboxFlow=true"]]);
 });
 
 test("the early fallback only consults the current account's Inbox cache", t => {

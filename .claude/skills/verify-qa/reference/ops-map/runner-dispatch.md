@@ -80,7 +80,7 @@ Remove only the isolated tmux server and temporary QA state.
 Entry points: installed `runner-pickup run <n>` (queue only),
 `runner-pickup drain <n>` (one audited move), and keeper startup.
 The recovery epoch is recorded only after successfully lifting a real freeze;
-see `docs/ci.md`. Never invent a shared epoch to make a real ticket eligible.
+see `docs/ci/12-resuming-runners-after-a-freeze.md` (built into `docs/ci.md`). Never invent a shared epoch to make a real ticket eligible.
 
 For live proof, use disposable Fleet Infra fixtures assigned only to this
 runner, clearly marked as synthetic. Give both a same-runner freeze-block

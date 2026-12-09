@@ -27,7 +27,7 @@ const handler: NextApiHandler = async (
       });
       return res.status(200).json(response);
     } catch (error) {
-      console.log(error);
+      console.error("[users/onboardingStatus/update] request failed");
       return res.status(400).json({ message: JSON.stringify(error) });
     }
   } else {

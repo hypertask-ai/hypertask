@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
 import {
@@ -20,11 +20,10 @@ export function useNewTaskWriteChips(
     staleTime: 60_000,
     queryFn: async () =>
       (
-        await axios.get<{ templates: TaskTemplateSummary[] }>(
-          "/api/task-templates",
-          { params: { projectId } },
+        await getJson<{ templates: TaskTemplateSummary[] }>(
+          projectId === undefined ? "/api/task-templates" : `/api/task-templates?projectId=${encodeURIComponent(projectId)}`,
         )
-      ).data.templates,
+      ).templates,
   });
   return useMemo(() => buildNewTaskWriteChips(data), [data]);
 }

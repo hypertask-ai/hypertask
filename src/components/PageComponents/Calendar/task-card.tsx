@@ -337,7 +337,7 @@ export function DaySection({
              strokeWidth={1.75}/>
             <Tooltip
               {...(calendarConfig.ui.day_section.tooltip
-                .add_button as unknown as any)}
+                .add_button)}
             />
           </div>
         )}

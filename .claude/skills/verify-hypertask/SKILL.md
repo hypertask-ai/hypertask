@@ -129,7 +129,7 @@ or a local build never stands in.
 
 **Visual Regression** covers heavy UI. Heavy runs only in GitHub Actions, never on the VPS and
 never locally. On a non-draft PR to production the comparison is the `visual-compare` job in
-`.github/workflows/ci-tests.yml`: it reuses the one build `browser-build` published and diffs
+`.github/workflows/ci-tests.yml` (a job of its own, apart from the `ci-checks` lanes): it reuses the one build `browser-build` published and diffs
 each screen against the production baseline, so a screen change costs one build. The
 `Visual Regression` workflow (`.github/workflows/visual-regression.yml`) never runs on a PR;
 it owns the production baseline capture, the Monday schedule and manual dispatches, and its

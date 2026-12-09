@@ -56,7 +56,7 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
   "@/lib/api/typedClient": { getTaskCycle: noop },
-  axios: { default: {} },
+  "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
   "@/lib/errors/userError": { notifyError: noop },
 

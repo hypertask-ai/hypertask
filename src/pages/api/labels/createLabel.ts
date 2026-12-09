@@ -130,7 +130,7 @@ export default  async function handler(
         }
         await createLabelActivity({
           userObj,
-          toTaskLabel: labelToCheck as any,
+          toTaskLabel: labelToCheck,
           taskId,
           status: "Created",
           transaction: tx,
@@ -165,7 +165,7 @@ export default  async function handler(
     void broadcastBoardChange(projectId, { originUserId: userObj.id })
     return res.status(200).json(taskLabels)
   } catch (error) {
-      console.log(error)
+      console.error("[labels/createLabel] request failed")
       if (error instanceof Error && error.message === "Task not found") {
         return res.status(404).json({ message: error.message });
       }

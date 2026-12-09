@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { findLinkableTicketRefs, applyTicketRefLinks, buildUnambiguousRefMap, markAiDetailAnchors } from "./ticketRefLinker.ts";
+import { createRequire } from "node:module";
+const { findLinkableTicketRefs, applyTicketRefLinks, buildUnambiguousRefMap, markAiDetailAnchors } = createRequire(import.meta.url)("./ticketRefLinker.ts") as typeof import("./ticketRefLinker");
 
 assert.deepStrictEqual(
   findLinkableTicketRefs("<p>See HTPR-1234 for details.</p>"),

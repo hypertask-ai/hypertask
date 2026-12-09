@@ -266,7 +266,7 @@ export async function POST(request: NextRequest) {
       stripe_customer_id: "",
       joinedAt: new Date(),
       UserSettingId: "",
-      UserSetting: {} as any,
+      UserSetting: {} as IUser["UserSetting"],
     };
 
     let lastAssignStatus = "Assigned";

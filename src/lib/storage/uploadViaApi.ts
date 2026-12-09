@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse, postFormDataWithResponse } from "@/lib/httpClient";
 
 import {
   isHeicByMetadata,
@@ -42,9 +42,10 @@ type UploadUrlApiResponse = {
 };
 
 function throwReadableUploadError(error: unknown): never {
-  if (axios.isAxiosError(error) && error.response?.status === 413) {
+  const response = (error as { response?: { status: number; data?: unknown } } | null)?.response;
+  if (response?.status === 413) {
     const serverMessage = (
-      error.response.data as { error?: string } | undefined
+      response.data as { error?: string } | undefined
     )?.error;
     throw new UploadTooLargeError(
       typeof serverMessage === "string" && serverMessage
@@ -126,8 +127,7 @@ async function requestUploadTickets(
   files: BatchEntry[],
   issueTaskLinkReceipts = false,
 ): Promise<{ uploads: DirectUploadTicket[]; grant: string }> {
-  const response = await axios
-    .post<UploadUrlApiResponse>("/api/tasks/uploadUrl", {
+  const response = await postJsonWithResponse<UploadUrlApiResponse>("/api/tasks/uploadUrl", {
       files: files.map(({ file, previewOfIndex }) => ({
         name: file.name,
         size: file.size,
@@ -139,7 +139,7 @@ async function requestUploadTickets(
         : {}),
     })
     .catch((error: unknown) => {
-      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const status = (error as { response?: { status: number } } | null)?.response?.status;
       if (status === undefined || status >= 500) {
         throw new DirectUploadUnavailableError("Could not reach the upload service");
       }
@@ -166,12 +166,11 @@ async function uploadFilesViaBufferedApi(
     formData.append("files", file, file.name);
   }
 
-  const response = await axios.post<UploadApiResponse>(
+  const response = await postFormDataWithResponse<UploadApiResponse>(
     "/api/tasks/n8nUpload",
     formData,
     {
       headers: {
-        "Content-Type": "multipart/form-data",
         ...(issueTaskLinkReceipts
           ? { "x-upload-purpose": "task-attachment-link" }
           : {}),
@@ -207,7 +206,7 @@ async function finalizeUploads(
   issueTaskLinkReceipts = false,
 ): Promise<string[]> {
   if (keep.length === 0 && discard.length === 0) return [];
-  const request = axios.post<UploadApiResponse>("/api/tasks/uploadFinalize", {
+  const request = postJsonWithResponse<UploadApiResponse>("/api/tasks/uploadFinalize", {
     grant,
     keep,
     discard,

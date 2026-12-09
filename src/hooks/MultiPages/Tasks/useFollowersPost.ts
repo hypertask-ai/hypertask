@@ -2,7 +2,7 @@ import { useGetAllFollowers } from "@/hooks/Task Detail/useGetFollowers";
 import { ITask } from "@/models/model";
 import { currentUserAtom } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
-import axios from "axios";
+import { postJson, postJsonWithResponse } from "@/lib/httpClient";
 import { useRecoilState } from "@/lib/state";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import toast from "react-hot-toast";
@@ -23,7 +23,7 @@ const useFollowers = (task: ITask) => {
     );
 
     try {
-      const response = await axios.post("/api/follower/createFollower", {
+      const response = await postJsonWithResponse("/api/follower/createFollower", {
         userId,
         taskId,
         mentionById: currentUser.id,
@@ -50,7 +50,7 @@ const useFollowers = (task: ITask) => {
 
   const PostMention = (userId: number, taskId: number, commentId?: number) => {
     try {
-      axios.post("/api/comments/createMention", {
+      postJson("/api/comments/createMention", {
         userId,
         taskId,
         mentionedBy: currentUser.id,
@@ -75,7 +75,7 @@ const useFollowers = (task: ITask) => {
 
   async function handleAgentMention(agentId: string, taskId: number) {
     try {
-      const response = await axios.post("/api/follower/createFollower", {
+      const response = await postJsonWithResponse("/api/follower/createFollower", {
         agentId,
         taskId,
         mentionById: currentUser.id,
@@ -95,7 +95,7 @@ const useFollowers = (task: ITask) => {
     taskId?: number;
   }) {
     try {
-      axios.post("/api/notifications/sendEmailToFollower", { ...body });
+      postJson("/api/notifications/sendEmailToFollower", { ...body });
     } catch (error) {
       console.log("🚀 ~ sendEmailToFollower ~ error:", error);
     }
