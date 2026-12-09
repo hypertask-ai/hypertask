@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
 import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
+import { foldFlagOnExtended } from "./fold-flag-on.mjs";
 
 const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
 const GUARDED_TAGS = new Set(["SPEED", "COST", "POLISH", "CLEANUP"]);
@@ -2212,6 +2213,7 @@ function flagCall(initializer, symbol, checker) {
 }
 
 export function forceFlagOn(path, source, symbol) {
+  if (!source.includes(symbol)) return source;
   const file = parseSource(path, source);
   if (!file) return null;
   const options = { noResolve: true, allowJs: true, jsx: typescript.JsxEmit.Preserve, target: typescript.ScriptTarget.Latest };
@@ -2593,7 +2595,10 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const head = showAt(headSha, row.path);
     if (base == null || head == null) return null;
     const folded = symbols.reduce((cur, symbol) => cur == null ? null : forceFlagOn(row.path, cur, symbol), base);
-    if (folded == null || folded !== head || folded === base) return null;
+    const matchesForce = folded != null && folded === head && folded !== base;
+    const extended = matchesForce ? folded : symbols.reduce((cur, symbol) => cur == null ? null : foldFlagOnExtended(row.path, cur, symbol, typescript), base);
+    const matchesExtended = extended != null && extended === head && extended !== base;
+    if (!matchesForce && !matchesExtended) return null;
   }
   let baseModes = {};
   try {
