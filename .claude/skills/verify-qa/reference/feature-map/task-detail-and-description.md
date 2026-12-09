@@ -11,7 +11,7 @@
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
 - `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
-- `cached-static-first` With `htpr-7395-cached-static-first` on (Everyone), a cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path. Off mounts the editor immediately. The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`.
+- `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
 - `ticket-first-screen` With `htpr-7627-ticket-first-screen` on (Owner + QA), a full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed.
 - `summary-on-view` With `htpr-7848-summary-on-view` on (Owner + QA), a ticket change only marks the AI summary out of date. Opening the ticket schedules one refresh, at most once a minute, five seconds later. Stripe checkout marks that team's tickets out of date instead of generating summaries. Off keeps the scheduled runs.
@@ -112,11 +112,10 @@ Off proof: `tests/htpr-7318-ticket-chat-reminder.test.cjs`.
 
 ### Cached description, first screen, and summary on view
 
-With `htpr-7395-cached-static-first` on, open a ticket that was already
-loaded. The saved description is visible before the rich editor mounts.
-Reload a ticket whose editor module is already warm and the editor mounts
-without that wait. Do not switch `htpr-7395-cached-static-first` Off.
-Off proof: `tests/htpr-7395-cached-static-first.test.cjs`.
+Open a ticket that was already loaded. The saved description is visible before
+the rich editor mounts. Reload a ticket whose editor module is already warm and
+the editor mounts without that wait.
+Proof: `tests/htpr-7395-cached-static-first.test.cjs`.
 
 With `htpr-7627-ticket-first-screen` on, load a ticket document as that
 account, not as an RSC request, and with the board display cookie set. The

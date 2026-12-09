@@ -1,13 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const directory = "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/";
 const MobileViewContext = React.createContext(false);
 const styles = { hellow: "hellow", editorContainer: "editorContainer", readOnlyDescription: "readOnlyDescription", unstacked: "unstacked" };
@@ -45,14 +42,7 @@ const mocks = {
   "../PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer": {},
   "./Components/EmojiGifPicker": { default: empty },
 };
-function load(relative) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relative), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)(name => name in mocks ? { __esModule: true, ...mocks[name] } : require(name), loaded, loaded.exports);
-  return loaded.exports;
-}
+const load = (relative) => loadModule(relative, mocks);
 const { StaticDescriptionFrame } = load(`${directory}StaticDescriptionShell.tsx`);
 mocks["./TiptapEditor"] = load("src/components/RTE/Components/TiptapEditor.tsx");
 mocks["./Components/TiptapMainContainer"] = load("src/components/RTE/Components/TiptapMainContainer.tsx");

@@ -1,45 +1,28 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const { NextRequest } = require("next/server");
-
-const root = path.resolve(__dirname, "..");
-let jitiEntryId = 0;
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadRoute({ staleIds, failingIds = [] }) {
   const calls = { attempted: [], maxInFlight: 0 };
   let inFlight = 0;
-  for (const relativePath of [
-    "src/app/api/cron/cleanup-guests/route.ts",
-    "src/lib/demo/cleanupGuest.ts",
-    "src/lib/cronAuthorization.ts",
-  ]) {
-    delete require.cache[path.join(root, relativePath)];
-  }
-  stubModule("src/lib/cronAuthorization.ts", {
-    hasValidCronAuthorization: (header, secret) => header === `Bearer ${secret}`,
-  });
-  stubModule("src/lib/demo/cleanupGuest.ts", {
-    findStaleGuestIds: async () => staleIds,
-    deleteGuestCascade: async (guestId) => {
-      calls.attempted.push(guestId);
-      inFlight += 1;
-      calls.maxInFlight = Math.max(calls.maxInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, (guestId % 3) * 2));
-      inFlight -= 1;
-      if (failingIds.includes(guestId)) throw new Error(`boom ${guestId}`);
+  const route = loadModule("src/app/api/cron/cleanup-guests/route.ts", {
+    "@/lib/cronAuthorization": {
+      hasValidCronAuthorization: (header, secret) => header === `Bearer ${secret}`,
+    },
+    "@/lib/demo/cleanupGuest": {
+      findStaleGuestIds: async () => staleIds,
+      deleteGuestCascade: async (guestId) => {
+        calls.attempted.push(guestId);
+        inFlight += 1;
+        calls.maxInFlight = Math.max(calls.maxInFlight, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, (guestId % 3) * 2));
+        inFlight -= 1;
+        if (failingIds.includes(guestId)) throw new Error(`boom ${guestId}`);
+      },
     },
   });
-  const jiti = require("jiti")(
-    path.join(root, `tests/jiti-cleanup-guests-${++jitiEntryId}.cjs`),
-    { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
-  );
-  return { route: jiti(path.join(root, "src/app/api/cron/cleanup-guests/route.ts")), calls };
+  return { route, calls };
 }
 
 const request = () =>

@@ -1,7 +1,5 @@
 import { ISection } from '@/models/model'
 import prisma from '@/lib/prisma'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_7036_CTRLK_COLUMN_DELETE_KEEPS_CARDS_FLAG } from '@/lib/flags/keys'
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import * as sectionService from './sectionService'
 
@@ -24,7 +22,7 @@ const sectionUpdate = async (
     return { status: 403, json: { message: 'Forbidden' } }
   }
 
-  if (newSection.deleted === true && await isFeatureEnabled(HTPR_7036_CTRLK_COLUMN_DELETE_KEEPS_CARDS_FLAG, _userId)) {
+  if (newSection.deleted === true) {
     const result = await sectionService.deleteSection({ sectionId, projectId: section.projectId, userId: _userId })
     return { status: result.status, json: { projectId: section.projectId, ...result.json } }
   }

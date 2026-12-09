@@ -1,10 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
-const root = path.resolve(__dirname, '..');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { load } = require('./task-route-loader.cjs');
 
 const WRITE_ACCESS = { writeAccessFor: 7 };
@@ -36,11 +32,6 @@ function loadSetter(file, field) {
     '@/lib/prisma': { default: { agent: { findFirst: async () => ({ crossTeamHomeTeamId: null }) }, member: { findMany: async () => [] } } },
     '@/lib/telemetry/signupAnalytics': { recordServerCapture: () => {} },
   });
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
   const activity = { __esModule: true, default: () => {} };
   const stubs = {
     '@/lib/auth/agentScope': scope,
@@ -55,10 +46,7 @@ function loadSetter(file, field) {
       taskWriteAccessWhere: (...args) => { accessArgs.push(args); return WRITE_ACCESS; },
     },
   };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports, require: (id) => stubs[id] ?? require(id),
-    console: { log() {}, error() {} }, Headers, Date,
-  }, { filename });
+  const loaded = { exports: loadModule(file, stubs) };
   async function call(body) {
     const res = { statusCode: 0, status(code) { this.statusCode = code; return this; }, json() { return this; } };
     await loaded.exports.default({ method: 'POST', headers: {}, body }, res);
