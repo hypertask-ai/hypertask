@@ -81,9 +81,9 @@ function CopyableField({
     try {
       await navigator.clipboard.writeText(value);
       toast.success(`${copyLabel} copied to clipboard.`);
-    } catch (err) {
+    } catch {
       if (useSharedErrorHandler) {
-        notifyError(err, { action: "cli_auth.copy", fallback: "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).", bucket: "user" });
+        notifyError(undefined, { action: "cli_auth.copy", fallback: "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).", bucket: "user" });
       } else {
         toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
       }

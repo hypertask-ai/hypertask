@@ -88,6 +88,7 @@ test("CLI auth copy and connect popups go through notifyError behind the flag", 
     && node.expression.text === "notifyError")
     .find((call) => call.getText().includes("cli_auth.copy"));
   assert.ok(copyAction, "the clipboard failure is routed through notifyError");
+  assert.equal(copyAction.arguments[0].getText(), "undefined", "a clipboard refusal drops the raw browser error so the manual-copy fallback is shown");
   const copyOptions = copyAction.arguments[1];
   assert.ok(descendants(copyOptions, (node) => ts.isPropertyAssignment(node)
     && node.name.text === "bucket"
