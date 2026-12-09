@@ -1,5 +1,5 @@
 import type { McpTaskAssignee } from "@/lib/mcp/tasks/types";
-import type { InlineAttachmentOutcome } from "./attachment.service";
+import type { AttachmentUploadItem, InlineAttachmentOutcome } from "./attachment.service";
 
 export interface PutAwayTaskResponse {
   success: true;
