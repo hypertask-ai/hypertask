@@ -64,8 +64,6 @@ import {
   shouldLearnBoardMemoryFromAiMode,
 } from "@/lib/ai/boardMemoryClient";
 import { notifyError } from "@/lib/errors/userError";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 
 const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   id,
@@ -91,7 +89,6 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   onTurnOffTask,
   onTurnOffPermanently,
 }) => {
-  const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
   const {
     aiMode,
     userPrompt,
@@ -348,7 +345,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
         case "AcceptDescTitle": {
           const result = extractTitleAndDescription(currentDisplayResponse);
           AISaveHandler(result.description, currentItem?.attachments);
-          returnTitleAndDescription?.(result.title ?? "", result.description, undefined, taskWriterMemoryEnabled ? firstBrief ?? userPrompt : undefined);
+          returnTitleAndDescription?.(result.title ?? "", result.description, undefined, firstBrief ?? userPrompt);
           clearHistory();
           break;
         }
@@ -368,7 +365,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
             assignees: result.assignees,
             dueDate: result.dueDate,
             startDate: result.startDate,
-          }, taskWriterMemoryEnabled ? firstBrief ?? userPrompt : undefined);
+          }, firstBrief ?? userPrompt);
           clearHistory();
           break;
         }
@@ -393,7 +390,6 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
       returnTitleAndDescription,
       firstBrief,
       userPrompt,
-      taskWriterMemoryEnabled,
       sendAIRequest,
       projectId,
       projectLabels,

@@ -3,7 +3,6 @@ const path = require("node:path");
 const { test } = require("node:test");
 const React = require("react");
 
-const invokeSkillsFlag = "htpr-7312-ctrlj-skills";
 const menuId = "ht-taskwriter-skill-menu";
 const skills = [
   { slug: "deeper", name: "deeper", description: "Turn a task into a deeper version, not a bigger one.", enabled: true, projectId: null },
@@ -11,7 +10,7 @@ const skills = [
 ];
 const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 
-async function withSkillMenu(t, { invokeSkills = true } = {}, check) {
+async function withSkillMenu(t, check) {
   await withPalette(t, { tab: "compose" }, async (palette) => {
     const skillRequests = [];
     const previousGetComputedStyle = global.getComputedStyle;
@@ -21,8 +20,6 @@ async function withSkillMenu(t, { invokeSkills = true } = {}, check) {
       skillRequests.push(String(url));
       return { ok: true, status: 200, json: async () => ({ skills }) };
     };
-    palette.flags[invokeSkillsFlag] = invokeSkills;
-    await palette.rerender();
     const typeAndWait = async (value) => {
       await palette.type(value);
       await React.act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
@@ -32,7 +29,7 @@ async function withSkillMenu(t, { invokeSkills = true } = {}, check) {
 }
 
 test("typing / in Ctrl+J shows the skill picker with the matching skill", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, menu }) => {
+  await withSkillMenu(t, async ({ typeAndWait, menu }) => {
     await typeAndWait("Improve search /dee");
     assert.ok(menu(), "the skill picker opens after a / token");
     assert.match(menu().textContent, /SKILL\/deeper/);
@@ -41,7 +38,7 @@ test("typing / in Ctrl+J shows the skill picker with the matching skill", async 
 });
 
 test("Enter on the picker inserts the skill and does not create the ticket", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, press, input, menu, requests }) => {
+  await withSkillMenu(t, async ({ typeAndWait, press, input, menu, requests }) => {
     await typeAndWait("Improve search /dee");
     await press("Enter", { code: "Enter" });
     assert.equal(input().value, "Improve search /deeper ");
@@ -51,7 +48,7 @@ test("Enter on the picker inserts the skill and does not create the ticket", asy
 });
 
 test("Enter that confirms an IME composition is left to the input method", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, press, input, requests }) => {
+  await withSkillMenu(t, async ({ typeAndWait, press, input, requests }) => {
     await typeAndWait("Improve search /dee");
     await press("Enter", { code: "Enter", isComposing: true });
     assert.equal(input().value, "Improve search /dee", "the picker does not replace text mid-composition");
@@ -60,7 +57,7 @@ test("Enter that confirms an IME composition is left to the input method", async
 });
 
 test("Escape closes only the picker and keeps Ctrl+J open with the draft", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, press, input, menu, values }) => {
+  await withSkillMenu(t, async ({ typeAndWait, press, input, menu, values }) => {
     await typeAndWait("Draft /dee");
     await press("Escape", { code: "Escape" });
     assert.equal(menu(), null);
@@ -70,7 +67,7 @@ test("Escape closes only the picker and keeps Ctrl+J open with the draft", async
 });
 
 test("Tab picks the skill instead of switching to Search in the New Task window", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, press, input, values }) => {
+  await withSkillMenu(t, async ({ typeAndWait, press, input, values }) => {
     await typeAndWait("/dee");
     await press("Tab", { code: "Tab" });
     assert.equal(input().value, "/deeper ");
@@ -79,20 +76,10 @@ test("Tab picks the skill instead of switching to Search in the New Task window"
 });
 
 test("still allowed: Ctrl+Enter without a / token creates the ticket", async (t) => {
-  await withSkillMenu(t, {}, async ({ typeAndWait, press, menu, requests }) => {
+  await withSkillMenu(t, async ({ typeAndWait, press, menu, requests }) => {
     await typeAndWait("Improve search");
     assert.equal(menu(), null);
     await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests.length, 1);
   });
 });
-
-for (const [name, options] of [["Ctrl+J skills off", { invokeSkills: false }]]) {
-  test(`${name}: no skill picker and no skill lookup`, async (t) => {
-    await withSkillMenu(t, options, async ({ typeAndWait, menu, skillRequests }) => {
-      await typeAndWait("Improve search /dee");
-      assert.equal(menu(), null);
-      assert.equal(skillRequests.filter((url) => url.includes("skill")).length, 0);
-    });
-  });
-}

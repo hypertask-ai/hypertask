@@ -1,5 +1,5 @@
 import {
-  canShowGuestWriterIntro, copyOpeningViewDefaults, descriptionText, createDefaultFormValues, getDefaultViewFieldOwnership, getProjectViewFields, hasFormChanges, buildCreateTaskPayload, buildProcessedPayload, buildFollowerPayloads, type IProccessed,
+  canShowGuestWriterIntro, copyOpeningViewDefaults, descriptionText, createDefaultFormValues, getDefaultViewFieldOwnership, getProjectViewFields, hasFormChanges, buildCreateTaskPayload, buildProcessedPayload, buildTaskWriterSnapshot, processTaskFollowers, sendTaskFollowerMention, buildHyperMentionTaskCreateRequest, type IProccessed,
 } from "./createTaskModalStateHelpers";
 import { HTPR_8031_AUTO_TITLE_FLAG } from "@/lib/flags/definitions/htpr-8031-auto-title";
 import { describeTaskWriterStreamFailure } from "@/utils/helperFunctions/describeTaskWriterFailure";
@@ -36,7 +36,6 @@ import { useRecoilState, useSetRecoilState } from "@/lib/state";
 import useAddDeleteTaskInBoards from "../useAddDeleteTaskInBoards";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG } from "@/lib/flags/definitions/htpr-7650-ai-chat-open-switches";
-import axios from "axios";
 import { usePathname, useRouter } from "next/navigation";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { shouldShowGuestWriterIntro } from "@/lib/demo/guestBoardBuild";
@@ -63,8 +62,6 @@ import {
   recordBoardMemorySignal,
   type TaskWriterSnapshotSource,
 } from "@/lib/ai/boardMemoryClient";
-import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
-import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { createDictationCoordinator } from "@/lib/dictationCoordinator";
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
 import {
@@ -73,6 +70,7 @@ import {
 } from "@/lib/analytics/productPerformance";
 import { createAutoTitleGenerationCoordinator } from "@/lib/ai/autoTitleGeneration";
 import { bindCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
+import { getJsonWithResponse, postJson, postJsonWithResponse } from "@/lib/httpClient";
 
 const useCreateTaskModalGlobalStates = () => {
   const autoTitleRecoveryEnabled = useFlag(HTPR_8031_AUTO_TITLE_FLAG);
@@ -120,8 +118,6 @@ const useCreateTaskModalGlobalStates = () => {
   const saveEpochRef = useRef(0);
   const generatedTitleTrackerRef = useRef(createAiTitleEditTracker());
   const taskWriterFieldDiffTrackerRef = useRef(createTaskWriterFieldDiffTracker());
-  const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
-  const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const autoTitleCoordinatorRef = useRef<ReturnType<
     typeof createAutoTitleGenerationCoordinator
   > | null>(null);
@@ -161,14 +157,8 @@ const useCreateTaskModalGlobalStates = () => {
     getAiModelOptionById(improveWritingOptionIds.teamScoped, haiku55Enabled) ??
     getAiModelOptionById(improveWritingOptionIds.global, haiku55Enabled) ??
     (haiku55Enabled ? getAiModelOptionById(_currentProject?.ai_custom_instructions?.[0]?.model_selected, true) : undefined);
-  const improveWritingModel =
-    improveWritingOption?.id ??
-    _currentProject?.ai_custom_instructions?.[0]?.model_selected ??
-    defaultModelOption.id;
-  const improveWritingSource =
-    improveWritingOption?.source ??
-    _currentProject?.ai_custom_instructions?.[0]?.source_selected ??
-    defaultModelOption.source;
+  const improveWritingModel = improveWritingOption?.id ?? _currentProject?.ai_custom_instructions?.[0]?.model_selected ?? defaultModelOption.id;
+  const improveWritingSource = improveWritingOption?.source ?? _currentProject?.ai_custom_instructions?.[0]?.source_selected ?? defaultModelOption.source;
   const { goToProjectShortcut } = useProjectQuery()
   const pathname = usePathname();
 
@@ -201,6 +191,7 @@ const useCreateTaskModalGlobalStates = () => {
   const setNewTicketPath = useSetRecoilState(aiChatNewTicketPathAtom);
   let rememberNewTicketForChat: (path: string) => void = () => {};
   if (useFlag(HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG)) rememberNewTicketForChat = setNewTicketPath;
+  const followerRequests = { notify: postJsonWithResponse, send: postJson };
   const sectionDefaultsRequestRef = useRef<AbortController | null>(null);
 
   const toggleRecording = (val: boolean) => setIsRecording(val);
@@ -220,11 +211,7 @@ const useCreateTaskModalGlobalStates = () => {
     lastDescriptionTextRef.current = descriptionText(defaultFormValues.description);
     formValuesRef.current = defaultFormValues;
     editedViewFieldsRef.current = { ...defaultViewFieldOwnership };
-    openingViewDefaultsRef.current = {
-      ...defaultFormValues,
-      assignees: [...defaultFormValues.assignees],
-      tags: defaultFormValues.tags?.slice(),
-    };
+    openingViewDefaultsRef.current = copyOpeningViewDefaults(defaultFormValues);
     setIsGeneratingTitle(false);
     setTaskWriterFilled(false);
     setFormValues(defaultFormValues);
@@ -266,20 +253,14 @@ const useCreateTaskModalGlobalStates = () => {
 
   const recordTaskWriterDraft = useCallback(
     (note: string, draft: TaskWriterSnapshotSource) => {
-      if (!taskWriterMemoryEnabled) return;
       const form = formValuesRef.current;
-      const generated = Object.fromEntries(
-        Object.entries(draft).filter(
-          ([, value]) => value !== undefined && value !== null && value !== "",
-        ),
-      );
       taskWriterFieldDiffTrackerRef.current.record(
         note,
-        { ...form, ...generated },
+        buildTaskWriterSnapshot(form, draft),
         form.currentProject?.id,
       );
     },
-    [taskWriterMemoryEnabled],
+    [],
   );
 
   const applyTaskWriterTitle = useCallback((title: string) => {
@@ -326,33 +307,25 @@ const useCreateTaskModalGlobalStates = () => {
       project.ai_custom_instructions?.[0]?.source_selected ??
       titleDefaultOption.source;
 
-    const response = await fetch(taskWriterRoute, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal,
-      body: JSON.stringify({
-        ...buildTaskWriterRequestScope(project, deriveCurrentBoardBilling(project)),
-        PROMPT:
-          "Write a title for the task described below. Use only details from the description, do not invent any. Keep the title under 80 characters.\n\nTask description:\n" +
-          plainDescription,
-        customInstructions:
-          project.ai_custom_instructions?.[0]?.customInstruction ?? "",
-        sourceSelected: titleSource,
-        modelSelected: titleModel,
-        modelOptionId: titleModel,
-        aiMode: "AiTaskWriter",
-        ...(autoTitleRecoveryEnabled ? { requestKind: "auto-title" } : {}),
-        images64: [],
-        pdfs64: [],
-        docx64: [],
-        taskIds: [],
-        taskDescription: description,
-        taskTitle: "",
-      }),
-    });
-    if (!response.ok) throw new Error("Title generation is unavailable");
-
-    const generatedHtml = await response.text();
+    const { data: generatedHtml } = await postJsonWithResponse<string>(taskWriterRoute, {
+      ...buildTaskWriterRequestScope(project, deriveCurrentBoardBilling(project)),
+      PROMPT:
+        "Write a title for the task described below. Use only details from the description, do not invent any. Keep the title under 80 characters.\n\nTask description:\n" +
+        plainDescription,
+      customInstructions:
+        project.ai_custom_instructions?.[0]?.customInstruction ?? "",
+      sourceSelected: titleSource,
+      modelSelected: titleModel,
+      modelOptionId: titleModel,
+      aiMode: "AiTaskWriter",
+      ...(autoTitleRecoveryEnabled ? { requestKind: "auto-title" } : {}),
+      images64: [],
+      pdfs64: [],
+      docx64: [],
+      taskIds: [],
+      taskDescription: description,
+      taskTitle: "",
+    }, { signal });
     if (autoTitleRecoveryEnabled) {
       const failure = describeTaskWriterStreamFailure(generatedHtml);
       if (failure) throw new Error(failure);
@@ -568,8 +541,7 @@ const useCreateTaskModalGlobalStates = () => {
     titleGenerationMs?: number | null,
   ) => {
     const formValuesAtSave = formValuesOverride ?? formValues;
-    let measuredTitleMs: number | null = null;
-    if (aiStepTimingEnabled) measuredTitleMs = titleGenerationMs ?? null;
+    const measuredTitleMs: number | null = titleGenerationMs ?? null;
     const traceScope =
       currentUser?.id && formValuesAtSave.currentProject?.id
         ? beginTaskCreatePerformanceTrace({
@@ -607,7 +579,7 @@ const useCreateTaskModalGlobalStates = () => {
       { ...formValuesAtSave, title: savedTitle },
       formValuesAtSave.currentProject?.id,
     );
-    if (fieldDiffSignal && taskWriterMemoryEnabled) {
+    if (fieldDiffSignal) {
       void recordBoardMemorySignal(
         formValuesAtSave.currentProject?.id,
         fieldDiffSignal
@@ -617,42 +589,36 @@ const useCreateTaskModalGlobalStates = () => {
       "MENTION_PROJECT_ID",
       (formValuesAtSave.currentProject?.id ?? "").toString()
     );
-
     if (result.hyperMention)
-      postHyperMention("Description", "Create", {
-        ownerId: task.userId,
-        projectId: task.project?.id ?? -1,
-        teamId: task.project?.teamId ?? -1,
-        text: result.html,
-        currentUser: currentUser ?? undefined,
-        teamTitle: task.project?.team?.title ?? "",
-        taskIds: [
-          task.id,
-          task.parentTask?.id,
-          ...(task.relatedTasks.json || []).flatMap(
-            (item: any) => item.targetTask?.id
-          ),
-        ].filter(Boolean),
-        sourceSelected:
-          result.hyperMention.modelSource ?? improveWritingSource,
-        modelSelected:
-          result.hyperMention.modelOptionId ?? improveWritingModel,
-        modelOptionId: result.hyperMention.modelOptionId,
-        modelMentionLabel: result.hyperMention.modelLabel,
-        attachments: formValuesAtSave.attachments,
-        taskDescription: result.html,
-        taskTitle: task.title,
-      });
+      postHyperMention(
+        "Description",
+        "Create",
+        buildHyperMentionTaskCreateRequest(result, task, formValuesAtSave, currentUser, {
+          model: improveWritingModel,
+          source: improveWritingSource,
+        })
+      );
 
     setNewTaskCreated(task);
     setCreateTaskFromComment(undefined);
     const taskUrl = `/detail/project-${formValuesAtSave.currentProject?.id}/${task.uniqueIndex}`;
     rememberNewTicketForChat(taskUrl);
     router.prefetch(taskUrl);
-    processFollowers(result, task, formValuesAtSave.assignees);
+    processTaskFollowers(
+      result,
+      task,
+      formValuesAtSave.assignees,
+      currentUser,
+      followerRequests
+    );
     if (result.agentMentions && result.agentMentions.length > 0) {
       result.agentMentions.forEach((agentId: string) => {
-        handleAgentMention(agentId, task.id);
+        void sendTaskFollowerMention(
+          agentId,
+          task.id,
+          currentUser.id,
+          followerRequests
+        );
       });
     }
 
@@ -673,73 +639,7 @@ const useCreateTaskModalGlobalStates = () => {
     improveWritingModel,
     improveWritingSource,
     rememberNewTicketForChat,
-    taskWriterMemoryEnabled,
   ]);
-
-  const processFollowers = (
-    result: any,
-    task: ITask,
-    assignees: IForm["assignees"] = formValues.assignees,
-  ) => {
-    buildFollowerPayloads(result, task).forEach((x: any) => {
-      const userIdExists = assignees.some(
-        (assignee: any) => assignee.id === x.userId
-      );
-      if (!userIdExists) {
-        PostFollower(x.userId, task);
-      }
-    });
-  };
-
-  async function handleAgentMention(agentId: string, taskId: number) {
-    try {
-      const response = await axios.post("/api/follower/createFollower", {
-        agentId,
-        taskId,
-        mentionById: currentUser.id,
-      });
-    } catch (error) {
-      console.log("🚀 ~ handleAgentMention ~ error:", error);
-    }
-  }
-
-  const PostFollower = async (userId: number, task: ITask) => {
-    const path = `${process.env.NEXT_PUBLIC_BASEURL}/detail/project-${task.projectId}/${task.uniqueIndex}`;
-
-    const taskOwnerId = parseInt(task.userId as string);
-    console.log("already exist not", taskOwnerId === userId);
-    if (taskOwnerId === userId) {
-      console.log("you are owner");
-    } else {
-      try {
-        await axios
-          .post("/api/follower/createFollower", {
-            userId: userId,
-            taskId: task.id,
-            mentionById: currentUser?.id,
-          })
-          .then((response) => {
-            if (response.status === 200) {
-              try {
-                axios.post("/api/notifications/sendEmailToFollower", {
-                  receiver: userId,
-                  sender: currentUser?.displayName,
-                  taskTitle: task?.title,
-                  taskLink: path,
-                  taskId: task?.id,
-                });
-              } catch (error) {
-                console.log("error sending mail");
-              }
-            } else if (response.status === 201) {
-              console.log("You are Already in Assignees");
-            }
-          });
-      } catch (error) {
-        console.log(error);
-      }
-    }
-  };
 
   const getSectionInformation = useCallback(async () => {
     const projectId = formValues.currentProject?.id;
@@ -750,31 +650,31 @@ const useCreateTaskModalGlobalStates = () => {
     sectionDefaultsRequestRef.current = controller;
 
     try {
-      const response = await axios.get("/api/tasks/createGlobally", {
-        params: {
-          projectId,
-          sectionId: formValues.status?.sectionId,
-          position: createTaskModal.column_payload?.position ?? "top",
-        },
-        signal: controller.signal,
-      });
-      if (
-        response.status === 200 &&
-        sectionDefaultsRequestRef.current === controller
-      ) {
+      const query = new URLSearchParams({ projectId: String(projectId) });
+      if (formValues.status?.sectionId != null) {
+        query.set("sectionId", String(formValues.status.sectionId));
+      }
+      query.set("position", createTaskModal.column_payload?.position ?? "top");
+
+      const { data } = await getJsonWithResponse<{
+        sectionId: number;
+        section: string;
+        ranking: string;
+      }>(`/api/tasks/createGlobally?${query}`, { signal: controller.signal });
+      if (sectionDefaultsRequestRef.current === controller) {
         handleChange("status", {
-          sectionId: response.data.sectionId,
+          sectionId: data.sectionId,
           sectionIdx: 0,
-          sectionTitle: response.data.section,
-          ranking: response.data.ranking,
+          sectionTitle: data.section,
+          ranking: data.ranking,
         });
         if (initializeDefaults) {
           setInitializeDefaults(false);
           setCreateTaskModal((prev) => ({
             ...prev,
             column_payload: {
-              sectionId: response.data.sectionId,
-              sectionTitle: response.data.section,
+              sectionId: data.sectionId,
+              sectionTitle: data.section,
               position: "top",
             },
           }));
@@ -783,7 +683,7 @@ const useCreateTaskModalGlobalStates = () => {
         }
       }
     } catch (error) {
-      if (!axios.isCancel(error)) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
         console.error("Could not load create-task section defaults", error);
       }
     } finally {

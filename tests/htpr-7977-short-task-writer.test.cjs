@@ -12,15 +12,14 @@ const editorPrompts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.
 const taskPrompts = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
 const research = load(path.join(root, "src/app/api/ai/_lib/taskWriterBoardResearch.ts"));
 const registry = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
-const flag = "htpr-7977-short-task-writer";
 const shortRule = registry.renderPrompt("task-writer-short-style-rule");
 
-async function prepare({ enabled, aiMode = "AiTaskWriter", boardRules = "BOARD_RULES_SENTINEL", templates = [], note = "Fix the login button" }) {
+async function prepare({ aiMode = "AiTaskWriter", boardRules = "BOARD_RULES_SENTINEL", templates = [], note = "Fix the login button" }) {
   const checks = [];
   const stubs = {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      return key === flag && enabled;
+      return false;
     } },
     "@/lib/ai/prompts/registry": registry,
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, { fixed, suffix }) => fixed + suffix },
@@ -55,17 +54,12 @@ async function prepare({ enabled, aiMode = "AiTaskWriter", boardRules = "BOARD_R
   return { run: await prepareTaskWriterRun(body, 985), checks };
 }
 
-test("flag off keeps the production writer prompt and flag on appends only the short rule", async () => {
-  const off = await prepare({ enabled: false });
-  const on = await prepare({ enabled: true });
-  assert.equal(off.run.instructions, taskPrompts.createTaskWriterSystemPromptTemplate(`${editorPrompts.TASK_AUTHORING_WEB_STYLE}\n\n${research.TASK_WRITER_BOARD_RESEARCH_WEB_RULES}`));
-  assert.equal(on.run.instructions, `${off.run.instructions}\n\n${shortRule}`);
-  assert.equal(on.run.messages[0].content, off.run.messages[0].content);
-  assert.match(on.run.messages[0].content, /BOARD_RULES_SENTINEL/);
-  assert.match(on.run.messages[0].content, /Fix the login button/);
-  assert.equal(off.checks.some(([key]) => key === flag), true);
-  assert.ok(on.checks.some(([key, id]) => key === flag && id === 985));
-  assert.doesNotMatch(off.run.instructions, /TASK-SPECIFIC STRUCTURE AND LENGTH/);
+test("the writer prompt always ends with the short task-writer rule", async () => {
+  const { run, checks } = await prepare({});
+  assert.ok(run.instructions.endsWith(shortRule));
+  assert.equal(run.instructions.split(shortRule).length, 2);
+  assert.match(run.messages[0].content, /BOARD_RULES_SENTINEL/);
+  assert.match(run.messages[0].content, /Fix the login button/); assert.ok(checks.length > 0);
 });
 
 test("A/B board instructions and templates stay in the user message beside the two-condition rule", async () => {
@@ -74,36 +68,12 @@ test("A/B board instructions and templates stay in the user message beside the t
     templates: [{ name: "A/B test", title: "[Web] Test CTA ICE 21/30", descriptionHtml: "<h2>Hypothesis</h2><h2>Control</h2><h2>Variations</h2><h2>ICE assessment</h2>" }],
     note: "A/B test: compare the current CTA with a proposed shorter one. Preserve the current page copy.",
   };
-  const off = await prepare({ ...options, enabled: false });
-  const on = await prepare({ ...options, enabled: true });
-  assert.equal(on.run.messages[0].content, off.run.messages[0].content);
-  assert.match(on.run.messages[0].content, /BOARD_TEMPLATES/);
-  assert.match(on.run.messages[0].content, /A\/B test/);
-  assert.match(on.run.messages[0].content, /ICE assessment/);
-  assert.match(on.run.instructions, /only when BOTH conditions hold/);
-  assert.match(on.run.instructions, /board instructions or a matching template explicitly request that layout/);
-  assert.match(on.run.instructions, /under 240 visible words/);
-  assert.match(on.run.instructions, /source-grounded Control, numbered variations/);
-  assert.match(on.run.instructions, /A bug or feature on an experiment board is still not an A\/B test/);
+  const { run } = await prepare(options);
+  assert.match(run.messages[0].content, /BOARD_TEMPLATES/); assert.match(run.messages[0].content, /A\/B test/); assert.match(run.messages[0].content, /ICE assessment/);
+  assert.match(run.instructions, /only when BOTH conditions hold/); assert.match(run.instructions, /board instructions or a matching template explicitly request that layout/);
+  assert.match(run.instructions, /under 240 visible words/); assert.match(run.instructions, /source-grounded Control, numbered variations/); assert.match(run.instructions, /A bug or feature on an experiment board is still not an A\/B test/);
 });
 
-test("WriteWithAI keeps its exact instructions and does not read the short-writer flag", async () => {
-  const off = await prepare({ enabled: false, aiMode: "WriteWithAI" });
-  const on = await prepare({ enabled: true, aiMode: "WriteWithAI" });
-  assert.equal(on.run.instructions, off.run.instructions);
-  assert.equal(on.run.messages[0].content, off.run.messages[0].content);
-  assert.equal(on.checks.some(([key]) => key === flag), false);
-  assert.doesNotMatch(on.run.instructions, /TASK-SPECIFIC STRUCTURE AND LENGTH/);
-});
-
-test("ticket flag is a small bugfix that ships to Everyone", () => {
-  const definition = load(path.join(root, "src/lib/flags/definitions/htpr-7977-short-task-writer.ts")).default;
-  const { FEATURE_FLAG_DEFINITIONS } = load(path.join(root, "src/lib/flags/definitions.ts"));
-  assert.equal(keys.HTPR_7977_SHORT_TASK_WRITER_FLAG, flag);
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.equal(definition.releaseRisk.highRisk, undefined);
-  assert.deepEqual(FEATURE_FLAG_DEFINITIONS.filter((entry) => entry.key === flag), [definition]);
+test("WriteWithAI keeps its exact instructions and never gets the short task-writer rule", async () => {
+  const { run } = await prepare({ aiMode: "WriteWithAI" }); assert.doesNotMatch(run.instructions, /TASK-SPECIFIC STRUCTURE AND LENGTH/);
 });

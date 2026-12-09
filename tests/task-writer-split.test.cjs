@@ -29,6 +29,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
     isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === dueDateFlag ? dueDates : key === "compose"; },
   };
   const editor = {
+    createTaskAuthoringStyle: () => "Fixture authoring style",
     selectTaskWriterModel: async () => ({ model: sonnet ? "sonnet-5.5-medium" : "saved-model", settings: { maxOutputTokens: 16000 }, teamId: "team", usageProvider: "fixture" }),
     retrieveTaskWriterContext: async () => "",
     createTaskWriterPromptParts: () => ({ instructions: "Return one HTML title and body.", input: "Source note" }),
@@ -48,6 +49,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
     "@/lib/ai/prompts/registry": { renderPrompt: () => "output language rule" },
     "@/lib/flags/keys": { HTPR_7054_CTRLJ_DUE_DATE_FLAG: dueDateFlag },
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes,
+    "@/lib/ai/taskWriterUrgency": jiti(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": { isEmptyComposeTarget: () => true },
     "@/app/api/ai/_lib/editorAi": editor,
@@ -115,9 +117,11 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
   });
   async function compose(text = multiPrompt, extra = {}) {
     const original = global.fetch;
+    const originalDomParser = global.DOMParser;
     global.fetch = async (_url, options) => route.POST({ json: async () => JSON.parse(options.body) });
+    if (!global.DOMParser) global.DOMParser = class { parseFromString(html) { return { querySelectorAll() { return []; }, body: { innerHTML: html } }; } };
     try { return await composer.createComposedTask({ text, files: [], project: board, viewProject: board, userId: 985, ...extra }); }
-    finally { global.fetch = original; }
+    finally { global.fetch = original; global.DOMParser = originalDomParser; }
   }
   return { ...composer, compose, route, run, checks, calls, creates, bindings, usage };
 }

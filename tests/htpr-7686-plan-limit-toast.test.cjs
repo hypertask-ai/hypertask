@@ -207,7 +207,7 @@ test("a pending create save does not duplicate the attachment refusal already to
 function commentRedirect(enabled, upload, queued, toasts, verify = async () => ({ data: { success: true } })) {
   return evaluate(initializer(saveHook, "redirectAPI"), {
     saveContentNavigation, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
-    axios: { post: verify },
+    postJsonWithResponse: verify,
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
     improveWritingSource: "fixture", improveWritingModel: "fixture", description: "Description",

@@ -93,7 +93,8 @@ for (const roundedEnabled of [false, true]) {
 
 test("the palette memoizes the registry and keeps selection and theme arguments independent", () => {
   const memo = initializer(palette, "allCommands_");
-  assert.match(memo.text, /getCommands\(\{[\s\S]*?\.\.\.contextOptions,/);
+  assert.match(memo.text, /buildPaletteCommands\(/);
+  assert.match(read("src/components/Modals/commands/HTC/buildPaletteCommands.ts"), /getCommands\(\{[\s\S]*?\.\.\.contextOptions,/);
   assert.ok(memo.declaration.initializer.arguments[1].elements.some((node) => node.getText(memo.source) === "getCommands"));
   for (const roundedEnabled of [false, true]) {
     for (const isMobile of [false, true]) {

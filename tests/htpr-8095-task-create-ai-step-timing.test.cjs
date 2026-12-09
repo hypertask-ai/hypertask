@@ -110,23 +110,16 @@ test("the New Task modal save times the title step around its AI call", () => {
   console.log("HTPR-8095 both save paths record their AI step");
 });
 
-test("both AI step timings sit behind the HTPR-8095 flag", () => {
-  const definition = read(
-    "src/lib/flags/definitions/htpr-8095-task-create-ai-step-timing.ts",
-  );
-  assert.match(definition, /key: HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG/);
-  assert.match(definition, /defaultMode: "EVERYONE"/);
-
+test("both AI step timings are always recorded", () => {
   const writer = read("src/components/Modals/commands/HTC/ComposeTaskWriter.tsx");
-  assert.match(writer, /const aiStepTimingEnabled = useFlag\(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG\);/);
-  assert.match(writer, /if \(aiStepTimingEnabled\) traceScope = composed\.traceScope;/);
+  assert.match(writer, /traceScope = composed\.traceScope;/);
+  assert.doesNotMatch(writer, /aiStepTimingEnabled/);
 
   const modal = read("src/components/RTE/TiptapCreateTaskModal.tsx");
-  assert.match(modal, /const aiStepTimingEnabled = useFlag\(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG\);/);
-  assert.match(modal, /if \(aiStepTimingEnabled\) titleGenerationMs = readAiStepMs\(titleGenerationStartedAt\);/);
+  assert.match(modal, /titleGenerationMs = readAiStepMs\(titleGenerationStartedAt\);/);
+  assert.doesNotMatch(modal, /aiStepTimingEnabled/);
 
   const hook = read("src/hooks/MultiPages/Tasks/useCreateTaskModalStates.ts");
-  assert.match(hook, /const aiStepTimingEnabled = useFlag\(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG\);/);
-  assert.match(hook, /if \(aiStepTimingEnabled\) measuredTitleMs = titleGenerationMs \?\? null;/);
-  console.log("HTPR-8095 both AI step timings are flag-gated");
+  assert.match(hook, /const measuredTitleMs: number \| null = titleGenerationMs \?\? null;/);
+  assert.doesNotMatch(hook, /aiStepTimingEnabled/);
 });

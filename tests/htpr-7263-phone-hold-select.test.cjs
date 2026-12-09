@@ -152,8 +152,8 @@ test("hold-release starts shared selection and bar; taps toggle across columns a
     assert.deepEqual(fx.selection.selectedIdsArray, [1]);
     assert.match(fx.container.querySelector('[role="status"]').textContent, /1 selected/);
     const checkbox = fx.container.querySelector('#task-1 button[aria-label="Deselect item"]');
-    assert.ok(checkbox.classList.contains("!flex"));
-    assert.ok(checkbox.querySelector("svg"));
+    assert.equal(checkbox === null, true);
+    assert.equal(fx.container.querySelector('#task-1 a').className.includes("pl-7"), false);
     assert.deepEqual(fx.opened, []);
     fx.touch("touchstart", 2);
     assert.equal(fx.release(2).defaultPrevented, true);
@@ -163,7 +163,7 @@ test("hold-release starts shared selection and bar; taps toggle across columns a
     fx.touch("touchstart", 2);
     fx.release(2);
     assert.equal(fx.selection.selectedCount, 0);
-    assert.equal(fx.container.querySelector('[role="status"]'), null);
+    assert.equal(fx.container.querySelector('[role="status"]') === null, true);
     fx.touch("touchstart");
     assert.equal(fx.release().defaultPrevented, false);
     assert.deepEqual(fx.opened, [1]);
@@ -210,10 +210,10 @@ for (const options of [{ enabled: false }, { mobile: false }]) {
   test(`legacy tap, jitter cancellation and drag wiring remain unchanged with ${JSON.stringify(options)}`, t => {
     const fx = fixture(t, options);
     try {
-      React.act(() => fx.selection.toggleTaskSelection(2, 20));
       fx.touch("touchstart");
       assert.equal(fx.release().defaultPrevented, false);
       assert.deepEqual(fx.opened, [1]);
+      React.act(() => fx.selection.toggleTaskSelection(2, 20));
       fx.touch("touchstart");
       fx.touch("touchmove", 1, { x: 11 });
       fx.advance(900);
@@ -238,7 +238,7 @@ for (const options of [{ enabled: false }, { mobile: false }]) {
         ["drop", { shouldBlockNextClick: true }],
       ]);
       assert.deepEqual(fx.selection.selectedIdsArray, [2]);
-      assert.equal(fx.container.querySelector('#task-2 button').classList.contains("!flex"), false);
+      assert.equal(fx.container.querySelector('#task-2 button[aria-label$="item"]') === null, true);
       assert.equal(fx.container.querySelector('[data-test-handle="unchanged"]') !== null, true);
     } finally { fx.close(); }
   });
@@ -299,7 +299,7 @@ test("disabled overview draggables support hold selection and selected-mode tap 
   const fx = fixture(t, { overview: true });
   try {
     assert.ok(fx.container.querySelector('[data-rfd-draggable-id="task-1"]'));
-    assert.equal(fx.container.querySelector("[data-rfd-drag-handle-draggable-id]"), null);
+    assert.equal(fx.container.querySelector("[data-rfd-drag-handle-draggable-id]") === null, true);
     fx.touch("touchstart");
     fx.advance(900);
     assert.equal(fx.release().defaultPrevented, true);
@@ -326,7 +326,7 @@ test("disabled overview draggables support hold selection and selected-mode tap 
   } finally { fx.close(); }
 });
 
-test("existing checkbox and desktop X key use the same selection as phone holds", t => {
+test("desktop X key and a card tap use the same selection as phone holds", t => {
   const fx = fixture(t);
   try {
     React.act(() => fx.selection.handleBulkKeyDown({ keyCode: 88, preventDefault: noop }, 1));
@@ -334,7 +334,7 @@ test("existing checkbox and desktop X key use the same selection as phone holds"
     fx.touch("touchstart", 2);
     fx.release(2);
     assert.deepEqual(fx.selection.selectedIdsArray, [1, 2]);
-    React.act(() => fx.container.querySelector('#task-1 button[aria-label="Deselect item"]').click());
+    React.act(() => fx.container.querySelector('#task-1 a').click());
     assert.deepEqual(fx.selection.selectedIdsArray, [2]);
     React.act(() => fx.container.querySelector('[role="status"] button:last-child').click());
     assert.equal(fx.selection.selectedCount, 0);
@@ -368,15 +368,14 @@ test("release beyond tolerance without a move event cannot select or open", t =>
   } finally { fx.close(); }
 });
 
-for (const overview of [false, true]) test(`touching the shared checkbox is left to its existing click handler, not toggled twice (overview: ${overview})`, t => {
+for (const overview of [false, true]) test(`a card tap toggles the shared selection once and never opens the ticket (overview: ${overview})`, t => {
   const fx = fixture(t, { overview });
   try {
     React.act(() => fx.selection.toggleTaskSelection(2, 20));
-    const target = fx.container.querySelector('#task-1 button[aria-label="Select item"]');
+    const target = fx.container.querySelector('#task-1 a');
     fx.touch("touchstart", 1, { target });
-    assert.equal(fx.touch("touchend", 1, { target }).defaultPrevented, false);
-    assert.deepEqual(fx.calls, []);
-    React.act(() => target.click());
+    assert.equal(fx.touch("touchend", 1, { target }).defaultPrevented, true);
+    assert.equal(fx.calls.some(([kind]) => kind === "lift"), false);
     assert.deepEqual(fx.selection.selectedIdsArray, [2, 1]);
     assert.deepEqual(fx.opened, []);
   } finally { fx.close(); }

@@ -43,6 +43,7 @@ async function withStarred(run) {
     '@/hooks/General/useCopyURL': { default: () => ({}) },
     '@/hooks/General/useProjectQuery': { useProjectQuery: () => ({ goToProjectShortcut: noop }) },
     '@/lib/constants/APIRouteConstants': {},
+    '@/lib/httpClient': { postJsonWithResponse: async (url, body) => { calls.push(['share', url, body]); return { status: 201, data: {} }; } },
     'react-hot-toast': { default: noop },
     './SavedContentRow': { SavedContentRow: ({ task, selected, buttonClick }) => React.createElement('button', { 'data-selected': String(selected), onClick: buttonClick }, task.title) },
     '@/hooks/Inbox/useGlobalFocusHandler': { default: () => ({ archiveNotificationGetter: noop }) },
