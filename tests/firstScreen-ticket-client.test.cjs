@@ -15,6 +15,7 @@ const { QueryClientProvider } = require('@tanstack/react-query');
 const ts = require('typescript');
 require('tsx/cjs');
 const root = path.resolve(__dirname, '..');
+const { defaultBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
 function load(relative, mocks = {}) {
   const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relative), 'utf8'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -71,7 +72,7 @@ const Provider = load('src/utils/Providers.tsx', {
 const values = { 'htpr-7627-ticket-first-screen': true, 'visible-ticket-flag': true };
 const seed = { accountId: 985, flags: { accountId: 985, evaluatedAt: new Date().toISOString(), values },
   display: { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'table', theme: 'graphite',
-    railCollapsed: true, quickTips: false, draftsFirst: false, isMobile: true,
+    railCollapsed: true, quickTips: false, draftsFirst: false, isMobile: true, displaySource: 'cookie',
     board: { railOn: false, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {}, tableColumns: ['title'], tableWidths: {},
       tableTitleWrap: true, openChat: true, keepChatClosed: true, chatSuppressed: false, chatPinned: true, chatWidth: 517, chatSidebarMode: true } } };
 function Probe() {
@@ -199,4 +200,35 @@ test('matching shell markup hydrates in place with either flag reader, without r
       }
     }
   }
+});
+test('HTPR-9950: a cold server fallback seeds server data only so saved sidebar preferences survive the reload', () => {
+  try {
+    const now = new Date().toISOString();
+    const boardDocument = display => ({ schemaVersion: 1, scope: { accountId: 985, route: '/project', generation: 'cold' },
+      fetchedAt: now, now, completeness: 'complete', authorization: { outcome: 'authorized' },
+      flags: { accountId: 985, evaluatedAt: now, values: { ...values, 'htpr-9961-display-type-boundary': true } }, display, selection: { surface: 'table' },
+      data: { user: { id: 985 }, projectId: 15, payload: { project: { id: 15 } },
+        projects: { accountId: 985, updatedProjects: [{ id: 15 }] } } });
+    function Sidebar() {
+      return React.createElement('output', null, JSON.stringify({
+        expanded: state.useRecoilValue(atoms.appShellRailExpandedAtom),
+        keepClosed: state.useRecoilValue(atoms.keepAiChatClosedAtom),
+        openByDefault: state.useRecoilValue(atoms.openAiChatByDefaultAtom),
+        user: state.useRecoilValue(atoms.currentUserAtom),
+      }));
+    }
+    const observe = firstScreen => {
+      const dom = new JSDOM(renderToString(React.createElement(Provider, {
+        initialIsMobile: false, initialIsApple: false, authenticatedUserId: 985, firstScreen, shellSeed: null,
+        flagSeed: null, flagProvider: flags.FeatureFlagProvider,
+      }, React.createElement(Sidebar))));
+      const observed = JSON.parse(dom.window.document.querySelector('output').textContent);
+      dom.window.close();
+      return observed;
+    };
+    const fallback = defaultBoardDisplay(985);
+    const saved = { ...fallback, displaySource: 'cookie', railCollapsed: false, board: { ...fallback.board, openChat: true } };
+    assert.deepEqual(observe(boardDocument(saved)), { expanded: true, keepClosed: true, openByDefault: true, user: { id: 985 } });
+    assert.deepEqual(observe(boardDocument(fallback)), { expanded: null, keepClosed: null, openByDefault: null, user: { id: 985 } });
+  } finally { clearClients(); }
 });

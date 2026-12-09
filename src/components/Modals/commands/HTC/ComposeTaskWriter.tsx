@@ -18,8 +18,7 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
-import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
+import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -66,14 +65,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const skillFollowupFlag = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   let skillFollowupEnabled = false;
   if (skillFollowupFlag) skillFollowupEnabled = true;
-  const invokeSkills = useFlag(HTPR_7312_CTRLJ_SKILLS_FLAG);
-  let skillMenuEnabled = false;
-  if (invokeSkills) skillMenuEnabled = true;
   const ticketQuestionsEnabled = useFlag(HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
   const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
-  const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
   const sharedPlusMenu = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
@@ -387,24 +382,22 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!mounted.current) return;
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
-        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
+        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), invokeSkills: true, ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
         ...(mentionMenu.mentions.length ? { mentions: mentionMenu.mentions } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
         ...(showProgress ? { onProgress: (next: ComposeTaskStage) => { if (mounted.current) setStage(next); } } : {}),
-        ...(aiStepTimingEnabled ? {
-          trace: {
-            begin: (taskWriterMs: number | null) => beginTaskCreatePerformanceTrace({
-              accountId: user.id,
-              projectId: project.id,
-              taskWriterMs,
-            }),
-            complete: completeTaskCreatePerformanceTrace,
-          },
-        } : {}),
+        trace: {
+          begin: (taskWriterMs: number | null) => beginTaskCreatePerformanceTrace({
+            accountId: user.id,
+            projectId: project.id,
+            taskWriterMs,
+          }),
+          complete: completeTaskCreatePerformanceTrace,
+        },
       });
-      if (aiStepTimingEnabled) traceScope = composed.traceScope;
+      traceScope = composed.traceScope;
       const { task: savedTask, writerFailed, writerFailureReason, tasks: splitResult, failedTitles, skills } = composed;
       let task = savedTask;
       if (!mounted.current) {
@@ -581,7 +574,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   });
 
   return (
-    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={(skillMenuEnabled && skillMenu.menu) || mentionMenu.open ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
+    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={skillMenu.menu || mentionMenu.open ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
       onDragOver={(event) => { if (!writing && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={(event) => {
         if (!event.dataTransfer.files.length) return;
@@ -605,17 +598,17 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               onFocus={() => setInputFocused(true)}
               onBlur={() => {
                 setInputFocused(false);
-                if (skillMenuEnabled) requestAnimationFrame(skillMenu.close);
+                requestAnimationFrame(skillMenu.close);
               }}
               onClick={() => {
                 mentionMenu.onCaretMove();
-                if (skillMenuEnabled) skillMenu.onCaretMove();
+                skillMenu.onCaretMove();
               }}
               onKeyUp={(event) => {
                 if (skillMenuConsumedKey.current) return;
                 if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) return;
                 mentionMenu.onCaretMove();
-                if (skillMenuEnabled) skillMenu.onCaretMove();
+                skillMenu.onCaretMove();
               }}
               value={text}
               onChange={(event) => {
@@ -625,7 +618,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 setText(event.target.value);
                 const caretAt = event.target.selectionStart ?? event.target.value.length;
                 mentionMenu.onInput(event.target.value, caretAt);
-                if (skillMenuEnabled) skillMenu.onInput(event.target.value, caretAt);
+                skillMenu.onInput(event.target.value, caretAt);
               }}
               rows={mobile ? 3 : 2}
               placeholder="Describe the task"
@@ -641,7 +634,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               onKeyDown={(event) => {
                 const mentionConsumed = !event.nativeEvent.isComposing && mentionMenu.onKeyDown(event);
                 if (mentionConsumed) return;
-                skillMenuConsumedKey.current = skillMenuEnabled && !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
+                skillMenuConsumedKey.current = !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
                 if (skillMenuConsumedKey.current) return;
                 if (!plusLayout && event.key === "Tab" && !event.shiftKey &&
                     !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
@@ -662,7 +655,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 }
               }}
             />
-            {skillMenuEnabled && skillMenu.menu}
+            {skillMenu.menu}
             {mentionMenu.menu}
             {!newTaskWindow && !phoneTaskWriterSheet && attachments}
             {plusLayout ? (

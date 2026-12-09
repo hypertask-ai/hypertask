@@ -35,6 +35,21 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7057-writer-heading-language",
+  "htpr-7123-writer-ticket-type",
+  "htpr-7312-ctrlj-skills",
+  "htpr-7500-writer-old-structure",
+  "htpr-8798-writing-house-rules",
+  "htpr-7977-short-task-writer",
+  "htpr-8960-border-only-select",
+  "htpr-9009-writer-urgency",
+  "htpr-9010-task-writer-brain-tag",
+  "htpr-9010-task-writer-memory",
+  "htpr-8095-task-create-ai-step-timing",
+  "htpr-9685-anthropic-credit-first",
+  "htpr-9070-still-focus-bar",
+  "htpr-9670-phone-chat-field-mic",
+  "htpr-9688-ai-settings-owner-check",
   "htpr-7040-last-column-delete-message",
   "htpr-7043-no-empty-board-flash",
   "htpr-7048-ctrlj-chat-lease",

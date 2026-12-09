@@ -6,7 +6,6 @@ import { teamAiFeatureModelsQueryKey } from "@/lib/aiModelPreferences";
 
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
@@ -43,8 +42,6 @@ import {
   DICTATION_PROVIDER_OPTIONS,
   type DictationProvider,
 } from "@/lib/dictationProvider";
-import { useRecoilValue } from "@/lib/state";
-import { currentUserAtom } from "@/store";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -318,7 +315,6 @@ function DictationProviderDropdown({
 const AiFeaturesSection = () => {
   const removeImageGeneration = useFlag(HTPR_7859_REMOVE_IMAGE_GENERATION_FLAG);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const ownerCheckFromServer = useFlag(HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG);
   const haikuDefaultEnabled = true;
   const haiku55Enabled = true;
   const gatedModelOptions = grokGemini4Enabled
@@ -329,8 +325,7 @@ const AiFeaturesSection = () => {
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));
   const queryClient = useQueryClient();
-  const currentUser = useRecoilValue(currentUserAtom);
-  const { ownerAndMembers, team, teamId, billing } = useSettingsTeam();
+  const { teamId, billing } = useSettingsTeam();
   const credentialContext = useAiDefaultModelContext(teamId);
   const defaultContext = { ...credentialContext, haikuDefaultEnabled, plan: billing?.storePlanId, hasByok: hasHaikuByokProviderFlags(billing?.byokProviderFlags) };
   const {
@@ -361,15 +356,7 @@ const AiFeaturesSection = () => {
     teamId,
   ]);
 
-  const canManage = ownerCheckFromServer
-    ? serverCanManage === true
-    : Boolean(
-        team &&
-          currentUser &&
-          ((currentUser.accountId &&
-            team.googleAccountId === currentUser.accountId) ||
-            ownerAndMembers.owner?.id === currentUser.id),
-      );
+  const canManage = serverCanManage === true;
   const providerSettings = useMemo(
     () => ({
       providers: Object.fromEntries(
