@@ -248,7 +248,7 @@ import {
   getExplicitLevel,
   IAnnouncement,
 } from "@/models/Announcements/model";
-import axios from "axios";
+import { postJson } from "@/lib/httpClient";
 import { CommandMode } from "@/models/enums";
 import useGlobalProvider from "./useGlobalProvider";
 import { useGetHyperAI } from "@/hooks/MultiPages/useGetHyperAI";
@@ -1149,7 +1149,7 @@ export default function GlobalProvider({
 
   const markAllAsRead = async () => {
     if (announcements?.length > 0 && currentUser) {
-      await axios.post("/api/users/announcements/getUserAnnouncements", {
+      await postJson("/api/users/announcements/getUserAnnouncements", {
         userId: currentUser.id,
         announcementIds: announcements.map((a) => a.announcementId),
       });
@@ -1170,14 +1170,12 @@ export default function GlobalProvider({
             )
           : previous,
     );
-    void axios
-      .post("/api/users/announcements/getUserAnnouncements", {
-        userId: currentUser.id,
-        announcementIds: [announcementId],
-      })
-      .catch((error) =>
-        console.error("Failed to mark announcement read", error),
-      );
+    void postJson("/api/users/announcements/getUserAnnouncements", {
+      userId: currentUser.id,
+      announcementIds: [announcementId],
+    }).catch((error) =>
+      console.error("Failed to mark announcement read", error),
+    );
   };
 
   const triggerAnnouncementInterruption = (announcementsFromTQ: unknown) => {
