@@ -8,7 +8,7 @@ const DYNAMIC = /^\[[^[\]]+\]$/;
 const OPTIONAL_CATCH_ALL = /^\[\[\.\.\..+\]\]$/;
 const CATCH_ALL = /^\[\.\.\..+\]$/;
 const ERROR_TEXT = /\b(?:error|invalid|fail(?:ed|s|ure)?|can'?t|cannot|could not|not allowed|forbidden|denied|unauthori[sz]ed|expired|too many|limit reached|went wrong)\b/i;
-const CORPUS_LIMIT = 400000;
+const CORPUS_LIMIT = 600000;
 
 function stringsIn(value, found = []) {
   if (typeof value === "string") found.push(value);

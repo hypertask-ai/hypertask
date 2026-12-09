@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { Check } from "lucide-react";
 import { ModalBody } from "reactstrap";
 import {
@@ -47,7 +47,7 @@ export default function CyclePicker({
         setCycles(body.cycles);
         setEnabled(body.enabled);
       } catch (error) {
-        if ((error as Error).name !== "AbortError") toast.error("Unable to load cycles");
+        if ((error as Error).name !== "AbortError") notifyError(error, { action: "load-task-cycles", fallback: "Unable to load cycles" });
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -68,11 +68,11 @@ export default function CyclePicker({
         body: JSON.stringify({ taskId, cycleId: cycle?.id ?? null }),
       });
       const body = (await response.json().catch(() => null)) as CycleMutationResponse | null;
-      if (!response.ok) throw new Error(body?.error ?? "Unable to update cycle");
+      if (!response.ok) throw Object.assign(new Error(body?.error ?? "Unable to update cycle"), { status: response.status, response: { status: response.status, data: body } });
       onChange(body?.cycle ?? null);
       closeHandler();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to update cycle");
+      notifyError(error, { action: "update-task-cycle", fallback: error instanceof Error ? error.message : "Unable to update cycle" });
     } finally {
       setSaving(false);
     }

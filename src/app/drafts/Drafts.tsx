@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import axios from "axios";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
@@ -127,7 +127,7 @@ const Drafts = ({ currentUser }: { currentUser: IUser }) => {
 
         try {
           await axios.post("/api/drafts/archiveDraft", { draftId });
-        } catch {
+        } catch (error) {
           queryClient.setQueryData<IUserDraft[]>(
             queryKey,
             (currentDrafts = []) =>
@@ -135,7 +135,7 @@ const Drafts = ({ currentUser }: { currentUser: IUser }) => {
                 draft.id === draftId ? previousDraft : draft
               )
           );
-          toast.error("Draft wasn’t archived. Try again.");
+          notifyError(error, { action: "archive-draft", fallback: "Draft wasn’t archived. Try again." });
           await queryClient
             .invalidateQueries({ queryKey, exact: true })
             .catch(() => undefined);

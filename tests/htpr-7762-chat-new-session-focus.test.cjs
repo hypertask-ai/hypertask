@@ -71,6 +71,7 @@ function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
   let effects = [];
   const file = path.join(__dirname, "../src/app/chat/Chat.tsx");
   const mocks = {
+    "./chatRailHelpers": require("./helpers/loadModule.cjs").loadModule("src/app/chat/chatRailHelpers.ts"),
     react: {
       ...hooks,
       useRef: (current) => refs[refIndex++] ??= { current },

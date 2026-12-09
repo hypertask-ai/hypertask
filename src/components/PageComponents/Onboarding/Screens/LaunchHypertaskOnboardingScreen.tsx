@@ -2,7 +2,7 @@
 import { useContext } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { getSharedTaskRoute } from "@/lib/constants/APIRouteConstants";
 import { useCompleteOnboarding } from "../useCompleteOnboarding";
 import { GetStartedButton } from "../GetStartedButton";
@@ -34,7 +34,7 @@ export const LaunchHypertaskOnboardingScreen = () => {
 
   const getSharedTaskInfoURL = async (shareId: string) => {
     try {
-      const res = await axios.post(`${getSharedTaskRoute}?shareId=${shareId}`);
+      const res = await postJsonWithResponse(`${getSharedTaskRoute}?shareId=${shareId}`);
       if (res.status === 200) {
         return `/detail/project-${res.data.taskShared.projectId}/${res.data.taskShared.task.uniqueIndex}`;
       }
