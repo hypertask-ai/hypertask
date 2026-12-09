@@ -1,42 +1,24 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
 const { atom: jotaiAtom } = require("jotai");
-
-const root = path.resolve(__dirname, "..");
-
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => (name in mocks ? { __esModule: true, ...mocks[name] } : require(name)), exports);
-  return exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
+const stateNoop = require("./stubs/state-noop.cjs");
 
 function loadPageModules() {
-  const jiti = createJiti(__filename, {
-    interopDefault: true,
-    moduleCache: false,
-    alias: { "@/lib/state": path.join(root, "tests/stubs/state-noop.cjs"), "@": path.join(root, "src") },
-  });
-  const { tasksPlayListAtom } = jiti(path.join(root, "src/store/index.ts"));
-  const hydrated = load("src/hooks/General/useHydrated.ts", {});
-  const state = load("src/lib/state.tsx", { "@/hooks/General/useHydrated": hydrated });
+  const { tasksPlayListAtom } = loadModule("src/store/index.ts", { "@/lib/state": stateNoop });
+  const hydrated = loadModule("src/hooks/General/useHydrated.ts");
+  const state = loadModule("src/lib/state.tsx", { "@/hooks/General/useHydrated": hydrated });
   const icon = () => React.createElement("svg");
-  const TaskMovement = load("src/components/PageComponents/TaskDetail/TaskMovement.tsx", {
+  const TaskMovement = loadModule("src/components/PageComponents/TaskDetail/TaskMovement.tsx", {
     "@/components/Common/Tooltip": { default: () => null },
     "@/store": { tasksPlayListAtom, showAIChatInterfaceAtom: jotaiAtom(false), isAiChatSidebarModeAtom: jotaiAtom(false) },
     "lucide-react": { ChevronUp: icon, ChevronDown: icon },
     "@/lib/state": state,
-    "@/lib/taskDetailSwipe": load("src/lib/taskDetailSwipe.ts", {}),
+    "@/lib/taskDetailSwipe": loadModule("src/lib/taskDetailSwipe.ts"),
   }).default;
   return () => React.createElement(state.StateRoot, null, React.createElement(TaskMovement, {
     currentItemInTasksPlaylist: { projectId: 339, uniqueIndex: 1816 },

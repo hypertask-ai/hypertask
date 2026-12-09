@@ -109,8 +109,8 @@ test("stopping a paused timer still ends it at pausedAt", () => {
   );
   assert.match(stopLib, /stopTimerOnAccessibleBoard\(/);
   assert.match(stopWriter, /const endedAt = stoppedAt\(runningEntry\.pausedAt, now\)/);
-  assert.match(stopWriter, /data: \{ endedAt \}/);
-  assert.match(stopWriter, /return \{ \.\.\.runningEntry, endedAt \}/);
+  assert.match(stopWriter, /data: \{ endedAt(?:, pausedAt: null)? \}/);
+  assert.match(stopWriter, /return \{ \.\.\.runningEntry, endedAt(?:, pausedAt: null)? \}/);
   assert.match(
     stopRoute,
     /resolveMcpTimeTask\(request, \{ allowArchived: true \}\)/

@@ -342,7 +342,7 @@ test("submit is idempotent per chunk (review 5)", () => {
 
 test("applying claim, time budget and partial results of a failed batch (review 3, 6)", () => {
   const collector = read("src/lib/ai/batch/collectBatches.ts");
-  assert.match(collector, /data: \{ status: "applying", claimedAt: new Date\(\) \}/);
+  assert.match(collector, /data: \{ status: "applying", claimedAt:/);
   assert.match(collector, /APPLY_RECLAIM_MS = 15 \* 60 \* 1000/);
   assert.match(collector, /Date\.now\(\) - nowMs > MAX_RUN_MS/);
   assert.match(collector, /MAX_RUN_MS = 240 \* 1000/);

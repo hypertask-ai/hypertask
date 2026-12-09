@@ -55,7 +55,7 @@ function fixture(mobile, shortcutPeers = false) {
     "next/navigation": { useRouter: () => ({ refresh: () => navigation.push("refresh"), replace: (url) => navigation.push(url) }), usePathname: () => "/inbox", useSearchParams: () => new URLSearchParams() },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/hooks/General/useUndo": { useUndoContext: () => ({ performActionAndStoreUndoData() {} }) },
-    "axios": { default: { post: async (url, body) => { requests.push({ url, body }); return { status: 200 }; } } },
+    "@/lib/httpClient": { postJson: async (url, body) => { requests.push({ url, body }); return { status: 200 }; } },
     "@/utils/axiosClient": { default: {} },
     "@/lib/realtime/client": { realtimeEchoHeaders: () => ({}) },
     "@/hooks/Inbox/useGetNotifications": { inboxDataQueryKey: (id) => ["inbox", "data", id] },

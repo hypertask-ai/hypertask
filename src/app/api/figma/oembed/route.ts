@@ -1,16 +1,46 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getFigmaAuthenticatedUser } from "@/app/api/figma/_lib";
-import { getFigmaAccessToken } from "@/lib/figma/connection";
+import { getFigmaAccessToken, getFigmaConnection } from "@/lib/figma/connection";
+import {
+  normalizeFigmaCacheKeyUrl,
+  parseFigmaDisplayTitle,
+} from "@/lib/figma/figmaCard";
 import { FIGMA_API_BASE_URL } from "@/lib/figma/paths";
 import { getFigmaOAuthConfig } from "@/lib/figma/oauth";
+import { getRedis } from "@/lib/redis";
 
-const CACHE_CONTROL = "private, max-age=3600";
+const PREVIEW_CACHE_CONTROL = "private, max-age=900, stale-while-revalidate=3600";
 const NO_STORE_CACHE_CONTROL = "private, no-store";
-const UPSTREAM_TIMEOUT_MS = 5000;
+const PREVIEW_CACHE_PREFIX = "figma:preview:v1:";
+const PREVIEW_CACHE_TTL_SECONDS = 900;
+const PREVIEW_CACHE_TIMEOUT_MS = 750;
+const UPSTREAM_TIMEOUT_MS = 10_000;
 const MAX_OEMBED_BYTES = 64 * 1024;
-const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_SUMMARY_BYTES = 256 * 1024;
+const MAX_NODES_BYTES = 512 * 1024;
 const MAX_IMAGES_BYTES = 256 * 1024;
-const MAX_PREVIEW_IMAGES = 6;
+const MAX_PREVIEW_IMAGES = 2;
+const NODE_PREVIEW_IMAGES = 1;
+const PREVIEW_NODE_TYPES = new Set([
+  "FRAME",
+  "SECTION",
+  "COMPONENT",
+  "COMPONENT_SET",
+]);
+
+type FigmaPreviewImage = { name: string; url: string };
+
+type FigmaPreviewPayload = {
+  canConnectFigma?: boolean;
+  height?: number;
+  previewImages?: FigmaPreviewImage[];
+  previewUnavailable?: boolean;
+  thumbnailUrl?: string;
+  title: string;
+  width?: number;
+};
 
 type FigmaOembed = {
   thumbnailUrl: string;
@@ -23,6 +53,8 @@ type FigmaTarget = {
   fileKey: string;
   nodeId: string | null;
 };
+
+type PreviewNode = { id: string; name: string };
 
 const parseFigmaUrl = (value: string | null) => {
   if (!value) return null;
@@ -96,7 +128,6 @@ const fetchJson = async (
   token?: string,
 ): Promise<unknown> => {
   const response = await fetch(url, {
-    cache: "no-store",
     headers: {
       Accept: "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -145,61 +176,108 @@ const getOembed = async (figmaUrl: URL): Promise<FigmaOembed> => {
   };
 };
 
-const getRenderedImages = async (
+const getNodeTitle = async (
+  target: FigmaTarget,
+  nodeId: string,
+  token: string,
+): Promise<string | undefined> => {
+  const nodesUrl = new URL(
+    `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}/nodes`,
+  );
+  nodesUrl.searchParams.set("ids", nodeId);
+  nodesUrl.searchParams.set("depth", "1");
+  const data = (await fetchJson(nodesUrl, MAX_NODES_BYTES, token)) as {
+    nodes?: Record<string, { document?: { name?: unknown } }>;
+  };
+  const name = data.nodes?.[nodeId]?.document?.name;
+  return typeof name === "string" && name.trim() ? name.trim() : undefined;
+};
+
+const getFileSummary = async (
   target: FigmaTarget,
   token: string,
-): Promise<{
-  title?: string;
-  previewImages: { url: string; name: string }[];
-}> => {
-  let nodes: { id: string; name: string }[];
-  let title: string | undefined;
+): Promise<{ title?: string; thumbnailUrl?: string }> => {
+  const summaryUrl = new URL(
+    `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}`,
+  );
+  summaryUrl.searchParams.set("depth", "1");
+  const data = (await fetchJson(summaryUrl, MAX_SUMMARY_BYTES, token)) as {
+    name?: unknown;
+    thumbnailUrl?: unknown;
+  };
+  return {
+    title:
+      typeof data.name === "string" && data.name.trim()
+        ? data.name.trim()
+        : undefined,
+    thumbnailUrl: isHttpsUrl(data.thumbnailUrl) ? data.thumbnailUrl : undefined,
+  };
+};
 
-  if (target.nodeId) {
-    nodes = [{ id: target.nodeId, name: "Figma frame" }];
-  } else {
-    const fileUrl = new URL(
-      `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}`,
-    );
-    fileUrl.searchParams.set("depth", "2");
-    const file = (await fetchJson(fileUrl, MAX_FILE_BYTES, token)) as {
-      name?: unknown;
-      document?: { children?: unknown };
-    };
-    title = typeof file.name === "string" ? file.name : undefined;
-    const firstPage = Array.isArray(file.document?.children)
-      ? file.document.children[0]
-      : null;
-    const children =
-      firstPage && typeof firstPage === "object" && "children" in firstPage
-        ? firstPage.children
-        : null;
-    nodes = (Array.isArray(children) ? children : [])
-      .filter((node): node is { id: string; name: string; type: string } =>
-        Boolean(
-          node &&
-          typeof node === "object" &&
-          "type" in node &&
-          node.type === "FRAME" &&
-          "id" in node &&
-          typeof node.id === "string" &&
-          /^\d{1,10}:\d{1,10}$/.test(node.id) &&
-          "name" in node &&
-          typeof node.name === "string",
-        ),
-      )
-      .slice(0, MAX_PREVIEW_IMAGES)
-      .map(({ id, name }) => ({ id, name }));
-  }
+const collectPreviewNodes = (
+  document: unknown,
+  limit: number,
+): PreviewNode[] => {
+  const found: PreviewNode[] = [];
 
-  if (nodes.length === 0) return { title, previewImages: [] };
+  const visit = (node: unknown, depth: number) => {
+    if (found.length >= limit || depth > 2) return;
+    if (!node || typeof node !== "object") return;
+
+    const record = node as Record<string, unknown>;
+    const type = record.type;
+    const id = record.id;
+    if (
+      typeof type === "string" &&
+      PREVIEW_NODE_TYPES.has(type) &&
+      typeof id === "string" &&
+      /^\d{1,10}:\d{1,10}$/.test(id)
+    ) {
+      found.push({
+        id,
+        name: typeof record.name === "string" ? record.name : "Figma frame",
+      });
+      return;
+    }
+
+    const children = Array.isArray(record.children) ? record.children : [];
+    children.forEach((child) => visit(child, depth + 1));
+  };
+
+  visit(document, 0);
+  return found.slice(0, limit);
+};
+
+const getFileTree = async (
+  target: FigmaTarget,
+  token: string,
+): Promise<PreviewNode[]> => {
+  const fileUrl = new URL(
+    `${FIGMA_API_BASE_URL}/files/${encodeURIComponent(target.fileKey)}`,
+  );
+  fileUrl.searchParams.set("depth", "2");
+  const file = (await fetchJson(fileUrl, MAX_FILE_BYTES, token)) as {
+    document?: { children?: unknown };
+  };
+  const firstPage = Array.isArray(file.document?.children)
+    ? file.document.children[0]
+    : null;
+  return collectPreviewNodes(firstPage, MAX_PREVIEW_IMAGES);
+};
+
+const getRenderedImages = async (
+  target: FigmaTarget,
+  nodes: PreviewNode[],
+  token: string,
+): Promise<FigmaPreviewImage[]> => {
+  if (nodes.length === 0) return [];
 
   const imagesUrl = new URL(
     `${FIGMA_API_BASE_URL}/images/${encodeURIComponent(target.fileKey)}`,
   );
   imagesUrl.searchParams.set("ids", nodes.map(({ id }) => id).join(","));
-  imagesUrl.searchParams.set("format", "png");
-  imagesUrl.searchParams.set("scale", "1");
+  imagesUrl.searchParams.set("format", "jpg");
+  imagesUrl.searchParams.set("scale", "0.5");
   const rendered = (await fetchJson(imagesUrl, MAX_IMAGES_BYTES, token)) as {
     images?: unknown;
   };
@@ -208,15 +286,90 @@ const getRenderedImages = async (
       ? (rendered.images as Record<string, unknown>)
       : {};
 
-  return {
-    title,
-    previewImages: nodes.flatMap(({ id, name }) =>
-      isHttpsUrl(images[id]) ? [{ url: images[id], name }] : [],
-    ),
-  };
+  return nodes.flatMap(({ id, name }) =>
+    isHttpsUrl(images[id]) ? [{ url: images[id], name }] : [],
+  );
 };
 
-function previewResponse(body: unknown, cacheControl = CACHE_CONTROL) {
+const withCacheDeadline = <T>(promise: Promise<T>): Promise<T | null> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), PREVIEW_CACHE_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
+
+const previewCacheKey = (
+  userId: number,
+  figmaUserId: string | null,
+  token: string,
+  figmaUrl: string,
+) =>
+  `${PREVIEW_CACHE_PREFIX}${createHash("sha256")
+    .update(
+      [
+        userId,
+        figmaUserId ?? "none",
+        createHash("sha256").update(token).digest("hex"),
+        normalizeFigmaCacheKeyUrl(figmaUrl),
+      ].join(":"),
+    )
+    .digest("hex")}`;
+
+const isPreviewPayload = (value: unknown): value is FigmaPreviewPayload => {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  if (typeof record.title !== "string") return false;
+  if (
+    record.previewImages !== undefined &&
+    !Array.isArray(record.previewImages)
+  ) {
+    return false;
+  }
+  return true;
+};
+
+const readPreviewCache = async (
+  cacheKey: string,
+): Promise<FigmaPreviewPayload | null> => {
+  try {
+    const redis = await withCacheDeadline(getRedis());
+    if (!redis) return null;
+    const raw = await withCacheDeadline(redis.get(cacheKey));
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isPreviewPayload(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writePreviewCache = async (
+  cacheKey: string,
+  preview: FigmaPreviewPayload,
+) => {
+  try {
+    const redis = await withCacheDeadline(getRedis());
+    if (!redis) return;
+    await withCacheDeadline(
+      redis.set(
+        cacheKey,
+        JSON.stringify(preview),
+        "EX",
+        PREVIEW_CACHE_TTL_SECONDS,
+      ),
+    );
+  } catch {}
+};
+
+function previewResponse(body: unknown, cacheControl: string) {
   return NextResponse.json(body, {
     headers: {
       "Cache-Control": cacheControl,
@@ -239,8 +392,13 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const fallbackTitle = parseFigmaDisplayTitle(figmaUrl.toString());
+
   if (principal.status !== "allowed" || !getFigmaOAuthConfig()) {
-    return previewResponse({ liveEmbed: true }, NO_STORE_CACHE_CONTROL);
+    return previewResponse(
+      { title: fallbackTitle, previewUnavailable: true },
+      NO_STORE_CACHE_CONTROL,
+    );
   }
 
   let token: string | null | undefined;
@@ -250,56 +408,113 @@ export async function GET(request: NextRequest) {
   } catch {
     degraded = true;
   }
+
   if (token === null) {
+    const fallback = await getOembed(figmaUrl).catch(() => null);
     return previewResponse(
-      { liveEmbed: true, canConnectFigma: true },
-      NO_STORE_CACHE_CONTROL,
+      {
+        title: fallback?.title ?? fallbackTitle,
+        canConnectFigma: true,
+        ...(fallback
+          ? {
+              thumbnailUrl: fallback.thumbnailUrl,
+              width: fallback.width,
+              height: fallback.height,
+            }
+          : { previewUnavailable: true }),
+      },
+      PREVIEW_CACHE_CONTROL,
     );
   }
 
+  let cacheKey: string | null = null;
+  if (token) {
+    const connection = await getFigmaConnection(principal.userId).catch(
+      () => null,
+    );
+    cacheKey = previewCacheKey(
+      principal.userId,
+      connection?.figmaUserId ?? null,
+      token,
+      figmaUrl.toString(),
+    );
+    const cached = await readPreviewCache(cacheKey);
+    if (cached) return previewResponse(cached, PREVIEW_CACHE_CONTROL);
+  }
+
   const target = parseFigmaTarget(figmaUrl);
-  const fallbackPromise = getOembed(figmaUrl).catch(() => null);
+  const oembedPromise = getOembed(figmaUrl).catch(() => null);
   if (!target) {
-    const fallback = await fallbackPromise;
+    const fallback = await oembedPromise;
     return fallback
-      ? previewResponse(fallback, degraded ? NO_STORE_CACHE_CONTROL : CACHE_CONTROL)
+      ? previewResponse(fallback, degraded ? NO_STORE_CACHE_CONTROL : PREVIEW_CACHE_CONTROL)
       : NextResponse.json(
           { error: "Figma preview is unavailable" },
           { status: 502 },
         );
   }
 
-  let rendered: Awaited<ReturnType<typeof getRenderedImages>> | null = null;
-  try {
-    if (token) rendered = await getRenderedImages(target, token);
-  } catch {
+  let title: string | undefined;
+  let fileThumbnailUrl: string | undefined;
+  let previewImages: FigmaPreviewImage[] = [];
+
+  if (token) {
+    if (target.nodeId) {
+      const nodeId = target.nodeId;
+      const [nodeTitle, images] = await Promise.all([
+        getNodeTitle(target, nodeId, token).catch(() => undefined),
+        getRenderedImages(
+          target,
+          [{ id: nodeId, name: "Figma frame" }],
+          token,
+        ).catch(() => [] as FigmaPreviewImage[]),
+      ]);
+      title = nodeTitle;
+      previewImages = images.map((image) => ({
+        url: image.url,
+        name: nodeTitle ?? image.name,
+      }));
+    } else {
+      const [nodes, summary] = await Promise.all([
+        getFileTree(target, token).catch(() => [] as PreviewNode[]),
+        getFileSummary(target, token).catch(
+          (): { title?: string; thumbnailUrl?: string } => ({}),
+        ),
+      ]);
+      title = summary.title;
+      fileThumbnailUrl = summary.thumbnailUrl;
+      previewImages = nodes.length
+        ? await getRenderedImages(target, nodes, token).catch(
+            () => [] as FigmaPreviewImage[],
+          )
+        : [];
+    }
+  } else {
     degraded = true;
   }
 
-  const fallback = await fallbackPromise;
-  const basePreview = fallback ?? {
-    thumbnailUrl: "",
-    title: "Figma design",
-    width: 16,
-    height: 9,
+  const fallback = await oembedPromise;
+  const preview: FigmaPreviewPayload = {
+    title: title ?? fallback?.title ?? fallbackTitle,
+    previewImages,
+    thumbnailUrl:
+      previewImages[0]?.url ??
+      fallback?.thumbnailUrl ??
+      fileThumbnailUrl ??
+      "",
+    ...(fallback ? { width: fallback.width, height: fallback.height } : {}),
   };
-  if (rendered && rendered.previewImages.length > 0) {
+
+  if (previewImages.length === 0 && !preview.thumbnailUrl) {
     return previewResponse(
-      {
-        ...basePreview,
-        thumbnailUrl: rendered.previewImages[0].url,
-        title: rendered.title ?? basePreview.title,
-        previewImages: rendered.previewImages,
-      },
+      { ...preview, previewUnavailable: true },
       NO_STORE_CACHE_CONTROL,
     );
   }
 
-  return previewResponse(
-    {
-      ...basePreview,
-      ...(fallback ? {} : { previewUnavailable: true }),
-    },
-    degraded || !fallback ? NO_STORE_CACHE_CONTROL : CACHE_CONTROL,
-  );
+  const cacheControl = degraded
+    ? NO_STORE_CACHE_CONTROL
+    : PREVIEW_CACHE_CONTROL;
+  if (!degraded && cacheKey) await writePreviewCache(cacheKey, preview);
+  return previewResponse(preview, cacheControl);
 }

@@ -20,7 +20,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
             const response = await changeNotificationStatus(userId , notification)
             return res.status(200).json(response)
         } catch (error) {
-            console.log(error);
+            console.error("[users/changeStatus] request failed");
             return res.status(400).json({ message: JSON.stringify(error) });
         }
     } else {

@@ -15,7 +15,6 @@ function parseFeedbackArgs(args: unknown) {
 export async function feedbackInput(args: unknown, userId: number) {
   const input = parseFeedbackArgs(args)
   return input
-  return { ...input, kind: undefined }
 }
 
 export const reportFeedbackTool = {

@@ -52,6 +52,26 @@ function answeredCommentHtml(selectedOption: string, note: string | null) {
   )
 }
 
+async function conflictForResolvedDecision(id: number) {
+  const current = await prisma.decisionRequest.findUnique({
+    where: { id },
+    select: { status: true },
+  })
+  if (!current) {
+    return NextResponse.json(
+      { success: false, error: 'Decision request not found' },
+      { status: 404 }
+    )
+  }
+  return NextResponse.json(
+    {
+      success: false,
+      error: `Decision request is already ${current.status.toLowerCase()}`,
+    },
+    { status: 409 }
+  )
+}
+
 async function loadAccessibleDecisionRequest(
   request: NextRequest,
   idValue: string
@@ -228,20 +248,25 @@ export async function PATCH(
         )
       }
 
-      const answeredDecisionRequestWrite = (tx: import('@prisma/client').Prisma.TransactionClient) => tx.decisionRequest.update({
-        where: { id: decisionRequest.id },
-        data: {
-          status: DecisionRequestStatus.Answered,
-          answer: matchingOption,
-          answerNote: note,
-          answeredById: ctx.user.id,
-          answeredAt: new Date(),
-        },
-      })
+      const answeredDecisionRequestWrite = async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+        const claimed = await tx.decisionRequest.updateMany({
+          where: { id: decisionRequest.id, status: DecisionRequestStatus.Pending },
+          data: {
+            status: DecisionRequestStatus.Answered,
+            answer: matchingOption,
+            answerNote: note,
+            answeredById: ctx.user.id,
+            answeredAt: new Date(),
+          },
+        })
+        if (claimed.count === 0) return null
+        return tx.decisionRequest.findUnique({ where: { id: decisionRequest.id } })
+      }
       const answeredDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
         await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)
         return answeredDecisionRequestWrite(tx)
       }) : await answeredDecisionRequestWrite(prisma)
+      if (!answeredDecisionRequest) return conflictForResolvedDecision(decisionRequest.id)
 
       await createCommentService({
         text: answeredCommentHtml(matchingOption, note),
@@ -280,14 +305,19 @@ export async function PATCH(
       )
     }
 
-    const cancelledDecisionRequestWrite = (tx: import('@prisma/client').Prisma.TransactionClient) => tx.decisionRequest.update({
-      where: { id: decisionRequest.id },
-      data: { status: DecisionRequestStatus.Cancelled },
-    })
+    const cancelledDecisionRequestWrite = async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+      const claimed = await tx.decisionRequest.updateMany({
+        where: { id: decisionRequest.id, status: DecisionRequestStatus.Pending },
+        data: { status: DecisionRequestStatus.Cancelled },
+      })
+      if (claimed.count === 0) return null
+      return tx.decisionRequest.findUnique({ where: { id: decisionRequest.id } })
+    }
     const cancelledDecisionRequest = ctx.teamScope != null ? await prisma.$transaction(async (tx) => {
       await lockTaskTeamScope(tx, decisionRequest.taskId, ctx.user.id, ctx.agentId, ctx.teamScope)
       return cancelledDecisionRequestWrite(tx)
     }) : await cancelledDecisionRequestWrite(prisma)
+    if (!cancelledDecisionRequest) return conflictForResolvedDecision(decisionRequest.id)
 
     return NextResponse.json({
       success: true,

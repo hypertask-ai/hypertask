@@ -31,7 +31,6 @@ import { getViewFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFun
 import { replaceProjectViewForCurrentBoard } from "@/utils/helperFunctions/Views/ProjectViewState";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7804_BLOCKED_BY_ME_FLAG } from "@/lib/flags/keys";
-import { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG } from "@/lib/flags/definitions/htpr-9362-hide-active-view";
 type Props = {
     toggle: () => void | Promise<void>
 }
@@ -39,7 +38,6 @@ type Props = {
 const ManageViews: React.FC<Props> = ({ toggle }) => {
 
     const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
-    const hideOpenView = useFlag(HTPR_9362_HIDE_ACTIVE_VIEW_FLAG)
     const isMbl = useContext(MobileViewContext)
     const queryClient = useQueryClient()
     const router = useRouter()
@@ -255,7 +253,7 @@ const ManageViews: React.FC<Props> = ({ toggle }) => {
     const toggleViewTabVisibility = (viewId: string) => {
         const key = viewTabPreferenceKey(currentProject?.id, viewId)
         const willHide = !hiddenViewTabIds[key]
-        if (hideOpenView && willHide && currentProject) {
+        if (willHide && currentProject) {
             const nextView = getViewToActivateWhenHidden(currentProject, activeBuiltinViews, orderedViews, viewId)
             if (nextView) void switchViewHandler(nextView)
         }

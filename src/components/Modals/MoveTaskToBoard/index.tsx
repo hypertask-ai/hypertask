@@ -12,8 +12,6 @@ import { EyeOff } from "lucide-react";
 import { ModalBody } from 'reactstrap';
 import { useRecoilState, useRecoilValue } from '@/lib/state';
 import { moveTaskToDifferentBoardAPI } from '@/lib/constants/APIRouteConstants';
-import { useFlag } from '@/hooks/useFlag';
-import { HTPR_8014_COMPOSE_BOARD_ORDER_FLAG } from '@/lib/flags/keys';
 
 interface ICreateTask {
     projectId: number;
@@ -39,15 +37,14 @@ const MoveTaskGlobal = (props: IProps) => {
     const composeBoardPicker = Boolean(props.onSelectBoard);
     const bulkMove = useRef(Boolean(props.onBulkMove)).current;
     const projects = useGetAllProjectsMinimal(["projectsAllMinimal"], undefined, { enabled: !composeBoardPicker });
-    const usageOrderEnabled = useFlag(HTPR_8014_COMPOSE_BOARD_ORDER_FLAG);
     const lastUsedBoards = useRecoilValue(lastUsedBoardsAtom);
     const orderedBoards = useMemo(() => {
-        if (!composeBoardPicker || !usageOrderEnabled) return props.boards;
+        if (!composeBoardPicker) return props.boards;
         return props.boards?.slice().sort((a, b) =>
             (lastUsedBoards[b.id] ?? 0) - (lastUsedBoards[a.id] ?? 0)
             || (a.title ?? a.name ?? "").localeCompare(b.title ?? b.name ?? "")
         );
-    }, [composeBoardPicker, usageOrderEnabled, props.boards, lastUsedBoards]);
+    }, [composeBoardPicker, props.boards, lastUsedBoards]);
     const data = useMemo(() => {
         const boards = composeBoardPicker ? orderedBoards : projects.data;
         return props.onBulkMove ? boards?.filter((board: IProject) => board.id !== props.bulkSourceProjectId) : boards;

@@ -1,6 +1,6 @@
 "use client";
 
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import type { TAgent } from "../AgentsRegister";
 import type { useAgentDetailState } from "./useAgentDetailState";
 
@@ -71,7 +71,7 @@ export function useAgentProviderKey({
         visibilityChanged?: boolean;
       } | null;
       if (!res.ok || data?.success === false) {
-        throw new Error(data?.error ?? "Could not remove provider key");
+        throw Object.assign(new Error(data?.error ?? "Could not remove provider key"), { status: res.status, response: { status: res.status, data } });
       }
       setProviderKey(null);
       if (data?.visibility) {
@@ -88,9 +88,7 @@ export function useAgentProviderKey({
           : null,
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Could not remove provider key",
-      );
+      notifyError(error, { action: "remove-agent-provider-key", fallback: error instanceof Error ? error.message : "Could not remove provider key" });
     } finally {
       setSavingProviderKey(false);
     }
@@ -108,7 +106,7 @@ export function useAgentProviderKey({
       error?: string;
     };
     if (!res.ok || !data.success || !data.agent) {
-      throw new Error(data.error ?? "Failed to update agent");
+      throw Object.assign(new Error(data.error ?? "Failed to update agent"), { status: res.status, response: { status: res.status, data } });
     }
     return data.agent;
   };

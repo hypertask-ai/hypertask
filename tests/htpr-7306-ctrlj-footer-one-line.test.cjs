@@ -1,45 +1,22 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
 
-const root = path.resolve(__dirname, "..");
-const flag = "htpr-7306-ctrlj-footer-one-line";
 const { withPalette } = require('./helpers/compose-task-palette-fixture.cjs');
 const writer = () => document.querySelector("[data-compose-task-writer]");
 
-test("phone New Task sheet hides the footer and the one-line flag does not change it", async (t) => {
-  await withPalette(t, { mobile: true, tab: "compose" }, async ({ flags, rerender }) => {
-    const original = document.getElementById("root").innerHTML;
+test("phone New Task sheet hides the footer", async (t) => {
+  await withPalette(t, { mobile: true, tab: "compose" }, async () => {
     assert.equal(writer().textContent.includes("Esc Close"), false);
-    flags[flag] = true;
-    await rerender();
-    assert.equal(document.getElementById("root").innerHTML, original);
   });
 });
 
-for (const enabled of [false, true]) {
-  test(`Escape still closes New Task with the footer flag ${enabled ? "on" : "off"}`, async (t) => {
-    await withPalette(t, { tab: "compose" }, async ({ flags, rerender, press, values, input }) => {
-      flags[flag] = enabled;
-      await rerender();
-      assert.equal(document.activeElement, input());
-      assert.equal(values.get("showCommandsAtom").show, true);
-      const event = await press("Escape", { code: "Escape" });
-      assert.equal(event.defaultPrevented, true);
-      assert.equal(values.get("showCommandsAtom").show, false);
-      assert.equal(writer(), null);
-    });
+test("Escape still closes New Task", async (t) => {
+  await withPalette(t, { tab: "compose" }, async ({ press, values, input }) => {
+    assert.equal(document.activeElement, input());
+    assert.equal(values.get("showCommandsAtom").show, true);
+    const event = await press("Escape", { code: "Escape" });
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(values.get("showCommandsAtom").show, false);
+    assert.equal(writer(), null);
   });
-}
-
-test("feature flag ships for Everyone with a small release risk", () => {
-  const jiti = createJiti(__filename, { fsCache: false });
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`));
-  assert.equal(definition.HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG, flag);
-  assert.equal(definition.default.key, flag);
-  assert.equal(definition.default.kind, "feature");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  assert.equal(definition.default.releaseRisk.risk, "small");
-  assert.ok(definition.default.releaseRisk.reason);
 });

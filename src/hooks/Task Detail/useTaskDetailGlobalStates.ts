@@ -1,4 +1,5 @@
 "use client";
+import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
 import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import {
   IAllCommands,
@@ -409,7 +410,7 @@ const useTaskDetailGlobalStates = (
 
     const backLandsOnDifferentBoard = () => {
       try {
-        const nav = (window as any).navigation;
+        const nav = (window as Window & { navigation?: NavigationHistoryLike }).navigation;
         const entries = nav?.entries?.();
         const idx = nav?.currentEntry?.index;
         if (!entries || typeof idx !== "number" || idx <= 0) return false;

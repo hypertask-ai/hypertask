@@ -11,12 +11,12 @@ const script = path.join(root, "scripts/flags/flag-removal-candidates.mjs");
 test("an Everyone streak restarts when the snapshot leaves Everyone", async () => {
   const { streakStarts } = await import("../scripts/flags/flag-removal-candidates.mjs");
   const since = streakStarts([
-    { date: "2026-10-01T00:00:00.000Z", modes: { "htpr-7702-phone-chat-list": "EVERYONE", "htpr-3533-google-calendar": "EVERYONE" } },
-    { date: "2026-10-10T00:00:00.000Z", modes: { "htpr-7702-phone-chat-list": "OFF", "htpr-3533-google-calendar": "EVERYONE" } },
-    { date: "2026-10-12T00:00:00.000Z", modes: { "htpr-7702-phone-chat-list": "EVERYONE" } },
+    { date: "2026-10-01T00:00:00.000Z", modes: { "htpr-7462-mcp-ratelimit-exact-count": "EVERYONE", "htpr-3533-google-calendar": "EVERYONE" } },
+    { date: "2026-10-10T00:00:00.000Z", modes: { "htpr-7462-mcp-ratelimit-exact-count": "OFF", "htpr-3533-google-calendar": "EVERYONE" } },
+    { date: "2026-10-12T00:00:00.000Z", modes: { "htpr-7462-mcp-ratelimit-exact-count": "EVERYONE" } },
   ]);
   assert.deepEqual(since, {
-    "htpr-7702-phone-chat-list": "2026-10-12T00:00:00.000Z",
+    "htpr-7462-mcp-ratelimit-exact-count": "2026-10-12T00:00:00.000Z",
     "htpr-3533-google-calendar": "2026-10-01T00:00:00.000Z",
   });
 });
@@ -33,7 +33,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
       "htpr-3533-google-calendar": "EVERYONE",
       "htpr-7308-phone-layout-width": "EVERYONE",
       "htpr-7324-plan-ai-caps": "EVERYONE",
-      "htpr-7702-phone-chat-list": "EVERYONE",
+      "htpr-7462-mcp-ratelimit-exact-count": "EVERYONE",
       "htpr-7766-chat-shortcuts": "EVERYONE",
       "yper4-651-self-follow-quiet": "EVERYONE",
     },
@@ -41,7 +41,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   fs.writeFileSync(sinceFile, JSON.stringify({
     "htpr-3533-google-calendar": "2026-10-16T00:00:00.000Z",
     "htpr-7324-plan-ai-caps": "2026-10-09T00:00:00.000Z",
-    "htpr-7702-phone-chat-list": "2026-10-16T00:00:00.000Z",
+    "htpr-7462-mcp-ratelimit-exact-count": "2026-10-16T00:00:00.000Z",
     "htpr-7766-chat-shortcuts": "2026-10-16T00:00:00.000Z",
     "yper4-651-self-follow-quiet": "2026-10-16T00:00:00.000Z",
   }));
@@ -60,7 +60,7 @@ test("dry run lists flags past their window and a rerun files nothing new", () =
   assert.deepEqual(report.missingSince, ["htpr-7308-phone-layout-width"]);
   assert.deepEqual(report.wouldFile.map((item) => [item.key, item.windowDays]), [
     ["htpr-7324-plan-ai-caps", 14],
-    ["htpr-7702-phone-chat-list", 7],
+    ["htpr-7462-mcp-ratelimit-exact-count", 7],
     ["yper4-651-self-follow-quiet", 7],
   ]);
   fs.writeFileSync(firstFile, first.stdout);

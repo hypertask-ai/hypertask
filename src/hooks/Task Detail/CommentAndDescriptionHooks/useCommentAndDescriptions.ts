@@ -778,7 +778,7 @@ const useDescriptionAndCommentsStates = () => {
       const parts = currentId.split("-");
       const index = parts[parts.length - 1];
 
-      setIdToDelete(index && comments[index as any]?.id);
+      setIdToDelete(index && comments[Number(index)]?.id);
     }
   }, [comments, currentId]);
 

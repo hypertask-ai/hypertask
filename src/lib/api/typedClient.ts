@@ -1,6 +1,5 @@
-import axios from "axios";
-import type { AxiosResponse } from "axios";
-import axiosClient from "@/utils/axiosClient";
+import { getJsonWithResponse, postJsonWithResponse, type JsonResponse } from "@/lib/httpClient";
+import { httpClient } from "@/lib/api/httpClient";
 import * as taskWrites from "@/lib/api/contracts/taskWrites";
 import * as sectionWrites from "@/lib/api/contracts/sectionWrites";
 import * as notificationWrites from "@/lib/api/contracts/notificationWrites";
@@ -16,22 +15,20 @@ import {
   taskCycleResponseSchema,
 } from "@/lib/api/contracts/taskReads";
 import type { BoardDetailBody, TaskCycleQuery } from "@/lib/api/contracts/taskReads";
-import { apiReadErrorSchema } from "@/lib/api/contracts/settingsReads";
-
-import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
-import {
+import { apiReadErrorSchema,
   boardMemoryResponseSchema,
   skillsListResponseSchema,
 } from "@/lib/api/contracts/settingsReads";
+
+import { boardMemoryRoute } from "@/lib/constants/APIRouteConstants";
 import type {
   BoardMemoryResponse,
   SkillsListQuery,
   SkillsListResponse,
 } from "@/lib/api/contracts/settingsReads";
 
-export async function getBoardMemory(projectId: number): Promise<AxiosResponse<BoardMemoryResponse>> {
-  const response = await axios.get<BoardMemoryResponse>(boardMemoryRoute, {
-    params: { projectId },
+export async function getBoardMemory(projectId: number): Promise<JsonResponse<BoardMemoryResponse>> {
+  const response = await getJsonWithResponse<BoardMemoryResponse>(`${boardMemoryRoute}?${new URLSearchParams({ projectId: String(projectId) })}`, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   const result = boardMemoryResponseSchema.safeParse(response.data);
@@ -43,9 +40,9 @@ export async function getBoardMemory(projectId: number): Promise<AxiosResponse<B
   return response;
 }
 
-export async function listSkills(params: SkillsListQuery): Promise<AxiosResponse<SkillsListResponse>> {
-  const response = await axios.get<SkillsListResponse>("/api/ai/skills", {
-    params,
+export async function listSkills(params: SkillsListQuery): Promise<JsonResponse<SkillsListResponse>> {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value != null).map(([key, value]) => [key, String(value)]));
+  const response = await getJsonWithResponse<SkillsListResponse>(`/api/ai/skills${query.size ? `?${query}` : ""}`, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   const result = skillsListResponseSchema.safeParse(response.data);
@@ -119,7 +116,7 @@ function validateRead<Schema extends z.ZodType>(name: string, schema: Schema, da
 
 export async function getDescriptionVersions(taskId: number, signal?: AbortSignal) {
   const route = descriptionVersionsRoute;
-  const response = await axios.get<z.output<typeof route.success>>(route.path({ taskId }), {
+  const response = await getJsonWithResponse<z.output<typeof route.success>>(route.path({ taskId }), {
     signal,
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
@@ -136,13 +133,16 @@ export async function getTaskCycle(params: TaskCycleQuery, signal?: AbortSignal)
     signal,
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
-  if (!response.ok) throw new Error("Unable to load cycles");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw Object.assign(new Error("Unable to load cycles"), { status: response.status, response: { status: response.status, data } });
+  }
   return validateRead("getTaskCycle", route.success, await response.json());
 }
 
 export async function getBoardDetail(body: BoardDetailBody, signal?: AbortSignal) {
   const route = boardDetailRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     signal,
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
@@ -237,7 +237,7 @@ export const taskLabelRoute = {
 
 export async function setTaskDueDate(body: taskWrites.DueDateBody) {
   const route = taskDueDateRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setTaskDueDate", route.success, response.data, route.validate);
@@ -246,7 +246,7 @@ export async function setTaskDueDate(body: taskWrites.DueDateBody) {
 
 export async function setTaskStartDate(body: taskWrites.StartDateBody) {
   const route = taskStartDateRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setTaskStartDate", route.success, response.data, route.validate);
@@ -255,7 +255,7 @@ export async function setTaskStartDate(body: taskWrites.StartDateBody) {
 
 export async function setTaskWaitingOn(body: taskWrites.WaitingOnBody) {
   const route = taskWaitingOnRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setTaskWaitingOn", route.success, response.data);
@@ -264,7 +264,7 @@ export async function setTaskWaitingOn(body: taskWrites.WaitingOnBody) {
 
 export async function setTaskPriority(body: taskWrites.PriorityBody) {
   const route = taskPriorityRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setTaskPriority", route.success, response.data);
@@ -273,7 +273,7 @@ export async function setTaskPriority(body: taskWrites.PriorityBody) {
 
 export async function setTaskEstimate(body: taskWrites.EstimateBody) {
   const route = taskEstimateRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setTaskEstimate", route.success, response.data);
@@ -282,7 +282,7 @@ export async function setTaskEstimate(body: taskWrites.EstimateBody) {
 
 export async function assignTaskUser(body: taskWrites.AssigneeBody) {
   const route = taskAssigneeRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("assignTaskUser", route.success, response.data);
@@ -291,7 +291,7 @@ export async function assignTaskUser(body: taskWrites.AssigneeBody) {
 
 export async function assignTaskLabel(body: taskWrites.LabelBody) {
   const route = taskLabelRoute;
-  const response = await axiosClient.post<z.output<typeof route.success>>(route.path().slice(4), body, {
+  const response = await httpClient.post<z.output<typeof route.success>>(route.path().slice(4), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("assignTaskLabel", route.success, response.data);
@@ -372,7 +372,7 @@ export const notificationBulkArchiveRoute = {
 
 export async function createSection(body: sectionWrites.CreateSectionBody) {
   const route = sectionCreateRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("createSection", route.success, response.data);
@@ -381,7 +381,7 @@ export async function createSection(body: sectionWrites.CreateSectionBody) {
 
 export async function updateSection(body: sectionWrites.UpdateSectionBody) {
   const route = sectionUpdateRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("updateSection", route.success, response.data);
@@ -390,7 +390,7 @@ export async function updateSection(body: sectionWrites.UpdateSectionBody) {
 
 export async function unarchiveNotification(body: notificationWrites.NotificationUnarchiveBody) {
   const route = notificationUnarchiveRoute;
-  const response = await axios.post<z.output<typeof route.success>>(route.path(), body, {
+  const response = await postJsonWithResponse<z.output<typeof route.success>>(route.path(), body, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("unarchiveNotification", route.success, response.data);
@@ -399,7 +399,7 @@ export async function unarchiveNotification(body: notificationWrites.Notificatio
 
 export async function setNotificationSeen(query: notificationWrites.NotificationSeenQuery) {
   const route = notificationSeenRoute;
-  const response = await axios.get<z.output<typeof route.success>>(`${route.path()}?notificationId=${query.notificationId}&seen=${query.seen}`, {
+  const response = await getJsonWithResponse<z.output<typeof route.success>>(`${route.path()}?notificationId=${query.notificationId}&seen=${query.seen}`, {
     headers: { "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("setNotificationSeen", route.success, response.data);
@@ -425,7 +425,7 @@ export async function toggleNotificationArchive(query: notificationWrites.Notifi
 
 export async function archiveNotifications(body: notificationWrites.NotificationBulkArchiveBody, headers: Record<string, string>) {
   const route = notificationBulkArchiveRoute;
-  const response = await axiosClient.post<z.output<typeof route.success>>(route.path().slice(4), body, {
+  const response = await httpClient.post<z.output<typeof route.success>>(route.path().slice(4), body, {
     headers: { ...headers, "X-Hypertask-Client": "htpr-6925" },
   });
   response.data = validateRead("archiveNotifications", route.success, response.data);

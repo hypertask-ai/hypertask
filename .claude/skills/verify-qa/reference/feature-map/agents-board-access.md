@@ -6,7 +6,7 @@ Written from the HTPR-7574 live QA runs (PRs 1835 and 1847).
 
 - `cross-team-identities` Cross-team identities.
 - `existing-agent-login-recovery` Existing-agent login recovery.
-- `wiki-agents` Open `/wiki/agents`. The page title is Universal agent onboarding. It renders the shared guide: read AGENTS.md and this page, claim a ticket before code, use one managed agent token for board writes, and leave merge to trusted review.
+- `wiki-agents` Open `/wiki/agents`. The page title is Universal agent onboarding. It renders the shared guide: read AGENTS.md and this page, claim a ticket before code, use one managed agent token for board writes, and leave merge to trusted review. AGENTS.md also carries the opt-in feature flag rule: only money, access, deletion, email, or root hydration changes require an Owner + QA flag, and routine changes ship directly.
 - `shared-email-layout` The first agent-connection email and the first completed-task email use the shared onboarding layout. The connection subject is "Your agent is connected" and the button is Open your board. The first-task subject is "Your agent just finished its first task", with Review the work and Invite a teammate. Each kind sends once.
 - `agent-team-bound` With `htpr-7179-agent-team-bound` on, GET /api/mcp/agents adds `team_bound` on each owned agent. True means that agent's sign-in is limited to one team. The field is only true or false. Off omits it. An agent credential is refused with "Agents cannot list managed agent identities."
 - `agent-feature-discovery` With `htpr-7322-agent-feature-discovery` on, GET /api/mcp/features lists that user's enabled feature-kind flags plus Inbox, Decisions, My Tasks, Search, and Reports, with URLs where the catalog has them. Hello names the same catalog. An agent that creates a page titled like one of those destinations still gets the page, plus a warning that the destination already exists. Off returns 404 "Feature discovery is not enabled" and adds no warning.
@@ -20,7 +20,7 @@ Written from the HTPR-7574 live QA runs (PRs 1835 and 1847).
 ## How to get to it (user POV)
 
 - Open **Agents** at `/agents`, or board command center → **Manage agents**. The command navigates to `/agents`, not the legacy modal.
-- Pick an owned agent at `/agents/<id-or-slug>` and expand **Board access**.
+- Pick an owned agent at `/agents/<id-or-slug>` and expand **Board access**. Archive, delete, and each board membership change run through `src/app/agents/[agentId]/useAgentBoardAccess.ts`.
 - Board desktop: **Invite team members → Invite to Board (share)**. Phone: **Commands → Invite people** opens the same picker.
 - QA is user 985, state `~/.config/hypertask-videos/storageState-qa.json`, owned QA Sandbox 7049 at `/project?id=7049`, team `08f79efd-770e-4e32-9728-65e6d29ec893`. Never navigate to or mutate boards 15/4060 or use Valentin's account. Lists may contain other boards; that is not permission to visit them.
 - `/wiki/agents` is the Universal agent onboarding page. Open it and read the heading and the Start here list.

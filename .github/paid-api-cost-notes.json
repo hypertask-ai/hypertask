@@ -298,5 +298,25 @@
     "maxUsdPerDay": 0,
     "reason": "HTPR-9976 replaces the existing same-origin axios archived-items reads with native fetch to Hypertask's own app API. Same request count; no paid provider, model, or third-party API is called.",
     "source": "https://app.hypertask.ai/detail/project-15/9976"
+  },
+  "src/components/Modals/commands/HTC/useComposeMentionMenu.tsx:2f94afa3e96729de818242f4f8cc62bbe24a63b1b0cff29c5ea1b583ff9a65b7": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10132 types @ in the Ctrl+J task writer and searches board people and agents through Hypertask's existing same-origin /api/tasks/searchByParam route, one request per typed query and no paid provider, model or third-party API.",
+    "source": "https://app.hypertask.ai/detail/project-15/10132"
+  },
+  "src/lib/ai/composeTask.ts:02022698e2466023ce7596bb3172a86643994b37606ab8698c5e85bdf53ea0a7": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10132 appends the compact mention placeholder legend to the existing Ctrl+J same-origin task writer request only when users pick mentions. No new provider, request or token budget beyond that same request.",
+    "source": "https://app.hypertask.ai/detail/project-15/10132"
+  },
+  "src/app/api/figma/oembed/route.ts:46039e86ba5241b6892e6678df96fbc138d75452d0c5c34434657bd5690711ac": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10135 rewrites the existing Figma preview lookup to the same free Figma REST and oEmbed APIs on the signed-in user's own Figma token, now cached in Redis for 900 seconds and limited to two jpg thumbnails per file. No paid provider or model is called.",
+    "source": "https://app.hypertask.ai/detail/project-15/10135"
+  },
+  "src/lib/figma/figmaCard.ts:9e63958aa4b19e8c7f7304676cef6768a2eddcb5d4345657fc7569f37ad55e37": {
+    "maxUsdPerDay": 0,
+    "reason": "HTPR-10135 fetches Hypertask's own same-origin /api/figma/oembed route from the browser and caches the answer in memory for ten minutes. The browser call pays nothing; the route's Figma cost is noted on the route entry.",
+    "source": "https://app.hypertask.ai/detail/project-15/10135"
   }
 }

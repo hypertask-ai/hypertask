@@ -48,15 +48,24 @@ function harness({ redisFailure = false, existing = false } = {}) {
     incr: async (key) => { const record = values.get(key); const next = Number(record?.value ?? 0) + 1; values.set(key, { value: String(next), expires: record?.expires ?? Infinity }); return next },
     getdel: async (key) => { calls.redis.push(['getdel', key]); const record = values.get(key); values.delete(key); return record && record.expires > Date.now() ? record.value : null },
   }
+  const outboxRows = []
+  const prismaStub = {
+    user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
+    googleAccount: { findFirst: async () => null },
+    verificationCode: { findUnique: async () => codeAttempt },
+    analyticsOutbox: {
+      findUnique: async ({ where }) => outboxRows.find((row) => row.key === where.key) ?? null,
+      findFirst: async () => null,
+      create: async ({ data }) => { const row = { id: outboxRows.length + 1, attempts: 0, deliveredAt: null, ...data }; outboxRows.push(row); return row },
+    },
+    $executeRaw: async () => 0,
+  }
+  prismaStub.$transaction = async (work) => work(prismaStub)
   const aliases = {
     ...straightBoardRouteStubs,
     '@/lib/redis': { getRedis: async () => { if (redisFailure) throw new Error('Redis down'); return redis } },
-    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7290-durable-signup-identify' || key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return true } },
-    '@/lib/prisma': {
-      user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
-      googleAccount: { findFirst: async () => null },
-      verificationCode: { findUnique: async () => codeAttempt },
-    },
+    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return true } },
+    '@/lib/prisma': prismaStub,
     '@/lib/configs/auth.config': { onboarding: { shouldSkipInteractive: false, skipOnboarding: false } },
     '@/lib/configs/general.config': { generalConfig: { defaultPhotoURL: 'photo' } },
     '@/utils/controllers/users/findUserByEmail': { findUserByEmail: async () => accountExists ? user : null },
@@ -67,6 +76,7 @@ function harness({ redisFailure = false, existing = false } = {}) {
       recordServerCapture: (capture) => calls.captures.push(capture),
       recordUserSignedUp: (event) => calls.events.push(event),
       signupAttributionFromHeaders: () => ({ signupMethod: 'email' }),
+      scheduleAnalytics: (work) => { void work() },
     },
     '@/lib/services/verificationCodeService': { VerificationCodeService: {
       isRateLimited: () => ({ limited: false }), generateCode: () => codeAttempt.code,
@@ -94,6 +104,11 @@ function harness({ redisFailure = false, existing = false } = {}) {
   aliases['./resumeIncompleteSignup'] = { resumeIncompleteSignup: async () => false }
   aliases['./findUserByEmail'] = aliases['@/utils/controllers/users/findUserByEmail']
   aliases['./signupAnalytics'] = aliases['@/lib/telemetry/signupAnalytics']
+  aliases['./analyticsOutbox'] = { deliverAnalyticsOutbox: async (row) => {
+    calls.captures.push({ distinctId: String(row.userId), event: row.event, properties: row.properties, uuid: row.uuid })
+    row.deliveredAt = new Date()
+    return 'delivered'
+  } }
   const load = loader(aliases)
   const context = load('src/lib/auth/signupAttributionContext.ts')
   const identity = load('src/lib/telemetry/signupIdentityLink.ts')
@@ -143,7 +158,7 @@ test('consented anonymous signup links once; retries reuse a deterministic UUID'
   assert.equal(h.calls.captures.length, 1)
   assert.deepEqual(h.calls.captures[0], { distinctId: '123', event: '$identify', properties: { $anon_distinct_id: input.anonymousId }, uuid: h.identity.signupIdentityUuid(123) })
   await h.identity.recordSignupIdentityLink(123, true, consumed, allowedCookie)
-  assert.equal(h.calls.captures[0].uuid, h.calls.captures[1].uuid)
+  assert.equal(h.calls.captures.length, 1)
   assert.match(h.calls.captures[0].uuid, /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   assert.notEqual(h.identity.signupIdentityUuid(124), h.identity.signupIdentityUuid(123))
 })

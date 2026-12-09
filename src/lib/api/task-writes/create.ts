@@ -11,13 +11,14 @@ import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
 import { createFullScreenTaskAndReturn } from "./create-fullscreen";
 import { taskWriteRoute } from "./route";
 import { resolveActingAgent } from "@/lib/auth/resolveActingAgent";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7740_CREATE_RESPONSE_FLAG } from "@/lib/flags/keys";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { ArchivedBoardTicketError, assertBoardTakesNewTickets } from "@/utils/controllers/projects/archivedBoardTickets";
 
 const schema = z.custom<Record<string, any>>(
-  (body) => !!((body as any)?.fullScreenTask || ((body as any)?.title && (body as any)?.projectId)),
+  (body) => {
+    const fields = body as { fullScreenTask?: unknown; title?: unknown; projectId?: unknown } | null | undefined;
+    return !!(fields?.fullScreenTask || (fields?.title && fields?.projectId));
+  },
 );
 
 export const POST = taskWriteRoute({
@@ -45,53 +46,48 @@ export const POST = taskWriteRoute({
         boardChanged();
         return NextResponse.json({ newTask }, { status: 200 });
       }
-      const createResponseEnabled = await isFeatureEnabled(HTPR_7740_CREATE_RESPONSE_FLAG, session.userId);
-      if (createResponseEnabled) {
-        const resolvedSection = await prisma.section.findFirst({
-          where: { projectId, deleted: false, ...(sectionId ? { id: sectionId } : { visibility: true }) },
-          orderBy: { ranking: "asc" },
+      const resolvedSection = await prisma.section.findFirst({
+        where: { projectId, deleted: false, ...(sectionId ? { id: sectionId } : { visibility: true }) },
+        orderBy: { ranking: "asc" },
+      });
+      if (!resolvedSection) {
+        const board = await prisma.project.findFirst({
+          where: { id: projectId, ...taskWriteAccessWhere(session.userId) },
+          select: { id: true, name: true, title: true, status: true },
         });
-        if (!resolvedSection) {
-          const board = await prisma.project.findFirst({
-            where: { id: projectId, ...taskWriteAccessWhere(session.userId) },
-            select: { id: true, name: true, title: true, status: true },
-          });
-          if (board) await assertBoardTakesNewTickets(board, session.userId);
-          return NextResponse.json(
-            { message: sectionId ? "Section does not belong to this project" : "No active section found" },
-            { status: sectionId ? 400 : 404 },
-          );
-        }
-        sectionId = resolvedSection.id;
-        section = resolvedSection.section_title;
+        if (board) await assertBoardTakesNewTickets(board, session.userId);
+        return NextResponse.json(
+          { message: sectionId ? "Section does not belong to this project" : "No active section found" },
+          { status: sectionId ? 400 : 404 },
+        );
       }
+      sectionId = resolvedSection.id;
+      section = resolvedSection.section_title;
       if (ranking && section) {
-        const response = await create({ title, description: agentId ? await inlineAgentImagesForUser(description ?? "", session.userId, { inlineImages: body.inline_images }) : description, section, userId: createResponseEnabled ? userId ?? userObj.id : userId, ranking, projectId, sectionId, index, currentUser: userObj, agentId });
+        const response = await create({ title, description: agentId ? await inlineAgentImagesForUser(description ?? "", session.userId, { inlineImages: body.inline_images }) : description, section, userId: userId ?? userObj.id, ranking, projectId, sectionId, index, currentUser: userObj, agentId });
         if (response.status === 200) boardChanged();
         return NextResponse.json(response.json, { status: response.status });
       }
       const task = await prisma.task.findFirst({
-        where: { sectionId, ...(createResponseEnabled ? { projectId, status: "Normal" as const } : {}) }, orderBy: { ranking: "desc" },
+        where: { sectionId, projectId, status: "Normal" as const }, orderBy: { ranking: "desc" },
       });
       if (task) {
-        const ranking = generateRank(createResponseEnabled ? task.ranking || undefined : task.ranking, undefined);
+        const ranking = generateRank(task.ranking || undefined, undefined);
         if (ranking) {
-          const response = await create({ title, description: "", section: createResponseEnabled ? section : task.section, userId: userObj.id, ranking, projectId, sectionId, currentUser: userObj, agentId });
+          const response = await create({ title, description: "", section, userId: userObj.id, ranking, projectId, sectionId, currentUser: userObj, agentId });
           if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }
       } else {
-        const section = await prisma.section.findFirst({ where: { id: sectionId, deleted: false, ...(createResponseEnabled ? { projectId } : {}) } });
+        const section = await prisma.section.findFirst({ where: { id: sectionId, deleted: false, projectId } });
         if (section) {
-          const taskRanking = createResponseEnabled ? ranking || generateRank(undefined, undefined) : ranking;
+          const taskRanking = ranking || generateRank(undefined, undefined);
           const response = await create({ title, description: "", section: section.section_title, userId: userObj.id, ranking: taskRanking, projectId, sectionId, currentUser: userObj, agentId });
           if (response.status === 200) boardChanged();
           return NextResponse.json(response.json, { status: response.status });
         }
       }
-      if (createResponseEnabled) {
-        return NextResponse.json({ message: "Could not resolve task position" }, { status: 500 });
-      }
+      return NextResponse.json({ message: "Could not resolve task position" }, { status: 500 });
     } catch (error) {
       if (error instanceof ArchivedBoardTicketError) return NextResponse.json({ message: error.message }, { status: 400 });
       if (isPlanLimitReachedError(error)) {

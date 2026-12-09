@@ -184,7 +184,7 @@ test('client parser follows layout availability for commenter names, quotes and 
   assert.equal(splitSearchChips('commenter:1').chips.length, 0)
   assert.equal(splitSearchChips('commenter:1', false, {}, false, true).chips.length, 1)
   assert.equal(searchFilterType('commenter'), searchFilterType('from'))
-  assert.deepEqual(SEARCH_TIPS.commenter, { example: 'commenter:@Hicham', meaning: 'Commented by this person' })
+  assert.deepEqual(SEARCH_TIPS.commenter, { example: 'commenter:@alex', meaning: 'Commented by this person' })
 })
 
 test('commenter chips retain the person marker independently of the board hash flag', () => {

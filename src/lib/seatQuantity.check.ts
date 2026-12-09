@@ -1,6 +1,8 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { computeSeatQuantity } from "./seatQuantity.ts";
+import { createRequire } from "node:module";
+
+const { computeSeatQuantity }: typeof import("./seatQuantity") =
+  createRequire(import.meta.url)("./seatQuantity.ts");
 
 assert.strictEqual(
   computeSeatQuantity({

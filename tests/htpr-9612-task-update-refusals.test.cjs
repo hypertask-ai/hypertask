@@ -4,6 +4,7 @@ const { loadModule: load } = require('./helpers/loadModule.cjs');
 
 const planLimits = { isPlanLimitReachedError: () => false, planLimitResponse: () => ({ status: 402, body: {} }) };
 const refusal = load('src/lib/api/refusal.ts', { '@/lib/planLimits': planLimits });
+const types = load('src/lib/mcp/tasks/fields/types.ts', { '@/lib/api/refusalError': refusal });
 const errorMessage = load('src/lib/api/errorMessage.ts');
 const agentDoneLifecycle = load('src/lib/mcp/tasks/agentDoneLifecycle.ts', {
   '@/lib/api/refusal': refusal,
@@ -14,7 +15,6 @@ const status = load('src/lib/mcp/tasks/fields/status.ts', {
   '@/lib/api/refusal': refusal,
   '@/lib/mcp/tasks/agentDoneLifecycle': agentDoneLifecycle,
 });
-const types = load('src/lib/mcp/tasks/fields/types.ts');
 
 const fieldUpdaters = Object.fromEntries(
   ['section', 'text', 'dueDate', 'priority', 'estimate', 'labels', 'contract', 'pullRequest', 'assignees']

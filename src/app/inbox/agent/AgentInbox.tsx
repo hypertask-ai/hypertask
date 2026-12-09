@@ -443,7 +443,7 @@ const AgentInbox = ({
               borderRadius: 20,
               justifyContent: "center",
             }}
-            className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-[#8E9093] `}
+            className={`absolute @md:hidden cursor-pointer shadow-customshadow-2 flex w-fit px-3  py-[2px] h-fit gap-2  items-center bg-modalBackground text-label-component `}
           >
             <Image src={Goback} alt="icon" width={28} height={28} />
             <span>Back</span>

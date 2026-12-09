@@ -8,7 +8,7 @@ import { useBoardRunningTimers, useTimerNow } from '@/hooks/Task Detail/useTimeT
 import { displayedBoardTimeSeconds, type BoardTimeTotal } from '@/lib/boardTimeTotals';
 import { useQuery } from '@tanstack/react-query';
 import type { CustomFieldType } from '@prisma/client';
-import axios from 'axios';
+import { getJsonWithResponse } from '@/lib/httpClient';
 import React from 'react'
 import BlockerChip, { BlockerTaskChip, type BlockerUser } from './BlockerChip';
 import { useBoardCardData } from './BoardCardData';
@@ -200,7 +200,7 @@ const CustomFieldChips = ({
 }) => {
   const { data: customFields = [] } = useQuery<TCustomField[]>({
     queryKey: ["customFields", projectId],
-    queryFn: async () => (await axios.get(`/api/customFields?projectId=${projectId}`)).data,
+    queryFn: async () => (await getJsonWithResponse(`/api/customFields?projectId=${projectId}`)).data,
     enabled: !!projectId && (values?.length ?? 0) > 0,
   });
 

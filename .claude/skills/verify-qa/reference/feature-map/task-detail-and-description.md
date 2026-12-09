@@ -206,6 +206,7 @@ test covers this flag off.
   not eyeball: the buttons' right edge must stay left of the title's left
   edge at 900, 1024 and 1100px, and the title must not move at 1180px and
   wider or on a phone.
+- Description draft autosaves in `src/components/RTE/useTaskDetailEditorDrafts.tsx` carry baseTaskUpdatedAt so late writes after a task save or delete are skipped rather than resurrecting cleared drafts, and PUT /api/tasks/single forwards expectedUpdatedAt, expectedDescription, and expectedTitle guards to return 409 on conflict.
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/TaskDetailPanels.tsx`, `src/components/Modals/LinksModal/index.tsx`, `src/components/PageComponents/TaskDetail/TopRow/TaskDetailTitleContainer.tsx`, `src/components/RTE/Components/TiptapMainContainer.tsx`, `src/components/RTE/Extensions/SlashCommands/CommandsList.tsx`, `src/components/RTE/useTaskDetailEditorState.tsx`.
 
 ### What proof to collect
@@ -295,7 +296,8 @@ With `htpr-8099-smart-label-refusal` on, typed daily/monthly allowance refusals
 skip classification without clearing labels or raising server-error alerts.
 Real provider faults still report. Exercise direct and wrapped refusals, funding
 lookup failure, success, Off and unavailable flag-store cases through the
-scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Record live
+scheduled dispatch in `tests/htpr-8099-smart-label-refusal.test.cjs`. Its flag
+stub comes from `tests/helpers/flags.cjs` and throws on any other key. Record live
 refusal coverage as UNREACHABLE unless a QA team is already exhausted; local
 fixtures do not replace live proof. Read production task-route logs after the
 live create/edit to confirm their background jobs did not emit allowance errors.
