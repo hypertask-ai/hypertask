@@ -3485,6 +3485,95 @@ test("a retirement wave of 100 flags passes and 101 exceeds the batch cap", asyn
   assert.match(refused.reason, /removes existing feature flag definition htpr-2-retired-0\./);
 });
 
+const BILLING_KEY = "htpr-2-billing-summary";
+const billingUiBase = `import { useCallback } from "react";
+import { useFlag } from "@/hooks/useFlag";
+import { BILLING_FLAG } from "@/lib/flags/keys";
+export function BillingSummary({ items, extra }) {
+  const billingEnabled = useFlag(BILLING_FLAG);
+  const show = useCallback(() => items, [items, billingEnabled]);
+  if (!billingEnabled) return;
+  if ((billingEnabled && items) || extra) return items;
+  return billingEnabled && items ? items : null;
+}
+`;
+const billingUiHead = `import { useCallback } from "react";
+export function BillingSummary({ items, extra }) {
+  const show = useCallback(() => items, [items]);
+  if (items || extra) return items;
+  return items ? items : null;
+}
+`;
+
+function billingModes(include, mode = "EVERYONE") {
+  const body = { "htpr-1-other": "EVERYONE" };
+  if (include) body[BILLING_KEY] = mode;
+  return `${JSON.stringify({ capturedAt: "2026-11-16T00:00:00.000Z", modes: body }, null, 2)}\n`;
+}
+
+function billingRemovalRepo(t, { mode = "EVERYONE", includeMode = true, maxFlags = 10 } = {}) {
+  const { dir, git } = makeRepo(t);
+  perFlagLayout(dir);
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
+  writeFile(dir, ".github/scripts/feature-flag-ceiling.json", `${JSON.stringify({ maxFlags }, null, 2)}\n`);
+  writeFile(dir, `src/lib/flags/definitions/${BILLING_KEY}.ts`, `export const BILLING_FLAG = "${BILLING_KEY}";\nexport default { key: BILLING_FLAG, kind: "feature", defaultMode: "${mode}", shippedOn: "2026-10-01", description: "Billing summary" } as const;\n`);
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", billingModes(includeMode, mode));
+  writeFile(dir, `e2e/smoke/flag-modes/${BILLING_KEY}.json`, '{"mode":"EVERYONE"}\n');
+  writeFile(dir, "src/components/BillingSummary.tsx", billingUiBase);
+  const base = commit(git, "base");
+  git(["update-ref", "refs/remotes/origin/production", base]);
+  return { dir, git, base };
+}
+
+function commitBillingRemoval(dir, git, { includeMode = true, maxFlags = 9, ui = billingUiHead } = {}) {
+  fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${BILLING_KEY}.ts`));
+  fs.unlinkSync(path.join(dir, `e2e/smoke/flag-modes/${BILLING_KEY}.json`));
+  writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(BILLING_KEY));
+  const modes = JSON.parse(billingModes(includeMode));
+  delete modes.modes[BILLING_KEY];
+  writeFile(dir, "e2e/smoke/production-flag-modes.json", `${JSON.stringify(modes, null, 2)}\n`);
+  writeFile(dir, "src/components/BillingSummary.tsx", ui);
+  writeFile(dir, ".github/scripts/feature-flag-ceiling.json", `${JSON.stringify({ maxFlags }, null, 2)}\n`);
+  writeFile(dir, "src/prisma/migrations/20261201120000_drop_billing_summary/migration.sql", `DELETE FROM "FeatureFlag" WHERE "key" = '${BILLING_KEY}';\n`);
+  return commit(git, "retire the billing summary flag");
+}
+
+test("a pure expired billing flag removal may lower the flag ceiling", async (t) => {
+  const { dir, git, base } = billingRemovalRepo(t);
+  const result = await evaluate("HTPR-2 [FEATURE] retire the billing summary switch", base, commitBillingRemoval(dir, git), dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.ownerReview, "exempt-ui");
+  assert.equal(result.reason, `This pull request only removes feature flag ${BILLING_KEY}, already on for everyone.`);
+});
+
+test("an EVERYONE flag folded out of a high-risk path leaves production-flag-modes.json alone", async (t) => {
+  const { dir, git, base } = billingRemovalRepo(t, { includeMode: false });
+  const result = await evaluate("HTPR-2 [FEATURE] retire the billing summary switch", base, commitBillingRemoval(dir, git, { includeMode: false }), dir);
+  assert.equal(result.pass, true, result.reason);
+});
+
+test("an OWNER_AND_QA flag folded out of a high-risk path and absent from production-flag-modes.json fails", async (t) => {
+  const { dir, git, base } = billingRemovalRepo(t, { includeMode: false, mode: "OWNER_AND_QA" });
+  const result = await evaluate("HTPR-2 [FEATURE] retire the billing summary switch", base, commitBillingRemoval(dir, git, { includeMode: false }), dir);
+  assert.equal(result.pass, false);
+  assert.match(result.reason, /removes existing feature flag definition/);
+});
+
+test("a pure flag removal that raises the ceiling fails", async (t) => {
+  const { dir, git, base } = billingRemovalRepo(t);
+  const result = await evaluate("HTPR-2 [FEATURE] retire the billing summary switch", base, commitBillingRemoval(dir, git, { maxFlags: 12 }), dir);
+  assert.equal(result.pass, false);
+  assert.match(result.reason, /ceiling cannot increase/);
+});
+
+test("a flag removal with an unrelated edit on the high-risk path fails", async (t) => {
+  const { dir, git, base } = billingRemovalRepo(t);
+  const ui = `${billingUiHead}\nexport const unrelated = 1;\n`;
+  const result = await evaluate("HTPR-2 [FEATURE] retire the billing summary switch", base, commitBillingRemoval(dir, git, { ui }), dir);
+  assert.equal(result.pass, false);
+  assert.match(result.reason, /removes existing feature flag definition/);
+});
+
 for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {
   test(`single-list retirement with derived client flags: ${change}`, async (t) => {
     const derived = (key) => retiredFlagsSource(key).replace(/const RETIRED_CLIENT_FEATURE_FLAGS = \{[\s\S]*?\} as const;/,
