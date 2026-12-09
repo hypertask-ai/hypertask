@@ -2,13 +2,11 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const borderOnlyKey = "htpr-8960-border-only-select";
 const empty = () => null;
 
 function cardHarness() {
   const Card = loader({
-    "@/hooks/useFlag": { useFlag: key => key === borderOnlyKey },
-    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/state": { useRecoilState: () => [null, empty] },
     "@/store": {},

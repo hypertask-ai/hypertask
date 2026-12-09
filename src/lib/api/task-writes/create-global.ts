@@ -1,7 +1,7 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG } from "@/lib/flags/keys";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { taskWriterDueDateForSave } from "@/lib/ai/taskWriterDueDate";
@@ -152,10 +152,8 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       const boardLabels = await prisma.label.findMany({ where: { projectId }, select: { id: true, value: true } });
       boardLabelIds = boardLabels.map((label) => label.id);
       const validated = validateTaskWriterLabelIds(body.writerLabelIds, boardLabelIds);
-      if (await isFeatureEnabled(HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG, userId)) {
-        brainTools = await import("@/lib/ai/taskWriterBrainLabels");
-        writerBrain = brainTools.brainLabelsFromBoard(boardLabels);
-      }
+      brainTools = await import("@/lib/ai/taskWriterBrainLabels");
+      writerBrain = brainTools.brainLabelsFromBoard(boardLabels);
       if (!tags?.length) writerLabelIds = validated;
       else if (writerBrain) writerLabelIds = validated.filter((id) => writerBrain!.ids.has(id));
       if (brainTools && writerBrain && writerLabelIds.length) writerLabelIds = brainTools.enforceBrainLabel(writerLabelIds, writerBrain);

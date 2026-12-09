@@ -62,7 +62,8 @@ for (const field of ['reply_to_comment_id', 'reply_to_invocation_id']) {
 
 test('explicit agent Question that mentions a person stays a comment', async () => {
   const { post, calls } = setup({ textMentions: ['6'] })
-  assertComment(await post({ text: '<p>Question: Release this change?</p>', kind: 'question' }), calls, 'question')
+  const text = '<p>What this is: The release is ready.</p><p>Question: Release this change?</p><p>My recommendation: Release it today.</p><p>Why: The checks are green.</p><p>Yes: Release now.</p><p>No: Wait for QA.</p>'
+  assertComment(await post({ text, kind: 'question' }), calls, 'question')
   assert.equal(calls.runs.length, 0)
 })
 

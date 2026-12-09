@@ -4,7 +4,6 @@ const React = require("react");
 const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const flagKey = "htpr-9688-ai-settings-owner-check";
 const teamId = "fixture-inne-team";
 const ownerUserId = 101;
 const memberUserId = 202;
@@ -68,7 +67,7 @@ const providers = [
   { key: "anthropic", label: "Anthropic", chinaHosted: false, enabled: true },
 ];
 
-async function mountAiModels(t, { flag, browserUserId, server }) {
+async function mountAiModels(t, { browserUserId, server }) {
   const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: "https://app.hypertask.ai/settings" });
   const previous = new Map();
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -84,7 +83,7 @@ async function mountAiModels(t, { flag, browserUserId, server }) {
     "react-hot-toast": { default: { error() {} } },
     "@/store": { currentUserAtom: {} },
     "@/lib/state": { useRecoilValue: () => ({ id: browserUserId, accountId: "fixture-browser-account" }) },
-    "@/hooks/useFlag": { useFlag: (key) => key === flagKey ? flag : true },
+    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/keys": { HTPR_7939_GROK_GEMINI4_MODELS_FLAG: "htpr-7939-grok-gemini4-models" },
     "@/hooks/useTeamAiProviders": { ...hook, useTeamAiProviders: () => providerState },
     "./SettingsCard": { default: box },
@@ -109,25 +108,19 @@ async function mountAiModels(t, { flag, browserUserId, server }) {
 }
 
 test("AI models unlocks for the server-confirmed owner even when the stored browser user differs", async (t) => {
-  const view = await mountAiModels(t, { flag: true, browserUserId: memberUserId, server: { canManage: true, ownerName: null } });
+  const view = await mountAiModels(t, { browserUserId: memberUserId, server: { canManage: true, ownerName: null } });
   assert.ok(view.toggles.every((toggle) => !toggle.disabled));
   assert.doesNotMatch(view.text, /Only the team owner/);
 });
 
 test("AI models stays locked for a member and names the team owner", async (t) => {
-  const view = await mountAiModels(t, { flag: true, browserUserId: ownerUserId, server: { canManage: false, ownerName: "Fixture Owner" } });
+  const view = await mountAiModels(t, { browserUserId: ownerUserId, server: { canManage: false, ownerName: "Fixture Owner" } });
   assert.ok(view.toggles.every((toggle) => toggle.disabled));
   assert.match(view.text, /Only the team owner, Fixture Owner, can change this\./);
 });
 
 test("AI models hides the owner notice until the server answers", async (t) => {
-  const view = await mountAiModels(t, { flag: true, browserUserId: memberUserId, server: { canManage: null, ownerName: null } });
+  const view = await mountAiModels(t, { browserUserId: memberUserId, server: { canManage: null, ownerName: null } });
   assert.ok(view.toggles.every((toggle) => toggle.disabled));
   assert.doesNotMatch(view.text, /Only the team owner/);
-});
-
-test("AI models keeps the old browser owner check with the flag off", async (t) => {
-  const view = await mountAiModels(t, { flag: false, browserUserId: memberUserId, server: { canManage: true, ownerName: null } });
-  assert.ok(view.toggles.every((toggle) => toggle.disabled));
-  assert.match(view.text, /Only the team owner can change this\./);
 });

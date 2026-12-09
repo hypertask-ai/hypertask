@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7977_SHORT_TASK_WRITER_FLAG, HTPR_9009_WRITER_URGENCY_FLAG, HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG , HTPR_7500_WRITER_OLD_STRUCTURE_FLAG , HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG , HTPR_7054_CTRLJ_DUE_DATE_FLAG , HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -15,7 +15,6 @@ import {
   extractImgSrcs,
   retrieveTaskWriterContext,
   selectTaskWriterModel,
-  TASK_AUTHORING_WEB_STYLE,
 } from "@/app/api/ai/_lib/editorAi";
 import {
   loadCurrentTaskContext,
@@ -33,7 +32,6 @@ import {
   formatBoardVocabulary,
   formatRelatedTicketCandidates,
   formatStyleExamples,
-  TASK_WRITER_BOARD_RESEARCH_WEB_RULES,
   TASK_WRITER_RELATED_CANDIDATE_LIMIT,
   TASK_WRITER_STYLE_EXAMPLE_LIMIT,
   taskWriterCandidateUrl,
@@ -41,7 +39,7 @@ import {
 import { resolveSkills } from "@/app/api/ai/_lib/skills";
 import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
 import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
-import { isFeatureEnabled, HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG, HTPR_7057_WRITER_HEADING_LANGUAGE_FLAG, HTPR_7123_WRITER_TICKET_TYPE_FLAG } from "@/lib/flags";
+import { isFeatureEnabled, HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG } from "@/lib/flags";
 import type { JevDuplicateDraft } from "@/lib/ai/jevDuplicateCheck";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { doneColumnTitles } from "@/lib/doneColumns";
@@ -262,16 +260,15 @@ export async function prepareTaskWriterRun(
       projectId: body.projectId,
     }),
   ]);
-  const brainTools = boardLabels && await isFeatureEnabled(HTPR_9010_TASK_WRITER_BRAIN_TAG_FLAG, userId)
+  const brainTools = boardLabels
     ? await import("@/lib/ai/taskWriterBrainLabels")
     : null;
   const brainLabels = boardLabels ? brainTools?.brainLabelsFromBoard(boardLabels) ?? null : null;
-  const urgencyTools = body.aiMode === "AiTaskWriter" && await isFeatureEnabled(HTPR_9009_WRITER_URGENCY_FLAG, userId)
+  const urgencyTools = body.aiMode === "AiTaskWriter"
     ? await import("@/lib/ai/taskWriterUrgency")
     : null;
   const urgentNote = urgencyTools?.noteIsUrgent(urgencyTools.taskWriterUserNote(body)) ?? false;
-  const composeSkillsEnabled = body.requestKind === "compose-task" && body.invokeSkills &&
-    await isFeatureEnabled(HTPR_7312_CTRLJ_SKILLS_FLAG, userId);
+  const composeSkillsEnabled = body.requestKind === "compose-task" && body.invokeSkills;
   if (composeSkillsEnabled) {
     const [description, ...retrievalTexts] = await Promise.all(
       [body.taskDescription, ...body.userRetrievalTexts].map((text) => resolveSkills(
@@ -375,13 +372,8 @@ export async function prepareTaskWriterRun(
     styleExamples,
     boardVocabulary,
   });
-  const oldStructure = await isFeatureEnabled(HTPR_7500_WRITER_OLD_STRUCTURE_FLAG, userId);
-  const authoringStyle = boardFormatEnabled || oldStructure || taskTemplatesEnabled
-    ? createTaskAuthoringStyle(boardFormatEnabled, oldStructure, taskTemplatesEnabled)
-    : TASK_AUTHORING_WEB_STYLE;
-  const boardResearchRules = oldStructure
-    ? renderPrompt("task-writer-board-research-web-old-structure-rules")
-    : TASK_WRITER_BOARD_RESEARCH_WEB_RULES;
+  const authoringStyle = createTaskAuthoringStyle(boardFormatEnabled, true, taskTemplatesEnabled);
+  const boardResearchRules = renderPrompt("task-writer-board-research-web-old-structure-rules");
   const { instructions: baseInstructions, input } = createTaskWriterPromptParts({
     aiMode: body.aiMode,
     customInstructions,
@@ -432,20 +424,18 @@ export async function prepareTaskWriterRun(
     suffix += `\n\n${taskWriterDueDateInstructions(dueDateContext)}`;
     if (splitTasks) suffix += "\nFor structured tasks, put each task's own date in that task's dueDate field instead of a marker, and leave it null when that task has no deadline.";
   }
-  const headingLanguageEnabled = body.aiMode === "AiTaskWriter" &&
-    (await isFeatureEnabled(HTPR_7057_WRITER_HEADING_LANGUAGE_FLAG, userId));
-  if (headingLanguageEnabled) {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${renderPrompt("task-writer-output-language")}`;
   }
   let ticketTypeEnabled = false;
-  if (body.aiMode === "AiTaskWriter" && (await isFeatureEnabled(HTPR_7123_WRITER_TICKET_TYPE_FLAG, userId))) {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${TASK_WRITER_TICKET_TYPE_RULE}`;
     if (body.requestKind === "compose-task" && body.existingTaskId == null) {
       ticketTypeEnabled = true;
       suffix += `\n\n${TASK_WRITER_TICKET_TYPE_MARKER}`;
     }
   }
-  if (body.aiMode === "AiTaskWriter" && await isFeatureEnabled(HTPR_7977_SHORT_TASK_WRITER_FLAG, userId)) {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${renderPrompt("task-writer-short-style-rule")}`;
   }
   const instructions = await cachedInstructionsForUser(userId, {
