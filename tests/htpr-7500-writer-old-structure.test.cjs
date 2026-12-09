@@ -1,9 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, {
@@ -18,9 +16,6 @@ const digest = (value) => require("node:crypto").createHash("sha256").update(JSO
 
 async function prepare({ aiMode = "AiTaskWriter", boardFormat = false }) {
   const filename = path.join(root, "src/app/api/ai/_lib/taskWriterRun.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
   const checks = [];
   const stubs = {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
@@ -53,11 +48,7 @@ async function prepare({ aiMode = "AiTaskWriter", boardFormat = false }) {
     "@/app/api/ai/_lib/skills": { resolveSkills: async (text) => ({ cleanedText: text, skills: [], systemPromptAddition: "" }) },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "", resolveAiUsageTaskId: async () => null },
   };
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports, console,
-    require: (id) => stubs[id] ?? (id.startsWith("@/") ? load(path.join(root, "src", id.slice(2))) : require(id)),
-  }, { filename });
+  const loadedModule = { exports: loadModule(filename, stubs) };
   const body = loadedModule.exports.taskWriterRequestSchema.parse({ projectId: 15, PROMPT: "Edit with AI opens the sidebar chat", customInstructions: "BOARD_INSTRUCTION", aiMode });
   return { run: await loadedModule.exports.prepareTaskWriterRun(body, 985), checks };
 }

@@ -1,26 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const fs = require('node:fs');
-const path = require('node:path');
-const ts = require('typescript');
 require('tsx/cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
-const root = path.resolve(__dirname, '..');
 const keys = require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts");
 const user = { id: 2343, displayName: 'Disposable QA', UserSetting: { notification: true } };
-
-function load(relative, mocks) {
-  const js = ts.transpileModule(fs.readFileSync(path.join(root, relative), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function('require', 'module', 'exports', js)(name => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    const value = mocks[name];
-    return value.default ? { __esModule: true, ...value } : value;
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
 
 async function warming({ mobile, pathname, saveData = false }) {
   const effects = [], frames = [], idle = [], timers = [], listeners = new Map(), historyListeners = new Map(), imports = [], navigationEvents = [];
@@ -60,7 +44,7 @@ async function warming({ mobile, pathname, saveData = false }) {
   }
   const cleanups = [];
   try {
-    const Component = load('src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx', mocks).default;
+    const Component = loadModule('src/components/PageComponents/TaskDetail/CachedTaskDetailNavigation.tsx', mocks).default;
     const children = { realContent: true };
     assert.equal(Component({ children, accountId: user.id }), children, 'warming never hides or replaces real content');
     for (const effect of effects) { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); }
