@@ -26,7 +26,7 @@ export const LEGACY_MAX_LINES = {
   "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx": 992,
   "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": 1139,
   "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": 1287,
-  "src/components/ProviderGlobal/GloablProviders.tsx": 1437,
+  "src/components/ProviderGlobal/GloablProviders.tsx": 1427,
   "src/components/RTE/Components/AudioButton.tsx": 1003,
   "src/components/RTE/Components/InlineDraftAiFloat.tsx": 1495,
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1310,
