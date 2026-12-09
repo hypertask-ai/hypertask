@@ -1,5 +1,8 @@
 import type { ListTasksInput } from '../../validations/task.validation';
 import { appendListQueryParams } from '@/lib/mcp/listQuery';
+import { getEstimateFullValue, getEstimateValue, getPriorityValue } from '../../utils/constants';
+import { getTaskLinkInfo } from '../../utils/task-link';
+import type { TaskDetail } from './taskServiceResponses';
 
 export interface TaskListItem {
   id: number;
@@ -66,6 +69,35 @@ export interface TaskTreeNode {
 export interface GetTaskTreeResponse {
   success: boolean;
   tree: TaskTreeNode;
+}
+
+export function normalizeTaskDetail(task: TaskDetail): TaskDetail {
+  const normalizedTask = { ...task };
+
+  if (normalizedTask.priority?.priority_index !== undefined) {
+    normalizedTask.priority = {
+      ...normalizedTask.priority,
+      Priority_Value: getPriorityValue(normalizedTask.priority.priority_index),
+    };
+  }
+
+  if (normalizedTask.estimate?.estimate_index !== undefined) {
+    normalizedTask.estimate = {
+      ...normalizedTask.estimate,
+      estimate_value: getEstimateValue(normalizedTask.estimate.estimate_index),
+      estimate_full_value: getEstimateFullValue(normalizedTask.estimate.estimate_index),
+    };
+  }
+
+  const linkInfo = getTaskLinkInfo({
+    ticketNumber: normalizedTask.ticketNumber,
+    projectId: normalizedTask.projectId,
+  });
+  if (linkInfo) {
+    normalizedTask.link = linkInfo;
+  }
+
+  return normalizedTask;
 }
 
 export function buildTaskListQuery(validatedInput: ListTasksInput): URLSearchParams {
