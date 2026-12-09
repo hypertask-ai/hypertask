@@ -19,7 +19,7 @@ import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
 import useCopyURL from "@/hooks/General/useCopyURL";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { shareLinkRoute } from "@/lib/constants/APIRouteConstants";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { SavedContentRow } from "./SavedContentRow";
 import useGlobalFocusHandler from "@/hooks/Inbox/useGlobalFocusHandler";
@@ -454,7 +454,7 @@ const StarredRow = ({
   };
 
   const shareTaskHandler = async (formatted: boolean = false) => {
-    const response = await axios.post(shareLinkRoute, {
+    const response = await postJsonWithResponse(shareLinkRoute, {
       userId: _currentUser?.id,
       taskId: savedContent[selectedIndex].task.id,
       projectId: savedContent[selectedIndex].task.projectId,
