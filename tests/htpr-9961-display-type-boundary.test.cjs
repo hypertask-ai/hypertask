@@ -34,6 +34,7 @@ const atoms = Object.fromEntries(PERSISTED.map(key => [key, state.atom({ key, de
 for (const key of ['currentUserAtom', 'currentProjectAtom', 'boardLayoutAtom', 'globalNotificationFocusAtom']) {
   atoms[key] = state.atom({ key, default: null });
 }
+const clients = [];
 const Provider = loadModule('src/utils/Providers.tsx', {
   '@/lib/firstScreen/SurfaceContext': surface,
   '@/lib/firstScreen/boardAdoption': { adoptBoardDocument() {}, excludeBoardDocumentRestore: restored => restored },
@@ -41,8 +42,9 @@ const Provider = loadModule('src/utils/Providers.tsx', {
   '@/lib/analytics/FathomSignupCompleted': { default: noop }, '@/lib/firstScreen/BoardDisplayMirror': { default: noop },
   '@/lib/contexts/MobileViewFlagBridge': { default: noop }, '@/store': atoms, 'next/navigation': navigation,
   'react-hot-toast': { Toaster: noop }, '@/lib/contexts/mobileContext': mobile,
-  '@tanstack/react-query-persist-client': { PersistQueryClientProvider: ({ client, children }) =>
-    React.createElement(QueryClientProvider, { client }, children) },
+  '@tanstack/react-query-persist-client': { PersistQueryClientProvider: ({ client, children }) => {
+    clients.push(client); return React.createElement(QueryClientProvider, { client }, children);
+  } },
   '@/lib/state': state, '@/hooks/General/useAuth': { AuthProvider: pass },
   '@/lib/auth/ticketAccountSwitchSlot': { TicketAccountSwitchSlot: noop }, '@/components/ProviderGlobal/GloablProviders': { default: pass },
   '@/hooks/General/useUndo': { UndoProvider: pass }, '@/lib/contexts/deviceContext': { DeviceProvider: pass },
@@ -75,11 +77,15 @@ function Probe() {
   return React.createElement('output', null, JSON.stringify(observed));
 }
 const observe = firstScreen => {
-  const dom = new JSDOM(renderToString(React.createElement(Provider, { initialIsMobile: false, initialIsApple: false,
-    authenticatedUserId: 985, firstScreen, shellSeed: null, flagSeed: null }, React.createElement(Probe))));
-  const observed = JSON.parse(dom.window.document.querySelector('output').textContent);
-  dom.window.close();
-  return observed;
+  try {
+    const dom = new JSDOM(renderToString(React.createElement(Provider, { initialIsMobile: false, initialIsApple: false,
+      authenticatedUserId: 985, firstScreen, shellSeed: null, flagSeed: null }, React.createElement(Probe))));
+    const observed = JSON.parse(dom.window.document.querySelector('output').textContent);
+    dom.window.close();
+    return observed;
+  } finally {
+    while (clients.length) clients.pop().clear();
+  }
 };
 const pick = source => Object.fromEntries(PERSISTED.map(key => [key, source[key]]));
 
