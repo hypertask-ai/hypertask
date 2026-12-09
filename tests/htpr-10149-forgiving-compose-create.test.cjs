@@ -415,6 +415,75 @@ test("an explicit brain label wins over the one the writer suggests", async () =
   assert.deepEqual(result.labelIds, ["brain-hard", "label-pricing"]);
 });
 
+test("composeCreate carries the writer custom field values", async () => {
+  const { composeCreate } = composeHelper();
+  const customFields = [{ fieldId: "cf-severity", value: "high" }, { fieldId: "cf-points", value: 3 }];
+  const result = await composeCreate({
+    projectId: 15,
+    userId: 6,
+    title: "Broken pdf link on inne site",
+    titleWasExplicit: false,
+    description: "broken pdf link on inne site",
+    prompt: "broken pdf link on inne site",
+    priorityWasExplicit: false,
+    estimateWasExplicit: false,
+    existingLabels: [],
+    generateDraft: async () => ({ success: true, html: writerHtml, title: "Pricing page PDF link is dead", customFields }),
+  });
+
+  assert.equal(result.composed, true);
+  assert.deepEqual(result.customFields, customFields);
+});
+
+test("writer custom field values are saved after the composed ticket is created", async () => {
+  const saved = [];
+  const tool = taskCreate({
+    ...aiStubs(async () => ({
+      success: true,
+      html: writerHtml,
+      title: "Pricing page PDF link is dead",
+      customFields: [{ fieldId: "cf-severity", value: "high" }],
+    })),
+    "@/utils/controllers/customFields": {
+      saveWriterCustomFieldValues: async (taskId, values) => {
+        saved.push({ taskId, values });
+      },
+    },
+  });
+
+  const response = await tool.post({ compose: true, prompt: "broken pdf link on pricing page" }, 15);
+  const body = await response.json();
+
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.equal(tool.calls.writes.length, 1);
+  assert.deepEqual(saved, [{ taskId: 42, values: [{ fieldId: "cf-severity", value: "high" }] }]);
+});
+
+test("a failing custom field save still returns the created ticket with HTTP 200", async () => {
+  const tool = taskCreate({
+    ...aiStubs(async () => ({
+      success: true,
+      html: writerHtml,
+      title: "Pricing page PDF link is dead",
+      customFields: [{ fieldId: "cf-severity", value: "high" }],
+    })),
+    "@/utils/controllers/customFields": {
+      saveWriterCustomFieldValues: async () => {
+        throw new Error("custom field storage unavailable");
+      },
+    },
+  });
+
+  const response = await tool.post({ compose: true, prompt: "broken pdf link on pricing page" }, 15);
+  const body = await response.json();
+
+  assert.equal(response.status, 200, JSON.stringify(body));
+  assert.equal(body.success, true);
+  assert.equal(body.task.id, 42);
+  assert.equal(body.composed, true);
+  assert.equal(tool.calls.writes.length, 1);
+});
+
 test("a whitespace-only description falls back to the prompt note", () => {
   const { validateCreateTaskBody } = validators();
   const result = validateCreateTaskBody(

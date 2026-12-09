@@ -1,4 +1,5 @@
 import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
+import type { TaskWriterCustomFieldValue } from '@/lib/ai/taskWriterCustomFields';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 
 const COMPOSE_TIMEOUT_MS = 45_000;
@@ -50,6 +51,7 @@ export type ComposeCreateResult = {
     priority?: number;
     estimate?: number;
     labelIds: (string | number)[];
+    customFields?: TaskWriterCustomFieldValue[];
 };
 
 async function runWriter(
@@ -165,7 +167,8 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
                 existingLabels: input.existingLabels,
                 suggested: draft.labelIds,
                 writerBrainLabelIds: draft.brainLabelIds
-            })
+            }),
+            ...(draft.customFields?.length ? { customFields: draft.customFields } : {})
         };
     } catch (error) {
         return { ...fallback, compose_fallback_reason: shortReason(error) };

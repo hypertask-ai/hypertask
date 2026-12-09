@@ -296,6 +296,15 @@ export async function POST(request: NextRequest) {
                     creationChannel: getMcpOperationContext(request) ? 'mcp' : 'api',
                 });
 
+                if (composition?.customFields?.length) {
+                    try {
+                        const { saveWriterCustomFieldValues } = await import('@/utils/controllers/customFields');
+                        await saveWriterCustomFieldValues(task.id, composition.customFields);
+                    } catch (error) {
+                        console.warn('[mcp/create_task] custom field save failed', { taskId: task.id, error });
+                    }
+                }
+
                 const sessionAgent = await getMcpSessionAgentSummary(ctx.agentId, user.id);
 
                 return {
