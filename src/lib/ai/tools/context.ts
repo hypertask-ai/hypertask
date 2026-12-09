@@ -15,21 +15,36 @@ import { createTaskAssigneeMutation } from "./taskAssignees";
 
 export type ProvisionalTicketState = { title: string; description: string; projectId: number };
 
+export interface ToolContextOptions {
+  actingAgentId?: string | null;
+  recordToolStart?: ToolStartRecorder;
+  heartbeatTurn?: HeartbeatTurnMetadata;
+  abortSignal?: AbortSignal;
+  inlineAgentImagesEnabled?: boolean;
+  teamScope?: AgentTokenTeamScope | null;
+  skillDraftsEnabled?: boolean;
+  ticketRows?: TicketRowsSink;
+  docsRoutingEnabled?: boolean;
+}
+
 export function createToolContext(
   user: AuthedUser,
   body: ChatRequest,
   send: SendSse,
   recordToolExecution: ToolExecutionRecorder,
-  actingAgentId: string | null = null,
-  recordToolStart?: ToolStartRecorder,
-  heartbeatTurn?: HeartbeatTurnMetadata,
-  abortSignal?: AbortSignal,
-  inlineAgentImagesEnabled = false,
-  teamScope?: AgentTokenTeamScope | null,
-  skillDraftsEnabled = false,
-  ticketRows: TicketRowsSink = { executions: [], setGroups: () => undefined },
-  docsRoutingEnabled = false,
+  options: ToolContextOptions = {},
 ) {
+  const {
+    actingAgentId = null,
+    recordToolStart,
+    heartbeatTurn,
+    abortSignal,
+    inlineAgentImagesEnabled = false,
+    teamScope,
+    skillDraftsEnabled = false,
+    ticketRows = { executions: [], setGroups: () => undefined },
+    docsRoutingEnabled = false,
+  } = options;
   if (actingAgentId && teamScope === undefined) throw new Error("Agent team scope is unavailable");
   const requestingUserId = user.id;
   const sendStatus = (toolName: string) => {
