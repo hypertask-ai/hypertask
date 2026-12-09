@@ -211,7 +211,7 @@ test('inbox chip shows the rule target and submission uses exactly the displayed
   }
 });
 
-test('mixed-board views show a chip; board and ticket views hide it until choosing a different board', async (t) => {
+test('mixed-board, board and ticket views show a chip and keep draft when switching boards', async (t) => {
   for (const url of ['/my-tasks', '/search', '/all-tasks', '/calendar', '/starred', '/inbox']) {
     await withPalette(t, { tab: 'compose', boards: composeBoards, previousBoard: 'project-7', url }, async () => {
       assert.equal(chip().textContent, 'QA Sandbox');
@@ -219,11 +219,11 @@ test('mixed-board views show a chip; board and ticket views hide it until choosi
   }
   for (const url of ['/project?id=7', '/detail/project-7/42']) {
     await withPalette(t, { tab: 'compose', boards: composeBoards, url, previousBoard: 'project-8', inView: { taskId: 42, taskProjectId: 7 }, targetTask: { id: 42, projectId: 7, uniqueIndex: 42, title: '', description_: { content: '' } } }, async ({ input, type, press, requests }) => {
-      assert.equal(chip(), null);
+      assert.equal(chip()?.textContent, 'QA Sandbox');
       await type('Keep my draft');
       input().setSelectionRange(3, 7, 'backward');
       await press('B', boardKey());
-      assert.ok(boardList(), 'shortcut works even while chip is hidden');
+      assert.ok(boardList(), 'shortcut opens board picker from board and ticket views');
       await press('ArrowDown', { code: 'ArrowDown' });
       await press('Enter', { code: 'Enter' });
       await React.act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
@@ -559,7 +559,11 @@ for (const mobile of [false, true]) {
       await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('New Task')).click());
       assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
       assert.ok(input());
-      await press('Tab', {}, input());
+      if (mobile) {
+        await React.act(async () => [...tabs.querySelectorAll('[role="tab"]')].find(tab => tab.textContent.startsWith('Search')).click());
+      } else {
+        await press('Tab', {}, input());
+      }
       assert.equal(values.get('showCommandsAtom').paletteTab, 'search');
     });
   });
