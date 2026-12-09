@@ -8,9 +8,7 @@ import {
   agentTokenMatchesStored,
   createMcpToken,
 } from "@/lib/mcp/auth";
-import { getAiModelOptionById } from "@/lib/aiModelOptions";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
-import { UNPINNABLE_MODEL_OPTION_IDS } from "@/lib/nativeAgent/modelPin";
 import type { AgentScopes } from "@/lib/mcp/agents/scopes";
 import { workingOnByAgent } from "@/lib/agents/working";
 import { ownedAgentSlugs, resolveOwnedAgent } from "@/lib/agents/ownedSlugs";
@@ -36,6 +34,10 @@ import {
   isVisibilityOnlyBody,
   setOwnedAgentVisibility,
 } from "@/lib/agents/visibility";
+import {
+  parseAgentUpdate,
+  type AgentUpdateBody,
+} from "./agentRouteHelpers";
 
 async function resolveAgent(userId: number, ref: string) {
   return resolveOwnedAgent(userId, ref);
@@ -447,19 +449,7 @@ async function patchAgent(
     );
   }
 
-  let body: {
-    displayName?: unknown;
-    photoURL?: unknown;
-    postsToImportant?: unknown;
-    prompt?: unknown;
-    modelOptionId?: unknown;
-    revoke?: unknown;
-    revoked?: unknown;
-    archived?: unknown;
-    visibility?: unknown;
-    role?: unknown;
-    teamId?: unknown;
-  };
+  let body: AgentUpdateBody;
 
   try {
     body = await request.json();
@@ -668,105 +658,14 @@ async function patchAgent(
     });
   }
 
-  const data: {
-    displayName?: string;
-    photoURL?: string | null;
-    prompt?: string | null;
-    modelOptionId?: string | null;
-    archivedAt?: Date | null;
-  } = {};
-  if (body.archived !== undefined) {
-    if (typeof body.archived !== "boolean") {
-      return NextResponse.json(
-        { success: false, error: "Invalid archived" },
-        { status: 400 },
-      );
-    }
-    data.archivedAt = body.archived ? (existing.archivedAt ?? new Date()) : null;
-  }
-  if (typeof body.displayName === "string") {
-    const d = body.displayName.trim();
-    if (!d || d.length > 200) {
-      return NextResponse.json(
-        { success: false, error: "Invalid displayName" },
-        { status: 400 },
-      );
-    }
-    data.displayName = d;
-  }
-  if (body.photoURL === null) {
-    data.photoURL = null;
-  } else if (
-    typeof body.photoURL === "string" &&
-    body.photoURL.trim().length > 0
-  ) {
-    data.photoURL = body.photoURL.trim();
-  }
-  if (body.prompt !== undefined) {
-    if (existing.runtimeType !== "NATIVE") {
-      return NextResponse.json(
-        { success: false, error: "Only native agents accept instructions" },
-        { status: 400 },
-      );
-    }
-    if (body.prompt === null) {
-      data.prompt = null;
-    } else if (typeof body.prompt === "string") {
-      const p = body.prompt.trim();
-      if (p.length > 8000) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: "Instructions are too long (max 8000 chars)",
-          },
-          { status: 400 },
-        );
-      }
-      data.prompt = p.length > 0 ? p : null;
-    } else {
-      return NextResponse.json(
-        { success: false, error: "Invalid prompt" },
-        { status: 400 },
-      );
-    }
-  }
-  if (body.modelOptionId !== undefined) {
-    if (existing.runtimeType !== "NATIVE") {
-      return NextResponse.json(
-        { success: false, error: "Only native agents run on a pinned model" },
-        { status: 400 },
-      );
-    }
-    if (body.modelOptionId === null) {
-      data.modelOptionId = null;
-    } else if (
-      typeof body.modelOptionId === "string" &&
-      getAiModelOptionById(body.modelOptionId) &&
-      !UNPINNABLE_MODEL_OPTION_IDS.has(body.modelOptionId)
-    ) {
-      data.modelOptionId = body.modelOptionId;
-    } else {
-      return NextResponse.json(
-        { success: false, error: "Unknown model" },
-        { status: 400 },
-      );
-    }
-  }
-  if (body.postsToImportant !== undefined) {
-    if (typeof body.postsToImportant !== "boolean") {
-      return NextResponse.json(
-        { success: false, error: "Invalid postsToImportant" },
-        { status: 400 },
-      );
-    }
-  }
-
-  if (Object.keys(data).length === 0 && body.postsToImportant === undefined) {
+  const parsed = parseAgentUpdate(body, existing);
+  if (!parsed.ok) {
     return NextResponse.json(
-      { success: false, error: "No valid fields to update" },
-      { status: 400 },
+      { success: false, error: parsed.error },
+      { status: parsed.status },
     );
   }
+  const { data, postsToImportant } = parsed;
 
   const update = {
     where: { id: existing.id },
@@ -786,11 +685,11 @@ async function patchAgent(
       heartbeatAt: true,
     },
   } as const;
-  const agent = typeof body.postsToImportant === "boolean"
+  const agent = postsToImportant !== undefined
     ? await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`
           UPDATE "Agent"
-          SET "permissions" = (CASE WHEN jsonb_typeof("permissions") = 'object' THEN "permissions" ELSE '{}'::jsonb END) || jsonb_build_object('postsToImportant', ${body.postsToImportant}::boolean)
+          SET "permissions" = (CASE WHEN jsonb_typeof("permissions") = 'object' THEN "permissions" ELSE '{}'::jsonb END) || jsonb_build_object('postsToImportant', ${postsToImportant}::boolean)
           WHERE "id" = ${existing.id}
         `;
         return tx.agent.update(update);
