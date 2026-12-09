@@ -154,13 +154,8 @@ test("drag handles and draggable props stay on the card", () => {
   const h = harness();
   try {
     h.render({});
-    assert.deepEqual(
-      { id: h.card.getAttribute("data-rfd-draggable-id"), handle: h.card.getAttribute("data-rfd-drag-handle-id") },
-      { id: "task-42", handle: "handle-42" },
-    );
-  } finally {
-    h.close();
-  }
+    assert.deepEqual({ id: h.card.getAttribute("data-rfd-draggable-id"), handle: h.card.getAttribute("data-rfd-drag-handle-id") }, { id: "task-42", handle: "handle-42" });
+  } finally { h.close(); }
 });
 
 const layoutKeys = ["border-l-0", "border-l-4", "border-l-[3px]", "p-2", "pl-3", "py-2", "pr-2"];

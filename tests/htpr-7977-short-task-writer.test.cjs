@@ -59,8 +59,7 @@ test("the writer prompt always ends with the short task-writer rule", async () =
   assert.ok(run.instructions.endsWith(shortRule));
   assert.equal(run.instructions.split(shortRule).length, 2);
   assert.match(run.messages[0].content, /BOARD_RULES_SENTINEL/);
-  assert.match(run.messages[0].content, /Fix the login button/);
-  assert.ok(checks.length > 0);
+  assert.match(run.messages[0].content, /Fix the login button/); assert.ok(checks.length > 0);
 });
 
 test("A/B board instructions and templates stay in the user message beside the two-condition rule", async () => {
@@ -70,17 +69,11 @@ test("A/B board instructions and templates stay in the user message beside the t
     note: "A/B test: compare the current CTA with a proposed shorter one. Preserve the current page copy.",
   };
   const { run } = await prepare(options);
-  assert.match(run.messages[0].content, /BOARD_TEMPLATES/);
-  assert.match(run.messages[0].content, /A\/B test/);
-  assert.match(run.messages[0].content, /ICE assessment/);
-  assert.match(run.instructions, /only when BOTH conditions hold/);
-  assert.match(run.instructions, /board instructions or a matching template explicitly request that layout/);
-  assert.match(run.instructions, /under 240 visible words/);
-  assert.match(run.instructions, /source-grounded Control, numbered variations/);
-  assert.match(run.instructions, /A bug or feature on an experiment board is still not an A\/B test/);
+  assert.match(run.messages[0].content, /BOARD_TEMPLATES/); assert.match(run.messages[0].content, /A\/B test/); assert.match(run.messages[0].content, /ICE assessment/);
+  assert.match(run.instructions, /only when BOTH conditions hold/); assert.match(run.instructions, /board instructions or a matching template explicitly request that layout/);
+  assert.match(run.instructions, /under 240 visible words/); assert.match(run.instructions, /source-grounded Control, numbered variations/); assert.match(run.instructions, /A bug or feature on an experiment board is still not an A\/B test/);
 });
 
 test("WriteWithAI keeps its exact instructions and never gets the short task-writer rule", async () => {
-  const { run } = await prepare({ aiMode: "WriteWithAI" });
-  assert.doesNotMatch(run.instructions, /TASK-SPECIFIC STRUCTURE AND LENGTH/);
+  const { run } = await prepare({ aiMode: "WriteWithAI" }); assert.doesNotMatch(run.instructions, /TASK-SPECIFIC STRUCTURE AND LENGTH/);
 });

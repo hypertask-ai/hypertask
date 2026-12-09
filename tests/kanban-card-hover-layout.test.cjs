@@ -217,8 +217,7 @@ test("card selection and content layout keep the stable hover inset", () => {
       assert.ok(link.textContent.includes("HTPR-42"));
       assert.ok(link.textContent.includes("Example card"));
       assert.ok(link.querySelector("[data-testid='card-inbox-flag'] svg"), "unread notification remains visible");
-      assert.equal(link.classList.contains("pl-7"), false, "border-only selection never shifts the content");
-      assert.equal(link.classList.contains("px-3"), true);
+      assert.equal(link.classList.contains("pl-7"), false, "border-only selection never shifts the content"); assert.equal(link.classList.contains("px-3"), true);
       assert.equal(button === null, true, "the card never mounts a selection checkbox");
       React.act(() => link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })));
       assert.deepEqual(selections.at(-1), [42, true]);

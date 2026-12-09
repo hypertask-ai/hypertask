@@ -52,11 +52,8 @@ for (const mobile of [false, true]) {
   });
 
   test(`${mobile ? "phone" : "desktop"} active and blocked cards paint one bar on the card edge and keep 12px padding`, () => {
-    for (const [props, bar, color] of [
-      [{ active: true }, "before:border-l-2", "before:border-selected-item-border"],
-      [{ blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"],
-      [{ active: true, blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"],
-    ]) {
+    for (const [props, bar, color] of [[{ active: true }, "before:border-l-2", "before:border-selected-item-border"], [{ blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"],
+      [{ active: true, blocked: true }, "before:border-l-4", "before:border-[hsl(0_62.8%_30.6%)]"]]) {
       const on = parts(mobile, props);
       assert.ok(on.card.includes("border-l-0"), `${JSON.stringify(props)} never shifts the card content`);
       assert.ok(!on.card.includes("hover:shadow-md"), "a stroked card keeps one shadow");

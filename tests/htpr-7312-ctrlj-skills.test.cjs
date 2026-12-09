@@ -178,7 +178,6 @@ test('Ctrl+J and the older popup use the same resolver, scope and instruction bo
   const compose = await h.prepare('/deeper Fix checkout');
   const popup = await h.prepare('/deeper Fix checkout', { requestKind: 'manual', invokeSkills: false });
   assert.deepEqual(compose.skills, popup.skills);
-
   assert.ok(instructionText(compose.instructions).includes(composeSkillRule));
   assert.ok(!instructionText(popup.instructions).includes(composeSkillRule));
   assert.equal(compose.messages[0].content, popup.messages[0].content);
@@ -244,8 +243,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         taskDescription: `<p>${note}</p>`, userRetrievalTexts: [note],
         requestKind: 'compose-task', invokeSkills: true,
       }) });
-      const bodyText = await response.clone().text();
-      assert.equal(response.status, 200, bodyText);
+      const bodyText = await response.clone().text(); assert.equal(response.status, 200, bodyText);
       assert.ok((await response.text()).includes(draft.title));
       assert.deepEqual(errors, []);
       const calls = model.doGenerateCalls;
@@ -267,12 +265,10 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
     });
 
 test('missing opt-in and the older popup keep the untouched note and never add the compose rule', async () => {
-  for (const extra of [{ invokeSkills: false }, { requestKind: 'manual', invokeSkills: false }]) {
-    const h = harness();
+  for (const extra of [{ invokeSkills: false }, { requestKind: 'manual', invokeSkills: false }]) { const h = harness();
     const result = await h.prepare('/review Audit checkout', extra);
     const resolved = await resolveSkills('/review Audit checkout', { userId: 985, projectId: 15 }, async () => available);
-    assert.ok(instructionText(result.instructions).includes(resolved.systemPromptAddition));
-    assert.ok(!instructionText(result.instructions).includes(composeSkillRule));
+    assert.ok(instructionText(result.instructions).includes(resolved.systemPromptAddition)); assert.ok(!instructionText(result.instructions).includes(composeSkillRule));
     assert.equal(h.parts[0].taskDescription, '<p>/review Audit checkout</p>');
     assert.deepEqual(h.retrieval, ['/review Audit checkout']);
     assert.equal(h.resolutions.length, 1);

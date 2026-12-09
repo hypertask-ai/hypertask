@@ -378,11 +378,9 @@ test("flag off: the retired old-structure prompt, no instruction/field load or s
   const repeat = harness({ format: false });
   await repeat.execute({ project_id: 15, brief: "Make this change" });
   assert.equal(digest(promptText(h)), digest(promptText(repeat)));
-  assert.match(promptText(h), /Restore the board's complete ticket structure/);
-  assert.match(promptText(h), /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
+  assert.match(promptText(h), /Restore the board's complete ticket structure/); assert.match(promptText(h), /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
   assert.doesNotMatch(promptText(h), /EACH FACT ONCE/);
-  assert.deepEqual(h.instructionLoads, []);
-  assert.deepEqual(h.fieldLoads, []);
+  assert.deepEqual(h.instructionLoads, []); assert.deepEqual(h.fieldLoads, []);
   assert.deepEqual(h.fieldSaves, []);
   assert.doesNotMatch(promptText(h), /OWN_INSTRUCTIONS|score-field|FOREIGN|CUSTOM_FIELDS/);
   const compose = harness({ format: false });

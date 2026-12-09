@@ -172,6 +172,7 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
     "@/app/api/ai/_lib/editorAi": {
       ...editor,
       retrieveTaskWriterContext: async () => "",
+      createTaskAuthoringStyle: () => "Fixture authoring style",
       createTaskWriterPromptParts: () => ({ instructions: "Fixture", input: "Fixture" }),
       createTaskWriterUserContent: () => "Fixture",
     },

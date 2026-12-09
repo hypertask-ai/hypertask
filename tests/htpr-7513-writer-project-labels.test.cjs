@@ -490,10 +490,8 @@ test("chat: a brain board always gets exactly one brain label, picked by the wri
 });
 
 test("chat: a board without brain labels keeps the old labels and prompt", async () => {
-  const h = harness({ boardLabels, output: output + labelMarker(["wazig-id"]) });
-  assert.equal((await h.execute({ project_id: 15, brief: "Fix Wazig" })).success, true);
-  assert.deepEqual(savedIds(h, "chat"), [["wazig-id"]]);
-  assert.doesNotMatch(JSON.stringify(h.calls[0].prompt), /exactly one brain label/);
+  const h = harness({ boardLabels, output: output + labelMarker(["wazig-id"]) }); assert.equal((await h.execute({ project_id: 15, brief: "Fix Wazig" })).success, true);
+  assert.deepEqual(savedIds(h, "chat"), [["wazig-id"]]); assert.doesNotMatch(JSON.stringify(h.calls[0].prompt), /exactly one brain label/);
 });
 
 test("chat: explicit labels from the caller are kept and get the writer's brain label unless they already have one", async () => {
@@ -542,21 +540,18 @@ test("structured write: view tags stay, the writer's brain label is added once, 
 });
 
 test("compose save: server keeps one brain label and ignores invented ids", async () => {
-  const on = harness({ boardLabels: brainBoard });
-  const response = await on.save({ writerLabelIds: ["wazig-id", "b-light", "b-hard", "Invented", "foreign-id"] });
+  const on = harness({ boardLabels: brainBoard }); const response = await on.save({ writerLabelIds: ["wazig-id", "b-light", "b-hard", "Invented", "foreign-id"] });
   assert.equal(response.status, 200);
   assert.deepEqual(sorted(savedIds(on, "compose")[0]), ["b-light", "wazig-id"]);
   assert.deepEqual(on.labelCreates, []);
-  const plainBoard = harness({});
-  assert.equal((await plainBoard.save({ writerLabelIds: ["wazig-id"] })).status, 200);
+  const plainBoard = harness({}); assert.equal((await plainBoard.save({ writerLabelIds: ["wazig-id"] })).status, 200);
   assert.deepEqual(savedIds(plainBoard, "compose"), [["wazig-id"]]);
 });
 
 test("MCP drafts on a brain board carry exactly one brain label", async () => {
   const h = harness({ boardLabels: brainBoard, output: output + labelMarker(["multiprompt-id", "b-hard", "b-light"]) });
   const draft = await (await h.post({ project_id: 15, prompt: "Fix Multiprompt" })).json();
-  assert.deepEqual(draft.labelIds, ["multiprompt-id", "b-hard"]);
-  assert.doesNotMatch(draft.html, /ai-generated-task-tags/);
+  assert.deepEqual(draft.labelIds, ["multiprompt-id", "b-hard"]); assert.doesNotMatch(draft.html, /ai-generated-task-tags/);
 });
 
 test("brain rule lists every brain label with its id so the writer can pick one", () => {
