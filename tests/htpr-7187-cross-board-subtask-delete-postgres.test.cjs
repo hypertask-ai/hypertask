@@ -71,7 +71,7 @@ async function provision() {
   try {
     let ready = false;
     for (let i = 0; i < 60; i += 1) {
-      const check = run("docker", ["exec", container, "pg_isready", "-U", PG_USER, "-d", PG_DB]);
+      const check = run("docker", ["exec", container, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", PG_USER, "-d", PG_DB]);
       if (check.status === 0) {
         ready = true;
         break;

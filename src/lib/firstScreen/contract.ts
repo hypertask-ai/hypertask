@@ -17,6 +17,8 @@ export type FirstScreenDisplayPreferences = {
   cardParts?: string[];
 };
 
+export type FirstScreenDisplaySource = "cookie" | "server-default";
+
 export type FirstScreenScope = {
   accountId: number;
   route: string;
@@ -56,7 +58,7 @@ export type FirstScreenInitialModel<T extends FirstScreenWireValue> = {
   authorization: { outcome: "authorized"; checkedAt: string };
   fetchedAt: string;
   now: string;
-  display: FirstScreenDisplayPreferences;
+  display: FirstScreenDisplayPreferences & { displaySource: FirstScreenDisplaySource };
   flags: FirstScreenFlags;
   completeness: "complete" | "display-only";
   projectsCompleteness: "active-board-only" | "all-authorized";

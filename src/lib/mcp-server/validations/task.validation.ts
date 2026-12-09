@@ -643,7 +643,12 @@ export function getCreateTaskInputSchema() {
         .int()
         .positive()
         .describe('The project ID to create the task in (number; strings like "1511" are auto-converted)'),
-      title: z.string().min(1).max(500).describe('The title of the task'),
+      title: z
+        .string()
+        .min(1)
+        .max(500)
+        .optional()
+        .describe('The title of the task. Optional when compose is true, where Task Writer writes it from prompt or description.'),
       description: z
         .string()
         .trim()
@@ -673,11 +678,28 @@ export function getCreateTaskInputSchema() {
       .describe('The parent task ID to create the task as a sub-task of. If not provided, the task will be created as a top-level task.'),
       assignee: z.array(z.number().int().positive()).optional(),
       attachments: inlineAttachmentsSchema,
+      compose: z
+        .boolean()
+        .optional()
+        .describe('When true, Task Writer and board search write the title, description, priority, size and labels from prompt or description in one call. The task is still created with your own words when the writer is unavailable.'),
+      prompt: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe('A rough note to write the task from. Send it with compose true and no title.'),
+      custom_instructions: z
+        .string()
+        .optional()
+        .describe('Extra instructions for Task Writer when compose is true.'),
     })
     .strict();
 }
 
-export const CreateTaskInputSchema = getCreateTaskInputSchema();
+export const CreateTaskInputSchema = getCreateTaskInputSchema().refine(
+  (input) => Boolean(input.title?.trim()) || (input.compose === true && Boolean(input.prompt || input.description)),
+  { message: 'title is required unless compose is true with a prompt or description', path: ['title'] }
+);
 export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
 
 export function getMoveTaskBetweenBoardsBaseSchema() {

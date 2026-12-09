@@ -4,6 +4,7 @@ const path = require('node:path');
 const { load } = require('./helpers/create-view-context.cjs');
 const jiti = require('jiti')(__filename, { alias: { '@': path.resolve(__dirname, '../src') }, fsCache: false });
 const properties = jiti('../src/app/api/ai/_lib/taskWriterProperties.ts');
+const httpClient = jiti('../src/lib/httpClient.ts');
 const flag = 'htpr-8031-auto-title';
 
 async function post({ requestKind = 'auto-title', enabled = true, streamError, output = '<h1 id="ai-generated-task-title">Check the bread delivery</h1>' } = {}) {
@@ -85,6 +86,7 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
   const requests = [];
   const coordinator = createAutoTitleGenerationCoordinator();
   const epoch = { current: 0 };
+  const fetchMock = async (_url, options) => { requests.push(JSON.parse(options.body)); return fetchReply ? fetchReply(options.signal) : new Response(reply, { status }); };
   const context = {
     DOMParser: dom.window.DOMParser, useCallback: fn => fn, autoTitleRecoveryEnabled: enabled,
     autoTitleCoordinator: coordinator, saveEpochRef: epoch, setIsGeneratingTitle() {}, setTitleGenerationError() {},
@@ -102,9 +104,18 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
       try { return extractTitleAndDescription(html); } finally { global.DOMParser = previous; }
     },
     describeTaskWriterStreamFailure,
-    fetch: async (_url, options) => { requests.push(JSON.parse(options.body)); return fetchReply ? fetchReply(options.signal) : new Response(reply, { status }); },
+    fetch: fetchMock,
+    postJsonWithResponse: async (url, body, options) => {
+      const previous = global.fetch;
+      global.fetch = fetchMock;
+      try { return await httpClient.postJsonWithResponse(url, body, options); } finally { global.fetch = previous; }
+    },
   };
-  context.descriptionText = callback('descriptionText', context);
+  const { descriptionText } = load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} });
+  context.descriptionText = html => {
+    const previous = global.DOMParser; global.DOMParser = context.DOMParser;
+    try { return descriptionText(html); } finally { global.DOMParser = previous; }
+  };
   context.requestTitleFromDescription = callback('requestTitleFromDescription', context);
   return { generate: callback('generateTitleFromDescription', context), coordinator, epoch, requests, notices, get title() { return title; }, close: () => dom.window.close() };
 }
@@ -142,7 +153,7 @@ for (const [name, options] of [
 test('flag-off generation failure still requires a manual title', async () => {
   const client = titleClient({ enabled: false, status: 503 });
   try {
-    await assert.rejects(client.generate('<p>Check delivery</p>'), /Title generation is unavailable/);
+    await assert.rejects(client.generate('<p>Check delivery</p>'), /Request failed with status code 503/);
     assert.equal(client.title, '');
     assert.deepEqual(client.notices, []);
   } finally { client.close(); }

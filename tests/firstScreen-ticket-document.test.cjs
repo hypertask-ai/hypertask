@@ -38,7 +38,7 @@ const { HTPR_7627_TICKET_FIRST_SCREEN_FLAG: ticketFlag, default: definition } = 
 const { readTicketShell, getServerTicketShell } = require('../src/lib/firstScreen/serverTicketShell.ts');
 const { getTicketShellSeed } = require('../src/lib/firstScreen/ticketShell.ts');
 const display = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', boardLayout: 'table', theme: 'graphite',
-  railCollapsed: true, quickTips: false, draftsFirst: false, isMobile: false,
+  railCollapsed: true, quickTips: false, draftsFirst: false, isMobile: false, displaySource: 'cookie',
   board: { railOn: false, showEmptyViewTabs: false, hiddenViewTabIds: {}, viewTabsOrder: {}, tableColumns: DEFAULT_TABLE_COLUMNS,
     tableWidths: {}, tableTitleWrap: true, openChat: true, keepChatClosed: true, chatSuppressed: false, chatPinned: false,
     chatWidth: 517, chatSidebarMode: true } };
