@@ -19,7 +19,7 @@ import { TModelProvider } from "@/lib/constants/constants.js";
 import type { TByokProviderKey } from "@/lib/aiProviders";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 
-import type { IComment, INotification, IReaction } from "./notificationModels";
+import type { IComment, INotification, IReaction, IUser_Notification_Invites } from "./notificationModels";
 
 export type {
   RedirectMode,
