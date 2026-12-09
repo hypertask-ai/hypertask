@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { useFlag, useFlagReady } from '@/hooks/useFlag';
 import OptionPickerModal from '@/components/Modals/OptionPicker';
 import { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG } from '@/lib/flags/definitions/htpr-9955-headless-agent-login';
+import { HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG } from '@/lib/flags/keys';
+import { notifyError } from '@/lib/errors/userError';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import useCurrentUser from '@/hooks/General/useCurrentUserCheckFromCookies';
@@ -74,12 +76,24 @@ function CopyableField({
   description?: string;
   agentSignIn?: boolean;
 }) {
+  const useSharedErrorHandler = useFlag(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG);
+  const reportCopyFailure = () => {
+    if (useSharedErrorHandler) {
+      notifyError(undefined, {
+        action: "cli_auth.copy",
+        fallback: "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
+        bucket: "user",
+      });
+    } else {
+      toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
+    }
+  };
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(value);
       toast.success(`${copyLabel} copied to clipboard.`);
     } catch {
-      toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
+      reportCopyFailure();
     }
   };
 
@@ -129,12 +143,21 @@ function CliAuthContent() {
   const agentCodeSignInEnabled = useFlag('htpr-7552-agent-code-signin');
   const headlessLoginEnabled = useFlag(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG);
   const headlessLoginReady = useFlagReady(HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG);
+  const useSharedErrorHandler = useFlag(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG);
   const [step, setStep] = useState<CliStep>('consent');
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState<ConnectedPayload | null>(null);
   const callbackShellRef = useRef<Window | null>(null);
 
   const port = searchParams?.get('port') || '3456';
+
+  const reportConnectFailure = useCallback((err: unknown) => {
+    if (useSharedErrorHandler) {
+      notifyError(err, { action: "cli_auth.connect", fallback: "Failed to connect to CLI. Please try again." });
+    } else {
+      toast.error('Failed to connect to CLI. Please try again.');
+    }
+  }, [useSharedErrorHandler]);
 
   const runAuthorize = useCallback(async () => {
     setError(null);
@@ -180,11 +203,11 @@ function CliAuthContent() {
         }
       }
       console.error('Failed to generate CLI auth code', err);
-      toast.error('Failed to connect to CLI. Please try again.');
+      reportConnectFailure(err);
       setError('Failed to generate authentication code.');
       setStep('error');
     }
-  }, [port]);
+  }, [port, reportConnectFailure]);
 
   const handleAllow = () => {
     if (!currentUser) return;
