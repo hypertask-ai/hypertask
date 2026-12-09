@@ -1,49 +1,21 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 global.React = React;
-const root = path.resolve(__dirname, "..");
 let viewport = {
   bottomInset: 0,
   layoutHeight: 800,
   visibleHeight: 800,
 };
 
-const viewportHookPath = path.join(
-  root,
-  "src/hooks/General/useMobileVisualViewport.ts",
-);
-require.cache[viewportHookPath] = {
-  id: viewportHookPath,
-  filename: viewportHookPath,
-  loaded: true,
-  exports: { useMobileVisualViewport: () => viewport },
-};
-
-const appSheetPath = path.join(
-  root,
-  "src/components/Modals/Sheets/AppSheet.tsx",
-);
 const Passthrough = ({ children }) => React.createElement("div", null, children);
-require.cache[appSheetPath] = {
-  id: appSheetPath,
-  filename: appSheetPath,
-  loaded: true,
-  exports: { AppSheet: Passthrough, SheetScroller: Passthrough },
-};
-
-const jiti = createJiti(__filename, {
-  interopDefault: true,
-  jsx: true,
-  alias: { "@": path.join(root, "src") },
+const { MobileBottomSheet } = loadModule("src/components/Modals/Sheets/MobileBottomSheet.tsx", {
+  "@/hooks/General/useMobileVisualViewport": { useMobileVisualViewport: () => viewport },
+  "./AppSheet": { AppSheet: Passthrough, SheetScroller: Passthrough },
 });
-const { MobileBottomSheet } = jiti(
-  path.join(root, "src/components/Modals/Sheets/MobileBottomSheet.tsx"),
-);
 
 const renderSheet = (bottomSafeAreaFloor) =>
   renderToStaticMarkup(
