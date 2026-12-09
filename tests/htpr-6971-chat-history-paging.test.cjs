@@ -65,6 +65,7 @@ async function withHistory(config, check) {
       observe(target) { this.target = target; } disconnect() { this.disconnected = true; }
     };
     const mocks = {
+      './chatRailHelpers': require('./helpers/loadModule.cjs').loadModule('src/app/chat/chatRailHelpers.ts'),
       '@/hooks/MultiPages/AIChat/useChatShortcuts': { useChatShortcuts: () => ({ enabled: false }) },
       '@/lib/aiChat/chatShortcuts': { chatShortcutHint: () => '' },
       '@/components/Modals/OptionPicker': { default: () => null },

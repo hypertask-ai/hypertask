@@ -11,6 +11,7 @@ import { deriveCurrentBoardBilling } from "@/lib/deriveCurrentBoardBilling";
 import { extractTaskProperties, extractTitleAndDescription } from "@/utils/aiWriterUtils";
 import { escapeHtml } from "@/utils/htmlEscape";
 import { extractTaskWriterMedia, extractTaskWriterPromptMedia, createTaskWriterMediaTokenFactory, restoreTaskWriterMedia, stripTaskWriterMediaTokens } from "./taskWriterMedia";
+import type { AnchoredComposeMention, ComposeTaskMention, TaskWriterMentionExtraction } from "./taskWriterMentions";
 import { startCreateTaskUpload, bindCreateTaskUploads, createTaskUploadById, retryCreateTaskUpload } from "@/lib/createTaskAttachmentUploads";
 import createNewTaskGloballyAPIHandler from "@/utils/api/global/apiHelpers/createTaskGloballycontroller";
 import { getActiveFiltersFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
@@ -73,10 +74,11 @@ export type ComposeTaskTrace = {
 
 export async function createComposedTask({
   text, files, project, userId, existingTaskId, onProgress, viewProject, fields, explainWriterFailure, inlineAgentImages = false,
-  applyWriterProperties = false, invokeSkills = false, writerModel, trace,
+  applyWriterProperties = false, invokeSkills = false, writerModel, trace, mentions,
 }: {
   text: string; files: File[]; project: IProject; userId: number; existingTaskId?: number;
   writerModel?: { id: string; source: string };
+  mentions?: (ComposeTaskMention | AnchoredComposeMention)[];
   invokeSkills?: boolean;
   inlineAgentImages?: boolean;
   applyWriterProperties?: boolean;
@@ -99,8 +101,14 @@ export async function createComposedTask({
     return { fileName: file.name, url, mimeType: file.type };
   }));
   const nextMediaToken = createTaskWriterMediaTokenFactory(text, ...uploads.flatMap(({ url, fileName }) => [url, fileName]));
+  const mentionTools = mentions?.length ? await import("./taskWriterMentions") : null;
+  const mentionExtraction: TaskWriterMentionExtraction = mentionTools && mentions
+    ? mentionTools.extractTaskWriterMentions(text, mentions)
+    : { text, tokens: [], activeMentions: [], legend: "" };
+  const noteText = mentionExtraction.text;
+  const mentionLegend = mentionExtraction.tokens.length ? `\n\n${mentionExtraction.legend}` : "";
   const optedOut = inlineAgentImages && imageEmbeddingOptOut(text);
-  const promptMedia = !inlineAgentImages ? extractTaskWriterPromptMedia(text, nextMediaToken) : { html: text, media: [] };
+  const promptMedia = !inlineAgentImages ? extractTaskWriterPromptMedia(noteText, nextMediaToken) : { html: noteText, media: [] };
   const draftDescription = `<p>${escapeHtml(promptMedia.html).replace(/\n/g, "<br>")}</p>` +
     uploads.map(({ url, fileName, mimeType }) => !optedOut && isBrowserRenderableImage(mimeType, fileName)
       ? `<p><img src="${escapeHtml(url)}" alt="${escapeHtml(fileName)}"></p>`
@@ -123,7 +131,7 @@ export async function createComposedTask({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...buildTaskWriterRequestScope(project, deriveCurrentBoardBilling(project)),
-        PROMPT: `Write a task title and description from this note in the board's style.\n\n${media.html}`,
+        PROMPT: `Write a task title and description from this note in the board's style.\n\n${media.html}${mentionLegend}`,
         userRetrievalTexts: [text],
         customInstructions: project.ai_custom_instructions?.[0]?.customInstruction ?? "",
         ...(savedSource ? { sourceSelected: savedSource } : {}),
@@ -230,7 +238,14 @@ export async function createComposedTask({
           body += `<p><a href="${escapeHtml(file.url)}">${escapeHtml(file.fileName)}</a></p>`;
         }
       }
-      return { ...draft, title: stripTaskWriterMediaTokens(draft.title) || text.trim(), description: body };
+      const mediaTitle = stripTaskWriterMediaTokens(draft.title) || text.trim();
+      const restoredTitle = mentionTools && mentionExtraction.tokens.length
+        ? mentionTools.resolveTaskWriterTitle(mediaTitle, mentionExtraction.tokens, text)
+        : mediaTitle;
+      const restoredDescription = mentionExtraction.tokens.length
+        ? mentionTools?.restoreTaskWriterMentions(body, mentionExtraction.tokens) ?? body
+        : body;
+      return { ...draft, title: restoredTitle, description: restoredDescription };
     });
     skills = readTaskWriterSkills(response.headers?.get(TASK_WRITER_SKILLS_HEADER));
   } catch (error) {

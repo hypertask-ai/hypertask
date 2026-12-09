@@ -316,11 +316,6 @@ export const KanbanBulkSelectionProvider = ({
       );
       return;
     }
-
-    await runTaskOperation(
-      onArchiveTask,
-      `${selectedTasks.length} tasks archived`,
-    );
   }, [
     clearSelection,
     isProcessing,

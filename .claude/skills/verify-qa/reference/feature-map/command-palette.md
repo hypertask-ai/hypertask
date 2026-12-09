@@ -20,6 +20,7 @@
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on and `htpr-7312-ctrlj-skills` on, typing `/` in New Task opens the skill picker. Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
+- `ctrlj-mentions` Typing `@` in New Task opens a picker of board people and agents, on desktop and on a phone, and Add context opens it too. It reuses the shared `MentionListRows` from `src/components/AI_CHAT/MentionListComp.tsx` and lives in `src/components/Modals/commands/HTC/useComposeMentionMenu.tsx`. Arrow keys skip the People and Agents headings, Enter or Tab inserts `@Name`, Escape closes, and a phone tap picks the row under the finger. A picked mention reaches the created ticket as a clickable mention span, never as plain text.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
 - `ctrlj-plus-composer` Desktop New Task always puts a + menu, a filled microphone, and a text Send inside the box. The board chip and model picker sit under the box.
 - `ctrlk-integrated-tabs` Desktop Search and New Task tabs sit inside the window. The New Task box uses 4px corners.
@@ -317,3 +318,26 @@ all four themes; phone keeps the existing hidden-tooltip behavior.
 Compare the composer and chip dimensions against the before capture.
 Flag Off restores the existing board-name title without the shortcut tooltip.
 No tasks need creating.
+
+### Task writer mentions
+
+Because desktop and phone open the task writer with different clicks, and the
+change also touches `Search`, return a top-level `byViewport` object with
+`desktop` and `phone` entries (each having its own `actions` and `expect`
+lists, and omit top-level `actions` and `expect`). Visit `/search` first in
+each entry so the plan opens the changed Search surface, then `/project?id={id}`.
+Never put `byViewport` inside `actions`, never use `press` key actions, and
+never submit the task writer.
+
+- `desktop` actions: `goto` `/search`, `goto` `/project?id={id}`, `click`
+  `New Task`, `fill` `Describe the task` with `@`, `shot` `mention-picker`.
+- `phone` actions: `goto` `/search`, `goto` `/project?id={id}`, `click`
+  `Commands`, `click` `New Task`, `fill` `Describe the task` with `@`, `shot`
+  `mention-picker`.
+
+Because `/project?id={id}` is the last `goto`, every entry's `expect` is
+`[{"path": "/project?id={id}"}]`.
+
+The mention listbox must list board people and agents from
+`GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
+send a request to `/api/tasks/searchByParam` from the plan.

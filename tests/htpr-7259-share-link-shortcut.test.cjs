@@ -9,6 +9,7 @@ const { taskDetailNavigationKeymap } = loadModule("src/app/detail/[...slug]/task
   "@/lib/taskDetailArchiveNavigation": { shouldAdvanceAfterNotificationArchive: () => false },
   "@/models/enums": { CommandMode: {} },
   "@/lib/constants/keyboard-handler": { KeyCodes },
+  "@/lib/errors/userError": { notifyError: () => {} },
 });
 
 function pressCopyShortcut(sharedLink, shiftKey) {

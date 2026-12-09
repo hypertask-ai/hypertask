@@ -148,7 +148,8 @@ export function localGround({ base = "origin/production", cwd = process.cwd() } 
   const files = [...new Set([...git("diff", "--name-only", fork), ...untracked])];
   const { screens, reach } = quietly(() => changeReach({ files, pages: readFeaturePages(), boardPath: BOARD_PATH, taskPath: TASK_PATH }));
   const read = (file) => { try { return readFileSync(path.join(cwd, file), "utf8"); } catch { return ""; } };
-  return { corpus: groundLib.corpusOf({ text: groundingFiles(files, reach).map(read).join("\n") }), routes: [...git("ls-files"), ...untracked], screens };
+  const routes = [...git("ls-files"), ...untracked];
+  return { corpus: groundLib.corpusOf({ text: groundingFiles(files, reach, routes).map(read).join("\n") }), routes, screens };
 }
 
 export function describeAction(action) {

@@ -94,7 +94,7 @@ async function withSidebar(options, check) {
     const { WelcomeScreen } = load("src/components/AI_CHAT/WelcomeScreen.tsx", mocks);
     const { MessageList } = load("src/components/AI_CHAT/MessageList.tsx", mocks);
     const { AI_Chat_Sidebar } = load("src/components/AI_CHAT/AI_Chat_Sidebar.tsx", {
-      ...mocks, "./WelcomeScreen": { WelcomeScreen }, "./MessageList": { MessageList },
+      ...mocks, "@/lib/errors/userError": { notifyError: () => {} }, "./WelcomeScreen": { WelcomeScreen }, "./MessageList": { MessageList },
       "@/app/agents/chat/AgentChatClient": { default: () => null },
       "@/lib/flags/definitions/htpr-7737-agent-hover-chat": { HTPR_7737_AGENT_HOVER_CHAT_FLAG: "htpr-7737-agent-hover-chat" },
       "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },

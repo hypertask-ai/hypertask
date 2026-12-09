@@ -586,7 +586,6 @@ const Inbox = ({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
     lastgClick.current,
-    ,
     _selectedInbox,
     globalFocus.currSplit,
     showShortucts,
