@@ -1,25 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const compile = (source) => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-}).outputText;
-function load(file, mocks) {
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compile(fs.readFileSync(path.join(root, file), "utf8")))(
-    (key) => {
-      if (Object.hasOwn(mocks, key)) return { __esModule: true, ...mocks[key] };
-      if (key.startsWith("@/lib/flags/")) return require("./helpers/flag-files.cjs").load(`src/${key.slice(2)}.ts`);
-      if (key.startsWith("@/")) throw new Error(`Unstubbed dependency: ${key}`);
-      return require(key);
-    }, mod, mod.exports,
-  );
-  return mod.exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function fixture() {
   const calls = { deleted: [], navigations: [], modalToggles: 0, boardCloses: 0 };
@@ -37,7 +18,7 @@ function fixture() {
     setCurrentTask: () => {}, navigate, onGoback: () => navigate("Back"),
     toggleDeleteModal: () => { calls.modalToggles++; },
   };
-  const { useTaskDetailModalActions } = load("src/app/detail/[...slug]/useTaskDetailModalActions.tsx", {
+  const { useTaskDetailModalActions } = loadModule("src/app/detail/[...slug]/useTaskDetailModalActions.tsx", {
     "@/utils/api/global": { default: { deleteTaskAPI: async (id) => { calls.deleted.push([id, "Deleted"]); return task; } } },
     "@/lib/configs/taskDetail.config": { default: { taskStatus: { deleted: "Deleted" }, queryKeys: {}, toastMessages: {}, navigation: {} } },
     "@/hooks/useFlag": { useFlag },
@@ -46,7 +27,7 @@ function fixture() {
     "react-hot-toast": { default: () => {} },
     "@/lib/errors/userError": { notifyError: () => {} },
   });
-  const palette = load("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
+  const palette = loadModule("src/hooks/MultiPages/HTC/useHTCTaskAndComments.ts", {
     "@/hooks/Task Detail/useStarAndPin": { useStarAndPin: () => ({}) },
     "@/hooks/General/useCopyURL": { default: () => ({}) },
     "next/navigation": { usePathname: () => "/detail/project-42/7" },

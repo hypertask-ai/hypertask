@@ -1,27 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const name = "ui-label-1791505618369-long-tag-name-that-exceeds-the-details-chip-width";
-
-function load(relative, dependencies) {
-  const source = fs.readFileSync(path.join(root, relative), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((key) => {
-    if (key === "react" || key === "react-dom" || key === "react/jsx-runtime") return require(key);
-    assert.ok(key in dependencies, `Unexpected dependency: ${key}`);
-    return dependencies[key];
-  }, exports);
-  return exports.default;
-}
 
 test("the full task tag name is readable on hover", async (t) => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>");
@@ -39,18 +22,18 @@ test("the full task tag name is readable on hover", async (t) => {
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": {},
     };
-    const Portal = load("src/components/Common/TooltipPortal.tsx", {});
-    const Tooltip = load("src/components/Common/Tooltip.tsx", {
+    const Portal = loadModule("src/components/Common/TooltipPortal.tsx").default;
+    const Tooltip = loadModule("src/components/Common/Tooltip.tsx", {
       ...dependencies, "./TooltipPortal": { __esModule: true, default: Portal },
       "./kbd": { __esModule: true, default: () => null },
-    });
-    const Wrapper = load("src/components/Labels/LabelWrapper.tsx", {
+    }).default;
+    const Wrapper = loadModule("src/components/Labels/LabelWrapper.tsx", {
       "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
-    });
-    const Label = load("src/components/Modals/CreateLabel/TaskLabelComponent.tsx", {
+    }).default;
+    const Label = loadModule("src/components/Modals/CreateLabel/TaskLabelComponent.tsx", {
       ...dependencies, "@/components/Labels/LabelWrapper": { __esModule: true, default: Wrapper },
       "@/components/Common/Tooltip": { __esModule: true, default: Tooltip },
-    });
+    }).default;
     const container = document.getElementById("root");
     reactRoot = require("react-dom/client").createRoot(container);
     const render = async (props = {}) => React.act(async () => reactRoot.render(

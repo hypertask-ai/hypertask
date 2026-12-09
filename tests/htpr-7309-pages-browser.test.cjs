@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { load } = require('./task-route-loader.cjs');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { listBrowserPages, changePageLink } = load('src/lib/pages/browser.ts', {});
 
 const page = {
@@ -54,13 +55,6 @@ test('link and unlink use the existing write boundary and report refused writes'
 });
 
 function pagesRoute(enabledFlags) {
-  const ts = require('typescript');
-  const fs = require('node:fs');
-  const source = ts.transpileModule(fs.readFileSync(require('node:path').join(__dirname, '../src/app/pages/page.tsx'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    fileName: 'page.tsx',
-  }).outputText;
-  const loadedModule = { exports: {} };
   const mocks = {
     'next/navigation': { notFound: () => { throw new Error('not found'); } },
     '@/lib/auth/serverUser': { requireServerCookieUser: async () => ({ id: 985 }) },
@@ -69,8 +63,7 @@ function pagesRoute(enabledFlags) {
     '@/lib/flags/definitions/htpr-7309-pages-screens': { HTPR_7309_PAGES_SCREENS_FLAG: 'htpr-7309-pages-screens' },
     './PagesListScreen': { default: 'PagesListScreen', __esModule: true },
   };
-  new Function('require', 'module', 'exports', source)((name) => mocks[name] ?? require(name), loadedModule, loadedModule.exports);
-  return loadedModule.exports.default;
+  return loadModule('src/app/pages/page.tsx', mocks).default;
 }
 
 for (const flags of [[], ['htpr-7298-standalone-pages'], ['htpr-7309-pages-screens']]) {
