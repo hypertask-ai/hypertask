@@ -9,6 +9,23 @@ import {
 } from "@/utils/queryPersistence";
 import { requestValue, waitForTransaction } from "@/lib/indexedDb/transactionPromises";
 
+import {
+  QUERY_CACHE_RECORD_SCHEMA_VERSION,
+  accountCacheKey,
+  isObject,
+  isPersistedClient,
+  recordRevision,
+  shouldReplaceQueryCacheRecord,
+  validAccountId,
+  type QueryCacheRecordV1,
+} from "./queryCacheRecord";
+
+export {
+  QUERY_CACHE_RECORD_SCHEMA_VERSION,
+  shouldReplaceQueryCacheRecord,
+  type QueryCacheRecordV1,
+} from "./queryCacheRecord";
+
 const DATABASE_NAME = "hypertask-query-cache";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "clients";
@@ -18,7 +35,6 @@ const DELETE_TIMEOUT_MS = 2_000;
 const REMOTE_DELETE_TIMEOUT_MS = DELETE_TIMEOUT_MS + 500;
 const DEFAULT_THROTTLE_MS = 2_000;
 
-export const QUERY_CACHE_RECORD_SCHEMA_VERSION = 1 as const;
 export const LEGACY_QUERY_CACHE_STORAGE_KEY = "REACT_QUERY_OFFLINE_CACHE";
 export const QUERY_PERSISTENCE_MODE_PARAM = "query_cache";
 export const QUERY_PERSISTENCE_MODE_STORAGE_KEY =
@@ -26,16 +42,6 @@ export const QUERY_PERSISTENCE_MODE_STORAGE_KEY =
 
 export type QueryPersistenceMode = "indexeddb" | "local" | "off";
 export type DisposableQueryPersister = Persister & { dispose: () => void };
-
-export type QueryCacheRecordV1 = {
-  key: string;
-  schemaVersion: typeof QUERY_CACHE_RECORD_SCHEMA_VERSION;
-  accountId: number;
-  revision: string;
-  updatedAt: number;
-  bytes: number;
-  payload: Blob;
-};
 
 type QueryCacheStorage = {
   read: (accountId: number) => Promise<unknown>;
@@ -45,11 +51,8 @@ type QueryCacheStorage = {
 
 type TimerHandle = ReturnType<typeof setTimeout>;
 
-const accountCacheKey = (accountId: number) => `account:${accountId}`;
 const accountLocalCacheKey = (accountId: number) =>
   `${LEGACY_QUERY_CACHE_STORAGE_KEY}:v2:user:${accountId}`;
-const validAccountId = (accountId: number | null): accountId is number =>
-  Number.isSafeInteger(accountId) && Number(accountId) > 0;
 
 const createRevision = () => {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -64,37 +67,6 @@ const noOpPersister: DisposableQueryPersister = {
   restoreClient: () => undefined,
   removeClient: () => undefined,
 };
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && !Array.isArray(value) && typeof value === "object";
-
-const isPersistedClient = (value: unknown): value is PersistedClient => {
-  if (!isObject(value) || !isObject(value.clientState)) return false;
-  const queries = value.clientState.queries;
-  const mutations = value.clientState.mutations;
-  return (
-    Number.isFinite(value.timestamp) &&
-    Number(value.timestamp) > 0 &&
-    typeof value.buster === "string" &&
-    Array.isArray(queries) &&
-    queries.every(
-      (query) =>
-        isObject(query) &&
-        Array.isArray(query.queryKey) &&
-        typeof query.queryHash === "string" &&
-        isObject(query.state),
-    ) &&
-    Array.isArray(mutations) &&
-    mutations.every(
-      (mutation) => isObject(mutation) && isObject(mutation.state),
-    )
-  );
-};
-
-const recordRevision = (value: unknown): string | undefined =>
-  isObject(value) && typeof value.revision === "string"
-    ? value.revision
-    : undefined;
 
 export const createQueryCacheRecord = (
   accountId: number,
@@ -120,36 +92,6 @@ export const createQueryCacheRecord = (
     bytes: payload.size,
     payload,
   };
-};
-
-const isOrderableQueryCacheRecord = (
-  value: unknown,
-): value is QueryCacheRecordV1 =>
-  isObject(value) &&
-  typeof value.key === "string" &&
-  typeof value.accountId === "number" &&
-  value.key === accountCacheKey(value.accountId) &&
-  value.schemaVersion === QUERY_CACHE_RECORD_SCHEMA_VERSION &&
-  validAccountId(value.accountId) &&
-  typeof value.revision === "string" &&
-  Number.isSafeInteger(value.updatedAt) &&
-  Number(value.updatedAt) > 0 &&
-  Number.isSafeInteger(value.bytes) &&
-  Number(value.bytes) >= 0 &&
-  Number(value.bytes) <= MAX_PERSISTED_CLIENT_BYTES &&
-  value.payload instanceof Blob &&
-  value.payload.size === value.bytes &&
-  value.payload.type === "application/json";
-
-export const shouldReplaceQueryCacheRecord = (
-  existing: unknown,
-  incoming: QueryCacheRecordV1,
-) => {
-  if (!isOrderableQueryCacheRecord(existing)) return true;
-  if (incoming.updatedAt !== existing.updatedAt) {
-    return incoming.updatedAt > existing.updatedAt;
-  }
-  return incoming.revision > existing.revision;
 };
 
 export const parseQueryCacheRecord = async (
