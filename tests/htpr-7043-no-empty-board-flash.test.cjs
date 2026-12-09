@@ -29,7 +29,7 @@ const refusal = Object.assign(new Error("Refused"), {
   response: { status: 400, data: { code: "LAST_COLUMN_HAS_CARDS", message } },
 });
 
-function fixture(t, { enabled = true, project, queued = false } = {}) {
+function fixture(t, { project, queued = false } = {}) {
   const column = { id: 91, section_title: "Todo", deleted: false, items: [] };
   const card = { id: 42, sectionId: 91, section: "Todo", status: "Normal" };
   project ??= { id: 15, section: [column], sections: [column], filteredSections: [column], tasks: [card] };
@@ -57,7 +57,6 @@ function fixture(t, { enabled = true, project, queued = false } = {}) {
   queryClient.refetchQueries = async (...args) => state.refetches.push(args);
   const post = (body) => { state.requests.push(body); observe(); return network; };
   const bindings = {
-    noEmptyBoardFlash: enabled, lastColumnDeleteMessage: false,
     sections: project.sections, currentProject: project, editSection, currentUser: { id: 985 },
     updating: false, queryClient, globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
     writeSection: post,
@@ -92,19 +91,6 @@ test(`populated last column is refused before any mutation or typed request`, as
   assert.deepEqual(f.state.toasts, [message]);
   untouched(f);
   assert.deepEqual(f.state.frames, []);
-});
-
-test(`OFF keeps the optimistic delete and shows the server refusal on rollback`, async (t) => {
-  const f = fixture(t, { enabled: false });
-  const done = f.confirmDelete();
-  await new Promise(setImmediate);
-  assert.equal(f.state.requests.length, 1);
-  assert.equal(f.state.project.sections.length, 0);
-  assert.ok(f.state.frames.some((frame) => frame.includes(0)), "positive control reproduces the empty frame");
-  f.reject(refusal);
-  await done;
-  assert.deepEqual(f.state.toasts, [message]);
-  assert.equal(f.state.project.sections.length, 1);
 });
 
 test(`unseen cards keep the last column in every frame until the typed server refusal`, async (t) => {
@@ -210,8 +196,7 @@ test("the direct nonoptimistic delete handler also refuses before sending", asyn
   untouched(f);
 });
 
-test("all column-delete UI routes share the flagged confirmation", () => {
-  assert.match(source, /useFlag\(HTPR_7043_NO_EMPTY_BOARD_FLASH_FLAG\)/);
+test("all column-delete UI routes share the confirmation", () => {
   assert.match(source, /onConfirm=\{confirmDelete\}/);
   assert.match(read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx"), /setShowCommands\(\{ show: true, mode: CommandMode\.ManageColumn \}\)/);
   assert.match(read("src/components/commandModalPanels2.tsx"), /commandMode === CommandMode\.ManageColumn \|\|\s*commandMode === CommandMode\.DeleteColumn \|\|\s*commandMode === CommandMode\.RenameColumn\) && \(\s*<ManageColumns/);

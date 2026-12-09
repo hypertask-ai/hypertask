@@ -2,16 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const flagKey = "htpr-7743-ai-usage-auth";
 const credential = "synthetic-gateway-credential";
 
 function fixture(t, options = {}) {
   const requests = [];
   const warnings = [];
   const errors = [];
-  const flagCalls = [];
   let statuses = options.statuses ?? [401, 401, 401];
-  let flag = options.flag ?? true;
   const originalFetch = global.fetch;
   const originalWarn = console.warn;
   const originalError = console.error;
@@ -44,17 +41,10 @@ function fixture(t, options = {}) {
     "@/app/api/ai/_lib/planAllowancePolicy": { resolveTeamAllowancePolicy: async () => ({ mode: "legacy" }) },
     "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => "Pro" },
     "@/app/api/ai/_lib/sharedAllowance": { billedCostEnabled: async () => false },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "htpr-8008-gateway-key-errors") return options.customerKeyErrors ?? false;
-      flagCalls.push({ key, userId });
-      if (flag instanceof Error) throw flag;
-      return flag;
-    } },
   });
   return {
-    requests, warnings, errors, flagCalls,
+    requests, warnings, errors,
     setStatuses: (value) => { statuses = value; },
-    setFlag: (value) => { flag = value; },
     read: () => route.GET(new Request("https://example.test/api/settings/ai-usage?teamId=team")),
   };
 }
@@ -75,7 +65,6 @@ for (const statuses of [[401, 401, 401], [403, 403, 403], [200, 401, 200]]) {
     assert.equal(f.warnings.length, 1);
     assert.match(f.warnings[0][0], /configuration/i);
     assert.deepEqual(f.errors, []);
-    assert.deepEqual(f.flagCalls, [{ key: flagKey, userId: 6 }]);
     assert.equal(f.requests.length, 3);
     for (const { url, init } of f.requests) {
       assert.match(url, /^https:\/\/ai-gateway\.vercel\.sh\/v1\/report\?/);
@@ -87,15 +76,6 @@ for (const statuses of [[401, 401, 401], [403, 403, 403], [200, 401, 200]]) {
     assert.equal(f.warnings.length, 1);
   });
 }
-
-test("flag off and flag lookup failure retain the legacy 502", async (t) => {
-  const f = fixture(t, { flag: false });
-  assert.equal((await f.read()).status, 502);
-  f.setFlag(new Error("Synthetic flag failure"));
-  assert.equal((await f.read()).status, 502);
-  assert.equal(f.errors.length, 2);
-  assert.deepEqual(f.warnings, []);
-});
 
 for (const statuses of [[429, 429, 429], [500, 200, 503], [401, 503, 200], [403, 429, 200]]) {
   test(`transient report ${statuses.join("/")} remains retryable`, async (t) => {
@@ -140,19 +120,12 @@ test("signed-out callers still receive 401", async (t) => {
   assert.deepEqual(f.requests, []);
 });
 
-test("customer report auth failure never substitutes a platform credential", async (t) => {
+test("customer report auth failure answers with key guidance and never substitutes a platform credential", async (t) => {
   const f = fixture(t, { source: "customer" });
   const response = await f.read();
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).fundingSource, "customer");
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).usageMessage, "Your team's AI Gateway key was rejected. Check it in Settings > Bring your own key.");
   assert.equal(f.requests.length, 3);
   assert.ok(f.requests.every(({ init }) => init.headers.Authorization === `Bearer ${credential}`));
-});
-
-test("customer-specific key guidance survives when both fixes are enabled", async (t) => {
-  const f = fixture(t, { source: "customer", customerKeyErrors: true });
-  const response = await f.read();
-  assert.equal(response.status, 502);
-  assert.match((await response.json()).usageMessage, /key was rejected/);
   assert.deepEqual(f.warnings, []);
 });
