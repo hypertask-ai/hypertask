@@ -224,7 +224,7 @@ test("comment updates authorize against stored ownership and sync attachments at
   assert.match(tiptap, /attachments_: attachmentFilesForSave/);
   assert.match(save, /updateCommentHandler\(content, id, attachments_\)/);
   assert.match(save, /const shouldSyncAttachments = attachments !== undefined/);
-  assert.match(save, /replaceAttachments: shouldSyncAttachments/);
+  assert.match(save, /commentUpdatePayload\([\s\S]*?shouldSyncAttachments\)/);
   assert.match(commentService, /if \(attachments && replaceAttachments\)/);
   assert.match(commentRoute, /replaceAttachments === true && attachments === undefined/);
   assert.match(commentService, /findFirst\(\{[\s\S]*?where: \{ id: commentId, creatorId: userId, task: \{ project: projectContentAccessWhere\(userId, agentId, teamScope\) \} \}/);
