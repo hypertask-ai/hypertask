@@ -67,6 +67,9 @@ function harness({ enabled = true, output = "", finishReason = "stop", mode = "t
       buildTaskWriterRetrievalQuery: ({ prompt }) => prompt,
       formatRelatedTicketCandidates: () => "", formatBoardVocabulary: () => "",
     },
+    "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
+    "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/app/api/ai/_lib/boardTemplateContext": { BOARD_TEMPLATE_LIMIT: 10 },
   });
   const stubs = {

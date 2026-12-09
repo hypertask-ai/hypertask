@@ -213,18 +213,14 @@ test("card selection and content layout keep the stable hover inset", () => {
         React.createElement(Card, { ...props, ...state })));
       const link = app.container.querySelector("a[href='/detail/project-15/42']");
       const button = app.container.querySelector("button[aria-label$='item']");
-      const selecting = !!(state.selected || state.selectionMode);
       assert.ok(link.textContent.includes("HTPR-1: Parent card"));
       assert.ok(link.textContent.includes("HTPR-42"));
       assert.ok(link.textContent.includes("Example card"));
       assert.ok(link.querySelector("[data-testid='card-inbox-flag'] svg"), "unread notification remains visible");
-      assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), false);
-      assert.equal(link.classList.contains("pl-7"), selecting);
-      if (!selecting) assert.ok(link.classList.contains("px-3"));
-      assert.equal(button.classList.contains("-left-2"), !selecting);
-      assert.equal(button.classList.contains("left-2"), selecting);
-      assert.equal(button.style.width, "15px");
-      React.act(() => button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: true })));
+      assert.equal(link.classList.contains("pl-7"), false, "border-only selection never shifts the content");
+      assert.equal(link.classList.contains("px-3"), true);
+      assert.equal(button === null, true, "the card never mounts a selection checkbox");
+      React.act(() => link.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })));
       assert.deepEqual(selections.at(-1), [42, true]);
       assert.equal(opened, 0, "selection must not open the card");
     }

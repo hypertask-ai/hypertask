@@ -175,6 +175,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/app/api/ai/_lib/editorAi": {
       ...editor,
+      createTaskAuthoringStyle: () => "Fixture authoring style",
       retrieveTaskWriterContext: async () => "",
       createTaskWriterPromptParts: () => ({ instructions: "Fixture", input: "Fixture" }),
       createTaskWriterUserContent: () => "Fixture",

@@ -138,13 +138,14 @@ test("flag on adds the duplicate rule and the hint, flag off keeps today's promp
   const onRun = await on.prepare();
   assert.match(onRun.messages[0].content, /DUPLICATE_CHECK/);
   assert.match(onRun.instructions, /Looks like TICKET may cover the same work/);
-  const relatedEnd = (text) => text.indexOf("</RELATED_TICKET_CANDIDATES>") + "</RELATED_TICKET_CANDIDATES>".length;
-  assert.ok(relatedEnd(offRun.instructions) > 0);
-  assert.equal(
-    onRun.instructions.slice(0, relatedEnd(onRun.instructions)),
-    offRun.instructions.slice(0, relatedEnd(offRun.instructions)),
-  );
-  assert.ok(onRun.instructions.endsWith(offRun.instructions.slice(relatedEnd(offRun.instructions))));
+  const offInstructions = offRun.instructions;
+  const onInstructions = onRun.instructions;
+  let split = 0;
+  while (split < offInstructions.length && onInstructions[split] === offInstructions[split]) split += 1;
+  assert.ok(split > 0);
+  const tail = offInstructions.slice(split);
+  assert.ok(onInstructions.endsWith(tail));
+  assert.match(onInstructions.slice(split, onInstructions.length - tail.length), /DUPLICATE CHECK/);
   assert.deepEqual([on.hintCalls.length, on.hintCalls[0].teamId, on.hintCalls[0].candidates.length], [1, "team-1", 1]);
 });
 
