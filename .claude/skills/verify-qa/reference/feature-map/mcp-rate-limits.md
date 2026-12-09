@@ -7,7 +7,7 @@
 - `agent-budget` An agent JWT or an `htk_` CLI token gets 600 MCP calls a minute.
 - `relaxed-budgets` With `htpr-10150-relaxed-mcp-rate-limits` on, both budgets widen to 600 for human tokens and 2400 for agents and CLI sessions. The flag lives in `src/lib/flags/definitions/htpr-10150-relaxed-mcp-rate-limits.ts` and defaults to Owner + QA, so QA sees the wider budgets and everyone else keeps 120 and 600.
 - `budget-override` `MCP_RATE_LIMIT_PER_MINUTE` and `MCP_AGENT_RATE_LIMIT_PER_MINUTE` win over both the flag and the defaults.
-- `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 120 a minute through `MCP_REFRESH_RATE_LIMIT_PER_MINUTE`. Its 429 `Retry-After` is read from the live Redis TTL.
+- `refresh-window` `src/app/api/mcp/token/refresh/route.ts` limits token refreshes per client IP to 10 a minute. With `htpr-10150-relaxed-mcp-rate-limits` on for the caller the ceiling is 120 a minute, and `MCP_REFRESH_RATE_LIMIT_PER_MINUTE` overrides that 120. An opaque `htk_` key carries no user id, so it keeps 10 unless the flag is rolled out to Everyone. Its 429 `Retry-After` is read from the live Redis TTL.
 
 ## How to get to it (user POV)
 
@@ -15,6 +15,8 @@
 - A CLI session runs `hypertask` commands on a host, and each command calls `/mcp` with an `htk_` token or an agent JWT.
 - Several sessions on one host share one outbound IP, so they queue behind the refresh window and the per-token window.
 - Past the budget the server answers 429, and the client retries after `Retry-After` seconds.
+
+To verify this by API, use only one action: send `GET /api/mcp/hello` with action-level `auth: "agent"`, and expect HTTP `200` with the hello payload. Do not add `POST /api/mcp/token/refresh` to the plan: an agent access token is not a refresh token, so that route answers HTTP `401` and proves nothing about the rate limits.
 
 ## Driving it with agent-browser
 

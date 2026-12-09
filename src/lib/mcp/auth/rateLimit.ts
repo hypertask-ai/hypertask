@@ -111,28 +111,34 @@ export function rateLimitSkipsUpstash(token: string): boolean {
   }
 }
 
+async function resolveAuthContext(
+  resolveAuth?: () => Promise<McpAuthContext | null>,
+): Promise<McpAuthContext | null | undefined> {
+  if (!resolveAuth) return undefined
+  try {
+    return await resolveAuth()
+  } catch {
+    return null
+  }
+}
+
+function authenticatedUserId(ctx: McpAuthContext | null | undefined): number {
+  return typeof ctx?.user?.id === 'number' && Number.isFinite(ctx.user.id) ? ctx.user.id : 0
+}
+
 async function agentRateLimitSkipsUpstash(
   token: string,
-  resolveAuth?: () => Promise<McpAuthContext | null>,
+  ctx: McpAuthContext | null | undefined,
 ): Promise<{ skip: boolean; authenticated: boolean }> {
   if (!rateLimitSkipsUpstash(token)) return { skip: false, authenticated: false }
   const { isFeatureEnabled } = await import('@/lib/flags')
   if (typeof isFeatureEnabled !== 'function') return { skip: true, authenticated: false }
   const { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG } = await import('@/lib/flags/keys')
   const { releaseFlagSnapshotUnless, withFeatureFlagSnapshot } = await import('@/lib/flags/modeCache')
-  let userId = unverifiedUserId(token)
-  let authenticated = false
-  if (resolveAuth) {
-    try {
-      const ctx = await resolveAuth()
-      if (typeof ctx?.user?.id === 'number' && Number.isFinite(ctx.user.id)) {
-        userId = ctx.user.id
-        authenticated = true
-      } else return { skip: true, authenticated: false }
-    } catch {
-      return { skip: true, authenticated: false }
-    }
-  }
+  const resolvedUserId = authenticatedUserId(ctx)
+  const authenticated = resolvedUserId !== 0
+  if (ctx !== undefined && !authenticated) return { skip: true, authenticated: false }
+  const userId = authenticated ? resolvedUserId : unverifiedUserId(token)
   const audience = token.startsWith('htk_') ? 'cli' : 'agent'
   const skip = await withFeatureFlagSnapshot(
     () => isFeatureEnabled(HTPR_8978_AGENT_UPSTASH_SKIP_FLAG, userId),
@@ -190,8 +196,12 @@ export async function checkMcpRateLimit(
       agentOverflow = 0
       localWindowStart = windowStartSeconds
     }
-    const budget = await relaxedRateLimitBudget(unverifiedUserId(token))
-    const agentLimit = await agentRateLimitSkipsUpstash(token, resolveAuth)
+    const unverified = unverifiedUserId(token)
+    const authContext = unverified === 0 && token.startsWith('htk_')
+      ? await resolveAuthContext(resolveAuth)
+      : undefined
+    const budget = await relaxedRateLimitBudget(authenticatedUserId(authContext) || unverified)
+    const agentLimit = await agentRateLimitSkipsUpstash(token, authContext)
     if (agentLimit.skip) {
       const count = rememberAgentCount(key, agentLimit.authenticated)
       const decision = decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds)
@@ -247,7 +257,9 @@ export async function checkMcpRateLimit(
 
     let limit = budget.agent
     if (countOutcome === 'resolve-tier') {
-      const ctx = await (resolveAuth ? resolveAuth() : validateMcpAuth(request))
+      const ctx = authContext !== undefined
+        ? authContext
+        : await (resolveAuth ? resolveAuth() : validateMcpAuth(request))
       limit = resolveMcpRateLimit(ctx, token, budget)
     }
 

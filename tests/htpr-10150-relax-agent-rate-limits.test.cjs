@@ -131,43 +131,86 @@ test('an agent environment override applies on top of the relaxed tier', async (
   }
 })
 
-function refreshHarness(redis = counterRedis(37)) {
+test('an htk_ key gets the 2400 agent budget when the flag is on for its resolved owner', async () => {
+  const h = rateLimitHarness({ flagOn: true })
+  await spend(h, 'htk_owner_cli_key', humanCtx, 2400)
+})
+
+test('an htk_ key keeps the 600 ceiling with the flag off', async () => {
+  const h = rateLimitHarness({ flagOn: false })
+  await spend(h, 'htk_owner_cli_key', humanCtx, 600)
+})
+
+const OFF = 'OFF'
+const OWNER_AND_QA = 'OWNER_AND_QA'
+const EVERYONE = 'EVERYONE'
+
+function refreshHarness({ mode = OFF, redis = counterRedis(37) } = {}) {
   return loadModule('src/app/api/mcp/token/refresh/route.ts', {
     '@/lib/mcp/routeWrapper': { wrapMcpRoute: handler => handler },
     '@/lib/redis': { getRedis: async () => redis },
     '@/lib/mcp/auth': { checkMcpRateLimit: async () => null },
     '@/lib/mcp/token/refresh': { handleMcpTokenRefresh: async () => ({ refreshed: true }) },
+    '@/lib/flags/keys': { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: relaxedFlagKey },
+    '@/lib/flags': {
+      isFeatureEnabled: async (key, userId) => {
+        assert.equal(key, relaxedFlagKey)
+        if (mode === EVERYONE) return true
+        return mode === OWNER_AND_QA && (userId === 6 || userId === 985)
+      },
+      featureFlagCandidateUserIds: async key => {
+        assert.equal(key, relaxedFlagKey)
+        if (mode === EVERYONE) return null
+        return mode === OWNER_AND_QA ? [6, 985] : []
+      },
+    },
   })
 }
 
-function refreshRequest(ip = '203.0.113.7') {
-  return new NextRequest('http://fixture.test/api/mcp/token/refresh', {
-    method: 'POST',
-    headers: { 'x-forwarded-for': ip },
-  })
+function refreshRequest({ ip = '203.0.113.7', token } = {}) {
+  const headers = { 'x-forwarded-for': ip }
+  if (token) headers.Authorization = `Bearer ${token}`
+  return new NextRequest('http://fixture.test/api/mcp/token/refresh', { method: 'POST', headers })
 }
 
-test('the refresh route admits 120 refreshes from one shared IP per minute', async () => {
-  const route = refreshHarness()
-  for (let index = 0; index < 120; index++) {
-    const response = await route.POST(refreshRequest())
-    assert.equal(response.status, undefined, `refresh ${index + 1} of 120 must be admitted`)
+async function spendRefreshes(route, request, admitted) {
+  for (let index = 0; index < admitted; index++) {
+    assert.equal(
+      (await route.POST(request)).status,
+      undefined,
+      `refresh ${index + 1} of ${admitted} must be admitted`,
+    )
   }
-  const limited = await route.POST(refreshRequest())
-  assert.equal(limited.status, 429)
+  const limited = await route.POST(request)
+  assert.equal(limited.status, 429, `refresh ${admitted + 1} must be rate limited`)
+  return limited
+}
+
+test('the refresh route keeps the legacy ceiling of 10 while the flag is off', async () => {
+  const route = refreshHarness()
+  const limited = await spendRefreshes(route, refreshRequest(), 10)
   assert.equal(limited.headers.get('Retry-After'), '37')
-  const otherIp = await route.POST(refreshRequest('198.51.100.9'))
+  const otherIp = await route.POST(refreshRequest({ ip: '198.51.100.9' }))
   assert.equal(otherIp.status, undefined, 'another IP keeps its own budget')
 })
 
-test('the refresh route honors MCP_REFRESH_RATE_LIMIT_PER_MINUTE', async () => {
+test('the refresh route admits 120 from one shared IP when the flag is on for everyone', async () => {
+  const route = refreshHarness({ mode: EVERYONE })
+  await spendRefreshes(route, refreshRequest(), 120)
+})
+
+test('Owner and QA tokens get 120 refreshes while everyone else keeps 10', async () => {
+  const route = refreshHarness({ mode: OWNER_AND_QA })
+  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.1', token: tokenFor({ userId: 985 }) }), 120)
+  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.2', token: tokenFor({ userId: 7 }) }), 10)
+  await spendRefreshes(route, refreshRequest({ ip: '198.51.100.3' }), 10)
+})
+
+test('the refresh route honors MCP_REFRESH_RATE_LIMIT_PER_MINUTE inside the relaxed rollout', async () => {
   process.env.MCP_REFRESH_RATE_LIMIT_PER_MINUTE = '3'
   try {
-    const route = refreshHarness()
-    for (let index = 0; index < 3; index++) {
-      assert.equal((await route.POST(refreshRequest())).status, undefined)
-    }
-    assert.equal((await route.POST(refreshRequest())).status, 429)
+    const route = refreshHarness({ mode: EVERYONE })
+    await spendRefreshes(route, refreshRequest(), 3)
   } finally {
     delete process.env.MCP_REFRESH_RATE_LIMIT_PER_MINUTE
   }
