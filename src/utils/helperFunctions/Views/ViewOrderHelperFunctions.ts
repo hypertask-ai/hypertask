@@ -20,7 +20,7 @@ const fallbackRank = (view: BoardView) => {
       BUILTIN_RANK_BASE + BUILTIN_VIEWS.findIndex((item) => item.id === view.id)
     );
   }
-  return new Date((view as IView).createdAt as any).getTime() || 0;
+  return new Date((view as IView).createdAt).getTime() || 0;
 };
 
 export const sortViewsByOrder = <T extends BoardView>(

@@ -221,7 +221,7 @@ export async function createCommentService(params: CreateCommentParams) {
   ) {
     await updateTaskSingle(
       { id: task.id, updatedAt: new Date() },
-      currentUser as any,
+      currentUser as Parameters<typeof updateTaskSingle>[1],
       agentId,
       { trustedCaller: true },
     );

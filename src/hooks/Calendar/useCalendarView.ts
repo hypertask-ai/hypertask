@@ -43,7 +43,7 @@ import {
   resolveCalendarSessionDraft,
   writeCalendarSessionDraft,
 } from "@/lib/calendarSessionDraft";
-import axios from "axios";
+import { deleteJson, getJson, patchJson, postJson } from "@/lib/httpClient";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import type { ViewVisibility } from "@prisma/client";
@@ -59,8 +59,8 @@ import { useCalendarKeyboard } from "./useCalendarKeyboard";
 export const CALENDAR_VIEWS_QUERY_KEY = ["calendar-views"] as const;
 
 const fetchCalendarViews = async (): Promise<CalendarSavedView[]> => {
-  const response = await axios.get("/api/calendar/views");
-  return response.data.views as CalendarSavedView[];
+  const response = await getJson("/api/calendar/views");
+  return response.views as CalendarSavedView[];
 };
 
 const normalizedTaskFilters = (
@@ -553,7 +553,7 @@ function useCalendarSync({
           .catch(() => {})
           .then(async () => {
             try {
-              return await axios.patch("/api/users/preferences", {
+              return await patchJson("/api/users/preferences", {
                 calendarViewsOperation: operation,
               });
             } catch (error) {
@@ -574,15 +574,15 @@ function useCalendarSync({
             }
           });
         calendarViewsWriteQueue.current = request;
-        const response = await request;
+        const settings = await request;
         if (writeVersion === calendarViewsWriteVersion.current) {
           queryClient.setQueryData<IUserPreferences>(
             USER_PREFERENCES_QUERY_KEY,
-            response.data.settings,
+            settings,
           );
           if (calendarViewsNeedServerState.current) {
             applyStoredCalendarViewState(
-              response.data.settings.calendarViews,
+              settings.calendarViews,
             );
             calendarViewsNeedServerState.current = false;
           }
@@ -745,22 +745,21 @@ function useCalendarSavedViews({
       };
       try {
         if (updateApplied && appliedView) {
-          const response = await axios.patch(
+          const { view: savedView } = await patchJson(
             `/api/calendar/views/${appliedView.id}`,
             { ...input, visibility: appliedView.visibility },
           );
           queryClient.setQueryData<CalendarSavedView[]>(
             calendarViewsQueryKey,
             (current) => current?.map((view) =>
-              view.id === appliedView.id ? response.data.view : view,
-            ) ?? [response.data.view],
+              view.id === appliedView.id ? savedView : view,
+            ) ?? [savedView],
           );
           await queryClient.invalidateQueries({ queryKey: calendarViewsQueryKey });
           return true;
         }
 
-        const response = await axios.post("/api/calendar/views", input);
-        const createdView = response.data.view as CalendarSavedView;
+        const { view: createdView } = await postJson("/api/calendar/views", input);
         queryClient.setQueryData<CalendarSavedView[]>(
           calendarViewsQueryKey,
           (current) => [...(current ?? []), createdView],
@@ -801,14 +800,14 @@ function useCalendarSavedViews({
       );
       if (!renamedView) return false;
       try {
-        const response = await axios.patch(`/api/calendar/views/${viewId}`, {
+        const { view: renamedViewResponse } = await patchJson(`/api/calendar/views/${viewId}`, {
           title: trimmedTitle,
         });
         queryClient.setQueryData<CalendarSavedView[]>(
           calendarViewsQueryKey,
           (current) => current?.map((view) =>
-            view.id === viewId ? response.data.view : view,
-          ) ?? [response.data.view],
+            view.id === viewId ? renamedViewResponse : view,
+          ) ?? [renamedViewResponse],
         );
         await queryClient.invalidateQueries({ queryKey: calendarViewsQueryKey });
         return true;
@@ -842,7 +841,7 @@ function useCalendarSavedViews({
     async (viewId: string) => {
       const deletingApplied = appliedCalendarViewId === viewId;
       try {
-        await axios.delete(`/api/calendar/views/${viewId}`);
+        await deleteJson(`/api/calendar/views/${viewId}`);
         queryClient.setQueryData<CalendarSavedView[]>(
           calendarViewsQueryKey,
           (current) => current?.filter((view) => view.id !== viewId) ?? [],

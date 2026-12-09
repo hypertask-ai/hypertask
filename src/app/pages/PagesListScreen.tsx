@@ -6,7 +6,7 @@ import { FileText, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import { z } from "zod";
 
 import OptionPickerModal from "@/components/Modals/OptionPicker";
@@ -62,11 +62,11 @@ export default function PagesListScreen({ currentUser }: { currentUser: IUser })
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: boardId, title: "Untitled", content: "", content_type: "html" }),
       });
-      if (!response.ok) throw new Error("Could not create page");
+      if (!response.ok) throw Object.assign(new Error("Could not create page"), { status: response.status, response: { status: response.status, data: null } });
       const result = createdPageSchema.parse(await response.json());
       router.push(`/page/${result.page.publicId}`);
-    } catch {
-      toast.error("Could not create page");
+    } catch (error) {
+      notifyError(error, { action: "create-page", fallback: "Could not create page" });
     } finally {
       creating.current = false;
     }

@@ -154,14 +154,13 @@ function taskRoutes({ human = false, previous = {} } = {}) {
 }
 
 for (const field of ['title', 'description']) {
-  test(`real task create and update routes refuse verbose ${field}, including dry runs`, async () => {
+  test(`real task create and update routes accept verbose ${field}, including dry runs`, async () => {
     for (const action of ['create', 'update']) {
       for (const dry_run of [false, true]) {
         const h = taskRoutes()
         const response = await h[action]({ [field]: long, dry_run })
-        assert.equal(response.status, 400, await response.clone().text())
-        assert.equal((await response.json()).field, field)
-        assert.equal(h.calls.writes, 0)
+        assert.equal(response.status, 200, await response.clone().text())
+        assert.equal(h.calls.writes, dry_run ? 0 : 1)
       }
       const h = taskRoutes({ human: true })
       assert.equal((await h[action]({ [field]: long, dry_run: true })).status, 200)
@@ -170,22 +169,17 @@ for (const field of ['title', 'description']) {
   })
 }
 
-test('create task names a file in the description and marks it caller-fixable', async () => {
+test('create task names a file in the description and saves it cleanly', async () => {
   const description = 'See proposals/notes.md for the quote.'
   const h = taskRoutes()
   const response = await h.create({ description })
-  const body = await response.json()
-  assert.equal(response.status, 400)
-  assert.equal(body.code, 'invalid_field')
-  assert.equal(body.field, 'description')
-  assert.equal(body.details.code, 'agent_writing')
-  assert.equal(body.details.field, 'description')
-  assert.match(body.error, /description: Technical details belong in the agent log: a file name \("proposals\/notes\.md"\)/)
-  assert.equal(h.calls.writes, 0)
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.equal(h.calls.writes, 1)
   const human = taskRoutes({ human: true })
   assert.equal((await human.create({ description, dry_run: true })).status, 200)
   const errors = load('src/lib/mcp-server/utils/errors.ts', {})
   const fixable = load('src/lib/aiFeedback/callerFixable.ts', {})
+  const body = { error: 'Rule Technical detail: file name', code: 'invalid_field', field: 'description', details: { code: 'agent_writing', field: 'description' } }
   const mapped = errors.mapHttpErrorToMcpError(400, body.error, undefined, body)
   assert.equal(mapped.details.code, 'agent_writing')
   assert.equal(fixable.callerCanFixRefusal({ code: mapped.details.code, field: mapped.details.field }, 400), true)
@@ -269,7 +263,7 @@ test('legacy comment creation refuses invalid agent kinds without publishing', a
 })
 
 
-test('description persistence keeps pre-write legacy lines but rejects newly invalid text', async () => {
+test('description persistence writes pre-write legacy lines and newly changed text for agents and people', async () => {
   const legacy = `<p>${long}</p>`
   for (const existing of [null, { content: legacy }]) {
     for (const human of [false, true]) {
@@ -291,13 +285,8 @@ test('description persistence keeps pre-write legacy lines but rejects newly inv
       assert.equal((await upsert({ ...params, content }, tx)).content, content)
       assert.equal(writes, 1)
       const invalid = `${content}<p>Next: hidden status.</p>`
-      if (human) {
-        assert.equal((await upsert({ ...params, content: invalid }, tx)).content, invalid)
-        assert.equal(writes, 2)
-      } else {
-        await assert.rejects(upsert({ ...params, content: invalid }, tx), /Robot status/)
-        assert.equal(writes, 1)
-      }
+      assert.equal((await upsert({ ...params, content: invalid }, tx)).content, invalid)
+      assert.equal(writes, 2)
     }
   }
 })

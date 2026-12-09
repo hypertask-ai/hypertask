@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { sealWebhookSigningKey, webhookSigningKeyHint } from '@/lib/webhooks/signingKeyStore'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
@@ -134,7 +135,8 @@ export async function GET(request: NextRequest) {
       subscriptions: subs.map(serialize),
     })
   } catch (error) {
-    console.error('[MCP Webhooks] GET error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
@@ -301,7 +303,8 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     )
   } catch (error) {
-    console.error('[MCP Webhooks] POST error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }
@@ -391,7 +394,8 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, deleted: id })
   } catch (error) {
-    console.error('[MCP Webhooks] DELETE error:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 })
   }

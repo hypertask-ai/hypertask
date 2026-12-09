@@ -2,17 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const key = "htpr-9286-signout-page";
 const googleUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=fixture&state=fixture";
 
-async function openPage({ session = { userId: 182 }, enabled = true } = {}) {
-  const calls = { flags: [] };
+async function openPage() {
+  const calls = {};
   const load = loader({
     "next/headers": { headers: async () => new Headers() },
     "next/navigation": { notFound: () => { throw new Error("not found"); } },
-    "@/lib/auth/getSessionUser": { getSessionUser: async () => session },
-    "@/lib/flags": { isFeatureEnabled: async (flag, userId) => { calls.flags.push([flag, userId]); return enabled; } },
-    "@/lib/flags/keys": { HTPR_9286_SIGNOUT_PAGE_FLAG: key },
+    "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 182 }) },
     "./SignOutScreen": { default: "screen" },
   });
   try { calls.result = await load("src/app/signout/page.tsx").default(); }
@@ -20,17 +17,11 @@ async function openPage({ session = { userId: 182 }, enabled = true } = {}) {
   return calls;
 }
 
-test("the flag shows the sign-out screen and hides it when off", async () => {
-  const signedIn = await openPage();
-  assert.equal(signedIn.error, undefined);
-  assert.equal(signedIn.result.type, "screen");
-  assert.deepEqual(signedIn.result.props, {});
-  assert.deepEqual(signedIn.flags, [[key, 182]]);
-  const signedOut = await openPage({ session: null });
-  assert.deepEqual(signedOut.result.props, {});
-  assert.deepEqual(signedOut.flags, [[key, 0]]);
-  assert.equal((await openPage({ enabled: false })).error.message, "not found");
-  assert.equal((await openPage({ session: null, enabled: false })).error.message, "not found");
+test("the page shows the sign-out screen for signed-out visitors", async () => {
+  const page = await openPage();
+  assert.equal(page.error, undefined);
+  assert.equal(page.result.type, "screen");
+  assert.deepEqual(page.result.props, {});
 });
 
 function screen({ signOutResults = [true], signInUrl = googleUrl } = {}) {
@@ -147,7 +138,7 @@ test("the shared sign-out leaves for login unless this page asks it to stay", as
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => {} }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: { default: { delete: async () => {} } },
+        "@/lib/httpClient": { deleteJson: async () => {} },
         "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => true },
         "@/lib/auth/accounts": { signOutAllAccounts: async () => true },
@@ -190,7 +181,7 @@ test("the sign-out still asks the server, so the HttpOnly cookies go, even with 
         "@/lib/state": { useResetRecoilState: () => () => {} },
         "@tanstack/react-query": { useQueryClient: () => ({ clear: () => {} }) },
         "@/hooks/General/useFcmToken": { default: () => ({}) },
-        axios: { default: { delete: async () => {} } },
+        "@/lib/httpClient": { deleteJson: async () => {} },
         "@/lib/constants/utm": { ALL_UTM_COOKIE_NAMES: [] }, "@/store": {},
         "@/lib/localReadModels/clear": { clearAllLocalReadModels: async () => true },
         "@/lib/auth/accounts": { signOutAllAccounts: async () => { serverCalls.push(Date.now()); return serverAccepts; } },
@@ -248,9 +239,17 @@ test("the sign-out page needs a signed-in browser", async () => {
   assert.equal(staying.headers.get("x-middleware-next"), "1");
 });
 
-test("the sign-out flag is on for everyone", () => {
-  const flag = loader()("src/lib/flags/definitions/htpr-9286-signout-page.ts");
-  assert.equal(flag.HTPR_9286_SIGNOUT_PAGE_FLAG, key);
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.kind, "bugfix");
+test("the sign-out page needs a signed-in browser", async () => {
+  const { NextRequest } = require("next/server");
+  const open = (proxy, path, cookie) => proxy(new NextRequest(`https://app.hypertask.ai${path}`, {
+    headers: cookie ? { cookie } : {},
+  }));
+  const visitor = await open(loadProxy(null), "/signout");
+  assert.equal(new URL(visitor.headers.get("location")).pathname, "/login");
+  const user = { id: 182, UserSetting: { onboardingTourStatus: true } };
+  const cookie = "nookies_user=account; ht_session=session";
+  const staying = await open(loadProxy(user), "/signout", cookie);
+  assert.equal(staying.status, 200);
+  assert.equal(staying.headers.get("location"), null);
+  assert.equal(staying.headers.get("x-middleware-next"), "1");
 });

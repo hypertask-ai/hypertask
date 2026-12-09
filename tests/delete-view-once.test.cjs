@@ -51,7 +51,6 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": { HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG: "htpr-7097-deleted-view-leaves-tabs" },
       "@/lib/flags/definitions/htpr-9274-board-default-subtasks": { HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG: "htpr-9274-board-default-subtasks" },
-      "@/lib/flags/definitions/htpr-9362-hide-active-view": { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG: "htpr-9362-hide-active-view" },
       "@/lib/table-view/tableGroupByTag": {
         getActiveTableGroupByFromProject: () => "column",
         buildTableSectionsGroupedByTag: sections => sections,
@@ -83,7 +82,8 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/lib/clientCookies": { destroyClientCookie() {}, setClientCookie() {} },
       "react-hot-toast": { default: Object.assign(() => {}, { success() {} }) },
       "@/lib/errors/userError": { notifyError: (_error, { fallback }) => errors.push(fallback) },
-      "axios": { default: { delete: url => { calls.push(url); return pending; }, isAxiosError: error => !!error.response } },
+      "axios": { default: { isAxiosError: error => !!error.response } },
+      "@/lib/httpClient": { deleteJson: url => { calls.push(url); return pending; } },
       "@hello-pangea/dnd": {
         DragDropContext: ({ children }) => children,
         Droppable: ({ children }) => children({ droppableProps: {}, innerRef() {}, placeholder: null }),
@@ -111,7 +111,7 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       if (repeated) document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
     const count = calls.length;
-    await React.act(async () => settle({ status: 200, data: updatedProjectView }));
+    await React.act(async () => settle(updatedProjectView));
     const closed = !document.querySelector("#confirm-delete-view");
     return { count, calls, errors, closed };
   } finally {

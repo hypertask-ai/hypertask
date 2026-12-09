@@ -1,20 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
-
-const root = path.resolve(__dirname, '..')
-const routePath = path.join(root, 'src/app/api/mcp/[...notFound]/route.ts')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 function loadRoute(authContext) {
-  const javascript = ts.transpileModule(fs.readFileSync(routePath, 'utf8'), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText
   const calls = { auth: 0, unauthorized: 0 }
   const stubs = {
     'next/server': {
@@ -42,16 +30,7 @@ function loadRoute(authContext) {
     },
   }
   stubs['@/lib/mcp/routeWrapper'] = require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper(stubs)
-  const routeModule = { exports: {} }
-  new Function('module', 'exports', 'require', javascript)(
-    routeModule,
-    routeModule.exports,
-    (request) => {
-      if (stubs[request]) return stubs[request]
-      throw new Error(`Unexpected import: ${request}`)
-    }
-  )
-  return { ...routeModule.exports, calls }
+  return { ...loadModule('src/app/api/mcp/[...notFound]/route.ts', stubs), calls }
 }
 
 const request = { headers: new Headers() }

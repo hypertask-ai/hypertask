@@ -1,5 +1,4 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import type { McpTaskAssignee } from '@/lib/mcp/tasks/types';
 import type { IApiClient } from '../../types/index';
 import { logger } from '../../utils/logger';
 import { generateCorrelationId } from '../../utils/correlation';
@@ -25,250 +24,25 @@ import {
 import { getPriorityValue, getEstimateValue, getEstimateFullValue } from '../../utils/constants';
 import { buildPaginationMetadata } from '../../utils/pagination';
 import { getTaskLinkInfo } from '../../utils/task-link';
-import { appendListQueryParams, parseFields, projectedListEnvelope } from '@/lib/mcp/listQuery';
+import { parseFields, projectedListEnvelope } from '@/lib/mcp/listQuery';
 import {
   attachFilesAfterMutation,
   type AttachmentUploadItem,
-  type InlineAttachmentOutcome,
 } from './attachment.service';
 import {
   idempotencyKeyForInvocation,
   type McpInvocationIdentity,
 } from '../../utils/invocation-idempotency';
 
-export interface PutAwayTaskResponse {
-  success: true;
-  task: {
-    id: number;
-    ticketNumber: string | null;
-    projectId: number;
-    status: 'Normal' | 'Archive' | 'Deleted';
-    archivedAt: string | null;
-    permanentlyDeleteAt: string | null;
-  };
-}
-
-export interface TaskDetail {
-  id: number;
-  ticketNumber?: string;
-  title: string;
-  description: string;
-  descriptionJson?: unknown;
-  section: string;
-  sectionId: number;
-  boardId: number;
-  boardTitle: string;
-  parent_id?: number;
-  parent_task?: {
-    id: number
-    ticketNumber?: string
-    title: string
-    uniqueIndex: number 
-  },
-  sub_tasks: Array<{
-    id: number
-    ticketNumber?: string
-    title: string
-    uniqueIndex: number 
-  }>;
-  projectId: number;
-  status: 'Normal' | 'Archive' | 'Deleted';
-  priority?: {
-    id: string;
-    priority_index: number;
-    Priority_Value: 'No Priority' | 'Urgent' | 'High' | 'Medium' | 'Low';
-  };
-  estimate?: {
-    id: string;
-    estimate_index: number;
-    estimate_value: string;
-    estimate_full_value?: string;
-  };
-  dueDate?: string;
-  assignees?: Array<{
-    id: number;
-    email: string;
-    displayName?: string;
-  }>;
-  followers?: Array<{
-    id: number;
-    email: string;
-    displayName?: string;
-  }>;
-  labels?: Array<{
-    id: string | number;
-    name: string;
-    color?: string;
-  }>;
-  attachments?: Array<{
-    id: number;
-    fileName: string;
-    fileType: string;
-    fileSize: number;
-  }>;
-  totalComments: number;
-  createdAt: string;
-  updatedAt: string;
-  permanentlyDeleteAt: string | null;
-  createdBy?: {
-    id: number;
-    email: string;
-    displayName?: string;
-  };
-  link?: {
-    url: string;
-    format: string;
-    example: string;
-  };
-}
-
-export interface TaskListItem {
-  id: number;
-  ticketNumber?: string;
-  title: string;
-  description: string;
-  section: string;
-  sectionId: number;
-  boardId: number;
-  boardTitle: string;
-  parent_id?: number;
-  parent_task?: {
-    id: number
-    ticketNumber?: string
-    title: string
-    uniqueIndex: number 
-  },
-  sub_tasks: Array<{
-    id: number
-    ticketNumber?: string
-    title: string
-    uniqueIndex: number 
-  }>;
-  projectId: number;
-  status: 'Normal' | 'Archive' | 'Deleted';
-  priority?: 'Urgent' | 'High' | 'Medium' | 'Low';
-  dueDate?: string;
-  assigneeCount: number;
-  labels: Array<{
-    id: string | number;
-    name: string;
-  }>;
-  labelCount: number;
-  commentCount: number;
-  createdAt: string;
-  updatedAt: string;
-  permanentlyDeleteAt: string | null;
-  link?: {
-    url: string;
-    format: string;
-    example: string;
-  };
-}
-
-export interface ListTasksResponse {
-  success: boolean;
-  tasks: TaskListItem[];
-  total: number;
-  limit: number;
-  offset?: number;
-  has_more?: boolean;
-  next_offset?: number;
-  nextCursor?: string | null;
-}
-
-export interface GetTaskResponse {
-  success: boolean;
-  tasks: TaskDetail[];
-}
-
-export interface UpdateTaskResponse extends Partial<InlineAttachmentOutcome> {
-  success: boolean;
-  task: TaskDetail;
-  attachments?: AttachmentUploadItem[];
-  attachment_status?: 'complete' | 'partial' | 'failed';
-  failed_files?: Array<{ index: number; filename: string; error: string }>;
-  attachment_error?: string;
-  cleanup_confirmed?: boolean;
-  retry_note?: string;
-  message?: string;
-}
-
-export interface CreateTaskResponse extends Partial<InlineAttachmentOutcome> {
-  success: boolean;
-  task: TaskDetail;
-  attachments?: AttachmentUploadItem[];
-  attachment_status?: 'complete' | 'partial' | 'failed';
-  failed_files?: Array<{ index: number; filename: string; error: string }>;
-  attachment_error?: string;
-  cleanup_confirmed?: boolean;
-  retry_note?: string;
-  message?: string;
-}
-
-export interface AssignUserResponse {
-  success: boolean;
-  assignees: Array<{ userId: number }>;
-  assignStatus: 'Assigned' | 'Unassigned' | 'Conflict';
-  assignmentOutcome?: 'created' | 'already-assigned';
-  task?: TaskDetail;
-  message?: string;
-}
-
-export interface TaskTreeNode {
-  id: number;
-  ticketNumber?: string;
-  title: string;
-  uniqueIndex?: number;
-  children?: TaskTreeNode[];
-}
-
-export interface GetTaskTreeResponse {
-  success: boolean;
-  tree: TaskTreeNode;
-}
-
-export interface TaskContextResponse {
-  success: boolean;
-  task: {
-    id: number;
-    ticketNumber?: string;
-    title: string;
-    description: string;
-    section: string;
-    labels: unknown[];
-    assignees: unknown[];
-    priority?: unknown;
-    dueDate?: string;
-  };
-  parent: unknown | null;
-  subtasks: unknown[];
-  relatedTasks: Array<{
-    id: number;
-    ticketNumber?: string;
-    title: string;
-    uniqueIndex: number;
-    section: string;
-    assignees: McpTaskAssignee[];
-    agentActivities: Array<{
-      id: string;
-      agentName: string | null;
-      type: string;
-      text: string;
-      createdAt: string;
-    }>;
-    relationType: string;
-    direction: 'outgoing' | 'incoming';
-  }>;
-  comments: Array<{
-    id: number;
-    author: string;
-    text: string;
-    createdAt: string;
-  }>;
-  linkedPRs: string[];
-  commentCount: number;
-  truncated: boolean;
-}
+import {
+  buildTaskListQuery,
+  type TaskListItem,
+  type ListTasksResponse,
+  type GetTaskTreeResponse,
+} from './taskServiceHelpers';
+export type { TaskListItem, ListTasksResponse, TaskTreeNode, GetTaskTreeResponse } from './taskServiceHelpers';
+import type { PutAwayTaskResponse, GetTaskResponse, UpdateTaskResponse, CreateTaskResponse, AssignUserResponse, TaskContextResponse } from './taskServiceResponses';
+export type { PutAwayTaskResponse, TaskDetail, GetTaskResponse, UpdateTaskResponse, CreateTaskResponse, AssignUserResponse, TaskContextResponse } from './taskServiceResponses';
 
 export interface NextTasksResponse {
   success: boolean;
@@ -330,89 +104,7 @@ export class TaskService {
         offset: validatedInput.offset,
       });
 
-      const queryParams = new URLSearchParams();
-
-      if (validatedInput.project_id) {
-        queryParams.append('project_id', String(validatedInput.project_id));
-      }
-      if (validatedInput.section_id !== undefined) {
-        queryParams.append('section_id', String(validatedInput.section_id));
-      } else if (validatedInput.section) {
-        queryParams.append('section', String(validatedInput.section));
-      }
-      if (validatedInput.assigned_to !== undefined) {
-        if (validatedInput.assigned_to === 'me') {
-          queryParams.append('assigned_to', 'me');
-        } else if (validatedInput.assigned_to === 'unassigned') {
-          queryParams.append('assigned_to', 'unassigned');
-        } else if (typeof validatedInput.assigned_to === 'number') {
-          queryParams.append('assigned_to', String(validatedInput.assigned_to));
-        } else if (Array.isArray(validatedInput.assigned_to)) {
-          validatedInput.assigned_to.forEach((userId) => {
-            queryParams.append('assigned_to', String(userId));
-          });
-        }
-      }
-      if (validatedInput.priority !== undefined) {
-        if (typeof validatedInput.priority === 'string') {
-          queryParams.append('priority', validatedInput.priority);
-        } else if (Array.isArray(validatedInput.priority)) {
-          validatedInput.priority.forEach((p) => {
-            queryParams.append('priority', p);
-          });
-        }
-      }
-      if (validatedInput.has_due_date !== undefined) {
-        queryParams.append('has_due_date', String(validatedInput.has_due_date));
-      }
-      if (validatedInput.due_date_before) {
-        queryParams.append('due_date_before', String(validatedInput.due_date_before));
-      }
-      if (validatedInput.due_date_after) {
-        queryParams.append('due_date_after', String(validatedInput.due_date_after));
-      }
-      if (validatedInput.status) {
-        queryParams.append('status', String(validatedInput.status));
-      }
-      if (validatedInput.labels) {
-        const labelsArray = Array.isArray(validatedInput.labels)
-          ? validatedInput.labels
-          : [validatedInput.labels];
-        labelsArray.forEach((label: string | number) => {
-          queryParams.append('labels', String(label));
-        });
-      }
-      if (validatedInput.created_by) {
-        queryParams.append('created_by', String(validatedInput.created_by));
-      }
-      if (validatedInput.updated_since) {
-        queryParams.append('updated_since', String(validatedInput.updated_since));
-      }
-      if (validatedInput.created_since) {
-        queryParams.append('created_since', String(validatedInput.created_since));
-      }
-      if (validatedInput.has_comments !== undefined) {
-        queryParams.append('has_comments', String(validatedInput.has_comments));
-      }
-      if (validatedInput.has_attachments !== undefined) {
-        queryParams.append('has_attachments', String(validatedInput.has_attachments));
-      }
-      if (validatedInput.search) {
-        queryParams.append('search', String(validatedInput.search));
-      }
-      if (validatedInput.limit !== undefined) {
-        queryParams.append('limit', String(validatedInput.limit));
-      }
-      if (validatedInput.offset !== undefined) {
-        queryParams.append('offset', String(validatedInput.offset));
-      }
-      if (validatedInput.sort_by) {
-        queryParams.append('sort_by', String(validatedInput.sort_by));
-      }
-      if (validatedInput.sort_order) {
-        queryParams.append('sort_order', String(validatedInput.sort_order));
-      }
-      appendListQueryParams(queryParams, validatedInput)
+      const queryParams = buildTaskListQuery(validatedInput);
 
       const response = await this.apiClient.makeRequest<ListTasksResponse>(
         `/mcp/tasks?${queryParams.toString()}`,
@@ -939,20 +631,10 @@ export class TaskService {
         sectionId: validatedInput.section_id,
       });
 
-      const body: Record<string, unknown> = {
-        project_id: taskInput.project_id,
-        title: taskInput.title,
-      };
-      if (taskInput.description !== undefined) body.description = taskInput.description;
-      if (taskInput.content_type !== undefined) body.content_type = taskInput.content_type;
-      if (taskInput.inline_images !== undefined) body.inline_images = taskInput.inline_images;
-      if (taskInput.section_id !== undefined) body.section_id = taskInput.section_id;
-      if (taskInput.priority !== undefined) body.priority = taskInput.priority;
-      if (taskInput.estimate !== undefined) body.estimate = taskInput.estimate;
-      if (taskInput.labels !== undefined) body.labels = taskInput.labels;
-      if (taskInput.due_date !== undefined) body.due_date = taskInput.due_date;
-      if (taskInput.parent_task_id !== undefined) body.parent_task_id = taskInput.parent_task_id;
-      if (taskInput.assignee !== undefined) body.assignee = taskInput.assignee;
+      const body: Record<string, unknown> = { project_id: taskInput.project_id };
+      for (const key of ['title', 'description', 'content_type', 'inline_images', 'section_id', 'priority', 'estimate', 'labels', 'due_date', 'parent_task_id', 'assignee', 'compose', 'prompt', 'custom_instructions'] as const) {
+        if (taskInput[key] !== undefined) body[key] = taskInput[key];
+      }
 
       const idempotencyKey = idempotencyKeyForInvocation(
         'create_task',

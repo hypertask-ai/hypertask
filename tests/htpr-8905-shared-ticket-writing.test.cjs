@@ -1,9 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const { assertAgentWriting, AgentWritingError, AGENT_WRITING_RULES } = load("src/lib/agents/writing.ts", {});
-const flagKey = "htpr-8905-shared-ticket-writing";
 
 const withRisk = `<h2>Problem</h2><p>Search omits reminders.</p><h2>Fix</h2><p>Search reads reminders.</p><h2>Done when</h2><p>Search finds reminders.</p><h2>Risk</h2><p>Low. Undo: revert one change.</p><h2>Decision</h2><p>None.</p>`;
 const withoutRisk = withRisk.replace("<h2>Risk</h2><p>Low. Undo: revert one change.</p>", "");
@@ -33,7 +33,7 @@ function directRefusal(fields) {
   }
 }
 
-function appCreate(sharedOn) {
+function appCreate() {
   const writes = [];
   const prisma = {
     user: { findUnique: async () => ({ id: 6, email: "qa@example.com", displayName: "QA", photoURL: null }) },
@@ -52,11 +52,13 @@ function appCreate(sharedOn) {
     getActiveAgentOwnerId: async () => 6,
     isAgentAssignee: () => false,
   };
-  const flags = {
-    isFeatureEnabled: async (key) => sharedOn || key !== flagKey,
-  };
   const stubs = {
-    "@/lib/flags": flags,
+    "@/lib/flags": stubFlags({
+      "htpr-7054-ctrlj-due-date": true,
+      "htpr-7471-writer-board-format": true,
+      "htpr-7513-writer-project-labels": true,
+      "htpr-9010-task-writer-brain-tag": true,
+    }),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/api/task-writes/create-global-effects": effects,
     "./create-global-effects": effects,
@@ -108,7 +110,7 @@ function toolCreate() {
     "@/lib/mcp/tasks/mappers": { mapTaskToDetail: (task) => task },
     "@/lib/mcp/idempotency/idempotencyStore": { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     "@/lib/prisma": { default: { task: { findMany: async () => [] }, user: { findUnique: async () => ({ id: 6, email: "qa@example.com" }) }, label: { findMany: async () => [] } } },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === "yper4-910-agent-writing" || key === "htpr-8798-writing-house-rules" || key === flagKey },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === "yper4-910-agent-writing" || key === "htpr-8798-writing-house-rules" },
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/utils/helperFunctions/sanitizeRichHtml": { sanitizeRichHtml: (text) => text },
     "@/lib/mcp/operationContext": { getMcpOperationContext: async () => ({}) },
@@ -130,12 +132,8 @@ function toolCreate() {
   };
 }
 
-test("the shared rule list is what both ticket creates refuse", async () => {
-  const definition = require("./helpers/flag-files.cjs").load("src/lib/flags/definitions/htpr-8905-shared-ticket-writing.ts");
-  assert.equal(definition.HTPR_8905_SHARED_TICKET_WRITING_FLAG, flagKey);
-  assert.equal(definition.default.kind, "improvement");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  const app = appCreate(true);
+test("the shared rule list still refuses comment text while both ticket creates save it", async () => {
+  const app = appCreate();
   const tool = toolCreate();
   for (const rule of AGENT_WRITING_RULES) {
     const fields = examples[rule.id];
@@ -144,21 +142,17 @@ test("the shared rule list is what both ticket creates refuse", async () => {
     assert.equal(direct.rule, rule.id, rule.id);
     assert.match(direct.message, new RegExp(rule.fix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     const saved = await app.post(fields);
-    const posted = await tool.post(fields);
-    assert.equal(saved.status, 400, `${rule.id} app ${JSON.stringify(saved.body)}`);
-    assert.equal(posted.status, 400, `${rule.id} tool ${JSON.stringify(posted.body)}`);
-    assert.equal(saved.body.message, direct.message, rule.id);
-    assert.equal(posted.body.error, direct.message, rule.id);
-    assert.equal(saved.body.field, direct.field);
-    assert.equal(posted.body.field, direct.field);
+    const posted = await tool.post(fields, false);
+    assert.equal(saved.status, 200, `${rule.id} app ${JSON.stringify(saved.body)}`);
+    assert.equal(posted.status, 200, `${rule.id} tool ${JSON.stringify(posted.body)}`);
   }
-  assert.equal(app.writes.length, 0);
-  assert.equal(tool.calls.writes, 0);
+  assert.equal(app.writes.length, AGENT_WRITING_RULES.length);
+  assert.equal(tool.calls.writes, AGENT_WRITING_RULES.length);
 });
 
 test("the same finished ticket is saved by the app and accepted by the agent tool", async () => {
   assert.equal(directRefusal(passing), null);
-  const app = appCreate(true);
+  const app = appCreate();
   const tool = toolCreate();
   const saved = await app.post(passing);
   const posted = await tool.post(passing, false);
@@ -168,15 +162,4 @@ test("the same finished ticket is saved by the app and accepted by the agent too
   assert.equal(tool.calls.writes, 1);
   const person = await app.post({ title: "Remove feature flag htpr-7273-column-events", description: withRisk }, { userId: 6, agentId: null });
   assert.equal(person.status, 200, JSON.stringify(person.body));
-});
-
-test("switching the shared check off lets the app save text the agent tool still refuses", async () => {
-  const app = appCreate(false);
-  const saved = await app.post(examples["dashed-code-name"]);
-  assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  assert.equal(app.writes.length, 1);
-  const posted = await toolCreate().post(examples["dashed-code-name"]);
-  assert.equal(posted.status, 400);
-  assert.equal(posted.body.error, directRefusal(examples["dashed-code-name"]).message);
-  console.log("HTPR-8905-SHARED-RULES-OK");
 });

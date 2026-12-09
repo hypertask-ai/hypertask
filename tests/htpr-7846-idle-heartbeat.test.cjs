@@ -19,7 +19,7 @@ test.afterEach(() => {
   }
 });
 
-function heartbeat(t, { avoidRepeatedWork = false, probeFails = false, pending = false } = {}) {
+function heartbeat(t, { probeFails = false, pending = false } = {}) {
   const agent = { id: "native-1", userId: 985, displayName: "QA agent", heartbeatAt: null };
   const notifications = [];
   const messages = new Map();
@@ -65,8 +65,6 @@ function heartbeat(t, { avoidRepeatedWork = false, probeFails = false, pending =
       getStructuredInboxForAgent: async ({ window }) => ({ ok: true, notifications: inWindow(window.after, window.through) }),
     },
     "@/lib/flags": {
-      HTPR_7042_NEON_WORK_AVOIDANCE_FLAG: "database-probe",
-      isFeatureEnabled: async () => avoidRepeatedWork,
       withFeatureFlagSnapshot: (callback) => callback(),
     },
     "@/lib/realtime/server": { broadcastInboxChange: async () => {} },
@@ -117,31 +115,29 @@ function heartbeat(t, { avoidRepeatedWork = false, probeFails = false, pending =
   };
 }
 
-for (const avoidRepeatedWork of [false, true]) {
-  test(`96 idle GET ticks create no model requests or usage; one new item runs once (probe ${avoidRepeatedWork})`, async (t) => {
-    const h = heartbeat(t, { avoidRepeatedWork });
-    for (let tick = 0; tick < 96; tick++) {
-      assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 0, failed: [] } });
-      assert.equal(h.agent.heartbeatAt.toISOString(), new Date(Date.parse("2026-10-01T00:00:00.000Z") + tick * 15 * 60_000).toISOString());
-      h.advance();
-    }
-    assert.equal(h.streams.length, 0);
-    assert.equal(h.usageRows.length, 0);
-    assert.equal(h.messages.size, 0);
-    h.addNotification();
-    assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 1, failed: [] } });
-    assert.equal(h.streams.length, 1);
-    assert.deepEqual(h.usageRows, [{ feature: "chat", agentId: "native-1" }]);
-    assert.equal(h.streams[0].metadata.previousHeartbeatAt, "2026-10-01T23:45:00.000Z");
-    h.advance();
+test("96 idle GET ticks create no model requests or usage; one new item runs once", async (t) => {
+  const h = heartbeat(t);
+  for (let tick = 0; tick < 96; tick++) {
     assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 0, failed: [] } });
-    assert.equal(h.streams.length, 1);
-    assert.equal(h.usageRows.length, 1);
-  });
-}
+    assert.equal(h.agent.heartbeatAt.toISOString(), new Date(Date.parse("2026-10-01T00:00:00.000Z") + tick * 15 * 60_000).toISOString());
+    h.advance();
+  }
+  assert.equal(h.streams.length, 0);
+  assert.equal(h.usageRows.length, 0);
+  assert.equal(h.messages.size, 0);
+  h.addNotification();
+  assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 1, failed: [] } });
+  assert.equal(h.streams.length, 1);
+  assert.deepEqual(h.usageRows, [{ feature: "chat", agentId: "native-1" }]);
+  assert.equal(h.streams[0].metadata.previousHeartbeatAt, "2026-10-01T23:45:00.000Z");
+  h.advance();
+  assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 0, failed: [] } });
+  assert.equal(h.streams.length, 1);
+  assert.equal(h.usageRows.length, 1);
+});
 
 test("a failed empty-inbox probe falls back without dropping new work", async (t) => {
-  const h = heartbeat(t, { avoidRepeatedWork: true, probeFails: true });
+  const h = heartbeat(t, { probeFails: true });
   assert.deepEqual(await h.run(), { status: 200, body: { agents: 1, woken: 0, failed: [] } });
   h.advance();
   h.addNotification();

@@ -5,6 +5,7 @@ const test = require("node:test");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
+const { buildDescriptionAttachments } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const editorSource = fs.readFileSync(
   path.join(root, "src/components/RTE/TipTapTaskDetail.tsx"),
   "utf8",
@@ -65,6 +66,7 @@ const descriptionFilesForSave = new Function(
   "currentTask",
   "measuredSizeNumber",
   "measuredSizeString",
+  "buildDescriptionAttachments",
   `${compile("const " + findNode(fs.readFileSync(
     path.join(root, "src/hooks/Task Detail/CommentAndDescriptionHooks/useSaveContent.ts"),
     "utf8",
@@ -75,6 +77,7 @@ const descriptionFilesForSave = new Function(
   { id: 42, description_: { id: "description-42" } },
   measuredSize.exports.measuredSizeNumber,
   measuredSize.exports.measuredSizeString,
+  buildDescriptionAttachments,
 );
 
 function mountUploader(initialFiles) {

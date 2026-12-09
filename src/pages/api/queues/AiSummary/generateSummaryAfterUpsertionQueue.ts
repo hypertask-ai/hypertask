@@ -53,7 +53,7 @@ export const generateSummariesByTeamIdHandler = async(teamId:string)=>{
             },
             orderBy:{updatedAt:"desc"}
         })
-        console.log(allTasks.length)
+        console.log("Summary tasks loaded", { taskCount: allTasks.length })
         const batchSize = 40;
 
         for (let i = 0; i < allTasks.length; i += batchSize) {

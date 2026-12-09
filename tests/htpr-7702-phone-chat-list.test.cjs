@@ -21,7 +21,7 @@ const compiled = ts.transpileModule(`const effect = ${placement.arguments[0].get
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function view({ mobile = true, enabled = true, agentsOnly = false, composerTop = 558, listTop = 330, viewportHeight = 664, noComposer = false, noSidebar = false, anchorLeft = 58 } = {}) {
+function view({ mobile = true, agentsOnly = false, composerTop = 558, listTop = 330, viewportHeight = 664, noComposer = false, noSidebar = false, anchorLeft = 58 } = {}) {
   const dom = new JSDOM(`<div data-ai-chat-composer-root id="other-sidebar"></div><div data-testid="ai-sidebar"><button id="anchor"></button><ul id="list" tabindex="-1"></ul><div data-ai-chat-composer-root inert id="inactive"></div><div hidden><div data-ai-chat-composer-root id="hidden"></div></div>${noComposer ? "" : '<div data-ai-chat-composer-root id="composer"><input id="editor"></div>'}</div>`);
   const { window } = dom;
   const { document } = window;
@@ -42,8 +42,8 @@ function view({ mobile = true, enabled = true, agentsOnly = false, composerTop =
   Object.defineProperty(window, "innerHeight", { value: viewportHeight, writable: true });
   Object.defineProperty(window, "visualViewport", { value: new window.EventTarget() });
   let closed = 0;
-  const effect = new Function("hostRef", "anchorRef", "isMobile", "phoneChatList", "agentsOnly", "onClose", "window", "document", `${compiled}\nreturn effect;`)(
-    { current: host }, { current: anchor }, mobile, enabled, agentsOnly, () => { closed++; }, window, document,
+  const effect = new Function("hostRef", "anchorRef", "isMobile", "agentsOnly", "onClose", "window", "document", `${compiled}\nreturn effect;`)(
+    { current: host }, { current: anchor }, mobile, agentsOnly, () => { closed++; }, window, document,
   );
   const cleanup = effect();
   return { window, host, anchor, composer, editor, geometry, cleanup, get closed() { return closed; }, dispose() { cleanup(); window.close(); } };
@@ -74,18 +74,6 @@ test("agent picker stays inside its sidebar instead of crossing into the board",
 });
 
 
-for (const mobile of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} agent picker stops above composer without the phone-list flag`, () => {
-    const chat = view({ mobile, enabled: false, agentsOnly: true });
-    try {
-      assert.equal(chat.host.style.maxHeight, "216px");
-      chat.geometry.composerTop = 470;
-      chat.window.visualViewport.dispatchEvent(new chat.window.Event("resize"));
-      assert.equal(chat.host.style.maxHeight, "128px");
-    } finally { chat.dispose(); }
-  });
-}
-
 test("phone composer cap clamps at zero and cannot exceed the viewport cap", () => {
   for (const [composerTop, expected] of [[335, "0px"], [300, "0px"], [900, "322px"]]) {
     const chat = view({ composerTop });
@@ -97,7 +85,6 @@ for (const [name, options] of [
   ["desktop with a composer below the list", { mobile: false }],
   ["phone without an active composer", { noComposer: true }],
   ["phone without a sidebar ancestor", { noSidebar: true }],
-  ["phone flag Off", { enabled: false }],
 ]) {
   test(`${name} keeps the original viewport-bottom cap`, () => {
     const chat = view(options);
@@ -152,21 +139,7 @@ test("composer pointerdown closes the list without preventing default focus or s
   } finally { chat.dispose(); }
 });
 
-test("placement follows phone context and flag changes; existing list styles and shared rows stay intact", () => {
-  assert.equal(placement.arguments[1].getText(parsed), "[anchorRef, onClose, isMobile, phoneChatList, agentsOnly]");
+test("placement follows phone context; existing list styles and shared rows stay intact", () => {
+  assert.equal(placement.arguments[1].getText(parsed), "[anchorRef, onClose, isMobile, agentsOnly]");
   assert.match(source, /<CommandList\s+isMobile=\{isMobile\}\s+inline/);
-});
-
-test("ticket flag is a low-risk Everyone bugfix with an explicit Off rollback", () => {
-  const js = ts.transpileModule(read("src/lib/flags/definitions/htpr-7702-phone-chat-list.ts"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("exports", js)(loaded.exports);
-  const flag = loaded.exports.default;
-  assert.equal(flag.key, "htpr-7702-phone-chat-list");
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.match(flag.releaseRisk.reason, /Off restores viewport-only sizing/);
 });

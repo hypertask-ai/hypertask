@@ -1,31 +1,8 @@
 const identity = require("./helpers/loadModule.cjs").loadModule("src/lib/identity.ts");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
 
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-
-const compile = (file) =>
-  ts.transpileModule(read(file), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
-const load = (javascript, stubs) => {
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? (request === "@/lib/identity" ? identity : require(request)),
-  );
-  return mod.exports;
-};
+const load = (file, stubs) => require("./helpers/loadModule.cjs").loadModule(file, { "@/lib/identity": identity, ...stubs });
 
 const matches = (row, where) =>
   Object.entries(where).every(([key, value]) => {
@@ -212,7 +189,7 @@ test("a human assignment coexists with an agent owned by the same user", async (
   };
 
   const { default: assign } = load(
-    compile("src/utils/controllers/assignees/assign.ts"),
+    "src/utils/controllers/assignees/assign.ts",
     stubs,
   );
 

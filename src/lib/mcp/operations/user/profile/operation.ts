@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server'
@@ -34,7 +35,6 @@ function hasField(body: ProfilePatchBody, field: keyof ProfilePatchBody) {
 
 export async function PATCH(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
-  let userObj: { id: number; email: string } | null = null
 
   try {
     const rateLimited = await checkMcpRateLimit(request)
@@ -60,7 +60,6 @@ export async function PATCH(request: NextRequest) {
     }
 
     const user = ctx.user
-    userObj = user
 
     let body: unknown
     try {
@@ -129,11 +128,8 @@ export async function PATCH(request: NextRequest) {
       },
     })
   } catch (error) {
-    console.error('[MCP] user/profile', {
-      user: userObj,
-      error,
-      message: error instanceof Error ? error.message : String(error),
-    })
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       {

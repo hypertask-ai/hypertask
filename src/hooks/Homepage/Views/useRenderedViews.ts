@@ -1,5 +1,4 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
-import { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG } from "@/lib/flags/definitions/htpr-9362-hide-active-view";
 import { useMemo } from 'react'
 import { useRecoilValue } from '@/lib/state'
 import { IProject, ISection, IView } from '@/models/model'
@@ -19,13 +18,10 @@ import {
 import useOrderedViews from './useOrderedViews'
 import { useBoardRunningTimers } from '@/hooks/Task Detail/useTimeTracking'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG } from '@/lib/flags/keys'
 import { HTPR_7804_BLOCKED_BY_ME_FLAG } from '@/lib/flags/definitions/htpr-7804-blocked-by-me'
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 
 const useRenderedViews = (project: IProject | null) => {
-  const hideOpenView = useFlag(HTPR_9362_HIDE_ACTIVE_VIEW_FLAG)
-  const blockedByMeListEnabled = useFlag(HTPR_8826_BLOCKED_BY_ME_LIST_FLAG)
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG)
   const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
@@ -49,9 +45,9 @@ const useRenderedViews = (project: IProject | null) => {
       defaultViewId,
       activeViewId,
       hiddenViewTabIds,
-      keepOpenViewVisible: !hideOpenView,
+      keepOpenViewVisible: false,
     }))
-  ), [activeViewId, defaultViewId, hiddenViewTabIds, hideOpenView, orderedViews, project?.id])
+  ), [activeViewId, defaultViewId, hiddenViewTabIds, orderedViews, project?.id])
 
   const savedViewTaskCounts = useMemo(() => {
     if (!project) return [] as (readonly [string, number])[]
@@ -74,12 +70,12 @@ const useRenderedViews = (project: IProject | null) => {
       ...savedViewTaskCounts,
       ...BUILTIN_VIEWS.map((view) => [
         view.id,
-        blockedByMeListEnabled && project && view.id === BUILTIN_VIEW_IDS.blockedByMe
+        project && view.id === BUILTIN_VIEW_IDS.blockedByMe
           ? getBlockedByMeSections(project, builtinContext).reduce((count, section) => count + section.items.length, 0)
           : tasks.filter((task) => view.predicate(task, builtinContext)).length,
       ] as const),
     ])
-  }, [blockedByMeListEnabled, currentUser?.id, currentUser?.displayName, leaveFinishedOut, project, savedViewTaskCounts])
+  }, [currentUser?.id, currentUser?.displayName, leaveFinishedOut, project, savedViewTaskCounts])
 
   const renderedViews: BoardView[] = useMemo(() => {
     if (showEmptyViewTabs) return views

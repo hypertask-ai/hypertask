@@ -40,6 +40,7 @@ async function withComposer(response, check) {
       creates.push(body);
       return { resposne: { newTask: { id: 90 + creates.length, uniqueIndex: creates.length, projectId: body.projectId, sectionId: body.sectionId } } };
     } });
+    source("src/lib/httpClient.ts", { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) });
     const axiosPath = require.resolve('axios');
     require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: {
       get: async () => ({ data: { sectionId: 12, section: 'Todo', ranking: 'a' } }),
@@ -58,7 +59,7 @@ async function withComposer(response, check) {
   }
 }
 
-test('flag on: each split ticket saves its own drafted priority and size without the Proposed properties line', async () => {
+test('each split ticket saves its own drafted priority and size without the Proposed properties line', async () => {
   await withComposer(jsonResponse(splitDrafts), async ({ compose, creates, priority, estimate }) => {
     const result = await compose({ applyWriterProperties: true });
     assert.equal(result.writerFailed, false);
@@ -67,7 +68,7 @@ test('flag on: each split ticket saves its own drafted priority and size without
   });
 });
 
-test('flag on: the single-ticket writer path saves its drafted priority and size too', async () => {
+test('the single-ticket writer path saves its drafted priority and size too', async () => {
   await withComposer(htmlResponse(`<h1 id="ai-generated-task-title">Focus search</h1><p>Add a shortcut.</p>${proposed('Urgent', 1, 'M', 4)}`), async ({ compose, creates, priority, estimate }) => {
     await compose({ applyWriterProperties: true });
     assert.equal(creates.length, 1);
@@ -77,7 +78,7 @@ test('flag on: the single-ticket writer path saves its drafted priority and size
   });
 });
 
-test('flag on: explicit or view-provided priority and size win over the draft, including an explicit none', async () => {
+test('explicit or view-provided priority and size win over the draft, including an explicit none', async () => {
   await withComposer(jsonResponse(splitDrafts), async ({ compose, creates, priority, estimate }) => {
     const fields = { priority: priority(0), estimate: estimate(0) };
     await compose({ applyWriterProperties: true, fields });
@@ -88,7 +89,7 @@ test('flag on: explicit or view-provided priority and size win over the draft, i
   });
 });
 
-test('flag on: drafted zero, junk or unknown markers set nothing', async () => {
+test('drafted zero, junk or unknown markers set nothing', async () => {
   const drafts = [
     { title: 'A', description: `<p>A</p>${proposed('None', 0, 'none', 0)}` },
     { title: 'B', description: `<p>B</p>${proposed('Odd', 'high', 'odd', 99)}` },
@@ -102,7 +103,7 @@ test('flag on: drafted zero, junk or unknown markers set nothing', async () => {
   });
 });
 
-test('flag on: filling an existing ticket leaves its priority and size alone, later split tickets still get theirs', async () => {
+test('filling an existing ticket leaves its priority and size alone, later split tickets still get theirs', async () => {
   await withComposer(jsonResponse(splitDrafts), async ({ compose, creates, priority }) => {
     await compose({ applyWriterProperties: true, existingTaskId: 55 });
     assert.equal(creates[0].existingTaskId, 55);
@@ -112,7 +113,7 @@ test('flag on: filling an existing ticket leaves its priority and size alone, la
   });
 });
 
-test('flag off: split save payload is unchanged', async () => {
+test('without the writer properties option the split save payload is unchanged', async () => {
   await withComposer(jsonResponse(splitDrafts), async ({ compose, creates }) => {
     await compose();
     assert.deepEqual(creates.map((body) => body.description), splitDrafts.map((draft) => draft.description));

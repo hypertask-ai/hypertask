@@ -42,6 +42,7 @@ chain and a red backstop cron will not start a second one.
 - A dispatch on any ref other than `production` skips the verify job entirely (`required-check-settings.yml:19`), and the job checks out `production` (`:31`), so it never executes unmerged branch code.
 - The `chain` job runs on `!cancelled()` (`:64`), so a red verify still restarts the next hourly link; default-branch drift does not stop scheduling.
 - The verifier has no fixture mode; its fakes live in `tests/verify-required-check-settings.test.cjs`, not in the script.
+- New `ci-checks` lanes such as `flag-stubs` (HTPR-10106) add no settings step; step 6 still prints 0.
 - Other workflow reads exhaust GitHub's allowance.
 - Runner watches fall back to a user login.
 

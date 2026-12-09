@@ -1,10 +1,10 @@
+import { postJsonWithResponse } from "@/lib/httpClient";
 
 import { toggleStarPin } from "@/lib/constants/APIRouteConstants"
 import { realtimeEchoHeaders } from "@/lib/realtime/client"
 import { ISavedContent, IUser } from "@/models/model"
 import clsx, { ClassValue } from "clsx"
 import { extendTailwindMerge } from "tailwind-merge"
-import axios from "axios";
 import globalAPIHandlers from "../api/global";
 
 export async function undoTaskDelete(data: any) {
@@ -57,7 +57,7 @@ export async function UndoInboxArchive(data:any){
 }
 
 export async function UndoStar (data: any) {   
-  await axios.post(toggleStarPin, {
+  await postJsonWithResponse(toggleStarPin, {
     taskId: data.taskId,
     projectId: data.projectId,
     commentId: data.commentId,
@@ -66,7 +66,7 @@ export async function UndoStar (data: any) {
 }
 
 export async function UndoPin (data: any) {   
-  await axios.post(toggleStarPin, {
+  await postJsonWithResponse(toggleStarPin, {
     taskId: data.taskId,
     projectId: data.projectId,
     commentId: data.commentId,

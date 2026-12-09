@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/mcp-server/utils/errors';
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -139,7 +141,7 @@ async function buildTreeNode(
   });
 
   if (!task) {
-    throw new Error("Task not found in tree build");
+    throw new ApiError("Task not found in tree build", 500);
   }
 
   const node: TaskTreeNode = {
@@ -248,9 +250,10 @@ export async function GET(request: NextRequest) {
     };
     return NextResponse.json(body);
   } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal) return refusalResponse(refusal);
     const identifierResponse = taskIdentifierErrorResponse(error);
     if (identifierResponse) return identifierResponse;
-    console.error("Error building task tree:", error);
     reportMcpOperationCrash(request, error);
     return NextResponse.json(
       {

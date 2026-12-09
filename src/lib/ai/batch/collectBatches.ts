@@ -102,6 +102,7 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
   }
   if (plan === "waiting") return "waiting";
 
+  const claimTime = new Date();
   const claimed = await prisma.aiBatch.updateMany({
     where: {
       id: batch.id,
@@ -110,7 +111,7 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
         { status: "applying", claimedAt: { lt: new Date(nowMs - APPLY_RECLAIM_MS) } },
       ],
     },
-    data: { status: "applying", claimedAt: new Date() },
+    data: { status: "applying", claimedAt: claimTime },
   });
   if (claimed.count === 0) return "waiting";
 
@@ -119,7 +120,11 @@ async function collectOne(batch: BatchRow, nowMs: number): Promise<"waiting" | "
 
   if (batch.kind === "slack-summary") await applySlackBatch(batch, items, plan.outcomes);
   else if (batch.kind === "smart-label") await applyLabelBatch(batch, items, plan.outcomes);
-  await prisma.aiBatch.update({ where: { id: batch.id }, data: { status: plan.finalStatus, completedAt: new Date() } });
+  const finalized = await prisma.aiBatch.updateMany({
+    where: { id: batch.id, status: "applying", claimedAt: claimTime },
+    data: { status: plan.finalStatus, completedAt: new Date() },
+  });
+  if (finalized.count === 0) return "waiting";
   return plan.finalStatus;
 }
 

@@ -11,7 +11,7 @@ const source = fs.readFileSync(
   "utf8",
 );
 const file = ts.createSourceFile("manageColumn.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const names = new Set(["updateSection", "handleSectionUpdateVis", "queueSave", "confirmDelete"]);
+const names = new Set(["refuseLastColumnDelete", "updateSection", "handleSectionUpdateVis", "queueSave", "confirmDelete"]);
 const declarations = [];
 function visit(node) {
   if (ts.isVariableStatement(node) && node.declarationList.declarations.some((d) => names.has(d.name.getText(file)))) {
@@ -64,6 +64,7 @@ function setup(t, { updating = false, pending = true } = {}) {
     queryClient, noEmptyBoardFlash: false, lastColumnDeleteMessage: false, editSection: sections[1], currentProject: project,
     currentUser: { id: 985 }, globalConstants: { GetAllManageColumnsPrefixKey: "GetAllManageColumns" },
     sections, updating, writeSection: write,
+    axios: { isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },
     setCurrentProject: (value) => { state.project = typeof value === "function" ? value(state.project) : value; },
     setEditMode: (value) => { state.editMode = typeof value === "function" ? value(state.editMode) : value; },
     setDeleteModal: (value) => { state.deleteModal = value; }, setUpdating: () => {},

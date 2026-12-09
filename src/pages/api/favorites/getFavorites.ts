@@ -19,7 +19,7 @@ const handler: NextApiHandler = async (req, res) => {
   try {
     return res.status(200).json(await getFavoritesForUser(session.userId));
   } catch (error) {
-    console.log(error);
+    console.error("[favorites/getFavorites] request failed");
     return res.status(400).json({ message: "Unable to load favorites" });
   }
 };

@@ -368,11 +368,11 @@ test("a warm persisted board discards unused parser responses", () => {
 test("React Query consumes matching early data and retains the existing fallback", () => {
   assert.match(
     apiSource,
-    /consumeEarlyBoardBootstrap<BoardTasksPayload>[\s\S]*axios\.post\(`\/api\/projects\/boardTasks`/,
+    /consumeEarlyBoardBootstrap<BoardTasksPayload>[\s\S]*postJsonWithResponse\(`\/api\/projects\/boardTasks`/,
   );
   assert.match(
     apiSource,
-    /consumeEarlyBoardBootstrap<IProject\[]>[\s\S]*axios\.post\(`\/api\/projects\/getAll`/,
+    /consumeEarlyBoardBootstrap<IProject\[]>[\s\S]*postJsonWithResponse\(`\/api\/projects\/getAll`/,
   );
   assert.match(apiSource, /Array\.isArray\(earlyProjectsPayload\)/);
   assert.match(apiSource, /isBoardTasksPayload\(earlyPayload\)/);
@@ -382,10 +382,10 @@ test("React Query consumes matching early data and retains the existing fallback
   );
   assert.match(
     apiSource,
-    /axios\.post\(`\/api\/projects\/boardTasks`[\s\S]*finally[\s\S]*markBoardReadinessPhase\("boardRequestFinish", readinessTraceScope\)/,
+    /postJsonWithResponse\(`\/api\/projects\/boardTasks`[\s\S]*finally[\s\S]*markBoardReadinessPhase\("boardRequestFinish", readinessTraceScope\)/,
   );
   assert.match(
     apiSource,
-    /axios\.post\(`\/api\/projects\/getAll`[\s\S]*finally[\s\S]*markBoardReadinessPhase\("projectsRequestFinish", readinessTraceScope\)/,
+    /postJsonWithResponse\(`\/api\/projects\/getAll`[\s\S]*finally[\s\S]*markBoardReadinessPhase\("projectsRequestFinish", readinessTraceScope\)/,
   );
 });

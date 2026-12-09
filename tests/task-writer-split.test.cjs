@@ -92,6 +92,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
   const composer = load("src/lib/ai/composeTask.ts", {
     "@/lib/ai/taskWriterTicketType": ticketTypes,
     "@/lib/media/browserRenderableImage": { isBrowserRenderableImage: () => false },
+    "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
     axios: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } },
     "@/lib/constants/APIRouteConstants": { taskWriterRoute: "/api/ai/task-writer" },
     "./taskWriterBoardContext": { buildTaskWriterRequestScope: project => ({ projectId: project.id }) },
@@ -305,8 +306,8 @@ test("actual composer send caches every saved ticket and publishes the complete 
     files: [], showProgress: false, composer: { current: null }, setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {},
     setError(error) { if (error) throw new Error(error); }, taskContextRef: { current: null }, newTaskWindow: true, destinationProject: board,
     window: { location: { pathname: "/project", href: "https://app.hypertask.ai/project?id=15" } }, inView: null,
-    fastComposeOpen: false, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(),
-    user: { id: 985 }, currentProject: board, mounted: { current: true }, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, inlineAgentImages: false, applyWriterProperties: false, skillFollowupEnabled: false, actionChipsEnabled: true,
+    fastComposeOpen: false, queryClient: {}, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false,
+    user: { id: 985 }, currentProject: board, mounted: { current: true }, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, inlineAgentImages: false, applyWriterProperties: false, mentionMenu: { mentions: [], reset() {} }, skillFollowupEnabled: false, actionChipsEnabled: true,
     createComposedTask: async () => result,
     createTaskGlobally: body => cache.push(body.task), mobile: false, onCreated() {},
     ticketQuestionsEnabled: true, setQuestionsTaskId: value => questionsTaskIds.push(value), setOriginalNote() {},
@@ -323,11 +324,11 @@ test("actual composer send caches every saved ticket and publishes the complete 
   assert.ok(!intros[0].content.includes("/detail/project-15/102"));
 });
 
-test("a saved Ctrl+J task opens from the copy already in hand when the fast open is on", async () => {
+test("a saved Ctrl+J task opens from the copy already in hand", async () => {
   const note = "<p>Retry failed checkout payments.</p>";
   const task = { id: 9300, projectId: 15, uniqueIndex: 9300, title: "Retry checkout", status: "Normal", ticketNumber: "HTPR-9300", description_: { content: note }, sectionId: 1 };
   const project = { id: 15, uniqueIdentifier: "HTPR" };
-  async function run({ fastComposeOpen, cacheHit, pathname = "/project" }) {
+  async function run({ cacheHit, pathname = "/project" }) {
     const navigations = [];
     const cacheOpens = [];
     const context = {
@@ -339,13 +340,12 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
       newTaskWindow: true, destinationProject: project, inView: null, targetBoardId: 15, user: { id: 985 }, currentProject: project,
       mounted: { current: true },
       createComposedTask: async () => ({ task, writerFailed: false, tasks: [task], failedTitles: [] }),
-      files: [], writerReasonEnabled: false, inlineAgentImages: false, invokeSkills: false, applyWriterProperties: false, writerModel: undefined,
+      files: [], writerReasonEnabled: false, inlineAgentImages: false, invokeSkills: false, applyWriterProperties: false, mentionMenu: { mentions: [], reset() {} }, writerModel: undefined,
       aiStepTimingEnabled: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, beginTaskCreatePerformanceTrace() { return null; },
       createTaskGlobally() {}, mobile: false, onCreated() {},
       composeTaskAssistantMessage: () => "I created HTPR-9300 from your note.",
       ticketQuestionsEnabled: false, skillFollowupEnabled: false, setIntro() {}, updateActiveItemAndItemInView() {}, setScope() {},
       chatAutoOpenAllowed: { current: false }, setNewTicketPath() {},
-      fastComposeOpen,
       openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(),
       openCachedTaskDetail: (input) => { cacheOpens.push(input.task.description_.content); return cacheHit; },
       queryClient: {},
@@ -354,16 +354,13 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
     await new Function(...Object.keys(context), compileComposerSend())(...Object.values(context))();
     return { navigations, cacheOpens };
   }
-  const fast = await run({ fastComposeOpen: true, cacheHit: true });
-  assert.deepEqual(fast.navigations, []);
-  assert.deepEqual(fast.cacheOpens, [note]);
-  const slow = await run({ fastComposeOpen: false, cacheHit: true });
-  assert.deepEqual(slow.navigations, ["/detail/project-15/9300"]);
-  assert.deepEqual(slow.cacheOpens, []);
-  const miss = await run({ fastComposeOpen: true, cacheHit: false });
+  const hit = await run({ cacheHit: true });
+  assert.deepEqual(hit.navigations, []);
+  assert.deepEqual(hit.cacheOpens, [note]);
+  const miss = await run({ cacheHit: false });
   assert.deepEqual(miss.navigations, ["/detail/project-15/9300"]);
   assert.equal(miss.cacheOpens.length, 1);
-  const chat = await run({ fastComposeOpen: true, cacheHit: true, pathname: "/chat/01a20ea6" });
+  const chat = await run({ cacheHit: true, pathname: "/chat/01a20ea6" });
   assert.deepEqual(chat.navigations, ["/detail/project-15/9300"]);
   assert.deepEqual(chat.cacheOpens, []);
 });
