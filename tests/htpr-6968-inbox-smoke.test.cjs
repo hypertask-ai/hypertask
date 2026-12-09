@@ -1,11 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const { expect } = require("@playwright/test");
-const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function inboxCheck() {
   const checks = new Map();
@@ -13,20 +9,10 @@ function inboxCheck() {
   register.afterEach = () => {};
   register.describe = () => {};
   register.skip = condition => assert.equal(condition, false);
-  const filename = path.resolve("e2e/smoke/prod.spec.ts");
-  const compiled = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  vm.runInNewContext(compiled, {
-    exports: {}, __dirname: path.dirname(filename), process: { env: {} },
-    require: specifier => {
-      if (specifier === "@playwright/test") return { test: register, expect };
-      if (specifier === "./lib/appReady") return { test: register, expect };
-      if (specifier === "../../src/lib/firstScreen/boardDisplay") return load("src/lib/firstScreen/boardDisplay.ts", {});
-      if (specifier.startsWith("./lib/")) return load(`e2e/smoke/${specifier.slice(2)}.ts`, {});
-      return require(specifier);
-    },
-  }, { filename });
+  loadModule("e2e/smoke/prod.spec.ts", {
+    "@playwright/test": { test: register, expect },
+    "./lib/appReady": { test: register, expect },
+  }, { cache: new Map() });
   assert.ok(checks.has("inbox loads"));
   return checks.get("inbox loads");
 }

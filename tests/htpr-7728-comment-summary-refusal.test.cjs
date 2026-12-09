@@ -1,22 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load(file, modules, console) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("module", "exports", "require", "console", code)(loadedModule, loadedModule.exports, (id) => {
-    if (!(id in modules)) throw new Error(`Unexpected import: ${id}`);
-    return modules[id];
-  }, console);
-  return loadedModule.exports;
+  return loadModule(file, new Proxy(modules, {
+    has(target, name) {
+      assert.ok(Object.hasOwn(target, name), `Unexpected import: ${name}`);
+      return Reflect.has(target, name);
+    },
+  }), { globals: { console } });
 }
 
 function fixture({ error, failAt = "generate" } = {}) {

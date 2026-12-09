@@ -2456,12 +2456,19 @@ function retiredKeyLinesOnly(diffBase, headSha, path) {
   return keys.length > 0 && retiredFlagLinesOnly(base, head, keys);
 }
 
-function sameJsonWithoutKey(base, head, keys) {
+function sameJsonWithoutKey(base, head, keys, defaultModes = new Map()) {
   try {
     const before = JSON.parse(base);
     const after = JSON.parse(head);
-    if (!after?.modes || keys.some((key) => before?.modes?.[key] !== "EVERYONE")) return false;
-    for (const key of keys) delete before.modes[key];
+    if (!after?.modes) return false;
+    for (const key of keys) {
+      if (Object.hasOwn(before?.modes ?? {}, key)) {
+        if (before.modes[key] !== "EVERYONE") return false;
+        delete before.modes[key];
+      } else if (defaultModes.get(key) !== "EVERYONE") {
+        return false;
+      }
+    }
     return JSON.stringify(before) === JSON.stringify(after);
   } catch {
     return false;
@@ -2513,6 +2520,7 @@ function grepHits(ref, token) {
 
 function singleFlagRemoval({ diffBase, headSha, keys }) {
   const symbols = [];
+  const defaultModes = new Map();
   const definitionPaths = keys.map((key) => `src/lib/flags/definitions/${key}.ts`);
   const modeFiles = keys.map((key) => `e2e/smoke/flag-modes/${key}.json`);
   for (const [index, key] of keys.entries()) {
@@ -2521,6 +2529,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       const parsed = parseFlagFile(showAt(diffBase, definitionPaths[index]), definitionPaths[index]);
       if (parsed.definition.key !== key || (keys.length > 1 && parsed.definition.releaseRisk?.highRisk)) return null;
       symbols.push(parsed.identifier);
+      defaultModes.set(key, parsed.definition.defaultMode ?? null);
     } catch {
       return null;
     }
@@ -2545,8 +2554,12 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       continue;
     }
     if (row.path === modesPath) {
-      if (row.status !== "M" || !sameJsonWithoutKey(showAt(diffBase, modesPath), showAt(headSha, modesPath), keys)) return null;
+      if (row.status !== "M" || !sameJsonWithoutKey(showAt(diffBase, modesPath), showAt(headSha, modesPath), keys, defaultModes)) return null;
       sawModes = true;
+      continue;
+    }
+    if (row.path === FLAG_CEILING_PATH) {
+      if (row.status !== "M") return null;
       continue;
     }
     if (modeFiles.includes(row.path)) {
@@ -2582,7 +2595,19 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const folded = symbols.reduce((cur, symbol) => cur == null ? null : forceFlagOn(row.path, cur, symbol), base);
     if (folded == null || folded !== head || folded === base) return null;
   }
-  if (sawDefinitions.size !== keys.length || !sawModes || !sawFlags || migrations > 1 || (keys.length > 1 && migrations !== 1)) return null;
+  let baseModes = {};
+  try {
+    baseModes = JSON.parse(showAt(diffBase, modesPath))?.modes ?? {};
+  } catch {
+    baseModes = {};
+  }
+  const keysInModes = keys.filter((key) => Object.hasOwn(baseModes, key));
+  if (keysInModes.length > 0) {
+    if (!sawModes) return null;
+  } else if (sawModes || !keys.every((key) => defaultModes.get(key) === "EVERYONE")) {
+    return null;
+  }
+  if (sawDefinitions.size !== keys.length || !sawFlags || migrations > 1 || (keys.length > 1 && migrations !== 1)) return null;
   for (const modeFile of modeFiles) {
     if (showAt(diffBase, modeFile) != null && !rows.some((row) => row.path === modeFile && row.status === "D")) return null;
   }
