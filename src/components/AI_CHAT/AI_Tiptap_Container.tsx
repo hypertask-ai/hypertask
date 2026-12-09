@@ -27,8 +27,6 @@ import { usePathname } from "next/navigation";
 import {
   type ChangeEvent,
   type ClipboardEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type RefObject,
   useContext,
   useEffect,
   useMemo,
@@ -45,9 +43,7 @@ import {
   recentChatBoardIdsAtom,
 } from "@/store";
 import { useDockedChatScope } from "@/hooks/MultiPages/AIChat/useDockedChatScope";
-import { isDockedChatTicketScope } from "@/hooks/MultiPages/AIChat/dockedChatScope";
 import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal";
-import { sortBoardsByRecent } from "@/utils/aiChat/sortBoardsByRecent";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { AiChatComposerActionRow } from "./AiChatComposerActionRow";
 import { AiChatOneComposerBelowRow, AiChatOneComposerRow } from "./AiChatOneComposer";
@@ -64,50 +60,26 @@ import { SendMessageButton } from "./SendMessageButton";
 export { SendMessageButton } from "./SendMessageButton";
 import { QueuedMessagesStrip } from "@/components/Common/QueuedMessagesStrip";
 import { notifyError } from "@/lib/errors/userError";
+import { FOCUS_REQUEST_WINDOW_MS } from "@/utils/aiChat/focusRequestWindow";
 import {
-  FOCUS_REQUEST_WINDOW_MS,
-  isEditableElement,
-} from "@/utils/aiChat/focusRequestWindow";
-
-const SCREENSHOT_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
-
-type ControlledComposer = {
-  showScope?: boolean;
-  value: string;
-  inputRef: RefObject<HTMLTextAreaElement | null>;
-  editorRef?: RefObject<Editor | null>;
-  useTiptapEditor?: boolean;
-  onChange: (value: string, cursor: number) => void;
-  onKeyDown: (event: ReactKeyboardEvent<HTMLTextAreaElement>) => void;
-  placeholder: string;
-  ariaLabel: string;
-  isRecording: boolean;
-  isProcessing: boolean;
-  onRecordingChange: (recording: boolean) => void;
-  onProcessingChange: (processing: boolean) => void;
-  onDictation: (transcript: string) => void;
-  dictationDisabled: boolean;
-  projectId?: number | null;
-  sendDisabled: boolean;
-  queueMode: boolean;
-  onSend: () => void;
-};
+  type AI_Tiptap_ContainerProps,
+  SCREENSHOT_MIME_TYPES,
+  isChatRecorderShortcut,
+  resolveComposerClassName,
+  resolveComposerText,
+  resolveMobileDictating,
+  resolveRecorderWrapperClassName,
+  resolveScopeChip,
+  sortTeamsForScope,
+  startComposerFocusRetry,
+} from "./aiTiptapHelpers";
 
 export function AI_Tiptap_Container({
   controlledComposer,
   disabled = false,
   active = true,
   sidebarAgent,
-}: {
-  controlledComposer?: ControlledComposer;
-  disabled?: boolean;
-  active?: boolean;
-  sidebarAgent?: string;
-} = {}) {
+}: AI_Tiptap_ContainerProps = {}) {
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const ticketScopeFlag = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
@@ -156,12 +128,7 @@ export function AI_Tiptap_Container({
   const visibleContextList = sidebarAgent ? contextList.filter((item) => item.type !== "agent") : contextList;
   const [audioProcessing, setAudioProcessing] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
-  const mobileDictating = Boolean(
-    isMbl &&
-      (controlledComposer
-        ? controlledComposer.isRecording || controlledComposer.isProcessing
-        : isRecording || audioProcessing),
-  );
+  const mobileDictating = resolveMobileDictating({ isMobile: Boolean(isMbl), controlledComposer, isRecording, audioProcessing });
   const handleScreenshotUpload = async (
     event: ChangeEvent<HTMLInputElement>
   ) => {
@@ -202,51 +169,15 @@ export function AI_Tiptap_Container({
     editor.view.dispatch(editor.state.tr);
   }, [editor, sidebarAgent]);
   useEffect(() => {
-    if (
-      explicitOpenAt === null ||
-      Date.now() - explicitOpenAt > FOCUS_REQUEST_WINDOW_MS
-    ) {
-      return;
-    }
+    if (explicitOpenAt === null || Date.now() - explicitOpenAt > FOCUS_REQUEST_WINDOW_MS) return;
     setExplicitOpenAt(null);
-    let tries = 0;
-    const tick = () => {
-      tries += 1;
-      const pm = focusRootRef.current?.querySelector<HTMLElement>(
-        ".ProseMirror[contenteditable='true']"
-      );
-      const active = document.activeElement as HTMLElement | null;
-      if (pm && active && (active === pm || pm.contains(active))) {
-        window.clearInterval(interval);
-        return;
-      }
-      if (isEditableElement(active)) {
-        window.clearInterval(interval);
-        return;
-      }
-      pm?.focus();
-      if (tries >= 10) window.clearInterval(interval);
-    };
-    const interval = window.setInterval(tick, 60);
-    return () => window.clearInterval(interval);
+    return startComposerFocusRetry(focusRootRef.current);
   }, []);
 
   useEffect(() => {
     if (sharedShortcuts || isMbl || !active || disabled) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const cmdControl = e.metaKey || e.ctrlKey;
-      if (!cmdControl || !e.shiftKey) return;
-      if (e.keyCode !== 68 && e.keyCode !== 70) return;
-      const active = document.activeElement as HTMLElement | null;
-      const inChat = Boolean(active?.closest?.("#ai-chat-tiptap-editor"));
-      if (inChat) return;
-      const inOtherField =
-        Boolean(active) &&
-        (active!.tagName === "INPUT" ||
-          active!.tagName === "TEXTAREA" ||
-          active!.isContentEditable);
-      if (inOtherField) return;
-      if (e.keyCode === 70) return;
+      if (!isChatRecorderShortcut(e, document.activeElement as HTMLElement | null)) return;
       const anchor = focusRootRef.current?.querySelector<HTMLElement>(`[id="${audioButtonId}"]`);
       if (!anchor) return;
       e.preventDefault();
@@ -261,21 +192,10 @@ export function AI_Tiptap_Container({
       editor,
       selector: ({ editor }) => editor?.isEmpty ?? true,
     }) ?? true;
-  const hasComposerText = controlledComposer
-    ? controlledComposer.value.trim().length > 0
-    : !isEditorEmpty;
+  const hasComposerText = resolveComposerText(controlledComposer, isEditorEmpty);
   const phoneFieldMic = useFlag(HTPR_9670_PHONE_CHAT_FIELD_MIC_FLAG);
   const phoneComposerMic = phoneFieldMic && isMbl && !controlledComposer;
-  let recorderWrapperClassName: string | undefined;
-  if (phoneComposerMic) {
-    recorderWrapperClassName = isRecording ? "min-w-0 flex-1" : "shrink-0";
-  } else if (mobileDictating) {
-    recorderWrapperClassName = "order-2 min-w-0 flex-1";
-  } else if (isMbl) {
-    recorderWrapperClassName = hasComposerText
-      ? "order-3 ml-auto"
-      : "order-4 ml-auto";
-  }
+  const recorderWrapperClassName = resolveRecorderWrapperClassName({ phoneComposerMic, isRecording, mobileDictating, isMobile: Boolean(isMbl), hasComposerText });
 
   const chatRecorder = (
     <AudioButton
@@ -296,8 +216,7 @@ export function AI_Tiptap_Container({
     />
   );
 
-  let composerClassName = "!rounded-[4px] p-2";
-  if (isMbl) composerClassName = `${chatCleanupEnabled ? "!rounded-[4px]" : "!rounded-[5px]"} px-3 pb-2 pt-3`;
+  const composerClassName = resolveComposerClassName({ isMobile: Boolean(isMbl), chatCleanup: chatCleanupEnabled });
 
   const modelPicker = controlledComposer ? null : (
     <AIModelDropDownButton
@@ -634,34 +553,11 @@ export function ChatScopeControl({ mobile = false, compact = false, ticketScopeE
   const { data: allTeams } = useGetAllTeamsMinimal(currentUser?.id ?? null);
   const [isOpen, setIsOpen] = useState(false);
   const teams = useMemo(
-    () =>
-      sortBoardsByRecent(
-        (allTeams ?? []) as ITeam[],
-        recentChatBoardIds
-      ),
+    () => sortTeamsForScope(allTeams as ITeam[] | null | undefined, recentChatBoardIds),
     [allTeams, recentChatBoardIds]
   );
-  const selectedProject = teams
-    .flatMap((team) => team.projects)
-    .find((project) => project.id === dockedScope);
-  const onTask =
-    !!pathname?.startsWith("/detail") && inViewObject.taskId != null;
-  const currentBoardName =
-    currentProject?.title ?? currentProject?.name ?? "Current board";
-  const pickedBoardName =
-    selectedProject?.title ?? selectedProject?.name ?? "Board";
-  const scopeChip: { kind: "task" | "board" | "boards"; label: string; title: string } =
-    dockedScope === "all"
-      ? { kind: "boards", label: "All boards", title: "All boards" }
-      : typeof dockedScope === "number"
-        ? { kind: "board", label: pickedBoardName, title: pickedBoardName }
-        : isDockedChatTicketScope(dockedScope, onTask, ticketScopeEnabled) && inViewObject.taskTicketNumber
-          ? {
-              kind: "task",
-              label: inViewObject.taskTicketNumber,
-              title: inViewObject.taskTitle ?? inViewObject.taskTicketNumber,
-            }
-          : { kind: "board", label: currentBoardName, title: currentBoardName };
+  const onTask = !!pathname?.startsWith("/detail") && inViewObject.taskId != null;
+  const scopeChip = resolveScopeChip({ teams, dockedScope, onTask, ticketScopeEnabled, inViewObject, currentProject });
 
   const selectScope = (projectId: number | "all" | "ticket" | null) => {
     if (typeof projectId === "number") {
