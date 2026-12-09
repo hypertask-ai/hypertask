@@ -118,8 +118,9 @@ test("accepted team members can read only masked BYOK state", () => {
 
 test("non-owners see read-only provider and API-key controls", () => {
   for (const source of [aiModelsSectionSource, apiKeysSectionSource]) {
-    assert.match(source, /Only the team owner can change this\./);
-    assert.match(source, /ownerAndMembers\.owner\?\.id === currentUser\.id/);
+    assert.match(source, /const canManage = serverCanManage === true;/);
+    assert.match(source, /const showReadOnlyNotice = serverCanManage === false;/);
+    assert.match(source, /teamOwnerOnlyNotice\(ownerName\)/);
   }
 
   assert.match(aiModelsSectionSource, /disabled=\{!canManage \|\|/);

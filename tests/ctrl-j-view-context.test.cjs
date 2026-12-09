@@ -93,7 +93,7 @@ async function send(api, { currentProject = project(), destinationProject, pathn
   const mounted = { current: true };
   const calls = [];
   const context = {
-    enabled: true, targetBoardId: destinationProject?.id ?? 15, waitingForBoards: false, textHeldUntilBoardsLoad: { current: null }, textBoardId: undefined, invokeSkills: false, aiStepTimingEnabled: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, sending: { current: false }, pendingImages: { current: 0 }, dictating: false,
+    enabled: true, targetBoardId: destinationProject?.id ?? 15, waitingForBoards: false, textHeldUntilBoardsLoad: { current: null }, textBoardId: undefined, invokeSkills: false, aiStepTimingEnabled: false, beginTaskCreatePerformanceTrace() { return null; }, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, sending: { current: false }, pendingImages: { current: 0 }, dictating: false,
     text, files: [], mentionMenu: { mentions: [], reset() {} }, showProgress: false, composer: { current: null },
     setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {}, setError(error) { if (error) throw new Error(error); },
     taskContextRef: { current: null }, newTaskWindow: Boolean(existingTaskId), destinationProject,

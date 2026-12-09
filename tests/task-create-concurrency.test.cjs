@@ -140,7 +140,6 @@ function harness({ uniqueIndexes = [41], issuedUniqueIndex = 0, teamActivityRow 
   const { default: create } = load("src/utils/controllers/tasks/create.ts", {
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@vercel/functions": { waitUntil: () => {} },
-    "@/lib/flags/definitions/htpr-8798-writing-house-rules": { HTPR_8798_WRITING_HOUSE_RULES_FLAG: "htpr-8798-writing-house-rules" },
     "../description/common-description-create": { __esModule: true, default: async () => undefined },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@/lib/ai/labelClassifier": { scheduleClassifyNewTaskAiLabels: () => undefined },

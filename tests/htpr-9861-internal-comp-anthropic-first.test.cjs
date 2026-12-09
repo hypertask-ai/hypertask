@@ -29,7 +29,6 @@ function harness(t, { teamId, flagOn, byokRows, forcedProvider = null, anthropic
   process.env.AI_GATEWAY_API_KEY = "vck_shared_fixture";
   const flags = {
     isFeatureEnabled: async (key) => ({
-      "htpr-9685-anthropic-credit-first": true,
       "htpr-9861-internal-comp-anthropic-first": flagOn,
       "htpr-8049-always-use-this-key": Boolean(forcedProvider),
     })[key] ?? false,

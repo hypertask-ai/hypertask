@@ -247,11 +247,14 @@ const hook = hookSource.statements.find(node => ts.isVariableStatement(node) && 
 const options = hook.body.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration => declaration.name.getText(hookSource) === "virtualizerOptions")).declarationList.declarations[0].initializer;
 const extractor = options.properties.find(node => node.name?.getText(hookSource) === "rangeExtractor");
 const extractorJS = ts.transpileModule(`return (${extractor.initializer.getText(hookSource)});`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const { getPinnedVirtualRange } = load("src/hooks/Task Detail/taskDetailGlobalStateHelpers.ts", {
+  "@/lib/htc/isCommentCreatedByUser": load("src/lib/htc/isCommentCreatedByUser.ts", {}),
+});
 
 test("real cached range extractor pins every natural-flow top row even after scrolling out of the initial viewport", () => {
-  const extract = new Function("cachedLayout", "virtualizeIndexes", "defaultRangeExtractor", extractorJS)(true, { descriptionVirtualIndex: 1, commentsStartVirtualIndex: 3 }, () => [20, 21]);
+  const extract = new Function("cachedLayout", "virtualizeIndexes", "defaultRangeExtractor", "getPinnedVirtualRange", extractorJS)(true, { descriptionVirtualIndex: 1, commentsStartVirtualIndex: 3 }, () => [20, 21], getPinnedVirtualRange);
   assert.deepEqual(extract({}), [0, 1, 2, 20, 21], "removing a natural-flow property row would move the description while scrolling");
-  const original = new Function("cachedLayout", "virtualizeIndexes", "defaultRangeExtractor", extractorJS)(false, { descriptionVirtualIndex: 1, commentsStartVirtualIndex: 3 }, () => [20, 21]);
+  const original = new Function("cachedLayout", "virtualizeIndexes", "defaultRangeExtractor", "getPinnedVirtualRange", extractorJS)(false, { descriptionVirtualIndex: 1, commentsStartVirtualIndex: 3 }, () => [20, 21], getPinnedVirtualRange);
   assert.deepEqual(original({}), [1, 20, 21], "flag-off still pins only the existing description row");
 });
 
