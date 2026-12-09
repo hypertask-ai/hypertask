@@ -20,6 +20,11 @@ import "yet-another-react-lightbox/plugins/thumbnails.css";
 
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
+type AttachmentSlide = Slide & (
+  | (Pick<IAttachment, "fileName" | "fileType" | "fileSource"> & { src: string })
+  | { fileName?: string; fileType?: never; fileSource?: never; src?: string }
+);
+
 interface AttachmentCarouselProps {
   attachments: IAttachment[];
   currentIndex: number;
@@ -102,7 +107,7 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
   }, [attachments]);
 
 
-  const slides: Slide[] = attachments.map((attachment) => {
+  const slides: AttachmentSlide[] = attachments.map((attachment) => {
     const attachmentUpdated = attachment.fileSource;
 
     const previewUrl = heicPreviewUrl(
@@ -149,10 +154,10 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
     }
   });
 
-  const renderSlide = ({ slide, rect }: { slide: Slide; rect: any }) => {
+  const renderSlide = ({ slide, rect }: { slide: AttachmentSlide; rect: any }) => {
     if (slide.type === "video" && slide.sources) {
       const originalAttachment = attachments.find(
-        (att) => att.fileName === (slide as any).fileName
+        (att) => att.fileName === slide.fileName
       );
 
       return (
@@ -176,10 +181,10 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
       );
     }
     else if (
-      (slide as any).fileType &&
-      filesToCheck.some((x) => (slide as any).fileName.endsWith(x))
+      slide.fileType &&
+      filesToCheck.some((x) => slide.fileName.endsWith(x))
     ) {
-      const customSlide = slide as any;
+      const customSlide = slide;
       return (
         <div className="flex items-center justify-center h-full w-full">
           <DocViewer
@@ -202,10 +207,10 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
       );
     }
     else if (
-      (slide as any).fileSource &&
-      isUnrenderableImage((slide as any).fileType, (slide as any).fileName)
+      slide.fileSource &&
+      isUnrenderableImage(slide.fileType, slide.fileName)
     ) {
-      const customSlide = slide as any;
+      const customSlide = slide;
       return (
         <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-white-black">
           <span className="max-w-[80vw] truncate text-dense">
@@ -227,11 +232,11 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
       );
     }
     else if (
-      (slide as any).fileType &&
-      !renderableImage((slide as any).fileType, (slide as any).fileName) &&
-      !(slide as any).fileType.startsWith("video/")
+      slide.fileType &&
+      !renderableImage(slide.fileType, slide.fileName) &&
+      !slide.fileType.startsWith("video/")
     ) {
-      const customSlide = slide as any;
+      const customSlide = slide;
       return (
         <div className="flex items-center justify-center h-full w-full">
           <embed
@@ -246,8 +251,8 @@ const AttachmentCarousel: React.FC<AttachmentCarouselProps> = ({
     return null;
   };
 
-  const renderThumbnail = ({ slide }: { slide: Slide }) => {
-    const customSlide = slide as any;
+  const renderThumbnail = ({ slide }: { slide: AttachmentSlide }) => {
+    const customSlide = slide;
     if (
       customSlide.fileType &&
       !isBrowserRenderableImage(customSlide.fileType, customSlide.fileName)

@@ -28,6 +28,7 @@ const sessionHook = load("src/app/agents/chat/useAgentChatSession.ts", {
   react: hooks,
   "react-dom": { flushSync: (callback) => callback() },
   "react-hot-toast": { default: { error: assert.fail } },
+  "@/lib/errors/userError": { notifyError: assert.fail },
   "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
   "@/lib/agents/chatViewerState": { markChatRead: noop, saveDraftToServer: noop },
 }).useAgentChatSession;
@@ -281,11 +282,6 @@ test("hidden-tab awaiting polling skips embedded chats only and still polls lega
 });
 
 test("old agent links redirect only to an eligible board and otherwise retain the legacy chat", async () => {
-  const ts = require("typescript");
-  const compiled = ts.transpileModule(read("src/app/agents/chat/page.tsx"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: "page.tsx",
-  }).outputText;
   for (const { query, board, enabled = true, agentId = null, expected } of [
     { query: { agent: "agent-a" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
     { query: { agent: "known" }, board: { id: 15 }, expected: "/project?agentSidebar=1&sidebarAgent=agent-a&id=15" },
@@ -317,11 +313,12 @@ test("old agent links redirect only to an eligible board and otherwise retain th
       "./AgentChatClient": "legacy-agent-chat",
       "./AgentRoomClient": "legacy-agent-rooms",
     };
-    const exports = {};
-    new Function("require", "exports", compiled)((specifier) => {
-      assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
-      return mocks[specifier];
-    }, exports);
+    const exports = loadChatComponent("src/app/agents/chat/page.tsx", new Proxy(mocks, {
+      has(target, specifier) {
+        assert.ok(Object.hasOwn(mocks, specifier), `unexpected page dependency: ${specifier}`);
+        return Reflect.has(target, specifier);
+      },
+    }));
     const result = await exports.default({ searchParams: Promise.resolve(query) });
     if (expected.startsWith("/project")) {
       assert.equal(result, expected);
@@ -446,6 +443,7 @@ test("native switching snapshots the latest draft and attachments after open, tr
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     react: { ...react, default: react },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && key !== "htpr-7800-skill-runs-in-sidebar" && sidebarFlag },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
@@ -647,6 +645,7 @@ test("late history loads read current activity rather than the activity captured
     react: { ...hooks, useRef: () => activity },
     "react-dom": { flushSync: (callback) => callback() },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
     "@/lib/agents/chatViewerState": { markChatRead: (...args) => reads.push(args), saveDraftToServer: noop },
   }).useAgentChatSession;
@@ -855,6 +854,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/lib/constants/APIRouteConstants": { audioTranscriptRoute: "/api/audio-transcript" },
     "@/store": {}, "@/lib/state": { useRecoilValue: () => ({ id: 15 }) },
     "react-hot-toast": { default: { error: assert.fail } },
+    "@/lib/errors/userError": { notifyError: assert.fail },
     "@/lib/utils/deliberateTap": load("src/lib/utils/deliberateTap.ts", {}),
     "@/lib/dictationLimits": load("src/lib/dictationLimits.ts", {}),
     "@/lib/dictationSse": load("src/lib/dictationSse.ts", {}),
@@ -867,7 +867,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/hooks/MultiPages/useGetAllTeamsMinimal", "@/utils/aiChat/sortBoardsByRecent",
     "@/utils/aiChat/extractPastedImageFiles", "./AiChatComposerActionRow", "./AttachmentButton",
     "./AiComposerTextarea", "@/lib/flags/keys", "./ChatScopeChip", "./SendMessageButton",
-    "@/components/Common/QueuedMessagesStrip", "react-hot-toast", "@/utils/aiChat/focusRequestWindow",
+    "@/components/Common/QueuedMessagesStrip", "react-hot-toast", "@/lib/errors/userError", "@/utils/aiChat/focusRequestWindow",
     "@/hooks/MultiPages/AIChat/useDockedChatScope",
   ].map((specifier) => [specifier, {}]));
   const chat = {
@@ -884,7 +884,7 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     react: { ...hooks, useContext: () => false, useMemo: (callback) => callback(), useState: (value) => [value, noop], useId: () => "general" },
     "@tiptap/react": { useEditorState: () => true },
     "@/styles/tiptap.module.scss": { default: {} },
-    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat, useComposerChatContext: () => chat },
     "../RTE/Components/AudioButton": { default: AudioButton },
     "./AiChatComposerActionRow": { AiChatComposerActionRow: "ActionRow" },
     "next/navigation": { usePathname: () => "/project" },

@@ -48,7 +48,7 @@
 - `ctrl-tab-session-switch` With `htpr-7763-ctrl-tab-session-switch` on, desktop full-screen chat uses Ctrl+Tab and Ctrl+Shift+Tab to move along the visible rail without wrapping, then focuses the message box.
 - `docs-routing` Product, plan, price, limit, shortcut and setup questions search the help docs before the answer, and claim only what those docs state (flag retired).
 - `ai-thinking-opt-in` Each signed-in AI feature sends the reasoning effort from one map.
-- `chat-prompt-lean` With `htpr-7861-chat-prompt-lean` on, the chat system prompt drops repeated instructions and names the tools this turn can call.
+- `chat-prompt-lean` The chat system prompt drops repeated instructions and names the tools this turn can call (flag retired; always on).
 - `auto-model` Auto is the default model and each AI job picks inside the models that team has enabled.
 - `grok-gemini4-models` With `htpr-7939-grok-gemini4-models` on, the pickers list Grok 4.7 and Gemini 4 Argon. Off hides them and saved or requested choices use the plan default.
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
@@ -235,7 +235,7 @@ There is no switch. Each signed-in AI feature sends the reasoning effort stored 
 
 ### Shorter chat instructions
 
-With `htpr-7861-chat-prompt-lean` on, send any chat message. The system prompt uses the lean agent instructions and names the tools this turn can call, instead of the longer repeated block. Confirmation, task scope, label safety and writing rules stay. The tool validators still decide what a tool may do. Nothing in the composer changes.
+Send any chat message. The system prompt uses the lean agent instructions and names the tools this turn can call, instead of the longer repeated block (flag retired; always on). Confirmation, task scope, label safety and writing rules stay. The tool validators still decide what a tool may do. Nothing in the composer changes.
 
 ### Auto funding order
 
@@ -458,6 +458,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Ctrl+J chips vanishing once the intro reloads from the server under a new
   id ([HTPR-7317](https://app.hypertask.ai/detail/project-15/7317)): wait a
   few seconds after they appear and check they are still there.
+- Queued AI chat sends in `src/hooks/MultiPages/AIChat/aiChatSend.ts` and `src/lib/aiChat/sessionMessageQueue.ts` isolate attachment preparation per session and clear the composer atomically on persist before releasing the preparing guard.
 
 ### What proof to collect
 
@@ -484,7 +485,7 @@ is needed, never the account's entire chat history.
 
 ### Independent parallel chats
 
-With `htpr-7765-parallel-chats` enabled, open a long reply in chat A,
+Open a long reply in chat A,
 queue two follow-ups there, then switch to chats B and C and send in each.
 B and C must start before A finishes. Return to each chat: its own Stop
 and queue remain intact. A's follow-ups drain in order even while B or C
@@ -492,8 +493,9 @@ is selected, using A's prior replies as history. Stop A while B runs;
 B must retain its Stop control and finish normally. Repeat with one failed
 reply. A late reply acceptance must not clear a new attachment in B.
 Capture overlapping request times, session/message IDs, final replies,
-and a reload proving each reply stayed in its own transcript. Flag off
-retains the prior shared reply guard. Per-user request limits still apply.
+and a reload proving each reply stayed in its own transcript. Each chat
+session holds one reply at a time, so a second send in the same chat waits
+(flag retired; always on). Per-user request limits still apply.
 
 ### Opening while chat starts
 
@@ -651,7 +653,8 @@ in `tests/htpr-7855-direct-prompt-cache.test.cjs`; it does not prove live hits.
 
 The scheduled entry point is `GET /api/cron/native-agent-heartbeat`. An
 unchanged inbox already advances the scan watermark without opening a chat
-stream. Keep that behavior with the database probe both enabled and disabled.
+stream. It always runs the database probe now that
+`htpr-7042-neon-work-avoidance` is retired, so keep that behavior.
 Use `node --test tests/htpr-7846-idle-heartbeat.test.cjs` for an isolated day
 of 96 idle ticks, one new inbox item, replay, scan boundaries, probe failure,
 active execution recovery, and rejected cron authorization. External persistence

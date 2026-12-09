@@ -22,8 +22,9 @@
 - `agent-clear-blocker` An agent that clears a blocker comment must send a reason. The ticket note names who cleared the blocker and includes the reason. That clear removes the ticket from the asked person's Decisions list (flag retired; always on).
 - `inbox-row-fill` With `htpr-8264-inbox-row-fill` on, a desktop inbox row gives the sender a fixed 180px column and the ticket number a fixed 72px slot. The preview fills the space before the task chips. It joins the leading comment or the reason, the latest human comment when that text differs, and the description when it differs from the title. The joiner is a middle dot. A reason with no other text can show `No comments or description yet`. Flag off restores the previous widths and one preview line.
 - `agent-waiting-person` A ticket can wait on one board-member agent. Send `agentId` on POST `/api/mcp/tasks/waiting-on` or POST `/api/tasks/waiting-on`. Do not also send a person. The agent sees the ticket in Blocked by you and in GET `/api/mcp/inbox/list?waiting_on=me`. The task field shows the agent display name (flag retired; always on).
+- `inbox-main-landmark` `/inbox` exposes one main landmark, with a visually hidden h1 reading Inbox above the split tabs. The page shell is `src/app/inbox/page.tsx`.
 - `sticky-inbox-splits` Desktop inbox split tabs stay pinned at the top of the list. Rows scroll underneath. After the list moves, a thin line shows under the tabs.
-- `inbox-zero-image` With `htpr-9071-inbox-zero-image` on, open `/inbox` on an account with no notifications. The inbox-zero image covers the screen with the words `INBOX ZERO`, and no `All` tab, split-tab row, footer tab row or phone dock sits on top of it. Tabs and the sticky bar stay when any split has a row, or when an unsaved comment draft remains. Flag off puts the bar back on the empty inbox. The gate is in `src/app/inbox/Inbox.tsx`.
+- `inbox-zero-image` Open `/inbox` on an account with no notifications. The inbox-zero image covers the screen with the words `INBOX ZERO`, and no `All` tab, split-tab row, footer tab row or phone dock sits on top of it. Tabs and the sticky bar stay when any split has a row, or when an unsaved comment draft remains. This is permanent: `htpr-9071-inbox-zero-image` is retired, and the gate is in `src/app/inbox/Inbox.tsx`.
 - `jev-inbox-triage` With `htpr-9045-jev-inbox-triage` on, Inbox Zero preview asks `typesafe/jev-1.14` which eligible rows are noise. A row is suggested for archive only when the answer is noise at 0.9 or higher. Mentions, assignments, reminders, due items, questions, money and access stay out. An unclear answer stays too. One confirmation still archives. Flag off drops the suggestion.
 - `inbox-split-overflow` With `htpr-9080-split-overflow` on, Manage inbox splits shows Overflow hidden. The choice is saved per person and starts off. When Overflow hidden is on, desktop splits stay on one horizontal line. Scroll splits left and Scroll splits right appear when that line overflows. The selected split stays visible. Flag off hides the switch and wraps the tabs.
 - `dynamic-inbox-favicon` With `htpr-9693-dynamic-inbox-favicon` on, the browser tab icon shows the inbox count from the sidebar Inbox badge: `1` to `99`, then `99+`, and the plain icon at zero. It updates live and stays after route changes. Flag off, or leaving the signed-in app for a page like `/share`, restores the original icon. The gate is in `src/components/ProviderGlobal/GloablProviders.tsx`, which mounts `src/components/InboxFavicon/InboxFavicon.ts` only while the flag is on; the painter is `src/lib/favicon/dynamicInboxFavicon.ts`.
@@ -75,6 +76,12 @@ Open an id you do not own and confirm the app lands on `/inbox`.
 Open `/reminders`. Move with J or K. Press Enter and confirm the ticket opens.
 Press E, or the Remind now check, on a sandbox reminder.
 Confirm the toast Please check your inbox! Then find that item in the inbox.
+
+On an inbox row, open the snooze menu and move through the options with the
+arrow keys. The active option changes background and nothing else, with no size
+or position tween, because `src/components/Modals/RemindMe/RemindMeComponent.tsx`
+animates colour only. With the OS reduce-motion setting on, the highlight and
+the inbox list stop sliding entirely.
 
 ### Decisions
 

@@ -6,6 +6,7 @@ const ts = require("typescript");
 const { notifyInto } = require("./helpers/notify-error-toasts.cjs");
 
 const root = path.resolve(__dirname, "..");
+const { saveContentNavigation } = require("./helpers/loadModule.cjs").loadModule("src/hooks/Task Detail/CommentAndDescriptionHooks/saveContentHelpers.ts");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const compiled = ts.transpileModule(read("src/lib/planLimitsClient.ts"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
@@ -83,6 +84,7 @@ test("all modal save modes and phone Save show exactly one server refusal and ke
     const before = structuredClone(formValues);
     const toasts = [];
     const context = {
+      ...require("./helpers/create-view-context.cjs").load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
       showPlanLimitToast: enabled, aiStepTimingEnabled: false, titleGenerationMs: null, formValues, currentUser: { id: 6 },
       parentTaskInfo: undefined, createTaskFromComment: undefined,
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
@@ -139,6 +141,7 @@ test("board refusal signal crosses useSections without clearing quick entry or a
       getNewTaskViewDefaults: () => ({ tags: viewDefaults ? [{}] : [], assignees: [] }),
       createNewTaskGloballyAPIHandler: async () => ({ error: true, ErrorMessage: error }),
       postJsonWithResponse: async () => { throw error; },
+      ...require("./helpers/create-view-context.cjs").load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": {}, "@/utils/helperFunctions/Views/NewTaskViewDefaults": {}, "@/lib/createTaskFormDate": {} }),
       showPlanLimitToast: enabled, planLimitRefusalMessage, quickAddShowsInColumn: false, toast: { error: text => toasts.push(text) },
       notifyError: (_error, { fallback }) => toasts.push(fallback),
     });
@@ -203,8 +206,8 @@ test("a pending create save does not duplicate the attachment refusal already to
 
 function commentRedirect(enabled, upload, queued, toasts, verify = async () => ({ data: { success: true } })) {
   return evaluate(initializer(saveHook, "redirectAPI"), {
-    showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
-    axios: { post: verify },
+    saveContentNavigation, showPlanLimitToast: enabled, PlanLimitRefusal, planLimitRefusalMessage, UploadTooLargeError, uploadSingleFileViaApi: upload,
+    postJsonWithResponse: verify,
     DOMParser: class { parseFromString() { return { querySelectorAll: () => [] }; } },
     currentTask: { id: 42 }, currentProject: { id: 15 }, currentBoardBilling: null,
     improveWritingSource: "fixture", improveWritingModel: "fixture", description: "Description",

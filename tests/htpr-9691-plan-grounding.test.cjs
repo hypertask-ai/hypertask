@@ -148,3 +148,36 @@ test("the head source is read from the pull request's own commit", async () => {
   assert.ok(asked.every((url) => url.includes(sha)));
   assert.deepEqual(headGrounding({ repo: "", sha, files, call: () => { throw new Error("no call"); } }), { corpus: "", routes: [] });
 });
+
+test("shell entry files join grounding only when the tree holds them", async () => {
+  const { groundingFiles, GROUND_FILE_LIMIT, SHELL_GROUND_FILES } = await load();
+  const changed = Array.from({ length: GROUND_FILE_LIMIT + 4 }, (_, index) => `src/lib/tasks/held-${index}.ts`);
+  const present = SHELL_GROUND_FILES.slice(0, 3);
+  assert.deepEqual(groundingFiles(changed, [{ via: [changed[GROUND_FILE_LIMIT]] }], [...changed, ...present]), [...changed.slice(0, GROUND_FILE_LIMIT), ...present]);
+  assert.deepEqual(groundingFiles(changed, []), changed.slice(0, GROUND_FILE_LIMIT));
+  assert.deepEqual(groundingFiles([present[0]], [], [present[0]]), [present[0]]);
+  assert.deepEqual(groundingFiles([changed[0]], [], [SHELL_GROUND_FILES[3]]), [changed[0], SHELL_GROUND_FILES[3]]);
+});
+
+test("global shell entry buttons are grounded from the head commit", async () => {
+  const { headGrounding, groundJourneys, SHELL_GROUND_FILES } = await load();
+  const sha = "d".repeat(40);
+  const root = join(__dirname, "..");
+  const call = (args) => {
+    const url = args[1];
+    if (url.includes("/git/trees/")) return JSON.stringify({ tree: [...SHELL_GROUND_FILES, "src/lib/tasks/saveLimit.ts"].map((path) => ({ type: "blob", path })) });
+    const file = /\/contents\/(.+)\?ref=/.exec(url)[1];
+    const text = file === "src/lib/tasks/saveLimit.ts" ? '<button aria-label="Save draft" />' : readFileSync(join(root, file), "utf8");
+    return JSON.stringify({ content: Buffer.from(text).toString("base64") });
+  };
+  const ground = headGrounding({ repo: "acme/app", sha, files: ["src/lib/tasks/saveLimit.ts"], call });
+  assert.match(ground.corpus, /aria-label="New Task"/);
+  assert.match(ground.corpus, /aria-label="Commands"/);
+  const entries = [
+    { journey: "change:primary", actions: [{ op: "click", text: "New Task" }], expect: [] },
+    { journey: "change:phone", actions: [{ op: "click", text: "Commands" }], expect: [] },
+  ];
+  assert.deepEqual(groundJourneys(entries, ground).problems, []);
+  const invented = groundJourneys([{ journey: "change:primary", actions: [{ op: "click", text: "Invented Shell Button" }], expect: [] }], ground);
+  assert.deepEqual(invented.problems, ['change:primary step 1 click: "Invented Shell Button" is not in the head source']);
+});

@@ -12,7 +12,7 @@ import {
   inViewObjectAtom,
 } from "@/store";
 import { IComment, ISavedContent, ITask, IUser } from "@/models/model";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   convertToPlain,
@@ -150,7 +150,6 @@ const PinnedCommentsContainer = ({
 
     if (e.keyCode === 80 && cmdControl && e.shiftKey && !e.altKey) {
       e.preventDefault();
-      return handlePinComment();
       return handlePinComment();
     }
   };
@@ -319,7 +318,7 @@ const PinnedCommentsContainer = ({
   };
 
   const shareTaskHandler = async (formatted: boolean = false) => {
-    const response = await axios.post(shareLinkRoute, {
+    const response = await postJsonWithResponse(shareLinkRoute, {
       userId: _currentUser?.id,
       taskId: savedContent[selectedIndex].task.id,
       projectId: savedContent[selectedIndex].task.projectId,

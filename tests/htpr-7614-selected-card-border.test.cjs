@@ -8,9 +8,7 @@ const postcss = require("postcss");
 const { compile } = require("@tailwindcss/node");
 const { loader, React, root } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-7614-selected-card-border";
 const componentPath = "src/components/PageComponents/Kanban/KanbanTaskComponents/TaskDraggableContainer.tsx";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
 const overflowFlag = loader()("src/lib/flags/definitions/htpr-8927-board-card-overflow.ts");
 const MobileViewContext = React.createContext(false);
 const noop = () => {};
@@ -20,13 +18,12 @@ const cn = loader({
   "../api/global": {},
 })("src/utils/undoActions/helperFuncs.ts").cn;
 
-function render(enabled, mobile, props = {}) {
+function render(mobile, props = {}) {
   const Component = loader({
     "@/hooks/useFlag": {
-      useFlag: (key) => key === flagKey && enabled,
+      useFlag: () => false,
     },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
-    "@/lib/flags/keys": flag,
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/utils/undoActions/helperFuncs": { cn },
     "next/link": { default: ({ prefetch, ...rest }) => React.createElement("a", rest) },
@@ -39,8 +36,8 @@ function render(enabled, mobile, props = {}) {
     }, "Task title")));
 }
 
-function classes(enabled, mobile, props) {
-  const dom = new JSDOM(render(enabled, mobile, props));
+function classes(mobile, props) {
+  const dom = new JSDOM(render(mobile, props));
   try {
     return [...dom.window.document.body.firstElementChild.classList];
   } finally {
@@ -49,50 +46,36 @@ function classes(enabled, mobile, props) {
 }
 
 for (const mobile of [false, true]) {
-  test(`${mobile ? "phone" : "desktop"} selected cards replace only the inset ring, preserving layout and contents`, () => {
+  test(`${mobile ? "phone" : "desktop"} selected cards outline instead of ringing, and keep their layout and contents`, () => {
     for (const blocked of [false, true]) {
       for (const active of [false, true]) {
         const props = { selected: true, blocked, active };
-        const on = classes(true, mobile, props);
-        const off = classes(false, mobile, props);
-        for (const legacy of ["ring-1", "ring-inset", "ring-hypertasks-purple"]) {
-          assert.ok(off.includes(legacy));
+        const selected = classes(mobile, props);
+        assert.ok(!selected.some(name => name.startsWith("ring-")), "no inset selection shadow remains");
+        for (const name of ["!outline-solid", "!outline-1", "!-outline-offset-1", "!outline-hypertasks-purple", "bg-kanban-active-cardbg", "rounded-[5px]", "kanban-task-card"]) {
+          assert.ok(selected.includes(name), name);
         }
-        assert.ok(!on.some(name => name.startsWith("ring-")), "no inset selection shadow remains");
-        const selectionPaint = name => /^(?:!?outline(?:-|$)|!?-outline-offset-|ring-)/.test(name);
-        assert.deepEqual(on.filter(name => !selectionPaint(name)), off.filter(name => !selectionPaint(name)),
-          "border widths, radius, backgrounds, spacing and shadows must stay unchanged");
-        assert.ok(on.includes(blocked ? "border-l-4" : "border-l-0"));
-        assert.ok(on.includes("rounded-[5px]"));
-        assert.equal(render(true, mobile, props).replace(/class="[^"]*"/, ""),
-          render(false, mobile, props).replace(/class="[^"]*"/, ""));
+        assert.ok(selected.includes("border-l-0"), "the bar paints on the card edge instead of shifting content");
+        assert.equal(selected.includes("before:border-l-4"), blocked, "only a blocked card paints the red bar on top");
+        assert.equal(render(mobile, props).replace(/class="[^"]*"/g, ""),
+          render(mobile, { selected: false, blocked, active }).replace(/class="[^"]*"/g, ""));
       }
     }
   });
 
-  test(`${mobile ? "phone" : "desktop"} unselected and active cards are byte-for-byte unchanged`, () => {
+  test(`${mobile ? "phone" : "desktop"} unselected cards carry no selection outline`, () => {
     for (const blocked of [false, true]) {
       for (const active of [false, true]) {
-        assert.equal(render(true, mobile, { blocked, active }), render(false, mobile, { blocked, active }));
+        const rest = classes(mobile, { selected: false, blocked, active });
+        assert.ok(!rest.some(name => /^(?:!?outline-(?:solid|1)$|!-outline-offset-)/.test(name)));
+        assert.ok(!rest.some(name => name.startsWith("ring-")));
       }
-    }
-  });
-
-  test(`${mobile ? "phone" : "desktop"} flag off preserves the original selected card classes`, () => {
-    for (const [blocked, expected] of [
-      [false, "border-l-0 ring-1 ring-inset ring-hypertasks-purple"],
-      [true, "border-l-4 border-[hsl(0_62.8%_30.6%)] ring-1 ring-inset ring-hypertasks-purple"],
-    ]) {
-      assert.equal(classes(false, mobile, { selected: true, blocked }).join(" "),
-        `${mobile ? "shadow-sm" : "shadow-md"} ${expected} bg-kanban-active-cardbg hover:bg-hover-active kanban-task-card group/kanban-selection relative rounded-[5px] outline-none cursor-pointer`);
     }
   });
 }
 
 test("selection compiles to an important one-pixel border-box outline, independent of theme shadows and radius", async () => {
-  const on = classes(true, true, { selected: true, blocked: true });
-  const off = classes(false, true, { selected: true, blocked: true });
-  const added = on.filter(name => !off.includes(name));
+  const added = classes(true, { selected: true, blocked: true }).filter(name => /^(?:!outline(?:-|$)|!-outline-offset-)/.test(name));
   const compiler = await compile('@import "./src/styles/tailwind-entry.css";', { base: root, onDependency: noop });
   const css = postcss.parse(compiler.build(added));
   const declarations = new Map();
@@ -157,11 +140,3 @@ test("selection compiles to an important one-pixel border-box outline, independe
   assert.ok(dia.shadow && dia.shadow !== "none", "the dia theme keeps its own card shadow");
 });
 
-test("the discovered flag is a small default-Everyone bugfix", () => {
-  assert.equal(flag.HTPR_7614_SELECTED_CARD_BORDER_FLAG, flagKey);
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.ok(flag.default.releaseRisk.reason.trim());
-});

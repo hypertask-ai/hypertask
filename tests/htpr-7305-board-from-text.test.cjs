@@ -6,7 +6,6 @@ const { notifyManager, defaultScheduler } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
 
 const root = path.resolve(__dirname, "..");
-const flag = "htpr-7305-board-from-text";
 const jiti = createJiti(__filename, { fsCache: false });
 const { matchComposeTaskBoard } = jiti(path.join(root, "src/lib/ai/composeTaskBoard.ts"));
 const boards = [
@@ -65,15 +64,13 @@ test("board names are literal, blank aliases are ignored and repeated mentions c
 
 for (const mobile of [false, true]) {
   test(`text match updates the existing ${mobile ? "phone" : "desktop"} chip before saving on its displayed board`, async (t) => {
-    await withPalette(t, { mobile, tab: "compose", boards, url: "/project?id=7" }, async ({ flags, rerender, type, press, requests, input }) => {
-      flags[flag] = true;
-      await rerender();
+    await withPalette(t, { mobile, tab: "compose", boards, url: "/project?id=7" }, async ({ type, press, requests, input }) => {
       const note = "Improve search for the project hypertask product";
       await type(note);
       assert.equal(chip().textContent, "Hypertask Product");
       assert.equal(input().value, note);
       assert.equal(requests.length, 0);
-      await press("Enter", { code: "Enter" });
+      await press("Enter", { code: "Enter", ctrlKey: true });
       assert.equal(requests[0].body.project.id, 8);
       assert.equal(requests[0].body.viewProject, undefined);
       assert.equal(requests[0].body.text, note);
@@ -82,9 +79,7 @@ for (const mobile of [false, true]) {
 }
 
 test("a manual chip choice after a text match wins, including after more typing", async (t) => {
-  await withPalette(t, { tab: "compose", boards, url: "/inbox", previousBoard: "project-7" }, async ({ flags, rerender, type, press, requests }) => {
-    flags[flag] = true;
-    await rerender();
+  await withPalette(t, { tab: "compose", boards, url: "/inbox", previousBoard: "project-7" }, async ({ type, press, requests }) => {
     await type("Improve search in Hypertask Product");
     assert.equal(chip().textContent, "Hypertask Product");
     await React.act(async () => chip().click());
@@ -94,30 +89,16 @@ test("a manual chip choice after a text match wins, including after more typing"
     assert.equal(requests.length, 0);
     await type("Improve search in Hypertask Product and add help");
     assert.equal(chip().textContent, "Design");
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests[0].body.project.id, 9);
   });
 });
 
-test("flag off retains the old destination and input with the board chip on", async (t) => {
-  await withPalette(t, { tab: "compose", boards, url: "/inbox", previousBoard: "project-7" }, async ({ type, press, requests, input }) => {
-    const note = "Improve search in Hypertask Product";
-    await type(note);
-    assert.equal(chip().textContent, "QA Sandbox");
-    assert.equal(input().value, note);
-    await press("Enter", { code: "Enter" });
-    assert.equal(requests[0].body.project.id, 7);
-    assert.equal(requests[0].body.text, note);
-  });
-});
-
 test("text routing still works when the board chip is shown", async (t) => {
-  await withPalette(t, { tab: "compose", boards, url: "/detail/project-7/42", inView: { taskId: 42, taskProjectId: 7 }, targetTask: { id: 42, projectId: 7, uniqueIndex: 42, title: "", description_: { content: "" } } }, async ({ flags, rerender, type, press, requests }) => {
-    flags[flag] = true;
-    await rerender();
+  await withPalette(t, { tab: "compose", boards, url: "/detail/project-7/42", inView: { taskId: 42, taskProjectId: 7 }, targetTask: { id: 42, projectId: 7, uniqueIndex: 42, title: "", description_: { content: "" } } }, async ({ type, press, requests }) => {
     await type("Improve search in HTPR");
     assert.equal(chip().textContent, "Hypertask Product");
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests[0].body.project.id, 8);
     assert.equal(requests[0].body.existingTaskId, undefined, "never fill an empty ticket on the old board");
   });
@@ -126,11 +107,9 @@ test("text routing still works when the board chip is shown", async (t) => {
 for (const [url, expected] of [["/project?id=7", 7], ["/inbox", 9]]) {
   for (const note of ["Improve search", "Improve in Hypertask Product and on board QA Sandbox"]) {
     test(`no unique text match preserves destination ${expected} from ${url}: ${note}`, async (t) => {
-      await withPalette(t, { tab: "compose", boards, url, previousBoard: "project-9" }, async ({ flags, rerender, type, press, requests }) => {
-        flags[flag] = true;
-        await rerender();
+      await withPalette(t, { tab: "compose", boards, url, previousBoard: "project-9" }, async ({ type, press, requests }) => {
         await type(note);
-        await press("Enter", { code: "Enter" });
+        await press("Enter", { code: "Enter", ctrlKey: true });
         assert.equal(requests[0].body.project.id, expected);
         assert.equal(requests[0].body.viewProject?.id, expected === 7 ? 7 : undefined);
       });
@@ -139,44 +118,29 @@ for (const [url, expected] of [["/project?id=7", 7], ["/inbox", 9]]) {
 }
 
 test("removing a match or adding a second board restores the contextual board before saving", async (t) => {
-  await withPalette(t, { tab: "compose", boards, url: "/inbox", previousBoard: "project-7" }, async ({ flags, rerender, type }) => {
-    flags[flag] = true;
-    await rerender();
+  await withPalette(t, { tab: "compose", boards, url: "/inbox", previousBoard: "project-7" }, async ({ type }) => {
     await type("Improve search in Hypertask Product");
     assert.equal(chip().textContent, "Hypertask Product");
     await type("Improve search in Hypertask Product and on board Design");
     assert.equal(chip().textContent, "QA Sandbox");
     await type("Improve search");
     assert.equal(chip().textContent, "QA Sandbox");
-    flags[flag] = false;
     await type("Improve search in Hypertask Product");
-    assert.equal(chip().textContent, "QA Sandbox");
+    assert.equal(chip().textContent, "Hypertask Product");
   });
 });
 
-test("a cold board list cannot race Enter or Send and save on the old board", async (t) => {
+test("a cold board list cannot race Ctrl+Enter and save on the old board", async (t) => {
   notifyManager.setScheduler(queueMicrotask);
   t.after(() => notifyManager.setScheduler(defaultScheduler));
-  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards, mobile: true }, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
-    flags[flag] = true;
-    await rerender();
+  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards, mobile: true }, async ({ type, press, requests, boardsArrive }) => {
     await type("Improve search in Hypertask Product");
     assert.equal(document.querySelector('[aria-label="Send message"]').disabled, true);
-    await press("Enter", { code: "Enter" });
-    assert.equal(requests.length, 0);
+    await press("Enter", { code: "Enter", ctrlKey: true });
+    assert.equal(requests.length, 0, "nothing is saved before the board list arrives");
     await boardsArrive();
-    assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
-    await press("Enter", { code: "Enter" });
+    assert.equal(requests.length, 1, "the held Enter sends once the board list arrives");
     assert.equal(requests[0].body.project.id, 8);
   });
 });
 
-test("feature flag ships for Everyone with small release risk", () => {
-  const definition = jiti(path.join(root, `src/lib/flags/definitions/${flag}.ts`));
-  assert.equal(definition.HTPR_7305_BOARD_FROM_TEXT_FLAG, flag);
-  assert.equal(definition.default.key, flag);
-  assert.equal(definition.default.kind, "feature");
-  assert.equal(definition.default.defaultMode, "EVERYONE");
-  assert.equal(definition.default.releaseRisk.risk, "small");
-  assert.ok(definition.default.releaseRisk.reason);
-});

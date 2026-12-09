@@ -4,31 +4,27 @@ import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { measuredSizeNumber, measuredSizeString } from "@/lib/attachments/measuredSize";
 import {
   IAttachment,
-  IComment,
   IEditorAttachmentFile,
   ITeamByokApiKey,
   IUrl,
   modifiedHtml,
-  NavigateToNextTaskParams,
   RedirectAPIParams,
   THyperMention,
   TImageMention,
   TPostFollowerBody,
 } from "@/models/model";
 import {
-  base64ToFile,
   cancelPendingDraftUpdates,
   updateComment,
   updateTask,
 } from "@/utils/api/Task Detail";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useContext } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -47,14 +43,33 @@ import {
   defaultAiModelOption,
   getDefaultAiModelOptionForPlan,
   getAiModelOptionById,
-  resolveAiImageModelMention,
-  resolveAiModelMention,
 } from "@/lib/aiModelOptions";
 import { getAiModelPreferenceIds } from "@/lib/aiModelPreferences";
 import { LEARN_TUTORIAL_COMMENT_SAVED_EVENT } from "@/lib/tutorial/learnTutorialState";
 import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi";
 import { UploadTooLargeError } from "@/lib/storage/uploadLimits";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
+import {
+  agentMentionIds,
+  buildDescriptionAttachments,
+  buildCommentAttachment,
+  collectAnchorUrls,
+  commentAttachmentUrls,
+  commentStackMap,
+  commentUpdatePayload,
+  createdCommentEntry,
+  descriptionUpdateCommentEntry,
+  saveContentTaskIds,
+  saveContentNavigation,
+  uniqueSaveContentFollowers,
+} from "./saveContentHelpers";
+import {
+  addEmbedUrls,
+  localizeInlineImages,
+  resolveUserMentions,
+  rewriteProjectSpans,
+  rewriteTaskSpans,
+} from "./saveContentHtml";
 
 export default function useSaveContent() {
   let showPlanLimitToast = false;
@@ -152,256 +167,25 @@ export default function useSaveContent() {
           }
         };
 
-        const spanProjectElements = doc.querySelectorAll(
-          'span[data-label^="project"]'
+        rewriteProjectSpans(doc, addUrlIfUnique);
+        rewriteTaskSpans(doc, addUrlIfUnique, relatedTasks);
+        const mentions = resolveUserMentions(
+          doc,
+          hyperAiId,
+          currentTask?.id,
+          haiku55Enabled,
+          PostFollowerBody,
         );
-        spanProjectElements.forEach((spanElement) => {
-          try {
-            const projectId = spanElement.getAttribute("projectId");
-            if (!projectId) return;
+        hyperMention = mentions.hyperMention;
+        imageMention = mentions.imageMention;
 
-            const aElement = doc.createElement("a");
-            aElement.innerHTML = spanElement.innerHTML;
-            aElement.setAttribute("href", `/project?id=${projectId}`);
+        agentMentions.push(...agentMentionIds(doc, currentTask?.id));
 
-            Array.from(spanElement.attributes).forEach((attr) => {
-              aElement.setAttribute(attr.name, attr.value);
-            });
-
-            spanElement.replaceWith(aElement);
-            const url = aElement.getAttribute("href");
-            if (url) {
-              addUrlIfUnique(url, aElement.innerHTML);
-            }
-          } catch (error) {
-            console.error("Error processing project span:", error);
-          }
-        });
-
-        const spanElements = doc.querySelectorAll('span[data-label="task"]');
-        spanElements.forEach((spanElement) => {
-          try {
-            const projectId = spanElement.getAttribute("projectId");
-            const index = spanElement.getAttribute("uniqueIndex");
-            if (!projectId || !index) return;
-
-            const aElement = doc.createElement("a");
-            aElement.innerHTML = spanElement.innerHTML;
-            aElement.setAttribute(
-              "href",
-              `/detail/project-${projectId}/${index}`
-            );
-
-            Array.from(spanElement.attributes).forEach((attr) => {
-              aElement.setAttribute(attr.name, attr.value);
-            });
-
-            spanElement.replaceWith(aElement);
-            const url = aElement.getAttribute("href");
-            if (url) {
-              addUrlIfUnique(url, aElement.innerHTML);
-              relatedTasks.push({ uniqueIndex: index, projectId });
-            }
-          } catch (error) {
-            console.error("Error processing task span:", error);
-          }
-        });
-
-        const userSpans = doc.querySelectorAll('[data-label^="name"]');
-        let hyperMentionProcessed = false;
-
-        userSpans.forEach((userSpan) => {
-          try {
-            const dataLabel = userSpan.getAttribute("data-label");
-            if (!dataLabel) return;
-
-            const parts = dataLabel.split("-");
-            const userIdNum = Number(parts.at(-1));
-            const currentTaskIdNum = Number(currentTask?.id);
-
-            if (isNaN(userIdNum) || isNaN(currentTaskIdNum)) return;
-
-            const mentionBody = {
-              userId: userIdNum,
-              currentTaskId: currentTaskIdNum,
-            };
-
-            const isHyperMention = String(userIdNum) === String(hyperAiId);
-
-            if (isHyperMention && !hyperMentionProcessed) {
-              hyperMentionProcessed = true;
-              const hyperMentionSpans = doc.querySelectorAll(
-                `[data-label="name-${hyperAiId}"]`
-              );
-
-              const isNotInBlockquote = Array.from(hyperMentionSpans).some(
-                (span) => !span.closest("blockquote")
-              );
-
-              if (isNotInBlockquote) {
-                hyperMentionSpans.forEach((span) => {
-                  if (!span.closest("blockquote")) {
-                    const displayName = span.getAttribute("data-id");
-                    const imageModelMention =
-                      resolveAiImageModelMention(displayName);
-                    const modelMention = resolveAiModelMention(displayName, haiku55Enabled);
-                    if (imageModelMention) {
-                      imageMention = {
-                        ...mentionBody,
-                        modelKey: imageModelMention.key,
-                      };
-                    } else if (modelMention) {
-                      hyperMention = {
-                        ...mentionBody,
-                        modelLabel: modelMention.definition.label,
-                        modelOptionId: modelMention.modelOption.id,
-                        modelSource: modelMention.modelOption.source,
-                      };
-                    } else if (displayName === "HyperAI" && !hyperMention) {
-                      hyperMention = mentionBody;
-                    }
-                  }
-                });
-              }
-
-              hyperMentionSpans.forEach((span, idx) =>
-                span.setAttribute("hyper-index", `${idx}`)
-              );
-            } else if (!isHyperMention) {
-              PostFollowerBody.push(mentionBody);
-            }
-          } catch (error) {
-            console.error("Error processing user mention:", error);
-          }
-        });
-
-        const agentSpans = doc.querySelectorAll('[data-label^="agent"]');
-        const seenAgentIds = new Set<string>();
-        agentSpans.forEach((agentSpan) => {
-          try {
-            const dataLabel = agentSpan.getAttribute("data-label");
-            if (!dataLabel) return;
-            const agentId = dataLabel.startsWith('agent-') ? dataLabel.slice('agent-'.length) : undefined;
-            if (!agentId || !currentTask?.id || seenAgentIds.has(agentId)) return;
-          
-            seenAgentIds.add(agentId);
-            agentMentions.push(agentId);
-          } catch (error) {
-            console.log("🚀 ~ processHtml ~ error processing agent mentions:", error);
-          }
-        });
-
-        const blobToBase64 = async (url: string): Promise<string> => {
-          try {
-            const response = await fetch(url);
-            if (!response.ok) {
-              throw new Error(`Failed to fetch blob: ${response.statusText}`);
-            }
-            const blob = await response.blob();
-            return new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onerror = reject;
-              reader.onloadend = () => resolve(reader.result as string);
-              reader.readAsDataURL(blob);
-            });
-          } catch (error) {
-            console.error("Error converting blob to base64:", error);
-            throw error;
-          }
-        };
-
-        const convertImages = async (): Promise<void> => {
-          for (const imgTag of imgTags) {
-            try {
-              const src = imgTag.getAttribute("src");
-              if (!src) {
-                callback?.((prev) => prev + 1);
-                continue;
-              }
-
-              if (src.startsWith("data:image")) {
-                const newUrl = await base64ToFile(src, "image.png");
-                addUrlIfUnique(
-                  src,
-                  newUrl.substring(newUrl.lastIndexOf("/") + 1)
-                );
-                imgTag.setAttribute("src", newUrl);
-              } else if (src.startsWith("blob:")) {
-                const base64FromBlob = await blobToBase64(src);
-                const newUrl = await base64ToFile(base64FromBlob, "image.png");
-                addUrlIfUnique(
-                  src,
-                  newUrl.substring(newUrl.lastIndexOf("/") + 1)
-                );
-                imgTag.setAttribute("src", newUrl);
-              } else {
-                addUrlIfUnique(src, src.substring(src.lastIndexOf("/") + 1));
-              }
-            } catch (error) {
-              console.error("Error processing image:", error);
-            } finally {
-              callback?.((prev) => prev + 1);
-            }
-          }
-        };
-
-        const processEmbedUrls = (): void => {
-          embedTags.forEach((embed) => {
-            try {
-              const url = embed.getAttribute("src");
-              if (!url || urlsArray.includes(url)) return;
-
-              let title = "Embedded Content";
-
-              try {
-                const urlObj = new URL(url);
-
-                if (urlObj.hostname.includes("figma.com")) {
-                  const embedTitle = urlObj.searchParams.get("embed_title");
-                  title = embedTitle
-                    ? `Figma Embed: ${decodeURIComponent(embedTitle)
-                        .replace(/\s+/g, " ")
-                        .trim()}`
-                    : "Figma Design";
-                } else if (urlObj.hostname.includes("loom.com")) {
-                  const videoId = url
-                    .split("/")
-                    .filter(Boolean)
-                    .pop()
-                    ?.split("?")[0];
-                  title = `Loom Recording: ${videoId}`;
-                } else if (urlObj.hostname.includes("youtube.com")) {
-                  const videoId =
-                    urlObj.searchParams.get("si")?.split("-")[0] ||
-                    url.split("/").pop();
-                  title = `YouTube Video: ${videoId}`;
-                }
-              } catch (urlError) {
-                console.error("Error parsing embed URL:", urlError);
-              }
-
-              addUrlIfUnique(url, title);
-            } catch (error) {
-              console.error("Error processing embed:", error);
-            }
-          });
-        };
-
-        convertImages()
+        localizeInlineImages(imgTags, addUrlIfUnique, callback)
           .then(() => {
-            anchorTags.forEach((anchor) => {
-              try {
-                const url = anchor.getAttribute("href");
-                const title = anchor.innerText;
-                if (url) {
-                  addUrlIfUnique(url, title);
-                }
-              } catch (error) {
-                console.error("Error processing anchor:", error);
-              }
-            });
+            collectAnchorUrls(anchorTags).forEach(({ url, title }) => addUrlIfUnique(url, title));
 
-            processEmbedUrls();
+            addEmbedUrls(embedTags, urlsArray, addUrlIfUnique);
 
             const returnHtml: modifiedHtml = {
               html: doc.documentElement.outerHTML,
@@ -486,10 +270,7 @@ export default function useSaveContent() {
         };
         const response = await updateTask(newTask, payload, "SaveDescription");
 
-        const uniquePostFollowerBody = result.PostFollowerBody.filter(
-          (x: any, index: number, self: any[]) =>
-            index === self.findIndex((y: any) => y.userId === x.userId)
-        );
+        const uniquePostFollowerBody = uniqueSaveContentFollowers(result.PostFollowerBody);
 
         uniquePostFollowerBody.forEach((x: any) => {
           PostFollower(x.userId, x.currentTaskId);
@@ -511,17 +292,7 @@ export default function useSaveContent() {
               text: result.html,
               currentUser: currentUser ?? undefined,
               teamTitle: currentProject?.team?.title ?? "",
-              taskIds: [
-                currentTask.id,
-                currentTask.parentTask?.id,
-                ...(currentTask.subTasks || []).flatMap((item) => item.id),
-                ...(currentTask.relatedFromTasks || []).flatMap(
-                  (item) => item.targetTask?.id
-                ),
-                ...(currentTask.relatedToTasks || []).flatMap(
-                  (item) => item.sourceTask?.id
-                ),
-              ].filter(Boolean),
+              taskIds: saveContentTaskIds(currentTask),
               sourceSelected:
                 result.hyperMention.modelSource ?? improveWritingSource,
               modelSelected:
@@ -549,35 +320,12 @@ export default function useSaveContent() {
           const newComment: any = response.data.newComment;
           const updatedComments = [
             ...comments,
-            {
-              ...newComment,
-              text: "",
-              taskId: currentTask?.id,
-              activity: {
-                type: "TaskDescriptionUpdate",
-                data: {
-                  fromUserId: currentUser?.id!,
-                  fromUserDisplayName: currentUser?.displayName ?? "",
-                  fromUser: currentUser!,
-                },
-              },
-              creator: {
-                displayName: currentUser.displayName,
-                photoURL: currentUser.photoURL,
-                id: currentUser.id,
-              },
-              createdAt: new Date(),
-            },
+            descriptionUpdateCommentEntry(newComment, currentTask?.id, currentUser),
           ];
           const stack_: any = queryClient.getQueryData([
             globalConstants.CommentStackStatusKey,
           ]);
-          const newInitialMap: any = {};
-          updatedComments.slice(0, -1).map((item: IComment, index: number) => {
-            newInitialMap[index] = item.seen?.includes(currentUser.id)
-              ? stack_?.stack
-              : false;
-          });
+          const newInitialMap: any = commentStackMap(updatedComments, currentUser.id, stack_?.stack);
           setComments(updatedComments);
           queryClient.setQueryData(
             [globalConstants.CommentsTQPrefixKey, currentTask?.id],
@@ -638,15 +386,7 @@ export default function useSaveContent() {
 
         const shouldSyncAttachments = attachments !== undefined;
         let attachmentObjectsToPush = comment.attachments ?? [];
-        let attachmentUrls: IUrl[] = attachmentObjectsToPush.map(
-          (attachment) => ({
-            TaskId: currentTask.id,
-            urlString: attachment.fileSource,
-            Attachment: true,
-            title: attachment.fileName,
-            fileSize: measuredSizeNumber(attachment.fileSize),
-          }),
-        );
+        let attachmentUrls: IUrl[] = commentAttachmentUrls(attachmentObjectsToPush, currentTask.id);
         if (shouldSyncAttachments) {
           const uploadedAttachments = await Promise.all(
             attachments.map(async (attachment) => {
@@ -671,23 +411,7 @@ export default function useSaveContent() {
           attachmentUrls = uploaded.AttachmentUrls;
         }
         const urlsToSave = [...(result.urls ?? []), ...attachmentUrls];
-        const updatedComment = {
-          text: result.html,
-          creatorId: currentUser?.id,
-          commentId: id,
-          taskId: currentTask?.id,
-          attachments: shouldSyncAttachments
-            ? attachmentObjectsToPush.map(
-                ({ fileType, fileSource, fileName, fileSize }) => ({
-                  fileType,
-                  fileSource,
-                  fileName,
-                  fileSize,
-                }),
-              )
-            : undefined,
-          replaceAttachments: shouldSyncAttachments,
-        };
+        const updatedComment = commentUpdatePayload(result.html, currentUser, id, currentTask?.id, attachmentObjectsToPush, shouldSyncAttachments);
 
         const response = await updateComment(updatedComment, urlsToSave, id);
         if (result.hyperMention)
@@ -698,17 +422,7 @@ export default function useSaveContent() {
             text: result.html,
             currentUser: currentUser ?? undefined,
             teamTitle: currentProject?.team?.title ?? "",
-            taskIds: [
-              currentTask.id,
-              currentTask.parentTask?.id,
-              ...(currentTask.subTasks || []).flatMap((item) => item.id),
-              ...(currentTask.relatedFromTasks || []).flatMap(
-                (item) => item.targetTask?.id
-              ),
-              ...(currentTask.relatedToTasks || []).flatMap(
-                (item) => item.sourceTask?.id
-              ),
-            ].filter(Boolean),
+            taskIds: saveContentTaskIds(currentTask),
             sourceSelected:
               result.hyperMention.modelSource ?? improveWritingSource,
             modelSelected:
@@ -799,7 +513,7 @@ export default function useSaveContent() {
       console.log("🚀 ~ useSaveContent ~ result:", result);
       let data: any;
       try {
-        ({ data } = await axios.post("/api/comments/create", {
+        ({ data } = await postJsonWithResponse("/api/comments/create", {
           text: result.html,
           creatorId: currentUser?.id,
           taskId: mentionTaskId,
@@ -866,19 +580,9 @@ export default function useSaveContent() {
       invalidateUserDrafts();
 
       if (data) {
-        const newInitialMap: any = {};
         const updatedComments = [
           ...comments,
-          {
-            ...data,
-            text: result.html,
-            creator: {
-              displayName: currentUser.displayName,
-              photoURL: currentUser.photoURL,
-              id: currentUser.id,
-            },
-            attachments: AttachmentObjectsToPush,
-          },
+          createdCommentEntry(data, result.html, currentUser, AttachmentObjectsToPush),
         ];
         setComments(updatedComments);
         window.dispatchEvent(
@@ -890,11 +594,7 @@ export default function useSaveContent() {
         const stack_: any = queryClient.getQueryData([
           globalConstants.CommentStackStatusKey,
         ]);
-        updatedComments.slice(0, -1).map((item: IComment, index: number) => {
-          newInitialMap[index] = item.seen?.includes(currentUser.id)
-            ? stack_?.stack
-            : false;
-        });
+        const newInitialMap: any = commentStackMap(updatedComments, currentUser.id, stack_?.stack);
 
         queryClient.setQueryData(
           [globalConstants.CommentsTQPrefixKey, currentTask?.id],
@@ -942,101 +642,26 @@ export default function useSaveContent() {
     }
   };
 
-  const uploadAttachmentsDescription = async (
-    attachments: any[] | undefined
-  ) => {
-    var AttachmentUrls: IUrl[] = [];
-    var AttachmentObjectsToPush: IAttachment[] = [];
+  const uploadAttachmentsDescription = async (attachments: any[] | undefined) =>
+    buildDescriptionAttachments(
+      attachments,
+      currentTask?.id!,
+      currentTask?.description_.id!,
+      attachments ? Date.now() : 0,
+    );
 
-    if (attachments) {
-      const attachmentsToUpload = attachments.filter(
-        (item) => !(item.id > -1)
-      );
-      const previousAttachments: any[] = attachments.filter((attachment) =>
-        attachment.id > -1 ? attachment : null
-      );
-
-      if (previousAttachments || attachmentsToUpload) {
-        const timenow = Date.now();
-        attachmentsToUpload.forEach((attch, index) => {
-          if (attch) {
-            let urlToAdd: IUrl = {
-              TaskId: currentTask?.id!,
-              urlString: attch.source as string,
-              Attachment: true,
-              title: attch.name,
-              attachmentType: attch.type,
-              fileSize: measuredSizeNumber(attch.size),
-            };
-            AttachmentObjectsToPush.push({
-              id: index,
-              createdAt: timenow,
-              fileType: attch.type,
-              fileSource: attch.source as string,
-              fileName: attch.name,
-              fileSize: measuredSizeString(attch.size),
-              descriptionId: currentTask?.description_.id!,
-              taskId: currentTask?.id!,
-            });
-            AttachmentUrls.push(urlToAdd);
-          }
-        });
-
-        previousAttachments.forEach((attachment, index) => {
-          let urlToAdd: IUrl = {
-            TaskId: currentTask?.id!,
-            urlString: attachment.source as string,
-            Attachment: true,
-            title: attachment.name,
-            attachmentType: attachment.type,
-            fileSize: measuredSizeNumber(attachment.size ?? attachment.fileSize),
-          };
-          AttachmentUrls.push(urlToAdd);
-          AttachmentObjectsToPush.push({
-            id: index,
-            createdAt: timenow,
-            fileType: attachment.type,
-            fileSource: attachment.source,
-            fileName: attachment.name,
-            fileSize: measuredSizeString(attachment.size ?? attachment.fileSize),
-            descriptionId: currentTask?.description_.id!,
-            taskId: currentTask?.id!,
-          });
-        });
-      }
-    }
-    return { AttachmentUrls, AttachmentObjectsToPush };
-  };
   const uploadAttachmentsComments = async (
     newCommentAttachments: any[],
     commentId: number
   ) => {
-    var AttachmentUrls: IUrl[] = [];
-    var AttachmentObjectsToPush: IAttachment[] = [];
-
-
+    const AttachmentUrls: IUrl[] = [];
+    const AttachmentObjectsToPush: IAttachment[] = [];
     newCommentAttachments.forEach((newAtt, index) => {
-      const timenow = Date.now();
-
-      let urlToAdd: IUrl = {
-        TaskId: currentTask?.id!,
-        urlString: newAtt.source as string,
-        Attachment: true,
-        title: newAtt.name,
-        attachmentType: newAtt.type,
-        fileSize: measuredSizeNumber(newAtt.size),
-      };
-      AttachmentObjectsToPush.push({
-        id: index,
-        createdAt: timenow,
-        fileType: newAtt.type,
-        fileSource: newAtt.source as string,
-        fileName: newAtt.name,
-        fileSize: measuredSizeString(newAtt.size),
-        commentId,
-        taskId: currentTask?.id!,
-      });
+      const { urlToAdd, attachment } = buildCommentAttachment(
+        newAtt, index, commentId, currentTask?.id!, Date.now()
+      );
       AttachmentUrls.push(urlToAdd);
+      AttachmentObjectsToPush.push(attachment);
     });
     return { AttachmentUrls, AttachmentObjectsToPush };
   };
@@ -1078,7 +703,7 @@ export default function useSaveContent() {
               source,
             };
           }
-          await axios.post("/api/tasks/uploadFinalize", {
+          await postJsonWithResponse("/api/tasks/uploadFinalize", {
             action: "verify-task-attachments",
             taskId: currentTask?.id,
             sources: attachments.map((attachment) => attachment.file.source),
@@ -1095,15 +720,7 @@ export default function useSaveContent() {
           return false;
         }
       }
-      let navigateToNextParams: NavigateToNextTaskParams = {
-        archiveNotification: inbox,
-        shouldNavigate: movetonext,
-        remindMe: movetonext ? false : undefined,
-        force: movetonext ? "forceNavigate" : undefined,
-        inboxFlow,
-        markAsDone,
-        taskStatus,
-      };
+      const navigateToNextParams = saveContentNavigation(inbox, movetonext, inboxFlow, markAsDone, taskStatus);
 
       setUploadingComments((prev: any[]) => [
         ...prev,

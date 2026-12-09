@@ -3,9 +3,9 @@
 import { useSignout } from "@/hooks/MultiPages/HTC/useSignout";
 import { IUser } from "@/models/model";
 import { createTeam } from "@/utils/api/Homepage";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useState } from "react";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 
 const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
   const { handleHardReset } = useSignout();
@@ -24,7 +24,7 @@ const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
         userId: user.id,
         teamTitle: name.trim(),
       });
-      const { data: board } = await axios.post("/api/projects/create", {
+      const { data: board } = await postJsonWithResponse("/api/projects/create", {
         userId: user.id,
         title: name.trim(),
         teamId: teamRes.data.id,
@@ -32,8 +32,8 @@ const NoBoardsEmptyState = ({ user }: { user: IUser }) => {
       });
 
       window.location.assign("/project?id=" + board.id);
-    } catch {
-      toast.error("Couldn't create board. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "create-first-board", fallback: "Couldn't create board. Please try again." });
       setCreating(false);
     }
   };

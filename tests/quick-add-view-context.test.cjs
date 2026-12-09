@@ -253,8 +253,9 @@ test("modal always inherits filtered view defaults and preserves selected tags",
   const project = { project_view: { user_project_views: [{ appliedView: { board_filters: activeFilters } }] } };
   const calls = [];
   const getDefaults = active => { calls.push(active); return defaults.getNewTaskViewDefaults(active); };
-  const evaluate = new Function("createTaskModal", "_currentProject", "getNewTaskViewDefaults", "getActiveFiltersFromProject", "normalizeCreateTaskFormDate", ts.transpileModule(`return (${expression})();`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText);
-  const form = evaluate({}, project, getDefaults, viewHelpers.getActiveFiltersFromProject, value => value);
+  const evaluate = new Function("createTaskModal", "_currentProject", "getNewTaskViewDefaults", "getActiveFiltersFromProject", "createDefaultFormValues", ts.transpileModule(`return (${expression})();`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText);
+  const { createDefaultFormValues } = load("src/hooks/MultiPages/Tasks/createTaskModalStateHelpers.ts", { "@/utils/helperFunctions/Views/ViewsHelperFunctions": viewHelpers, "@/utils/helperFunctions/Views/NewTaskViewDefaults": { getNewTaskViewDefaults: getDefaults }, "@/lib/createTaskFormDate": { normalizeCreateTaskFormDate: value => value } });
+  const form = evaluate({}, project, getDefaults, viewHelpers.getActiveFiltersFromProject, createDefaultFormValues);
   assert.deepEqual(calls, [activeFilters]);
   assert.deepEqual(form.tags, labels);
   assert.deepEqual(form.assignees, assignees);
@@ -265,7 +266,7 @@ test("modal always inherits filtered view defaults and preserves selected tags",
   assert.deepEqual(switchTags({ current: form }, { current: {} }, true, viewDefaults), labels);
   assert.deepEqual(switchTags({ current: { tags: [] } }, { current: { tags: true } }, true, viewDefaults), []);
   const duplicate = { taskLabels: [{ label: labels[0] }], priority, estimate };
-  const duplicateForm = evaluate({ duplicate }, project, getDefaults, viewHelpers.getActiveFiltersFromProject, value => value);
+  const duplicateForm = evaluate({ duplicate }, project, getDefaults, viewHelpers.getActiveFiltersFromProject, createDefaultFormValues);
   assert.deepEqual(calls, [activeFilters, activeFilters]);
   assert.deepEqual(duplicateForm.tags, [labels[0]]);
   assert.deepEqual(duplicateForm.assignees, []);

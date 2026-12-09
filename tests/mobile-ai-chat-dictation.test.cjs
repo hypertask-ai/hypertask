@@ -91,6 +91,7 @@ stubSourceModule(
   "src/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context.tsx",
   {
     useAiChatContext: () => React.useContext(TestChatContext),
+    useComposerChatContext: () => React.useContext(TestChatContext),
   },
 );
 stubSourceModule(
@@ -115,7 +116,7 @@ stubSourceModule("src/hooks/MultiPages/useGetAllTeamsMinimal.ts", {
   useGetAllTeamsMinimal: () => ({ data: [] }),
 });
 stubSourceModule("src/hooks/useFlag.tsx", {
-  useFlag: (key) => key === "htpr-9670-phone-chat-field-mic",
+  useFlag: () => false,
 });
 stubSourceModule("src/utils/aiChat/sortBoardsByRecent.ts", {
   sortBoardsByRecent: (teams) => teams,

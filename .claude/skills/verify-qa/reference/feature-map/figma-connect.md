@@ -6,7 +6,7 @@
 
 ## How to get to it (user POV)
 
-Settings > Accounts (`/settings/accounts`, `src/components/Modals/Settings/AccountsSection.tsx`) shows a **Connected apps** card with a **Figma account** row. The row's button reads **Connect Figma** until the user links an account, then shows the Figma name with **Disconnect**. The button starts OAuth at `/api/figma/oauth/start`; Figma returns to `/api/figma/oauth/callback`, which saves the user's Figma link and bounces back to Settings > Accounts. Linked Figma frames in tickets render through `/api/figma/oembed`, using the user's link when connected. Always on since HTPR-6136; flag removed in HTPR-7402.
+Settings > Accounts (`/settings/accounts`, `src/components/Modals/Settings/AccountsSection.tsx`) shows a **Connected apps** card with a **Figma account** row. The row's button reads **Connect Figma** until the user links an account, then shows the Figma name with **Disconnect**. The button starts OAuth at `/api/figma/oauth/start`; Figma returns to `/api/figma/oauth/callback`, which saves the user's Figma link and bounces back to Settings > Accounts. Linked Figma frames in tickets render as a compact attachment card through `src/app/api/figma/oembed/route.ts`, using the user's link when connected. The card itself is `src/components/RTE/Extensions/FigmaTiptap/figmaCardElement.ts`, mounted by the editor node view in `src/components/RTE/Extensions/FigmaTiptap/index.ts`, and read-only comments hydrate it from `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/InnerHTMLComment.tsx` (mounted by `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentText.tsx`) without booting a full editor. The card paints its header immediately from the URL slug (Figma mark, file title, **Figma** tag, **Open in Figma**, **Live preview**), and only downloads a preview image when the card scrolls near the viewport. Nothing boots Figma's live iframe until someone presses **Live preview**. A disconnected user sees the same header plus a **Connect Figma** link, and the card stays one row when no preview is available. Always on since HTPR-6136; flag removed in HTPR-7402. Card and caching behaviour added in HTPR-10135.
 
 ## Driving it with agent-browser
 
@@ -34,7 +34,14 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - **Connect Figma** bounces straight back with `figma_error=not_configured` (the server lost its Figma keys).
 - Read the card only after the connection fetch returns; while it is in flight the action reads **Loading**, not **Connect Figma**.
 - An unconfigured server renders a disabled `<button>`, not a link, so an `<a href>` selector finds nothing.
-- `/api/figma/oembed` answers 200 `{liveEmbed:true, canConnectFigma:true}` for a user with no Figma link, so a 200 there says nothing about the connection.
+- `/api/figma/oembed` answers 200 `{title, canConnectFigma:true, previewUnavailable:true}` for a user with no Figma link, or a public cover thumbnail when Figma's oEmbed endpoint has one. It never returns `liveEmbed`, so a 200 there says nothing about the connection.
+- A Figma card shows no preview image while the file is private, the user is disconnected, or Figma times out. The card then stays a single header row on purpose.
+- Repeat views make no network call. Previews are cached in browser memory for 10 minutes, in the browser HTTP cache for `max-age=900`, and in Redis for 15 minutes under `figma:preview:v1:<sha256>`, keyed per user, per connected Figma account and per normalised URL, and only after the stored Figma token resolves: a disconnected or reconnected account never reads another account's cached preview.
+- File links read `GET /v1/files/:key?depth=1` for the title and thumbnail, the same `file_content:read` scope the token already has; no `file_metadata:read` call is made.
+- The seeded preview ticket `/detail/project-{id}/1` carries no Figma embed, so a preview run never finds a card there. Prove the feature on preview with three checks instead:
+  - `GET /api/figma/oembed?url=https%3A%2F%2Fwww.figma.com%2Fdesign%2Fabc123456789012345678901%2FPricing-Test` returns HTTP 200 with `"Pricing Test"` and `"previewUnavailable":true` in the body and no `liveEmbed`. Do not require `"canConnectFigma":true` on preview: preview has no Figma OAuth keys, so the card never offers **Connect Figma** there.
+  - `/settings/accounts` shows `"Figma account"` on desktop and on phone.
+  - `/detail/project-{id}/1` loads cleanly on desktop and on phone; do not assert `"Figma"` text on that un-seeded ticket.
 
 ### What proof to collect
 
@@ -43,6 +50,8 @@ Checklist written before QA; screenshots of Settings > Accounts on desktop and p
 ### Automated evidence
 
 `node --test tests/figma-accounts-settings.test.cjs` renders Accounts with mocked connection responses and checks configured OAuth links, the disabled unconfigured button, and the connected name with Disconnect.
+
+`node --test tests/figma-card.test.cjs` covers the ticket card: title from the URL slug, viewport-gated fetch with a 200px root margin, zero iframes until **Live preview**, the compact header-only fallback, two low-priority lazy images, the resolved client cache, and the node view. `node --test tests/figma-oembed-route.test.cjs` covers the route: no `liveEmbed`, 900s cache headers, Redis hits, jpg frames at scale 0.5, node and file lookups, and the disconnected card.
 
 ### Cleanup
 

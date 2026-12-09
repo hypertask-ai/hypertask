@@ -4,7 +4,7 @@ import useHandleMouseGlobal from '@/hooks/General/useHandleMouse';
 import { IProject } from '@/models/model';
 import { inViewObjectAtom, lastUsedBoardsAtom } from '@/store';
 import { returnActiveOrDefaultColumnSections } from '@/utils/helperFunctions/multiPages';
-import axios from 'axios';
+import { postJsonWithResponse } from '@/lib/httpClient';
 import { useFormik } from 'formik';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +99,7 @@ const MoveTaskGlobal = (props: IProps) => {
                 id: inViewObject.taskId,
                 currentProjectId: inViewObject.taskProjectId
             }
-            const response = await axios.post(moveTaskToDifferentBoardAPI, body)
+            const response = await postJsonWithResponse(moveTaskToDifferentBoardAPI, body)
             console.log("🚀 ~ file: index.tsx:60 ~ handleFormSubmit ~ response:", response)
 
             if (response.status === 200) {

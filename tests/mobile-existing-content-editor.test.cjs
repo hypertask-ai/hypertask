@@ -69,8 +69,8 @@ test("mobile existing content opens in a body portal with the approved shell", (
   assert.match(tiptap, /createPortal\([\s\S]*?data-mobile-existing-content-editor[\s\S]*?document\.body/);
   assert.match(tiptap, /mobileEditViewport\.visibleHeight/);
   assert.match(shell, /"Edit description" : "Edit comment"/);
-  assert.match(shell, /"rounded-\[5px\] bg-comment-description"/);
-  assert.match(shell, /"rounded-\[8px\] bg-newcomment-well"/);
+  assert.match(shell, /"rounded-\[4px\] bg-comment-description"/);
+  assert.match(shell, /"rounded-\[4px\] bg-newcomment-well"/);
 });
 
 test("the shared bottom row exposes one plus menu and the approved actions", () => {
@@ -180,7 +180,7 @@ test("late dictation, AI, and upload completion cannot mutate a closed edit", ()
   assert.match(tiptap, /setShouldShowAITaskWriter\(false\)[\s\S]*?await handleSave/);
   assert.match(ai, /requestIdRef\.current \+= 1/);
   assert.match(actions, /audioTiptapCallback && toggleRecording && !hideComposerDictation/);
-  assert.match(actions, /if \(result === false\)[\s\S]*?toast\.error/);
+  assert.match(actions, /if \(result === false\)[\s\S]*?notifyError/);
   assert.match(actions, /catch \(error\)[\s\S]*?handleMobileAttachmentBridgeFailure/);
   assert.match(actions, /handleMobileAttachmentBridgeFailure[\s\S]*?rejectedIds/);
   assert.match(actions, /\.map\(\(\{ id \}\) => id\)/);
@@ -224,7 +224,7 @@ test("comment updates authorize against stored ownership and sync attachments at
   assert.match(tiptap, /attachments_: attachmentFilesForSave/);
   assert.match(save, /updateCommentHandler\(content, id, attachments_\)/);
   assert.match(save, /const shouldSyncAttachments = attachments !== undefined/);
-  assert.match(save, /replaceAttachments: shouldSyncAttachments/);
+  assert.match(save, /commentUpdatePayload\([\s\S]*?shouldSyncAttachments\)/);
   assert.match(commentService, /if \(attachments && replaceAttachments\)/);
   assert.match(commentRoute, /replaceAttachments === true && attachments === undefined/);
   assert.match(commentService, /findFirst\(\{[\s\S]*?where: \{ id: commentId, creatorId: userId, task: \{ project: projectContentAccessWhere\(userId, agentId, teamScope\) \} \}/);

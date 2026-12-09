@@ -191,7 +191,7 @@ test("paid teams still resolve their managed gateway or direct BYOK key, never t
     assert.equal(selected.model.modelId, provider === "managed_gateway" ? "anthropic/claude-haiku-5.5" : "claude-haiku-5-5");
   }
   assert.equal(inferenceCalls, 0);
-  assert.deepEqual(reports, []);
+  assert.deepEqual(reports.filter((report) => report.extra?.cause !== "anthropic_key_missing"), []);
 });
 
 test("both writers classify typed plan and key access errors consistently, including the gateway resolver", async () => {

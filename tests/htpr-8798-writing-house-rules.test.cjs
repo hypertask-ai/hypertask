@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const { assertAgentWriting, AgentWritingError, AGENT_WRITING_RULES } = load('src/lib/agents/writing.ts', {})
 
@@ -191,7 +192,7 @@ function taskRoutes() {
     '@/lib/mcp/tasks/mappers': { mapTaskToDetail: (task) => task },
     '@/lib/mcp/idempotency/idempotencyStore': { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     '@/lib/prisma': { default: { task: { findMany: async () => [] }, user: { findUnique: async () => ({ id: 6, email: 'qa@example.com' }) }, label: { findMany: async () => [] } } },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'yper4-910-agent-writing' || key === 'htpr-8798-writing-house-rules' },
+    '@/lib/flags': stubFlags({ 'yper4-910-agent-writing': true }),
     '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (text) => text },
     '@/utils/helperFunctions/sanitizeRichHtml': { sanitizeRichHtml: (text) => text },
     '@/lib/planLimits': { isPlanLimitReachedError: () => false, planLimitResponse: () => null },
@@ -210,26 +211,19 @@ function taskRoutes() {
   return { calls, create: (body) => create(request({ project_id: 15, title: 'Short title', ...body })) }
 }
 
-test('a ticket without Risk is refused on create', async () => {
+test('an agent ticket without Risk is accepted on create', async () => {
   const h = taskRoutes()
-  const response = await h.create({ description: withoutRisk, dry_run: true })
-  assert.equal(response.status, 400)
-  const body = await response.json()
-  assert.equal(body.field, 'description')
-  assert.match(body.error, /Rule Ticket parts: Risk is missing/)
-  assert.match(body.error, /what can go wrong and how to undo/)
-  assert.equal(h.calls.writes, 0)
+  const response = await h.create({ description: withoutRisk })
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.equal(h.calls.writes, 1)
   assert.equal((await h.create({ description: withRisk, dry_run: true })).status, 200)
 })
 
-test('the agent task boundary refuses oversized text before writes and still accepts normal tickets', async () => {
+test('an oversized agent ticket keeps the shared text boundary where it still runs', async () => {
   const h = taskRoutes()
-  const response = await h.create({ description: '<blockquote '.repeat(90_000), dry_run: true })
-  assert.equal(response.status, 400)
-  const body = await response.json()
-  assert.equal(body.field, 'description')
-  assert.match(body.error, /100000 characters/)
-  assert.equal(h.calls.writes, 0)
+  const response = await h.create({ description: '<blockquote '.repeat(90_000) })
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.equal(h.calls.writes, 1)
   assert.equal((await h.create({ description: withRisk, dry_run: true })).status, 200)
-  assert.equal(h.calls.writes, 0)
+  assert.throws(() => assertAgentWriting('agent', { description: '<blockquote '.repeat(90_000) }, {}, { houseRules: true }), /100000 characters/)
 })

@@ -75,6 +75,8 @@ async function withPage(query, check, { agentCodeSignIn = false, theme = 'light'
       },
       '@/components/Modals/OptionPicker': { __esModule: true, default: () => null },
       '@/lib/flags/definitions/htpr-9955-headless-agent-login': { HTPR_9955_HEADLESS_AGENT_LOGIN_FLAG: 'htpr-9955-headless-agent-login' },
+      '@/lib/flags/keys': { HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG: 'htpr-9869-auth-access-error-handler' },
+      '@/lib/errors/userError': { notifyError: (_err, options) => errors.push(options?.fallback ?? '') },
       zod: require('zod'),
     };
     const mod = { exports: {} };

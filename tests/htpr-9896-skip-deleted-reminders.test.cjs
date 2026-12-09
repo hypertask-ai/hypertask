@@ -22,7 +22,6 @@ async function sweepOnce(reminders, { skipDeleted = true } = {}) {
   const noop = async () => 0;
   const mocks = {
     "@/lib/flags": {
-      HTPR_7042_NEON_WORK_AVOIDANCE_FLAG: "htpr-7042-neon-work-avoidance",
       HTPR_9896_SKIP_DELETED_REMINDERS_FLAG: "htpr-9896-skip-deleted-reminders",
       isFeatureEnabled: async (key) => key === "htpr-9896-skip-deleted-reminders" && skipDeleted,
     },

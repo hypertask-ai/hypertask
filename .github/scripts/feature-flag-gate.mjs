@@ -1,18 +1,22 @@
 import { writeFileSync } from "node:fs";
 import { posix as pathPosix } from "node:path";
 import { typescript, git, parseFlagRegistry, parseDefinitions, unwrapExpr, isBindingWrite, assertAddedFlagReleaseRisks, flagDefinitionPaths, parseFlagFile } from "./feature-flag-registry.mjs";
+import { foldFlagOnExtended } from "./fold-flag-on.mjs";
 
 const EXEMPT_TAGS = new Set(["BUGFIX", "INFRA", "AI CHAT", "SPEED", "COST", "POLISH", "CLEANUP"]);
 const GUARDED_TAGS = new Set(["SPEED", "COST", "POLISH", "CLEANUP"]);
 const WIDENING_CHECKED_TAGS = new Set(["BUGFIX", "INFRA", "SPEED", "COST", "POLISH", "CLEANUP"]);
 const CROSS_CHECK_LINE_BUDGET = 150;
 const FLAG_CEILING_PATH = ".github/scripts/feature-flag-ceiling.json";
+const OPT_IN_REASON = "Feature flags are opt-in for routine changes; no high-risk money, access, deletion, email, or root hydration path changed.";
 const HIGH_RISK_TOKENS = new Set([
   "billing", "stripe", "subscription", "subscriptions", "checkout", "payment", "payments", "invoice", "invoices",
   "auth", "oauth", "rbac", "permission", "permissions", "access",
   "delete", "deleted", "deletion", "erase", "purge",
   "email", "emails", "mail", "mailer", "mailers", "smtp",
 ]);
+const HIGH_RISK_CONTENT =
+  /\b(?:stripe|settleSeatBillingWrite|getProjectWhere|projectContentAccessWhere|hasProjectAccess|requireAuth|verifyMcpToken|permanentlyDelete|sendEmail|sendMail|nodemailer|resend)\b|\.delete(?:Many)?\s*\(/i;
 const FLAG_KEY_MODULES = new Set(["@/lib/flags", "@/lib/flags/keys"]);
 const UI_INCLUDE = [
   /^src\/components\//,
@@ -54,6 +58,12 @@ function isUiFile(path) {
 function isHighRiskPath(path) {
   const tokens = path.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/);
   return tokens.some((token) => HIGH_RISK_TOKENS.has(token));
+}
+
+function hasHighRiskDiffContent(diffBase, headSha, path) {
+  if (retiredKeyLinesOnly(diffBase, headSha, path)) return false;
+  const diff = git(["diff", "--unified=0", "--no-renames", `${diffBase}...${headSha}`, "--", path]);
+  return diff.split("\n").some((row) => /^[+-](?!\+\+ |-- )/.test(row) && HIGH_RISK_CONTENT.test(row));
 }
 
 function isServerFile(path) {
@@ -2015,11 +2025,21 @@ export function validateFlagCeiling({ baseSha, headSha, changedFiles }) {
   }
 }
 
+const FLAG_METADATA_PATHS = new Set([
+  "src/lib/flags/definitions.ts",
+  "src/lib/flags/keys.ts",
+  "src/lib/flags/keys.generated.ts",
+]);
+
+function isFlagMetadataFile(path) {
+  return path.startsWith("src/lib/flags/definitions/") || FLAG_METADATA_PATHS.has(path);
+}
+
 function runtimeFilesFrom(changedFiles) {
   return changedFiles.filter((path) =>
     /^src\//.test(path) && /\.[jt]sx?$/.test(path) &&
     !/(^|\/)tests?\//.test(path) && !/\.(test|spec)\.[jt]sx?$/.test(path) &&
-    !/\.stories\.[jt]sx?$/.test(path));
+    !/\.stories\.[jt]sx?$/.test(path) && !isFlagMetadataFile(path));
 }
 
 function currentProductionSha(baseSha) {
@@ -2193,6 +2213,7 @@ function flagCall(initializer, symbol, checker) {
 }
 
 export function forceFlagOn(path, source, symbol) {
+  if (!source.includes(symbol)) return source;
   const file = parseSource(path, source);
   if (!file) return null;
   const options = { noResolve: true, allowJs: true, jsx: typescript.JsxEmit.Preserve, target: typescript.ScriptTarget.Latest };
@@ -2412,12 +2433,44 @@ function retiredFlagLinesOnly(base, head, keys) {
   return stripped === base;
 }
 
-function sameJsonWithoutKey(base, head, keys) {
+function addedRetiredKeys(base, head) {
+  const patterns = [
+    /export const RETIRED_FEATURE_FLAG_KEYS = new Set\(\[([\s\S]*?)\]\);/,
+    /const RETIRED_CLIENT_FEATURE_FLAGS = \{([\s\S]*?)\} as const;/,
+  ];
+  const keys = new Set();
+  for (const pattern of patterns) {
+    const before = pattern.exec(base)?.[1] ?? "";
+    const after = pattern.exec(head)?.[1] ?? "";
+    for (const [, key] of after.matchAll(/"([^"]+)"/g)) {
+      if (!before.includes(`"${key}"`)) keys.add(key);
+    }
+  }
+  return [...keys];
+}
+
+function retiredKeyLinesOnly(diffBase, headSha, path) {
+  if (path !== "src/lib/flags.ts") return false;
+  const base = showAt(diffBase, path);
+  const head = showAt(headSha, path);
+  if (base == null || head == null) return false;
+  const keys = addedRetiredKeys(base, head);
+  return keys.length > 0 && retiredFlagLinesOnly(base, head, keys);
+}
+
+function sameJsonWithoutKey(base, head, keys, defaultModes = new Map()) {
   try {
     const before = JSON.parse(base);
     const after = JSON.parse(head);
-    if (!after?.modes || keys.some((key) => before?.modes?.[key] !== "EVERYONE")) return false;
-    for (const key of keys) delete before.modes[key];
+    if (!after?.modes) return false;
+    for (const key of keys) {
+      if (Object.hasOwn(before?.modes ?? {}, key)) {
+        if (before.modes[key] !== "EVERYONE") return false;
+        delete before.modes[key];
+      } else if (defaultModes.get(key) !== "EVERYONE") {
+        return false;
+      }
+    }
     return JSON.stringify(before) === JSON.stringify(after);
   } catch {
     return false;
@@ -2469,6 +2522,7 @@ function grepHits(ref, token) {
 
 function singleFlagRemoval({ diffBase, headSha, keys }) {
   const symbols = [];
+  const defaultModes = new Map();
   const definitionPaths = keys.map((key) => `src/lib/flags/definitions/${key}.ts`);
   const modeFiles = keys.map((key) => `e2e/smoke/flag-modes/${key}.json`);
   for (const [index, key] of keys.entries()) {
@@ -2477,6 +2531,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       const parsed = parseFlagFile(showAt(diffBase, definitionPaths[index]), definitionPaths[index]);
       if (parsed.definition.key !== key || (keys.length > 1 && parsed.definition.releaseRisk?.highRisk)) return null;
       symbols.push(parsed.identifier);
+      defaultModes.set(key, parsed.definition.defaultMode ?? null);
     } catch {
       return null;
     }
@@ -2501,8 +2556,12 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
       continue;
     }
     if (row.path === modesPath) {
-      if (row.status !== "M" || !sameJsonWithoutKey(showAt(diffBase, modesPath), showAt(headSha, modesPath), keys)) return null;
+      if (row.status !== "M" || !sameJsonWithoutKey(showAt(diffBase, modesPath), showAt(headSha, modesPath), keys, defaultModes)) return null;
       sawModes = true;
+      continue;
+    }
+    if (row.path === FLAG_CEILING_PATH) {
+      if (row.status !== "M") return null;
       continue;
     }
     if (modeFiles.includes(row.path)) {
@@ -2536,9 +2595,24 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     const head = showAt(headSha, row.path);
     if (base == null || head == null) return null;
     const folded = symbols.reduce((cur, symbol) => cur == null ? null : forceFlagOn(row.path, cur, symbol), base);
-    if (folded == null || folded !== head || folded === base) return null;
+    const matchesForce = folded != null && folded === head && folded !== base;
+    const extended = matchesForce ? folded : symbols.reduce((cur, symbol) => cur == null ? null : foldFlagOnExtended(row.path, cur, symbol, typescript), base);
+    const matchesExtended = extended != null && extended === head && extended !== base;
+    if (!matchesForce && !matchesExtended) return null;
   }
-  if (sawDefinitions.size !== keys.length || !sawModes || !sawFlags || migrations > 1 || (keys.length > 1 && migrations !== 1)) return null;
+  let baseModes = {};
+  try {
+    baseModes = JSON.parse(showAt(diffBase, modesPath))?.modes ?? {};
+  } catch {
+    baseModes = {};
+  }
+  const keysInModes = keys.filter((key) => Object.hasOwn(baseModes, key));
+  if (keysInModes.length > 0) {
+    if (!sawModes) return null;
+  } else if (sawModes || !keys.every((key) => defaultModes.get(key) === "EVERYONE")) {
+    return null;
+  }
+  if (sawDefinitions.size !== keys.length || !sawFlags || migrations > 1 || (keys.length > 1 && migrations !== 1)) return null;
   for (const modeFile of modeFiles) {
     if (showAt(diffBase, modeFile) != null && !rows.some((row) => row.path === modeFile && row.status === "D")) return null;
   }
@@ -2563,6 +2637,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const uiFiles = changedFiles.filter(isUiFile);
   const layoutHydrationFiles = changedFiles.filter(isLayoutHydrationFile);
   const runtimeFiles = runtimeFilesFrom(changedFiles);
+  const highRiskFiles = runtimeFiles.filter((path) => isHighRiskPath(path) || hasHighRiskDiffContent(diffBase, headSha, path));
   if (touchesFlagDefinitions(changedFiles) || changedFiles.includes(FLAG_CEILING_PATH)) {
     try {
       validateFlagCeiling({ baseSha, headSha, changedFiles });
@@ -2579,7 +2654,7 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   }
   const serverFiles = changedFiles.filter(isServerFile).filter((path) =>
     git(["ls-tree", "--name-only", headSha, "--", path]).trim());
-  if (uiFiles.length === 0 && serverFiles.length === 0) {
+  if (uiFiles.length === 0 && serverFiles.length === 0 && highRiskFiles.length === 0) {
     return { pass: true, ownerReview: null, reason: "No changed file matches the UI/server-change path filter." };
   }
 
@@ -2599,8 +2674,8 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
   const titleMatch = title.match(/^(?:HTPR|HYFA|HYCI)-(\d+) \[([^\]]+)\] \S/);
   const autoRevert = isVerifiedAutoRevert(title, baseSha, headSha);
   const tag = titleMatch?.[2] ?? null;
+  const requiresFlag = !autoRevert && (highRiskFiles.length > 0 || layoutHydrationFiles.length > 0);
   if (GUARDED_TAGS.has(normalizePolicyToken(tag)) && !autoRevert && !hasAiChatLabel(labels)) {
-    const highRiskFiles = runtimeFiles.filter(isHighRiskPath);
     if (highRiskFiles.length > 0) {
       return failure(
         `[${tag}] touches money, access, permanent deletion or customer email code (${highRiskFiles.slice(0, 5).join(", ")}), ` +
@@ -2616,15 +2691,11 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         `(over the ${CROSS_CHECK_LINE_BUDGET}-line budget). Retitle it as [FEATURE] with a feature flag or split it.`,
       );
     }
-    return {
-      pass: true,
-      ownerReview: "exempt-ui",
-      reason: `[REFACTOR] is exempt (${uiAdded} UI lines added, ${moved} moved, ${newLines} new, ${riskyNew} risky new).`,
-    };
+    if (!requiresFlag) return { pass: true, ownerReview: "exempt-ui", reason: `[REFACTOR] is exempt (${uiAdded} UI lines added, ${moved} moved, ${newLines} new, ${riskyNew} risky new).` };
   }
   const titleExempt = isExemptTitleTag(tag, layoutHydrationFiles.length > 0);
   const aiChatLabel = hasAiChatLabel(labels);
-  const exempt = autoRevert || titleExempt || aiChatLabel;
+  const exempt = !requiresFlag && (autoRevert || titleExempt || aiChatLabel);
   let widened = null;
   if (exempt) {
     const uiAdded = git(["diff", "--numstat", "--no-renames", `${diffBase}...${headSha}`])
@@ -2687,6 +2758,9 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     if (added.length > 0 && added.some((key) => !key.startsWith(ticketPrefix))) {
       return failure(`New feature flag keys must start with ${ticketPrefix} to match this pull request.`);
     }
+    if (!requiresFlag && added.length === 0 && !widened) {
+      return { pass: true, ownerReview: "exempt-ui", reason: OPT_IN_REASON };
+    }
     const ticketKeys = new Set(headDefinitions.keys.filter((key) => key.startsWith(ticketPrefix)));
     const requiredUiFiles = uiFiles.filter((path) => {
       try {
@@ -2698,8 +2772,10 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
     });
     let hasServerGate = false;
     const coveredUiFiles = new Set();
+    const gatedFiles = new Set();
+    const gatedKeys = new Set();
     const layoutGatedKeys = new Set();
-    let matchedGate = null;
+    const highRiskGatedKeys = new Set();
 
     for (const path of runtimeFiles) {
       try {
@@ -2717,17 +2793,14 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         diffBase,
       );
       if (key) {
+        gatedFiles.add(path);
+        gatedKeys.add(key);
         if (isServerFile(path)) hasServerGate = true;
         const covered = runtimeGateCoveredUiFiles(headSha, path, uiFiles);
         if (layoutHydrationFiles.some((hydrationPath) => covered.has(hydrationPath))) layoutGatedKeys.add(key);
-        for (const uiPath of covered) coveredUiFiles.add(uiPath);
-        if ((covered.size > 0 || isServerFile(path)) && !matchedGate) matchedGate = { key, path };
+        if (highRiskFiles.includes(path) || highRiskFiles.some((hr) => covered.has(hr))) highRiskGatedKeys.add(key);
+        for (const uiPath of covered) { coveredUiFiles.add(uiPath); gatedFiles.add(uiPath); }
       }
-    }
-    if (serverFiles.length > 0 && !hasServerGate) {
-      return failure(`[${tag}] changes server behavior (${serverFiles.slice(0, 5).join(", ")}) without a ticket-specific server flag. ` +
-        `Define src/lib/flags/definitions/${ticketPrefix}<name>.ts and call isFeatureEnabled from @/lib/flags ` +
-        "with that key on an added or modified server line controlling the behavior.");
     }
     for (const key of layoutGatedKeys) {
       const defaultMode = headDefinitions.defaultModes.get(key);
@@ -2739,40 +2812,63 @@ export function evaluate({ title, baseSha, headSha, labels = [] }) {
         );
       }
     }
-    if (matchedGate && (requiredUiFiles.length === 0 ||
-        requiredUiFiles.every((path) => coveredUiFiles.has(path)))) {
-      return {
-        pass: true,
-        ownerReview: "feature-gated-ui",
-        reason: `[${tag}] calls ticket-specific feature gate ${matchedGate.key} in changed code covering the changed server behavior and every UI entry from ${matchedGate.path}.`,
-      };
+    if (requiresFlag) {
+      const requiredFiles = [...new Set([...highRiskFiles, ...layoutHydrationFiles])].filter((path) => showAt(headSha, path) != null);
+      const ungated = requiredFiles.filter((path) => !gatedFiles.has(path));
+      if (ungated.length > 0) {
+        if (ungated.some((path) => layoutHydrationFiles.includes(path))) {
+          return failure(
+            `[${tag}] changes server screen snapshots or the root provider that drive client layout ` +
+            `(${ungated.slice(0, 5).join(", ")}) without a ticket-specific feature flag. ` +
+            "src/lib/firstScreen/* and src/utils/Providers.tsx shape the hydrated board and sidebar for every user, " +
+            `so they need an OWNER_AND_QA feature flag even on [SPEED] pull requests. Define ` +
+            `src/lib/flags/definitions/${ticketPrefix}<name>.ts and call useFlag/isFeatureEnabled.`,
+          );
+        }
+        return failure(
+          `[${tag}] changes money, access, permanent deletion, customer email or root layout hydration code ` +
+          `(${ungated.slice(0, 5).join(", ")}) without a ticket-specific feature flag. Define ` +
+          `src/lib/flags/definitions/${ticketPrefix}<name>.ts, gate every changed high-risk file with useFlag/isFeatureEnabled, ` +
+          'and set defaultMode: "OWNER_AND_QA" for src/lib/firstScreen/* and src/utils/Providers.tsx.',
+        );
+      }
+      for (const key of highRiskGatedKeys) {
+        const defaultMode = headDefinitions.defaultModes.get(key);
+        if (defaultMode !== "OWNER_AND_QA") {
+          return failure(
+            `[${tag}] gates changed high-risk files (${highRiskFiles.slice(0, 5).join(", ")}) with feature flag ${key}, ` +
+            `which defaults to ${defaultMode ?? "an unknown mode"}. High-risk money, access, permanent deletion and ` +
+            'customer email changes must set defaultMode: "OWNER_AND_QA".',
+          );
+        }
+      }
+      return { pass: true, ownerReview: "feature-gated-ui", reason: `[${tag}] gates every changed high-risk file (${requiredFiles.slice(0, 5).join(", ")}) with ticket-specific feature flag ${[...gatedKeys].join(", ")}.` };
+    }
+    if (serverFiles.length > 0 && !hasServerGate) {
+      return failure(`[${tag}] changes server behavior (${serverFiles.slice(0, 5).join(", ")}) without a ticket-specific server flag. ` +
+        `Define src/lib/flags/definitions/${ticketPrefix}<name>.ts and call isFeatureEnabled from @/lib/flags ` +
+        "with that key on an added or modified server line controlling the behavior.");
+    }
+    if (widened && !(gatedKeys.size > 0 && requiredUiFiles.every((path) => coveredUiFiles.has(path)))) {
+      return failure(
+        `[${tag}] shows existing UI in new places or to more users (${widened}) without a flag.` +
+        " Legal, privacy, compliance and urgent work still need a flag. Add " +
+        `src/lib/flags/definitions/${title.slice(0, 4).toLowerCase()}-${titleMatch[1]}-<name>.ts ` +
+        '(kind "bugfix" only if it restores intended behaviour) and gate the change with useFlag/isFeatureEnabled.',
+      );
+    }
+    if (added.length > 0) {
+      const unused = added.filter((key) => !gatedKeys.has(key));
+      if (unused.length > 0) return failure(`New feature flag ${unused[0]} is not called from changed code. New flags must call useFlag/isFeatureEnabled on an added or modified source line.`);
+      const uncoveredUi = requiredUiFiles.filter((path) => !coveredUiFiles.has(path));
+      if (uncoveredUi.length > 0) {
+        return failure(`[${tag}] adds feature flag ${added[0]} but does not gate every changed UI file (${uncoveredUi.slice(0, 5).join(", ")}) with it.`);
+      }
+      return { pass: true, ownerReview: "feature-gated-ui", reason: `[${tag}] calls ticket-specific feature gate ${[...gatedKeys].join(", ")} in changed code.` };
     }
   } catch (error) {
     return failure(`Feature flag files or imports could not be parsed safely: ${error.message}`);
   }
-
-  if (widened) {
-    return failure(
-      `[${tag}] shows existing UI in new places or to more users (${widened}) without a flag.` +
-      " Legal, privacy, compliance and urgent work still need a flag. Add " +
-      `src/lib/flags/definitions/${title.slice(0, 4).toLowerCase()}-${titleMatch[1]}-<name>.ts ` +
-      '(kind "bugfix" only if it restores intended behaviour) and gate the change with useFlag/isFeatureEnabled.',
-    );
-  }
-  const shownFiles = `${uiFiles.slice(0, 5).join(", ")}${uiFiles.length > 5 ? ", ..." : ""}`;
-  if (layoutHydrationFiles.length > 0) {
-    return failure(
-      `[${tag}] changes server screen snapshots or the root provider that drive client layout (${shownFiles}). ` +
-      "src/lib/firstScreen/* and src/utils/Providers.tsx shape the hydrated board and sidebar for every user, " +
-      `so they need an OWNER_AND_QA feature flag even on [SPEED] pull requests. Define ` +
-      `src/lib/flags/definitions/${title.slice(0, 4).toLowerCase()}-${titleMatch[1]}-<name>.ts and gate the ` +
-      "change with useFlag/isFeatureEnabled.",
-    );
-  }
-  return failure(
-    `[${tag}] touches UI files (${shownFiles}) without a feature flag. Define a ticket-specific key in ` +
-    "FEATURE_FLAG_DEFINITIONS and call useFlag/isFeatureEnabled with that key on an added or modified source line.",
-  );
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -1,34 +1,21 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => (name in mocks ? { __esModule: true, ...mocks[name] } : require(name)), exports);
-  return exports;
-}
-
-const hydrated = load("src/hooks/General/useHydrated.ts", {});
-const { useTaskDetailMetaField } = load("src/lib/useTaskDetailMetaField.ts", {
+const hydrated = loadModule("src/hooks/General/useHydrated.ts", {});
+const { useTaskDetailMetaField } = loadModule("src/lib/useTaskDetailMetaField.ts", {
   "@/hooks/General/useAuth": { useAuth: () => ({ authenticatedUserId: 985 }) },
   "@/hooks/General/useHydrated": hydrated,
   "@/hooks/useFlag": { useFlag: () => false, useFlagReady: () => true },
   "@/lib/flags/keys": { HTPR_7009_DEDUPE_TASK_DETAIL_READS_FLAG: "htpr-7009" },
   "@/lib/taskDetailReads": { fetchTaskDetailMeta: async () => ({ labels: serverLabels }), shouldRefetchDetailOnMount: true },
 });
-const { shouldDehydratePersistedQuery } = load("src/utils/queryPersistence.ts", {});
+const { shouldDehydratePersistedQuery } = loadModule("src/utils/queryPersistence.ts", {});
 
 const TASK_ID = 64911;
 const serverLabels = [{ id: "bug", name: "Bug" }];

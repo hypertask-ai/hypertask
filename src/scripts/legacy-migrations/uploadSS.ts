@@ -44,7 +44,6 @@ export const uploadAttachmentsToS3= async(files:File[], taskId:number):Promise<a
   } catch (error) {
     console.error('Error uploading files:', error);
     throw error;
-    return []
   }
 }
 

@@ -37,15 +37,10 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/flags/keys") return keys;
     if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
     if (id === "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys") return { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG: "htpr-8260-ctrlj-composer-keys" };
-    if (id === "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette") return { HTPR_8945_CTRL_TAB_PALETTE_FLAG: "htpr-8945-ctrl-tab-palette" };
-    if (id === "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs") return { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG: "htpr-8931-ctrlk-integrated-tabs" };
     if (id === "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer") return { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" };
     if (id === "@/lib/flags/definitions/htpr-9021-no-empty-chats") return { HTPR_9021_NO_EMPTY_CHATS_FLAG: "htpr-9021-no-empty-chats" };
-    if (id === "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing") return { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG: "htpr-8095-task-create-ai-step-timing" };
-    if (id === "@/lib/flags/definitions/htpr-9300-compose-cached-open") return { HTPR_9300_COMPOSE_CACHED_OPEN_FLAG: "htpr-9300-compose-cached-open" };
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
-    if (id === "@/lib/flags/definitions/htpr-8943-ctrlk-tabs-on-top") return { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG: "htpr-8943-ctrlk-tabs-on-top" };
     if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
     if (id === "@/lib/configs/composeWriterFooterKeys") return jiti(path.join(root, "src/lib/configs/composeWriterFooterKeys.ts"));
     if (id === "@/lib/net/downloadWithoutBrotli") return { downloadWithoutBrotli: undefined };
@@ -156,7 +151,9 @@ function writerPreparation(options = {}) {
   const retrieval = [], parts = [];
   const prompts = jiti(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts"));
   const run = load("src/app/api/ai/_lib/taskWriterRun.ts", {
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (flag) => [keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7312_CTRLJ_SKILLS_FLAG].includes(flag) },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async (flag) => flag === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG },
+    "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
+    "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
     "@/lib/ai/taskWriterDueDate": {}, "@/lib/ai/composeTaskTarget": {},
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
@@ -255,8 +252,8 @@ test("JSON and HTML writer headers round-trip Unicode identities, never bodies o
   } finally { global.DOMParser = oldParser; global.fetch = oldFetch; dom.window.close(); }
 });
 
-test("writer metadata omits flag-off, non-opted-in, unknown and oversized skills; malformed headers degrade safely", async () => {
-  for (const config of [{ enabled: false }, { optedIn: false }, { skills: [] }, { skills: Array.from({ length: 16 }, (_, id) => ({ ...skill, id: id + 1, name: "深".repeat(200) })) }]) {
+test("writer metadata omits non-opted-in, unknown and oversized skills; malformed headers degrade safely", async () => {
+  for (const config of [{ optedIn: false }, { skills: [] }, { skills: Array.from({ length: 16 }, (_, id) => ({ ...skill, id: id + 1, name: "深".repeat(200) })) }]) {
     for (const json of [true, false]) {
       const response = await writerResponse({ ...config, json });
       assert.equal(response.headers.get(metadata.TASK_WRITER_SKILLS_HEADER), null);
@@ -296,7 +293,7 @@ async function withCompose(options, check) {
   const set = (atom, next) => { const value = typeof next === "function" ? next(get(atom)) : next; if (atom === atoms.composeTaskChatIntroAtom && value) introWrites.push(value); values.set(atom, value); subscribers.forEach((fn) => fn()); };
   const setters = new Map(Object.values(atoms).map((atom) => [atom, (next) => set(atom, next)]));
   const state = { useRecoilValue: (atom) => React.useSyncExternalStore(subscribe, () => get(atom)), useSetRecoilState: (atom) => setters.get(atom), useRecoilState: (atom) => [React.useSyncExternalStore(subscribe, () => get(atom)), setters.get(atom)] };
-  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7312_CTRLJ_SKILLS_FLAG, keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG]);
+  const flags = new Set([keys.HTPR_7736_CHAT_FOLLOWS_TASK_FLAG, keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG, keys.HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG]);
   if (options.enabled !== false) flags.add(flag);
   if (options.paged) flags.add(keys.HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   for (const key of options.extraFlags ?? []) flags.add(key);
@@ -370,10 +367,12 @@ async function withCompose(options, check) {
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ updateTaskInCache() {} }) },
     "@/lib/navigation/cachedTaskDetail": { cachedTaskDetailKey: () => ["task-43"], openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false },
     "@/lib/realtime/taskDetailRefresh": { preserveTaskAssigneesChangedDuringFetch: (_current, saved) => saved, refreshTaskDetailQueryCache: async () => {}, shouldPreserveTaskEditorContent: () => false, mergeRealtimeTaskDetail: (_current, saved) => saved },
-    "@/lib/ai/composeTaskBoard": {}, "./composeBoardTarget": { resolveComposeBoardTarget: () => ({ boardId: 15, showChip: false }) },
+    "@/lib/ai/composeTaskBoard": { matchComposeTaskBoard: () => undefined }, "./composeBoardTarget": { resolveComposeBoardTarget: () => ({ boardId: 15, showChip: false }) },
     "@/components/Common/Tooltip": { default: () => null },
-    "@/components/AI_CHAT/ChatScopeChip": {}, "@/components/Modals/MoveTaskToBoard": {},
+    "@/components/AI_CHAT/ChatScopeChip": { ChatScopeChip: React.forwardRef(() => null) }, "@/components/Modals/MoveTaskToBoard": { default: () => null },
     "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu": { useSkillSlashMenu: () => ({ onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, menu: null }) },
+    "./useComposeMentionMenu": { useComposeMentionMenu: () => ({ open: false, onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, reset() {}, mentions: [], menu: null }) },
+    "@/lib/ai/taskWriterMentions": { composeTaskMentionKey: (mention) => mention.kind === "person" ? `person:${mention.userId}` : `agent:${mention.agentId}` },
     "@/lib/createTaskAttachmentUploads": { discardUnboundCreateTaskUploads() {} },
   }).default;
   global.fetch = async (url, init) => {
@@ -611,7 +610,7 @@ test("flag definition and generated registry use the designed Owner + QA rollout
   assert.equal(definition.key, flag);
   assert.equal(definition.kind, "feature");
   assert.equal(definition.defaultMode, "EVERYONE");
-  assert.deepEqual(definition.related, ["htpr-7312-ctrlj-skills", "htpr-7317-ctrlj-ticket-questions"]);
+  assert.deepEqual(definition.related, ["htpr-7317-ctrlj-ticket-questions"]);
   assert.equal(definition.releaseRisk.risk, "small");
   assert.ok(definition.releaseRisk.reason.trim());
   assert.equal(keys.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, flag);

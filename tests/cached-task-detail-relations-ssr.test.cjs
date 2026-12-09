@@ -1,8 +1,7 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 
 const root = path.resolve(__dirname, "..");
@@ -32,13 +31,16 @@ function load({ task = null } = {}) {
     "@/lib/flags/definitions/htpr-7339-agent-pulse-dot": { HTPR_7339_AGENT_PULSE_DOT_FLAG: "htpr-7339-agent-pulse-dot" },
   };
   mocks["@/utils/controllers/projects/getAllIncludes"] = require("./task-route-loader.cjs").load("src/utils/controllers/projects/getAllIncludes.ts", mocks);
-  const source = fs.readFileSync(path.join(root, file), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(name => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
+  mocks["./loadHelpers"] = loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", {
+    "@/lib/agents/publicAgent": mocks["@/lib/agents/publicAgent"],
+    "@/lib/agents/visibility": mocks["@/lib/agents/visibility"],
+  });
+  const exports = loadModule(file, new Proxy(mocks, {
+    has(target, name) {
+      assert.ok(name in target, `Unexpected dependency: ${name}`);
+      return Reflect.has(target, name);
+    },
+  }));
   return { ...exports, queries, flagCalls };
 }
 

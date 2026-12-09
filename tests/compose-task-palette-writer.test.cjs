@@ -57,7 +57,7 @@ test('switch and Ctrl+K/Ctrl+J toggle modes inside the palette without losing th
 test('pending creation blocks tab clicks and dismissing Search commands without losing the retry draft', async (t) => {
   await withPalette(t, { tab: 'compose', dismissCommand: true }, async ({ type, press, clickTab, fail, input, values }) => {
     await type('Keep this retry draft');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.ok([...document.querySelectorAll('[role="tab"]')].every((tab) => tab.disabled));
     await clickTab('Search');
     assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
@@ -79,7 +79,7 @@ test('late creation success or failure cannot override navigation after Compose 
   for (const succeeds of [false, true]) {
     await withPalette(t, { tab: 'compose', strict: true }, async ({ type, press, finish, fail, set, values, navigations, cacheAdds, viewedTasks }) => {
       await type('Create without stealing navigation');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       await React.act(async () => set('showCommandsAtom', { show: false, mode: 0 }));
       if (succeeds) await finish();
       else await fail();
@@ -95,7 +95,7 @@ test('late creation success or failure cannot override navigation after Compose 
 test('Enter sends the current board and opens its detail with regular task-scoped chat and exact no-model greeting', async (t) => {
   await withPalette(t, { tab: 'compose' }, async ({ type, press, requests, finish, navigations, values, cacheAdds, viewedTasks, capture }) => {
     await type('Fix login button spacing');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests.length, 1);
     assert.equal(requests[0].body.project.id, 7);
     assert.equal(requests[0].body.viewProject, values.get('currentProjectAtom'));
@@ -127,7 +127,7 @@ for (const ticketQuestions of [true, false]) {
     await withPalette(t, { tab: 'compose', ticketQuestions }, async ({ type, press, finish, values }) => {
       assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), null);
       await type('Fix login button spacing');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       await finish();
       assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), ticketQuestions ? 91 : null);
       assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
@@ -138,7 +138,7 @@ for (const ticketQuestions of [true, false]) {
 test('non-board page uses previousBoard instead of stale currentProject and reports raw fallback in chat', async (t) => {
   await withPalette(t, { url: '/settings', previousBoard: 'project-8|&|view', tab: 'compose', clientCookies: { parseClientCookies: () => ({ previousBoard: 'project-8|&|view' }), setClientCookie() {}, destroyClientCookie() {} } }, async ({ type, press, requests, finish, navigations, values }) => {
     await type('Raw note');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests[0].body.project.id, 8);
     assert.equal(requests[0].body.viewProject, undefined);
     await finish(true);
@@ -150,7 +150,7 @@ test('non-board page uses previousBoard instead of stale currentProject and repo
 test('create failure keeps the palette open, text unchanged and retry available', async (t) => {
   await withPalette(t, { tab: 'compose' }, async ({ type, press, fail, input, requests, values, navigations, capture }) => {
     await type('  Preserve <every> character\nand line  ');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     await fail();
     assert.equal(input().value, '  Preserve <every> character\nand line  ');
     assert.equal(values.get('showCommandsAtom').show, true);
@@ -158,7 +158,7 @@ test('create failure keeps the palette open, text unchanged and retry available'
     assert.equal(navigations.length, 0);
     assert.match(document.querySelector('[role="alert"]').textContent, /Your note is still here/);
     capture('create-failure-desktop');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests.length, 2);
     await fail();
   });
@@ -171,7 +171,7 @@ for (const mobile of [false, true]) {
       const writerRequests = [];
       const targetTask = { id: 52, projectId: 7, uniqueIndex: 4, title: '', description: '' };
       await withPalette(t, {
-        tab: 'compose', mobile,
+        tab: 'compose', mobile, boards: [{ id: 7, title: 'QA Sandbox' }, { id: 8, title: 'Product' }],
         ...(existingTask ? { url: '/detail/project-7/4', inView: { taskId: 52, taskProjectId: 7 }, targetTask } : {}),
         taskWriterFetch: async (url, options) => {
           assert.equal(url, '/api/ai/task-writer');
@@ -182,7 +182,7 @@ for (const mobile of [false, true]) {
         },
       }, async ({ type, press, input, taskSaves, navigations, cacheAdds, values }) => {
         await type(text);
-        await press('Enter', { code: 'Enter' });
+        await press('Enter', { code: 'Enter', ctrlKey: true });
         assert.equal(writerRequests.length, 1);
         assert.equal(writerRequests[0].existingTaskId, existingTask ? 52 : undefined);
         assert.deepEqual(taskSaves, []);
@@ -191,15 +191,15 @@ for (const mobile of [false, true]) {
         assert.equal(values.get('composeTaskChatIntroAtom'), null);
         assert.equal(values.get('showCommandsAtom').show, true);
         assert.equal(input().value, text);
-        assert.equal(document.activeElement, input());
+        assert.equal(document.activeElement === input(), true);
         assert.match(document.querySelector('[role="alert"]').textContent, /task writer failed.*Your note is still here.*Try again/s);
-        await press('Enter', { code: 'Enter' });
+        await press('Enter', { code: 'Enter', ctrlKey: true });
         assert.equal(writerRequests.length, 2);
         assert.deepEqual(writerRequests[1], writerRequests[0]);
         assert.equal(taskSaves.length, 1);
         assert.equal(taskSaves[0].title, 'Fix spacing');
         assert.equal(taskSaves[0].existingTaskId, existingTask ? 52 : undefined);
-        assert.equal(document.querySelector('[role="alert"]'), null);
+        assert.equal(document.querySelector('[role="alert"]') === null, true);
         assert.deepEqual(navigations, ['/detail/project-7/44']);
       });
     });
@@ -258,12 +258,12 @@ test('paperclip/Ctrl+U/paste attach images with thumbnails, keep files on create
     assert.equal(paste.defaultPrevented, true);
     assert.ok(document.querySelector('[aria-label="Remove pasted.png"]'));
     await type('Match my screenshots');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.deepEqual(requests[0].body.files, [first, second]);
     await fail();
     assert.ok(document.querySelector('[aria-label="Remove screen.png"]'));
     await React.act(async () => document.querySelector('[aria-label="Remove screen.png"]').click());
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.deepEqual(requests[1].body.files, [second]);
     await finish();
   });
@@ -278,7 +278,7 @@ test('real task chat hook persists the Compose greeting once, scoped to the crea
   ]) {
     await withPalette(t, { tab: 'compose', strict: true }, async ({ type, press, finish, values, flags, source, stub, jiti, mountProbe, rerender, set, capture }) => {
       await type('Fix login button spacing');
-      await press('Enter', { code: 'Enter' });
+      await press('Enter', { code: 'Enter', ctrlKey: true });
       await finish();
       const intro = values.get('composeTaskChatIntroAtom');
       const otherSession = { id: 'other-session', taskId: 92, messages: [] };
@@ -354,11 +354,11 @@ test('pending image preprocessing prevents Enter or send from dropping an attach
     Object.defineProperty(fileInput, 'files', { configurable: true, value: [file] });
     await React.act(async () => fileInput.dispatchEvent(new dom.window.Event('change', { bubbles: true })));
     await type('Keep the screenshot');
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests.length, 0);
     assert.equal(document.querySelector('[aria-label="Send message"]').disabled, true);
     await React.act(async () => complete());
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.deepEqual(requests[0].body.files, [file]);
     await fail();
   });
@@ -383,7 +383,7 @@ test('actual phone sheet reserves visible space for Compose tabs', async (t) => 
 
 test('New Task label, purple sparkle, dictation, tooltips and Tab hold on desktop and phone', async (t) => {
   for (const mobile of [false, true]) {
-    await withPalette(t, { mobile, apple: true }, async ({ press, input, type, values }) => {
+    await withPalette(t, { mobile, apple: true }, async ({ press, input, type, values, set }) => {
       const both = true;
       assert.equal(Boolean(document.querySelector('[data-tooltip="Search"]')), both);
       const tab = [...document.querySelectorAll('[role="tab"]')].find((node) => node.textContent.startsWith(both ? 'New Task' : 'Compose'));
@@ -405,10 +405,10 @@ test('New Task label, purple sparkle, dictation, tooltips and Tab hold on deskto
         await React.act(async () => document.querySelector('[aria-label="Start dictation"]').click());
         assert.equal(input().value, 'Typed spoken note');
         const otherControl = document.querySelector(mobile ? '[aria-label="Attach files"]' : 'summary[aria-label="Add"]');
-        assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, false);
-        assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
-        assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, true);
-        assert.equal(values.get('showCommandsAtom').paletteTab, 'search');
+        assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, !mobile);
+        await React.act(async () => set('showCommandsAtom', { show: true, mode: 0, paletteTab: 'compose' }));
+        assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, !mobile);
+        assert.equal(values.get('showCommandsAtom').paletteTab, mobile ? 'compose' : 'search');
       } else {
         assert.equal((await press('Tab', {}, input())).defaultPrevented, false);
         assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
@@ -423,7 +423,7 @@ test('Ctrl+J fills only the visible new empty task when both flags are on and ne
     await withPalette(t, { url: '/detail/project-7/4', open: false, inView: { taskId: 52 }, targetTask, previousBoard: 'project-8|&|view' }, async ({ press, type, requests, finish, cacheAdds, values }) => {
       await press('j', { ctrlKey: true }, document.body);
       await type('Write this task');
-      await press('Enter');
+      await press('Enter', { ctrlKey: true });
       const fills = title === 'Enter task title here';
       assert.equal(requests[0].body.existingTaskId, fills ? 52 : undefined);
       assert.equal(requests[0].body.project.id, 7);
@@ -480,7 +480,7 @@ test('dictation stays mounted across Search switches and its draft survives', as
     await React.act(async () => { audioProps.toggleRecording(false); audioProps.callbackHandler('<p>Spoken text</p>', true); });
     assert.equal(input().value, 'Keep my typed note Spoken text');
     assert.equal(input().disabled, false);
-    await press('Enter', { code: 'Enter' });
+    await press('Enter', { code: 'Enter', ctrlKey: true });
     assert.equal(requests[0].body.text, 'Keep my typed note Spoken text');
   });
 });
@@ -520,7 +520,7 @@ test('explicit form destination wins over URL, recency and an empty task detail'
       await press('k', { ctrlKey: true });
       await press('j', { ctrlKey: true });
       assert.equal(input().value, 'Create on my selected board');
-      await press('Enter');
+      await press('Enter', { ctrlKey: true });
       assert.equal(requests[0].body.project, destinationProject);
       assert.equal(requests[0].body.viewProject, undefined);
       assert.equal(requests[0].body.existingTaskId, undefined, 'the creation form must not fill the task behind it');
@@ -560,7 +560,7 @@ for (const writerFailed of [false, true]) test(`same-task fill updates the mount
     assert.ok(pendingFetch, 'the old detail fetch is in flight');
     await press('j', { ctrlKey: true }, document.body);
     await type('Write this task');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     const savedTask = { id: 52, projectId: 7, sectionId: 12, uniqueIndex: 4, ticketNumber: 'QASA-4', title: 'Saved writer title', description_: { content: '<p>Saved writer body</p>', attachments: [{ id: 9 }] }, priority: { id: 2 }, estimate: { id: 3 }, assignees: [{ userId: 985 }], project: { team: { id: 'team-a', title: 'Saved team' } } };
     const mergedTask = { ...targetTask, ...savedTask, project: { ...targetTask.project, ...savedTask.project } };
     await finish(writerFailed, savedTask);
@@ -585,17 +585,18 @@ test('same-task fill preserves an assignee selected while the writer response is
   const targetTask = { id: 52, projectId: 7, sectionId: 12, uniqueIndex: 4, title: 'Enter task title here', assignees: [], description_: { content: '' }, project: { id: 7 } };
   await withPalette(t, { tab: 'compose', headerTask: targetTask, targetTask, url: '/detail/project-7/4', inView: { taskId: 52 } }, async ({ type, press, finish, headerState, queryClient, cacheUpdates, cacheAdds, requests }) => {
     await type('Write this task');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     assert.equal(requests.length, 1);
     assert.equal(requests[0].body.existingTaskId, targetTask.id);
     const assignees = [{ userId: 985 }];
     await React.act(async () => headerState().setCurrentTask(current => ({ ...current, assignees })));
     const savedTask = { ...targetTask, title: 'Written title', description_: { content: '<p>Written body</p>' } };
     await finish(false, savedTask);
-    const expected = { ...savedTask, assignees };
-    assert.deepEqual(headerState().currentTask, expected);
-    assert.deepEqual(queryClient.getQueryData(['cached-task-detail', 985, 52]), expected);
-    assert.deepEqual(cacheUpdates, [[expected, 52, 7, 12]]);
+    const expectedHeader = { ...savedTask, assignees };
+    const expectedCached = { ...expectedHeader, subTasks: [] };
+    assert.deepEqual(headerState().currentTask, expectedHeader);
+    assert.deepEqual(queryClient.getQueryData(['cached-task-detail', 985, 52]), expectedCached);
+    assert.deepEqual(cacheUpdates, [[expectedHeader, 52, 7, 12]]);
     assert.deepEqual(cacheAdds, []);
     assert.equal(headerState().description, savedTask.description_.content);
   });
@@ -658,7 +659,7 @@ test('board quick-add same-task fill updates the mounted header, description edi
       assert.equal(header.value, targetTask.title);
       await press('j', { ctrlKey: true }, document.body);
       await type('Write the empty board task');
-      await press('Enter');
+      await press('Enter', { ctrlKey: true });
       const saved = { ...targetTask, title: 'Release checklist', description_: { content: '<p>Tests and rollout</p>', attachments: [] }, priority: { id: 2 }, estimate: { id: 3 }, taskLabels: [{ id: 9 }], assignees: [{ userId: 985 }], dueDate: '2026-10-10', startDate: '2026-10-09', acceptanceCriteria: 'All checks pass' };
       labels = saved.taskLabels;
       await finish(false, saved);
@@ -685,7 +686,7 @@ test('a pending server fill preserves description work started while the writer 
     const targetTask = { id: 52, projectId: 7, sectionId: 12, uniqueIndex: 4, title: 'Enter task title here', description_: { content: '' } };
     await withPalette(t, { headerTask: targetTask, targetTask, tab: 'compose', url: '/detail/project-7/4', inView: { taskId: 52 } }, async ({ type, press, finish, headerState }) => {
       await type('Fill the task');
-      await press('Enter');
+      await press('Enter', { ctrlKey: true });
       const local = { ...targetTask, description_: { content: '<p>Unsaved work</p>' }, description: 'Unsaved work', descriptionJson: { local: true } };
       await React.act(async () => {
         headerState().setCurrentTask(local);
@@ -707,7 +708,7 @@ test('a pending fill cannot replace another task mounted before its response', a
   const targetTask = { id: 52, projectId: 7, sectionId: 12, uniqueIndex: 4, title: 'Enter task title here', description_: { content: '' } };
   await withPalette(t, { headerTask: targetTask, targetTask, tab: 'compose', url: '/detail/project-7/4', inView: { taskId: 52 } }, async ({ type, press, finish, headerState }) => {
     await type('Fill the task');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     const otherTask = { ...targetTask, id: 53, uniqueIndex: 5, title: 'Other task' };
     await React.act(async () => { headerState().setCurrentTask(otherTask); headerState().setDescription('Other description'); });
     await finish(false, { ...targetTask, title: 'Saved title', description_: { content: '<p>Server fill</p>' } });
@@ -736,7 +737,7 @@ test('file drop works under Compose alone; New Task also accepts document tiles 
       assert.equal(document.querySelector('[aria-label="Remove brief.txt"]'), null);
     }
     await type('Keep attachments');
-    await press('Enter');
+    await press('Enter', { ctrlKey: true });
     assert.deepEqual(requests[0].body.files, [file]);
     await fail();
   });

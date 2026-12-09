@@ -3,7 +3,7 @@ import { IAttachment, IDraft, IUser, RedirectAPIParams, RedirectMode } from "@/m
 import { updateDraftHelper } from "@/utils/api/Task Detail";
 import useDebounceWithCancel from "@/hooks/General/useDebounceWithCancel";
 import { USER_DRAFTS_QUERY_KEY } from "@/hooks/General/useGetUserDrafts";
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 
 type AIGeneratedAttachment = {
@@ -63,7 +63,7 @@ export function useTaskDetailEditorDrafts(context: TaskDetailEditorState) {
 
   const discardDraft = async (discard: "Description" | "Comment") => {
     const body = { taskId: currentTask.id, draftType: discard };
-    const response = await axios.post("/api/drafts/deleteDrafts", body);
+    const response = await postJsonWithResponse("/api/drafts/deleteDrafts", body);
 
     if (response.status === 200) {
       if (hasDraftInit) setHasDraftInit(false);
@@ -125,14 +125,30 @@ export function useTaskDetailEditorDrafts(context: TaskDetailEditorState) {
       return;
     }
 
-    void updateDraftHelper(
-      projectId,
-      taskId,
-      currentUser.id!,
-      draftType,
-      input
+    const baseTaskUpdatedAt =
+      draftType === "Description" && typeof currentTask !== "undefined"
+        ? (currentTask?.updatedAt ?? currentTask?.createdAt)
+        : undefined;
+
+    void (baseTaskUpdatedAt != null
+      ? updateDraftHelper(
+          projectId,
+          taskId,
+          currentUser.id!,
+          draftType,
+          input,
+          undefined,
+          baseTaskUpdatedAt
+        )
+      : updateDraftHelper(
+          projectId,
+          taskId,
+          currentUser.id!,
+          draftType,
+          input
+        )
     ).then((response) => {
-      if (response?.status === 200) invalidateUserDrafts();
+      if (response?.status === 200 && !response.data?.skipped) invalidateUserDrafts();
     });
 
     const currentDrafts: IDraft[] =

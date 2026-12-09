@@ -16,6 +16,13 @@
       "reaskPatterns": ["\\b(?:exempt|waive|approve)\\b[^.\\n]{0,60}\\b(?:deleted\\s+)?flag\\b[^.\\n]{0,40}\\b400[- ]?line\\b", "\\b(?:exempt|waive)\\b[^.\\n]{0,40}\\b400[- ]?line\\b[^.\\n]{0,60}\\b(?:deleted\\s+)?flag\\b"]
     },
     {
+      "id": "opt-in-feature-flags",
+      "decidedDate": "2026-12-04",
+      "decision": "Feature flags are opt-in for routine changes, and mandatory only for high-risk money, access, permanent deletion, customer email, or root layout hydration paths, while the downward flag ceiling stays enforced.",
+      "liveEvidence": [".github/scripts/feature-flag-gate.mjs", ".claude/reference/flags.md", "AGENTS.md", "tests/feature-flag-gate.test.cjs"],
+      "reaskPatterns": ["\\b(?:need|needs|needed|required?|require|force|mandatory|add|create|mint|make)\\b[^.?!\\n]{0,60}\\bfeature\\s*flags?\\b[^.?!\\n]{0,40}\\b(?:every|all|routine|ordinary|normal|regular)\\b", "\\b(?:still|why|should|must|do)\\b[^.?!\\n]{0,40}\\bfeature\\s*flag\\b[^.?!\\n]{0,40}\\b(?:routine|ordinary|trivial|every|all)\\b[^.?!\\n]{0,40}\\?"]
+    },
+    {
       "id": "no-wireframe-signoff",
       "decidedDate": "2026-12-02",
       "decision": "Visible UI ships behind its ticket's Owner + QA flag with live review notes; no pre-build wireframe sign-off is needed or asked for.",

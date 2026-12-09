@@ -29,6 +29,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
     isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === dueDateFlag ? dueDates : key === "compose"; },
   };
   const editor = {
+    createTaskAuthoringStyle: () => "Fixture authoring style",
     selectTaskWriterModel: async () => ({ model: sonnet ? "sonnet-5.5-medium" : "saved-model", settings: { maxOutputTokens: 16000 }, teamId: "team", usageProvider: "fixture" }),
     retrieveTaskWriterContext: async () => "",
     createTaskWriterPromptParts: () => ({ instructions: "Return one HTML title and body.", input: "Source note" }),
@@ -48,6 +49,7 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
     "@/lib/ai/prompts/registry": { renderPrompt: () => "output language rule" },
     "@/lib/flags/keys": { HTPR_7054_CTRLJ_DUE_DATE_FLAG: dueDateFlag },
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes,
+    "@/lib/ai/taskWriterUrgency": jiti(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": { isEmptyComposeTarget: () => true },
     "@/app/api/ai/_lib/editorAi": editor,
@@ -115,9 +117,11 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
   });
   async function compose(text = multiPrompt, extra = {}) {
     const original = global.fetch;
+    const originalDomParser = global.DOMParser;
     global.fetch = async (_url, options) => route.POST({ json: async () => JSON.parse(options.body) });
+    if (!global.DOMParser) global.DOMParser = class { parseFromString(html) { return { querySelectorAll() { return []; }, body: { innerHTML: html } }; } };
     try { return await composer.createComposedTask({ text, files: [], project: board, viewProject: board, userId: 985, ...extra }); }
-    finally { global.fetch = original; }
+    finally { global.fetch = original; global.DOMParser = originalDomParser; }
   }
   return { ...composer, compose, route, run, checks, calls, creates, bindings, usage };
 }
@@ -306,8 +310,8 @@ test("actual composer send caches every saved ticket and publishes the complete 
     files: [], showProgress: false, composer: { current: null }, setWritingHeight() {}, setWriting() {}, setStage() {}, onBusyChange() {},
     setError(error) { if (error) throw new Error(error); }, taskContextRef: { current: null }, newTaskWindow: true, destinationProject: board,
     window: { location: { pathname: "/project", href: "https://app.hypertask.ai/project?id=15" } }, inView: null,
-    fastComposeOpen: false, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(),
-    user: { id: 985 }, currentProject: board, mounted: { current: true }, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, inlineAgentImages: false, applyWriterProperties: false, skillFollowupEnabled: false, actionChipsEnabled: true,
+    fastComposeOpen: false, queryClient: {}, openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false,
+    user: { id: 985 }, currentProject: board, mounted: { current: true }, writerModel: { id: "claude-sonnet-5-5-instant", source: "anthropic" }, writerReasonEnabled: false, inlineAgentImages: false, applyWriterProperties: false, mentionMenu: { mentions: [], reset() {} }, skillFollowupEnabled: false, actionChipsEnabled: true,
     createComposedTask: async () => result,
     createTaskGlobally: body => cache.push(body.task), mobile: false, onCreated() {},
     ticketQuestionsEnabled: true, setQuestionsTaskId: value => questionsTaskIds.push(value), setOriginalNote() {},
@@ -324,11 +328,11 @@ test("actual composer send caches every saved ticket and publishes the complete 
   assert.ok(!intros[0].content.includes("/detail/project-15/102"));
 });
 
-test("a saved Ctrl+J task opens from the copy already in hand when the fast open is on", async () => {
+test("a saved Ctrl+J task opens from the copy already in hand", async () => {
   const note = "<p>Retry failed checkout payments.</p>";
   const task = { id: 9300, projectId: 15, uniqueIndex: 9300, title: "Retry checkout", status: "Normal", ticketNumber: "HTPR-9300", description_: { content: note }, sectionId: 1 };
   const project = { id: 15, uniqueIdentifier: "HTPR" };
-  async function run({ fastComposeOpen, cacheHit, pathname = "/project" }) {
+  async function run({ cacheHit, pathname = "/project" }) {
     const navigations = [];
     const cacheOpens = [];
     const context = {
@@ -340,13 +344,12 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
       newTaskWindow: true, destinationProject: project, inView: null, targetBoardId: 15, user: { id: 985 }, currentProject: project,
       mounted: { current: true },
       createComposedTask: async () => ({ task, writerFailed: false, tasks: [task], failedTitles: [] }),
-      files: [], writerReasonEnabled: false, inlineAgentImages: false, invokeSkills: false, applyWriterProperties: false, writerModel: undefined,
+      files: [], writerReasonEnabled: false, inlineAgentImages: false, invokeSkills: false, applyWriterProperties: false, mentionMenu: { mentions: [], reset() {} }, writerModel: undefined,
       aiStepTimingEnabled: false, completeTaskCreatePerformanceTrace() {}, completeTaskCreatePerformanceTraceAfterPaint() {}, beginTaskCreatePerformanceTrace() { return null; },
       createTaskGlobally() {}, mobile: false, onCreated() {},
       composeTaskAssistantMessage: () => "I created HTPR-9300 from your note.",
       ticketQuestionsEnabled: false, skillFollowupEnabled: false, setIntro() {}, updateActiveItemAndItemInView() {}, setScope() {},
       chatAutoOpenAllowed: { current: false }, setNewTicketPath() {},
-      fastComposeOpen,
       openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(),
       openCachedTaskDetail: (input) => { cacheOpens.push(input.task.description_.content); return cacheHit; },
       queryClient: {},
@@ -355,16 +358,13 @@ test("a saved Ctrl+J task opens from the copy already in hand when the fast open
     await new Function(...Object.keys(context), compileComposerSend())(...Object.values(context))();
     return { navigations, cacheOpens };
   }
-  const fast = await run({ fastComposeOpen: true, cacheHit: true });
-  assert.deepEqual(fast.navigations, []);
-  assert.deepEqual(fast.cacheOpens, [note]);
-  const slow = await run({ fastComposeOpen: false, cacheHit: true });
-  assert.deepEqual(slow.navigations, ["/detail/project-15/9300"]);
-  assert.deepEqual(slow.cacheOpens, []);
-  const miss = await run({ fastComposeOpen: true, cacheHit: false });
+  const hit = await run({ cacheHit: true });
+  assert.deepEqual(hit.navigations, []);
+  assert.deepEqual(hit.cacheOpens, [note]);
+  const miss = await run({ cacheHit: false });
   assert.deepEqual(miss.navigations, ["/detail/project-15/9300"]);
   assert.equal(miss.cacheOpens.length, 1);
-  const chat = await run({ fastComposeOpen: true, cacheHit: true, pathname: "/chat/01a20ea6" });
+  const chat = await run({ cacheHit: true, pathname: "/chat/01a20ea6" });
   assert.deepEqual(chat.navigations, ["/detail/project-15/9300"]);
   assert.deepEqual(chat.cacheOpens, []);
 });

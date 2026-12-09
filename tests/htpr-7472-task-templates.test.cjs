@@ -70,7 +70,6 @@ function writerHarness(options = {}) {
       checks.push([key, userId]);
       if (key === flag) return options.enabled !== false;
       if (key === keys.HTPR_7513_WRITER_PROJECT_LABELS_FLAG) return Boolean(options.labels);
-      if (key === keys.HTPR_7500_WRITER_OLD_STRUCTURE_FLAG) return Boolean(options.oldStructure);
       if (key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG) return true;
       if (key === keys.HTPR_7471_WRITER_BOARD_FORMAT_FLAG) return options.boardFormat !== false;
       return false;
@@ -283,21 +282,20 @@ test("PATCH flag off, missing session and malformed updates never write", async 
   }
   assert.deepEqual(h.updates, []);
 });
-for (const oldStructure of [false, true]) for (const boardFormat of [false, true]) {
-  test(`flag on injects explicit ideation precedence, board context and matched title pattern (oldStructure=${oldStructure}, boardFormat=${boardFormat})`, async () => {
-    const h = writerHarness({ oldStructure, boardFormat });
+for (const boardFormat of [false, true]) {
+  test(`flag on injects explicit ideation precedence, board context and matched title pattern (boardFormat=${boardFormat})`, async () => {
+    const h = writerHarness({ boardFormat });
     const result = await h.draft();
     assert.equal(result.success, true);
     assert.equal(h.calls.length, 1);
     const prompt = promptText(h.calls[0]);
     for (const text of ["FINISHED IDEAS AND TEMPLATE TITLES", "exact number of finished items", "overrides SOURCE FIDELITY", "invented page copy", "180-240 visible-word budget", "one-sentence-per-section limit", "only as needed", "Without an explicit ideation/copy request", "Impact, Confidence and Ease", "BOARD_TICKET_CONTEXT", "BOARD_MEMORY", "INSTRUCTION_FILE", "BOARD_DOC_CONTEXT", "BOARD_INSTRUCTIONS", "[TAG] {idea} ICE {score}/30", "When the brief matches a board template by name or intent"]) assert.ok(prompt.includes(text), text);
-    assert.equal(prompt.includes("Restore the board's complete ticket structure"), oldStructure);
+    assert.ok(prompt.includes("Restore the board's complete ticket structure"));
     assert.equal(prompt.includes("When the board's example tickets share a recurring section skeleton"), boardFormat);
-    if (oldStructure) assert.match(prompt, /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
+    assert.match(prompt, /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
     assert.equal((result.html.match(/<li>/g) ?? []).length, 5);
     assert.equal(result.title, "[TAG] Welcome ICE 21/30");
     assert.ok(h.checks.some(([key, id]) => key === flag && id === 985));
-    assert.ok(h.checks.some(([key, id]) => key === keys.HTPR_7500_WRITER_OLD_STRUCTURE_FLAG && id === 985));
   });
 }
 test("Ctrl+J streams finished ideas with the same template instructions in one model call", async () => {
@@ -323,14 +321,12 @@ test("flag off retains the already-released board-format rule without adding ide
   assert.doesNotMatch(prompt, /FINISHED IDEAS AND TEMPLATE TITLES/);
 });
 const productionPromptHashes = {
-  "false/false": "4df0baca1d375e6554a4ae62a4160612ba1007905dec572619461e0113b3e258",
-  "false/true": "31d97f39ea4f08ac3053f7e99aedc4cbaa1431b08a8fd64d10a3358d38f63a0b",
-  "true/false": "a36bbc7434b72d12df26a35e7116b4a7a17f380bfcd26d7efcc13a698c9350eb",
-  "true/true": "8326ea1356969091d7c5ff0a8199da18d1d9eff7dffa1e300c2341b01a919b37"
+  false: "7cfa95d3bd37eacbfe13bddabd7d58dcc8fd1b34c671e44c13b09b5c651be19e",
+  true: "3f69f6b06fd91c6a9fb63cedba31e5f2468ab58c696a78cf27c6c4878423a063"
 };
-for (const oldStructure of [false, true]) for (const boardFormat of [false, true]) {
-  test(`flag off preserves production prompts and one model call (oldStructure=${oldStructure}, boardFormat=${boardFormat})`, async () => {
-    const options = { enabled: false, oldStructure, boardFormat, outputs: ["<p>TBD</p>"] };
+for (const boardFormat of [false, true]) {
+  test(`flag off preserves production prompts and one model call (boardFormat=${boardFormat})`, async () => {
+    const options = { enabled: false, boardFormat, outputs: ["<p>TBD</p>"] };
     const h = writerHarness(options);
     assert.equal((await h.draft()).html, "<p>TBD</p>");
     assert.equal(h.calls.length, 1);
@@ -339,8 +335,7 @@ for (const oldStructure of [false, true]) for (const boardFormat of [false, true
     const styles = load("src/app/api/ai/_lib/editorAiPrompts.ts");
     assert.equal(styles.createTaskAuthoringStyle(false, false, false), styles.TASK_AUTHORING_WEB_STYLE);
     const digest = crypto.createHash("sha256").update(prompt).digest("hex");
-    assert.equal(digest, productionPromptHashes[`${oldStructure}/${boardFormat}`]);
-    assert.ok(h.checks.some(([key, id]) => key === keys.HTPR_7500_WRITER_OLD_STRUCTURE_FLAG && id === 985));
+    assert.equal(digest, productionPromptHashes[boardFormat], `${boardFormat}: ${digest}`);
     const stream = writerHarness(options);
     assert.equal(await (await stream.web()).text(), "<p>TBD</p>");
     assert.equal(stream.calls.length, 1);
