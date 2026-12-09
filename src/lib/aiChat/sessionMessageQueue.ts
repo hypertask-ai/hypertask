@@ -28,11 +28,12 @@ export function createSessionMessageQueue(userId: number, storage: Storage | nul
       }
       return queues.get(sessionId)!;
     },
-    set(sessionId: string, messages: QueuedAiChatMessage[]): void {
+    set(sessionId: string, messages: QueuedAiChatMessage[], beforeNotify?: () => void): void {
       if (!storage) throw new Error("Session storage is unavailable");
       if (messages.length) storage.setItem(key(sessionId), JSON.stringify(messages.map(({ id, assistantMessageId, content, html, attachments }) => ({ id, assistantMessageId, content, html, attachments }))));
       else storage.removeItem(key(sessionId));
       queues.set(sessionId, messages);
+      beforeNotify?.();
       onChange();
     },
     hasPending(sessionId: string): boolean {
@@ -49,8 +50,7 @@ export function createSessionMessageQueue(userId: number, storage: Storage | nul
       const addition = previous.then(async () => {
         try {
           const attachments = await prepare();
-          queue.set(sessionId, [...queue.get(sessionId), { ...message, attachments }]);
-          onStored?.();
+          queue.set(sessionId, [...queue.get(sessionId), { ...message, attachments }], onStored);
           return true;
         } finally {
           preparing.set(sessionId, (preparing.get(sessionId) ?? []).filter((item) => item !== message));
