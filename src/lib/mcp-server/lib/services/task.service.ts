@@ -941,8 +941,8 @@ export class TaskService {
 
       const body: Record<string, unknown> = {
         project_id: taskInput.project_id,
-        title: taskInput.title,
       };
+      if (taskInput.title !== undefined) body.title = taskInput.title;
       if (taskInput.description !== undefined) body.description = taskInput.description;
       if (taskInput.content_type !== undefined) body.content_type = taskInput.content_type;
       if (taskInput.inline_images !== undefined) body.inline_images = taskInput.inline_images;
@@ -953,6 +953,9 @@ export class TaskService {
       if (taskInput.due_date !== undefined) body.due_date = taskInput.due_date;
       if (taskInput.parent_task_id !== undefined) body.parent_task_id = taskInput.parent_task_id;
       if (taskInput.assignee !== undefined) body.assignee = taskInput.assignee;
+      if (taskInput.compose !== undefined) body.compose = taskInput.compose;
+      if (taskInput.prompt !== undefined) body.prompt = taskInput.prompt;
+      if (taskInput.custom_instructions !== undefined) body.custom_instructions = taskInput.custom_instructions;
 
       const idempotencyKey = idempotencyKeyForInvocation(
         'create_task',

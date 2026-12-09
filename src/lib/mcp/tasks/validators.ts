@@ -3,6 +3,7 @@ import { EstimateConstants, PriorityConstants } from '@/lib/constants/constants'
 import { buildFieldError } from '@/lib/mcp/fieldError';
 import { normalizeBlockHtml } from '@/lib/mcp/normalizeBlockHtml';
 import { formatRichTextInput } from '@/utils/helperFunctions/markdownToHtml';
+import { taskTitleFromBrief } from '@/lib/ai/taskWriterDuplicateGuard';
 import { CreateTaskBody } from './types';
 
 export const PRIORITY_ALLOWED_VALUES = PriorityConstants.map(
@@ -59,6 +60,17 @@ export function validateCreateTaskBody(
     if (body.inline_images !== undefined && typeof body.inline_images !== "boolean") {
         return { valid: false, response: NextResponse.json(buildFieldError("invalid_field", "inline_images", "inline_images must be a boolean"), { status: 400 }) };
     }
+    if (body.compose !== undefined && typeof body.compose !== 'boolean') {
+        return { valid: false, response: NextResponse.json(buildFieldError('invalid_field', 'compose', 'compose must be a boolean'), { status: 400 }) };
+    }
+    if (body.prompt !== undefined && body.prompt !== null && typeof body.prompt !== 'string') {
+        return { valid: false, response: NextResponse.json(buildFieldError('invalid_field', 'prompt', 'prompt must be a string'), { status: 400 }) };
+    }
+    if (body.custom_instructions !== undefined && body.custom_instructions !== null && typeof body.custom_instructions !== 'string') {
+        return { valid: false, response: NextResponse.json(buildFieldError('invalid_field', 'custom_instructions', 'custom_instructions must be a string'), { status: 400 }) };
+    }
+    const compose = body.compose === true;
+    const composePrompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
     if (!isDbId(body.project_id)) {
         return {
             valid: false,
@@ -97,23 +109,20 @@ export function validateCreateTaskBody(
         };
     }
 
-    if (!body.title || typeof body.title !== 'string' || body.title.trim().length === 0) {
-        return {
-            valid: false,
-            response: NextResponse.json(
-                {
-                    ...buildFieldError('missing_field', 'title', 'Validation error'),
-                    message: 'title is required and must be a non-empty string',
-                    details: { field: 'title', code: 'missing_field' },
-                    ...(dryRun && { valid: false }),
-                    ...(correlationId && { correlationId })
-                },
-                { status: 400 }
-            )
-        };
+    if (body.title !== undefined && body.title !== null && typeof body.title !== 'string') {
+        return titleError(correlationId, dryRun);
     }
 
-    if (body.title.length > 500) {
+    let title = typeof body.title === 'string' ? body.title.trim() : '';
+    if (title.length === 0 && compose) {
+        title = composeTitle(composePrompt, body.description);
+    }
+
+    if (title.length === 0) {
+        return titleError(correlationId, dryRun);
+    }
+
+    if (typeof body.title === 'string' && body.title.length > 500) {
         return {
             valid: false,
             response: NextResponse.json(
@@ -421,9 +430,12 @@ export function validateCreateTaskBody(
         valid: true,
         data: {
             project_id: body.project_id,
-            title: body.title.trim(),
+            title,
             description: normalizeBlockHtml(
-                formatRichTextInput(body.description || '', body.content_type)
+                formatRichTextInput(
+                    body.description || (compose ? composePrompt : ''),
+                    body.content_type
+                )
             ),
             section_id: body.section_id,
             priority,
@@ -433,9 +445,38 @@ export function validateCreateTaskBody(
             inline_images: body.inline_images,
             labels: body.labels || [],
             parent_task_id: body.parent_task_id || undefined,
-            assignee_ids
+            assignee_ids,
+            ...(compose ? {
+                compose,
+                ...(composePrompt ? { prompt: composePrompt } : {}),
+                ...(typeof body.custom_instructions === 'string' && body.custom_instructions.trim() ? { custom_instructions: body.custom_instructions.trim() } : {})
+            } : {})
         }
     };
+}
+
+function titleError(correlationId: string | null, dryRun: boolean) {
+    return {
+        valid: false as const,
+        response: NextResponse.json(
+            {
+                ...buildFieldError('missing_field', 'title', 'Validation error'),
+                message: 'title is required and must be a non-empty string',
+                details: { field: 'title', code: 'missing_field' },
+                ...(dryRun && { valid: false }),
+                ...(correlationId && { correlationId })
+            },
+            { status: 400 }
+        )
+    };
+}
+
+function composeTitle(prompt: string, description: unknown) {
+    const brief = [prompt, typeof description === 'string' ? description.trim() : '']
+        .find((value) => value.trim().length > 0) ?? '';
+    if (!brief) return '';
+    return taskTitleFromBrief(brief)
+        ?? (brief.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '').slice(0, 120).trim();
 }
 
 export function parseAssigneeIds(raw: string): { ok: true; ids: number[] } | { ok: false; message: string } {
