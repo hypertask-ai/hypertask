@@ -7,7 +7,7 @@ import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDoc
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import { enforcedDisplaySeeder, legacyDisplaySeeder, useSeedableDisplay, type BoardDisplay, type DisplaySeeder, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
+import { enforcedDisplaySeeder, legacyDisplaySeeder, type BoardDisplay, type DisplaySeeder, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import BoardDisplayMirror from "@/lib/firstScreen/BoardDisplayMirror";
 import FathomSignupCompleted from "@/lib/analytics/FathomSignupCompleted";
 import MobileViewFlagBridge from "@/lib/contexts/MobileViewFlagBridge";
@@ -253,14 +253,20 @@ function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
   children: ReactNode;
 }) {
   const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
-  const shellDisplay = useSeedableDisplay(shell?.display ?? null);
-  const initialValues = useMemo(
-    () => stateInitialValues(snapshot, shellDisplay, authenticatedUserId ?? 0,
-      enforceDisplayTypeBoundary ? enforcedDisplaySeeder : legacyDisplaySeeder),
-    [snapshot, shellDisplay, authenticatedUserId, enforceDisplayTypeBoundary],
+  const enforcedInitialValues = useMemo(
+    () => stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder),
+    [snapshot, shell, authenticatedUserId],
   );
-  return (
-    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
+  const legacyInitialValues = useMemo(
+    () => stateInitialValues(snapshot, shell?.display ? legacyDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, legacyDisplaySeeder),
+    [snapshot, shell, authenticatedUserId],
+  );
+  return enforceDisplayTypeBoundary ? (
+    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={enforcedInitialValues}>
+      {children}
+    </StateRoot>
+  ) : (
+    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={legacyInitialValues}>
       {children}
     </StateRoot>
   );

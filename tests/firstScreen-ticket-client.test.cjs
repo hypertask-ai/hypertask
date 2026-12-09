@@ -206,7 +206,7 @@ test('HTPR-9950: a cold server fallback seeds server data only so saved sidebar 
     const now = new Date().toISOString();
     const boardDocument = display => ({ schemaVersion: 1, scope: { accountId: 985, route: '/project', generation: 'cold' },
       fetchedAt: now, now, completeness: 'complete', authorization: { outcome: 'authorized' },
-      flags: { accountId: 985, evaluatedAt: now, values }, display, selection: { surface: 'table' },
+      flags: { accountId: 985, evaluatedAt: now, values: { ...values, 'htpr-9961-display-type-boundary': true } }, display, selection: { surface: 'table' },
       data: { user: { id: 985 }, projectId: 15, payload: { project: { id: 15 } },
         projects: { accountId: 985, updatedProjects: [{ id: 15 }] } } });
     function Sidebar() {

@@ -13,6 +13,11 @@ const hydration = { useHydrated: () => false };
 const state = loadModule('src/lib/state.tsx', { '@/hooks/General/useHydrated': hydration });
 const mobile = loadModule('src/lib/contexts/mobileContext.tsx', { '@/hooks/General/useHydrated': hydration });
 const surface = loadModule('src/lib/firstScreen/SurfaceContext.tsx', { 'next/navigation': navigation });
+const flagHooks = loadModule('src/hooks/useFlag.tsx', {
+  '@/hooks/General/useHydrated': hydration,
+  '@/lib/realtime/client': { connectRealtimeClient: async () => null, releaseRealtimeClientIfIdle() {} },
+  '@/lib/realtime/shared': { FEATURE_FLAGS_EVENT: 'flags', featureFlagsChannel: () => 'flags' },
+});
 const { persistAtom } = state.recoilPersist();
 const { defaultBoardDisplay, parseBoardDisplay, isSavedCookieDisplay } = loadModule('src/lib/firstScreen/boardDisplay.ts');
 const { DEFAULT_TABLE_COLUMNS } = loadModule('src/utils/helperFunctions/Views/TableColumnsHelperFunctions.ts');
@@ -43,21 +48,21 @@ const Provider = loadModule('src/utils/Providers.tsx', {
   '@/hooks/General/useUndo': { UndoProvider: pass }, '@/lib/contexts/deviceContext': { DeviceProvider: pass },
   '@/lib/contexts/ThemeListener': { default: noop }, '@/lib/contexts/mobileBlockingContext': { MobileBlockingProvider: pass },
   '@/lib/contexts/TourContext': { TourProvider: pass }, '@/utils/queryPersistence': { shouldDehydratePersistedQuery: () => true },
-  '@/hooks/useFlag': { FeatureFlagProvider: pass, featureFlagsQueryKey: userId => ['feature-flags', userId] },
-  '@/lib/flags/definitions/htpr-7555-persist-size-once': { HTPR_7555_PERSIST_SIZE_ONCE_FLAG: 'persist-size' },
+  '@/hooks/useFlag': flagHooks,
   '@/utils/queryIndexedDbPersister': { createQueryPersister: () => ({ dispose() {} }) },
   '@/utils/helperFunctions/chunkLoadRecovery': { CHUNK_RELOAD_STORAGE_KEY: 'recovery', stripChunkRecoveryParam: () => null },
 }).default;
 
 const now = '2026-01-01T00:00:00.000Z';
-const flags = { accountId: 985, evaluatedAt: now, values: {} };
-const boardDocument = display => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/project', generation: 'g' },
-  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags, completeness: 'complete',
+const GATED = { 'htpr-9961-display-type-boundary': true };
+const flags = (values = {}) => ({ accountId: 985, evaluatedAt: now, values });
+const boardDocument = (display, values) => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/project', generation: 'g' },
+  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags: flags(values), completeness: 'complete',
   projectsCompleteness: 'active-board-only', selection: { view: null, surface: 'board', split: null, focus: null },
   data: { user: { id: 985 }, projectId: 15, payload: { project: { id: 15 } },
     projects: { accountId: 985, updatedProjects: [{ id: 15 }] } } });
-const inboxDocument = display => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/inbox', generation: 'g' },
-  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags, completeness: 'complete',
+const inboxDocument = (display, values) => ({ schemaVersion: 1, buildVersion: 'test', scope: { accountId: 985, route: '/inbox', generation: 'g' },
+  authorization: { outcome: 'authorized', checkedAt: now }, fetchedAt: now, now, display, flags: flags(values), completeness: 'complete',
   projectsCompleteness: 'active-board-only', selection: { view: null, surface: null, split: 0, focus: null },
   data: { user: { id: 985 }, drafts: [], displayAvatar: 'Show', counts: { all: 0, unseen: 0 }, isInboxZero: false, zeroImage: null,
     nudge: { visible: false, pushDenied: false },
@@ -84,27 +89,39 @@ const COOKIE = { version: 1, accountId: 985, timeZone: 'UTC', locale: 'en-US', b
     tableWidths: {}, tableTitleWrap: true, openChat: false, keepChatClosed: true, chatSuppressed: false, chatPinned: false } };
 
 test('a returning user keeps every saved preference when the board renders from the server fallback', () => {
-  const observed = observe(boardDocument(defaultBoardDisplay(985)));
+  const observed = observe(boardDocument(defaultBoardDisplay(985), GATED));
   assert.deepEqual(pick(observed), SAVED);
   assert.deepEqual(observed.user, { id: 985 });
 });
 
 test('a returning user keeps every saved preference when the inbox renders from the server fallback', () => {
-  const observed = observe(inboxDocument(defaultBoardDisplay(985)));
+  const observed = observe(inboxDocument(defaultBoardDisplay(985), GATED));
   assert.deepEqual(pick(observed), SAVED);
   assert.deepEqual(observed.user, { id: 985 });
 });
 
+test('with the flag off the server fallback seeds preferences again, so the flag really gates the boundary', () => {
+  const off = { 'htpr-9961-display-type-boundary': false };
+  const board = observe(boardDocument(defaultBoardDisplay(985), off));
+  assert.equal(board.boardLayoutPreferenceAtom, 'board');
+  assert.deepEqual(board.tableVisibleColumnsAtom, DEFAULT_TABLE_COLUMNS);
+  assert.equal(board.showQuickTipsAtom, true);
+  assert.deepEqual(board.user, { id: 985 });
+  const inbox = observe(inboxDocument(defaultBoardDisplay(985), off));
+  assert.equal(inbox.showQuickTipsAtom, true);
+  assert.deepEqual(inbox.user, { id: 985 });
+});
+
 test('a saved display cookie still seeds the board and inbox preferences on a cold render', () => {
   const saved = parseBoardDisplay(JSON.stringify(COOKIE), 985);
-  const board = observe(boardDocument(saved));
+  const board = observe(boardDocument(saved, GATED));
   assert.equal(board.boardLayoutPreferenceAtom, 'board');
   assert.equal(board.appShellRailAtom, false);
   assert.equal(board.appShellRailExpandedAtom, true);
   assert.equal(board.showEmptyViewTabsAtom, false);
   assert.deepEqual(board.tableVisibleColumnsAtom, DEFAULT_TABLE_COLUMNS);
   assert.equal(board.keepAiChatClosedAtom, true);
-  const inbox = observe(inboxDocument(saved));
+  const inbox = observe(inboxDocument(saved, GATED));
   assert.equal(inbox.appShellRailAtom, false);
   assert.equal(inbox.appShellRailExpandedAtom, true);
   assert.equal(inbox.showQuickTipsAtom, true);
