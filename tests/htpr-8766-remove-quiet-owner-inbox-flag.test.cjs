@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
-const root = path.resolve(__dirname, "..");
+const { root } = require("./helpers/loadModule.cjs");
 const key = "htpr-7096-quiet-owner-inbox";
 const migration =
   "src/prisma/migrations/20261106020000_drop_htpr_7096_quiet_owner_inbox_flag/migration.sql";

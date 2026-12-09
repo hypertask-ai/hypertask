@@ -10,7 +10,6 @@ import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
 import type { useAiChatState } from "./useAiChatState";
 import { HTPR_7736_CHAT_FOLLOWS_TASK_FLAG } from "@/lib/flags/definitions/htpr-7736-chat-follows-task";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG } from "@/lib/flags/definitions/htpr-7762-chat-new-session-focus";
 import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import type { QueuedAiChatMessage, SessionMessageQueue } from "@/lib/aiChat/sessionMessageQueue";
 
@@ -18,7 +17,6 @@ type Context = { navigationKey?: string | null; parallelStreams?: SessionStreams
 
 export function useAiChatSessions(context: Context) {
   const followsTaskNavigation = useFlag(HTPR_7736_CHAT_FOLLOWS_TASK_FLAG);
-  const newSessionFocusEnabled = useFlag(HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG);
   const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const {
   navigationKey, parallelStreams, sessionIntentGenerationRef, sessionSetupRef, resolvedBoardSessionRef, clearMessageQueue, selectSessionInHistory,
@@ -53,7 +51,7 @@ export function useAiChatSessions(context: Context) {
       resolvedBoardSessionRef.current = { projectId, session: createdSession };
       previousProjectIdRef.current = projectId;
     }
-    if (newSessionFocusEnabled && isFullScreenChat && createdSession) {
+    if ((isFullScreenChat) && createdSession) {
       editor?.commands.focus("end");
     }
     return createdSession;
@@ -65,7 +63,6 @@ export function useAiChatSessions(context: Context) {
     currentProject?.id,
     editor,
     isFullScreenChat,
-    newSessionFocusEnabled,
     setDockedChatScope,
   ]);
 

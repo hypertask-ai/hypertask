@@ -4,6 +4,7 @@ const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 test("the default tsc binary uses the native TypeScript 7 compiler", () => {
   const compiler = path.resolve("node_modules/.bin/tsc");
@@ -31,15 +32,16 @@ test("the SDK shares the native compiler without nested workspace installs", () 
 });
 
 test("TypeScript API consumers and ESLint retain a working compiler API", () => {
-  const typescript = require("typescript");
   const parser = require("@typescript-eslint/parser");
   const source = "const answer: number = 42;";
-  const output = typescript.transpileModule(source, {
-    compilerOptions: { module: typescript.ModuleKind.CommonJS },
-    reportDiagnostics: true,
-  });
-  assert.equal(output.diagnostics.length, 0);
-  assert.match(output.outputText, /answer = 42/);
+  const directory = mkdtempSync(path.join(os.tmpdir(), "ht-typescript-api-"));
+  try {
+    const input = path.join(directory, "fixture.ts");
+    writeFileSync(input, `export ${source}`);
+    assert.equal(loadModule(input).answer, 42);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
   const ast = parser.parse(source, { filePath: "fixture.ts" });
   assert.equal(ast.body[0].type, "VariableDeclaration");
 });

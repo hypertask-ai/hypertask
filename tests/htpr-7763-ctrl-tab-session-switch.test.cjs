@@ -99,6 +99,7 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
   };
   const router = { replace: route => { routes.push(route); remountComposer(); } };
   const { default: Chat } = load("src/app/chat/Chat.tsx", {
+    "./chatRailHelpers": load("src/app/chat/chatRailHelpers.ts"),
     react,
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: shared }) },
     "@/lib/aiChat/chatShortcuts": { chatShortcutHint: () => "" },
@@ -112,7 +113,6 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "paging" },
-    "@/lib/flags/definitions/htpr-7762-chat-new-session-focus": { HTPR_7762_CHAT_NEW_SESSION_FOCUS_FLAG: "htpr-7762-chat-new-session-focus" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" },
     "@/lib/flags/definitions/htpr-9079-older-rail-folded": { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: "htpr-9079-older-rail-folded" },
     "@/lib/aiChat/railSectionFold": require("./helpers/loadModule.cjs").loadModule("src/lib/aiChat/railSectionFold.ts"),

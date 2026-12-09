@@ -1,22 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-
-const load = (file, mocks = {}) => {
-  const source = fs.readFileSync(path.join(root, file), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) =>
-    request in mocks ? mocks[request] : require(request),
-  );
-  return mod.exports;
-};
+const { loadModule: load } = require("./helpers/loadModule.cjs");
 
 const NOW = Date.parse("2026-10-10T12:00:00Z");
 const minutesAgo = (n) => new Date(NOW - n * 60_000);
@@ -221,7 +205,7 @@ test("the card tag row leaves agent status to the avatar stack", () => {
     "@/lib/agentStatus/chip": load("src/lib/agentStatus/chip.ts"),
     "@/components/Labels/LabelWrapper": { __esModule: true, default: LabelWrapper },
     "@tanstack/react-query": { useQuery: () => ({ data: [] }) },
-    axios: {},
+    "@/lib/httpClient": {},
     "@/lib/timeDuration": {},
     "@/lib/boardTimeTotals": {},
     "@/components/Labels/DueDateLabel": { __esModule: true, default: Empty },

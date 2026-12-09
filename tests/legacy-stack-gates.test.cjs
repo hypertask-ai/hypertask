@@ -82,16 +82,25 @@ test("API console formats must be constant strings", async () => {
 });
 
 test("existing API allowances report only excess calls in source order", async () => {
-  for (const prefix of ["src/app/api/", "src/pages/api/"]) {
-    const [file, allowance] = Object.entries(baseline.taintedConsole).find(([name]) => name.startsWith(prefix));
-    const allowed = "console.log(input);\n".repeat(allowance);
-    assert.deepEqual(await lint(allowed, file), []);
-    const messages = await lint(`${allowed}console.warn(input); console.error(input);`, file);
-    rejects(messages, "no-tainted-console-format", 2);
-    assert.deepEqual(messages.map(message => message.column), [1, 22]);
-    assert.match(messages[0].message, /console\.warn/);
-    assert.match(messages[1].message, /console\.error/);
-  }
+  const [file, allowance] = Object.entries(baseline.taintedConsole).find(([name]) => name.startsWith("src/app/api/"));
+  const allowed = "console.log(input);\n".repeat(allowance);
+  assert.deepEqual(await lint(allowed, file), []);
+  const messages = await lint(`${allowed}console.warn(input); console.error(input);`, file);
+  rejects(messages, "no-tainted-console-format", 2);
+  assert.deepEqual(messages.map(message => message.column), [1, 22]);
+  assert.match(messages[0].message, /console\.warn/);
+  assert.match(messages[1].message, /console\.error/);
+});
+
+test("Pages API keeps no tainted console allowance", async () => {
+  assert.deepEqual(
+    Object.keys(baseline.taintedConsole).filter(name => name.startsWith("src/pages/api/")),
+    [],
+    "every src/pages/api/ tainted console is cleaned, so the baseline allows none",
+  );
+  const messages = (await lint("console.log(input);", "src/pages/api/example.ts"))
+    .filter(message => message.ruleId === "legacy-stack/no-tainted-console-format");
+  rejects(messages, "no-tainted-console-format");
 });
 
 test("baselines are sorted, unique, and contain only existing paths", () => {

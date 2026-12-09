@@ -113,9 +113,13 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - A due task is also hard-deleted by the hourly sweep
   (`src/pages/api/queues/sweep.ts`), so "it never went away" and "it vanished
   early" are both possible and both need the `permanentlyDeleteAt` value.
+- `src/pages/api/queues/sweep.ts` tags `sweep:lock` with an owner token so an expired sweep never deletes a newer sweep's lock, and rolls back `dueDateNotifiedAt` if overdue notification creation fails.
 - The recover tooltip shows `#` while the binding that works is `Shift+3`.
 - Legacy cross-board sub-tasks are detached instead of trashed with the parent
   ([HTPR-7187](https://app.hypertask.ai/detail/project-15/7187)).
+- `htpr-10124-atomic-task-cleanup` (`OWNER_AND_QA`) moves permanent task tree
+  cleanup into one transaction, so a mid-delete failure rolls back cleanly
+  instead of leaving a trashed ticket stripped of comments or details.
 
 ### What proof to collect
 

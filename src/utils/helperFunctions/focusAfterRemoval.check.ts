@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { nextFocusAfterRemoval } from "./focusAfterRemoval.ts";
+import { createRequire } from "node:module";
+const { nextFocusAfterRemoval } = createRequire(import.meta.url)("./focusAfterRemoval.ts") as typeof import("./focusAfterRemoval");
 
 const col = (...ids: number[]) => ({ items: ids.map((id) => ({ id })) });
 

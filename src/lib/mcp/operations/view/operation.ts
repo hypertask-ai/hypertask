@@ -1,3 +1,4 @@
+import { refusalOf, refusalResponse } from '@/lib/api/refusal'
 import { requireAgentWriteRole } from '@/lib/mcp/agents/readRoleGuard'
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -256,7 +257,8 @@ export async function GET(request: NextRequest) {
       offset,
     } satisfies ListViewsResponse)
   } catch (error) {
-    console.error('Error listing views:', error)
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     reportMcpOperationCrash(request, error)
     return NextResponse.json(
       { success: false, error: 'Internal server error' },
@@ -344,10 +346,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, view })
   } catch (error) {
+    const refusal = refusalOf(error)
+    if (refusal) return refusalResponse(refusal)
     if (isViewCallerError(error)) {
       console.warn('Error creating view:', error)
     } else {
-      console.error('Error creating view:', error)
+      reportMcpOperationCrash(request, error)
     }
     return isViewCallerError(error) ? viewMutationRefusal(error) : plainViewError(error)
   }

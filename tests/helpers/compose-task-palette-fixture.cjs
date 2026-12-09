@@ -308,6 +308,7 @@ async function withPalette(t, config, check) {
     const axios = { get: async (url) => ({ data: config.taskWriterFetch && url === '/api/tasks/createGlobally'
       ? { sectionId: 12, section: 'Todo', ranking: 'a' } : config.targetTask }) };
     stub(require.resolve('axios'), { default: axios });
+    source('src/lib/httpClient.ts', { getJson: async (url) => (await axios.get(url.split('?')[0])).data });
     source('src/components/RTE/Components/AudioButton.tsx', { default: config.AudioButton ?? ((props) => React.createElement('button', { 'aria-label': props.ariaLabel, onClick: () => props.callbackHandler(' spoken note') }, 'Mic')) });
     source('src/hooks/MultiPages/useClickOutside.ts', { default: () => {} });
     source('src/lib/constants/index.ts', { default: {} });

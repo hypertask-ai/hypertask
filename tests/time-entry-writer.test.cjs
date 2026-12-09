@@ -363,7 +363,8 @@ test("pause and stop allow disabled tracking but recheck active-board access", a
     now
   );
   assert.equal(stopped.endedAt, pausedAt);
-  assert.deepEqual(activeStop.state.updated, { endedAt: pausedAt });
+  assert.equal(stopped.pausedAt, null);
+  assert.deepEqual(activeStop.state.updated, { endedAt: pausedAt, pausedAt: null });
 
   const archivedRace = timerMutationClient({ archiveBeforeMutation: true });
   assert.equal(
@@ -387,7 +388,8 @@ test("pause and stop allow disabled tracking but recheck active-board access", a
     now
   );
   assert.equal(archivedStop.endedAt, now);
-  assert.deepEqual(archived.state.updated, { endedAt: now });
+  assert.equal(archivedStop.pausedAt, null);
+  assert.deepEqual(archived.state.updated, { endedAt: now, pausedAt: null });
 
   const archivedPause = timerMutationClient({ projectStatus: "Archive" });
   await assert.rejects(

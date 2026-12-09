@@ -78,7 +78,7 @@ test("individual refusal does not stop later tickets and Undo includes only succ
   assert.deepEqual(f.errors, ["1 tickets not archived: Visible"]);
 });
 
-test("disabled flag prevents both reads and archives", async (t) => {
+test("a disabled hook neither reads nor archives", async (t) => {
   const f = fixture(t, { enabled: false });
   await React.act(() => f.hook.prepare(column));
   await React.act(() => f.hook.confirm());
@@ -125,16 +125,6 @@ test("repeated confirmation and cancel cannot interrupt or duplicate a running b
   assert.equal(f.undos.length, 1);
   assert.equal(f.closes, 1);
 });
-
-test("column archive flag is a reversible Everyone feature", () => {
-  const load = loader();
-  const { default: flag } = load("src/lib/flags/definitions/htpr-7907-column-archive.ts");
-  assert.equal(flag.key, "htpr-7907-column-archive");
-  assert.equal(flag.kind, "feature");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-});
-
 
 test("a board switch cannot confirm a previous board's snapshot", async (t) => {
   const f = fixture(t);

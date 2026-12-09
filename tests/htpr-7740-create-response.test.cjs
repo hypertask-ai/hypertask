@@ -2,12 +2,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7740-create-response";
-
-function harness({ enabled = true, tasks = [], section = { id: 9, section_title: "Todo" }, createError } = {}) {
+function harness({ tasks = [], section = { id: 9, section_title: "Todo" }, createError } = {}) {
   const created = [];
   const broadcasts = [];
-  const flagReads = [];
   const sectionLookups = [];
   const taskLookups = [];
   const sharedRoute = load("src/lib/api/task-writes/route.ts", {
@@ -24,8 +21,6 @@ function harness({ enabled = true, tasks = [], section = { id: 9, section_title:
     "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: null }) },
     "@/lib/media/inlineAgentImages.server": {},
     "./create-fullscreen": { createFullScreenTaskAndReturn: async () => ({ id: 42 }) },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { flagReads.push([key, userId]); return enabled; } },
-    "@/lib/flags/keys": { HTPR_7740_CREATE_RESPONSE_FLAG: flag },
     "@/lib/prisma": { default: {
       task: { findFirst: async (query) => { taskLookups.push(query); return tasks.at(-1) ?? null; } },
       section: { findFirst: async (query) => {
@@ -53,11 +48,11 @@ function harness({ enabled = true, tasks = [], section = { id: 9, section_title:
     });
     return response;
   }
-  return { request, created, broadcasts, flagReads, sectionLookups, taskLookups };
+  return { request, created, broadcasts, sectionLookups, taskLookups };
 }
 
 test("HTPR-7740: two creates without section name or ranking both answer with valid positions", async () => {
-  const { request, created, flagReads } = harness();
+  const { request, created } = harness();
   const first = await request();
   assert.equal(first?.status, 200);
   assert.equal(first.body.ranking, "A0100");
@@ -65,7 +60,6 @@ test("HTPR-7740: two creates without section name or ranking both answer with va
   assert.equal(second?.status, 200);
   assert.equal(second.body.ranking, "A0190.000000000000000");
   assert.equal(created.length, 2);
-  assert.deepEqual(flagReads, [[flag, 985], [flag, 985]]);
 });
 
 for (const ranking of ["", null, undefined]) {
@@ -133,13 +127,12 @@ test("HTPR-7740: a supplied rank without a column uses the default and current u
 });
 
 test("HTPR-7740: valid explicit positioning and fullscreen creation keep answering", async () => {
-  const { request, broadcasts, flagReads } = harness();
+  const { request, broadcasts } = harness();
   const explicit = await request({ section: "Todo", ranking: "A0200", userId: 985 });
   assert.equal(explicit.status, 200);
   assert.equal(explicit.body.ranking, "A0200");
   assert.deepEqual(await request({ fullScreenTask: true }), { status: 200, body: { newTask: { id: 42 } } });
   assert.equal(broadcasts.length, 2);
-  assert.deepEqual(flagReads, [[flag, 985]]);
 });
 
 test("HTPR-7740: controller errors still answer 500", async () => {
@@ -147,11 +140,3 @@ test("HTPR-7740: controller errors still answer 500", async () => {
   assert.deepEqual(await request(), { status: 500, body: { message: "Internal server error" } });
 });
 
-test("HTPR-7740: flag off restores the legacy empty-position fallthrough", async () => {
-  const { request } = harness({ enabled: false, tasks: [{ ranking: "", section: "Todo" }] });
-  assert.equal(await request(), undefined);
-  const healthy = harness({ enabled: false, tasks: [{ ranking: "A0100", section: "Todo" }] });
-  const response = await healthy.request();
-  assert.equal(response.status, 200);
-  assert.equal(response.body.ranking, "A0190.000000000000000");
-});

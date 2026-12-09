@@ -8,7 +8,7 @@ import { shareLinkRoute } from "@/lib/constants/APIRouteConstants";
 import { IAgent, IAssignees, IComment, IUser } from "@/models/model";
 import { TaskShareType } from "@prisma/client";
 import { getTaskDetailMeta, hasSessionCookie } from "@/utils/api/global/apiHelpers/getTaskDetailMeta";
-import axios, { CancelTokenSource } from "axios";
+import { getJsonWithResponse, postJsonWithResponse, putJsonWithResponse } from "@/lib/httpClient";
 import { uploadFilesViaApi } from "@/lib/storage/uploadViaApi";
 import {
   markTaskDetailPhase,
@@ -21,7 +21,7 @@ export const getDraftsHelper= async(taskId:number, userId:number )=>{
       taskId:taskId,
       userId:userId,
     }
-    const response = await axios.post("/api/drafts/getDrafts",requestBody)
+    const response = await postJsonWithResponse("/api/drafts/getDrafts",requestBody)
     if (response.status===200)  return response.data
     
   } catch (error) {
@@ -30,16 +30,28 @@ export const getDraftsHelper= async(taskId:number, userId:number )=>{
   }
 }
 
-let cancelTokenSource: CancelTokenSource | null = null;
+const pendingDraftSources: Record<string, AbortController | undefined> = Object.create(null);
+const draftGenerations = new Map<string, number>();
+let globalDraftGeneration = 0;
+const draftKey = (taskId: number, type: unknown) => `${taskId}:${String(type)}`;
 
-export const cancelPendingDraftUpdates = () => {
-  if (cancelTokenSource) {
-    cancelTokenSource.cancel("Canceled before description save");
-    cancelTokenSource = null;
+export const cancelPendingDraftUpdates = (taskId?: number, type?: unknown) => {
+  if (taskId != null && type != null) {
+    const key = draftKey(taskId, type);
+    draftGenerations.set(key, (draftGenerations.get(key) ?? 0) + 1);
+    pendingDraftSources[key]?.abort("Canceled before description save");
+    pendingDraftSources[key] = undefined;
+    return;
+  }
+  globalDraftGeneration += 1;
+  for (const key of Object.keys(pendingDraftSources)) {
+    pendingDraftSources[key]?.abort("Canceled before description save");
+    pendingDraftSources[key] = undefined;
   }
 };
 
-export const updateDraftHelper = async (projectId:number, taskId: number, userId: number, type: any,content:string|undefined, draftId?: number) => {
+export const updateDraftHelper = async (projectId:number, taskId: number, userId: number, type: any,content:string|undefined, draftId?: number, baseTaskUpdatedAt?: string | Date | null) => {
+ const key = draftKey(taskId, type);
  try {
     const requestBody = {
       taskId: taskId,
@@ -47,28 +59,35 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
       userId: userId,
       type: type,
       content:content,
-      projectId
+      projectId,
+      clientUpdatedAt: Date.now(),
+      ...(baseTaskUpdatedAt != null ? { baseTaskUpdatedAt: baseTaskUpdatedAt instanceof Date ? baseTaskUpdatedAt.toISOString() : baseTaskUpdatedAt } : {}),
     };
 
-    if (cancelTokenSource) {
-      cancelTokenSource.cancel('Operation canceled due to new request.');
+    pendingDraftSources[key]?.abort('Operation canceled due to new request.');
+
+    const globalGen = globalDraftGeneration;
+    const keyGen = (draftGenerations.get(key) ?? 0) + 1;
+    draftGenerations.set(key, keyGen);
+
+    const source = new AbortController();
+    pendingDraftSources[key] = source;
+
+    try {
+      const response = await postJsonWithResponse("/api/drafts/updateDraft", requestBody, { signal: source.signal }).catch((error) => {
+        if (source.signal.aborted) return undefined;
+        throw error;
+      });
+
+      if (globalGen !== globalDraftGeneration || draftGenerations.get(key) !== keyGen) return undefined;
+
+      if (response?.status === 200) return response;
+    } finally {
+      if (pendingDraftSources[key] === source) pendingDraftSources[key] = undefined;
     }
-
-    cancelTokenSource = axios.CancelToken.source();
-
-    const response = await axios.post("/api/drafts/updateDraft", requestBody, {
-      cancelToken: cancelTokenSource.token,
-    });
-
-    if (response.status === 200) return response;
  } catch (error) {
-    if (axios.isCancel(error)) {
-      console.log('Request canceled', error.message);
-      return;
-    } else {
-      console.log("🚀 ~ updateDraft ~ error:", error);
-      throw error;
-    }
+    console.log("🚀 ~ updateDraft ~ error:", error);
+    throw error;
  }
 };
 
@@ -108,7 +127,7 @@ export const updateDraftHelper = async (projectId:number, taskId: number, userId
 
 export const getScrollSetting = async () => {
   try {
-    const response = await axios.get(
+    const response = await getJsonWithResponse(
       "/api/users/scrollSettings/getScrollSetting"
     );
     if (response.status == 200) {
@@ -162,7 +181,7 @@ export const getAllFollowers = async(taskId:number) => {
 
   try {
     if (!hasSessionCookie()) {
-      const legacy = await axios.post("/api/follower/getFollower", { taskId });
+      const legacy = await postJsonWithResponse("/api/follower/getFollower", { taskId });
       return legacy.data ?? [];
     }
     const meta = await getTaskDetailMeta(taskId);
@@ -175,18 +194,23 @@ export const getAllFollowers = async(taskId:number) => {
 export const updateComment = async(updatedComment:commentBody,resultUrls:any[], commentId?:string) => {
 
   console.log("🚀 ~ file: index.ts:48 ~ updateComment ~ resultUrls:", resultUrls)
-  const response = await axios.put("/api/comments/updateComment", updatedComment )
-  await axios.put("/api/urls/addIntoTask", { urlsToAdd: resultUrls, commentId: commentId })
+  const response = await putJsonWithResponse("/api/comments/updateComment", updatedComment )
+  await putJsonWithResponse("/api/urls/addIntoTask", { urlsToAdd: resultUrls, commentId: commentId })
 
   return response
 
 }
 
-export const updateTask = async(updatedTaskBody:any, otherPayload?:any, mode?:string)=>{
-  const response = await axios.put('/api/tasks/single', {newTask:updatedTaskBody})
+export const updateTask = async(updatedTaskBody:any, otherPayload?:any, mode?:string, concurrency?: { expectedUpdatedAt?: string | Date; expectedDescription?: string; expectedTitle?: string })=>{
+  const response = await putJsonWithResponse('/api/tasks/single', {
+    newTask: updatedTaskBody,
+    ...(concurrency?.expectedUpdatedAt !== undefined ? { expectedUpdatedAt: concurrency.expectedUpdatedAt instanceof Date ? concurrency.expectedUpdatedAt.toISOString() : concurrency.expectedUpdatedAt } : {}),
+    ...(concurrency?.expectedDescription !== undefined ? { expectedDescription: concurrency.expectedDescription } : {}),
+    ...(concurrency?.expectedTitle !== undefined ? { expectedTitle: concurrency.expectedTitle } : {}),
+  })
   
   if (otherPayload && mode==="SaveDescription"){
-    axios.put(`/api/urls/addIntoTaskDesc`,otherPayload )
+    putJsonWithResponse(`/api/urls/addIntoTaskDesc`,otherPayload )
   }
   return response
 }
@@ -223,7 +247,7 @@ export async function setDueDateApiHandler(
   typedWrite?: typeof setTaskDueDate
 ){
   try {
-    const result = typedWrite ? await typedWrite({ taskId, dueDate }) : await axios.post("/api/tasks/setDueDate", {
+    const result = typedWrite ? await typedWrite({ taskId, dueDate }) : await postJsonWithResponse("/api/tasks/setDueDate", {
       taskId,
       dueDate
     });
@@ -240,7 +264,7 @@ export async function setStartDateApiHandler(
   onError?: (error: unknown) => void
 ) {
   try {
-    const result = typedWrite ? await typedWrite({ taskId, startDate: startDate ?? null }) : await axios.post("/api/tasks/setStartDate", {
+    const result = typedWrite ? await typedWrite({ taskId, startDate: startDate ?? null }) : await postJsonWithResponse("/api/tasks/setStartDate", {
       taskId,
       startDate: startDate ?? null,
     });
@@ -256,7 +280,7 @@ export async function setRecurrenceApiHandler(
   taskId: number
 ) {
   try {
-    const result = await axios.post("/api/tasks/setRecurrence", {
+    const result = await postJsonWithResponse("/api/tasks/setRecurrence", {
       taskId,
       recurrence,
     });
@@ -275,7 +299,7 @@ interface IAssignToMultipleApiHandler{
 }
 export const assignToMultipleApiHandler = async({assignerId, taskId, userIds, currentUser}:IAssignToMultipleApiHandler)=>{
   try {
-    const response = await axios.post("/api/assignees/assign", {
+    const response = await postJsonWithResponse("/api/assignees/assign", {
       userId: currentUser.id,
       taskId,
       assigner: currentUser,
@@ -294,7 +318,7 @@ export const getTaskShareLink = async (
   projectId: number,
   userId: number
 ) => {
-  const response = await axios.post(shareLinkRoute, {
+  const response = await postJsonWithResponse(shareLinkRoute, {
     taskId,
     projectId,
     userId,
@@ -307,7 +331,7 @@ export const updateTaskShareLink = async (
   shareId: string,
   type: TaskShareType
 ) => {
-  const response = await axios.put(shareLinkRoute, {
+  const response = await putJsonWithResponse(shareLinkRoute, {
     shareId,
     newType: type,
   });

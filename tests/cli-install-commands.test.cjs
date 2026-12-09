@@ -1,8 +1,8 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const legacy = require("./fixtures/cli-install/legacy.json");
@@ -12,10 +12,6 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
 function load(file, mocks = {}) {
   if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(file)) return require("./helpers/flag-files.cjs").load(file);
-  const javascript = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const module_ = { exports: {} };
   const importModule = (name) => {
     if (Object.hasOwn(mocks, name)) return { __esModule: true, ...mocks[name] };
     if (!name.startsWith("@/") && !name.startsWith(".")) return require(name);
@@ -24,8 +20,10 @@ function load(file, mocks = {}) {
     assert.ok(resolved, `Missing test import ${name}`);
     return load(resolved, mocks);
   };
-  new Function("require", "module", "exports", javascript)(importModule, module_, module_.exports);
-  return module_.exports;
+  return loadModule(file, new Proxy({}, {
+    has: () => true,
+    get: (_, name) => importModule(name),
+  }));
 }
 
 const commands = load("src/lib/onboarding/installCommands.ts");

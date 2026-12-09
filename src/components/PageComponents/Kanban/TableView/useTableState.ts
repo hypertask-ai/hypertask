@@ -13,7 +13,7 @@ import { getFilteredEmptySections } from "@/utils/helperFunctions/Views/EmptySec
 import useKanbanViews from "@/hooks/Homepage/Views/useKanbanViews";
 import { useBoardRunningTimers, useTimerNow } from "@/hooks/Task Detail/useTimeTracking";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
+import { getJsonWithResponse } from "@/lib/httpClient";
 import useMoveTaskToSection from "@/hooks/MultiPages/useMoveTaskToSection";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { useRouter } from "next/navigation";
@@ -172,7 +172,7 @@ export function useTableState(context: Context) {
   const { data: customFields = [] } = useQuery<CustomField[]>({
     queryKey: ["customFields", _currentProject?.id],
     enabled: Boolean(_currentProject?.id),
-    queryFn: async () => (await axios.get(`/api/customFields?projectId=${_currentProject!.id}`)).data,
+    queryFn: async () => (await getJsonWithResponse(`/api/customFields?projectId=${_currentProject!.id}`)).data,
   });
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [assignTask, setAssignTask] = useState<ITask | null>(null);

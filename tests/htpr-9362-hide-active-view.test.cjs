@@ -57,19 +57,6 @@ test("hiding the open Blocked view removes it at once and after leaving that vie
   }), ["home"]);
 });
 
-test("with the fix off, the open Blocked view stays in the list until it is no longer open", () => {
-  assert.deepEqual(listed({
-    activeViewId: blockedId,
-    hiddenViewTabIds: hiddenBlocked,
-    keepOpenViewVisible: true,
-  }), ["home", blockedId]);
-  assert.deepEqual(listed({
-    activeViewId: "home",
-    hiddenViewTabIds: hiddenBlocked,
-    keepOpenViewVisible: true,
-  }), ["home"]);
-});
-
 test("hiding a view that is not open does not move the board", () => {
   assert.equal(builtin.getViewToActivateWhenHidden(project(), {}, [home, builtin.getBuiltinView(blockedId)], blockedId), undefined);
 });
@@ -127,10 +114,9 @@ test("a hidden Blocked view is still hidden when the board display is read back"
   }), 985), null);
 });
 
-function renderedIds(hideOpenView) {
+function renderedIds() {
   const hook = loadModule("src/hooks/Homepage/Views/useRenderedViews.ts", {
     "@/lib/flags/definitions/htpr-7865-agent-creator-filter": { HTPR_7865_AGENT_CREATOR_FILTER_FLAG: "htpr-7865-agent-creator-filter" },
-    "@/lib/flags/definitions/htpr-9362-hide-active-view": { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG: "htpr-9362-hide-active-view" },
     "@/lib/flags/definitions/htpr-7804-blocked-by-me": { HTPR_7804_BLOCKED_BY_ME_FLAG: "htpr-7804-blocked-by-me" },
     react: { useMemo: (fn) => fn() },
     "@/lib/state": {
@@ -152,12 +138,11 @@ function renderedIds(hideOpenView) {
     "@/lib/constants/builtinViews": builtin,
     "./useOrderedViews": { __esModule: true, default: () => [home, builtin.getBuiltinView(blockedId)] },
     "@/hooks/Task Detail/useTimeTracking": { useBoardRunningTimers: () => ({ timers: new Map() }) },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9362-hide-active-view" && hideOpenView },
+    "@/hooks/useFlag": { useFlag: () => false },
   }).default;
   return hook(project()).renderedViews.map((view) => view.id);
 }
 
-test("the board tab list drops a hidden open Blocked view only when the fix is on", () => {
-  assert.deepEqual(renderedIds(true), ["home"]);
-  assert.deepEqual(renderedIds(false), ["home", blockedId]);
+test("the board tab list drops a hidden open Blocked view", () => {
+  assert.deepEqual(renderedIds(), ["home"]);
 });

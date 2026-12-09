@@ -1309,6 +1309,7 @@ test("composeTask sends Auto instead of openai when no saved model exists on the
   };
   try {
     const { createComposedTask } = loadModule("src/lib/ai/composeTask.ts", {
+      "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
       axios: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } },
       "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({ byokProviderFlags: [] }) },
       "@/utils/helperFunctions/Views/ViewsHelperFunctions": { getActiveFiltersFromProject: () => undefined },

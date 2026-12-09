@@ -6,6 +6,7 @@ interface HeaderIconWrapperProps {
   onClick?: () => void;
   className?: string;
   id?: string;
+  label?: string;
 }
 
 const HeaderIconWrapper: React.FC<HeaderIconWrapperProps> = ({
@@ -13,17 +14,21 @@ const HeaderIconWrapper: React.FC<HeaderIconWrapperProps> = ({
   children,
   onClick,
   className,
+  label,
 }) => {
   return (
-    <div
+    <button
+      type="button"
+      id={id}
+      aria-label={label}
       className={cn(
-        "board-header-icon flex text-white-black group-hover:text-header-hover-text gap-1 items-center cursor-pointer relative group",
+        "board-header-icon flex text-white-black group-hover:text-header-hover-text gap-1 items-center cursor-pointer relative group border-0 bg-transparent p-0 text-left rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary",
         className
       )}
       onClick={onClick}
     >
       {children}
-    </div>
+    </button>
   );
 };
 

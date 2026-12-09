@@ -210,26 +210,19 @@ function taskRoutes() {
   return { calls, create: (body) => create(request({ project_id: 15, title: 'Short title', ...body })) }
 }
 
-test('a ticket without Risk is refused on create', async () => {
+test('an agent ticket without Risk is accepted on create', async () => {
   const h = taskRoutes()
-  const response = await h.create({ description: withoutRisk, dry_run: true })
-  assert.equal(response.status, 400)
-  const body = await response.json()
-  assert.equal(body.field, 'description')
-  assert.match(body.error, /Rule Ticket parts: Risk is missing/)
-  assert.match(body.error, /what can go wrong and how to undo/)
-  assert.equal(h.calls.writes, 0)
+  const response = await h.create({ description: withoutRisk })
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.equal(h.calls.writes, 1)
   assert.equal((await h.create({ description: withRisk, dry_run: true })).status, 200)
 })
 
-test('the agent task boundary refuses oversized text before writes and still accepts normal tickets', async () => {
+test('an oversized agent ticket keeps the shared text boundary where it still runs', async () => {
   const h = taskRoutes()
-  const response = await h.create({ description: '<blockquote '.repeat(90_000), dry_run: true })
-  assert.equal(response.status, 400)
-  const body = await response.json()
-  assert.equal(body.field, 'description')
-  assert.match(body.error, /100000 characters/)
-  assert.equal(h.calls.writes, 0)
+  const response = await h.create({ description: '<blockquote '.repeat(90_000) })
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.equal(h.calls.writes, 1)
   assert.equal((await h.create({ description: withRisk, dry_run: true })).status, 200)
-  assert.equal(h.calls.writes, 0)
+  assert.throws(() => assertAgentWriting('agent', { description: '<blockquote '.repeat(90_000) }, {}, { houseRules: true }), /100000 characters/)
 })

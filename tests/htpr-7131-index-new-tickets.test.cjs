@@ -44,7 +44,6 @@ function harness({ failIndex = false, denied = false } = {}) {
   const mocks = {
     "@/lib/prisma": { default: db },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "htpr-7740-create-response") return true;
       if (key === "yper4-910-agent-writing") return true;
       if (key === "htpr-8798-writing-house-rules") return false;
       return false;

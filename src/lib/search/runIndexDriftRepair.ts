@@ -58,8 +58,10 @@ function keywordOnlyAttr(row: { [key: string]: unknown } | undefined) {
   return row?.keywordOnly === true;
 }
 
-async function queryRows(name: string, body: Record<string, unknown>) {
-  const response = await turbopuffer.namespace(name).query(body as any);
+type DriftQuery = Parameters<ReturnType<typeof turbopuffer.namespace>["query"]>[0];
+
+async function queryRows(name: string, body: DriftQuery) {
+  const response = await turbopuffer.namespace(name).query(body);
   return (response.rows ?? []) as { id?: unknown; [key: string]: unknown }[];
 }
 
