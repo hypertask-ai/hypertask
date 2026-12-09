@@ -41,7 +41,6 @@ export const LEGACY_MAX_LINES = {
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,
   "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1499,
-  "src/utils/helperFunctions/helperFunctions.ts": 931,
 };
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
