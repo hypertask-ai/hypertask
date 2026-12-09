@@ -2,47 +2,25 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const routeUtilsPath = path.join(
-  root,
+const { resolvePageIdentifierAlias } = loadModule(
   "src/lib/mcp/operations/pages/helpers.ts",
-);
-const routeUtilsSource = fs.readFileSync(routeUtilsPath, "utf8");
-const javascript = ts.transpileModule(routeUtilsSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
-const routeUtilsModule = { exports: {} };
-const mockRequire = (request) => {
-  if (request === "@/lib/mcp/fieldError") {
-    return {
+  {
+    "@/lib/mcp/fieldError": {
       buildFieldError: (code, field, message) => ({
         success: false,
         error: message,
         code,
         field,
       }),
-    };
-  }
-  if (request === "@/lib/mcp/tasks/services") {
-    return { validateProjectAccess: async () => ({ error: null }) };
-  }
-  throw new Error(`Unexpected import: ${request}`);
-};
-
-new Function("module", "exports", "require", javascript)(
-  routeUtilsModule,
-  routeUtilsModule.exports,
-  mockRequire,
+    },
+    "@/lib/mcp/tasks/services": {
+      validateProjectAccess: async () => ({ error: null }),
+    },
+  },
 );
-
-const { resolvePageIdentifierAlias } = routeUtilsModule.exports;
 
 function readRoute(name) {
   return fs.readFileSync(
