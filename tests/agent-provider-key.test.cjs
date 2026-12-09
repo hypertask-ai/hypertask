@@ -7,6 +7,7 @@ let jitiEntryId = 0;
 
 const stubbedModulePaths = [
   "src/app/api/ai/_lib/byokKeys.ts",
+  "src/app/api/ai/_lib/byokKeysHelpers.ts",
   "src/app/api/ai/_lib/modelProvider.ts",
   "src/app/api/ai/_lib/planGate.ts",
   "src/lib/crypto/byokCipher.ts",
