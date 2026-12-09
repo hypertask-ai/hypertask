@@ -267,7 +267,9 @@ test("app session and Pages callers can mark and unmark without changing the wai
   assert.equal(cleared.status, 200);
   assert.equal(cleared.body.blockerCommentId, null);
   assert.equal(cleared.body.waitingOnUserId, 8);
-  assert.deepEqual(f.activities, []);
+  assert.deepEqual(f.activities.map(({ activityBody }) => activityBody.data), [
+    { fromUserId: 7, fromUser: f.owner, waitingOnDisplayName: null, blockerCleared: true, reason: null },
+  ]);
   assert.deepEqual(f.members, []);
   assert.deepEqual(f.inboxes, []);
   assert.equal(f.taskChanges.length, 2);

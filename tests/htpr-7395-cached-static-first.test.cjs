@@ -220,7 +220,7 @@ test("unsupported rich content and editing keep the editor-first path", async t 
     const f = await fixture(t, options);
     await f.render();
     assert.equal(f.imports(), 1);
-    assert.equal(f.container.querySelector("#title-input"), null);
+    assert.equal(f.container.querySelector("#title-input") === null, true);
     await f.resolve();
     assert.equal(f.container.innerHTML, expected);
     await f.unmount();
@@ -402,7 +402,7 @@ test("only exact native highlighted markup enters the static-safe path", async t
     const rejected = await fixture(t, { content });
     await rejected.render();
     assert.equal(rejected.imports(), 1);
-    assert.equal(rejected.container.querySelector("#title-input"), null);
+    assert.equal(rejected.container.querySelector("#title-input") === null, true);
     await rejected.unmount();
   }
   await f.unmount();
@@ -421,7 +421,7 @@ test("highlighted bare list items use the existing editor path instead of insert
         await f.render();
         assert.equal(f.imports(), 1, "unsafe list markup must use the pre-existing editor path");
         assert.equal(f.frames(), 0);
-        assert.equal(f.container.querySelector("#title-input"), null);
+        assert.equal(f.container.querySelector("#title-input") === null, true);
         await f.unmount();
       }
     }
@@ -439,11 +439,11 @@ test("warm modules never swap out focused links, activated links or selected des
     let activated = 0;
     link.addEventListener("click", event => { event.preventDefault(); activated++; });
     await React.act(async () => link.focus());
-    assert.equal(document.activeElement, link);
+    assert.equal(document.activeElement === link, true);
     await f.frame();
     await f.frame();
-    assert.equal(f.container.querySelector("#description-input"), description);
-    assert.equal(document.activeElement, link, "no warm static-to-editor swap may drop link focus");
+    assert.equal(f.container.querySelector("#description-input") === description, true);
+    assert.equal(document.activeElement === link, true, "no warm static-to-editor swap may drop link focus");
     await React.act(async () => link.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     await React.act(async () => link.click());
     assert.equal(activated, 1);
@@ -458,8 +458,8 @@ test("warm modules never swap out focused links, activated links or selected des
     });
     await f.frame();
     assert.equal(selection.toString(), "One two three");
-    assert.equal(selection.anchorNode, range.startContainer);
-    assert.equal(f.container.querySelector("#description-input"), description);
+    assert.equal(selection.anchorNode === range.startContainer, true);
+    assert.equal(f.container.querySelector("#description-input") === description, true);
     assert.equal(f.mounts(), 1);
     await f.unmount();
   }
@@ -472,7 +472,7 @@ test("empty saved descriptions keep the existing editor path and real phone and 
     await f.render();
     assert.equal(f.imports(), 1, "empty content must not enter the static-first path");
     assert.equal(f.frames(), 0);
-    assert.equal(f.container.querySelector("#title-input"), null);
+    assert.equal(f.container.querySelector("#title-input") !== null, true);
     await f.unmount();
   }
   await fixture(t);

@@ -18,7 +18,7 @@ const sectionRoutes = {
   getProjectSections: { module: "get-project-sections" },
 };
 const clean = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-const withoutDates = value => JSON.parse(JSON.stringify(value, (key, item) => item instanceof Date ? "<date>" : item));
+const withoutDates = value => JSON.parse(JSON.stringify(value, function (key, item) { return this[key] instanceof Date ? "<date>" : item; }));
 const section = { id: 91, projectId: 15, section_title: "Column", ranking: "A0100", deleted: false, visibility: true, isDone: null };
 const view = { id: 15, project_view: { default_view: { board_columns_view: [section] } } };
 const endpoints = {
