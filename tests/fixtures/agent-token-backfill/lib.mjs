@@ -16,7 +16,7 @@ export function ensurePostgres() {
     execFileSync("docker", ["run", "-d", "--name", CONTAINER, "-e", `POSTGRES_PASSWORD=${POSTGRES_PASSWORD}`, process.env.HTPR_PG_IMAGE || "ghcr.io/hypertask-ai/ci-postgres:16-bookworm@sha256:bb3e1a57e5407e0a5280b4211980a5e537f4abd234a87014ac979849a78dd825"], { stdio: "ignore" });
   }
   for (let i = 0; i < 60; i++) {
-    try { execFileSync("docker", ["exec", CONTAINER, "pg_isready", "-U", "postgres"], { stdio: "ignore" }); return; } catch {}
+    try { execFileSync("docker", ["exec", CONTAINER, "pg_isready", "-h", "127.0.0.1", "-p", "5432", "-U", "postgres"], { stdio: "ignore" }); return; } catch {}
     execFileSync("sleep", ["1"]);
   }
   throw new Error("postgres did not become ready");

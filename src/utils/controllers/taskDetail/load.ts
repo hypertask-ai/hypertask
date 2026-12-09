@@ -10,24 +10,28 @@ import type { IComment } from "@/models/model";
 import { CYCLE_WINDOW_SIZE } from "@/lib/cycles";
 import { refreshTaskPullRequests } from "@/lib/pullRequests/taskPullRequests";
 import {
-  projectPublicAgent,
   publicAgentSelect,
   sanitizeAgentCredentials,
-  type PublicAgent,
 } from "@/lib/agents/publicAgent";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/keys";
 import {
   accessibleAgentMembershipWhere,
   boardAgentVisibilityWhere,
-  isAgentVisibleToUser,
-  type AgentVisibility,
 } from "@/lib/agents/visibility";
 import { visibleUserInboxWhere } from "@/utils/controllers/notifications/visibleInboxScope";
 import { visibleWaitingOnActivity } from "@/lib/tasks/waitingOnActivitySql";
 import { scrubStoredTaskSummary } from "@/lib/tasks/redactWaitingActivities";
 import { attachAgentStatus } from "@/utils/controllers/tasks/attachAgentStatus";
 import { HTPR_7339_AGENT_PULSE_DOT_FLAG } from "@/lib/flags/definitions/htpr-7339-agent-pulse-dot";
+import {
+  applyDurableAgentAttribution,
+  parseDetailSlug,
+  parseProjectSlug,
+  projectVisibleTaskAgent,
+  publicWaitingAgent,
+} from "./loadHelpers";
+export * from "./loadHelpers";
 
 type Db = Pick<PrismaClient, "$queryRaw">;
 
@@ -156,49 +160,6 @@ const userSelect = {
   photoURL: true,
   email: true,
 } satisfies Prisma.UserSelect;
-
-function publicWaitingAgent(
-  agent: {
-    id: string;
-    displayName: string | null;
-    photoURL: string | null;
-    userId: number;
-    visibility: AgentVisibility;
-    members: readonly { projectId: number }[];
-  } | null,
-  userId: number,
-  projectId: number,
-) {
-  if (!agent || !isAgentVisibleToUser(agent, userId, projectId)) return null;
-  return { id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL };
-}
-
-export function projectVisibleTaskAgent(
-  agent:
-    | (PublicAgent & {
-        visibility: AgentVisibility;
-        members: readonly { projectId: number }[];
-      })
-    | null,
-  userId: number,
-  projectId: number,
-): PublicAgent | null {
-  if (!agent || !isAgentVisibleToUser(agent, userId, projectId)) return null;
-  return projectPublicAgent(agent) as PublicAgent;
-}
-
-export function parseProjectSlug(projectSlug: string): number {
-  return parseInt(projectSlug.split("-")[1], 10);
-}
-
-export function parseDetailSlug(
-  slug: string[] | undefined
-): { projectId: number; uniqueIndex: number } | null {
-  const projectId = parseProjectSlug(slug?.[0] ?? "");
-  const uniqueIndex = parseInt(slug?.[1] ?? "", 10);
-  if (!Number.isInteger(projectId) || !Number.isInteger(uniqueIndex)) return null;
-  return { projectId, uniqueIndex };
-}
 
 export function taskWhere(
   slug: TaskDetailSlug,
@@ -626,22 +587,6 @@ function commentsQuery(db: Db, taskId: number, userId: number) {
   `;
 }
 
-function applyDurableAgentAttribution(comments: IComment[]) {
-  return comments.map((comment) => {
-    const row = comment as IComment & {
-      hasLiveAgentRow?: boolean;
-      storedAgentDisplayName?: string | null;
-    };
-    const stored = row.storedAgentDisplayName?.trim();
-    const agentDisplayName =
-      !row.hasLiveAgentRow && stored
-        ? stored
-        : comment.agentDisplayName;
-    const { hasLiveAgentRow: _hasLive, storedAgentDisplayName: _stored, ...rest } = row;
-    return { ...rest, agentDisplayName } as IComment;
-  });
-}
-
 export async function fetchCommentsForTask(
   taskId: number,
   userId: number,
@@ -805,15 +750,5 @@ export function legacyCommentsQuery(db: Db, taskId: number, userId: number) {
       c.seen, c.activity, c."agentId", c."agentDisplayName", creator."id", agent."id",
       agent_visibility.hidden
     ORDER BY c."createdAt" ASC
-  `;
-}
-
-export function legacyDescriptionReactions(db: Db, descriptionId: string) {
-  if (!descriptionId) return Promise.resolve([]);
-  return db.$queryRaw`
-    SELECT r."emoji", COUNT(r.id)::text AS "count", r."unified", JSONB_AGG(u.*) AS "users"
-    FROM "Reaction" r JOIN "User" u ON r."userId" = u.id
-    WHERE r."descriptionId" = ${descriptionId} AND r."isDeleted" = false
-    GROUP BY r."emoji", r."unified"
   `;
 }
