@@ -43,7 +43,6 @@ export const LEGACY_MAX_LINES = {
   "src/lib/mcp-server/lib/services/task.service.ts": 872,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
-  "src/lib/productionSmoke/coreActions.ts": 948,
   "src/lib/slack/actions.ts": 900,
   "src/models/model.ts": 1139,
   "src/store/index.ts": 825,
