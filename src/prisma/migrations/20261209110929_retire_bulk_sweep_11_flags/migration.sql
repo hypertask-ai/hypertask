@@ -1,0 +1,15 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7057-writer-heading-language';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7123-writer-ticket-type';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7312-ctrlj-skills';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7500-writer-old-structure';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8798-writing-house-rules';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7977-short-task-writer';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8960-border-only-select';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9009-writer-urgency';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9010-task-writer-brain-tag';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9010-task-writer-memory';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8095-task-create-ai-step-timing';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9685-anthropic-credit-first';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9070-still-focus-bar';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9670-phone-chat-field-mic';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9688-ai-settings-owner-check';

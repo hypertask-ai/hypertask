@@ -15,13 +15,12 @@ const editorPrompts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.
 const taskPrompts = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
 const research = load(path.join(root, "src/app/api/ai/_lib/taskWriterBoardResearch.ts"));
 const registry = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
-const flag = "htpr-7057-writer-heading-language";
 
 function instructionText(value) {
   return typeof value === "string" ? value : value.map((message) => message.content).join("\n\n");
 }
 
-async function prepare({ prompt, enabled = true, aiMode = "AiTaskWriter" }) {
+async function prepare({ prompt, aiMode = "AiTaskWriter" }) {
   const filename = path.join(root, "src/app/api/ai/_lib/taskWriterRun.ts");
   const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -30,7 +29,7 @@ async function prepare({ prompt, enabled = true, aiMode = "AiTaskWriter" }) {
   const stubs = {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      return key === flag ? enabled : false;
+      return false;
     } },
     "@/lib/ai/prompts/registry": registry,
     "@/lib/prisma": { __esModule: true, default: {
@@ -74,8 +73,7 @@ async function prepare({ prompt, enabled = true, aiMode = "AiTaskWriter" }) {
     "保存時に内容が消える不具合を修正してください。",
   ]) {
     test(`language contract applies to request: ${prompt}`, async () => {
-      const { run, checks } = await prepare({ prompt });
-      assert.ok(checks.some(([key, id]) => key === flag && id === 1000));
+      const { run } = await prepare({ prompt });
       assert.ok(run.messages[0].content.endsWith(prompt));
       const text = instructionText(run.instructions);
       assert.match(text, /language the user explicitly asks for/);
@@ -90,24 +88,15 @@ async function prepare({ prompt, enabled = true, aiMode = "AiTaskWriter" }) {
       assert.match(text, /<p id="ai-generated-task-properties">/);
     });
   }
-  test(`flag off preserves today's full prompt`, async () => {
-    const prompt = "Behebe den Fehler beim Speichern. Bitte auf Deutsch schreiben";
-    const { run } = await prepare({ prompt, enabled: false });
-    const expected = taskPrompts.createTaskWriterSystemPromptTemplate(`${editorPrompts.TASK_AUTHORING_WEB_STYLE}\n\n${research.TASK_WRITER_BOARD_RESEARCH_WEB_RULES}`);
-    assert.equal(instructionText(run.instructions), `${expected}\n\nUse the board structure.`);
-  });
 }
 
-test("Write with AI has its own comment template and stays unchanged", async () => {
+test("Write with AI has its own comment template and no heading-language rule", async () => {
   const prompt = "Bitte auf Deutsch schreiben";
-  const on = await prepare({ prompt, aiMode: "WriteWithAI" });
-  const off = await prepare({ prompt, aiMode: "WriteWithAI", enabled: false });
-  const onText = instructionText(on.run.instructions);
-  const offText = instructionText(off.run.instructions);
-  assert.equal(onText, offText);
-  assert.equal(onText, `${editorPrompts.createKanbanSystemPrompt("write_with_ai", editorPrompts.TASK_AUTHORING_WEB_STYLE)}\n\nUse the board structure.`);
-  assert.ok(!on.checks.some(([key]) => key === flag));
-  assert.doesNotMatch(onText, /sections covering: problem, affected screen, acceptance criteria, out of scope/);
+  const { run } = await prepare({ prompt, aiMode: "WriteWithAI" });
+  const text = instructionText(run.instructions);
+  assert.equal(text, `${editorPrompts.createKanbanSystemPrompt("write_with_ai", editorPrompts.createTaskAuthoringStyle(false, true))}\n\nUse the board structure.`);
+  assert.doesNotMatch(text, /sections covering: problem, affected screen, acceptance criteria, out of scope/);
+  assert.doesNotMatch(text, /language the user explicitly asks for/);
 });
 
 test("German headings and localized property chrome survive extraction correctly on server and browser", () => {

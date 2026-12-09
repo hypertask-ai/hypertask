@@ -84,7 +84,6 @@ function fixture(t, { mobile = false, cached = false, openDetail } = {}) {
     "next/link": linkModule.exports,
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(mobile) },
     "@/utils/undoActions/helperFuncs": { cn: (...classes) => classes.filter(Boolean).join(" ") },
   });

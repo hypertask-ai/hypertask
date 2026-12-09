@@ -125,3 +125,107 @@ export const buildFollowerPayloads = (result: any, task: ITask) => {
   );
   return uniquePostFollowerBody.map((follower: any) => ({ ...follower, currentTaskId: task.id }));
 };
+
+export const buildTaskWriterSnapshot = (form: IForm, draft: object) => ({
+  ...form,
+  ...Object.fromEntries(
+    Object.entries(draft).filter(
+      ([, value]) => value !== undefined && value !== null && value !== "",
+    ),
+  ),
+});
+
+type FollowRequests = {
+  notify: (url: string, body: unknown) => Promise<{ status: number }>;
+  send: (url: string, body: unknown) => Promise<unknown>;
+};
+
+type TaskWithRelations = ITask & { relatedTasks?: { json?: { targetTask?: { id?: number } }[] } };
+
+export const processTaskFollowers = (
+  result: any,
+  task: ITask,
+  assignees: IForm["assignees"],
+  currentUser: any,
+  requests: FollowRequests,
+) => {
+  buildFollowerPayloads(result, task).forEach((follower: any) => {
+    if (assignees.some((assignee) => assignee.id === follower.userId)) return;
+    void sendTaskFollower(follower.userId, task, currentUser, requests);
+  });
+};
+
+export const sendTaskFollower = async (
+  userId: number,
+  task: ITask,
+  currentUser: any,
+  requests: FollowRequests,
+) => {
+  if (parseInt(task.userId as string) === userId) return;
+  const taskLink = `${process.env.NEXT_PUBLIC_BASEURL}/detail/project-${task.projectId}/${task.uniqueIndex}`;
+  try {
+    const { status } = await requests.notify("/api/follower/createFollower", {
+      userId,
+      taskId: task.id,
+      mentionById: currentUser?.id,
+    });
+    if (status !== 200) return;
+    try {
+      await requests.send("/api/notifications/sendEmailToFollower", {
+        receiver: userId,
+        sender: currentUser?.displayName,
+        taskTitle: task?.title,
+        taskLink,
+        taskId: task?.id,
+      });
+    } catch (error) {
+      console.log(error);
+    }
+  } catch (error) {
+    console.log(error);
+  }
+};
+
+export const sendTaskFollowerMention = async (
+  agentId: string,
+  taskId: number,
+  mentionById: number,
+  requests: FollowRequests,
+) => {
+  try {
+    await requests.send("/api/follower/createFollower", {
+      agentId,
+      taskId,
+      mentionById,
+    });
+  } catch (error) {
+    console.log(error);
+  }
+};
+
+export const buildHyperMentionTaskCreateRequest = (
+  result: any,
+  task: TaskWithRelations,
+  formValuesAtSave: IForm,
+  currentUser: any,
+  selection: { model: string; source: string },
+) => ({
+  ownerId: task.userId,
+  projectId: task.project?.id ?? -1,
+  teamId: task.project?.teamId ?? "-1",
+  text: result.html,
+  currentUser: currentUser ?? undefined,
+  teamTitle: task.project?.team?.title ?? "",
+  taskIds: [
+    task.id,
+    task.parentTask?.id,
+    ...(task.relatedTasks?.json || []).flatMap((item) => item.targetTask?.id),
+  ].filter(Boolean),
+  sourceSelected: result.hyperMention.modelSource ?? selection.source,
+  modelSelected: result.hyperMention.modelOptionId ?? selection.model,
+  modelOptionId: result.hyperMention.modelOptionId,
+  modelMentionLabel: result.hyperMention.modelLabel,
+  attachments: formValuesAtSave.attachments,
+  taskDescription: result.html,
+  taskTitle: task.title,
+});

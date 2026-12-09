@@ -172,6 +172,7 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
     "@/app/api/ai/_lib/editorAi": {
       ...editor,
       retrieveTaskWriterContext: async () => "",
+      createTaskAuthoringStyle: () => "Fixture authoring style",
       createTaskWriterPromptParts: () => ({ instructions: "Fixture", input: "Fixture" }),
       createTaskWriterUserContent: () => "Fixture",
     },
@@ -183,6 +184,9 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
     "@/app/api/ai/_lib/taskWriterBoardResearch": { buildTaskWriterRetrievalQuery: ({ prompt }) => prompt, formatRelatedTicketCandidates: () => "", formatStyleExamples: () => "", formatBoardVocabulary: () => "", TASK_WRITER_BOARD_RESEARCH_WEB_RULES: "", TASK_WRITER_RELATED_CANDIDATE_LIMIT: 8, TASK_WRITER_STYLE_EXAMPLE_LIMIT: 3 },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/boardTemplateContext": { BOARD_TEMPLATE_LIMIT: 10 },
+    "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterBrainLabels": load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts")),
+    "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
   });
   const inference = {
     generateText: async (args) => {
@@ -204,6 +208,7 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: userId }) },
     "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (handler) => handler,
+      reportServerFault: () => {},
       validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
       checkMcpRouteRateLimit: async () => null,
     },

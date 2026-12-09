@@ -13,13 +13,13 @@
 - `ctrlj-board-from-text` New Task moves the board chip when the note names exactly one board after for, on, in, into, or to. A board you already picked stays put (flag retired; always on).
 - `ctrlj-footer-one-line` The desktop New Task footer hides the Esc Close hint so the other hints stay on one line. Escape still closes the window. Phones still show Close (flag retired; always on).
 - `ctrlj-footer-clickable` With `htpr-7307-ctrlj-footer-clickable` on, the footer hints are buttons. Send creates the ticket, Attach files opens the file picker, Search switches to the Search tab, Board opens the board picker, and Close closes the window.
-- `ctrlj-skills` With `htpr-7312-ctrlj-skills` on, a known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note.
+- `ctrlj-skills` A known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note (`htpr-7312-ctrlj-skills` retired; always on).
 - `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
 - `ctrlj-ticket-questions` With `htpr-7317-ctrlj-ticket-questions` on, a created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket". The default prompt asks for 2 to 4.
 - `ctrlj-sidebar-on-empty-task` With `htpr-7544-ctrlj-sidebar-on-new-task` on, Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task.
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
-- `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on and `htpr-7312-ctrlj-skills` on, typing `/` in New Task opens the skill picker. Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
+- `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on, typing `/` in New Task opens the skill picker (`htpr-7312-ctrlj-skills` retired; always on). Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
 - `ctrlj-mentions` Typing `@` in New Task opens a picker of board people and agents, on desktop and on a phone, and Add context opens it too. It reuses the shared `MentionListRows` from `src/components/AI_CHAT/MentionListComp.tsx` and lives in `src/components/Modals/commands/HTC/useComposeMentionMenu.tsx`. Arrow keys skip the People and Agents headings, Enter or Tab inserts `@Name`, Escape closes, and a phone tap picks the row under the finger. A picked mention reaches the created ticket as a clickable mention span, never as plain text.
 - `ctrlj-composer-keys` With `htpr-8260-ctrlj-composer-keys` on, New Task puts the microphone beside a Create button, spells each footer key as words, and shows a Dictation pill while it listens. The plus-composer layout replaces this row on desktop.
 - `ctrlj-plus-composer` Desktop New Task always puts a + menu, a filled microphone, and a text Send inside the box. The board chip and model picker sit under the box.
@@ -146,7 +146,7 @@ Turn `htpr-7307-ctrlj-footer-clickable` on. Open New Task and click Send with an
 
 ### Skills in the note
 
-Turn `htpr-7312-ctrlj-skills` on. Open New Task and type a note that contains a skill you own, written as `/` plus its slug. Send it. The saved ticket must not contain that token, and the writer must follow that skill. Type `/not-a-real-skill` and send. That token must remain. Turn the flag off and send the same known skill. The token must remain in the saved text.
+Open New Task and type a note that contains a skill you own, written as `/` plus its slug. Send it. The saved ticket must not contain that token, and the writer must follow that skill. Type `/not-a-real-skill` and send. That token must remain (`htpr-7312-ctrlj-skills` retired; always on).
 
 ### Board chip on every page
 
@@ -166,7 +166,7 @@ Turn `htpr-7547-search-lazy-closed` on. Open the Search page and do not open the
 
 ### Skill picker
 
-Turn `htpr-7656-ctrlj-skill-menu` and `htpr-7312-ctrlj-skills` on. Open New Task and type `/`. A picker of your skills must open. Arrow keys must move the highlight. Enter must insert `/` plus the slug and a space. Escape must close the picker and leave the window open. Turn either flag off, type `/`, and confirm the picker stays closed.
+Turn `htpr-7656-ctrlj-skill-menu` on. Open New Task and type `/`. A picker of your skills must open. Arrow keys must move the highlight. Enter must insert `/` plus the slug and a space. Escape must close the picker and leave the window open. Turn that flag off, type `/`, and confirm the picker stays closed (`htpr-7312-ctrlj-skills` retired; always on).
 
 ### Create button and word keys
 
@@ -213,8 +213,8 @@ never prints a cookie, token or email address.
 - On Apple devices `CTRL` must render as `CMD`; `SingleKey` in
   `CommandList.tsx` does that mapping, so a label that hard-codes `CMD` would
   print `CMD` on Windows too.
-- The skill picker opens only when `htpr-7656-ctrlj-skill-menu` and
-  `htpr-7312-ctrlj-skills` are both on. The plus-composer row replaces the
+- The skill picker opens only when `htpr-7656-ctrlj-skill-menu` is on
+  (`htpr-7312-ctrlj-skills` retired; always on). The plus-composer row replaces the
   Create-button row on desktop.
 
 ### What proof to collect

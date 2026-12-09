@@ -93,6 +93,7 @@ function harness(options = {}) {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key) => key === keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG },
     "@/lib/flags/keys": keys,
     "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => !options.featureDisabled },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },

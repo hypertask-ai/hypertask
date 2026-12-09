@@ -21,7 +21,6 @@ import {
   TaskDescriptionHistoryInputSchema,
   TaskContextInputSchema,
 } from '../../validations/task.validation';
-import { getPriorityValue, getEstimateValue, getEstimateFullValue } from '../../utils/constants';
 import { buildPaginationMetadata } from '../../utils/pagination';
 import { getTaskLinkInfo } from '../../utils/task-link';
 import { parseFields, projectedListEnvelope } from '@/lib/mcp/listQuery';
@@ -36,10 +35,19 @@ import {
 
 import {
   buildTaskListQuery,
+  normalizeTaskDetail,
   type TaskListItem,
   type ListTasksResponse,
   type GetTaskTreeResponse,
 } from './taskServiceHelpers';
+import {
+  buildAssignUserBody,
+  buildCreateTaskBody,
+  buildDescriptionHistoryQuery,
+  buildDescriptionRestoreBody,
+  buildGetTaskQuery,
+  buildMoveTaskBody,
+} from './taskServiceRequests';
 export type { TaskListItem, ListTasksResponse, TaskTreeNode, GetTaskTreeResponse } from './taskServiceHelpers';
 import type { PutAwayTaskResponse, GetTaskResponse, UpdateTaskResponse, CreateTaskResponse, AssignUserResponse, TaskContextResponse } from './taskServiceResponses';
 export type { PutAwayTaskResponse, TaskDetail, GetTaskResponse, UpdateTaskResponse, CreateTaskResponse, AssignUserResponse, TaskContextResponse } from './taskServiceResponses';
@@ -175,30 +183,7 @@ export class TaskService {
     try {
       const validatedInput = GetTaskInputSchema.parse(params);
 
-
-      const queryParams = new URLSearchParams();
-
-      if (validatedInput.task_id) {
-        validatedInput.task_id.forEach((taskId) => {
-          queryParams.append('task_id', String(taskId));
-        });
-      } else if (validatedInput.ticket_number) {
-        validatedInput.ticket_number.forEach((ticketNumber) => {
-          queryParams.append('ticket_number', ticketNumber);
-        });
-      } else if (validatedInput.unique_index !== undefined && validatedInput.project_id !== undefined) {
-        queryParams.append('project_id', String(validatedInput.project_id));
-        queryParams.append('unique_index', String(validatedInput.unique_index));
-      }
-
-      if (validatedInput.project_id && validatedInput.unique_index === undefined) {
-        queryParams.append('project_id', String(validatedInput.project_id));
-      }
-
-      const fieldList = validatedInput.fields === undefined
-        ? ''
-        : (Array.isArray(validatedInput.fields) ? validatedInput.fields.join(',') : validatedInput.fields).trim();
-      if (fieldList) queryParams.append('fields', fieldList);
+      const { queryParams, fieldList } = buildGetTaskQuery(validatedInput);
 
       const response = await this.apiClient.makeRequest<GetTaskResponse>(
         `/mcp/tasks?${queryParams.toString()}`,
@@ -216,35 +201,7 @@ export class TaskService {
         };
       }
 
-      const normalizedTasks = tasks.map((task) => {
-        const normalizedTask = { ...task };
-
-        if (normalizedTask.priority?.priority_index !== undefined) {
-          normalizedTask.priority = {
-            ...normalizedTask.priority,
-            Priority_Value: getPriorityValue(normalizedTask.priority.priority_index),
-          };
-        }
-
-        if (normalizedTask.estimate?.estimate_index !== undefined) {
-          normalizedTask.estimate = {
-            ...normalizedTask.estimate,
-            estimate_value: getEstimateValue(normalizedTask.estimate.estimate_index),
-            estimate_full_value: getEstimateFullValue(normalizedTask.estimate.estimate_index),
-          };
-        }
-
-        const linkInfo = getTaskLinkInfo({
-          ticketNumber: normalizedTask.ticketNumber,
-          projectId: normalizedTask.projectId,
-        });
-        if (linkInfo) {
-          normalizedTask.link = linkInfo;
-        }
-
-        return normalizedTask;
-      });
-
+      const normalizedTasks = tasks.map(normalizeTaskDetail);
 
       return {
         success: true,
@@ -402,21 +359,8 @@ export class TaskService {
       const validatedInput = TaskDescriptionHistoryInputSchema.parse(params);
 
       if (validatedInput.action === 'versions') {
-        const queryParams = new URLSearchParams();
-        if (validatedInput.task_id !== undefined) {
-          queryParams.set('task_id', String(validatedInput.task_id));
-        }
-        if (validatedInput.ticket_number !== undefined) {
-          queryParams.set('ticket_number', validatedInput.ticket_number);
-        }
-        if (validatedInput.unique_index !== undefined) {
-          queryParams.set('unique_index', String(validatedInput.unique_index));
-        }
-        if (validatedInput.project_id !== undefined) {
-          queryParams.set('project_id', String(validatedInput.project_id));
-        }
         return await this.apiClient.makeRequest<TaskDescriptionHistoryResponse>(
-          `/mcp/tasks/description-versions?${queryParams.toString()}`,
+          `/mcp/tasks/description-versions?${buildDescriptionHistoryQuery(validatedInput).toString()}`,
           { method: 'GET' },
           correlationId
         );
@@ -426,21 +370,7 @@ export class TaskService {
         '/mcp/tasks/description-restore',
         {
           method: 'POST',
-          body: JSON.stringify({
-            ...(validatedInput.task_id === undefined
-              ? {}
-              : { task_id: validatedInput.task_id }),
-            ...(validatedInput.ticket_number === undefined
-              ? {}
-              : { ticket_number: validatedInput.ticket_number }),
-            ...(validatedInput.unique_index === undefined
-              ? {}
-              : { unique_index: validatedInput.unique_index }),
-            ...(validatedInput.project_id === undefined
-              ? {}
-              : { project_id: validatedInput.project_id }),
-            version_id: validatedInput.version_id,
-          }),
+          body: JSON.stringify(buildDescriptionRestoreBody(validatedInput)),
         },
         correlationId
       );
@@ -631,10 +561,7 @@ export class TaskService {
         sectionId: validatedInput.section_id,
       });
 
-      const body: Record<string, unknown> = { project_id: taskInput.project_id };
-      for (const key of ['title', 'description', 'content_type', 'inline_images', 'section_id', 'priority', 'estimate', 'labels', 'due_date', 'parent_task_id', 'assignee', 'compose', 'prompt', 'custom_instructions'] as const) {
-        if (taskInput[key] !== undefined) body[key] = taskInput[key];
-      }
+      const body = buildCreateTaskBody(taskInput);
 
       const idempotencyKey = idempotencyKeyForInvocation(
         'create_task',
@@ -754,16 +681,7 @@ export class TaskService {
     try {
       const validatedInput = MoveTaskBetweenBoardsInputSchema.parse(params);
 
-      const body: Record<string, unknown> = {
-        target_project_id: validatedInput.target_project_id,
-      };
-      if (validatedInput.target_section_id !== undefined) {
-        body.target_section_id = validatedInput.target_section_id;
-      }
-      if (validatedInput.task_id !== undefined) body.task_id = validatedInput.task_id;
-      if (validatedInput.ticket_number !== undefined) body.ticket_number = validatedInput.ticket_number;
-      if (validatedInput.unique_index !== undefined) body.unique_index = validatedInput.unique_index;
-      if (validatedInput.project_id !== undefined) body.project_id = validatedInput.project_id;
+      const body = buildMoveTaskBody(validatedInput);
 
       const response = await this.apiClient.makeRequest<UpdateTaskResponse>(
         '/mcp/tasks/move',
@@ -818,23 +736,7 @@ export class TaskService {
         agentId: validatedInput.agent_id,
       });
 
-      const body: Record<string, unknown> = {};
-      if (validatedInput.task_id !== undefined) body.task_id = validatedInput.task_id;
-      if (validatedInput.ticket_number !== undefined) body.ticket_number = validatedInput.ticket_number;
-      if (validatedInput.project_id !== undefined) body.project_id = validatedInput.project_id;
-      if (validatedInput.unique_index !== undefined) body.unique_index = validatedInput.unique_index;
-
-      if (validatedInput.assign_self === true) {
-        body.assign_self = true;
-      } else if (validatedInput.agent_id !== undefined) {
-        body.agent_id = validatedInput.agent_id;
-      } else if (validatedInput.user_id !== undefined) {
-        body.user_id = validatedInput.user_id;
-      } else if (validatedInput.user_ids !== undefined) {
-        body.mode = 'multiple';
-        body.user_ids = validatedInput.user_ids;
-      }
-      body.intent = validatedInput.intent;
+      const body = buildAssignUserBody(validatedInput);
 
       const response = await this.apiClient.makeRequest<AssignUserResponse>(
         '/mcp/assignees/assign',
