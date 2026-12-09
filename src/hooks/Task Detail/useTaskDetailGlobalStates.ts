@@ -72,16 +72,18 @@ import { commentsStackedSetting, foldCommentsFromFirstPaintNow } from "@/lib/tas
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
 
-export type TReturnFocusedEl =
-  | "Description"
-  | "Edit-Comment"
-  | "New-Comment"
-  | "Others"
-  | undefined;
-export interface IShow {
-  commentId: number;
-  show: boolean;
-}
+import {
+  type TReturnFocusedEl,
+  type IShow,
+  updateCommentSavedContent,
+  getPinnedVirtualRange,
+  getVirtualizeIndexes,
+  getVirtualItemKey,
+  getTaskOptions as buildTaskOptions,
+  getCommentOptions as buildCommentOptions,
+} from "./taskDetailGlobalStateHelpers";
+
+export type { TReturnFocusedEl, IShow } from "./taskDetailGlobalStateHelpers";
 
 const useTaskDetailGlobalStates = (
   _parsedTask: ITask | any,
@@ -226,36 +228,10 @@ const useTaskDetailGlobalStates = (
     [visibleFeedItems],
   );
 
-  const virtualizeIndexes = useMemo(() => {
-    let currentCount = 0;
-
-    const taskInfoVirtualIndex = _mbl ? currentCount++ : -1;
-
-    const descriptionVirtualIndex = currentCount++;
-
-    const descriptionBottomVirtualIndex = currentCount++;
-
-    const commentsStartVirtualIndex = currentCount;
-    const commentsLength = visibleFeedItems.length;
-    currentCount += commentsLength;
-
-    const uploadingCommentsStartVirtualIndex = currentCount;
-    const uploadingCommentsLength = uploadingComments?.length ?? 0;
-    currentCount += uploadingCommentsLength;
-
-    const totalCount = currentCount;
-
-    return {
-      totalCount,
-      taskInfoVirtualIndex,
-      descriptionVirtualIndex,
-      descriptionBottomVirtualIndex,
-      commentsStartVirtualIndex,
-      uploadingCommentsStartVirtualIndex,
-      numberOfComments: commentsLength,
-      numberOfUploadingComments: uploadingCommentsLength,
-    };
-  }, [_mbl, visibleFeedItems, uploadingComments]);
+  const virtualizeIndexes = useMemo(
+    () => getVirtualizeIndexes(_mbl, visibleFeedItems.length, uploadingComments?.length ?? 0),
+    [_mbl, visibleFeedItems, uploadingComments],
+  );
 
   const _count = isShareView ? 0 : virtualizeIndexes.totalCount;
   const dynamicOverscan = Math.min(
@@ -263,20 +239,7 @@ const useTaskDetailGlobalStates = (
     Math.max(5, Math.ceil(_count / (userPreferences.commentsStacked ? 4 : 10)))
   );
   const virtualItemKey = useCallback(
-    (index: number) => {
-      if (index === virtualizeIndexes.taskInfoVirtualIndex) return "task-info";
-      if (index === virtualizeIndexes.descriptionVirtualIndex) return "description";
-      if (index === virtualizeIndexes.descriptionBottomVirtualIndex) {
-        return "description-bottom";
-      }
-      const feedPosition = index - virtualizeIndexes.commentsStartVirtualIndex;
-      if (feedPosition >= 0 && feedPosition < visibleFeedItems.length) {
-        return visibleFeedItems[feedPosition].id;
-      }
-      const uploadingPosition =
-        index - virtualizeIndexes.uploadingCommentsStartVirtualIndex;
-      return `uploading-comment-${uploadingComments[uploadingPosition]?.id ?? uploadingPosition}`;
-    },
+    (index: number) => getVirtualItemKey(index, virtualizeIndexes, visibleFeedItems, uploadingComments),
     [uploadingComments, virtualizeIndexes, visibleFeedItems],
   );
 
@@ -288,13 +251,7 @@ const useTaskDetailGlobalStates = (
     shouldAdjustScrollPositionOnItemSizeChange: () => false,
     rangeExtractor: (range: Range) => {
       const normalRange = defaultRangeExtractor(range);
-      if (cachedLayout) {
-        const topRows = Array.from({ length: virtualizeIndexes.commentsStartVirtualIndex }, (_, index) => index);
-        return Array.from(new Set([...topRows, ...normalRange])).sort((a, b) => a - b);
-      }
-      const pinned = virtualizeIndexes.descriptionVirtualIndex;
-      if (pinned < 0 || normalRange.includes(pinned)) return normalRange;
-      return Array.from(new Set([pinned, ...normalRange])).sort((a, b) => a - b);
+      return getPinnedVirtualRange(normalRange, cachedLayout, virtualizeIndexes);
     },
   };
 
@@ -645,19 +602,7 @@ const useTaskDetailGlobalStates = (
     type: ViewVisibility,
     content?: ISavedContent
   ) => {
-    const updatedComments = comments.map((comment: IComment) => {
-      if (comment.id.toString() === commentId.toString()) {
-        const contentToSave = comment.savedContent
-          ? [...comment.savedContent]
-          : [];
-        const filtered = contentToSave.filter((item) => item.type !== type);
-        const updatedSavedContent: ISavedContent[] = content
-          ? [...filtered, { ...content }]
-          : [...filtered];
-        return { ...comment, savedContent: updatedSavedContent };
-      }
-      return comment;
-    });
+    const updatedComments = updateCommentSavedContent(comments, commentId, type, content);
     queryClient.setQueryData(
       [globalConstants.CommentsTQPrefixKey, currentTask?.id],
       (prev: any) => {
@@ -668,44 +613,10 @@ const useTaskDetailGlobalStates = (
     setComments(updatedComments);
   };
 
-  const getTaskOptions = () => {
-    return {
-      isApple,
-      isArchived: currentTask?.status === "Archive",
-      hasNotifications: !!(
-        currentTask?._count?.notifications &&
-        currentTask?._count?.notifications > 0
-      ),
-      isKanban: false,
-      hasSubtasks: !!(
-        currentTask?.subTasks && currentTask?.subTasks.length > 0
-      ),
-      hasParent: !!currentTask?.parentTaskId,
-      isStarred: !!(
-        currentTask?.savedContent && currentTask?.savedContent?.length > 0
-      ),
-      showHistory,
-      timeTrackingEnabled: !!currentTask?.project?.timeTrackingEnabled,
-    };
-  };
+  const getTaskOptions = () => buildTaskOptions(currentTask, isApple, showHistory);
 
-  const getCommentOptions = (index: number) => {
-    const comment = comments[index];
-    return {
-      isApple,
-      isCurrentUserCreator: isCommentCreatedByUser(
-        comments[index],
-        currentUser?.id,
-      ),
-      isPinned: !!comment?.savedContent?.find((item) => item.type === "Public"),
-      blockerCommentEnabled: blockerCommentEnabled && !!comment && !comment.activity,
-      isBlocker: currentTask?.blockerCommentId === Number(comment?.id),
-      isStarred: !!comment?.savedContent?.find(
-        (item) => item.type === "Private"
-      ),
-      creatorId: comments[index]?.creatorId,
-    };
-  };
+  const getCommentOptions = (index: number) =>
+    buildCommentOptions(comments[index], currentTask, currentUser?.id, isApple, blockerCommentEnabled);
 
   const createContextOptionsForHTC = (): IAllCommands => {
     const currentFocused = returnCurrentFocusedType();
