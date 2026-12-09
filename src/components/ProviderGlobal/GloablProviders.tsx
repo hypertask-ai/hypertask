@@ -131,7 +131,6 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { isFavoriteBoardShortcut } from "@/lib/constants/shortcuts";
-import { HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG } from "@/lib/flags/definitions/htpr-9078-sidebar-chat-shortcuts";
 import { sidebarChatTypingBlocksShortcuts, sidebarChatTypingCapture } from "@/lib/keyboard/sidebarChatTyping";
 import { isControlQFocusShortcut } from "@/lib/aiChat/chatFocusShortcut";
 import { shouldRenderGlobalCommandMenu } from "@/lib/constants/commandCenterShortcut";
@@ -345,7 +344,6 @@ export default function GlobalProvider({
   useMobileToastAutoDismiss();
   useMobileToastAutoDismiss(SINGLE_UNDO_TOASTER_ID);
   useTaskBoxOutlinesFlag();
-  const keepSidebarChatTyping = useFlag(HTPR_9078_SIDEBAR_CHAT_SHORTCUTS_FLAG);
   const accountSwitchShortcut = useFlag(HTPR_9620_ACCOUNT_SWITCH_SHORTCUT_FLAG);
   useAccountSwitchShortcut(accountSwitchShortcut && authenticatedUserId !== null);
   const isApple = useDeviceContext();
@@ -1232,10 +1230,10 @@ export default function GlobalProvider({
     }
   }, [pathname, showAiChatInterface, closeAIChatInterface]);
 
-  useEffect(keepSidebarChatTyping ? () => {
+  useEffect(() => {
     document.addEventListener("keydown", sidebarChatTypingCapture, true);
     return () => document.removeEventListener("keydown", sidebarChatTypingCapture, true);
-  } : () => {}, [keepSidebarChatTyping]);
+  }, []);
 
   useEffect(() => {
     document.addEventListener("keydown", handleKeyPress);

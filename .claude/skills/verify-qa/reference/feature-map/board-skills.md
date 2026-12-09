@@ -105,9 +105,9 @@ board with the flag on or off.
 
 ### Run a comment skill in the sidebar
 
-On a ticket, open the comment box. `htpr-7480-comment-skill-run` and
-`htpr-7393-comment-inline-ai` must be on, or the slash menu cannot
-start a skill. Type `/` and pick a skill. With
+On a ticket, open the comment box. `htpr-7393-comment-inline-ai` must be
+on, or the slash menu cannot start a skill. Comment skill picks no longer
+have their own flag. Type `/` and pick a skill. With
 `htpr-7800-skill-runs-in-sidebar` on, the AI chat sidebar opens and the
 first message is `/slug` plus the current comment text. The comment
 skill writer stays closed. If chat is already sending, the toast says

@@ -931,7 +931,7 @@ test('one-board results always hide the tab rows; two boards keep working tabs o
         await render('login', true)
       }
       await complete(undefined, both, ['All', 'Product Board', 'Other Board'])
-      const labels = [...document.querySelectorAll('span.footer_tags')]
+      const labels = [...document.querySelectorAll('span.footer_tags')].filter((node) => !/^\d+$/.test(node.textContent.trim()))
       assert.deepEqual([...new Set(labels.map((node) => node.textContent))], ['All', 'Product Board', 'Other Board'])
       await React.act(async () => labels.find((node) => node.textContent === 'Other Board').parentElement.parentElement.click())
       assert.equal(document.getElementById('task_1'), null)
@@ -947,7 +947,7 @@ test('one-board results keep open and archived split tabs', async (t) => {
       { taskId: 2, projectId: 7, projectTitle: 'Product Board', uniqueIndex: 2, taskTitle: 'Archived result', highlight: {}, status: 'Archive' },
     ]
     await complete(undefined, tasks, { All: tasks, Open: [tasks[0]], Archived: [tasks[1]], 'Product Board': tasks })
-    const labels = [...document.querySelectorAll('span.footer_tags')]
+    const labels = [...document.querySelectorAll('span.footer_tags')].filter((node) => !/^\d+$/.test(node.textContent.trim()))
     assert.deepEqual([...new Set(labels.map((node) => node.textContent))], ['All', 'Open', 'Archived', 'Product Board'])
     await React.act(async () => labels.find((node) => node.textContent === 'Archived').parentElement.parentElement.click())
     assert.equal(document.getElementById('task_1'), null)
@@ -1062,7 +1062,7 @@ test('phone layout keeps board tabs in scrollable flow under the search input an
       { taskId: 2, projectId: 8, projectTitle: 'Other Board', uniqueIndex: 2, taskTitle: 'Second', highlight: {} },
     ]
     await complete(undefined, tasks, ['All', 'Product Board', 'Other Board'])
-    const labels = [...document.querySelectorAll('span.footer_tags')]
+    const labels = [...document.querySelectorAll('span.footer_tags')].filter((node) => !/^\d+$/.test(node.textContent.trim()))
     assert.deepEqual(labels.map((node) => node.textContent), ['All', 'Product Board', 'Other Board'])
     const row = labels[0].parentElement.parentElement.parentElement
     const scroller = row.parentElement

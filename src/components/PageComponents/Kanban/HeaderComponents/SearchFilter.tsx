@@ -35,7 +35,7 @@ const SearchFilter = ({ project, toggleFilter }: ISearchFilter) => {
     >
       <Search size={14}  strokeWidth={1.75}/>
       <input
-        className="outline-none bg-transparent text-white-black"
+        className="rounded-sm bg-transparent text-white-black outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary"
         onChange={onChangeCallback}
         id="search-tasks-filter-input"
         value={keyword}
@@ -55,7 +55,14 @@ const SearchFilter = ({ project, toggleFilter }: ISearchFilter) => {
         }}
       />
 
-      <X className="cursor-pointer" onClick={dismissSearch} size={16}  strokeWidth={1.75}/>
+      <button
+        type="button"
+        aria-label="Close search"
+        className="rounded-sm text-white-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary"
+        onClick={dismissSearch}
+      >
+        <X size={16} strokeWidth={1.75} />
+      </button>
     </div>
   );
 };

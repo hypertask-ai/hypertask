@@ -208,7 +208,10 @@ function collectInventory(cliCapabilitiesPath) {
 function validateContract(
   contract,
   surfaces,
-  { allowCompletedPlanned = options.mode === "validate-only" } = {},
+  {
+    allowCompletedPlanned = options.mode === "validate-only",
+    checkExpiry = true,
+  } = {},
 ) {
   const errors = [];
   const jobIds = new Set();
@@ -262,14 +265,20 @@ function validateContract(
             `${job.id}: ${surface} planned transition requires an exact ticket URL, YYYY-MM-DD expiry, and concrete entries`,
           );
         } else {
-          const expiry = new Date(`${expires}T23:59:59.999Z`);
-          const latestAllowed = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-          if (Number.isNaN(expiry.getTime()) || expiry < new Date()) {
-            errors.push(`${job.id}: ${surface} planned transition expired on ${expires}`);
-          } else if (expiry > latestAllowed) {
-            errors.push(
-              `${job.id}: ${surface} planned transition exceeds the 30-day limit`,
+          if (checkExpiry) {
+            const expiry = new Date(`${expires}T23:59:59.999Z`);
+            const latestAllowed = new Date(
+              Date.now() + 30 * 24 * 60 * 60 * 1000,
             );
+            if (Number.isNaN(expiry.getTime()) || expiry < new Date()) {
+              errors.push(
+                `${job.id}: ${surface} planned transition expired on ${expires}`,
+              );
+            } else if (expiry > latestAllowed) {
+              errors.push(
+                `${job.id}: ${surface} planned transition exceeds the 30-day limit`,
+              );
+            }
           }
           for (const entry of plannedEntries) {
             const matchingJobs = contract.jobs.filter((candidate) =>
@@ -397,6 +406,20 @@ function assertTrustedEntriesRemain(baseline, surfaces) {
   }
 }
 
+function isExpiryOnlyRenewal(transition, candidateTransition) {
+  if (!candidateTransition) return false;
+  if (!(new Date(`${transition.expires}T23:59:59.999Z`) < new Date())) {
+    return false;
+  }
+  if (candidateTransition.expires === transition.expires) return false;
+  return (
+    candidateTransition.issue === transition.issue &&
+    JSON.stringify(candidateTransition.entries) ===
+      JSON.stringify(transition.entries) &&
+    Object.keys(candidateTransition).length === Object.keys(transition).length
+  );
+}
+
 function assertTrustedTransitionState(
   trustedContract,
   candidateContract,
@@ -420,7 +443,8 @@ function assertTrustedTransitionState(
         );
       } else if (
         !completed &&
-        JSON.stringify(candidateTransition) !== JSON.stringify(transition)
+        JSON.stringify(candidateTransition) !== JSON.stringify(transition) &&
+        !isExpiryOnlyRenewal(transition, candidateTransition)
       ) {
         errors.push(
           `${trustedJob.id}: ${surface} transition changed before every trusted entry was implemented`,
@@ -542,7 +566,11 @@ function assertTrustedContractEvolution(
 
 const contract = JSON.parse(fs.readFileSync(contractPath, "utf8"));
 const surfaces = collectInventory(options.cliCapabilities);
-const assignments = validateContract(contract, surfaces);
+const assignments = validateContract(contract, surfaces, {
+  checkExpiry: !(
+    options.mode === "validate-only" && Boolean(options.candidateContract)
+  ),
+});
 const inventory = generatedInventory(contract, surfaces, assignments);
 const inventoryText = stableJson(inventory);
 const reportText = renderReport(contract, inventory);

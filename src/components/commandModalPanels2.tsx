@@ -43,7 +43,7 @@ export function renderCommandModals2(context: Context) {
             : "fixed left-0 right-0 top-[180px] z-toast flex items-center justify-center bg-transparent"
         }
       >
-        <div className={isMbl ? "bg-transparent pointer-events-auto" : "rounded-[5px] bg-modalBackground customshadow-4"}>
+        <div className={isMbl ? "bg-transparent pointer-events-auto" : "rounded-[4px] bg-modalBackground customshadow-4"}>
           {renderPaletteModalGroup1(context)}
           {renderPaletteModalGroup2(context)}
           {renderPaletteModalGroup3(context)}

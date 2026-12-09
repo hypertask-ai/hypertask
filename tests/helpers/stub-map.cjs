@@ -46,9 +46,6 @@ const sharedTicketWritingStubs = {
     agentWritingPolicyEnabled: async () => false,
     peopleCommentWholeCheckEnabled: async () => false,
   },
-  "@/lib/flags/definitions/htpr-8905-shared-ticket-writing": {
-    HTPR_8905_SHARED_TICKET_WRITING_FLAG: "htpr-8905-shared-ticket-writing",
-  },
 };
 
 const agentPulseDotStubs = {

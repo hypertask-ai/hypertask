@@ -445,8 +445,6 @@ async function listedIndexedPageIds(
   agentId: string | null | undefined,
   teamScope: AgentTokenTeamScope | null | undefined
 ) {
-  const { smartPageSearchEnabled } = await import('@/utils/controllers/turbopuffer/pageSearch')
-  if (!await smartPageSearchEnabled(userId)) return []
   return indexedPageIds(query, await indexedProjectIds(projectId, userId, agentId, teamScope), userId)
 }
 
