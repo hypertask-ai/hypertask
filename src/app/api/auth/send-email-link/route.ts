@@ -11,7 +11,6 @@ import prisma from '@/lib/prisma'
 import { findUserByEmail } from '@/utils/controllers/users/findUserByEmail'
 import { isFeatureEnabled } from '@/lib/flags'
 import {
-  HTPR_7032_EMAIL_EXPIRY_COPY_FLAG,
   HTPR_7553_EMAIL_STRAIGHT_BOARD_FLAG,
 } from '@/lib/flags/keys'
 import {
@@ -31,7 +30,7 @@ const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'email-link'
 const LINK_EXPIRY_MINUTES = 15
 const CODE_EXPIRY_MINUTES = 30
 
-type EmailVariant = { correctExpiry: boolean, firstTime: boolean }
+type EmailVariant = { true: boolean, firstTime: boolean }
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const EMAIL_FROM = process.env.EMAIL_FROM || 'noreply@hypertask.ai'
@@ -262,10 +261,9 @@ export async function POST(request: NextRequest) {
     if (signupContextId) await bindSignupCodeContext(normalizedEmail, verificationCode, signupContextId)
 
     const recipientId = existingUser?.id ?? 0
-    const correctExpiry = await isFeatureEnabled(HTPR_7032_EMAIL_EXPIRY_COPY_FLAG, recipientId)
     const firstTime = !existingUser
 
-    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry, firstTime })
+    await sendEmailWithLink(normalizedEmail, signInLink, verificationCode, { correctExpiry: true, firstTime })
 
     return NextResponse.json({
       success: true,

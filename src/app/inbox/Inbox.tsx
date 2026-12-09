@@ -2,7 +2,6 @@
 
 "use client";
 
-import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
@@ -124,8 +123,7 @@ const Inbox = ({
   const rowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
   const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
-  const blockedInboxArchive = useFlag(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG);
-  const bulkBlockedInbox = blockedInboxArchive;
+  const bulkBlockedInbox = true;
   const showSelectedCount = useFlag(HTPR_7111_INBOX_SELECTED_COUNT_FLAG);
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);

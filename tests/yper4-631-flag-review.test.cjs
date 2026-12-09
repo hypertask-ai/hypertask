@@ -504,7 +504,7 @@ test("Question plus human thumbs-up still allows Off without policy approval", a
   assert.equal(changes[0].reason, reason);
   assert.equal(locks.includes("policy-advisory-lock"), false);
 });
-for (const flagKey of [definitions.find((flag) => flag.releaseRisk?.highRisk).key, bugfix.key, "htpr-7036-ctrlk-column-delete-keeps-cards"]) {
+for (const flagKey of [definitions.find((flag) => flag.releaseRisk?.highRisk).key, bugfix.key]) {
   test(`Question path still allows Off for ${flagKey} without review policy approval`, async () => {
     policy = null; legacyKey = flagKey;
     stored.set(flagKey, { key: flagKey, mode: "EVERYONE" });

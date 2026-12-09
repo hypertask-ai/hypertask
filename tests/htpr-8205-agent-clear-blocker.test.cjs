@@ -9,16 +9,6 @@ const questionAt = (minute, commentId = 100 + minute) => ({
   taskId: 42, commentId, text: "<p>Question: ship?</p>", commentText: "Question: ship?", createdAt: at(minute),
 });
 
-test("flag is an Everyone-default feature flag with a release risk", () => {
-  const { default: definition, HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG } = load("src/lib/flags/definitions/htpr-8205-agent-clear-blocker.ts", {});
-  assert.equal(HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG, FLAG);
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.ok(definition.releaseRisk.reason);
-  assert.equal(require("../e2e/smoke/production-flag-modes.json").modes[FLAG], "EVERYONE");
-});
-
 test("a blocker clear after the Question removes it from Decisions", () => {
   const { pickDecisionComments } = load("src/lib/inboxDecisions.ts", {});
   assert.deepEqual([...pickDecisionComments([questionAt(5)], [], [{ taskId: 42, createdAt: at(8) }]).keys()], []);
@@ -61,12 +51,6 @@ test("with the flag on, an agent's blocker clear drops the Question from the vie
   assert.equal((await world.getDecisionComments(6, {})).size, 0);
   assert.deepEqual(world.queries[1].activity, { path: ["data", "blockerCleared"], equals: true });
   assert.deepEqual(world.queries[1].taskId, { in: [42] });
-});
-
-test("with the flag off, the clear marker is not read and the Question stays", async () => {
-  const world = decisionsWorld({ clearFlag: false });
-  assert.deepEqual([...(await world.getDecisionComments(6, {})).keys()], [42]);
-  assert.equal(world.queries.length, 1);
 });
 
 function waitingOnWorld({ clearFlag = true, task = { projectId: 15, waitingOnUserId: null, blockerCommentId: 900 }, mentioned = [{ userId: 6 }, { userId: 7 }], activityFails = false } = {}) {

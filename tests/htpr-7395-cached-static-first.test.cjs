@@ -185,17 +185,6 @@ test("cached flag on paints title and saved description before the editor resolv
   assert.equal(f.container.innerHTML, expected);
 });
 
-test("flag off keeps the production cold-editor path and identical settled markup", async t => {
-  const expected = await settled(t, { enabled: false, baseline: true });
-  const f = await fixture(t, { enabled: false });
-  await f.render();
-  assert.equal(f.imports(), 1);
-  assert.equal(f.container.querySelector("#title-input"), null);
-  assert.match(f.container.textContent, /Board fallback/);
-  await f.resolve();
-  assert.equal(f.container.innerHTML, expected);
-});
-
 test("already-static cached stable layout stays unchanged without loading an editor", async t => {
   const expected = await settled(t, { enabled: false, stable: true });
   const f = await fixture(t, { stable: true });
@@ -289,7 +278,6 @@ test("the loaded client flag is true on the very first consumer render", async t
 test("the editor's initial null-editor render retains the static geometry under the new flag alone", () => {
   const { renderToString } = require("react-dom/server");
   const Placeholder = React.createContext(null);
-  let enabled = true;
   const panels = load("src/components/RTE/TaskDetailEditorPanels.tsx", {
     "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
     "@/lib/flags/keys": { HTPR_7395_CACHED_STATIC_FIRST_FLAG: flag },
@@ -313,21 +301,7 @@ test("the editor's initial null-editor render retains the static geometry under 
   function Render() { return panels(context); }
   const render = () => renderToString(React.createElement(Placeholder.Provider, { value: React.createElement("div", { id: "static-geometry" }, "static") }, React.createElement(Render)));
   assert.match(render(), /id="static-geometry"/);
-  enabled = false;
-  assert.match(render(), /legacy geometry/);
-  assert.doesNotMatch(render(), /id="static-geometry"/);
 });
-
-test("the ticket-specific improvement flag defaults to Everyone with release risk and the requested ship date", () => {
-  const definition = require("jiti").createJiti(__filename, { fsCache: false })(path.join(root, "src/lib/flags/definitions/htpr-7395-cached-static-first.ts")).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-22");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-});
-
 
 test("highlighted saved descriptions paint before a cold editor and use the existing warm path", async t => {
   for (const warm of [false, true]) {
@@ -433,21 +407,6 @@ test("only exact native highlighted markup enters the static-safe path", async t
   }
   await f.unmount();
 });
-
-test("highlight support does not change flag-off behavior even with legacy static flags on", async t => {
-  for (const legacyStatic of [false, true]) {
-    const f = await fixture(t, { content: highlightedContent, enabled: false, legacyStatic });
-    await f.render();
-    assert.equal(f.imports(), 1);
-    assert.equal(f.frames(), 0);
-    assert.equal(f.container.querySelector("#title-input"), null);
-    await f.resolve();
-    assert.equal(f.mounts(), 1);
-    assert.match(f.container.querySelector("mark").textContent, /highlight/);
-    await f.unmount();
-  }
-});
-
 
 test("highlighted bare list items use the existing editor path instead of inserting a line break", async t => {
   const { isPlainDescriptionHtml } = require("jiti").createJiti(__filename, { fsCache: false, alias: { "@": path.join(root, "src") } })(path.join(root, dir, "staticDescriptionHtml.ts"));

@@ -8,7 +8,6 @@ const { NextRequest } = require('next/server')
 const { load } = require('./task-route-loader.cjs')
 
 const root = path.resolve(__dirname, '..')
-const flagKey = 'htpr-7029-keep-demo-board-on-email-signup'
 const guestId = 900
 const userId = 100
 const demoBoardId = 42
@@ -226,7 +225,6 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.equal(result.tasks.length, 2)
     assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, 1)
     assert.equal(result.calls.provision.length, 0)
-    assert.ok(result.calls.flags.includes(flagKey))
     if (route.startsWith('verify-')) {
       assert.equal(result.body.prevBoard.id, demoBoardId)
       assert.equal(result.response.cookies.get('previousBoard')?.value, `project-${demoBoardId}|&|`)
@@ -255,18 +253,6 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup', 'com
     assert.deepEqual(result.calls.mutations, [])
     assert.equal(result.calls.provision.length, route === 'completeOnboardingStep1' ? 1 : 0)
   })
-
-  test(`${route}: flag Off retains the exact old provisioning/adoption behavior`, async () => {
-    const result = await runRoute(route, { flagMode: 'OFF' })
-    assert.equal(result.calls.provision.length, 1)
-    assert.equal(result.projects.find((project) => project.id === demoBoardId).ownerId, guestId)
-    assert.equal(result.guest.uid, 'guest_test')
-    assert.deepEqual(result.calls.mutations, [])
-    assert.equal(result.teams.length, 2)
-    const expectsBoard = route !== 'completeOnboardingStep1'
-    assert.equal(result.projects.length, expectsBoard ? 2 : 1)
-    assert.equal(result.tasks.filter((task) => task.title === connectTaskTitle).length, expectsBoard ? 2 : 1)
-  })
 }
 
 for (const route of ['verify-email-token', 'verify-code', 'instant-signup']) {
@@ -285,25 +271,12 @@ for (const route of ['verify-email-token', 'verify-code', 'instant-signup']) {
 }
 
 for (const route of ['verify-email-token', 'verify-code']) {
-  test(`${route}: flag Off still adopts after non-fatal provisioning failure`, async () => {
-    const result = await runRoute(route, { flagMode: 'OFF', failProvision: true })
-    assert.equal(result.projects[0].ownerId, userId)
-    assert.equal(result.calls.provision.length, 1)
-  })
-
   test(`${route}: users not auto-provisioned still adopt their demo workspace`, async () => {
     const result = await runRoute(route, { skipOnboarding: false })
     assert.equal(result.projects[0].ownerId, userId)
     assert.equal(result.calls.provision.length, 0)
   })
 }
-
-test('the bugfix flag defaults to Everyone when no database row exists', async () => {
-  const result = await runRoute('verify-code', { flagMode: null })
-  assert.equal(result.projects[0].ownerId, userId)
-  assert.equal(result.calls.provision.length, 0)
-  assert.equal(result.aliases['@/lib/flags'].defaultFeatureFlagMode(flagKey), 'EVERYONE')
-})
 
 test('funnel-probe-signup cron accepts deployment CRON_SECRET', async () => {
   const prev = process.env.CRON_SECRET

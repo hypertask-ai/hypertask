@@ -21,8 +21,6 @@ import TaskLabelComponent from "@/components/Modals/CreateLabel/TaskLabelCompone
 import CreatedBy from "../Common/CreatedBy";
 import DueDateLabel from "@/components/Labels/DueDateLabel";
 import { activityAgentId } from "@/lib/agents/activityAttribution";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG } from "@/lib/flags/definitions/htpr-8205-agent-clear-blocker";
 import { pullRequestBadgeByState } from "@/components/PageComponents/TaskDetail/pullRequestBadge";
 
 const CommentTaskActivity = () => {
@@ -210,8 +208,7 @@ const TaskWaitingOnActivity = ({
 }: {
   activity: ITaskWaitingOnActivity;
 }) => {
-  const agentClearsBlocker = useFlag(HTPR_8205_AGENT_CLEAR_BLOCKER_FLAG);
-  if (agentClearsBlocker && activity.data.blockerCleared) {
+  if (activity.data.blockerCleared) {
     const clearedBy = activity.data.fromAgent ?? activity.data.fromUser;
     return (
       <>

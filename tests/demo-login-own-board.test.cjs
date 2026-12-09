@@ -208,7 +208,6 @@ for (const method of ['verify-code', 'verify-email-token', 'google', 'passkey'])
     const h = await login(method)
     assert.equal(h.landing, '/project?id=99')
     assert.equal(h.projects[0].ownerId, guestId)
-    assert.ok(h.calls.flags.includes(flagKey))
     if (method.startsWith('verify-')) {
       assert.equal(h.body.prevBoard.id, 99)
       assert.equal(h.body.redirectUrl, '/project?id=99')
@@ -222,13 +221,6 @@ for (const method of ['verify-code', 'verify-email-token', 'google', 'passkey'])
     assert.equal(h.projects[0].ownerId, userId)
     assert.equal(h.guest.uid, 'exguest_test')
     assert.equal(h.projects.length, 1)
-  })
-
-  test(`${method}: flag Off preserves the old inaccessible demo landing`, async () => {
-    const h = await login(method, { flagMode: 'OFF' })
-    assert.equal(h.landing, `/project?id=${demoBoardId}`)
-    assert.equal(h.projects[0].ownerId, guestId)
-    if (method.startsWith('verify-')) assert.equal(h.calls.unauthenticatedBoardRequests, 1)
   })
 
   test(`${method}: membership-only accounts land on their accessible board and refuse adoption`, async () => {
@@ -260,16 +252,4 @@ test('an invalid previous-board cookie cannot choose another account\'s board or
     const h = await login('verify-code', { previousBoard })
     assert.equal(h.landing, '/project?id=99')
   }
-})
-
-test('a flag-store failure does not break login and preserves the disabled behavior', async () => {
-  const h = await login('google', { failFlag: true })
-  assert.equal(h.landing, `/project?id=${demoBoardId}`)
-  assert.equal(h.cookies.get('ht_session'), 'new-session')
-})
-
-test('the default Everyone mode repairs the landing without a stored flag row', async () => {
-  const h = await login('verify-code', { flagMode: null })
-  assert.equal(h.landing, '/project?id=99')
-  assert.equal(h.aliases['@/lib/flags'].defaultFeatureFlagMode(flagKey), 'EVERYONE')
 })

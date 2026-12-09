@@ -81,7 +81,7 @@ for (const identifiers of [
     assert.equal(result.navigation_emitted, true);
     assert.deepEqual(h.events, [{ event: "open_task", data: { projectId: 15, uniqueIndex: 7755 } }]);
     assert.deepEqual(h.queries[0].where.project, h.access);
-    assert.deepEqual(h.flags, [[flag, user.id]]);
+    assert.deepEqual(h.flags, []);
     const client = await consume([
       ...h.events,
       { event: "content", data: { content: "Opened: HTPR-7755" } },
@@ -93,7 +93,7 @@ for (const identifiers of [
 }
 
 for (const options of [
-  { enabled: false }, { tasks: [] }, { tasks: [task, { ...task, id: 99 }] },
+  { tasks: [] }, { tasks: [task, { ...task, id: 99 }] },
   { sendResult: false }, { sendError: true },
 ]) {
   test(`failed open never reports navigation success: ${JSON.stringify(options)}`, async () => {
@@ -171,17 +171,8 @@ test("the real chat hook always wires the task navigator for open_task events", 
   assert.equal(context.navigateToTask, navigateToTask);
 });
 
-test("the bugfix flag is registered for Everyone with release metadata", () => {
-  const { FEATURE_FLAG_DEFINITIONS } = load("src/lib/flags/definitions.ts", {});
-  const definition = FEATURE_FLAG_DEFINITIONS.find(({ key }) => key === flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-24");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
-
-for (const enabled of [true, false]) {
-  test(`the model receives the navigation-before-claim rule only with the server flag: ${enabled}`, async () => {
+for (const enabled of [true]) {
+  test(`the model receives the navigation-before-claim rule: ${enabled}`, async () => {
     let instructions;
     const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
       "@/lib/prisma": {},

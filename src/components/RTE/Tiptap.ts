@@ -1,4 +1,3 @@
-import { HTPR_5908_RETYPE_LOWERCASE_FLAG } from "@/lib/flags/definitions/htpr-5908-retype-lowercase";
 import Highlight from "@tiptap/extension-highlight";
 import OrderedList from "@tiptap/extension-ordered-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -42,7 +41,6 @@ import {
   unregisterTiptapEditor,
 } from "@/lib/snippets";
 import { ReplyBlockquote } from "./Extensions/ReplyBlockquote";
-import { useFlag } from "@/hooks/useFlag";
 import { withMentionBackspaceDeletion } from "./Extensions/DeleteMentionOnBackspace";
 import { LinkableMention } from "./Extensions/LinkableMention";
 import { SafeSplitBlock } from "./Extensions/SafeSplitBlock";
@@ -99,9 +97,8 @@ const useTiptap = ({
   skillProjectIdRef.current = mentionProjectId;
   const isApple = useDeviceContext();
   const newTaskWindow = mode === "read-edit-description";
-  const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
-  const retypeLowercaseRef = useRef(retypeLowercase);
-  retypeLowercaseRef.current = retypeLowercase;
+  const retypeLowercaseRef = useRef(true);
+  retypeLowercaseRef.current = true;
   const isMobileView = useContext(MobileViewContext);
   const editorRef = useRef<Editor | null>(null);
   const [initialContent] = useState(defaultContent);

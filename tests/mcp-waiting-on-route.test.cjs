@@ -365,7 +365,6 @@ for (const blockerCommentId of [101, null]) {
     assert.deepEqual(f.writes.map(({ data }) => data), [{ blockerCommentId }]);
     assert.deepEqual(f.flags, [
       { key: "htpr-7724-blocker-comment", userId: 7 },
-      ...(blockerCommentId === null ? [{ key: "htpr-8205-agent-clear-blocker", userId: 7 }] : []),
     ]);
     for (const calls of [f.members, f.activities, f.inboxes]) assert.deepEqual(calls, []);
   });
@@ -373,16 +372,7 @@ for (const blockerCommentId of [101, null]) {
 
 const runner9 = "11111111-1111-4111-8111-111111111111";
 
-test("agent waiting flag off refuses an agent id before a write", async () => {
-  const f = fixture();
-  const response = await f.post({ taskId: 42, agentId: runner9 });
-  assert.equal(response.status, 404);
-  assert.deepEqual(await response.json(), { success: false, error: "Agent waiting person is not enabled" });
-  assert.deepEqual(f.writes, []);
-  assert.deepEqual(f.access, []);
-});
-
-test("agent waiting flag on stores the agent, clears the person, and names the agent", async () => {
+test("agent waiting person stores the agent, clears the person, and names the agent", async () => {
   const f = fixture({ agentWaitingFlag: true });
   const response = await f.post({ taskId: 42, agentId: runner9 });
   assert.equal(response.status, 200);
