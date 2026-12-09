@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const noop = async () => undefined;
@@ -43,7 +44,7 @@ function harness({ failIndex = false, denied = false } = {}) {
   };
   const mocks = {
     "@/lib/prisma": { default: db },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === "yper4-910-agent-writing" },
+    "@/lib/flags": stubFlags({ "yper4-910-agent-writing": true }),
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: actor.id }) },
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => actor },
     "@/utils/generateRank": { default: () => "b" },

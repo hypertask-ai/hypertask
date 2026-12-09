@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { load } = require('./task-route-loader.cjs')
+const { stubFlags } = require('./helpers/flags.cjs')
 
 const { assertAgentWriting, AgentWritingError, AGENT_WRITING_RULES } = load('src/lib/agents/writing.ts', {})
 
@@ -191,7 +192,7 @@ function taskRoutes() {
     '@/lib/mcp/tasks/mappers': { mapTaskToDetail: (task) => task },
     '@/lib/mcp/idempotency/idempotencyStore': { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     '@/lib/prisma': { default: { task: { findMany: async () => [] }, user: { findUnique: async () => ({ id: 6, email: 'qa@example.com' }) }, label: { findMany: async () => [] } } },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'yper4-910-agent-writing' },
+    '@/lib/flags': stubFlags({ 'yper4-910-agent-writing': true }),
     '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (text) => text },
     '@/utils/helperFunctions/sanitizeRichHtml': { sanitizeRichHtml: (text) => text },
     '@/lib/planLimits': { isPlanLimitReachedError: () => false, planLimitResponse: () => null },
