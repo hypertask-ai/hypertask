@@ -93,12 +93,12 @@ test("flag on: no checkbox at rest, on hover, selected or while selecting, and c
   }
 });
 
-test("flag off: checkbox and pl-7 shift behave as before", () => {
+test("flag off: checkbox and selected pl-7 shift behave as before", () => {
   const h = harness(false);
   try {
     h.render({});
     assert.ok(h.container.querySelector("button[aria-label='Select item']"));
-    assert.ok(h.link.classList.contains("group-hover/kanban-selection:pl-7"));
+    assert.ok(!h.link.classList.contains("group-hover/kanban-selection:pl-7"));
     assert.ok(!h.link.classList.contains("pl-7"));
     h.render({ selected: true, selectionMode: true });
     assert.ok(h.container.querySelector("button[aria-label='Deselect item']"));

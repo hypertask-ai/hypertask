@@ -29,9 +29,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChatContext, useAiChatContext } from "./chatContext";
+import { ChatContext, useAiChatContext, useComposerChatContext } from "./chatContext";
 
-export { useAiChatContext };
+export { useAiChatContext, useComposerChatContext };
 
 export interface Message {
   id: string;

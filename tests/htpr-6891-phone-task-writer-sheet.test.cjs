@@ -36,7 +36,7 @@ for (const mobile of [true]) {
         assert.equal(input().style.height, '');
         assert.doesNotMatch(writer().textContent, /Enter Send|Attach files|Search|Esc Close/);
         const box = input().parentElement;
-        assert.equal(box.className, 'flex min-h-0 w-full flex-1 flex-col rounded-[5px] bg-ai-tiptap px-3 py-2');
+        assert.equal(box.className, 'flex min-h-0 w-full flex-1 flex-col rounded-[4px] bg-ai-tiptap px-3 py-2');
         assert.equal(box.parentElement.className, 'flex min-h-0 flex-1 flex-col p-2');
         assert.ok(box.querySelector('[data-compose-board-chip]'));
         assert.ok(box.querySelector('button[aria-label="Start dictation"]'));

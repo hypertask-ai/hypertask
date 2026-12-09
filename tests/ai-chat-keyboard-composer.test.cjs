@@ -34,7 +34,7 @@ function composerView(controlled = false) {
     "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: () => ({ data: [] }) },
     "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
-    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useComposerChatContext: () => ({
       editor, tiptapKeydown: keyboard.tiptapKeydown, queuedMessages: [], contextList: [], fileItems: [], displayAiOptions: [],
     }) },
     "@/lib/configs/aiTaskWriter.config": { aiTaskWriterConfig: { shortcutsAndTooltips: { ai_chat: { add_context_button: {} } } } },

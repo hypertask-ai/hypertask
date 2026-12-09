@@ -29,7 +29,7 @@ export default async function handler(
     await invokeReminder(reminder as unknown as IReminder)
     return res.status(200).json(reminder)
   } catch (error) {
-    console.log(error)
+    console.error("[reminders/invokeReminder] request failed")
     return res.status(500).json({ message: "Could not invoke reminder" })
   }
 }

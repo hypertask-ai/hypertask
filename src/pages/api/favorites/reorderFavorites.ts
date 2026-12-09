@@ -69,7 +69,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
     ]);
     return res.status(200).json({ ok: true });
   } catch (error) {
-    console.log(error);
+    console.error("[favorites/reorderFavorites] request failed");
     return res.status(500).json({ message: JSON.stringify(error) });
   }
 };

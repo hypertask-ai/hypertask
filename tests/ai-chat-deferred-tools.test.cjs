@@ -1,14 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
 const ai = require("ai");
 const { z } = require("zod");
 const { MockLanguageModelV4, simulateReadableStream } = require("ai/test");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const discovery = load(path.join(root, "src/lib/ai/tools/deferredTools.ts"));
+const { loadModule } = require("./helpers/loadModule.cjs");
+const load = loadModule;
+const discovery = load("src/lib/ai/tools/deferredTools.ts");
 const dependencies = {
   ai,
   "@/lib/net/downloadWithoutBrotli": {},
@@ -19,9 +16,9 @@ const dependencies = {
   "@/lib/aiProviders": {},
   "@/app/api/ai/_lib/heartbeatExecution": {},
   "@/app/api/ai/chat/stream/modelFallback": {},
-  "@/app/api/ai/chat/stream/bulkTools": load(path.join(root, "src/app/api/ai/chat/stream/bulkTools.ts")),
+  "@/app/api/ai/chat/stream/bulkTools": load("src/app/api/ai/chat/stream/bulkTools.ts"),
   "@/lib/ai/chatStream/errors": { reportEmptyCompletion: async () => {} },
-  "@/lib/ai/tools/constants": load(path.join(root, "src/lib/ai/tools/constants.ts")),
+  "@/lib/ai/tools/constants": load("src/lib/ai/tools/constants.ts"),
   "@/lib/ai/tools/deferredTools": discovery,
   "@/lib/flags": { isFeatureEnabled: async (_key, userId) => { assert.equal(userId, 985); return false; } },
   "@/lib/ai/chatStream/models": {},
@@ -29,15 +26,12 @@ const dependencies = {
   "@/lib/ai/chatStream/thinkingChoice": { userThinkingChoice: async () => null },
   "@/lib/ai/tools/metadata": { writeToolNames: new Set() },
 };
-const compiled = ts.transpileModule(fs.readFileSync(path.join(root, "src/lib/ai/chatStream/modelReply.ts"), "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const replyModule = { exports: {} };
-new Function("module", "exports", "require", compiled)(replyModule, replyModule.exports, (id) => {
-  assert.ok(Object.hasOwn(dependencies, id), `Unexpected import ${id}`);
-  return dependencies[id];
-});
-const { generateModelReply } = replyModule.exports;
+const { generateModelReply } = loadModule("src/lib/ai/chatStream/modelReply.ts", new Proxy(dependencies, {
+  has(target, id) {
+    assert.ok(Object.hasOwn(dependencies, id), `Unexpected import ${id}`);
+    return Reflect.has(target, id);
+  },
+}));
 const usage = { inputTokens: { total: 100 }, outputTokens: { total: 10 } };
 const fixture = () => {
   const executions = [];

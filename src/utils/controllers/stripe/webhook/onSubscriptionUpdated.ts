@@ -1,10 +1,12 @@
 import type { Prisma, SubscriptionPlanStatus } from "@prisma/client";
 
 import { clearStoredSubscriptionEntitlement } from "@/lib/clearStoredSubscriptionEntitlement";
+import { HTPR_9926_PLAN_STATE_GUARDS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { completePendingStripeCancellation } from "@/lib/pendingStripeSubscriptionCancellation";
 import prisma from "@/lib/prisma";
 import { withTeamSeatBillingLock } from "@/lib/seatBillingLock";
 import type { PinnedApiVersionSubscription } from "@/lib/subscription";
+import { subscriptionStatusGrantsAccess } from "@/lib/subscriptionAccess";
 import { ISubscriptionPlan } from "@/models/model";
 import { convertTimestampToDate } from "@/utils/helperFunctions/helperFunctions";
 import {
@@ -15,6 +17,13 @@ import {
 const accessRevokingPlanStatuses = [
   ...ACCESS_REVOKING_SUBSCRIPTION_STATUSES,
 ] as SubscriptionPlanStatus[];
+
+class SupersededSubscriptionUpdateError extends Error {}
+
+const falseWhenSuperseded = (error: unknown) => {
+  if (error instanceof SupersededSubscriptionUpdateError) return false;
+  throw error;
+};
 
 const teamForCustomer = (customerId: string, teamId: string) =>
   prisma.team.findFirst({
@@ -93,7 +102,14 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
   }
 
   assertHeld();
-  const activated = await prisma.$transaction(async (tx) => {
+  const guardEnabled = await isFeatureEnabled(
+    HTPR_9926_PLAN_STATE_GUARDS_FLAG,
+    teamToPayFor.googleAccount.userId,
+  );
+
+  assertHeld();
+  const grantsAccess = subscriptionStatusGrantsAccess(subscription.status);
+  const activate = async (tx: Prisma.TransactionClient) => {
     const updatedPlan = await tx.subscriptionPlan.updateMany({
       where: {
         subscriptionId: subscription.id,
@@ -137,10 +153,14 @@ export const applySubscriptionUpdatedWithTeamLockHeld = async (
       },
     });
 
-    if (updatedTeam.count === 0) return false;
+    if (updatedTeam.count === 0) {
+      if (grantsAccess && guardEnabled) throw new SupersededSubscriptionUpdateError();
+      return false;
+    }
 
-    return true;
-  });
+    return grantsAccess;
+  };
+  const activated = guardEnabled ? await prisma.$transaction(activate).catch(falseWhenSuperseded) : await activate(prisma);
 
   if (!activated) return;
 

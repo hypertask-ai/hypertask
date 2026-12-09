@@ -38,14 +38,11 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
     if (id === "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys") return { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG: "htpr-8260-ctrlj-composer-keys" };
     if (id === "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette") return { HTPR_8945_CTRL_TAB_PALETTE_FLAG: "htpr-8945-ctrl-tab-palette" };
-    if (id === "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs") return { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG: "htpr-8931-ctrlk-integrated-tabs" };
     if (id === "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer") return { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" };
     if (id === "@/lib/flags/definitions/htpr-9021-no-empty-chats") return { HTPR_9021_NO_EMPTY_CHATS_FLAG: "htpr-9021-no-empty-chats" };
     if (id === "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing") return { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG: "htpr-8095-task-create-ai-step-timing" };
-    if (id === "@/lib/flags/definitions/htpr-9300-compose-cached-open") return { HTPR_9300_COMPOSE_CACHED_OPEN_FLAG: "htpr-9300-compose-cached-open" };
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
-    if (id === "@/lib/flags/definitions/htpr-8943-ctrlk-tabs-on-top") return { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG: "htpr-8943-ctrlk-tabs-on-top" };
     if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
     if (id === "@/lib/configs/composeWriterFooterKeys") return jiti(path.join(root, "src/lib/configs/composeWriterFooterKeys.ts"));
     if (id === "@/lib/net/downloadWithoutBrotli") return { downloadWithoutBrotli: undefined };
@@ -316,7 +313,7 @@ async function withCompose(options, check) {
   };
   const rows = [{ id: "session-43", title: "Chat", userId: 985, taskId: 43, projectId: 15, createdAt: new Date(), updatedAt: new Date(), messages: [] }];
   const response = (data) => ({ data, status: 200, headers: {}, config: {}, statusText: "OK" });
-  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) }, "@/lib/constants": { default: {} }, "@/utils/axiosClient": { default: {} } });
+  const wire = load("src/utils/api/ai_chat/aiChatHelpers.ts", { "@/lib/agents/chatViewerState": { sidebarChatHeaders: () => ({}) }, "@/lib/constants": { default: {} }, "@/lib/api/httpClient": { httpClient: {} } });
   const historyApi = {
     ...wire,
     AI_Chat_API: {
@@ -327,7 +324,7 @@ async function withCompose(options, check) {
       addMessage: async (_id, message) => { persisted.push(message); const stored = { ...message, id: "server-intro-43" }; rows[0] = { ...rows[0], messages: [stored] }; return response({ message: stored }); },
     },
   };
-  const dockedChatScope = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", { ...basic, "@/lib/flags/definitions/htpr-7685-chat-follows-board": { HTPR_7685_CHAT_FOLLOWS_BOARD_FLAG: "htpr-7685-chat-follows-board" } });
+  const dockedChatScope = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", basic);
   const historyMocks = { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, "./useChatSessionSelection": require("./task-route-loader.cjs").load("src/hooks/MultiPages/AIChat/useChatSessionSelection.ts", { "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} }, }), ...basic, "next/navigation": { usePathname: () => "/detail/project-15/7319" }, "@/utils/api/ai_chat": historyApi, "./useDockedChatScope": dockedChatScope };
   const paged = load("src/hooks/MultiPages/AIChat/usePagedChatHistory.ts", { ...historyMocks, "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null } });
   const { useSessionAndChatHistory } = load("src/hooks/MultiPages/AIChat/useSessionAndChatHistory.ts", { ...historyMocks, "./usePagedChatHistory": paged });
@@ -374,6 +371,8 @@ async function withCompose(options, check) {
     "@/components/Common/Tooltip": { default: () => null },
     "@/components/AI_CHAT/ChatScopeChip": {}, "@/components/Modals/MoveTaskToBoard": {},
     "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu": { useSkillSlashMenu: () => ({ onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, menu: null }) },
+    "./useComposeMentionMenu": { useComposeMentionMenu: () => ({ open: false, onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, reset() {}, mentions: [], menu: null }) },
+    "@/lib/ai/taskWriterMentions": { composeTaskMentionKey: (mention) => mention.kind === "person" ? `person:${mention.userId}` : `agent:${mention.agentId}` },
     "@/lib/createTaskAttachmentUploads": { discardUnboundCreateTaskUploads() {} },
   }).default;
   global.fetch = async (url, init) => {
@@ -423,7 +422,7 @@ async function withCompose(options, check) {
 
 for (const paged of [false, true]) {
   test(`Compose opens before follow-up resolves with TypingIndicator, survives modal unmount, then persists one escaped intro and cached chips (${paged ? "paged" : "legacy"})`, async () => {
-    await withCompose({ paged, extraFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG] }, async (view) => {
+    await withCompose({ paged }, async (view) => {
       assert.deepEqual(view.navigations, ["/detail/project-15/7319"]);
       assert.equal(view.get(view.atoms.showAIChatInterfaceAtom), true);
       assert.equal(document.querySelector("[data-compose-task-writer]"), null);
@@ -486,8 +485,8 @@ test("missing follow-up output restores the normal intro and one ordinary questi
   });
 });
 
-test("skill generation suppresses competing questions even with the single questions-call flag off", async () => {
-  await withCompose({ disabledFlags: [keys.HTPR_7586_ONE_QUESTIONS_CALL_FLAG] }, async (view) => {
+test("skill generation suppresses competing questions", async () => {
+  await withCompose({}, async (view) => {
     assert.equal(view.requests.length, 1);
     assert.ok(document.querySelector('[aria-label="AI is thinking"]'));
     assert.equal(view.introWrites.length, 0);

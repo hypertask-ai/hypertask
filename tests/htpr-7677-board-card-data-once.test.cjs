@@ -34,7 +34,7 @@ const mocks = {
   react: React,
   "react/jsx-runtime": require("react/jsx-runtime"),
   "@tanstack/react-query": query,
-  axios: { __esModule: true, default: { get: () => assert.fail("custom fields must not be read for a card without values") } },
+  "@/lib/httpClient": { getJsonWithResponse: () => assert.fail("custom fields must not be read for a card without values") },
   "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
   "@/store": { currentUserAtom: {} },
   "@/lib/agentStatus/minuteClock": { useMinuteClock: () => 0 },

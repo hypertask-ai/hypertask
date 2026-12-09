@@ -70,7 +70,7 @@ test("relations preserve lookup query and notify each affected board once", asyn
 
 test("write schemas preserve truthy inputs and reject missing fields without coercing IDs", () => {
   const stubs = Object.fromEntries([
-    "@/lib/flags", "@/lib/flags/definitions/htpr-7907-column-archive", "@/lib/flags/keys",
+    "@/lib/flags", "@/lib/flags/keys",
     "@/lib/planLimits", "@/lib/prisma", "@/lib/auth/session", "@/lib/auth/getSessionUser",
     "@/lib/auth/resolveActingAgent", "@/lib/auth/sessionUserRecord", "@/lib/realtime/server",
     "@/lib/ai/humanBoardActivity", "@/lib/media/inlineAgentImages.server", "./create-fullscreen",

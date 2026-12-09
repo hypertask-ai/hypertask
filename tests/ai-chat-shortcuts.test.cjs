@@ -1,10 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { JSDOM } = require("jsdom");
-const { load } = require("./task-route-loader.cjs");
+const { loadModule: load } = require("./helpers/loadModule.cjs");
 
 const registry = load("src/lib/aiChat/chatShortcuts.ts", {});
 const flag = load("src/lib/flags/definitions/htpr-7766-chat-shortcuts.ts", {});
@@ -13,17 +10,16 @@ const noop = () => {};
 
 function loadHook(mocks) {
   const file = "src/hooks/MultiPages/AIChat/useChatShortcuts.tsx";
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-    fileName: file,
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return { __esModule: true, ...mocks[name] };
-  }, loaded, loaded.exports);
-  return loaded.exports.useChatShortcuts;
+  return load(file, new Proxy(mocks, {
+    has(target, name) {
+      if (name === "react/jsx-runtime") return false;
+      assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
+      return Reflect.has(target, name);
+    },
+    get(target, name) {
+      return { __esModule: true, ...target[name] };
+    },
+  })).useChatShortcuts;
 }
 
 function fixture(surface, { enabled = true, width = 1440, active = true, swapSurface = null } = {}) {

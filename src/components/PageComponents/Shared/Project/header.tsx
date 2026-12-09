@@ -111,6 +111,7 @@ const ReadOnlyHeader = ({
               onClick={() => setShowSearch(true)}
             />
             <HeaderIconWrapper
+              label="Copy read only view link"
               onClick={() => {
                 navigator.clipboard.writeText(window.location.href);
                 toast.success("Read only view link copied");

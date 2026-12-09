@@ -1,14 +1,10 @@
 import { refusalOf, refusalResponse } from '@/lib/api/refusal'
-import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
-import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 
-import type { McpAgentSummary } from '@/lib/mcp/agents';
-import { getMcpSessionAgentSummary } from '@/lib/mcp/agents';
+import { getMcpSessionAgentSummary, type McpAgentSummary } from '@/lib/mcp/agents';
 import { getMcpOperationContext } from '@/lib/mcp/operationContext';
 import { NextRequest, NextResponse } from 'next/server';
 import { validateCreateTaskBody } from '@/lib/mcp/tasks/validators';
@@ -16,19 +12,10 @@ import { validateProjectAccess, getSectionForTask, createTask, validateParentTas
 import { mapTaskToDetail } from '@/lib/mcp/tasks/mappers';
 import { CreateTaskBody, TaskDetail } from '@/lib/mcp/tasks/types';
 import { sanitizeRichHtml } from '@/utils/helperFunctions/sanitizeRichHtml';
-import { IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
+import { IdempotencyAccessError, IdempotencyInProgressError, normalizeIdempotencyKey, withIdempotency } from '@/lib/mcp/idempotency/idempotencyStore';
 import { buildFieldError } from '@/lib/mcp/fieldError';
 import { requireRole } from '@/lib/mcp/agents/scopes';
 import { isAgentOnBoard } from '@/utils/controllers/agents/boardMembers';
-import { isFeatureEnabled } from '@/lib/flags';
-import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules';
-import { HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG } from '@/lib/flags/definitions/htpr-8471-board-refusal-next-step';
-import { HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG } from '@/lib/flags/definitions/htpr-7933-plain-language-ticket-template';
-import {
-  assertPlainLanguageTicketBlock,
-  isInternalAgentTicketBoard,
-  PlainLanguageTicketError,
-} from '@/lib/tickets/plainLanguageTicket.mjs';
 import prisma from '@/lib/prisma';
 
 export interface CreateTaskResponse {
@@ -117,38 +104,6 @@ export async function POST(request: NextRequest) {
 
         const { project_id, title, description, section_id, priority, estimate, due_date, images, labels, parent_task_id, assignee_ids } = validation.data;
 
-        try {
-            if (await isFeatureEnabled(HTPR_8798_WRITING_HOUSE_RULES_FLAG, user.id)) {
-                await enforceAgentWriting(user.id, ctx.agentId, { title, description }, {}, { create: true, houseRules: true });
-            } else {
-                await enforceAgentWriting(user.id, ctx.agentId, { title, description });
-            }
-        } catch (error) {
-            if (error instanceof AgentWritingError) throw error;
-            await enforceAgentWriting(user.id, ctx.agentId, { title, description }, {}, { create: true, houseRules: true });
-        }
-        if (
-            ctx.agentId &&
-            isInternalAgentTicketBoard(project_id) &&
-            (await isFeatureEnabled(HTPR_7933_PLAIN_LANGUAGE_TICKET_TEMPLATE_FLAG, user.id))
-        ) {
-            try {
-                assertPlainLanguageTicketBlock(description);
-            } catch (error) {
-                if (error instanceof PlainLanguageTicketError) {
-                    return NextResponse.json(
-                        {
-                            ...buildFieldError('invalid_field', 'description', error.message),
-                            message: error.message,
-                            ...(dryRun && { valid: false }),
-                            ...(correlationId && { correlationId }),
-                        },
-                        { status: 400 },
-                    );
-                }
-                throw error;
-            }
-        }
         const projectCheck = await validateProjectAccess(project_id, user.id, ctx.agentId, ctx.teamScope, { refuseArchivedBoard: true });
         if (projectCheck.error) {
             const status = projectCheck.error.status;
@@ -168,13 +123,10 @@ export async function POST(request: NextRequest) {
         }
 
         if (ctx.agentId && !(await isAgentOnBoard(project_id, ctx.agentId))) {
-            const boardAccessGuidance = await isFeatureEnabled(HTPR_8471_BOARD_REFUSAL_NEXT_STEP_FLAG, user.id)
             return NextResponse.json(
                 {
                     ...buildFieldError('forbidden', 'project_id', 'Permission error'),
-                    message: boardAccessGuidance
-                        ? `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`
-                        : 'This agent is not a member of this board. Ask the board owner to add it.',
+                    message: `This agent is not a member of this board. Request access with the hypertask_request_board_access tool (project_id ${project_id}); your owner approves it in Inbox → Decisions.`,
                     ...(dryRun && { valid: false }),
                     ...(correlationId && { correlationId })
                 },
@@ -328,18 +280,6 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json(response, { status: 200 });
     } catch (error) {
-        if (error instanceof AgentWritingError) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: error.message,
-                    code: error.code,
-                    field: error.field,
-                    details: agentWritingDetails(error),
-                },
-                { status: 400 }
-            )
-        }
         if (isPlanLimitReachedError(error)) {
             const refusal = planLimitResponse(error);
             return NextResponse.json(refusal.body, { status: refusal.status });

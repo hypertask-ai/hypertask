@@ -36,8 +36,7 @@ test("flag on, skeleton cards take the real card height instead of 100px", () =>
   const section = read("src/components/PageComponents/Kanban/KanbanSectionComponents/section.tsx");
   assert.match(section, /\$\{minHeight === undefined \? "min-h-\[100px\]" : ""\}`\} style=\{\{ minHeight \}\}/);
   assert.match(section, /: stableCardHeight\s+\? estimatedTaskCardHeight\(task, currentSetting\)\s+: undefined/);
-  assert.match(section, /const tabularCount = useFlag\(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG\);/);
-  assert.match(section, /\$\{tabularCount \? "tabular-nums" : ""\}/);
+  assert.match(section, /kanban-column-count text-meta font-medium tabular-nums/);
 });
 
 test("flag on, the board view tabs stay on one scrollable row", () => {

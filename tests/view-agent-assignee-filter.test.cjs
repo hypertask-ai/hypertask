@@ -246,8 +246,8 @@ test("unknown agent UUIDs produce a clear assignee error", async () => {
       title: "Unknown agent",
       filters: { assignee_ids: [unknownAgentId] },
     }),
-    new Error(
-      `assignee ${unknownAgentId} is neither a project member nor an agent on this board`,
-    ),
+    {
+      message: `assignee ${unknownAgentId} is neither a project member nor an agent on this board`,
+    },
   );
 });

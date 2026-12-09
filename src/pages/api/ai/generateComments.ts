@@ -45,7 +45,7 @@ async function handler(
       stage: "request",
       error,
       });
-    console.log(error)
+    console.error("[ai/generateComments] request failed")
     return res.status(500).json(error)
   }
 }

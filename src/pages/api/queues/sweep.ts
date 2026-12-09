@@ -18,11 +18,7 @@ import { sweepStaleNudges } from "@/utils/controllers/tasks/sweepStaleNudges";
 import { sweepValentinWaitingOn } from "@/utils/controllers/tasks/sweepValentinWaitingOn";
 import { sweepCycleRollovers } from "@/lib/cycleService";
 import { getRedis } from "@/lib/redis";
-import {
-  HTPR_7042_NEON_WORK_AVOIDANCE_FLAG,
-  HTPR_9896_SKIP_DELETED_REMINDERS_FLAG,
-  isFeatureEnabled,
-} from "@/lib/flags";
+import { HTPR_9896_SKIP_DELETED_REMINDERS_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { withFeatureFlagSnapshot } from "@/lib/flags/modeCache";
 import { sweepAgentWebhookDeliveries } from "@/lib/agentWebhooks/delivery";
 import { sweepPendingAgentTaskCreatedWebhooks } from "@/lib/agentWebhooks/taskCreatedRecovery";
@@ -224,7 +220,6 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
   };
 
   try {
-    const avoidRepeatedWork = await isFeatureEnabled(HTPR_7042_NEON_WORK_AVOIDANCE_FLAG, 0).catch(() => false);
     try {
       summary.reminders = await sweepReminders();
     } catch (error) {
@@ -268,9 +263,7 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
     }
 
     try {
-      summary.cycleRollovers = avoidRepeatedWork
-        ? await sweepCycleRollovers(new Date(), undefined, true)
-        : await sweepCycleRollovers();
+      summary.cycleRollovers = await sweepCycleRollovers(new Date(), undefined, true);
     } catch (error) {
       console.log("🚀 ~ sweep ~ cycleRollovers error:", error);
     }

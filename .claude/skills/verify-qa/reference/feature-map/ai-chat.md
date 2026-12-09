@@ -197,7 +197,7 @@ Ask the sidebar chat to create a task from a brief. The create path runs the tas
 
 ### Agents in the sidebar
 
-With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on.
+With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`.
 
 ### Keep chat closed
 
@@ -651,7 +651,8 @@ in `tests/htpr-7855-direct-prompt-cache.test.cjs`; it does not prove live hits.
 
 The scheduled entry point is `GET /api/cron/native-agent-heartbeat`. An
 unchanged inbox already advances the scan watermark without opening a chat
-stream. Keep that behavior with the database probe both enabled and disabled.
+stream. It always runs the database probe now that
+`htpr-7042-neon-work-avoidance` is retired, so keep that behavior.
 Use `node --test tests/htpr-7846-idle-heartbeat.test.cjs` for an isolated day
 of 96 idle ticks, one new inbox item, replay, scan boundaries, probe failure,
 active execution recovery, and rejected cron authorization. External persistence

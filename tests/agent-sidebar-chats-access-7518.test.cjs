@@ -1,14 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const FLAG = "htpr-7518-agent-sidebar-chats";
 let viewer, enabled, agent, board, session, writes, messages, participants, activityReads;
+const stubs = {};
 const stub = (file, exports) => {
-  const id = path.join(root, file);
-  require.cache[id] = { id, filename: id, loaded: true, exports };
+  stubs[file.replace(/^src\//, "@/").replace(/\.tsx?$/, "")] = exports;
 };
 function matches(row, where) {
   if (!row) return false;
@@ -100,7 +98,7 @@ stub("src/lib/agents/agentChatActivity.ts", { listAgentChatActivity: async () =>
 stub("src/lib/agentWebhooks/outbox.ts", {
   persistAgentRunTriggerWebhooks: async () => [], publishAgentWebhookDeliveries: async () => null,
 });
-const load = (file) => createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true })(path.join(root, file));
+const load = (file) => loadModule(file, stubs);
 const access = load("src/lib/agents/chatAccess.ts");
 const routes = {
   roster: load("src/app/api/agent-sidebar-chats/route.ts"),
