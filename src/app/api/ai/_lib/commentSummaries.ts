@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { downloadWithoutBrotli } from "@/lib/net/downloadWithoutBrotli";
 import { warnIfAllowanceRefused } from "@/app/api/ai/_lib/allowanceRefusal";
-import { HTPR_7716_ALLOWANCE_FALLBACKS_FLAG } from "@/lib/flags/definitions/htpr-7716-allowance-fallbacks";
 import { resolveAiModel as resolveLegacyAiModel } from "@/app/api/ai/_lib/modelProvider";
 import { getAiDefaultModelContext, resolveAutomaticAiModel } from "@/app/api/ai/_lib/byokKeys";
 import { configureAiModelUsage } from "@/app/api/ai/_lib/modelProvider";
@@ -16,7 +15,6 @@ import {
 import { convertHtmlToText } from "@/app/api/ai/_lib/taskContent";
 import { resolveSystemModel } from "@/app/api/ai/_lib/systemModelLadder";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
 import { findSharedAiAllowanceError } from "@/app/api/ai/_lib/allowanceError";
 
 export const OPEN_QUESTION_SUMMARY_RULES = `
@@ -80,7 +78,7 @@ export async function generateAndStoreCommentSummary(commentId: number) {
       return comment.summary;
     }
 
-    allowanceFallbacksEnabled = await isFeatureEnabled(HTPR_7716_ALLOWANCE_FALLBACKS_FLAG, comment.creatorId ?? comment.task.userId);
+    allowanceFallbacksEnabled = true;
     const targetLines = getCommentSummaryTargetLines(wordCount);
     const defaultContext = typeof getAiDefaultModelContext === "function" ? await getAiDefaultModelContext({ trustedTeamId: comment.task.project.teamId, userId: comment.creatorId ?? comment.task.userId }) : { haiku55Enabled: false, byok: undefined };
     const systemModel = resolveSystemModel(

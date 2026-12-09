@@ -1,6 +1,4 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
@@ -70,15 +68,6 @@ test("flag on: Escape back to the board never posts the ticket account switch", 
   assert.equal(window.location.pathname + window.location.search, board);
 });
 
-test("flag off: the stale ticket path still posts the switch that reopens the ticket", async (t) => {
-  const page = returnToBoard(t, { fixOn: false });
-  await page.render();
-  assert.deepEqual(page.submits, [{
-    action: "/api/auth/ticket-account-switch",
-    fields: [["projectSlug", "project-7049"], ["uniqueIndex", "6515"]],
-  }]);
-});
-
 test("flag on: the unavailable ticket page itself still posts the switch", async (t) => {
   const page = returnToBoard(t, { fixOn: true });
   window.history.replaceState(null, "", ticket + "/");
@@ -95,14 +84,4 @@ test("flag on: the choose-account cookie opens the switcher only on the ticket p
   window.history.replaceState(null, "", ticket);
   locator.submitTicketAccountSwitch(ticket, () => page.switcher.push(true), true);
   assert.deepEqual(page.switcher, [true]);
-});
-
-test("the fix ships as an Everyone bugfix flag", () => {
-  const flagPath = path.join(process.cwd(), "src/lib/flags/definitions/htpr-9754-escape-stays-on-board.ts");
-  assert.equal(fs.existsSync(flagPath), true, "expected bugfix flag definition file to exist");
-  const fixFlag = loadModule("src/lib/flags/definitions/htpr-9754-escape-stays-on-board.ts");
-  assert.equal(fixFlag.default.key, FIX_FLAG_KEY);
-  assert.equal(fixFlag.default.kind, "bugfix");
-  assert.equal(fixFlag.default.defaultMode, "EVERYONE");
-  assert.equal(fixFlag.default.releaseRisk.risk, "small");
 });

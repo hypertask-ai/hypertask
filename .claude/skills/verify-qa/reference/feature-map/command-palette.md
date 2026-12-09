@@ -16,7 +16,7 @@
 - `ctrlj-skills` A known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note (`htpr-7312-ctrlj-skills` retired; always on).
 - `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
 - `ctrlj-ticket-questions` With `htpr-7317-ctrlj-ticket-questions` on, a created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket". The default prompt asks for 2 to 4.
-- `ctrlj-sidebar-on-empty-task` With `htpr-7544-ctrlj-sidebar-on-new-task` on, Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task.
+- `ctrlj-sidebar-on-empty-task` Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task (flag retired; always on).
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.
 - `ctrlj-skill-menu` With `htpr-7656-ctrlj-skill-menu` on, typing `/` in New Task opens the skill picker (`htpr-7312-ctrlj-skills` retired; always on). Arrow keys move, Enter or Tab inserts the skill, and Escape closes the picker.
@@ -158,7 +158,7 @@ Turn `htpr-7317-ctrlj-ticket-questions` on. Create a ticket from New Task and wa
 
 ### Empty task uses the sidebar
 
-Turn `htpr-7544-ctrlj-sidebar-on-new-task` on. Open a task whose title is "New Task" or empty and whose description has no text. Press Ctrl+J. The AI sidebar must open for that task, and New Task must stay closed. Repeat on a task that already has a description. Ctrl+J must open New Task. Turn the flag off on the empty task. Ctrl+J must open New Task again.
+Open a task whose title is "New Task" or empty and whose description has no text. Press Ctrl+J. The AI sidebar must open for that task, and New Task must stay closed. Repeat on a task that already has a description. Ctrl+J must open New Task.
 
 ### Search loads the palette late
 
