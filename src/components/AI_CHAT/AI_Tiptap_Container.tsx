@@ -8,7 +8,7 @@ import { EditorContent, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import styles from "@/styles/tiptap.module.scss";
 import { ControlledComposerEditor } from "@/lib/controlledComposerEditor";
-import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
+import { useComposerChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   ArrowDown,
   Clipboard,
@@ -152,7 +152,7 @@ export function AI_Tiptap_Container({
     fileInputRef,
     fileItems,
     removeFile,
-  } = useAiChatContext();
+  } = useComposerChatContext(Boolean(controlledComposer));
   const visibleContextList = sidebarAgent ? contextList.filter((item) => item.type !== "agent") : contextList;
   const [audioProcessing, setAudioProcessing] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
