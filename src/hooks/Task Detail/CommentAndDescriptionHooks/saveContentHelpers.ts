@@ -170,19 +170,30 @@ export const blobToBase64 = async (url: string): Promise<string> => {
   }
 };
 
+const matchesHost = (url: string, allowedHosts: readonly string[]): boolean => {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return allowedHosts.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`),
+    );
+  } catch {
+    return false;
+  }
+};
+
 export const embedUrlTitle = (url: string): string => {
   let title = "Embedded Content";
   try {
     const urlObj = new URL(url);
-    if (urlObj.hostname.includes("figma.com")) {
+    if (matchesHost(url, ["figma.com"])) {
       const embedTitle = urlObj.searchParams.get("embed_title");
       title = embedTitle
         ? `Figma Embed: ${decodeURIComponent(embedTitle).replace(/\s+/g, " ").trim()}`
         : "Figma Design";
-    } else if (urlObj.hostname.includes("loom.com")) {
+    } else if (matchesHost(url, ["loom.com"])) {
       const videoId = url.split("/").filter(Boolean).pop()?.split("?")[0];
       title = `Loom Recording: ${videoId}`;
-    } else if (urlObj.hostname.includes("youtube.com")) {
+    } else if (matchesHost(url, ["youtube.com"])) {
       const videoId = urlObj.searchParams.get("si")?.split("-")[0] || url.split("/").pop();
       title = `YouTube Video: ${videoId}`;
     }
