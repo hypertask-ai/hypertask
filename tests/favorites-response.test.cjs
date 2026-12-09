@@ -2,36 +2,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relativePath) =>
   fs.readFileSync(path.join(root, relativePath), "utf8");
 
-function load(relative, overrides = {}) {
-  const filename = path.resolve(root, relative);
-  const mod = new Module(filename, module);
-  mod.filename = filename;
-  mod.paths = Module._nodeModulePaths(path.dirname(filename));
-  mod.require = (id) =>
-    Object.prototype.hasOwnProperty.call(overrides, id)
-      ? overrides[id]
-      : require(id);
-  const source = fs.readFileSync(filename, "utf8");
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-    fileName: filename,
-  });
-  mod._compile(outputText, filename);
-  return mod.exports;
-}
-
-const { selectFavorites } = load(
+const { selectFavorites } = loadModule(
   "src/utils/api/global/apiHelpers/favoritesResponse.ts",
 );
 
