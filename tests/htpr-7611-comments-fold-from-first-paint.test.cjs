@@ -2,25 +2,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const globalStatesFile = "src/hooks/Task Detail/useTaskDetailGlobalStates.ts";
 const commentsHookFile = "src/hooks/Task Detail/CommentAndDescriptionHooks/useCommentAndDescriptions.ts";
 
-function load(file, mocks = {}) {
-  const exports = {};
-  const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports;
-}
-
-const { commentsStackedSetting, foldCommentsFromFirstPaintNow } = load("src/lib/taskDetailCommentsStacked.ts");
-const { processComments } = load("src/utils/helperFunctions/TaskDetail/index.ts", {
+const { commentsStackedSetting, foldCommentsFromFirstPaintNow } = loadModule("src/lib/taskDetailCommentsStacked.ts");
+const { processComments } = loadModule("src/utils/helperFunctions/TaskDetail/index.ts", {
   "@/models/model": {},
   "@/utils/htmlEscape": { escapeHtml: (value) => value },
   "@/lib/richText/replyQuote": { REPLY_QUOTE_DATA_ATTRIBUTE: "data-reply-quote" },
