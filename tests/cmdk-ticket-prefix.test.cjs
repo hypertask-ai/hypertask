@@ -51,6 +51,8 @@ function flagBindings(file, enabled, githubEnabled = false) {
 function paletteGroups(enabled, frequent = {}, contextOptions, githubEnabled = false) {
   const bindings = {
     ...registry, ...flagBindings(palette, enabled, githubEnabled), CommandMode, getBoardCommands,
+    buildPaletteCommands: jiti(path.join(root, "src/components/Modals/commands/HTC/buildPaletteCommands.ts")).buildPaletteCommands,
+    hideLeftSidebar: false, autoTaskDescriptionsEnabled: false,
     useMemo: (callback) => callback(),
     boardLayout: "board", calendarSettings: { showWeekends: true },
     currentProject: { id: 15 }, frequentlyUsed: frequent, projects: [],
