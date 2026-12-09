@@ -1,68 +1,12 @@
-import { tutorialUsers } from "@/lib/constants/InteractiveOnboarding/constants";
 import { ITutorialScene } from "@/models/InteractiveOnboarding/model";
 
 import { useMemo } from "react";
-
-interface IScene {
-  sceneState: { [x: string]: any };
-  isApple: boolean;
-}
+import { createContinuationScenes, IScene } from "./sceneHelpers";
 
 export const useScene = ({ sceneState, isApple }: IScene) => {
   const scenes: { [key in string]: ITutorialScene } = useMemo(
     () => ({
-      0: {
-        title: "Welcome to the Practice Board 👋",
-        subtitle: [
-          {
-            type: "text",
-            content:
-              "Here you will learn the basics of operating Hypertask using keyboard only.",
-          },
-        ],
-        hint: [
-          {
-            type: "text",
-            content: "Hit",
-          },
-          {
-            type: "key",
-            content: "Enter",
-            active: sceneState.scene0,
-            index: 0,
-          },
-          {
-            type: "text",
-            content: "to continue.",
-          },
-        ],
-      },
-      1: {
-        title: "Keyboard shortcuts are the fastest way to use Hypertask 🔥",
-        subtitle: [
-          {
-            type: "text",
-            content:
-              "After the tutorial you can always just switch to using mouse, but we recommend learning keyboard shortcuts to go twice as fast.",
-          },
-        ],
-        hint: [
-          {
-            type: "text",
-            content: "Hit",
-          },
-          {
-            type: "key",
-            content: "Enter",
-            active: sceneState.scene1,
-            index: 0,
-          },
-          {
-            type: "text",
-            content: "to continue.",
-          },
-        ],
-      },
+      ...createContinuationScenes(sceneState),
       2: {
         title: "This is how you navigate the board ⌨️",
         subtitle: [
@@ -191,27 +135,6 @@ export const useScene = ({ sceneState, isApple }: IScene) => {
           },
         ],
       },
-      4: {
-        title: "Great! Let's open up a task ✅",
-        subtitle: [
-          {
-            type: "text",
-            content: "Just hit",
-          },
-          {
-            type: "key",
-            content: "Enter",
-          },
-        ],
-        hint: [
-          {
-            type: "key",
-            content: "ENTER",
-            active: sceneState.scene4,
-            index: 0,
-          },
-        ],
-      },
       5: {
         title: "Let's comment on this task 💬",
         subtitle: [
@@ -311,27 +234,6 @@ export const useScene = ({ sceneState, isApple }: IScene) => {
             type: "key",
             content: "A",
             active: sceneState.scene7,
-            index: 0,
-          },
-        ],
-      },
-      8: {
-        title: `Now let's assign user ${tutorialUsers[1].name} to this task 🙋`,
-        subtitle: [
-          {
-            type: "text",
-            content: "Just hit",
-          },
-          {
-            type: "key",
-            content: "Enter",
-          },
-        ],
-        hint: [
-          {
-            type: "key",
-            content: "ENTER",
-            active: sceneState.scene8,
             index: 0,
           },
         ],
@@ -920,27 +822,6 @@ export const useScene = ({ sceneState, isApple }: IScene) => {
           },
         ],
       },
-      28: {
-        title: "Excellent! Let's up open the focused task ✅",
-        subtitle: [
-          {
-            type: "text",
-            content: "Just hit",
-          },
-          {
-            type: "key",
-            content: "Enter",
-          },
-        ],
-        hint: [
-          {
-            type: "key",
-            content: "ENTER",
-            active: sceneState.scene28,
-            index: 0,
-          },
-        ],
-      },
       29: {
         title: "Let's write a description using Hypertask' AI Task Writer 💬",
         subtitle: [
@@ -1052,36 +933,6 @@ export const useScene = ({ sceneState, isApple }: IScene) => {
             content: "Accept description and task title.",
           },
         ],
-        hint: [],
-      },
-      32: {
-        title: "Alright you're almost there ⭐️",
-        subtitle: [
-          {
-            type: "text",
-            content: "Press",
-          },
-          {
-            type: "key",
-            content: "Esc",
-          },
-          {
-            type: "text",
-            content: "to continue.",
-          },
-        ],
-        hint: [
-          {
-            type: "key",
-            content: "ESC",
-            active: sceneState.scene32,
-            index: 0,
-          },
-        ],
-      },
-      33: {
-        title: "",
-        subtitle: [],
         hint: [],
       },
     }),
