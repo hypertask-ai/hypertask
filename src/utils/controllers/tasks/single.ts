@@ -1,8 +1,6 @@
 import { taskInclude, singleTaskReadInclude, hasNestedTaskWrites, taskUpdateData, taskFieldChanges, descriptionActivityBody, taskUpdateWhere, taskSummaryOptions } from "./singleTaskFieldHelpers";
 import { TASK_IDENTITY_CONFLICT_CODE, isTaskIdentityConflict, openObservationGates, openObservationGateMessage, destinationIsDoneColumn, taskUpdatedEvent, type UpdateTaskSingleOptions, type UpdateTaskSingleResult } from "./singleTaskHelpers";
 export { TASK_IDENTITY_CONFLICT_CODE } from "./singleTaskHelpers";
-import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
@@ -117,7 +115,6 @@ export async function updateTaskSingle(
         };
       }
     }
-    await enforceAgentWriting(currentUser.id, agentId, newTask, { title: oldTask.title, description: oldTask.description_?.content ?? oldTask.description });
     recordAgentBoardScopeMiss(oldTask.projectId, "write");
     let taskBeforeWrite = oldTask;
     let sectionChanged = false;
@@ -676,7 +673,6 @@ export async function updateTaskSingle(
     return committedResult;
     });
   } catch (error) {
-    if (error instanceof AgentWritingError) return { status: 400, json: { message: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) } };
     if (isPlanLimitReachedError(error)) {
       const refusal = planLimitResponse(error);
       return { status: refusal.status, json: refusal.body };
