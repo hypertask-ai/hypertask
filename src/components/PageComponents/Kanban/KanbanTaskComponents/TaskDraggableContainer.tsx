@@ -5,7 +5,6 @@ import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_9070_STILL_FOCUS_BAR_FLAG } from "@/lib/flags/keys";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 interface ITaskDraggableContainer {
   children: ReactNode;
@@ -42,7 +41,6 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
 }) => {
   const isMbl = useContext(MobileViewContext);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const stillFocusBar = useFlag(HTPR_9070_STILL_FOCUS_BAR_FLAG);
   const selectionLine = "!outline-solid !outline-1 !-outline-offset-1 !outline-hypertasks-purple";
   const cardState = selected
     ? blocked
@@ -117,7 +115,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       className={cn(
         isMbl ? "shadow-sm" : "shadow-md",
         isMbl && snapshot?.isDragging && "shadow-md",
-        stillFocusBar ? stillStroke : stroke,
+        stillStroke,
         stateClasses,
         cardBody,
         cardOverflowClamp && "min-w-0 max-w-full",
@@ -146,7 +144,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       <Link
         prefetch={false}
         className={cn(
-          `flex items-center gap-1.5 flex-wrap ${stroked && !stillFocusBar ? "p-2" : "py-2 pr-2 pl-3"}`,
+          `flex items-center gap-1.5 flex-wrap ${"py-2 pr-2 pl-3"}`,
         cardOverflowClamp &&
           "min-w-0 w-full max-w-full overflow-x-hidden",
           linkClassName

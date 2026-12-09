@@ -1,6 +1,5 @@
 import { assertAgentWriting, type AgentWritingContext } from '@/lib/agents/writing'
 import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules'
 import { YPER4_910_AGENT_WRITING_FLAG } from '@/lib/flags/definitions/yper4-910-agent-writing'
 
 export async function agentWritingPolicyEnabled(userId: number): Promise<boolean> {
@@ -15,7 +14,7 @@ export async function agentWritingPolicyEnabled(userId: number): Promise<boolean
 async function houseRulesEnabled(userId: number, context: AgentWritingContext): Promise<boolean> {
   if (context.houseRules === true) return true
   try {
-    return await isFeatureEnabled(HTPR_8798_WRITING_HOUSE_RULES_FLAG, userId)
+    return true
   } catch {
     return true
   }

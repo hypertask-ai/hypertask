@@ -8,7 +8,6 @@ import { currentUserAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
 import { notifyError } from "@/lib/errors/userError";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
-import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import {
   teamAiProvidersQueryKey,
   teamOwnerOnlyNotice,
@@ -33,7 +32,6 @@ const AiModelsSection = () => {
     providers,
   } = useTeamAiProviders(teamId);
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
-  const ownerCheckFromServer = useFlag(HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG);
   const [rows, setRows] = useState(providers);
   const visibleRows = grokGemini4Enabled ? rows : rows.filter((provider) => provider.key !== "xai");
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
@@ -41,21 +39,9 @@ const AiModelsSection = () => {
 
   useEffect(() => setRows(providers), [providers]);
 
-  const canManage = ownerCheckFromServer
-    ? serverCanManage === true
-    : Boolean(
-        team &&
-        currentUser &&
-        ((currentUser.accountId &&
-          team.googleAccountId === currentUser.accountId) ||
-          ownerAndMembers.owner?.id === currentUser.id),
-      );
-  const showReadOnlyNotice = ownerCheckFromServer
-    ? serverCanManage === false
-    : Boolean(teamId && team && currentUser && !canManage);
-  const readOnlyNotice = ownerCheckFromServer
-    ? teamOwnerOnlyNotice(ownerName)
-    : "Only the team owner can change this.";
+  const canManage = serverCanManage === true;
+  const showReadOnlyNotice = serverCanManage === false;
+  const readOnlyNotice = teamOwnerOnlyNotice(ownerName);
   const mergeCachedProviders = (
     next: Partial<TeamAiProvidersResponse>,
   ) =>

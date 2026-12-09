@@ -43,7 +43,6 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
-import { HTPR_9079_OLDER_RAIL_FOLDED_FLAG } from "@/lib/flags/definitions/htpr-9079-older-rail-folded";
 
 import {
   FULL_SCREEN_CHAT_RAIL_MIN_PX,
@@ -372,7 +371,6 @@ export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
-  const olderStartsShut = useFlag(HTPR_9079_OLDER_RAIL_FOLDED_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -389,7 +387,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
     aiChatPinnedSessionIdsAtom
   );
   const [storedRailFolds, setCollapsedRailSections] = useRecoilState(aiChatCollapsedRailSectionsAtom);
-  const collapsedRailSections = olderStartsShut ? railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: true }) : storedRailFolds;
+  const collapsedRailSections = railCollapsedSections({ stored: storedRailFolds, foldOlderByDefault: true });
   const fullScreenChatScope =
     typeof fullScreenChatScopeState === "number"
       ? fullScreenChatScopeState
@@ -620,7 +618,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
           aria-expanded={!shut}
           onClick={() => {
             if (searchQuery.trim().length > 0) return;
-            setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: olderStartsShut }));
+            setCollapsedRailSections((stored) => nextCollapsedRailSections({ stored, title: group.title, wasShut: shut, foldOlderByDefault: true }));
           }}
           className={sectionLabelClass}
         >

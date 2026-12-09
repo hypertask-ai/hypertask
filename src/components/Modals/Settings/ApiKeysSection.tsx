@@ -27,7 +27,6 @@ import {
 } from "@/lib/aiProviders";
 import { teamByokKeysQueryKey } from "@/hooks/useTeamCustomEndpoint";
 import { teamAiProvidersQueryKey, teamOwnerOnlyNotice, useTeamAiProviders } from "@/hooks/useTeamAiProviders";
-import { HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG } from "@/lib/flags/definitions/htpr-9688-ai-settings-owner-check";
 import { currentUserAtom } from "@/store";
 import { useRecoilValue } from "@/lib/state";
 import SettingsCard from "./SettingsCard";
@@ -171,7 +170,6 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
   const currentUser = useRecoilValue(currentUserAtom);
   const { ownerAndMembers, team, teamId } = useSettingsTeam();
   const { canManage: serverCanManage, gdprSafeMode, ownerName, ownKeyOnly } = useTeamAiProviders(teamId);
-  const ownerCheckFromServer = useFlag(HTPR_9688_AI_SETTINGS_OWNER_CHECK_FLAG);
   const [clearingKey, setClearingKey] = useState<Record<string, boolean>>({});
   const [customInputs, setCustomInputs] = useState<CustomInputs>({
     apiKey: "",
@@ -187,8 +185,8 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
     {},
   );
   const isBrowserUserOwner = Boolean(team && currentUser && ((currentUser.accountId && team.googleAccountId === currentUser.accountId) || ownerAndMembers.owner?.id === currentUser.id));
-  const canManage = ownerCheckFromServer ? serverCanManage === true : isBrowserUserOwner;
-  const showReadOnlyNotice = ownerCheckFromServer ? serverCanManage === false : Boolean(teamId && team && currentUser && !canManage);
+  const canManage = serverCanManage === true;
+  const showReadOnlyNotice = serverCanManage === false;
 
   const invalidateTeamQueries = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["projectsAll"] });
@@ -780,7 +778,7 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
         </p>
         {showReadOnlyNotice ? (
           <p className="text-micro font-medium text-text-light-gray">
-            {ownerCheckFromServer ? teamOwnerOnlyNotice(ownerName) : "Only the team owner can change this."}
+            {teamOwnerOnlyNotice(ownerName)}
           </p>
         ) : null}
       </div>

@@ -1,8 +1,6 @@
 import { PlanLimitRefusal } from "@/lib/planLimitsClient";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
 import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
-import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
-import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
 import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
@@ -196,12 +194,10 @@ const TiptapCreateTaskModal = () => {
   );
   const { continueTourInModal, isTourActive, endTour } = useTourContext();
   const mobileWriterSave = Boolean(isMbl);
-  const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
   const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
-  const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const startAiStepTimer = useCallback(
-    () => (aiStepTimingEnabled && typeof performance !== "undefined" ? performance.now() : null),
-    [aiStepTimingEnabled]
+    () => ((typeof performance !== "undefined") ? performance.now() : null),
+    []
   );
   const readAiStepMs = useCallback(
     (startedAt: number | null) => (startedAt === null || typeof performance === "undefined" ? null : performance.now() - startedAt),
@@ -658,7 +654,7 @@ const TiptapCreateTaskModal = () => {
         return;
       } finally {
         titleGenerationForSaveRef.current = false;
-        if (aiStepTimingEnabled) titleGenerationMs = readAiStepMs(titleGenerationStartedAt);
+        titleGenerationMs = readAiStepMs(titleGenerationStartedAt);
       }
     }
     if (!titleAtSave) {
@@ -1172,7 +1168,7 @@ const TiptapCreateTaskModal = () => {
                 }}
                 returnTitleAndDescription={(title, description, props, note) => {
                   if (title) applyTaskWriterTitle(title);
-                  if (taskWriterMemoryEnabled) recordTaskWriterDraft(note ?? "", { title, ...props });
+                  recordTaskWriterDraft(note ?? "", { title, ...props });
                   if (props?.priority) handleChange("priority", props.priority);
                   if (props?.estimate) handleChange("estimate", props.estimate);
                   if (props?.tags) handleChange("tags", props.tags);
