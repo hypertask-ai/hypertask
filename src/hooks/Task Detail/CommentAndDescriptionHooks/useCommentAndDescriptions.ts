@@ -41,62 +41,13 @@ import {
   type TaskSeenRequestState,
 } from "@/utils/api/Task Detail/markTaskSeen";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
-import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { LIKESHORTCUTEVENT, thumbsUpEmoji } from "@/lib/constants/constants";
+import {
+  normalizeCommentsQueryPayload, idsAreEqual, getUnreadSnapshot, openNewComments,
+  findCommentIndexAgainstActivity, shouldEditDescription, type UnreadSnapshot,
+} from "./commentAndDescriptionHelpers";
 const tipTapClassName: string = "tiptap ProseMirror ProseMirror-focused";
 let onCommentKeys = new Set(["Tab", "ArrowDown", "ArrowUp"]);
-const EMPTY_COMMENTS: IComment[] = [];
-const EMPTY_AGENT_RUN_ACTIVITIES: SerializedAgentRunActivity[] = [];
-
-const normalizeCommentsQueryPayload = (payload: any) => {
-  if (Array.isArray(payload)) {
-    return {
-      comments: payload as IComment[],
-      lastReadAt: null,
-      agentRunActivities: EMPTY_AGENT_RUN_ACTIVITIES,
-    };
-  }
-
-  return {
-    comments: Array.isArray(payload?.comments)
-      ? (payload.comments as IComment[])
-      : EMPTY_COMMENTS,
-    lastReadAt: payload?.lastReadAt ?? null,
-    agentRunActivities: Array.isArray(payload?.agentRunActivities)
-      ? (payload.agentRunActivities as SerializedAgentRunActivity[])
-      : EMPTY_AGENT_RUN_ACTIVITIES,
-  };
-};
-
-const getCommentId = (comment: IComment) => Number(comment.id);
-
-const idsAreEqual = (left: number[], right: number[]) =>
-  left.length === right.length && left.every((id, index) => id === right[index]);
-
-const isNewCommentForSnapshot = (
-  comment: IComment,
-  userId: number,
-  lastReadAt: string | Date | null
-) => {
-  if (comment.activity) return false;
-  if (
-    !comment.agentId &&
-    (comment.creatorId === userId || comment.creator?.id === userId)
-  ) {
-    return false;
-  }
-
-  if (lastReadAt) {
-    const commentTime = new Date(comment.createdAt).getTime();
-    const lastReadTime = new Date(lastReadAt).getTime();
-    if (Number.isFinite(commentTime) && Number.isFinite(lastReadTime)) {
-      return commentTime > lastReadTime;
-    }
-  }
-
-  return !(comment.seen ?? []).includes(userId);
-};
-
 const useDescriptionAndCommentsStates = () => {
   const {
     parsedTask: parsed_task,
@@ -211,11 +162,7 @@ const useDescriptionAndCommentsStates = () => {
   const commentsListFromQuery = commentsFromQueryTQ === undefined ? undefined : commentsQueryPayload.comments;
   const lastReadAtFromQuery = commentsQueryPayload.lastReadAt;
   const agentRunActivitiesFromQuery = commentsQueryPayload.agentRunActivities;
-  const unreadSnapshotRef = useRef<{
-    taskId: number;
-    knownCommentIds: Set<number>;
-    lastReadAt: string | Date | null;
-  } | null>(null);
+  const unreadSnapshotRef = useRef<UnreadSnapshot | null>(null);
   const newCommentIdsRef = useRef<number[]>([]);
 
   useTaskCommentsRealtime(_parsedTask?.id, {
@@ -366,75 +313,20 @@ const useDescriptionAndCommentsStates = () => {
     if (isShareView || !currentUser?.id || !currentTask?.id) return;
     if (!Array.isArray(commentsListFromQuery)) return;
 
-    const taskId = currentTask.id;
-    const currentCommentIds = commentsListFromQuery
-      .map(getCommentId)
-      .filter(Number.isFinite);
-
-    const setSnapshotIds = (ids: number[]) => {
+    const initial = !unreadSnapshotRef.current || unreadSnapshotRef.current.taskId !== currentTask.id;
+    const { snapshot, ids } = getUnreadSnapshot(
+      commentsListFromQuery, currentTask.id, currentUser.id,
+      lastReadAtFromQuery, unreadSnapshotRef.current, newCommentIdsRef.current
+    );
+    unreadSnapshotRef.current = snapshot;
+    if (initial || !idsAreEqual(ids, newCommentIdsRef.current)) {
       newCommentIdsRef.current = ids;
       setNewCommentIds(ids);
-
-      if (!ids.length) return;
-      const newIdSet = new Set(ids);
-      setStacked((prev) => {
-        let changed = false;
-        const next = { ...prev };
-
-        commentsListFromQuery.forEach((comment, index) => {
-          if (newIdSet.has(getCommentId(comment)) && next[index] !== false) {
-            next[index] = false;
-            changed = true;
-          }
-        });
-
-        return changed ? next : prev;
-      });
-    };
-
-    if (!unreadSnapshotRef.current || unreadSnapshotRef.current.taskId !== taskId) {
-      const initialNewCommentIds = commentsListFromQuery
-        .filter((comment) =>
-          isNewCommentForSnapshot(
-            comment,
-            currentUser.id,
-            lastReadAtFromQuery
-          )
-        )
-        .map(getCommentId)
-        .filter(Number.isFinite);
-
-      unreadSnapshotRef.current = {
-        taskId,
-        knownCommentIds: new Set(currentCommentIds),
-        lastReadAt: lastReadAtFromQuery,
-      };
-      setSnapshotIds(initialNewCommentIds);
+      if (ids.length) setStacked((prev) => openNewComments(commentsListFromQuery, ids, prev));
+    }
+    if (initial) {
       setNewCommentsLastReadAt(lastReadAtFromQuery);
       setNewCommentsSnapshotReady(true);
-      return;
-    }
-
-    const snapshot = unreadSnapshotRef.current;
-    const nextNewIdSet = new Set(newCommentIdsRef.current);
-
-    commentsListFromQuery.forEach((comment) => {
-      const commentId = getCommentId(comment);
-      if (!Number.isFinite(commentId) || snapshot.knownCommentIds.has(commentId)) {
-        return;
-      }
-
-      snapshot.knownCommentIds.add(commentId);
-      if (isNewCommentForSnapshot(comment, currentUser.id, snapshot.lastReadAt)) {
-        nextNewIdSet.add(commentId);
-      }
-    });
-
-    const orderedNewCommentIds = currentCommentIds.filter((id) =>
-      nextNewIdSet.has(id)
-    );
-    if (!idsAreEqual(orderedNewCommentIds, newCommentIdsRef.current)) {
-      setSnapshotIds(orderedNewCommentIds);
     }
   }, [
     commentsListFromQuery,
@@ -555,7 +447,7 @@ const useDescriptionAndCommentsStates = () => {
       !e.ctrlKey
     ) {
       e.preventDefault();
-      const foundIndex = findCommentIndexAgainstActivity();
+      const foundIndex = findCommentIndexAgainstActivity(comments);
       if (foundIndex === -1) return false;
       setShowEmojiPickerAtCount({ commentId: foundIndex, show: true });
       scrollVirtualize("comment", foundIndex);
@@ -576,7 +468,7 @@ const useDescriptionAndCommentsStates = () => {
       ) {
         let comment_id = currentId;
         if (currentId === "comment") {
-          const foundIndex = findCommentIndexAgainstActivity();
+          const foundIndex = findCommentIndexAgainstActivity(comments);
           if (foundIndex === -1) return emojiClickHandlerDescriptionr(thumbsUpEmoji);
           comment_id = `comment-${foundIndex}`;
         }
@@ -597,19 +489,6 @@ const useDescriptionAndCommentsStates = () => {
 
     if (onCommentKeys.has(e.key)) ArrowTabKeyHandler(e);
   };
-  const findCommentIndexAgainstActivity = () => {
-    let foundIndex = -1;
-
-    for (let i = comments.length - 1; i >= 0; i--) {
-      if (!comments[i]?.activity) {
-        foundIndex = i;
-        break;
-      }
-    }
-
-    return foundIndex;
-  };
-
   const toggleAllComments = () => {
     const collapsed = !(agentLaneFold.taskId === currentTask?.id && agentLaneFold.collapsed);
     const initialMap: Record<number, boolean> = {};
@@ -842,13 +721,7 @@ const useDescriptionAndCommentsStates = () => {
   ]);
 
   function enterDescriptionCreateMode(openAttachment?: boolean) {
-    if (
-      openAttachment ||
-      (comments.length === 0 && description === "<p>Description</p>") ||
-      description.length === 0 ||
-      description === "<p></p>" ||
-      (description as string) === emptyDescription
-    ) {
+    if (shouldEditDescription(description, comments.length, emptyDescription, openAttachment)) {
       setTimeout(() => {
         setEditMode("description");
         focusOn("description", false);
