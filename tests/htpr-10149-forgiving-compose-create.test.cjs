@@ -390,3 +390,37 @@ test("an idempotent replay returns the cached response without composing again",
   assert.equal(composed, 1);
   assert.equal(tool.calls.writes.length, 1);
 });
+
+test("an explicit brain label wins over the one the writer suggests", async () => {
+  const { composeCreate } = composeHelper();
+  const result = await composeCreate({
+    projectId: 15,
+    userId: 6,
+    title: "Explicit brain label",
+    titleWasExplicit: true,
+    description: "note",
+    priorityWasExplicit: false,
+    estimateWasExplicit: false,
+    existingLabels: ["brain-hard"],
+    generateDraft: async () => ({
+      success: true,
+      html: writerHtml,
+      title: null,
+      labelIds: ["brain-medium", "label-pricing"],
+      brainLabelIds: ["brain-light", "brain-medium", "brain-hard"],
+    }),
+  });
+
+  assert.equal(result.composed, true);
+  assert.deepEqual(result.labelIds, ["brain-hard", "label-pricing"]);
+});
+
+test("a whitespace-only description falls back to the prompt note", () => {
+  const { validateCreateTaskBody } = validators();
+  const result = validateCreateTaskBody(
+    { project_id: 15, compose: true, prompt: "broken pdf link on pricing page", description: "   " },
+    null
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.data.description, "<p>broken pdf link on pricing page</p>");
+});

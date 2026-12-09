@@ -433,7 +433,7 @@ export function validateCreateTaskBody(
             title,
             description: normalizeBlockHtml(
                 formatRichTextInput(
-                    body.description || (compose ? composePrompt : ''),
+                    descriptionOrFallback(body.description, compose ? composePrompt : ''),
                     body.content_type
                 )
             ),
@@ -469,6 +469,11 @@ function titleError(correlationId: string | null, dryRun: boolean) {
             { status: 400 }
         )
     };
+}
+
+function descriptionOrFallback(description: unknown, fallback: string) {
+    if (typeof description === 'string') return description.trim().length > 0 ? description : fallback;
+    return fallback;
 }
 
 function composeTitle(prompt: string, description: unknown) {

@@ -95,8 +95,16 @@ function shortReason(value: unknown) {
     return (message.trim() || 'Task Writer was unavailable').slice(0, FALLBACK_REASON_MAX_LENGTH);
 }
 
-function labelIdsOf(input: ComposeCreateInput, suggested: string[] | undefined) {
-    return [...new Set([...input.existingLabels, ...(suggested ?? [])])];
+type LabelSources = {
+    existingLabels: (string | number)[];
+    suggested?: string[];
+    writerBrainLabelIds?: readonly string[];
+};
+
+function mergeLabels({ existingLabels, suggested, writerBrainLabelIds = [] }: LabelSources) {
+    const explicitBrain = writerBrainLabelIds.some((id) => existingLabels.some((existing) => String(existing) === id));
+    const kept = (suggested ?? []).filter((id) => !explicitBrain || !writerBrainLabelIds.includes(id));
+    return [...new Set([...existingLabels, ...kept])];
 }
 
 export async function composeCreate(input: ComposeCreateInput): Promise<ComposeCreateResult> {
@@ -105,7 +113,7 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
         composed: false,
         title: input.titleWasExplicit ? input.title : fallbackTitleOf(input),
         description: input.description,
-        labelIds: labelIdsOf(input, undefined)
+        labelIds: mergeLabels({ existingLabels: input.existingLabels })
     };
 
     if (!brief) {
@@ -153,7 +161,11 @@ export async function composeCreate(input: ComposeCreateInput): Promise<ComposeC
             description: html,
             ...(input.priorityWasExplicit || draft.priority === undefined ? {} : { priority: draft.priority }),
             ...(input.estimateWasExplicit || draft.estimate === undefined ? {} : { estimate: draft.estimate }),
-            labelIds: labelIdsOf(input, draft.labelIds)
+            labelIds: mergeLabels({
+                existingLabels: input.existingLabels,
+                suggested: draft.labelIds,
+                writerBrainLabelIds: draft.brainLabelIds
+            })
         };
     } catch (error) {
         return { ...fallback, compose_fallback_reason: shortReason(error) };
