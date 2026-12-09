@@ -1,11 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const estimates = [
   { estimate_index: 0, estimate_value: "No size", estimate_full_value: "No size" },
   { estimate_index: 3, estimate_value: "M", estimate_full_value: "Medium" },
@@ -13,19 +10,7 @@ const estimates = [
 const noop = () => {};
 const div = ({ children }) => children;
 
-function load(relative, dependencies) {
-  const source = fs.readFileSync(path.join(root, relative), "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name === "react/jsx-runtime") return require(name);
-    assert.ok(name in dependencies, `Unexpected dependency: ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports;
-}
+const load = (relative, dependencies) => loadModule(relative, dependencies);
 
 function picker(mode = "Task") {
   const writes = [], closes = [], refreshes = [];
