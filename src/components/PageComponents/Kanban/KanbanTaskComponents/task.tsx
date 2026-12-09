@@ -40,6 +40,7 @@ import { listenForCardIntent } from "@/lib/navigation/cardPrefetchIntent";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
+import { runTaskShortcutTail } from "./kanbanTaskHelpers";
 import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
@@ -536,156 +537,8 @@ const TaskContent = ({
       });
     }
 
-    if (
-      taskShortcutAction === "moveColumn" &&
-      (!lastgPress.current ||
-        new Date().getTime() - lastgPress.current >=
-          globalConstants.gThenKeyDelay)
-    ) {
-      const now = new Date().getTime();
-      if (lastM_APress.current && now - lastM_APress.current < 500) {
-        lastM_APress.current = null;
-        return;
-      }
-      lastM_APress.current = now;
-
-      e.preventDefault();
-      return setShowCommands({
-        show: true,
-        mode: CommandMode.MoveToColumn,
-      });
-    }
-    if (taskShortcutAction === "moveBoard") {
-      e.preventDefault();
-      return setShowCommands({
-        show: true,
-        mode: CommandMode.MoveTaskToBoard,
-      });
-    }
-
-    if (taskShortcutAction === "open" && !showCommands.show) {
-      console.time("EnterPressOnTask");
-      if (!task.uniqueIndex) return;
-      setTasksPlayList(tasksPlayList);
-      navigateToTask(task.projectId, task.uniqueIndex, "push", undefined, task);
-      console.timeEnd("EnterPressOnTask");
-    }
-
-    if (e.keyCode === KeyCodes.M && cmdControl) {
-      if (!task.uniqueIndex) return;
-      setTasksPlayList(tasksPlayList);
-      navigateToTask(task.projectId, task.uniqueIndex, "push", `?reply=true`, task);
-    }
-
-    if (e.keyCode === KeyCodes.G && e.shiftKey) {
-      const now = new Date().getTime();
-      if (lastgClick.current && now - lastgClick.current < 500) {
-        lastgClick.current = null;
-        const tasksList = document.getElementById(
-          `tasks-list-${sectionIndex}`
-        )?.children;
-
-        if (tasksList!.length > 0) {
-          (tasksList![tasksList!.length - 1] as HTMLElement).focus();
-        }
-        e.preventDefault();
-      } else {
-        lastgClick.current = now;
-        setTimeout(() => {
-          lastgClick.current = null;
-        }, globalConstants.gThenKeyDelay);
-      }
-    }
-
-    if (
-      e.keyCode === KeyCodes.SEMICOLON &&
-      cmdControl &&
-      e.shiftKey &&
-      !e.altKey
-    ) {
-      e.preventDefault();
-      return copyTaskURL(task.uniqueIndex, task.projectId);
-    }
-    if (
-      (e.keyCode === KeyCodes.SEMICOLON || e.keyCode === KeyCodes.COMMA) &&
-      cmdControl &&
-      !e.shiftKey &&
-      !e.altKey
-    ) {
-      e.preventDefault();
-      return copyTaskFormattedURL(
-        task.title,
-        task.ticketNumber!,
-        task.uniqueIndex,
-        task.projectId
-      );
-    }
-
-    if (e.keyCode === KeyCodes.PERIOD && cmdControl && e.shiftKey) {
-      e.preventDefault();
-      return shareTaskHandler();
-    }
-
-    if (e.keyCode === KeyCodes.PERIOD && cmdControl && !e.shiftKey) {
-      e.preventDefault();
-      return shareTaskHandler(true);
-    }
-
-    if (e.keyCode === KeyCodes.I && cmdControl && !e.shiftKey) {
-      e.preventDefault();
-      return copyTitleAndTicketNumber(task.title, task.ticketNumber!);
-    }
-    if (e.keyCode === KeyCodes.I && cmdControl && e.shiftKey) {
-      e.preventDefault();
-      return copyTicketNumber(task.ticketNumber!);
-    }
-
-    if (e.keyCode === KeyCodes.G && !e.shiftKey) {
-      const now = new Date().getTime();
-      if (lastgPress.current && now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        const tasksList = document.getElementById(
-          `tasks-list-${sectionIndex}`
-        )!.children;
-        if (tasksList.length > 0) {
-          (tasksList[0] as HTMLElement).focus();
-        }
-        e.preventDefault();
-      } else {
-        lastgPress.current = now;
-        setTimeout(() => {
-          if (lastgPress.current === now) lastgPress.current = null;
-        }, globalConstants.gThenKeyDelay);
-      }
-    }
-    if (e.keyCode === KeyCodes.O && e.shiftKey && cmdControl) {
-      e.preventDefault();
-      return setShowCommands({
-        show: true,
-        mode: CommandMode.CreateSubTask,
-      });
-    }
-
-    if (taskShortcutAction === "star") {
-      e.preventDefault();
-      return handleStarTask();
-    }
-
-    if (e.keyCode === KeyCodes.F && !e.altKey && !e.shiftKey) {
-      e.preventDefault();
-      return addFollowerHandler();
-    }
-
-    if (e.keyCode === KeyCodes.F && e.altKey && !e.shiftKey) {
-      e.preventDefault();
-      return removeFollowerKanban(task.id);
-    }
-
-    if (e.keyCode === KeyCodes.V && e.altKey && !e.shiftKey) {
-      if (!task.uniqueIndex) return;
-      setTasksPlayList(tasksPlayList);
-      navigateToTask(task.projectId, task.uniqueIndex, "push", `?audio=true`, task);
-    }
+    const chordRefs = { lastgClick, lastgPress, lastM_APress };
+    runTaskShortcutTail(e, { ...latestRef.current, ...chordRefs });
 
     if (taskShortcutAction === "rename") {
       return setShowCommands({
