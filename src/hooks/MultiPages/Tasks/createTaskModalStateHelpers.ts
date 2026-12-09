@@ -212,7 +212,7 @@ export const buildHyperMentionTaskCreateRequest = (
 ) => ({
   ownerId: task.userId,
   projectId: task.project?.id ?? -1,
-  teamId: task.project?.teamId ?? -1,
+  teamId: task.project?.teamId ?? "-1",
   text: result.html,
   currentUser: currentUser ?? undefined,
   teamTitle: task.project?.team?.title ?? "",
