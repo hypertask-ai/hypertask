@@ -62,8 +62,6 @@ import {
   recordBoardMemorySignal,
   type TaskWriterSnapshotSource,
 } from "@/lib/ai/boardMemoryClient";
-import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
-import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
 import { createDictationCoordinator } from "@/lib/dictationCoordinator";
 import { appendTitleDictation } from "@/components/Modals/CreateTaskGloballyModal/titleDictation";
 import {
@@ -120,8 +118,6 @@ const useCreateTaskModalGlobalStates = () => {
   const saveEpochRef = useRef(0);
   const generatedTitleTrackerRef = useRef(createAiTitleEditTracker());
   const taskWriterFieldDiffTrackerRef = useRef(createTaskWriterFieldDiffTracker());
-  const taskWriterMemoryEnabled = useFlag(HTPR_9010_TASK_WRITER_MEMORY_FLAG);
-  const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
   const autoTitleCoordinatorRef = useRef<ReturnType<
     typeof createAutoTitleGenerationCoordinator
   > | null>(null);
@@ -257,7 +253,6 @@ const useCreateTaskModalGlobalStates = () => {
 
   const recordTaskWriterDraft = useCallback(
     (note: string, draft: TaskWriterSnapshotSource) => {
-      if (!taskWriterMemoryEnabled) return;
       const form = formValuesRef.current;
       taskWriterFieldDiffTrackerRef.current.record(
         note,
@@ -265,7 +260,7 @@ const useCreateTaskModalGlobalStates = () => {
         form.currentProject?.id,
       );
     },
-    [taskWriterMemoryEnabled],
+    [],
   );
 
   const applyTaskWriterTitle = useCallback((title: string) => {
@@ -546,8 +541,7 @@ const useCreateTaskModalGlobalStates = () => {
     titleGenerationMs?: number | null,
   ) => {
     const formValuesAtSave = formValuesOverride ?? formValues;
-    let measuredTitleMs: number | null = null;
-    if (aiStepTimingEnabled) measuredTitleMs = titleGenerationMs ?? null;
+    const measuredTitleMs: number | null = titleGenerationMs ?? null;
     const traceScope =
       currentUser?.id && formValuesAtSave.currentProject?.id
         ? beginTaskCreatePerformanceTrace({
@@ -585,7 +579,7 @@ const useCreateTaskModalGlobalStates = () => {
       { ...formValuesAtSave, title: savedTitle },
       formValuesAtSave.currentProject?.id,
     );
-    if (fieldDiffSignal && taskWriterMemoryEnabled) {
+    if (fieldDiffSignal) {
       void recordBoardMemorySignal(
         formValuesAtSave.currentProject?.id,
         fieldDiffSignal
@@ -645,7 +639,6 @@ const useCreateTaskModalGlobalStates = () => {
     improveWritingModel,
     improveWritingSource,
     rememberNewTicketForChat,
-    taskWriterMemoryEnabled,
   ]);
 
   const getSectionInformation = useCallback(async () => {

@@ -6,8 +6,6 @@ import { createGateway, wrapLanguageModel, type ImageModel, type LanguageModel, 
 import prisma from "@/lib/prisma";
 import { getRedis } from "@/lib/redis";
 import { reportError } from "@/lib/errors/reportError";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9685_ANTHROPIC_CREDIT_FIRST_FLAG } from "@/lib/flags/definitions/htpr-9685-anthropic-credit-first";
 import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import type { TAiModelOption } from "@/lib/aiModelOptions";
 import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
@@ -876,17 +874,6 @@ export async function resolveHypertaskAnthropicCredential(args: {
 }> {
   const now = args.now ?? new Date();
   const anthropicCredit = await getAnthropicMonthlyCreditState(now);
-  const creditFirstEnabled = await isFeatureEnabled(
-    HTPR_9685_ANTHROPIC_CREDIT_FIRST_FLAG,
-    args.userId ?? 0,
-  );
-  if (!creditFirstEnabled) {
-    return {
-      route: "hypertask-gateway",
-      credential: args.fallbackGatewayApiKey,
-      anthropicCredit,
-    };
-  }
   const anthropicKey = platformAnthropicApiKey();
 
   if (anthropicCredit.available && anthropicKey) {

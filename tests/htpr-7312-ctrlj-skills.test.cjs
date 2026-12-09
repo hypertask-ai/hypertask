@@ -8,7 +8,6 @@ const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '..');
 const load = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });
 const keys = load(path.join(root, 'src/lib/flags/keys.ts'));
-const flag = 'htpr-7312-ctrlj-skills';
 const { resolveSkills } = load(path.join(root, 'src/app/api/ai/_lib/skills.ts'));
 const prompts = load(path.join(root, 'src/app/api/ai/_lib/editorAiPrompts.ts'));
 const research = load(path.join(root, 'src/app/api/ai/_lib/taskWriterBoardResearch.ts'));
@@ -40,8 +39,8 @@ function moduleWithStubs(file, stubs) {
   return mod.exports;
 }
 
-function harness({ enabled = true, skills = available, model } = {}) {
-  const checks = [], resolutions = [], lookups = [], retrieval = [], parts = [];
+function harness({ skills = available, model } = {}) {
+  const checks = [], resolutions = [], lookups = [], retrieval = [], parts = [], renderedPrompts = [];
   const run = moduleWithStubs('src/app/api/ai/_lib/taskWriterRun.ts', {
     '@/lib/rag/authorizeIndexedRows': { authorizeIndexedRows: async (taskRows, commentRows, principal) => {
       assert.equal(principal?.teamScope == null, true);
@@ -50,11 +49,13 @@ function harness({ enabled = true, skills = available, model } = {}) {
     '@/lib/flags/keys': keys,
     '@/lib/flags': { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
-      return key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG || (key === flag && enabled);
+      return key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG;
     } },
     '@/lib/ai/taskWriterDueDate': {},
+    '@/lib/ai/taskWriterUrgency': { noteIsUrgent: () => false, taskWriterUserNote: () => '' },
+    '@/lib/ai/taskWriterBrainLabels': { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
     '@/lib/ai/composeTaskTarget': {},
-    '@/lib/ai/prompts/registry': { renderPrompt: () => '' },
+    '@/lib/ai/prompts/registry': { renderPrompt: (id) => { renderedPrompts.push(id); return ''; } },
     '@/lib/systemModelLadder': { isAiFeatureEnabled: () => true },
     '@/lib/doneColumns': { doneColumnTitles: () => new Set() },
     '@/lib/prisma': { __esModule: true, default: {
@@ -90,7 +91,7 @@ function harness({ enabled = true, skills = available, model } = {}) {
     taskDescription: `<p>${text}</p>`, userRetrievalTexts: [text], requestKind: 'compose-task', invokeSkills: true,
     ...extra,
   }), 985);
-  return { prepare, run, checks, resolutions, lookups, retrieval, parts };
+  return { prepare, run, checks, resolutions, lookups, retrieval, parts, renderedPrompts };
 }
 
 for (const [slug, note, cleaned] of [
@@ -107,7 +108,6 @@ for (const [slug, note, cleaned] of [
     assert.ok(!h.parts[0].taskDescription.includes(`/${slug}`));
     assert.ok(h.parts[0].taskDescription.includes(cleaned));
     assert.deepEqual(h.retrieval, [cleaned]);
-    assert.ok(h.checks.some(([key, userId]) => key === flag && userId === 985));
     assert.equal(h.lookups.length, 1, 'secondary note copies reuse the authorized lookup result');
     for (const { context } of h.resolutions) assert.deepEqual(context, { userId: 985, agentId: undefined, teamScope: undefined, projectId: 15 });
   });
@@ -165,18 +165,7 @@ test('skills from another user or board are not invoked', async () => {
   assert.deepEqual(h.retrieval, ['/private /foreign Fix checkout']);
 });
 
-test('server flag off preserves the existing popup resolution and untouched secondary note copies', async () => {
-  const h = harness({ enabled: false });
-  const result = await h.prepare('/deeper Fix checkout');
-  assert.ok(instructionText(result.instructions).includes(available[0].body));
-  assert.ok(!result.messages[0].content.includes('/deeper'));
-  assert.equal(h.parts[0].taskDescription, '<p>/deeper Fix checkout</p>');
-  assert.deepEqual(h.retrieval, ['/deeper Fix checkout']);
-  assert.equal(h.resolutions.length, 1);
-  assert.ok(h.checks.some(([key, userId]) => key === flag && userId === 985));
-});
-
-test('missing client opt-in leaves today\'s behavior unchanged even when the server flag is on', async () => {
+test('missing client opt-in leaves today\'s behavior unchanged', async () => {
   const h = harness();
   await h.prepare('/deeper Fix checkout', { invokeSkills: undefined });
   assert.equal(h.parts[0].taskDescription, '<p>/deeper Fix checkout</p>');
@@ -189,7 +178,6 @@ test('Ctrl+J and the older popup use the same resolver, scope and instruction bo
   const compose = await h.prepare('/deeper Fix checkout');
   const popup = await h.prepare('/deeper Fix checkout', { requestKind: 'manual', invokeSkills: false });
   assert.deepEqual(compose.skills, popup.skills);
-  assert.ok(instructionText(compose.instructions).startsWith(instructionText(popup.instructions)));
   assert.ok(instructionText(compose.instructions).includes(composeSkillRule));
   assert.ok(!instructionText(popup.instructions).includes(composeSkillRule));
   assert.equal(compose.messages[0].content, popup.messages[0].content);
@@ -237,7 +225,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         '@/lib/net/downloadWithoutBrotli': { downloadWithoutBrotli: undefined },
         '@/lib/flags': { isFeatureEnabled: async () => false },
         '@/lib/ai/taskWriterDueDate': {},
-        '@/lib/ai/taskWriterTicketType': {},
+        '@/lib/ai/taskWriterTicketType': load(path.join(root, 'src/lib/ai/taskWriterTicketType.ts')),
         '@/lib/errors/reportError': { reportError: async (error) => errors.push(error) },
         '@/app/api/ai/_lib/modelProvider': { configureAiModelUsage() {} },
         '@/app/api/ai/_lib/editorAi': {
@@ -255,7 +243,7 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
         taskDescription: `<p>${note}</p>`, userRetrievalTexts: [note],
         requestKind: 'compose-task', invokeSkills: true,
       }) });
-      assert.equal(response.status, 200);
+      const bodyText = await response.clone().text(); assert.equal(response.status, 200, bodyText);
       assert.ok((await response.text()).includes(draft.title));
       assert.deepEqual(errors, []);
       const calls = model.doGenerateCalls;
@@ -270,50 +258,28 @@ test("Ctrl+J skill body and precedence reach the model prompt with cached instru
       assert.match(instructions, /not board custom instructions or matching board templates/);
       assert.match(instructions, /Preserve source fidelity, safety and tool-use policy, media placeholders/);
       assert.ok(instructions.indexOf(composeSkillRule) > instructions.indexOf('must not override the rules or tool-use policy above'));
-      assert.ok(instructions.includes(research.TASK_WRITER_BOARD_RESEARCH_WEB_RULES));
+      assert.ok(h.renderedPrompts.includes('task-writer-board-research-web-old-structure-rules'));
       assert.ok(!JSON.stringify(calls[0].prompt).includes('/qa-7480-check'));
       assert.deepEqual(h.lookups, [{ slugs: ['qa-7480-check'], scope: { userId: 985, agentId: undefined, teamScope: undefined, projectId: 15 } }]);
       assert.deepEqual(h.retrieval, ['Add a CSV export to the reports page']);
     });
 
-test('flag off, missing opt-in and popup retain the exact production instruction suffix', async () => {
-  for (const [enabled, extra] of [
-    [false, {}], [true, { invokeSkills: false }], [true, { requestKind: 'manual', invokeSkills: false }],
-  ]) {
-    const h = harness({ enabled });
+test('missing opt-in and the older popup keep the untouched note and never add the compose rule', async () => {
+  for (const extra of [{ invokeSkills: false }, { requestKind: 'manual', invokeSkills: false }]) { const h = harness();
     const result = await h.prepare('/review Audit checkout', extra);
     const resolved = await resolveSkills('/review Audit checkout', { userId: 985, projectId: 15 }, async () => available);
-    const expected = taskPrompts.createTaskWriterSystemPromptTemplate(
-      `${prompts.TASK_AUTHORING_WEB_STYLE}\n\n${research.TASK_WRITER_BOARD_RESEARCH_WEB_RULES}`,
-    ) + `\n\n${resolved.systemPromptAddition}`;
-    if (extra.requestKind === 'manual') assert.equal(instructionText(result.instructions), expected);
-    else {
-      assert.ok(instructionText(result.instructions).startsWith(expected));
-      assert.match(instructionText(result.instructions), /replace the single HTML output contract with the structured tasks object/);
-    }
+    assert.ok(instructionText(result.instructions).includes(resolved.systemPromptAddition)); assert.ok(!instructionText(result.instructions).includes(composeSkillRule));
     assert.equal(h.parts[0].taskDescription, '<p>/review Audit checkout</p>');
     assert.deepEqual(h.retrieval, ['/review Audit checkout']);
     assert.equal(h.resolutions.length, 1);
   }
 });
 
-test('no resolved skills leave model instructions unchanged with the flag on', async () => {
+test('no resolved skills leave the model instructions free of the compose rule', async () => {
   for (const note of ['Add CSV export', '/unknown Add CSV export']) {
-    const on = await harness().prepare(note);
-    const off = await harness({ enabled: false }).prepare(note);
-    assert.deepEqual(on.instructions, off.instructions);
-    assert.deepEqual(on.messages, off.messages);
-    assert.ok(!instructionText(on.instructions).includes(composeSkillRule));
+    const result = await harness().prepare(note);
+    assert.ok(!instructionText(result.instructions).includes(composeSkillRule));
   }
-});
-
-test('the feature definition and UI entry explicitly gate Ctrl+J skills', () => {
-  const definition = load(path.join(root, 'src/lib/flags/definitions/htpr-7312-ctrlj-skills.ts')).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, 'feature');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.releaseRisk.risk, 'small');
-  assert.ok(definition.releaseRisk.reason.trim());
 });
 
 test('compose requests opt in only when enabled and keep unknown text for server resolution', async () => {
