@@ -3,27 +3,20 @@ import { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG } from "@/lib/flags/definitions/htpr
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import { forcedByokProvider, modelOptionMatchesForcedKey } from "@/lib/ai/forcedTeamKey";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
-import type { TeamBillingSnapshot } from "@/lib/deriveCurrentBoardBilling";
 import { HTPR_9004_THINKING_EFFORT_FLAG } from "@/lib/flags/definitions/htpr-9004-thinking-effort";
 import {
   AI_THINKING_EFFORTS,
-  modelSupportsThinkingControl,
   type TAiThinkingEffort,
 } from "@/lib/aiThinkingPreference";
 import SettingsToggle from "@/components/Modals/Settings/SettingsToggle";
 import { HTPR_9019_SAVED_MODEL_AUTO_FLAG } from "@/lib/flags/definitions/htpr-9019-saved-model-auto";
 import { useCurrentBoardBilling } from "@/hooks/General/useCurrentBoardBilling";
-import { hasHaikuByokProviderFlags, isByokProviderEnabledForSource } from "@/lib/byokSelectedProviderGate";
 import {
   aiModelDefinitions,
   AUTO_MODEL_OPTION_ID,
   toAutoModelOption,
   isGrokGemini4ModelKey,
-  isHtpr8207ModelKey,
-  defaultAiModelOption,
-  getDefaultAiModelOptionForPlan,
   getAiModelDefinition,
-  getAiModelEfforts,
   getAiEffortLabel,
   getAiModelOption,
   getAiModelOptionById,
@@ -31,11 +24,8 @@ import {
   getNearestAiModelOption,
   isPremiumAiModelDefinition,
   MOBILE_AI_CHAT_QUICK_MODEL_IDS,
-  preferredAiModelOption,
-  pickAutoAiModelOption,
   type TAiEffort,
   type TAiModelKey,
-  type TAiModelOption,
 } from "@/lib/aiModelOptions";
 import { AI_PROVIDERS } from "@/lib/aiProviders";
 import { useTeamAiProviders } from "@/hooks/useTeamAiProviders";
@@ -60,21 +50,24 @@ import { Check, ChevronDown, ChevronRight, Gauge, RotateCcw } from "lucide-react
 import { ClassNameValue } from "tailwind-merge";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { TAiModal } from "@/models/AI_Task_writer_model";
-import { isGuestCookieUser } from "@/lib/demo/isGuestClient";
-import {
-  GUEST_DEFAULT_OPTION_ID,
-  isGuestAllowedModelKey,
-} from "@/lib/demo/guestModels";
+import { isGuestCookieUser" from "@/lib/demo/isGuestClient";
+import { isGuestAllowedModelKey } from "@/lib/demo/guestModels";
 
 import {
   MENU_WIDTH_PX,
   MOBILE_MENU_WIDTH_PX,
-  VIEWPORT_GUTTER_PX,
   effortNotes,
   thinkingEffortLabels,
   getMenuModelOptions,
   getAvailableModelOptions,
   getVisibleModelOptions,
+  createKeyboardNavProps,
+  getMenuAlign,
+  resolveModelPickerState,
+  submenuPositionClasses,
+  type AIModelDropDownButtonProps,
+  type AIModelDropDownListProps,
+  type KeyboardNavProps,
   type Submenu,
   type SubmenuPlacement,
 } from "./modelSelectorHelpers";
@@ -98,26 +91,7 @@ const AIModelDropDownList = ({
   onKeyboardClose,
   shortcutHint,
   thinkingControls = false,
-}: {
-  aiSelected: TAiModal | undefined;
-  optionCallback: (item: TAiModal) => void;
-  currentOptions: TAiModal[];
-  className?: ClassNameValue;
-  dropDownClassName?: ClassNameValue;
-  stackSubmenus?: boolean;
-  respectTeamAvailability?: boolean;
-  modelTeamId?: string | null;
-  modelBilling?: TeamBillingSnapshot | null;
-  effortLabelClassName?: ClassNameValue;
-  mobileQuickPicker?: boolean;
-  visibleModelOptions: TAiModelOption[];
-  haiku55Enabled: boolean;
-  haikuDefaultEnabled: boolean;
-  keyboardNavigation?: boolean;
-  onKeyboardClose?: () => void;
-  shortcutHint?: string;
-  thinkingControls?: boolean;
-}) => {
+}: AIModelDropDownListProps) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
   const grokGemini4Loaded = useFlagLoaded(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
   const modelFlagsLoaded = !isGrokGemini4ModelKey(aiSelected?.id) || grokGemini4Loaded;
@@ -190,57 +164,15 @@ const AIModelDropDownList = ({
   const autoOption = currentOptions.find((option) => option.id === AUTO_MODEL_OPTION_ID) ??
     (aiSelected?.id === AUTO_MODEL_OPTION_ID ? aiSelected : undefined);
   const defaultContext = useAiDefaultModelContext(settingsTeamId);
-  const freePlan = scopedBilling?.storePlanId === "Free";
-  const planDefaultOption = getDefaultAiModelOptionForPlan(
-    scopedBilling?.storePlanId,
-    haiku55Enabled
-      ? hasHaikuByokProviderFlags(scopedBilling?.byokProviderFlags)
-      : isByokProviderEnabledForSource(scopedBilling?.byokProviderFlags, preferredAiModelOption.source),
-    haiku55Enabled,
-    haikuDefaultEnabled,
-    defaultContext,
-  );
-  const requestedOption =
-    getAiModelOptionById(aiSelected?.id, haiku55Enabled) ?? planDefaultOption;
-  const fallbackOption =
-    (isGuest
-      ? availableOptions.find((option) => option.id === GUEST_DEFAULT_OPTION_ID)
-      : undefined) ??
-    availableOptions.find((option) => option.id === planDefaultOption.id) ??
-    pickAutoAiModelOption(availableOptions, haiku55Enabled, { ...defaultContext, haikuDefaultEnabled, plan: scopedBilling?.storePlanId, hasByok: hasHaikuByokProviderFlags(scopedBilling?.byokProviderFlags) });
-  const selectedOption =
-    availableOptions.find((option) => option.id === requestedOption.id) ??
-    fallbackOption ??
-    (haiku55Enabled ? planDefaultOption : defaultAiModelOption);
-  const selectedModel = getAiModelDefinition(selectedOption.modelKey);
-  const savedAutoOption = savedModelAuto ? toAutoModelOption(selectedOption) : undefined;
-  const autoSelected = Boolean(autoOption ?? savedAutoOption) && aiSelected?.id === AUTO_MODEL_OPTION_ID;
-  const selectedModelLabel = autoSelected
-    ? "Auto"
-    : selectedOption.source === "custom"
-      ? (customEndpoint.modelId ?? selectedModel?.label)
-      : selectedModel?.label;
-  const selectedEfforts = getAiModelEfforts(
-    selectedOption.modelKey,
-    availableOptions
-  );
-  const thinkingModelSupported =
-    thinkingControls &&
-    !autoSelected &&
-    modelSupportsThinkingControl(selectedOption.modelKey);
-  const isByokPlan =
-    respectTeamAvailability && scopedBilling?.storePlanId === "BYOK";
-  const isProviderEnabled = (source: string) =>
-    isByokProviderEnabledForSource(scopedBilling?.byokProviderFlags, source);
-  const anyListedModelEnabled =
-    !isByokPlan ||
-    availableOptions.some(
-      (option) =>
-        !isPremiumAiModelDefinition(
-          getAiModelDefinition(option.modelKey),
-          freePlan,
-        ) || isProviderEnabled(option.source),
-    );
+  const {
+    freePlan, planDefaultOption, requestedOption, fallbackOption, selectedOption, selectedModel, savedAutoOption,
+    autoSelected, selectedModelLabel, selectedEfforts, thinkingModelSupported, isByokPlan, isProviderEnabled,
+    anyListedModelEnabled,
+  } = resolveModelPickerState({
+    aiSelectedId: aiSelected?.id, autoOption, availableOptions, billing: scopedBilling,
+    customEndpointModelId: customEndpoint.modelId, defaultContext, haiku55Enabled, haikuDefaultEnabled,
+    isGuest, respectTeamAvailability, savedModelAuto, thinkingControls,
+  });
   const apiKeysHref =
     respectTeamAvailability && settingsTeamId
       ? getSettingsPath("apiKeys")
@@ -364,56 +296,11 @@ const AIModelDropDownList = ({
     setSubmenu(null);
   };
 
-  const keyboardProps = keyboardNavigation ? {
-    onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      event.stopPropagation();
-      const target = event.target;
-      if (!(target instanceof HTMLButtonElement)) return;
-      if (!isOpen) {
-        setIsOpen(true);
-        requestAnimationFrame(() => menuRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus());
-        return;
-      }
-      if (event.key === "ArrowRight") {
-        if (target.getAttribute("aria-expanded") === "false") target.click();
-        else return;
-      }
-      requestAnimationFrame(() => {
-        const buttons = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? []);
-        const index = buttons.indexOf(target);
-        const direction = event.key === "ArrowUp" ? -1 : 1;
-        buttons[(index + direction + buttons.length) % buttons.length]?.focus();
-      });
-    },
-    onClickCapture: (event: React.MouseEvent<HTMLDivElement>) => {
-      const target = event.target instanceof Element ? event.target.closest("button") : null;
-      if (!target || event.detail !== 0) return;
-      if (target === triggerRef.current || target.hasAttribute("aria-expanded")) {
-        requestAnimationFrame(() => {
-          const buttons = Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? []);
-          const index = buttons.indexOf(target);
-          buttons[index + 1]?.focus();
-        });
-      } else {
-        requestAnimationFrame(() => {
-          setIsOpen(false);
-          setSubmenu(null);
-          onKeyboardClose?.();
-        });
-      }
-    },
-  } : {};
+  const keyboardProps: KeyboardNavProps = createKeyboardNavProps({
+    keyboardNavigation, isOpen, menuRef, onKeyboardClose, setOpen: setIsOpen, setSubmenu, triggerRef,
+  });
 
-  const submenuPositionClass = {
-    right: "left-[calc(100%+6px)] top-0",
-    left: "right-[calc(100%+6px)] top-0",
-    above: "bottom-[calc(100%+6px)] right-0",
-    below: "top-[calc(100%+6px)] right-0",
-    "right-up": "left-[calc(100%+6px)] bottom-0",
-    "left-up": "right-[calc(100%+6px)] bottom-0",
-  }[submenuPlacement];
+  const submenuPositionClass = submenuPositionClasses[submenuPlacement];
 
   if (mobileQuickPicker) {
     return (
@@ -432,12 +319,7 @@ const AIModelDropDownList = ({
             if (!isOpen) {
               const left = rootRef.current?.getBoundingClientRect().left;
               if (left != null) {
-                setMenuAlign(
-                  left + MOBILE_MENU_WIDTH_PX >
-                    window.innerWidth - VIEWPORT_GUTTER_PX
-                    ? "right"
-                    : "left",
-                );
+                setMenuAlign(getMenuAlign(left, MOBILE_MENU_WIDTH_PX, window.innerWidth));
               }
             }
             setIsOpen((open) => !open);
@@ -579,11 +461,7 @@ const AIModelDropDownList = ({
           if (!isOpen) {
             const rect = rootRef.current?.getBoundingClientRect();
             if (rect) {
-              setMenuAlign(
-                rect.left + MENU_WIDTH_PX > window.innerWidth - VIEWPORT_GUTTER_PX
-                  ? "right"
-                  : "left"
-              );
+              setMenuAlign(getMenuAlign(rect.left, MENU_WIDTH_PX, window.innerWidth));
             }
           }
           setIsOpen((open) => !open);
@@ -932,11 +810,6 @@ function SubmenuRow({
     </button>
   );
 }
-
-type AIModelDropDownButtonProps = Omit<
-  Parameters<typeof AIModelDropDownList>[0],
-  "visibleModelOptions" | "haiku55Enabled" | "haikuDefaultEnabled"
->;
 
 const AIModelDropDownButton = (props: AIModelDropDownButtonProps) => {
   const grokGemini4Enabled = useFlag(HTPR_7939_GROK_GEMINI4_MODELS_FLAG);
