@@ -235,7 +235,7 @@ test('a cold visit without display preferences renders the board from the browse
   assert.equal(snapshot.display.railCollapsed, true);
   assert.equal(snapshot.display.quickTips, true);
   assert.equal(snapshot.display.isMobile, false);
-  assert.equal(snapshot.display.defaulted, true);
+  assert.equal(snapshot.display.displaySource, 'server-default');
   assert.deepEqual(snapshot.display.board.tableColumns, DEFAULT_TABLE_COLUMNS);
   assert.deepEqual(snapshot.display.inbox, { nudgeDismissed: false, pushPermission: 'default', pushEnabled: false });
   assert.equal(snapshot.display.board.railOn, true);
@@ -250,7 +250,7 @@ test('a cold visit without display preferences renders the board from the browse
 test('the cold fallback display stays parseable as a saved display without saved geometry', () => {
   for (const isMobile of [false, true]) {
     const fallback = defaultBoardDisplay(985, { isMobile });
-    assert.equal(fallback.defaulted, true);
+    assert.equal(fallback.displaySource, 'server-default');
     assert.equal(fallback.railCollapsed, true);
     assert.equal(fallback.board.openChat, false);
     assert.equal(fallback.board.keepChatClosed, true);
