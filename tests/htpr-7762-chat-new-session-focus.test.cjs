@@ -6,7 +6,6 @@ const ts = require("typescript");
 const { JSDOM } = require("jsdom");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = load("src/lib/flags/definitions/htpr-7762-chat-new-session-focus.ts", {});
 const hooks = {
   useCallback: (callback) => callback,
   useEffect: () => {},
@@ -21,7 +20,7 @@ const deferred = () => {
   return { promise, resolve };
 };
 
-function chat({ enabled = true, fullscreen = true } = {}) {
+function chat({ fullscreen = true } = {}) {
   const dom = new JSDOM('<button id="new-chat">New chat</button><div id="composer" tabindex="0" contenteditable="true"></div>', { url: "https://app.hypertask.ai/chat/old-session" });
   const composer = dom.window.document.getElementById("composer");
   const button = dom.window.document.getElementById("new-chat");
@@ -39,10 +38,9 @@ function chat({ enabled = true, fullscreen = true } = {}) {
   };
   const { useAiChatSessions } = load("src/hooks/MultiPages/AIChat/useAiChatSessions.ts", {
     react: hooks,
-    "@/hooks/useFlag": { useFlag: (key) => { if (key === "htpr-8334-multi-chat-windows") return false; if (key === "htpr-7736-chat-follows-task") return true; if (key === "htpr-9021-no-empty-chats") return false; assert.equal(key, flag.default.key); return enabled; } },
+    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7736-chat-follows-task" },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
-    "@/lib/flags/definitions/htpr-7762-chat-new-session-focus": flag,
     "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => null },
     "@/lib/constants": { default: {} },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
@@ -65,7 +63,7 @@ function chat({ enabled = true, fullscreen = true } = {}) {
   };
 }
 
-function fullScreenNewChat(chat, { enabled = false, sessions = [], activeSession } = {}) {
+function fullScreenNewChat(chat, { sessions = [], activeSession } = {}) {
   const state = { sessions, activeSession };
   const refs = [];
   const navigations = [];
@@ -73,17 +71,17 @@ function fullScreenNewChat(chat, { enabled = false, sessions = [], activeSession
   let effects = [];
   const file = path.join(__dirname, "../src/app/chat/Chat.tsx");
   const mocks = {
+    "./chatRailHelpers": require("./helpers/loadModule.cjs").loadModule("src/app/chat/chatRailHelpers.ts"),
     react: {
       ...hooks,
       useRef: (current) => refs[refIndex++] ??= { current },
       useEffect: (effect) => effects.push(effect),
     },
     "react/jsx-runtime": require("react/jsx-runtime"),
-    "@/hooks/useFlag": { useFlag: (key) => key === flag.default.key && enabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-7762-chat-new-session-focus": flag,
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" },
     "@/lib/flags/definitions/htpr-9079-older-rail-folded": { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: "htpr-9079-older-rail-folded" },
     "@/lib/aiChat/railSectionFold": require("./helpers/loadModule.cjs").loadModule("src/lib/aiChat/railSectionFold.ts"),
@@ -164,40 +162,36 @@ for (const entry of ["button", "Ctrl+Shift+O", "Ctrl+Shift+J"]) {
 }
 
 test("New chat keeps composer focus when the completed session updates the rail URL", async () => {
-  for (const enabled of [true, false]) {
-    const view = chat({ enabled });
-    const oldSession = { id: "old-session", title: "Existing chat", updatedAt: new Date(), messages: [{ role: "human", content: "Hello" }] };
-    const newSession = { id: "new-session", title: "New chat", updatedAt: new Date(), messages: [] };
-    const screen = fullScreenNewChat(view, { enabled, sessions: [oldSession], activeSession: oldSession.id });
-    try {
-      screen.render().props.onClick();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      view.button.focus();
-      assert.deepEqual(await view.finish(newSession), newSession);
-      screen.state.sessions = [newSession, oldSession];
-      screen.state.activeSession = newSession.id;
-      screen.render();
-      assert.equal(view.dom.window.location.pathname, "/chat/new-session");
-      assert.equal(view.dom.window.location.search, "?return_to=%2Fmy-tasks");
-      assert.equal(view.dom.window.document.activeElement, enabled ? view.composer : view.dom.window.document.body);
-      assert.equal(view.composer.isConnected, enabled);
-      assert.deepEqual(screen.navigations, enabled ? [] : ["/chat/new-session?return_to=%2Fmy-tasks"]);
-      assert.deepEqual(view.positions, enabled ? ["end"] : []);
-    } finally { view.dom.window.close(); }
-  }
+  const view = chat();
+  const oldSession = { id: "old-session", title: "Existing chat", updatedAt: new Date(), messages: [{ role: "human", content: "Hello" }] };
+  const newSession = { id: "new-session", title: "New chat", updatedAt: new Date(), messages: [] };
+  const screen = fullScreenNewChat(view, { sessions: [oldSession], activeSession: oldSession.id });
+  try {
+    screen.render().props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    view.button.focus();
+    assert.deepEqual(await view.finish(newSession), newSession);
+    screen.state.sessions = [newSession, oldSession];
+    screen.state.activeSession = newSession.id;
+    screen.render();
+    assert.equal(view.dom.window.location.pathname, "/chat/new-session");
+    assert.equal(view.dom.window.location.search, "?return_to=%2Fmy-tasks");
+    assert.equal(view.dom.window.document.activeElement, view.composer);
+    assert.equal(view.composer.isConnected, true);
+    assert.deepEqual(screen.navigations, []);
+    assert.deepEqual(view.positions, ["end"]);
+  } finally { view.dom.window.close(); }
 });
 
-test("flag off and docked chat preserve existing focus and scope behavior", async () => {
-  for (const options of [{ enabled: false }, { fullscreen: false }]) {
-    const view = chat(options);
-    try {
-      view.startNewSession();
-      assert.deepEqual(await view.finish({ id: "new-session" }), { id: "new-session" });
-      assert.equal(view.dom.window.document.activeElement, view.button);
-      assert.deepEqual(view.positions, []);
-      assert.deepEqual(view.scopes, options.fullscreen === false ? [null] : []);
-    } finally { view.dom.window.close(); }
-  }
+test("docked chat preserves existing focus and scope behavior", async () => {
+  const view = chat({ fullscreen: false });
+  try {
+    view.startNewSession();
+    assert.deepEqual(await view.finish({ id: "new-session" }), { id: "new-session" });
+    assert.equal(view.dom.window.document.activeElement, view.button);
+    assert.deepEqual(view.positions, []);
+    assert.deepEqual(view.scopes, [null]);
+  } finally { view.dom.window.close(); }
 });
 
 test("failed or superseded creation never takes focus", async () => {
@@ -212,12 +206,4 @@ test("failed or superseded creation never takes focus", async () => {
       assert.equal(view.context.sessionIntentGenerationRef.current, superseded ? 2 : 1);
     } finally { view.dom.window.close(); }
   }
-});
-
-test("the focus flag is an Everyone-default bugfix with rollback metadata", () => {
-  assert.equal(flag.default.key, "htpr-7762-chat-new-session-focus");
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.ok(flag.default.releaseRisk.reason.length > 0);
 });

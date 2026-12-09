@@ -47,6 +47,11 @@ async function withWriter(config, check) {
       }
       return { data: config.defaults ?? { sectionId: 12, section: 'Todo', ranking: 'a' } };
     } };
+    source('src/lib/httpClient.ts', { getJson: async (url) => {
+      const params = Object.fromEntries(new URL(url, 'https://test.local').searchParams);
+      for (const key of ['projectId', 'sectionId']) if (key in params) params[key] = Number(params[key]);
+      return (await axios.get(url.split('?')[0], { params })).data;
+    } });
     const axiosPath = require.resolve('axios');
     require.cache[axiosPath] = { id: axiosPath, filename: axiosPath, loaded: true, exports: { default: axios } };
     const jiti = createJiti(__filename, { alias: { '@': path.join(root, 'src') }, interopDefault: true, fsCache: false });

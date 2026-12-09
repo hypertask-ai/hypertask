@@ -107,7 +107,6 @@ function makeHarness(redis = makeRedis()) {
     '@/lib/auth/safeReturnTo': loadTs('src/lib/auth/safeReturnTo.ts'),
     '@/lib/email/sendEmail': { sendEmail: async (args) => { calls.emails.push(args) } },
     '@/lib/flags/definitions/htpr-7294-daily-funnel-probe': { HTPR_7294_DAILY_FUNNEL_PROBE_FLAG: 'htpr-7294-daily-funnel-probe' },
-    '@/lib/funnelProbe/inbox': { storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
     '@/lib/auth/sessionRevocation': { revokeOtherUserSessions: async () => true },
@@ -258,6 +257,7 @@ function makeClientAliases(harness, token) {
       return { data }
     } },
   }
+  aliases['@/lib/httpClient'] = { postJson: async (...args) => (await aliases.axios.post(...args)).data }
   aliases['@/hooks/useEmailVerificationStatus'] = loadTs('src/hooks/useEmailVerificationStatus.ts', aliases)
   aliases['@/hooks/useResendVerificationEmail'] = { useResendVerificationEmail: () => ({}) }
   aliases['@/components/EmailVerification/EmailVerificationContent'] = { EmailVerificationContent: () => React.createElement('div', null, 'Pending') }

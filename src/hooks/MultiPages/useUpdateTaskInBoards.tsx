@@ -25,7 +25,7 @@ import { buildBuiltinViewContext, BuiltinViewId, isBuiltinViewId, taskInColumn }
 import type { IFilterRuntimeContext } from "@/models/Filters/model";
 import { reconcileActiveBoardTasks } from "@/lib/boardSync/reconcileActiveBoardQuery";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8826_BLOCKED_BY_ME_LIST_FLAG, HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from "@/lib/flags/definitions/htpr-9361-blocked-view-done";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import { reconcileTasks, reconcileSections } from "./updateTaskInBoardsHelpers";
@@ -87,7 +87,6 @@ const UpdateKanban = () => {
   const queryClient = useQueryClient();
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
   const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
-  const blockedByMeListEnabled = useFlag(HTPR_8826_BLOCKED_BY_ME_LIST_FLAG);
   const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
   const setactiveitem = useSetRecoilState(activeItemAtom);
   const setInViewObject = useSetRecoilState(inViewObjectAtom);
@@ -168,7 +167,7 @@ const UpdateKanban = () => {
       legacyAgentAssigneeMatch: !true,
       agentCreatorFilterEnabled,
       legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
-      blockedByMeListEnabled,
+      blockedByMeListEnabled: true,
       ...(Array.isArray(runningTimers)
         ? { runningTaskIds: new Set(runningTimers.map((timer) => timer.taskId)) }
         : {}),

@@ -1,5 +1,6 @@
 import axios from "axios";
 import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import globalAPIHandlers from "@/utils/api/global";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import type { TaskDetailContext } from "./TaskDetailContext";
@@ -74,7 +75,7 @@ export function useTaskDetailModalActions(getContext: () => TaskDetailContext) {
       navigate("Replace", `/project?id=${currentTask.projectId}`);
     } catch (error: any) {
       console.log("🚀 ~ deleteTask ~ error:", error);
-      toast.error(taskDetailConfig.toastMessages.errorDeletingTask);
+      notifyError(error, { action: "delete-task", fallback: taskDetailConfig.toastMessages.errorDeletingTask });
     } finally {
       toggleDeleteModal();
     }

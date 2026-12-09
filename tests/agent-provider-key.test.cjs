@@ -337,6 +337,7 @@ test("agent provider-key rejects Baseten without storing or returning the suppli
   const writes = [];
   const stubs = {
     "next/server": { NextResponse: { json: (body, init) => ({ body, status: init?.status ?? 200 }) } },
+    zod: require("zod"),
     "@/lib/prisma": { default: { agent: { findFirst: async () => ({ id: "fixture-agent" }) } } },
     "@/lib/crypto/byokCipher": { encryptByokSecret: (key) => `encrypted:${key}` },
     "@/lib/crypto/maskByokSecret": { maskByokSecret: () => "masked" },

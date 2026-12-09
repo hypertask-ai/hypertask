@@ -1,9 +1,5 @@
-import { AgentWritingError } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import prisma from '@/lib/prisma';
-import { isFeatureEnabled } from '@/lib/flags';
 import { waitUntil } from '@vercel/functions';
-import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from '@/lib/flags/definitions/htpr-8798-writing-house-rules';
 import { getUniqueTaskCount } from './create';
 import generateRank from '@/utils/generateRank';
 import upsertTaskDescription from '@/utils/controllers/description/common-description-create';
@@ -84,16 +80,6 @@ async function createTaskCoreWithWriter(options: CreateTaskCoreOptions, writeTas
         select: { name: true, title: true, status: true }
     });
     if (board) await assertBoardTakesNewTickets(board, userId);
-    try {
-        if (await isFeatureEnabled(HTPR_8798_WRITING_HOUSE_RULES_FLAG, userId)) {
-            await enforceAgentWriting(userId, options.actingAgentId ?? agentId, { title, description: descriptionContent }, {}, { create: true, houseRules: true });
-        } else {
-            await enforceAgentWriting(userId, options.actingAgentId ?? agentId, { title, description: descriptionContent });
-        }
-    } catch (error) {
-        if (error instanceof AgentWritingError) throw error;
-        await enforceAgentWriting(userId, options.actingAgentId ?? agentId, { title, description: descriptionContent }, {}, { create: true, houseRules: true });
-    }
     let ranking = providedRanking;
     if (!ranking) {
         const lastTask = await prisma.task.findFirst({

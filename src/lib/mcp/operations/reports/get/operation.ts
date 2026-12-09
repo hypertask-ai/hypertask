@@ -86,7 +86,6 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    console.error('[MCP Get Report] Error:', error)
     reportMcpOperationCrash(request, error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

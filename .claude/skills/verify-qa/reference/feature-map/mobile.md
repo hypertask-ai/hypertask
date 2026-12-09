@@ -3,6 +3,7 @@
 ## Sub-features
 
 - `phone-zoom` Phone zoom.
+- `reduced-motion-and-desktop-zoom` With the OS reduce-motion setting on, Kanban, Inbox, Ticket and Search stop sliding and scaling: `src/styles/globals.scss` collapses animation and transition durations, delays and smooth scroll. Desktop viewport metadata in `src/app/layout.tsx` allows 5x zoom (`maximum-scale=5, user-scalable=yes`), so desktop no longer stops at 120%.
 - `phone-chat-delete` Each personal chat row in the phone history list has a trash button labeled Delete chat. It asks "Delete this chat?" before it deletes. Agent rows do not get the button.
 - `phone-new-task-layout` With `htpr-8029-phone-new-task-layout` on, the phone new-task sheet starts below the status bar, and the attach and dictate bar stays at the bottom of the description card, above the keyboard. Desktop is unchanged. Off keeps the full-screen sheet.
 - `phone-fab-dock-fallback` With `htpr-9829-board-mobile-layout-stability` on, Create task and Ask AI on board, calendar and other primary-dock routes start above the bottom tab bar (`src/components/Global/MobileFloatingActionButton.tsx`). They use at least the 65px tab bar height from `src/components/Global/mobileDockHeight.ts`, even when a dockless route left the dock height at 0px. Off keeps the 0px fallback.
@@ -23,7 +24,8 @@ Real 390x844 phone-viewport screenshot, never a resized desktop window:
 **Set the phone user agent before the first navigation.** The server decides
 "mobile" from the `user-agent` request header (`isMobileDevice` in
 `src/utils/serverActions.ts`), so a Playwright context created at 1440x900 and
-resized to 390x844 still gets `maximum-scale=1.2`, no
+resized to 390x844 still gets the desktop viewport
+(`maximum-scale=5, user-scalable=yes`), no
 `data-phone-new-task-sheet`, and the desktop chat. Create the context at
 390x844 with an iPhone user agent, or pass `--viewport 390x844` to `ht-verify
 shot`, which sets both. Check `navigator.userAgent` in the page before trusting
@@ -82,8 +84,8 @@ Open `/new?id=<board id>` at 390x844 with an iPhone user agent and
 `htpr-8029-phone-new-task-layout` on. `#createTaskModal` has
 `data-phone-new-task-sheet="on"`. `#body` padding-top is the safe area, and at
 least 28px, so the sheet starts below the status bar. The description card has
-`data-phone-new-task-card="on"`. With `htpr-9440-phone-sheet-editor-card` on,
-the description text stays inside that card on a tall screen and scrolls there.
+`data-phone-new-task-card="on"`. The description text stays inside that card on a
+tall screen and scrolls there.
 The bar
 inside `.attachment-upload-container` (Attach files, and dictate) sits
 at the bottom of that card. Open the keyboard. The modal gets
@@ -157,3 +159,30 @@ Capture phone screenshots before/after pinching and after focus. Check the
 unchanged desktop viewport and the flag-off phone viewport separately. Browser
 emulation proves Chromium behavior; record physical iPhone Safari as
 unreachable unless a real device is available.
+
+The phone viewport only allows that zoom while the flag is on. With it off the
+server still sends `maximum-scale=1, user-scalable=no`, and that is expected.
+
+### Reduced motion and desktop zoom
+
+Desktop viewport. The page must carry `maximum-scale=5` and `user-scalable=yes`.
+A `maximum-scale=1.2` is the old cap and a FAIL.
+
+```bash
+H=.claude/skills/verify-hypertask/bin/ht-verify
+$H session start --base https://app.hypertask.ai --viewport 1440x900
+$H open /my-tasks
+$H probe 'meta[name="viewport"]' --attr content
+```
+
+For reduce motion, Chromium takes the preference per browser context: launch
+it with Playwright's `reducedMotion: "reduce"`, or turn on "Emulate CSS
+prefers-reduced-motion: reduce" in DevTools. Then open a board, `/inbox`, a
+ticket and `/search`, hold `j` on the inbox, and open Ctrl+J. Rows and cards
+must switch with no slide or scale, and the command menu highlight must change
+colour only. `getComputedStyle(row).transitionDuration` reads `0.001s` under
+the preference and the normal duration without it.
+
+The static half is `tests/htpr-9887-reduced-motion-zoom-cap.test.cjs`. It
+compiles `src/styles/globals.scss` and reads the reduced-motion block, and it
+checks the desktop `generateViewport` result in `src/app/layout.tsx`.

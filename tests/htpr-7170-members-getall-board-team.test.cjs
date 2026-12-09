@@ -1,28 +1,20 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let signedIn = null;
 let board = null;
 const controllerCalls = [];
 
-function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => signedIn });
-stub("src/lib/prisma.ts", { default: { project: { findFirst: async () => board } } });
-stub("src/utils/controllers/projects/getAllIncludes.ts", { getProjectWhere: () => ({}) });
-stub("src/utils/controllers/members/getAll.ts", { default: async (...args) => {
-  controllerCalls.push(args);
-  return { status: 200, json: { members: [], teamMembers: [] } };
-} });
-
-const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const handler = jiti(path.join(root, "src/pages/api/members/getAll.ts")).default;
+const handler = loadModule("src/pages/api/members/getAll.ts", {
+  "@/lib/auth/getSessionUser": { getSessionUser: async () => signedIn },
+  "@/lib/prisma": { default: { project: { findFirst: async () => board } } },
+  "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
+  "@/utils/controllers/members/getAll": { default: async (...args) => {
+    controllerCalls.push(args);
+    return { status: 200, json: { members: [], teamMembers: [] } };
+  } },
+}).default;
 
 function call(query) {
   return new Promise((resolve) => {

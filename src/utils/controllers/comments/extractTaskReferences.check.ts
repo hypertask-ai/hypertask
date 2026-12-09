@@ -1,6 +1,6 @@
 import assert from "node:assert";
-// @ts-expect-error Node strip-types checks require .ts imports without allowImportingTsExtensions.
-import { extractTaskReferencesFromCommentText } from "./extractTaskReferences.ts";
+import { createRequire } from "node:module";
+const { extractTaskReferencesFromCommentText } = createRequire(import.meta.url)("./extractTaskReferences.ts") as typeof import("./extractTaskReferences");
 
 assert.deepStrictEqual(
   extractTaskReferencesFromCommentText(

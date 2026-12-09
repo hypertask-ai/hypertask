@@ -1,3 +1,4 @@
+import type { UserSetting } from '@prisma/client'
 import update_or_create_user from '@/utils/controllers/users/update_or_create_user'
 import { IProject, ITaskShare } from '@/models/model'
 import { parseClientCookies, setClientCookie } from '@/lib/clientCookies'
@@ -59,11 +60,12 @@ export class AuthService {
         }
       }
       
+      const settings = (userData as { UserSetting?: Pick<UserSetting, 'onboardingTourStatus' | 'trialStatus'> | null }).UserSetting
       console.log(`✅ User updated successfully (${source}):`, {
         id: userData.id,
         email: userData.email,
-        onboardingTourStatus: (userData as any).UserSetting?.onboardingTourStatus,
-        trialStatus: (userData as any).UserSetting?.trialStatus,
+        onboardingTourStatus: settings?.onboardingTourStatus,
+        trialStatus: settings?.trialStatus,
         isNewUser: userUpdateResult.res.isNewUser
       })
 

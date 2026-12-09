@@ -1,5 +1,5 @@
 import { resolveHaikuModelId } from "@/lib/aiModelOptions";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 import { useQuery } from "@tanstack/react-query";
 
 type TeamByokKeyRow = {
@@ -26,11 +26,9 @@ export function useTeamCustomEndpoint(teamId: string | null | undefined) {
     queryKey: teamByokKeysQueryKey(teamId),
     enabled: Boolean(teamId),
     queryFn: async () => {
-      const { data } = await axios.get<TeamByokKeysResponse>(
-        "/api/teams/byokKeys",
-        { params: { teamId } }
+      return getJson<TeamByokKeysResponse>(
+        `/api/teams/byokKeys${teamId == null ? "" : `?teamId=${encodeURIComponent(teamId)}`}`,
       );
-      return data;
     },
   });
   const custom = query.data?.keys.find((row) => row.provider === "custom");

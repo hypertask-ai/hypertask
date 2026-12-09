@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ITask } from "@/models/model";
 import { cachedTaskDetailKey, TaskAccessDeniedError } from "@/lib/navigation/cachedTaskDetail";
 import type { TaskDetailMeta } from "@/utils/api/global/apiHelpers/getTaskDetailMeta";
-import axios from "axios";
+import { getJson } from "@/lib/httpClient";
 
 export const taskDetailReadKey = (userId: number, taskId: number) =>
   [...cachedTaskDetailKey(userId, taskId), "read"] as const;
@@ -77,7 +77,7 @@ export async function fetchTaskDetailMeta(queryClient: QueryClient, taskId: numb
       signal.addEventListener("abort", unsubscribe, { once: true });
       let data: TaskDetailMeta;
       try {
-        ({ data } = await axios.get<TaskDetailMeta>(`/api/tasks/detailMeta?taskId=${taskId}`, { signal }));
+        data = await getJson<TaskDetailMeta>(`/api/tasks/detailMeta?taskId=${taskId}`, { signal });
       } finally {
         unsubscribe();
         signal.removeEventListener("abort", unsubscribe);

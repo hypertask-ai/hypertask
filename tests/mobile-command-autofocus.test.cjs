@@ -65,7 +65,7 @@ test("mobile command search uses one flush rounded focus ring", () => {
 
   assert.match(
     searchInput,
-    /className="flex items-center gap-2\.5 rounded-\[4px\] px-4 ring-1 ring-inset ring-hypertasks-purple"/,
+    /className="flex items-center gap-2\.5 rounded-\[4px\] px-4 ring-1 ring-inset ring-container-outline"/,
   );
   assert.doesNotMatch(searchInput, /\bm-2\b|bg-newcomment-well/);
 });

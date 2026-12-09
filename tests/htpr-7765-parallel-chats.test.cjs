@@ -61,7 +61,7 @@ test.after(async () => {
   if (directory) rmSync(directory, { recursive: true, force: true });
 });
 
-const lease = (sessionId, streamId, enabled = true) => acquireAiChatStreamLease(985, { sessionId, streamId }, async () => redis, undefined, false, enabled);
+const lease = (sessionId, streamId) => acquireAiChatStreamLease(985, { sessionId, streamId }, async () => redis, undefined, false, true);
 
 test("three real Redis leases overlap, but the same session stays single-flight; cancellation and release are isolated", { skip: !hasRedis }, async () => {
   await redis.flushdb();
@@ -77,12 +77,7 @@ test("three real Redis leases overlap, but the same session stays single-flight;
   assert.equal(typeof await lease("A", "replacement-a"), "object");
 });
 
-test("flag off still serializes a user's chats; parallel sessions retain the user-wide start limit", { skip: !hasRedis }, async () => {
-  await redis.flushdb();
-  const legacy = await lease("A", "a", false);
-  assert.equal(typeof legacy, "object");
-  assert.equal(await lease("B", "b", false), "busy");
-  assert.equal(await lease("B", "b", true), "busy", "an old global turn still guards rollout");
+test("parallel sessions retain the user-wide start limit", { skip: !hasRedis }, async () => {
   await redis.flushdb();
   for (let i = 0; i < 12; i++) assert.equal(typeof await lease(`session-${i}`, `stream-${i}`), "object");
   assert.equal(await lease("thirteenth", "stream"), "limited");
@@ -224,13 +219,13 @@ test("late acceptance of A removes only A's submitted attachments, preserving B'
   });
 });
 
-test("parallel-first then flag-off still refuses another turn in that same session", { skip: !hasRedis }, async () => {
+test("a second turn in the same session is refused until the first is released", { skip: !hasRedis }, async () => {
   await redis.flushdb();
   const first = await lease("A", "first");
   assert.equal(typeof first, "object");
-  assert.equal(await lease("A", "after-rollback", false), "busy");
+  assert.equal(await lease("A", "second"), "busy");
   await releaseAiChatStreamLease(first);
-  assert.equal(typeof await lease("A", "after-release", false), "object");
+  assert.equal(typeof await lease("A", "after-release"), "object");
 });
 
 test("unresolved session submission preserves its draft instead of starting a hidden legacy stream", async () => {
@@ -297,14 +292,6 @@ test("parallel Stop before response headers drops only accepted files with the o
     accept(); await flush(); f.finish("a"); await a;
     assert.deepEqual(f.fileItems, [fresh]);
   });
-});
-
-test("parallel chat improvement defaults to Everyone with its own reversible ticket flag", () => {
-  const { default: definition, HTPR_7765_PARALLEL_CHATS_FLAG: key } = load("src/lib/flags/definitions/htpr-7765-parallel-chats.ts", {});
-  assert.equal(key, "htpr-7765-parallel-chats");
-  assert.equal(definition.key, key);
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.kind, "improvement");
 });
 
 test("manual send stays pinned to displayed B after a background A cache reorder", async () => {

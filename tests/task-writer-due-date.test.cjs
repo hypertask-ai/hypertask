@@ -54,6 +54,7 @@ async function withComposer(enabled, check) {
       creates.push(body);
       return { resposne: { newTask: { id: 91 } } };
     } });
+    stub("src/lib/httpClient.ts", { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) });
     const filename = require.resolve("axios");
     require.cache[filename] = { id: filename, filename, loaded: true, exports: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } } };
     const api = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true })(path.join(root, "src/lib/ai/composeTask.ts"));

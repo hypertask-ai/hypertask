@@ -2,13 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
 
 function blockingTaskChildren() {
   const schema = fs.readFileSync(path.join(root, "src/prisma/schema.prisma"), "utf8");
@@ -43,17 +39,10 @@ function loadCleanup(calls) {
       },
     );
   const prisma = new Proxy({}, { get: (_target, name) => model(String(name)) });
-  delete require.cache[path.join(root, "src/lib/demo/cleanupGuest.ts")];
-  stubModule("src/lib/prisma.ts", { __esModule: true, default: prisma });
-  stubModule("src/lib/googleCalendar/connection.ts", {
-    googleCalendarDisconnectData: () => ({}),
+  return loadModule("src/lib/demo/cleanupGuest.ts", {
+    "@/lib/prisma": { __esModule: true, default: prisma },
+    "@/lib/googleCalendar/connection": { googleCalendarDisconnectData: () => ({}) },
   });
-  const jiti = require("jiti")(path.join(root, "tests/jiti-cleanup-guest-children.cjs"), {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
-  return jiti(path.join(root, "src/lib/demo/cleanupGuest.ts"));
 }
 
 test("schema still has the tables this sweep must clear", () => {

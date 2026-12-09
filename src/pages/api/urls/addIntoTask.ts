@@ -38,7 +38,7 @@ const handler: NextApiHandler = async (req: NextApiRequest, res: NextApiResponse
     if (error instanceof TaskAttachmentLinkError) {
       return res.status(error.status).json({ error: error.message });
     }
-    console.log(error)
+    console.error("[urls/addIntoTask] request failed")
     return res.status(500).json({message:"Something went wrong", error:error})
   }
 

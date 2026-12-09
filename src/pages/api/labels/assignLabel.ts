@@ -106,7 +106,7 @@ export default  async function handler(
           });
           await createLabelActivity({
             userObj,
-            toTaskLabel: labelAssigned as any,
+            toTaskLabel: labelAssigned,
             taskId,
             status: "Assigned",
             transaction: tx,
@@ -115,7 +115,7 @@ export default  async function handler(
           await tx.taskLabel.delete({ where: { id: labelToCheck.id } });
           await createLabelActivity({
             userObj,
-            toTaskLabel: labelToCheck as any,
+            toTaskLabel: labelToCheck,
             taskId,
             status: "Removed",
             transaction: tx,
@@ -156,7 +156,7 @@ export default  async function handler(
     return res.status(200).json(taskLabels)
 
   } catch (error) {
-      console.log(error)
+      console.error("[labels/assignLabel] request failed")
       if (error instanceof LabelAssignmentError) {
         return res.status(error.statusCode).json({ message: error.message });
       }

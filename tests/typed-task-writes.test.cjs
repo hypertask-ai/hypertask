@@ -5,13 +5,11 @@ const { QueryClient } = require("@tanstack/react-query");
 const { refreshTaskDetailReadAfterWrite } = require("jiti")(__filename, { alias: { "@": path.resolve(__dirname, "../src") }, interopDefault: true })(path.resolve(__dirname, "../src/lib/taskDetailReads.ts"));
 const test = require("node:test");
 const ts = require("typescript");
-const axios = require("axios");
 const { load } = require("./task-route-loader.cjs");
 const fixtures = require("./fixtures/typed-task-writes.json");
 const root = path.resolve(__dirname, "..");
 const schemas = load("src/lib/api/contracts/taskWrites.ts", {});
-const wrappedAxios = load("src/utils/axiosClient.ts", {}).default;
-const client = load("src/lib/api/typedClient.ts", { "@/utils/axiosClient": { default: wrappedAxios } });
+const client = load("src/lib/api/typedClient.ts", {});
 const operations = [
   ["setTaskPriority", "taskPriorityRoute", "priority"],
   ["setTaskEstimate", "taskEstimateRoute", "estimate"],
@@ -21,10 +19,7 @@ const operations = [
   ["setTaskStartDate", "taskStartDateRoute", "startDate"],
   ["setTaskWaitingOn", "taskWaitingOnRoute", "waitingOn"],
 ];
-const originalAdapter = axios.defaults.adapter;
-const originalWrappedAdapter = wrappedAxios.instance.defaults.adapter;
-test.beforeEach(() => { axios.defaults.adapter = wrappedAxios.instance.defaults.adapter = async () => assert.fail("No live HTTP allowed"); });
-test.afterEach(() => { axios.defaults.adapter = originalAdapter; wrappedAxios.instance.defaults.adapter = originalWrappedAdapter; });
+test.beforeEach((t) => { t.mock.method(global, "fetch", async () => assert.fail("No live HTTP allowed")); });
 
 for (const [name, descriptor, fixtureName] of [...operations, ["moveTask", "moveTaskRoute", "move"]]) {
   test(`${name}: real local wire fixtures, descriptor and negative controls`, () => {
@@ -65,7 +60,7 @@ test("nested types, nullable dates, people and agents are validated without drop
 });
 
 for (const [name, descriptor, fixtureName] of operations) {
-  test(`${name}: original Axios transport, one request, header, raw drift and rejection`, async (t) => {
+  test(`${name}: fetch transport, one request, header, raw drift and rejection`, async (t) => {
     const fixture = fixtures[fixtureName][0];
     const requests = [], checks = [], warnings = [];
     const previousWindow = global.window;
@@ -73,30 +68,29 @@ for (const [name, descriptor, fixtureName] of operations) {
     t.after(() => { if (previousWindow === undefined) delete global.window; else global.window = previousWindow; });
     t.mock.method(console, "warn", (...args) => warnings.push(args));
     let data = fixture.data, failure;
-    const adapter = async (config) => {
+    const respond = async (url, config) => {
+      config = { ...config, url };
       requests.push(config);
       if (failure) throw failure;
-      return { data: JSON.stringify(data), status: 200, statusText: "OK", headers: {}, config };
+      return Response.json(data);
     };
-    t.mock.method(axios.defaults, "adapter", adapter);
-    t.mock.method(wrappedAxios.instance.defaults, "adapter", adapter);
+    t.mock.method(global, "fetch", respond);
     const result = await client[name](fixture.body);
     assert.deepEqual(result.data, data);
     assert.equal(requests.length, 1);
     const request = requests[0];
-    assert.equal(request.method, "post");
+    assert.equal(request.method, "POST");
     assert.equal(request.headers.get("X-Hypertask-Client"), "htpr-6925");
-    assert.deepEqual(JSON.parse(request.data), fixture.body);
-    assert.equal(request.baseURL, name === "assignTaskLabel" ? "/api" : undefined);
-    assert.equal(request.timeout, name === "assignTaskLabel" ? 30000 : 0);
-    assert.equal(request.url, name === "assignTaskLabel" ? fixture.path.slice(4) : fixture.path);
+    assert.deepEqual(JSON.parse(request.body), fixture.body);
+    assert.equal(request.credentials, "same-origin");
+    assert.equal(request.url, fixture.path);
     for (const check of checks.splice(0)) check();
     assert.equal(warnings.length, 0);
     data = { schemaDrift: true };
     assert.deepEqual((await client[name](fixture.body)).data, data);
     for (const check of checks.splice(0)) check();
     assert.equal(warnings.length, 1);
-    failure = new axios.AxiosError("denied", "ERR_BAD_REQUEST", {}, null, { status: 403, data: { message: "Forbidden" } });
+    failure = Object.assign(new Error("denied"), { response: { status: 403, data: { message: "Forbidden" } } });
     await assert.rejects(client[name](fixture.body), (error) => error === failure);
     assert.equal(requests.length, 3, "never retry a write");
   });

@@ -1,8 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routeSource = fs.readFileSync(
@@ -20,17 +21,18 @@ function slice(source, startMarker, endMarker) {
 }
 
 function loadFinder() {
-  const source = [
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "ht-mcp-date-filter-"));
+  const filename = path.join(directory, "dateFilter.ts");
+  fs.writeFileSync(filename, [
     slice(listQuerySource, "export function parseUpdatedSince", "export function parseNumericCursor"),
     slice(routeSource, "function findInvalidDateParam", "function isLabelIdParam"),
     "module.exports = { findInvalidDateParam };",
-  ].join("\n");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", javascript)(loaded, loaded.exports);
-  return loaded.exports.findInvalidDateParam;
+  ].join("\n"));
+  try {
+    return loadModule(filename).findInvalidDateParam;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 test("names the first unparseable date filter", () => {

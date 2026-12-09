@@ -142,7 +142,7 @@ test("existing board client accepts both task relation shapes without requesting
   for (const rows of await shapes()) {
     const calls = [];
     const api = load("src/utils/api/Homepage/index.ts", {
-      axios: { default: { post: async (...args) => { calls.push(args); return { data: { project: { id: 15 }, tasks: rows, allViews: [] } }; } } },
+      "@/lib/httpClient": { postJsonWithResponse: async (...args) => { calls.push(args); return { data: { project: { id: 15 }, tasks: rows, allViews: [] } }; } },
       "@/utils/axiosClient": {},
       "@/utils/helperFunctions/helperFunctions": {},
       "@/lib/firstScreen/boardPayload": {},

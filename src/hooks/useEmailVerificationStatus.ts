@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRecoilState } from '@/lib/state'
 import { currentUserAtom } from '@/store'
 import { IUser } from '@/models/model'
-import axios from 'axios'
+import { getJson, postJson } from '@/lib/httpClient'
 
 export type VerificationStatus = 'pending' | 'verifying' | 'verified' | 'error'
 
@@ -62,18 +62,18 @@ export const useEmailVerificationStatus = (
       setErrorMessage('')
 
       try {
-        const response = await axios.post('/api/auth/verify-email-token', {
+        const response = await postJson('/api/auth/verify-email-token', {
           token: verificationToken,
           shouldSkipInteractive: true,
         })
 
-        if (response.data.success) {
+        if (response.success) {
           setStatus('verified')
           updateUserVerificationStatus(true)
           onVerified?.()
         } else {
           setStatus('error')
-          setErrorMessage(response.data.error || 'Verification failed')
+          setErrorMessage(response.error || 'Verification failed')
         }
       } catch (error: any) {
         console.error('Verification error:', error)
@@ -91,11 +91,11 @@ export const useEmailVerificationStatus = (
 
     const checkVerificationStatus = async () => {
       try {
-        const response = await axios.get(
+        const response = await getJson(
           `/api/users/check-verification?userId=${userId}`
         )
 
-        if (response.data.isVerified) {
+        if (response.isVerified) {
           updateUserVerificationStatus(true)
           setStatus('verified')
           onVerified?.()

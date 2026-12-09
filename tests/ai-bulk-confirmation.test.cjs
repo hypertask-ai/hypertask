@@ -2,45 +2,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./helpers/chat-stream-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(path.join(root, "tests/ai-bulk-confirmation-entry.cjs"), {
-  interopDefault: true,
-});
-const { buildBulkOperationKey } = jiti(
-  path.join(root, "src/app/api/ai/chat/stream/bulkTools.ts")
-);
-
-const helperSource = fs.readFileSync(
-  path.join(root, "src/lib/ai/bulkConfirmation.ts"),
-  "utf8"
-);
-const helperJavascript = ts.transpileModule(helperSource, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
+const { buildBulkOperationKey } = loadModule("src/app/api/ai/chat/stream/bulkTools.ts");
+const { requireCrossMessageConfirmation } = loadModule("src/lib/ai/bulkConfirmation.ts", {
+  "@/lib/redis": {
+    getRedis: async () => {
+      throw new Error("Tests must inject Redis");
+    },
   },
-}).outputText;
-const helperModule = { exports: {} };
-new Function("module", "exports", "require", helperJavascript)(
-  helperModule,
-  helperModule.exports,
-  (request) => {
-    if (request === "node:crypto") return require("node:crypto");
-    if (request === "@/lib/redis") {
-      return {
-        getRedis: async () => {
-          throw new Error("Tests must inject Redis");
-        },
-      };
-    }
-    throw new Error(`Unexpected import: ${request}`);
-  }
-);
-
-const { requireCrossMessageConfirmation } = helperModule.exports;
+});
 
 class MemoryRedis {
   constructor() {

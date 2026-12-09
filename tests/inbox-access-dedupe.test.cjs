@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const axios = require("axios");
 const { QueryClient } = require("@tanstack/react-query");
 
 
@@ -18,15 +17,15 @@ const { fetchInboxAccessibleProjectIds, inboxAccessQueryKey } = jiti(
 );
 
 test("HTPR-6063: concurrent access calls collapse into one fetch, a later call after settle fetches again", async () => {
-  const originalGet = axios.get;
+  const originalFetch = global.fetch;
   let calls = 0;
-  axios.get = async (url) => {
+  global.fetch = async (url) => {
     if (!url.includes("/api/notifications/access")) {
-      return originalGet(url);
+      return originalFetch(url);
     }
     calls += 1;
     await new Promise((resolve) => setTimeout(resolve, 20));
-    return { data: { accountId: 6, projectIds: [1, 2, 3] } };
+    return Response.json({ accountId: 6, projectIds: [1, 2, 3] });
   };
 
   try {
@@ -51,7 +50,7 @@ test("HTPR-6063: concurrent access calls collapse into one fetch, a later call a
 
     queryClient.clear();
   } finally {
-    axios.get = originalGet;
+    global.fetch = originalFetch;
   }
 });
 

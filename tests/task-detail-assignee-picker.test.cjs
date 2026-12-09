@@ -128,7 +128,7 @@ async function withPicker(t, { initialAssignees = [], rejectSave = false, holdSa
     "@/lib/assignees": assignees,
     "@/lib/taskDetail/rightColumnFields": { ADD_FIELD_EVENT: "task-add-field" },
   });
-  const common = { "react-hot-toast": { default: noop }, "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": constants };
+  const common = { "react-hot-toast": { default: noop }, "@/lib/errors/userError": { notifyError: () => {} }, "@/lib/configs/taskDetail.config": { default: {} }, "@/lib/constants": constants };
   const useActions = load("src/app/detail/[...slug]/useTaskDetailCommentActions.tsx", {
     ...common, "@prisma/client": {}, "@/utils/helperFunctions/hasFigmaEmbed": { hasFigmaEmbed: () => false },
     "axios": { default: { post: async () => assert.fail("Unexpected blocker write") } },

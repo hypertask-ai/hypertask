@@ -46,7 +46,7 @@ export default async function checkoutsSessionHandler(
     const result = await createAuthorizedCheckoutSession(session.userId, req.body);
     return res.status(result.status).json(result.body);
   } catch (e) {
-    console.error(e, `Stripe Checkout error`);
+    console.error("[stripe/session/checkout] request failed");
     return res.status(500).json({ message: "Could not create checkout session" });
   }
 }

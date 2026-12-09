@@ -1,6 +1,6 @@
 import useCurrentUser from '@/hooks/General/useCurrentUserCheckFromCookies'
 import { IProject } from '@/models/model'
-import axios from 'axios'
+import { postJsonWithResponse } from '@/lib/httpClient'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useState } from 'react'
 import { setClientCookie } from "@/lib/clientCookies";
@@ -39,7 +39,7 @@ const CreateTeamOnboardingScreen = () => {
                 companyRole,
                 companySize
             }
-            const response = await axios.post("/api/users/completeOnboardingStep1",body)
+            const response = await postJsonWithResponse("/api/users/completeOnboardingStep1",body)
             console.log("🚀 ~ customValidationCheck ~ response:", response)
             if (response.status===200) {
                 const createdTeam = response.data.response?.Team
