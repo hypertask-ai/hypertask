@@ -1,33 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const source = fs.readFileSync(
-  path.join(__dirname, "../src/utils/helperFunctions/messageHtmlLinks.ts"),
-  "utf8",
-);
-
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-
-function loadModule() {
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    require,
-  );
-  return mod.exports;
-}
-
-const { wrapTablesInMessageHtml, interceptMessageLinkClick } = loadModule();
+const { wrapTablesInMessageHtml, interceptMessageLinkClick } = loadModule("src/utils/helperFunctions/messageHtmlLinks.ts");
 
 global.window = { location: { origin: "http://localhost", href: "" } };
 

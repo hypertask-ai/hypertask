@@ -1,23 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.join(__dirname, "..");
-const source = fs.readFileSync(
-  path.join(root, "src/utils/controllers/section/moveToColumnSections.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const loaded = { exports: {} };
-new Function("exports", "module", javascript)(loaded.exports, loaded);
-const { resolveMoveToColumnSections } = loaded.exports;
+const { resolveMoveToColumnSections } = loadModule("src/utils/controllers/section/moveToColumnSections.ts");
 
 const boardColumns = [
   { id: 1, section_title: "Todo", visibility: true },

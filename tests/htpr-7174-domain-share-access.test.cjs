@@ -1,26 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function load(relPath, stubs) {
-  const source = fs.readFileSync(path.join(root, relPath), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    if (request === "@/lib/tasks/sameBoardRelations") return load("src/lib/tasks/sameBoardRelations.ts", {});
-    if (request in stubs) return stubs[request];
-    throw new Error(`Unexpected import in ${relPath}: ${request}`);
-  });
-  return mod.exports;
-}
-
-const { isShareLinkLive } = load("src/utils/controllers/tasks/getSharedTask.ts", {
+const { isShareLinkLive } = loadModule("src/utils/controllers/tasks/getSharedTask.ts", {
   ...require("./helpers/stub-map.cjs").waitingActivityStubs,
   "@/lib/prisma": {},
   "@prisma/client": { Prisma: { sql: () => ({}) } },
@@ -41,7 +23,7 @@ function share(overrides = {}) {
 
 function harness(row, { session = null, membership = 201 } = {}) {
   const memberChecks = [];
-  const { default: handler } = load("src/pages/api/share/getSharedTask.ts", {
+  const { default: handler } = loadModule("src/pages/api/share/getSharedTask.ts", {
     next: {},
     "@/lib/prisma": { taskSharing: { findUnique: async () => row } },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => session },

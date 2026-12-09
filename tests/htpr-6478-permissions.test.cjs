@@ -1,26 +1,16 @@
 const { withStubs } = require('./helpers/stub-map.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
 const jwt = require('jsonwebtoken')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
 const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
 const context = jiti(path.join(root, 'src/lib/mcp/operationContext.ts'))
 const permissions = jiti(path.join(root, 'src/lib/mcp/managementPermissions.ts'))
 const denied = () => { throw new Error('Unexpected credential or database lookup') }
-function load(file, stubs) {
-  stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs)
-  const loadedModule = { exports: {} }
-  const source = ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), { compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  new Function('module', 'exports', 'require', source)(loadedModule, loadedModule.exports, (name) => {
-    assert.ok(name in stubs, `Unexpected import ${name}`)
-    return stubs[name]
-  })
-  return loadedModule.exports
-}
+const load = (file, stubs) => loadModule(file, withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs))
 let publicAuthCalls = 0
 const session = load('src/lib/mcp/auth/session.ts', {
     '@/lib/telemetry/analyticsIntents': { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
