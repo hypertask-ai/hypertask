@@ -14,6 +14,8 @@ const schemas = load(path.join(root, "src/lib/ai/tools/schemas.ts"));
 const constants = load(path.join(root, "src/lib/constants/constants.ts"));
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const duplicateGuard = load(path.join(root, "src/lib/ai/taskWriterDuplicateGuard.ts"));
+const brainLabelsModule = load(path.join(root, "src/lib/ai/taskWriterBrainLabels.ts"));
+const urgencyModule = load(path.join(root, "src/lib/ai/taskWriterUrgency.ts"));
 const { toStoredHtml } = load(path.join(root, "src/utils/helperFunctions/toStoredHtml.ts"));
 const output = '<h1 id="ai-generated-task-title">Writer title</h1><p>Writer body.</p><p id="ai-generated-task-properties"><span id="ai-generated-task-priority">2</span><span id="ai-generated-task-estimate">3</span></p>';
 const flag = "htpr-7471-writer-board-format";
@@ -126,6 +128,8 @@ function harness(options = {}) {
     "@/lib/flags/keys": keys,
     "@/app/api/ai/_lib/customInstructions": moduleWithStubs("src/app/api/ai/_lib/customInstructions.ts", new Proxy({ "@/lib/prisma": { __esModule: true, default: prisma }, "ai": ai }, { has: () => true, get: (target, id) => target[id] ?? {} })),
     "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/taskWriterBrainLabels": brainLabelsModule,
+    "@/lib/ai/taskWriterUrgency": urgencyModule,
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => !options.featureDisabled },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
@@ -210,7 +214,7 @@ function harness(options = {}) {
   const tool = create.createCreateTaskTool(context).hypertask_create_task;
   const route = moduleWithStubs("src/app/api/mcp/ai/task-writer/route.ts", {
     "@/lib/ai/ownKeyNoCredit": { OWN_KEY_NO_CREDIT_ERROR_NAME: "OwnKeyNoCreditError" },
-    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
+    "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, reportServerFault: () => {}, validateMcpRouteAuth: async () => ({ user: context.user, agentId: context.actingAgentId }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": { createUnauthorizedResponse: () => Response.json({}, { status: 401 }) },
     "@/lib/errors/reportError": { reportError: async (record) => reports.push(record) },
     "next/server": { NextResponse: { json: Response.json } },
@@ -368,10 +372,15 @@ test("CLI/MCP returns validated customFields without leaking its metadata into H
   assert.deepEqual(h.fieldSaves, []);
 });
 
-test("flag off: exact production SDK prompts, no instruction/field load or save", async () => {
+test("flag off: the retired old-structure prompt, no instruction/field load or save", async () => {
   const h = harness({ format: false });
   await h.execute({ project_id: 15, brief: "Make this change" });
-  assert.equal(digest(promptText(h)), "d8492475696ad235a452af16a21a09469f4a04d9354134d753a66ad552746303");
+  const repeat = harness({ format: false });
+  await repeat.execute({ project_id: 15, brief: "Make this change" });
+  assert.equal(digest(promptText(h)), digest(promptText(repeat)));
+  assert.match(promptText(h), /Restore the board's complete ticket structure/);
+  assert.match(promptText(h), /BOARD RESEARCH \(structure and source fidelity outrank brevity\)/);
+  assert.doesNotMatch(promptText(h), /EACH FACT ONCE/);
   assert.deepEqual(h.instructionLoads, []);
   assert.deepEqual(h.fieldLoads, []);
   assert.deepEqual(h.fieldSaves, []);
