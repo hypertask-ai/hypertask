@@ -2,28 +2,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-
-function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const js = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("require", "module", "exports", js)((name) => {
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
 
 const atoms = { currentProjectAtom: "currentProject", dockedChatScopeAtom: "dockedChatScope", dockedChatScopePickedOnBoardAtom: "pickedOn" };
 
 function chat({ savedScope = null, board = 1 } = {}) {
   const values = new Map([["currentProject", { id: board }], ["dockedChatScope", savedScope], ["pickedOn", null]]);
   const setter = (atom) => (next) => values.set(atom, typeof next === "function" ? next(values.get(atom)) : next);
-  const { useDockedChatScope } = load("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", {
+  const { useDockedChatScope } = loadModule("src/hooks/MultiPages/AIChat/useDockedChatScope.ts", {
     react: { useCallback: (fn) => fn, useEffect: (effect) => { effect(); } },
     "@/lib/state": {
       useRecoilState: (atom) => [values.get(atom), setter(atom)],

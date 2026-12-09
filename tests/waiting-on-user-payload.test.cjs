@@ -1,38 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-const createJiti = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, {
-  alias: { "@": path.join(root, "src") },
-});
-
-const loadAttachWaitingOnUsers = (prisma) => {
-  const source = fs.readFileSync(
-    path.join(root, "src/utils/controllers/tasks/attachWaitingOnUsers.ts"),
-    "utf8",
-  );
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) =>
-      request === "@/lib/prisma"
-        ? { __esModule: true, default: prisma }
-        : jiti(request),
-  );
-  return mod.exports.attachWaitingOnUsers;
-};
+const loadAttachWaitingOnUsers = (prisma) => loadModule("src/utils/controllers/tasks/attachWaitingOnUsers.ts", { "@/lib/prisma": { default: prisma } }).attachWaitingOnUsers;
 
 test("task payloads resolve blockers directly without project membership", async () => {
   const calls = [];
