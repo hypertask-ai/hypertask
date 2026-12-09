@@ -1,32 +1,15 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
-const { createJiti } = require("jiti");
-
-const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-  jsx: true,
-});
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const flagState = { on: true };
-const useFlagFile = path.join(root, "src/hooks/useFlag.tsx");
 function loadHook() {
-  const previous = require.cache[useFlagFile];
-  require.cache[useFlagFile] = {
-    id: useFlagFile, filename: useFlagFile, loaded: true,
-    exports: { useFlag: () => flagState.on, useFlagLoaded: () => true },
-  };
-  try {
-    return jiti(path.join(root, "src/components/PageComponents/TaskDetail/AI Task Writer/useRevealWriterResponse.ts")).useRevealWriterResponse;
-  } finally {
-    if (previous) require.cache[useFlagFile] = previous;
-    else delete require.cache[useFlagFile];
-  }
+  return loadModule("src/components/PageComponents/TaskDetail/AI Task Writer/useRevealWriterResponse.ts", {
+    "@/hooks/useFlag": { useFlag: () => flagState.on, useFlagLoaded: () => true },
+  }).useRevealWriterResponse;
 }
 
 async function streamAnswer({ flagOn = true, isMobile = false, responses }) {
