@@ -7,8 +7,13 @@ import { handleMcpTokenRefresh } from '@/lib/mcp/token/refresh';
 export const runtime = 'nodejs';
 
 const RATE_KEY_PREFIX = 'mcp_rl:refresh:';
-const RATE_MAX_PER_WINDOW = 10;
 const RATE_WINDOW_SEC = 60;
+const DEFAULT_REFRESHES_PER_WINDOW = 120;
+
+function refreshesPerWindow(): number {
+  const configured = Number(process.env.MCP_REFRESH_RATE_LIMIT_PER_MINUTE);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_REFRESHES_PER_WINDOW;
+}
 
 function getClientIp(request: NextRequest): string {
   const xff = request.headers.get('x-forwarded-for');
@@ -22,23 +27,30 @@ function getClientIp(request: NextRequest): string {
   return 'unknown';
 }
 
-async function isTokenRefreshRateLimited(clientIp: string): Promise<boolean> {
+async function checkTokenRefreshRateLimit(
+  clientIp: string
+): Promise<{ limited: boolean; retryAfterSeconds: number }> {
   const redis = await getRedis();
   const key = `${RATE_KEY_PREFIX}${clientIp}`;
-  const n = await redis.incr(key);
-  if (n === 1) {
+  const count = await redis.incr(key);
+  if (count === 1) {
     await redis.expire(key, RATE_WINDOW_SEC);
   }
-  return n > RATE_MAX_PER_WINDOW;
+  if (count <= refreshesPerWindow()) {
+    return { limited: false, retryAfterSeconds: 0 };
+  }
+  const remaining = await redis.ttl(key);
+  return { limited: true, retryAfterSeconds: remaining > 0 ? Math.min(remaining, RATE_WINDOW_SEC) : 1 };
 }
 
 export async function POST(request: NextRequest) {
   return wrapMcpRoute(async (request: NextRequest) => {
   try {
-    if (await isTokenRefreshRateLimited(getClientIp(request))) {
+    const refreshLimit = await checkTokenRefreshRateLimit(getClientIp(request));
+    if (refreshLimit.limited) {
       return NextResponse.json(
         { error: 'Too many requests. Please try again in a moment.' },
-        { status: 429, headers: { 'Retry-After': String(RATE_WINDOW_SEC) } }
+        { status: 429, headers: { 'Retry-After': String(refreshLimit.retryAfterSeconds) } }
       );
     }
 

@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG } from '@/lib/flags/keys';
+import {
+  HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG,
+  HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG,
+} from '@/lib/flags/keys';
 import { createHash } from 'crypto';
 import { getRedis } from '@/lib/redis';
 import { decideMcpRateLimit, MCP_RATE_LIMIT_WINDOW_SECONDS } from '@/lib/mcp/rateLimitDecision';
@@ -7,10 +10,40 @@ import { extractBearerToken, validateMcpAuth } from './session';
 import type { McpAuthContext } from './types';
 import { getMcpOperationContext } from '../operationContext';
 
-const MCP_RATE_LIMIT_PER_MINUTE = Number(process.env.MCP_RATE_LIMIT_PER_MINUTE) || 120
-const MCP_AGENT_RATE_LIMIT_PER_MINUTE = Number(process.env.MCP_AGENT_RATE_LIMIT_PER_MINUTE) || 600
+export type McpRateLimitBudget = { standard: number; agent: number }
 
+const LEGACY_BUDGET: McpRateLimitBudget = { standard: 120, agent: 600 }
+const RELAXED_BUDGET: McpRateLimitBudget = { standard: 600, agent: 2400 }
+const BUDGET_FLAG_TTL_MS = 30_000
 const MAX_LOCAL_COUNTS = 1_000
+
+function envLimit(name: string): number | undefined {
+  const value = Number(process.env[name])
+  return Number.isFinite(value) && value > 0 ? value : undefined
+}
+
+export function mcpRateLimitBudget(relaxed: boolean): McpRateLimitBudget {
+  const base = relaxed ? RELAXED_BUDGET : LEGACY_BUDGET
+  return {
+    standard: envLimit('MCP_RATE_LIMIT_PER_MINUTE') ?? base.standard,
+    agent: envLimit('MCP_AGENT_RATE_LIMIT_PER_MINUTE') ?? base.agent,
+  }
+}
+
+const relaxedBudgetDecisions = new Map<number, { budget: McpRateLimitBudget; expiresAt: number }>()
+
+async function relaxedRateLimitBudget(userId: number): Promise<McpRateLimitBudget> {
+  const cached = relaxedBudgetDecisions.get(userId)
+  if (cached && cached.expiresAt > Date.now()) return cached.budget
+  const { isFeatureEnabled } = await import('@/lib/flags')
+  if (typeof isFeatureEnabled !== 'function') return mcpRateLimitBudget(false)
+  const relaxed = await isFeatureEnabled(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG, userId)
+  const budget = relaxed ? mcpRateLimitBudget(true) : mcpRateLimitBudget(false)
+  if (relaxedBudgetDecisions.size >= MAX_LOCAL_COUNTS) relaxedBudgetDecisions.clear()
+  relaxedBudgetDecisions.set(userId, { budget, expiresAt: Date.now() + BUDGET_FLAG_TTL_MS })
+  return budget
+}
+
 const LEASE = 10
 const localCounts = new Map<string, { count: number; reserved: number; leasing: boolean }>()
 const agentCounts = new Map<string, { count: number; authenticated: boolean }>()
@@ -128,10 +161,11 @@ async function shouldUseExactCountRateLimit(): Promise<boolean> {
 }
 
 export function classifyMcpRateLimitCount(
-  count: number
+  count: number,
+  budget: McpRateLimitBudget
 ): 'allow' | 'resolve-tier' | 'block' {
-  if (count <= MCP_RATE_LIMIT_PER_MINUTE) return 'allow'
-  if (count > MCP_AGENT_RATE_LIMIT_PER_MINUTE) return 'block'
+  if (count <= Math.min(budget.standard, budget.agent)) return 'allow'
+  if (count > budget.agent) return 'block'
   return 'resolve-tier'
 }
 
@@ -156,10 +190,11 @@ export async function checkMcpRateLimit(
       agentOverflow = 0
       localWindowStart = windowStartSeconds
     }
+    const budget = await relaxedRateLimitBudget(unverifiedUserId(token))
     const agentLimit = await agentRateLimitSkipsUpstash(token, resolveAuth)
     if (agentLimit.skip) {
       const count = rememberAgentCount(key, agentLimit.authenticated)
-      const decision = decideMcpRateLimit(count, MCP_AGENT_RATE_LIMIT_PER_MINUTE, windowStartSeconds, nowSeconds)
+      const decision = decideMcpRateLimit(count, budget.agent, windowStartSeconds, nowSeconds)
       if (!decision.limited) return null
       return NextResponse.json(
         { message: 'Rate limit exceeded. Please slow down and try again shortly.' },
@@ -177,7 +212,8 @@ export async function checkMcpRateLimit(
 
     const trackCount = fastEnabled && localWindowStart === windowStartSeconds
     const state = trackCount ? localCounts.get(key) : undefined
-    const increment = state && !state.leasing && state.count + LEASE <= MCP_RATE_LIMIT_PER_MINUTE / 2 ? LEASE : 1
+    const leaseCeiling = Math.min(budget.standard, budget.agent) / 2
+    const increment = state && !state.leasing && state.count + LEASE <= leaseCeiling ? LEASE : 1
     if (state && increment === LEASE) state.leasing = true
     let count: number
     try {
@@ -195,7 +231,7 @@ export async function checkMcpRateLimit(
       }
       if (entry) {
         entry.count = Math.max(entry.count, count)
-        if (increment === LEASE && entry === state && count <= MCP_RATE_LIMIT_PER_MINUTE / 2) {
+        if (increment === LEASE && entry === state && count <= leaseCeiling) {
           entry.reserved += LEASE - 1
           keptSlots = true
         }
@@ -206,13 +242,13 @@ export async function checkMcpRateLimit(
       await redis.decrby(key, LEASE - 1)
     }
 
-    const countOutcome = classifyMcpRateLimitCount(count)
+    const countOutcome = classifyMcpRateLimitCount(count, budget)
     if (countOutcome === 'allow') return null
 
-    let limit = MCP_AGENT_RATE_LIMIT_PER_MINUTE
+    let limit = budget.agent
     if (countOutcome === 'resolve-tier') {
       const ctx = await (resolveAuth ? resolveAuth() : validateMcpAuth(request))
-      limit = resolveMcpRateLimit(ctx, token)
+      limit = resolveMcpRateLimit(ctx, token, budget)
     }
 
     const decision = decideMcpRateLimit(count, limit, windowStartSeconds, nowSeconds)
@@ -229,7 +265,7 @@ export async function checkMcpRateLimit(
   }
 }
 
-export function resolveMcpRateLimit(ctx: McpAuthContext | null, token: string): number {
+export function resolveMcpRateLimit(ctx: McpAuthContext | null, token: string, budget: McpRateLimitBudget): number {
   const isAgentTier = ctx !== null && (ctx.agentId !== null || token.startsWith('htk_'))
-  return isAgentTier ? MCP_AGENT_RATE_LIMIT_PER_MINUTE : MCP_RATE_LIMIT_PER_MINUTE
+  return isAgentTier ? budget.agent : budget.standard
 }
