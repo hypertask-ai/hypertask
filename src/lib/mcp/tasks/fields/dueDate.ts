@@ -1,3 +1,4 @@
+import { forwardedRefusal, ServerError } from '@/lib/api/refusal';
 import { toErrorMessage } from "@/lib/api/errorMessage";
 import type { TaskUpdateFieldContext, TaskUpdateTarget } from './types';
 
@@ -23,12 +24,12 @@ export async function updateTaskDueDate(context: TaskUpdateFieldContext, task: T
         })
         if (!dueDateResponse.ok) {
             const errorData = await dueDateResponse.json().catch(() => null)
-            throw new Error(
-                toErrorMessage(
-                    errorData,
-                    `Due date update failed: ${dueDateResponse.status}`
-                )
+            const message = toErrorMessage(
+                errorData,
+                `Due date update failed: ${dueDateResponse.status}`
             )
+            const code = (errorData as { code?: unknown } | null)?.code
+            throw (typeof code === 'string' ? forwardedRefusal(dueDateResponse.status, code, message, 'due_date') : null) ?? new ServerError(message)
         }
         await dueDateResponse.json().catch(() => null)
     }

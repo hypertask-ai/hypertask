@@ -48,6 +48,11 @@ The positive control is the per-PR feature-flag-gate job: it still judges and po
 
 ## Gotchas
 
+- A flag definition file, a key metadata file or a `src/lib/flags.ts` line that
+  only adds a retired key is not a runtime high-risk change. Runtime high-risk
+  scanning covers code that runs, not the flag's own definition; definition and
+  retired-key edits are checked by the definition rules instead.
+- A retirement that lowers the definition count without lowering `maxFlags` in `.github/scripts/feature-flag-ceiling.json` leaves dead headroom; the gate only refuses an increase.
 - A rate limit turning into a red check or an error status instead of a wait or a clean skip.
 - A wait after the verdict letting a stale approval be posted (title, labels, shared head or ticket approval changed during the wait).
 - The skip keeping a green for a fork PR, a shared head or a PR whose labels changed.

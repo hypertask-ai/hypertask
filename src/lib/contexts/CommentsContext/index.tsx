@@ -12,7 +12,7 @@ import { useTaskContext } from "../TaskDetail/TaskProvider";
 import { currentUserAtom } from "@/store";
 import { useRecoilState } from "@/lib/state";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import axios, { AxiosResponse } from "axios";
+import { postJsonWithResponse, type JsonResponse } from "@/lib/httpClient";
 import { useDescriptionAndCommentsContext } from "../TaskDetail/DescriptionProvider";
 import { LIKESHORTCUTEVENT, thumbsUpEmoji } from "@/lib/constants/constants";
 
@@ -26,7 +26,7 @@ interface CommentsContextProps {
   children?: ReactNode;
   returnFocusToComment: () => void;
   updateCommentsOnReaction: (
-    response: AxiosResponse<any, any>,
+    response: JsonResponse<any>,
     commentId_: number,
     emojiData: any
   ) => void;
@@ -99,7 +99,7 @@ const useHook = (comment: IComment, i: number) => {
   const emojiTrigger2 = useRef<HTMLDivElement | null>(null);
 
   const updateCommentsOnReaction = (
-    response: AxiosResponse<any, any>,
+    response: JsonResponse<any>,
     commentId_: number,
     emojiData: any
   ) => {
@@ -196,7 +196,7 @@ const useHook = (comment: IComment, i: number) => {
         : comments[parseInt(currentId.split("-")[1])].id;
     }
 
-    const response = await axios.post("/api/comments/addReaction", {
+    const response = await postJsonWithResponse("/api/comments/addReaction", {
       commentId: parseInt(commentId_.toString()),
       taskId: currentTask?.id,
       userId: currentUser.id,

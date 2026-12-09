@@ -97,7 +97,7 @@ const BoardSaveView = ({
       <>
       <HeaderDivider />
       <div  className=' gap-3 flex lg:hidden  text-content items-center font-medium'>
-        <span onClick={toggleSaveViewsModal} className="group relative" >
+        <button type="button" aria-label="Save view" onClick={toggleSaveViewsModal} className="group relative rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary" >
           <Save size={18} className="text-white-black hover:text-header-hover-text cursor-pointer"  strokeWidth={1.75}/>
           <Tooltip  
               left={-10}
@@ -105,8 +105,8 @@ const BoardSaveView = ({
               text='Save view'
               keyCombination={[]}
               />
-        </span>
-        <span onClick={()=>resetView("ResetCurrent")} className="group relative" >
+        </button>
+        <button type="button" aria-label="Reset view" onClick={()=>resetView("ResetCurrent")} className="group relative rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary" >
           <RotateCcw size={18} className="text-white-black font-bold hover:text-header-hover-text cursor-pointer bold-pop-exempt"  strokeWidth={1.75}/>
           <Tooltip  
               left={-10}
@@ -114,11 +114,11 @@ const BoardSaveView = ({
               text='Reset view'
               keyCombination={[]}
               />
-        </span>
+        </button>
       </div>
 
       <div  className=' gap-3 hidden lg:flex  text-content  font-medium'>
-        <span onClick={toggleSaveViewsModal} className="text-[#E28C28] cursor-pointer relative group">
+        <button type="button" onClick={toggleSaveViewsModal} className="text-unsaved-view cursor-pointer relative group rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary">
           Save View
           <Tooltip
             left={-10}
@@ -126,10 +126,10 @@ const BoardSaveView = ({
             text='Save View'
             keyCombination={['SHIFT','V']}
           />
-        </span>
-        <span onClick={()=>resetView("ResetCurrent")} className="cursor-pointer text-white-black hover:text-white-black">
+        </button>
+        <button type="button" onClick={()=>resetView("ResetCurrent")} className="cursor-pointer text-white-black hover:text-white-black rounded-sm border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-shadcn-primary">
           Reset
-        </span>
+        </button>
         
       </div>
       </>

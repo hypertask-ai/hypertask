@@ -7,7 +7,6 @@ const handler: NextApiHandler = async (
   req: NextApiRequest,
   res: NextApiResponse
 ) => {
-  console.log(req.method);
   try {
     await NextCors(req, res, {
       methods: ["POST"],
@@ -30,7 +29,7 @@ const handler: NextApiHandler = async (
     const result = await createAnnouncement({ body: jsonBody });
     return res.status(200).json({ message: "Success", result });
   } catch (error) {
-    console.log(error);
+    console.error("[admin/postAnnouncement] request failed");
     res.status(500).json({ message: "Internal server error", error });
   }
 };

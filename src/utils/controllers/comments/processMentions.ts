@@ -1,8 +1,8 @@
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { agentIdSchema, userIdSchema } from "@/lib/identity";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { shouldSkipMentionRecipient } from "./mentionRecipients";
 import { extractTipTapContent, stripBlockquoteContent } from "@/utils/helperFunctions/multiPages/multipages.functions";
-import axios from "axios";
 import { sendMentionEmail } from "../notifications/sendMentionEmail";
 import prisma from "@/lib/prisma";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
@@ -206,7 +206,7 @@ export async function processMentionsFromCommentText(params: ProcessMentionsPara
       await deliveryProgress?.beforeDelivery();
       let delivered = false;
       try {
-        await axios.post(
+        await postJsonWithResponse(
           `${baseUrl}/api/comments/createMention`,
           {
             userId,

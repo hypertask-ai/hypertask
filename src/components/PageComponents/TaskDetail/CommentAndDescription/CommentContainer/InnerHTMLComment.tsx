@@ -1,10 +1,9 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import styles from "@/styles/tiptap.module.scss";
 import { useRecoilState } from "@/lib/state";
 import { currentUserAtom } from "@/store";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import { useContext } from "react";
 
 
 import { IAttachment } from "@/models/model";
@@ -19,6 +18,8 @@ import { useGifPlayback } from "@/hooks/General/useGifPlayback";
 import CommentTldr from "./CommentTldr";
 import { normalizeRichHtmlForRender } from "@/utils/helperFunctions/normalizeRichHtmlForRender";
 import { normalizeImageSourcesInHtml } from "@/utils/helperFunctions/normalizeImageSource";
+import { replaceFigmaEmbedsWithPlaceholders } from "@/lib/figma/figmaCard";
+import { hydrateFigmaCards } from "@/components/RTE/Extensions/FigmaTiptap/figmaCardElement";
 import {
   isInternalTaskDetailHref,
   preserveInboxFlowOnTaskHref,
@@ -68,13 +69,20 @@ const InnerHTMLComment = memo(
       () =>
         sanitizeAiHtml(
           linkifyHtml(
-            normalizeImageSourcesInHtml(
-              normalizeRichHtmlForRender(commentText ?? ""),
+            replaceFigmaEmbedsWithPlaceholders(
+              normalizeImageSourcesInHtml(
+                normalizeRichHtmlForRender(commentText ?? ""),
+              ),
             ),
           ),
         ),
       [commentText],
     );
+    useEffect(() => {
+      const root = divRef.current;
+      if (!root || !renderedHtml.includes("data-figma-card-url")) return;
+      return hydrateFigmaCards(root);
+    }, [renderedHtml]);
     const { control: gifPlaybackControl } = useGifPlayback(
       gifContainerRef,
       renderedHtml,
@@ -84,7 +92,7 @@ const InnerHTMLComment = memo(
       setIsModalOpen(!isModalOpen);
     };
     const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-      const target = event.target as any;
+      const target = event.target as HTMLElement;
       if (target && target.tagName === "IMG") {
         const images = Array.from(
           divRef.current?.querySelectorAll("img") || []

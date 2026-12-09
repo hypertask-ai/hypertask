@@ -70,8 +70,8 @@ const TiptapMainContainer = ({
         mode === "read-edit-description" ? "Edit description" : "Edit comment";
       const wellSurface =
         mode === "read-edit-description"
-          ? "rounded-[5px] bg-comment-description"
-          : "rounded-[8px] bg-newcomment-well";
+          ? "rounded-[4px] bg-comment-description"
+          : "rounded-[4px] bg-newcomment-well";
 
       return (
         <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-modalBackground text-white-black">

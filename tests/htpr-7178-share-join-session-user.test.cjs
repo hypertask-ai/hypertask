@@ -1,25 +1,17 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let signedIn = null;
 const joins = [];
 
-function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-stub("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => signedIn });
-stub("src/utils/controllers/members/share.ts", { default: async (userId, shareId) => {
-  joins.push({ userId, shareId });
-  return { status: 200, json: { allowShare: true } };
-} });
-
-const jiti = createJiti(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const handler = jiti(path.join(root, "src/pages/api/members/share.ts")).default;
+const handler = loadModule("src/pages/api/members/share.ts", {
+  "@/lib/auth/getSessionUser": { getSessionUser: async () => signedIn },
+  "@/utils/controllers/members/share": { default: async (userId, shareId) => {
+    joins.push({ userId, shareId });
+    return { status: 200, json: { allowShare: true } };
+  } },
+}).default;
 
 function call(body) {
   return new Promise((resolve) => {

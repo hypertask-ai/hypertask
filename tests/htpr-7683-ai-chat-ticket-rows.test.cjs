@@ -6,6 +6,7 @@ const ts = require("typescript");
 const React = require("react");
 const { createJiti } = require("jiti");
 const root = path.resolve(__dirname, "..");
+const { stubFlags } = require("./helpers/flags.cjs");
 const flag = "htpr-7683-ai-chat-ticket-rows";
 const flagModule = { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: flag };
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, interopDefault: true });
@@ -158,18 +159,17 @@ function modelTurn(enabled, { persisted = true, failed = false, stateless = fals
     "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": flagModule,
     "./ticketGroups": { hydrateTicketGroups: async (...args) => { events.push("hydrate"); return h.hydrateTicketGroups(...args); } },
     "@/lib/ai/tools/showTicketRows": { TICKET_ROWS_PROMPT: d.prompt },
-    "@/lib/ai/prompts/registry": { renderPrompt: () => "inline prompt" },
-    "@/lib/flags/keys": { HTPR_7514_INLINE_AGENT_IMAGES_FLAG: "inline" },
+    "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
     "@/lib/prisma": { default: {} },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === flag && enabled },
+    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": enabled, "htpr-7756-chat-opens-task": false, "htpr-7769-ai-team-settings": false }),
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => [] },
     "@/app/api/ai/chat/stream/streamLease": {},
     "@/app/api/ai/_lib/heartbeatExecution": {},
     "@/app/api/ai/chat/stream/persistAssistantMessage": { persistAssistantMessage: async (args) => { events.push(["persist", args]); return persisted; } },
     "@/utils/controllers/comments/linkifyTicketRefs": { linkifyTicketRefs: async (v) => v },
-    "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "original prompt" },
+    "@/lib/ai/chatStream/prompt": { LEAN_AGENT_SYSTEM_PROMPT: "original prompt" },
     "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
-    "@/lib/ai/chatStream/content": { createUserContent: () => "question" },
+    "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "question" },
     "@/lib/ai/tools/metadata": { writeToolNames: new Set() },
     "@/lib/ai/chatStream/title": {},
     "@/lib/ai/tools": { buildTools: (...args) => {

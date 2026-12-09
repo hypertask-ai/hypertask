@@ -39,7 +39,12 @@ import { useRevealWriterResponse } from "./useRevealWriterResponse";
 
 import useAutosizeTextArea from "@/hooks/General/useAutosizeTextarea";
 
-import { IAITaskWriterContainerProps } from "@/models/AI_Task_writer_model";
+import {
+  getMobilePromptMaxHeight,
+  getMobileWriterPlaceholder,
+  type AITaskWriterContainerProps,
+  type AIOptionPrompt,
+} from "./aiTaskWriterHelpers";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 
 import styles from "@/styles/tiptap.module.scss";
@@ -62,18 +67,7 @@ import { notifyError } from "@/lib/errors/userError";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9010_TASK_WRITER_MEMORY_FLAG } from "@/lib/flags/definitions/htpr-9010-task-writer-memory";
 
-const AITaskWriterContainer: React.FC<
-  IAITaskWriterContainerProps & {
-    autoTrigger?: boolean;
-    initialPrompt?: string;
-    projectLabels?: import("@/models/model").ILabel[];
-    projectSections?: { id?: number; section_title?: string }[];
-    projectAssignees?: (
-      | import("@/models/model").IUser
-      | import("@/models/model").IAgent
-    )[];
-  }
-> = ({
+const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = ({
   id,
   AISaveHandler,
   EscapeHandler,
@@ -155,13 +149,7 @@ const AITaskWriterContainer: React.FC<
   const writerViewport = useMobileVisualViewport(isMobile);
   const writerPanelRef = useRef<HTMLDivElement>(null);
   useRevealWriterResponse(writerPanelRef, Boolean(currentDisplayResponse), Boolean(isMobile));
-  const mobilePromptMaxHeight =
-    isMobile && writerViewport
-      ? Math.max(
-          96,
-          Math.min(240, Math.floor(writerViewport.visibleHeight * 0.32)),
-        )
-      : undefined;
+  const mobilePromptMaxHeight = getMobilePromptMaxHeight(isMobile, writerViewport);
 
   useAutosizeTextArea(
     textAreaRef.current,
@@ -342,12 +330,7 @@ const AITaskWriterContainer: React.FC<
 
   const handleAIOptionCallback = useCallback(
     async (
-      optionPrompt:
-        | string
-        | "Accept"
-        | "AcceptDescOnly"
-        | "AcceptDescTitle"
-        | "AcceptAll",
+      optionPrompt: AIOptionPrompt,
       loadingTextParam = ""
     ) => {
       const currentItem = getCurrentResponseItem();
@@ -585,12 +568,10 @@ const AITaskWriterContainer: React.FC<
     </>
   ) : null;
 
-  let mobileWriterPlaceholder: string | undefined;
-  if (isMobileCreateFlow) {
-    mobileWriterPlaceholder = mobileCreateTask?.formSummary
-      ? "Say what is missing, or just hit the mic…"
-      : "Tap to type, or hit the mic and just talk…";
-  }
+  const mobileWriterPlaceholder = getMobileWriterPlaceholder(
+    isMobileCreateFlow,
+    mobileCreateTask,
+  );
 
   let sendButtonColorClassName: string | undefined;
   if (isMobileCreateFlow) {

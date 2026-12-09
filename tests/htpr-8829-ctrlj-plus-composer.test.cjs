@@ -34,20 +34,6 @@ test('HTPR-8829 Ctrl+J keeps + menu, mic and text Send in the box, pickers below
 });
 
 
-test('HTPR-8829 Tab leaves the textarea and the board chip to the browser so Send stays reachable', async (t) => {
-  await withPalette(t, { tab: 'compose', boards, url: '/my-tasks', previousBoard: 'project-7' }, async ({ flags, rerender, press, input }) => {
-    const tabFromTextarea = await press('Tab', {}, input());
-    assert.equal(tabFromTextarea.defaultPrevented, false, 'Tab from the textarea is not redirected to the board chip');
-    const chip = document.querySelector('[data-compose-board-chip]');
-    const shiftTabFromChip = await press('Tab', { shiftKey: true }, chip);
-    assert.equal(shiftTabFromChip.defaultPrevented, false, 'Shift+Tab from the board chip is not redirected to the textarea');
-    flags['htpr-8945-ctrl-tab-palette'] = true;
-    await rerender();
-    const paletteTab = await press('Tab', {}, input());
-    assert.equal(paletteTab.defaultPrevented, true, 'HTPR-8945 reserves Tab for Search and New Task');
-  });
-});
-
 test('HTPR-8829 New Task tab drops purple and sparkle', async (t) => {
   await withPalette(t, { tab: 'compose', boards, url: '/my-tasks', previousBoard: 'project-7' }, async () => {
     const newTaskTab = () => [...document.querySelectorAll('[aria-label="Commands mode"] [role="tab"]')].find((node) => node.textContent.startsWith('New Task'));

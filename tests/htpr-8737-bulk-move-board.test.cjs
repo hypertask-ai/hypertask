@@ -128,10 +128,10 @@ test('board moves accept 500 selections and stop 501 before sending', async () =
       '@/utils/helperFunctions/helperFunctions': { returnIfModalOrInputActive: () => false },
       '@/lib/boardSync/reconcileActiveBoardQuery': { reconcileActiveBoardQuery: async () => {} },
       'react-hot-toast': { default: { error: message => errors.push(message), success: () => {} } },
-      'axios': { default: { post: async (url, body) => {
+      '@/lib/httpClient': { postJson: async (url, body) => {
         requests.push({ url, body });
-        return { data: { movedIds: body.ids, failedIds: [], issues: [] } };
-      } } },
+        return { movedIds: body.ids, failedIds: [], issues: [] };
+      } },
     });
     const { KanbanBulkSelectionProvider, useKanbanBulkSelection } = loadUI('src/lib/contexts/Kanban/BulkSelectionContext.tsx');
     function Probe() { selection = useKanbanBulkSelection(); return null; }

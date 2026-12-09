@@ -15,6 +15,7 @@ const FilterHeader: React.FC<{ currentProject: IProject }> = ({
     getActiveFiltersFromProject(currentProject).addedFilters;
   return (
     <HeaderIconWrapper
+      label="Show filter options"
       className={activeFilters.length > 0 ? "board-header-icon-active" : undefined}
       onClick={() =>
         setShowCommands({ show: true, mode: CommandMode.ShowFilterHTC })

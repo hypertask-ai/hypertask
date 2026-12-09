@@ -24,6 +24,7 @@ export const InviteTeamButton: React.FC<InviteTeamButtonProps> = ({
   return (
     <>
       <HeaderIconWrapper
+        label={isTrialUser && !isMobile ? undefined : "Invite team members"}
         className={cn(
           " hover:text-icon-hover-gray text-white-black",
           CLASS_NAME_CONSTANTS.inviteTeamButton,

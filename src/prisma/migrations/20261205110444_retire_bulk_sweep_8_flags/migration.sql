@@ -1,0 +1,13 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7042-neon-work-avoidance';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7480-comment-skill-run';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7611-comment-parts-one-pass';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7659-archive-every-send';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7792-reply-inbox';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8826-blocked-by-me-list';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9017-smart-page-search';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9399-archived-board-tickets';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9016-comment-copy-labels';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9071-inbox-zero-image';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9078-sidebar-chat-shortcuts';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9245-chat-waits-for-saved-switches';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9276-unlink-pull-request';

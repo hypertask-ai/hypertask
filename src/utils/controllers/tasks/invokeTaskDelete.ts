@@ -5,6 +5,7 @@ import {
   cancelAgentMutationLeaseForHumanOverride,
 } from "@/lib/mcp/tasks/agentMutationFence";
 import { Prisma } from "@prisma/client";
+import { HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG, isFeatureEnabled } from "@/lib/flags";
 import { broadcastInboxForTask } from "@/utils/controllers/notifications/broadcastInboxForTask";
 import {
   deleteManyCommentsInTurbopuffer,
@@ -19,6 +20,7 @@ type TaskTreeRow = {
 
 type LockedTaskDeleteRow = {
   id: number;
+  userId: number;
   status: string;
   permanentlyDeleteAt: Date | null;
   hardDeleteProcessingAt: Date | null;
@@ -27,7 +29,13 @@ type LockedTaskDeleteRow = {
 type HardDeleteClaim = {
   taskIds: number[];
   claimedAt: Date;
+  ownerUserId: number;
 };
+
+type AtomicChildDelete = (
+  tx: Prisma.TransactionClient,
+  taskIds: number[],
+) => Promise<unknown>;
 
 async function claimTaskTreeForHardDelete(
   taskId: number,
@@ -63,7 +71,7 @@ async function claimTaskTreeForHardDelete(
       }
 
       const rows = await tx.$queryRaw<LockedTaskDeleteRow[]>`
-      SELECT id, status, "permanentlyDeleteAt", "hardDeleteProcessingAt"
+      SELECT id, "userId", status, "permanentlyDeleteAt", "hardDeleteProcessingAt"
       FROM "Task"
       WHERE id IN (${Prisma.join(taskIds)})
       ORDER BY id
@@ -115,7 +123,7 @@ async function claimTaskTreeForHardDelete(
       if (claimed.count !== taskIds.length) {
         throw new Error("Task tree changed while acquiring its hard-delete claim");
       }
-      return { taskIds, claimedAt };
+      return { taskIds, claimedAt, ownerUserId: root?.userId ?? 0 };
     },
     { timeout: 30_000 },
   );
@@ -125,7 +133,7 @@ export const claimAndInvokeTaskDelete = async (taskId: number) => {
   const claim = await claimTaskTreeForHardDelete(taskId, { requireDue: true });
 
   if (!claim) return "skipped";
-  return invokeClaimedTaskDelete(taskId, claim);
+  return invokeClaimedTaskDelete(taskId, claim, claim.ownerUserId);
 };
 
 export const permanentlyDeleteTask = async (
@@ -138,12 +146,22 @@ export const permanentlyDeleteTask = async (
   });
 
   if (!claim) return "skipped";
-  return invokeClaimedTaskDelete(taskId, claim);
+  return invokeClaimedTaskDelete(taskId, claim, actingUserId);
 };
 
-async function invokeClaimedTaskDelete(taskId: number, claim: HardDeleteClaim) {
+async function invokeClaimedTaskDelete(
+  taskId: number,
+  claim: HardDeleteClaim,
+  flagUserId: number,
+) {
   try {
-    const result = await invokeTaskDelete(taskId, claim);
+    const atomicCleanup = await isFeatureEnabled(
+      HTPR_10124_ATOMIC_TASK_CLEANUP_FLAG,
+      flagUserId,
+    );
+    const result = atomicCleanup
+      ? await deleteClaimedTaskTreeAtomically(claim)
+      : await invokeTaskDelete(taskId, claim);
     if (result === "error") {
       await releaseHardDeleteClaim(claim);
     }
@@ -163,6 +181,126 @@ async function releaseHardDeleteClaim(claim: HardDeleteClaim) {
     },
     data: { hardDeleteProcessingAt: null },
   });
+}
+
+const ATOMIC_TASK_CHILD_DELETES: AtomicChildDelete[] = [
+  (tx, taskIds) => tx.readStatus.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.notification.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.reaction.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.attachment.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.comment.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.taskLabel.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.priority.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.estimate.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.reminder.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.drafts.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.assignees.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.follower.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.description.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.taskSharing.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) =>
+    tx.taskRelations.deleteMany({
+      where: { OR: [{ sourceTaskId: { in: taskIds } }, { targetTaskId: { in: taskIds } }] },
+    }),
+  (tx, taskIds) => tx.task_Summary.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.taskReadState.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.savedContent.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.taskMute.deleteMany({ where: { taskId: { in: taskIds } } }),
+  (tx, taskIds) => tx.customFieldValue.deleteMany({ where: { taskId: { in: taskIds } } }),
+];
+
+async function deleteClaimedTaskTreeAtomically(
+  claim: HardDeleteClaim,
+): Promise<"success" | "error"> {
+  const { taskIds, claimedAt } = claim;
+  let notificationOwners: { taskId: number | null; userId: number }[] = [];
+  try {
+    notificationOwners = await prisma.$transaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<
+          Array<{ id: number; status: string; hardDeleteProcessingAt: Date | null }>
+        >`
+          SELECT id, status, "hardDeleteProcessingAt"
+          FROM "Task"
+          WHERE id IN (${Prisma.join(taskIds)})
+          ORDER BY id
+          FOR UPDATE
+        `;
+        if (
+          locked.length !== taskIds.length ||
+          locked.some((row) => row.status !== "Deleted" || row.hardDeleteProcessingAt?.getTime() !== claimedAt.getTime())
+        ) {
+          throw new Error("Task hard-delete claim changed");
+        }
+
+        const owners = await tx.notification.findMany({
+          where: { taskId: { in: taskIds } },
+          select: { taskId: true, userId: true },
+          distinct: ["taskId", "userId"],
+        });
+
+        for (const deleteChildren of ATOMIC_TASK_CHILD_DELETES) {
+          await deleteChildren(tx, taskIds);
+        }
+
+        await tx.$queryRaw`
+          SELECT id FROM "Page"
+          WHERE "taskId" IN (${Prisma.join(taskIds)})
+            OR id IN (SELECT "pageId" FROM "PageTaskLink" WHERE "taskId" IN (${Prisma.join(taskIds)}))
+          ORDER BY id
+          FOR UPDATE
+        `;
+        const pages = await tx.page.findMany({
+          where: { taskId: { in: taskIds } },
+          select: {
+            id: true,
+            links: {
+              where: { removedAt: null, taskId: { notIn: taskIds }, task: { status: { not: "Deleted" } } },
+              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+              take: 1,
+              select: { taskId: true },
+            },
+          },
+        });
+        for (const page of pages) {
+          await tx.page.update({ where: { id: page.id }, data: { taskId: page.links[0]?.taskId ?? null } });
+        }
+
+        await tx.task.updateMany({
+          where: { id: { in: taskIds }, parentTaskId: { not: null } },
+          data: { parentTaskId: null },
+        });
+
+        const deleted = await tx.task.deleteMany({
+          where: { id: { in: taskIds }, status: "Deleted", hardDeleteProcessingAt: claimedAt },
+        });
+        if (deleted.count !== taskIds.length) {
+          throw new Error("Task hard-delete claim changed");
+        }
+        return owners;
+      },
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    console.log("🚀 ~ deleteClaimedTaskTreeAtomically ~ error:", error);
+    return "error";
+  }
+
+  for (const id of taskIds) {
+    await Promise.resolve(deleteManyCommentsInTurbopuffer(id)).catch((error) =>
+      console.log("🚀 ~ deleteManyCommentsInTurbopuffer ~ error:", error),
+    );
+    deleteTaskInTurbopuffer(id);
+  }
+  const ownersByTask = new Map<number, number[]>();
+  for (const { taskId, userId } of notificationOwners) {
+    if (taskId == null) continue;
+    ownersByTask.set(taskId, [...(ownersByTask.get(taskId) ?? []), userId]);
+  }
+  for (const [taskId, userIds] of ownersByTask) {
+    void broadcastInboxForTask(taskId, userIds);
+  }
+  return "success";
 }
 
 const invokeTaskDelete = async (taskId: number, claim: HardDeleteClaim) => {

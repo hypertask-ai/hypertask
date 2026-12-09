@@ -1,11 +1,11 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_9017_SMART_PAGE_SEARCH_FLAG } from "@/lib/flags/definitions/htpr-9017-smart-page-search";
 import turbopuffer, { turbopufferNamespaces } from "@/lib/turbopuffer";
 import {
   buildProjectFilter,
   embedQueryForSearch,
   getMultiQueryRows,
   type TurbopufferPageRow,
+  type SearchBm25RankBy,
+  type TurbopufferSearchNamespace,
 } from "@/utils/controllers/turbopuffer/turbopufferHelper";
 
 const PAGE_INCLUDE_ATTRIBUTES = ["title", "contentText", "projectId", "projectTitle", "updatedAt"];
@@ -18,7 +18,7 @@ type SearchPagesParams = {
   topK?: number;
 };
 
-const buildPageBm25RankBy = (query: string) => [
+const buildPageBm25RankBy = (query: string): SearchBm25RankBy => [
   "Sum",
   [
     ["Product", [4, ["title", "BM25", query, { last_as_prefix: true }]]],
@@ -33,24 +33,16 @@ function normalizePageRow(row: TurbopufferPageRow): TurbopufferPageRow {
   };
 }
 
-export async function smartPageSearchEnabled(userId: number): Promise<boolean> {
-  if (await isFeatureEnabled(HTPR_9017_SMART_PAGE_SEARCH_FLAG, userId)) return true;
-  return false;
-}
-
 export async function searchPagesInTurbopuffer({
   searchQuery,
   projectIds,
-  userId,
   topK = PAGE_SEARCH_RESULT_LIMIT,
 }: SearchPagesParams): Promise<TurbopufferPageRow[]> {
-  if (!await smartPageSearchEnabled(userId)) return [];
-
   const query = searchQuery.trim();
   const projectFilter = buildProjectFilter(projectIds);
   if (!query || !projectFilter) return [];
 
-  const namespace = turbopuffer.namespace(turbopufferNamespaces.page.name);
+  const namespace = turbopuffer.namespace(turbopufferNamespaces.page.name) as TurbopufferSearchNamespace;
   const bm25Query = {
     rank_by: buildPageBm25RankBy(query),
     top_k: topK,
@@ -77,7 +69,7 @@ export async function searchPagesInTurbopuffer({
           bm25Query,
         ],
         rerank_by: ["RRF"],
-      } as any);
+      });
 
       return getMultiQueryRows<TurbopufferPageRow>(response)
         .slice(0, topK)
@@ -91,8 +83,8 @@ export async function searchPagesInTurbopuffer({
   }
 
   try {
-    const response = await namespace.query(bm25Query as any);
-    return ((response.rows ?? []) as unknown as TurbopufferPageRow[])
+    const response = await namespace.query(bm25Query);
+    return ((response.rows ?? []) as TurbopufferPageRow[])
       .slice(0, topK)
       .map(normalizePageRow);
   } catch (error) {

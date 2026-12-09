@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { encryptByokSecret, decryptByokSecret } from "@/lib/crypto/byokCipher";
 import { maskByokSecret } from "@/lib/crypto/maskByokSecret";
@@ -13,6 +14,12 @@ import {
 } from "@/lib/agents/visibility";
 
 const UNSUPPORTED_AGENT_PROVIDERS = new Set<string>(["custom", "baseten"]);
+
+const providerKeyBodySchema = z.object({
+  provider: z.string().min(1),
+  apiKey: z.string(),
+  enabled: z.boolean().optional(),
+});
 
 function isAgentProviderKey(value: unknown): value is TByokProviderKey {
   return isByokProviderKey(value) && !UNSUPPORTED_AGENT_PROVIDERS.has(value);
@@ -103,24 +110,37 @@ export async function PUT(
     );
   }
 
-  let body: { provider?: unknown; apiKey?: unknown; enabled?: unknown };
-  try {
-    body = await request.json();
-  } catch {
+  const body: unknown = await request.json().catch(() => null);
+  if (body === null) {
     return NextResponse.json(
       { success: false, error: "Invalid JSON body" },
       { status: 400 },
     );
   }
 
-  if (!isAgentProviderKey(body.provider)) {
+  const parsed = providerKeyBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          parsed.error.issues[0]?.path[0] === "apiKey"
+            ? "apiKey required"
+            : "Unsupported provider",
+      },
+      { status: 400 },
+    );
+  }
+
+  const { provider } = parsed.data;
+  if (!isAgentProviderKey(provider)) {
     return NextResponse.json(
       { success: false, error: "Unsupported provider" },
       { status: 400 },
     );
   }
 
-  const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+  const apiKey = parsed.data.apiKey.trim();
   if (!apiKey) {
     return NextResponse.json(
       { success: false, error: "apiKey required" },
@@ -128,12 +148,12 @@ export async function PUT(
     );
   }
 
-  const enabled = body.enabled === undefined ? true : body.enabled === true;
+  const enabled = parsed.data.enabled ?? true;
 
   const result = await upsertOwnedAgentProviderKey({
     agentId: access.agentId,
     userId: access.userId,
-    provider: body.provider,
+    provider,
     ciphertext: encryptByokSecret(apiKey),
     enabled,
   });
@@ -146,7 +166,7 @@ export async function PUT(
 
   return NextResponse.json({
     success: true,
-    provider: body.provider,
+    provider,
     enabled,
     maskedKey: maskByokSecret(apiKey),
     visibility: result.visibility,

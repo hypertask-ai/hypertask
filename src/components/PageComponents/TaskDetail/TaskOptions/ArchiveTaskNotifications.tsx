@@ -2,7 +2,6 @@ import Tooltip from "@/components/Common/Tooltip";
 import { Archive } from "lucide-react";
 
 interface ArchiveTaskNotificationProps {
-    selected:boolean;
     navigateToNextTask: (archiveNotification?: boolean, navigate?: boolean) => string | undefined
   }
 
@@ -15,7 +14,9 @@ const ArchiveTaskNotification:React.FC<ArchiveTaskNotificationProps> = (
             <div>
 
                 <button
-                    className={` hidden relative group ${props.selected?"sm:block":"sm:block"}`}
+                    type="button"
+                    aria-label="Remove notification"
+                    className="hidden relative group min-h-6 min-w-6 -m-0.5 items-center justify-center sm:flex"
                     onClick={()=>props.navigateToNextTask(true,true)} 
 
                 >

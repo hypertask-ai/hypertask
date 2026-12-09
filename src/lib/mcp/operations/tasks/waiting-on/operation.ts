@@ -1,3 +1,5 @@
+import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport';
+import { refusalOf, refusalResponse } from '@/lib/api/refusal';
 import { NextRequest, NextResponse } from "next/server";
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
@@ -65,7 +67,9 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ success: true, task: result.body }, { status: result.status });
     } catch (error) {
-      console.error("/api/mcp/tasks/waiting-on", error);
+      const refusal = refusalOf(error);
+      if (refusal) return refusalResponse(refusal);
+      reportMcpOperationCrash(request, error);
       return NextResponse.json({ success: false, error: "Internal server error" }, { status: 500 });
     }
   })(request);

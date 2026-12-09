@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG } from "@/lib/flags/definitions/htpr-7290-durable-signup-identify";
 import { decideSignupIdentityLink, strictestConsent, type SignupIdentityContext, type SignupLinkDecision } from "@/lib/analytics/signupIdentity";
 import { consumeSignupContext, warnSignupContextUnavailable } from "@/lib/auth/signupAttributionContext";
-import { recordServerCapture, scheduleAnalytics } from "./signupAnalytics";
+import { scheduleAnalytics } from "./signupAnalytics";
 import { deliverAnalyticsOutbox } from "./analyticsOutbox";
 
 export function signupIdentityUuid(userId: number): string {
@@ -50,7 +48,7 @@ export async function recordSignupIdentityLink(
     const decision: SignupLinkDecision = context && strictestConsent("all", cookieHeader) !== "all"
       ? { link: false, reason: "consent_withdrawn", attribution: {}, attributionStatus: "withheld" }
       : decideSignupIdentityLink(userId, context);
-    if (decision.link && await isFeatureEnabled(HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG, userId)) {
+    if (decision.link) {
       let row;
       try {
         row = await queueSignupIdentify(userId, decision.anonymousId);
@@ -59,13 +57,6 @@ export async function recordSignupIdentityLink(
       }
       if (!row) return unlinked(decision, "anonymous_id_already_linked");
       if (!row.deliveredAt) scheduleAnalytics(() => deliverAnalyticsOutbox(row));
-    } else if (decision.link) {
-      recordServerCapture({
-        distinctId: String(userId),
-        event: "$identify",
-        properties: { $anon_distinct_id: decision.anonymousId },
-        uuid: signupIdentityUuid(userId),
-      });
     } else {
       console.warn("[signup-identity] unlinked", { reason: decision.reason });
     }

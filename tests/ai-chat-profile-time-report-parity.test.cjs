@@ -2,31 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("./helpers/chat-stream-source.cjs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const route = read("src/app/api/ai/chat/stream/route.ts");
 
 function loadProfileNormalizer() {
-  const source = read("src/utils/controllers/users/updateOwnProfile.ts");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    loaded,
-    loaded.exports,
-    (request) => {
-      if (request === "@/lib/prisma") return { default: {} };
-      throw new Error(`Unexpected import: ${request}`);
-    },
-  );
-  return loaded.exports;
+  return loadModule("src/utils/controllers/users/updateOwnProfile.ts", { "@/lib/prisma": { default: {} } });
 }
 
 function toolBody(toolName) {
