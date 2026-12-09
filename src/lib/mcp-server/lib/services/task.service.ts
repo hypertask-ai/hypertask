@@ -631,20 +631,10 @@ export class TaskService {
         sectionId: validatedInput.section_id,
       });
 
-      const body: Record<string, unknown> = {
-        project_id: taskInput.project_id,
-        title: taskInput.title,
-      };
-      if (taskInput.description !== undefined) body.description = taskInput.description;
-      if (taskInput.content_type !== undefined) body.content_type = taskInput.content_type;
-      if (taskInput.inline_images !== undefined) body.inline_images = taskInput.inline_images;
-      if (taskInput.section_id !== undefined) body.section_id = taskInput.section_id;
-      if (taskInput.priority !== undefined) body.priority = taskInput.priority;
-      if (taskInput.estimate !== undefined) body.estimate = taskInput.estimate;
-      if (taskInput.labels !== undefined) body.labels = taskInput.labels;
-      if (taskInput.due_date !== undefined) body.due_date = taskInput.due_date;
-      if (taskInput.parent_task_id !== undefined) body.parent_task_id = taskInput.parent_task_id;
-      if (taskInput.assignee !== undefined) body.assignee = taskInput.assignee;
+      const body: Record<string, unknown> = { project_id: taskInput.project_id };
+      for (const key of ['title', 'description', 'content_type', 'inline_images', 'section_id', 'priority', 'estimate', 'labels', 'due_date', 'parent_task_id', 'assignee', 'compose', 'prompt', 'custom_instructions'] as const) {
+        if (taskInput[key] !== undefined) body[key] = taskInput[key];
+      }
 
       const idempotencyKey = idempotencyKeyForInvocation(
         'create_task',

@@ -28,3 +28,30 @@ test("navigation preserves inbox context with and without moving to the next tas
   assert.deepEqual(helpers.saveContentNavigation(true, true, "inbox", false, "Archive"), { archiveNotification: true, shouldNavigate: true, remindMe: false, force: "forceNavigate", inboxFlow: "inbox", markAsDone: false, taskStatus: "Archive" });
   assert.deepEqual(helpers.saveContentNavigation(false, false, undefined, undefined, "Normal"), { archiveNotification: false, shouldNavigate: false, remindMe: undefined, force: undefined, inboxFlow: undefined, markAsDone: undefined, taskStatus: "Normal" });
 });
+
+test("comment builders keep the description update shape and the per-user stack map", () => {
+  const user = { id: 5, displayName: "Val", photoURL: "photo" };
+  const update = helpers.descriptionUpdateCommentEntry({ id: "c1", seen: [5] }, 42, user);
+  assert.deepEqual([update.text, update.taskId, update.creator, update.activity.data.fromUserId], ["", 42, { displayName: "Val", photoURL: "photo", id: 5 }, 5]);
+  assert.ok(update.createdAt instanceof Date);
+  assert.deepEqual(helpers.createdCommentEntry({ id: "c2" }, "html", user, [{ fileName: "f" }]), { id: "c2", text: "html", creator: { displayName: "Val", photoURL: "photo", id: 5 }, attachments: [{ fileName: "f" }] });
+  assert.deepEqual(helpers.commentStackMap([{ id: 1, seen: [5] }, { id: 2, seen: [] }, { id: 3 }], 5, "stack"), { 0: "stack", 1: false });
+});
+
+test("comment update payload serializes attachments only when they are being replaced", () => {
+  const attachment = { fileType: "text/plain", fileSource: "/f", fileName: "f", fileSize: "1", id: 9 };
+  assert.deepEqual(helpers.commentUpdatePayload("html", { id: 5 }, "c1", 42, [attachment], true), { text: "html", creatorId: 5, commentId: "c1", taskId: 42, attachments: [{ fileType: "text/plain", fileSource: "/f", fileName: "f", fileSize: "1" }], replaceAttachments: true });
+  assert.deepEqual(helpers.commentUpdatePayload("html", {}, "c1", 42, [attachment], false).attachments, undefined);
+});
+
+test("embed titles, anchor urls and agent mentions keep the saved shapes", () => {
+  assert.equal(helpers.embedUrlTitle("https://www.figma.com/embed?embed_title=Design%20One"), "Figma Embed: Design One");
+  assert.equal(helpers.embedUrlTitle("https://www.loom.com/embed/abc?x=1"), "Loom Recording: abc");
+  assert.equal(helpers.embedUrlTitle("https://www.youtube.com/embed/v?si=id-1"), "YouTube Video: id");
+  assert.equal(helpers.embedUrlTitle("https://example.com/x"), "Embedded Content");
+  assert.equal(helpers.embedUrlTitle("not a url"), "Embedded Content");
+  assert.deepEqual(helpers.collectAnchorUrls([{ getAttribute: () => "/x", innerText: "X" }, { getAttribute: () => null, innerText: "" }]), [{ url: "/x", title: "X" }]);
+  const doc = { querySelectorAll: () => [{ getAttribute: () => "agent-7" }, { getAttribute: () => "agent-7" }, { getAttribute: () => "agent-8" }, { getAttribute: () => "task-9" }, { getAttribute: () => null }] };
+  assert.deepEqual(helpers.agentMentionIds(doc, 42), ["7", "8"]);
+  assert.deepEqual(helpers.agentMentionIds(doc, undefined), []);
+});
