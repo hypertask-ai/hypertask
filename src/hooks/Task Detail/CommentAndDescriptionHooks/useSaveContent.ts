@@ -4,10 +4,8 @@ import { hasHaikuByokProviderFlags } from "@/lib/byokSelectedProviderGate";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiDefaultModelContext } from "@/hooks/useAiDefaultModelContext";
 import { useTaskContext } from "@/lib/contexts/TaskDetail/TaskProvider";
-import { measuredSizeNumber } from "@/lib/attachments/measuredSize";
 import {
   IAttachment,
-  IComment,
   IEditorAttachmentFile,
   ITeamByokApiKey,
   IUrl,
@@ -24,10 +22,10 @@ import {
   updateTask,
 } from "@/utils/api/Task Detail";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
+import { postJsonWithResponse } from "@/lib/httpClient";
 import { useContext } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
-import axios from "axios";
 import { useRecoilState } from "@/lib/state";
 import { currentProjectAtom, currentUserAtom } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -55,12 +53,20 @@ import { uploadSingleFileViaApi } from "@/lib/storage/uploadViaApi";
 import { UploadTooLargeError } from "@/lib/storage/uploadLimits";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import {
+  agentMentionIds,
+  blobToBase64,
   buildDescriptionAttachments,
   buildCommentAttachment,
+  collectAnchorUrls,
+  commentAttachmentUrls,
+  commentStackMap,
+  commentUpdatePayload,
+  createdCommentEntry,
+  descriptionUpdateCommentEntry,
+  embedUrlTitle,
   saveContentTaskIds,
   saveContentNavigation,
   uniqueSaveContentFollowers,
-  savedCommentAttachmentFields,
 } from "./saveContentHelpers";
 
 export default function useSaveContent() {
@@ -282,40 +288,7 @@ export default function useSaveContent() {
           }
         });
 
-        const agentSpans = doc.querySelectorAll('[data-label^="agent"]');
-        const seenAgentIds = new Set<string>();
-        agentSpans.forEach((agentSpan) => {
-          try {
-            const dataLabel = agentSpan.getAttribute("data-label");
-            if (!dataLabel) return;
-            const agentId = dataLabel.startsWith('agent-') ? dataLabel.slice('agent-'.length) : undefined;
-            if (!agentId || !currentTask?.id || seenAgentIds.has(agentId)) return;
-          
-            seenAgentIds.add(agentId);
-            agentMentions.push(agentId);
-          } catch (error) {
-            console.log("🚀 ~ processHtml ~ error processing agent mentions:", error);
-          }
-        });
-
-        const blobToBase64 = async (url: string): Promise<string> => {
-          try {
-            const response = await fetch(url);
-            if (!response.ok) {
-              throw new Error(`Failed to fetch blob: ${response.statusText}`);
-            }
-            const blob = await response.blob();
-            return new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onerror = reject;
-              reader.onloadend = () => resolve(reader.result as string);
-              reader.readAsDataURL(blob);
-            });
-          } catch (error) {
-            console.error("Error converting blob to base64:", error);
-            throw error;
-          }
-        };
+        agentMentions.push(...agentMentionIds(doc, currentTask?.id));
 
         const convertImages = async (): Promise<void> => {
           for (const imgTag of imgTags) {
@@ -358,36 +331,7 @@ export default function useSaveContent() {
               const url = embed.getAttribute("src");
               if (!url || urlsArray.includes(url)) return;
 
-              let title = "Embedded Content";
-
-              try {
-                const urlObj = new URL(url);
-
-                if (urlObj.hostname.includes("figma.com")) {
-                  const embedTitle = urlObj.searchParams.get("embed_title");
-                  title = embedTitle
-                    ? `Figma Embed: ${decodeURIComponent(embedTitle)
-                        .replace(/\s+/g, " ")
-                        .trim()}`
-                    : "Figma Design";
-                } else if (urlObj.hostname.includes("loom.com")) {
-                  const videoId = url
-                    .split("/")
-                    .filter(Boolean)
-                    .pop()
-                    ?.split("?")[0];
-                  title = `Loom Recording: ${videoId}`;
-                } else if (urlObj.hostname.includes("youtube.com")) {
-                  const videoId =
-                    urlObj.searchParams.get("si")?.split("-")[0] ||
-                    url.split("/").pop();
-                  title = `YouTube Video: ${videoId}`;
-                }
-              } catch (urlError) {
-                console.error("Error parsing embed URL:", urlError);
-              }
-
-              addUrlIfUnique(url, title);
+              addUrlIfUnique(url, embedUrlTitle(url));
             } catch (error) {
               console.error("Error processing embed:", error);
             }
@@ -396,17 +340,7 @@ export default function useSaveContent() {
 
         convertImages()
           .then(() => {
-            anchorTags.forEach((anchor) => {
-              try {
-                const url = anchor.getAttribute("href");
-                const title = anchor.innerText;
-                if (url) {
-                  addUrlIfUnique(url, title);
-                }
-              } catch (error) {
-                console.error("Error processing anchor:", error);
-              }
-            });
+            collectAnchorUrls(anchorTags).forEach(({ url, title }) => addUrlIfUnique(url, title));
 
             processEmbedUrls();
 
@@ -543,35 +477,12 @@ export default function useSaveContent() {
           const newComment: any = response.data.newComment;
           const updatedComments = [
             ...comments,
-            {
-              ...newComment,
-              text: "",
-              taskId: currentTask?.id,
-              activity: {
-                type: "TaskDescriptionUpdate",
-                data: {
-                  fromUserId: currentUser?.id!,
-                  fromUserDisplayName: currentUser?.displayName ?? "",
-                  fromUser: currentUser!,
-                },
-              },
-              creator: {
-                displayName: currentUser.displayName,
-                photoURL: currentUser.photoURL,
-                id: currentUser.id,
-              },
-              createdAt: new Date(),
-            },
+            descriptionUpdateCommentEntry(newComment, currentTask?.id, currentUser),
           ];
           const stack_: any = queryClient.getQueryData([
             globalConstants.CommentStackStatusKey,
           ]);
-          const newInitialMap: any = {};
-          updatedComments.slice(0, -1).map((item: IComment, index: number) => {
-            newInitialMap[index] = item.seen?.includes(currentUser.id)
-              ? stack_?.stack
-              : false;
-          });
+          const newInitialMap: any = commentStackMap(updatedComments, currentUser.id, stack_?.stack);
           setComments(updatedComments);
           queryClient.setQueryData(
             [globalConstants.CommentsTQPrefixKey, currentTask?.id],
@@ -632,15 +543,7 @@ export default function useSaveContent() {
 
         const shouldSyncAttachments = attachments !== undefined;
         let attachmentObjectsToPush = comment.attachments ?? [];
-        let attachmentUrls: IUrl[] = attachmentObjectsToPush.map(
-          (attachment) => ({
-            TaskId: currentTask.id,
-            urlString: attachment.fileSource,
-            Attachment: true,
-            title: attachment.fileName,
-            fileSize: measuredSizeNumber(attachment.fileSize),
-          }),
-        );
+        let attachmentUrls: IUrl[] = commentAttachmentUrls(attachmentObjectsToPush, currentTask.id);
         if (shouldSyncAttachments) {
           const uploadedAttachments = await Promise.all(
             attachments.map(async (attachment) => {
@@ -665,16 +568,7 @@ export default function useSaveContent() {
           attachmentUrls = uploaded.AttachmentUrls;
         }
         const urlsToSave = [...(result.urls ?? []), ...attachmentUrls];
-        const updatedComment = {
-          text: result.html,
-          creatorId: currentUser?.id,
-          commentId: id,
-          taskId: currentTask?.id,
-          attachments: shouldSyncAttachments
-            ? savedCommentAttachmentFields(attachmentObjectsToPush)
-            : undefined,
-          replaceAttachments: shouldSyncAttachments,
-        };
+        const updatedComment = commentUpdatePayload(result.html, currentUser, id, currentTask?.id, attachmentObjectsToPush, shouldSyncAttachments);
 
         const response = await updateComment(updatedComment, urlsToSave, id);
         if (result.hyperMention)
@@ -776,7 +670,7 @@ export default function useSaveContent() {
       console.log("🚀 ~ useSaveContent ~ result:", result);
       let data: any;
       try {
-        ({ data } = await axios.post("/api/comments/create", {
+        ({ data } = await postJsonWithResponse("/api/comments/create", {
           text: result.html,
           creatorId: currentUser?.id,
           taskId: mentionTaskId,
@@ -843,19 +737,9 @@ export default function useSaveContent() {
       invalidateUserDrafts();
 
       if (data) {
-        const newInitialMap: any = {};
         const updatedComments = [
           ...comments,
-          {
-            ...data,
-            text: result.html,
-            creator: {
-              displayName: currentUser.displayName,
-              photoURL: currentUser.photoURL,
-              id: currentUser.id,
-            },
-            attachments: AttachmentObjectsToPush,
-          },
+          createdCommentEntry(data, result.html, currentUser, AttachmentObjectsToPush),
         ];
         setComments(updatedComments);
         window.dispatchEvent(
@@ -867,11 +751,7 @@ export default function useSaveContent() {
         const stack_: any = queryClient.getQueryData([
           globalConstants.CommentStackStatusKey,
         ]);
-        updatedComments.slice(0, -1).map((item: IComment, index: number) => {
-          newInitialMap[index] = item.seen?.includes(currentUser.id)
-            ? stack_?.stack
-            : false;
-        });
+        const newInitialMap: any = commentStackMap(updatedComments, currentUser.id, stack_?.stack);
 
         queryClient.setQueryData(
           [globalConstants.CommentsTQPrefixKey, currentTask?.id],
@@ -980,7 +860,7 @@ export default function useSaveContent() {
               source,
             };
           }
-          await axios.post("/api/tasks/uploadFinalize", {
+          await postJsonWithResponse("/api/tasks/uploadFinalize", {
             action: "verify-task-attachments",
             taskId: currentTask?.id,
             sources: attachments.map((attachment) => attachment.file.source),
