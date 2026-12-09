@@ -178,11 +178,12 @@ test(`rename and delete exact patches, same cache behavior and failure settling`
   const write = async (...args) => { calls.push(["write", ...args]); if (failure) throw new Error("denied"); };
   const fn = declaration("src/components/Modals/commands/manageColumn.tsx", "handleSectionUpdateVis", {
     writeSection: (...args) => write(...args),
-    sections: [section], updating: false, lastColumnDeleteMessage: false, noEmptyBoardFlash: false, title: "Renamed", ticketsFinished: true, currentUser: { id: 985 }, currentProject: { id: 15, section: [section], sections: [section] },
+    sections: [section], updating: false, title: "Renamed", ticketsFinished: true, currentUser: { id: 985 }, currentProject: { id: 15, section: [section], sections: [section] }, refuseLastColumnDelete: () => false,
+    axios: { isAxiosError: (error) => Boolean(error && (error.isAxiosError || error.response)) },
     setUpdating: (value) => calls.push(["updating", value]),
     updateSection: (rows, updated, mode) => mode === "Delete" ? [] : rows.map((row) => ({ ...row, ...updated })),
     globalConstants: { GetAllManageColumnsPrefixKey: "manageColumns" },
-    queryClient: { getQueryData: () => [section], setQueryData: (...args) => calls.push(["cache", ...args]), refetchQueries: async (...args) => calls.push(["refetch", ...args]), invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
+    queryClient: { getQueryData: (key) => key[0] === "projectsAll" ? { updatedProjects: [] } : [section], setQueryData: (...args) => calls.push(["cache", ...args]), refetchQueries: async (...args) => calls.push(["refetch", ...args]), invalidateQueries: async (...args) => calls.push(["invalidate", ...args]) },
     updateCache: (...args) => calls.push(["updateCache", ...args]),
     setCurrentProject: (update) => calls.push(["project", typeof update === "function" ? update({ id: 15, section: [{ ...section, wipLimit: 7 }], sections: [{ ...section, wipLimit: 7 }] }) : update]),
     setEditSection() {}, console: { log() {} },

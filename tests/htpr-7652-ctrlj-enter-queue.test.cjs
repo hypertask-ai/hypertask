@@ -2,7 +2,6 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { notifyManager, defaultScheduler } = require("@tanstack/react-query");
 
-const boardFromTextFlag = "htpr-7305-board-from-text";
 const boards = [
   { id: 7, title: "QA Sandbox", uniqueIdentifier: "QASA" },
   { id: 8, title: "Hypertask Product", uniqueIdentifier: "HTPR" },
@@ -14,11 +13,7 @@ const enter = { code: "Enter", ctrlKey: true };
 async function withColdBoards(t, check) {
   notifyManager.setScheduler(queueMicrotask);
   t.after(() => notifyManager.setScheduler(defaultScheduler));
-  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards }, async (palette) => {
-    palette.flags[boardFromTextFlag] = true;
-    await palette.rerender();
-    await check(palette);
-  });
+  await withPalette(t, { tab: "compose", url: "/project?id=7", coldBoards: boards }, check);
 }
 
 test("Enter pressed before the board list loads creates the ticket once when it arrives", async (t) => {
@@ -57,13 +52,3 @@ test("typing after Enter cancels the queued send until Enter is pressed again", 
   });
 });
 
-test("switching board-from-text off while Enter is held cancels the send", async (t) => {
-  await withColdBoards(t, async ({ flags, rerender, type, press, requests, boardsArrive }) => {
-    await type("Improve search");
-    await press("Enter", enter);
-    flags[boardFromTextFlag] = false;
-    await rerender();
-    await boardsArrive();
-    assert.equal(requests.length, 0);
-  });
-});

@@ -388,11 +388,11 @@ export async function stopTimerOnAccessibleBoard(
           },
         },
       },
-      data: { endedAt },
+      data: { endedAt, pausedAt: null },
     });
     if (result.count === 0) return null;
 
-    return { ...runningEntry, endedAt };
+    return { ...runningEntry, endedAt, pausedAt: null };
   });
 }
 
