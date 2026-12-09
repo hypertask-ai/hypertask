@@ -7,6 +7,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RELAXED_RATE_LIMIT_FLAG = "htpr-10150-relaxed-mcp-rate-limits";
 
 test("command-line and agent callers skip the shared flag cache", () => {
   const { upstashFlagAudience, flagCacheSkipsUpstash } = loadModule("src/lib/flags/modeCache.ts");
@@ -589,8 +590,8 @@ test("agent and command-line calls are limited without Upstash, and a human call
   const redis = { incr: async () => { redisCalls += 1; return redisCalls; }, expire: async () => 1 };
   const { checkMcpRateLimit, rateLimitSkipsUpstash } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => redis },
-    "@/lib/flags/keys": { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count" },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => true },
+    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG, HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count" },
+    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async key => key !== RELAXED_RATE_LIMIT_FLAG },
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,
       validateMcpAuth: async () => ({ user: { id: 6 }, agentId: null, teamScope: null }),
@@ -620,7 +621,7 @@ test("with the Upstash skip off, command-line calls count in Upstash again", asy
   let redisCalls = 0;
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => ({ incr: async () => { redisCalls += 1; return redisCalls; }, expire: async () => 1, decrby: async () => 0 }) },
-    "@/lib/flags/keys": { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count" },
+    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG, HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count" },
     "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => false },
     "@/lib/flags/definitions/htpr-8978-agent-upstash-skip": { HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
     "./session": {
@@ -641,10 +642,14 @@ test("the skip flag follows the authenticated user and a failed login stays off 
   const userIds = [];
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => redisCalls, expire: async () => 1, decrby: async () => 0 }; } },
-    "@/lib/flags/keys": { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
+    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG, HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
     "@/lib/flags": {
       featureFlagCandidateUserIds: async () => null,
-      isFeatureEnabled: async (_key, userId) => { userIds.push(userId); return userId === 6; },
+      isFeatureEnabled: async (key, userId) => {
+        if (key === RELAXED_RATE_LIMIT_FLAG) return false;
+        userIds.push(userId);
+        return userId === 6;
+      },
     },
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run(), releaseFlagSnapshotUnless: () => {} },
     "./session": {
@@ -673,10 +678,14 @@ test("distinct unauthenticated command-line tokens stay bounded without resettin
   const userIds = [];
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
-    "@/lib/flags/keys": { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
+    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG, HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
     "@/lib/flags": {
       featureFlagCandidateUserIds: async () => null,
-      isFeatureEnabled: async (_key, userId) => { userIds.push(userId); return true; },
+      isFeatureEnabled: async (key, userId) => {
+        if (key === RELAXED_RATE_LIMIT_FLAG) return false;
+        userIds.push(userId);
+        return true;
+      },
     },
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run, audience) => { audiences.push(audience); return run(); }, releaseFlagSnapshotUnless: () => {} },
     "./session": {
@@ -706,8 +715,8 @@ test("unauthenticated overflow does not refuse a fresh authenticated caller", as
   let redisCalls = 0;
   const { checkMcpRateLimit } = loadModule("src/lib/mcp/auth/rateLimit.ts", {
     "@/lib/redis": { getRedis: async () => { redisCalls += 1; return { incr: async () => 1, expire: async () => 1 }; } },
-    "@/lib/flags/keys": { HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
-    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async () => true },
+    "@/lib/flags/keys": { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG: RELAXED_RATE_LIMIT_FLAG, HTPR_7462_MCP_RATELIMIT_EXACT_COUNT_FLAG: "htpr-7462-mcp-ratelimit-exact-count", HTPR_8978_AGENT_UPSTASH_SKIP_FLAG: "htpr-8978-agent-upstash-skip" },
+    "@/lib/flags": { featureFlagCandidateUserIds: async () => null, isFeatureEnabled: async key => key !== RELAXED_RATE_LIMIT_FLAG },
     "@/lib/flags/modeCache": { withFeatureFlagSnapshot: (run) => run(), releaseFlagSnapshotUnless: () => {} },
     "./session": {
       extractBearerToken: (value) => value?.replace(/^Bearer /, "") ?? null,

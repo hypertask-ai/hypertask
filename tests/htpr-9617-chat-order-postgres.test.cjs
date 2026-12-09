@@ -28,10 +28,10 @@ before(async () => {
   const url = `postgresql://ht:ht@127.0.0.1:${port}/ht_test`;
   const pull = run('docker', ['pull', image], { timeout: 300_000 });
   assert.equal(pull.status, 0, pull.stderr);
-  const start = run('docker', ['run', '-d', '--name', container, '-e', 'POSTGRES_USER=ht', '-e', 'POSTGRES_PASSWORD=ht', '-e', 'POSTGRES_DB=ht_test', '-p', `127.0.0.1:${port}:5432`, '--health-cmd', 'pg_isready -U ht -d ht_test', '--health-interval', '1s', '--health-retries', '30', image]);
+  const start = run('docker', ['run', '-d', '--name', container, '-e', 'POSTGRES_USER=ht', '-e', 'POSTGRES_PASSWORD=ht', '-e', 'POSTGRES_DB=ht_test', '-p', `127.0.0.1:${port}:5432`, '--health-cmd', 'pg_isready -h 127.0.0.1 -p 5432 -U ht -d ht_test', '--health-interval', '1s', '--health-retries', '30', image]);
   assert.equal(start.status, 0, start.stderr);
   started = true;
-  const ready = run('docker', ['exec', container, 'sh', '-c', 'for i in $(seq 1 60); do pg_isready -U ht -d ht_test && exit 0; sleep 0.5; done; exit 1']);
+  const ready = run('docker', ['exec', container, 'sh', '-c', 'for i in $(seq 1 60); do pg_isready -h 127.0.0.1 -p 5432 -U ht -d ht_test && exit 0; sleep 0.5; done; exit 1']);
   assert.equal(ready.status, 0, ready.stderr);
   const schema = run(process.execPath, [path.join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty', '--to-schema', path.join(root, 'src/prisma/schema.prisma'), '--script'], { env: { ...process.env, DATABASE_URL: url } });
   assert.equal(schema.status, 0, schema.stderr);

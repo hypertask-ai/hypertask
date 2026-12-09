@@ -7,7 +7,7 @@ import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDoc
 import { adoptInboxDocument, excludeInboxDocumentRestore } from "@/lib/firstScreen/inboxAdoption";
 import { getTicketShellSeed, type TicketShellSeed } from "@/lib/firstScreen/ticketShell";
 import type { FirstScreenFlags } from "@/lib/firstScreen/contract";
-import type { BoardDisplay } from "@/lib/firstScreen/boardDisplay";
+import { enforcedDisplaySeeder, legacyDisplaySeeder, type BoardDisplay, type DisplaySeeder, type SavedCookieBoardDisplay } from "@/lib/firstScreen/boardDisplay";
 import BoardDisplayMirror from "@/lib/firstScreen/BoardDisplayMirror";
 import FathomSignupCompleted from "@/lib/analytics/FathomSignupCompleted";
 import MobileViewFlagBridge from "@/lib/contexts/MobileViewFlagBridge";
@@ -31,7 +31,8 @@ import ThemeListener from "@/lib/contexts/ThemeListener";
 import { MobileBlockingProvider } from "@/lib/contexts/mobileBlockingContext";
 import { TourProvider } from "@/lib/contexts/TourContext";
 import { shouldDehydratePersistedQuery } from "@/utils/queryPersistence";
-import { FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { useFlag, FeatureFlagProvider, featureFlagsQueryKey } from "@/hooks/useFlag";
+import { HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG } from "@/lib/flags/keys";
 import {
   createQueryPersister,
   type DisposableQueryPersister,
@@ -69,31 +70,20 @@ const createQueryBoundary = (accountId: number | null, snapshot: BoardDocument |
   } };
 };
 
-const boardInitialValues = (snapshot: BoardDocument | null): StateInitialValues | undefined => {
-  if (!snapshot) return undefined;
-  const display = snapshot.display as BoardDisplay;
-  const values: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user], [currentProjectAtom, snapshot.data.projects.updatedProjects[0]],
-    [boardLayoutAtom, snapshot.selection.surface], [boardLayoutPreferenceAtom, display.boardLayout],
-    [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
-    [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
-    [viewTabsOrderAtom, display.board.viewTabsOrder], [tableVisibleColumnsAtom, display.board.tableColumns],
-    [tableColumnWidthsAtom, display.board.tableWidths], [tableTitleWrapAtom, display.board.tableTitleWrap],
-    [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-  if (display.board.chatWidth !== undefined && display.board.chatSidebarMode !== undefined) {
-    values.push([aiChatSidebarWidthPxAtom, display.board.chatWidth], [isAiChatSidebarModeAtom, display.board.chatSidebarMode]);
-  }
-  return values;
+const stateInitialValues = (
+  snapshot: BoardDocument | InboxDocument | null,
+  shellDisplay: SavedCookieBoardDisplay | null,
+  authenticatedUserId: number,
+  seedable: DisplaySeeder,
+): StateInitialValues | undefined => {
+  if (!snapshot) return shellInitialValues(shellDisplay);
+  const inbox = getInboxDocument(snapshot, authenticatedUserId);
+  return inbox
+    ? inboxInitialValues(inbox, seedable)
+    : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId), seedable);
 };
 
-const inboxInitialValues = (snapshot: InboxDocument): StateInitialValues => {
-  const display = snapshot.display as BoardDisplay;
-  return [[currentUserAtom, snapshot.data.user], [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }],
-    [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
-    [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
-    [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat], [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
-};
-
-const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
+const savedPreferenceInitialValues = (display: SavedCookieBoardDisplay): StateInitialValues[number][] => {
   const values: StateInitialValues[number][] = [[boardLayoutPreferenceAtom, display.boardLayout],
     [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed], [showQuickTipsAtom, display.quickTips],
     [showEmptyViewTabsAtom, display.board.showEmptyViewTabs], [hiddenViewTabIdsAtom, display.board.hiddenViewTabIds],
@@ -106,6 +96,30 @@ const shellInitialValues = (display: BoardDisplay): StateInitialValues => {
   }
   return values;
 };
+
+const savedInboxPreferenceInitialValues = (snapshot: InboxDocument, display: SavedCookieBoardDisplay): StateInitialValues[number][] => [
+  [appShellRailAtom, display.board.railOn], [appShellRailExpandedAtom, !display.railCollapsed],
+  [showQuickTipsAtom, snapshot.data.isInboxZero ? false : display.quickTips],
+  [keepAiChatClosedAtom, display.board.keepChatClosed ?? false], [openAiChatByDefaultAtom, display.board.openChat],
+  [aiChatAutoOpenSuppressedAtom, display.board.chatSuppressed], [aiChatPinnedAtom, display.board.chatPinned]];
+
+const boardInitialValues = (snapshot: BoardDocument | null, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues | undefined => {
+  if (!snapshot) return undefined;
+  const display = seedable(snapshot.display as BoardDisplay);
+  const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
+    [currentProjectAtom, snapshot.data.projects.updatedProjects[0]], [boardLayoutAtom, snapshot.selection.surface]];
+  return display ? [...serverData, ...savedPreferenceInitialValues(display)] : serverData;
+};
+
+const inboxInitialValues = (snapshot: InboxDocument, seedable: DisplaySeeder = legacyDisplaySeeder): StateInitialValues => {
+  const serverData: StateInitialValues[number][] = [[currentUserAtom, snapshot.data.user],
+    [globalNotificationFocusAtom, { currIdx: 0, currSplit: snapshot.selection.split ?? 0 }]];
+  const display = seedable(snapshot.display as BoardDisplay);
+  return display ? [...serverData, ...savedInboxPreferenceInitialValues(snapshot, display)] : serverData;
+};
+
+const shellInitialValues = (display: SavedCookieBoardDisplay | null): StateInitialValues | undefined =>
+  display ? savedPreferenceInitialValues(display) : undefined;
 
 function isPublicSharePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
@@ -154,11 +168,6 @@ export default function Provider({
   const snapshot = initialDocument?.scope.accountId === authenticatedUserId ? initialDocument : null;
   const [initialShell] = useState(() => getTicketShellSeed(shellSeed ?? null, authenticatedUserId ?? 0));
   const shell = getTicketShellSeed(initialShell, authenticatedUserId ?? 0);
-  const initialValues = useMemo(() => {
-    if (!snapshot && shell) return shellInitialValues(shell.display);
-    const inbox = getInboxDocument(snapshot, authenticatedUserId ?? 0);
-    return inbox ? inboxInitialValues(inbox) : boardInitialValues(getBoardDocument(snapshot, authenticatedUserId ?? 0));
-  }, [snapshot, shell, authenticatedUserId]);
   const queryBoundary = useMemo(
     () => createQueryBoundary(authenticatedUserId, snapshot),
     [authenticatedUserId, snapshot],
@@ -204,16 +213,18 @@ export default function Provider({
       >
         <DeviceProvider initialIsApple={initialIsApple}>
           <MobileViewProvider initialIsMobile={initialIsMobile}>
-            <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
-              <TicketAccountSwitchSlot />
-              <UndoProvider>
-                <MobileBlockingProvider>
-                  <AuthProvider authenticatedUserId={authenticatedUserId}>
-                    <TourProvider>
-                      {publicShare ? (
-                        <PublicShell><ThemeListener />{children}</PublicShell>
-                      ) : (
-                        <FlagProvider userId={authenticatedUserId} initialFlags={snapshot?.flags ?? shell?.flags ?? flagSeed ?? undefined}>
+            {publicShare ? (
+              <GatedStateRoot snapshot={snapshot} shell={shell} authenticatedUserId={authenticatedUserId}>
+                <PublicShell><ThemeListener />{children}</PublicShell>
+              </GatedStateRoot>
+            ) : (
+              <FlagProvider userId={authenticatedUserId} initialFlags={snapshot?.flags ?? shell?.flags ?? flagSeed ?? undefined}>
+                <GatedStateRoot snapshot={snapshot} shell={shell} authenticatedUserId={authenticatedUserId}>
+                  <TicketAccountSwitchSlot />
+                  <UndoProvider>
+                    <MobileBlockingProvider>
+                      <AuthProvider authenticatedUserId={authenticatedUserId}>
+                        <TourProvider>
                           <ThemeListener />
                           <BoardDisplayMirror accountId={authenticatedUserId} />
                           <FathomSignupCompleted accountId={authenticatedUserId} />
@@ -221,16 +232,33 @@ export default function Provider({
                           <GlobalProvider authenticatedUserId={authenticatedUserId}>
                             {children}
                           </GlobalProvider>
-                        </FlagProvider>
-                      )}
-                    </TourProvider>
-                  </AuthProvider>
-                </MobileBlockingProvider>
-              </UndoProvider>
-            </StateRoot>
+                        </TourProvider>
+                      </AuthProvider>
+                    </MobileBlockingProvider>
+                  </UndoProvider>
+                </GatedStateRoot>
+              </FlagProvider>
+            )}
           </MobileViewProvider>
         </DeviceProvider>
       </PersistQueryClientProvider>
     </FirstScreenSurfaceProvider>
+  );
+}
+
+function GatedStateRoot({ snapshot, shell, authenticatedUserId, children }: {
+  snapshot: BoardDocument | InboxDocument | null;
+  shell: TicketShellSeed | null;
+  authenticatedUserId: number | null;
+  children: ReactNode;
+}) {
+  const enforceDisplayTypeBoundary = useFlag(HTPR_9961_DISPLAY_TYPE_BOUNDARY_FLAG);
+  const initialValues = enforceDisplayTypeBoundary
+    ? stateInitialValues(snapshot, shell?.display ? enforcedDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, enforcedDisplaySeeder)
+    : stateInitialValues(snapshot, shell?.display ? legacyDisplaySeeder(shell.display) : null, authenticatedUserId ?? 0, legacyDisplaySeeder);
+  return (
+    <StateRoot key={`state-account-${authenticatedUserId ?? "guest"}`} initialValues={initialValues}>
+      {children}
+    </StateRoot>
   );
 }

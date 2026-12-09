@@ -35,6 +35,7 @@ test("core correctness rules are enabled repository-wide without taking redeclar
     "no-loss-of-precision",
     "no-self-assign",
     "no-setter-return",
+    "no-unsafe-finally",
     "no-unsafe-negation",
     "use-isnan",
     "valid-typeof",
