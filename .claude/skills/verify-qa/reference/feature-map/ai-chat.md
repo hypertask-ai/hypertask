@@ -157,6 +157,9 @@ sidebar intro "I created X from your note. Want me to refine it?" and, under
 and served by `src/app/api/ai/task-questions/route.ts`. The usual prompt asks for 2 to 4
 chips. Suggestions address writing and format only and may validly be fewer
 or absent when no specific improvement is justified (flag retired; always on).
+Allowance fallbacks (`htpr-7716-allowance-fallbacks`) are retired and always on:
+when the provider refuses the call over allowance, the route returns an empty
+suggestion list instead of an error.
 Record the response. If chips are returned, wait for them
 (about 10 s), click one and check it is sent and answered in the same chat.
 
@@ -227,7 +230,7 @@ With `htpr-7763-ctrl-tab-session-switch` on, open `/chat` on a desktop window at
 
 ### Answers from the docs
 
-Ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools (flag retired).
+Ask a product, plan, price, limit, shortcut or setup question in AI chat. The turn adds the docs-routing instructions in `src/lib/ai/chatStream/modelTurn.ts` and can call search_help_docs before answering. The answer may state a feature, price, limit or plan name only when the returned article states it. A failed lookup is not proof the feature is absent. Questions about your own tickets still use board tools (flag retired). Chat task-navigation instructions (`htpr-7756-chat-opens-task`) are retired and always on: every chat turn carries the instruction that opening a task means calling `hypertask_get_tasks` with `open=true` and never claiming navigation before the tool returns.
 
 ### Reasoning effort map
 
