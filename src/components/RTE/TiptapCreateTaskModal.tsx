@@ -196,7 +196,7 @@ const TiptapCreateTaskModal = () => {
   const mobileWriterSave = Boolean(isMbl);
   const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
   const startAiStepTimer = useCallback(
-    () => ((typeof performance !== "undefined") ? performance.now() : null),
+    () => (typeof performance !== "undefined" ? performance.now() : null),
     []
   );
   const readAiStepMs = useCallback(

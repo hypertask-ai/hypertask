@@ -152,10 +152,8 @@ const route = (requestStartedAt: number) => taskWriteRoute({
       const boardLabels = await prisma.label.findMany({ where: { projectId }, select: { id: true, value: true } });
       boardLabelIds = boardLabels.map((label) => label.id);
       const validated = validateTaskWriterLabelIds(body.writerLabelIds, boardLabelIds);
-      {
-        brainTools = await import("@/lib/ai/taskWriterBrainLabels");
-        writerBrain = brainTools.brainLabelsFromBoard(boardLabels);
-      }
+      brainTools = await import("@/lib/ai/taskWriterBrainLabels");
+      writerBrain = brainTools.brainLabelsFromBoard(boardLabels);
       if (!tags?.length) writerLabelIds = validated;
       else if (writerBrain) writerLabelIds = validated.filter((id) => writerBrain!.ids.has(id));
       if (brainTools && writerBrain && writerLabelIds.length) writerLabelIds = brainTools.enforceBrainLabel(writerLabelIds, writerBrain);

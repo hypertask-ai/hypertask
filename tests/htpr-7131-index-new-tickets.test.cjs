@@ -43,11 +43,7 @@ function harness({ failIndex = false, denied = false } = {}) {
   };
   const mocks = {
     "@/lib/prisma": { default: db },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      if (key === "yper4-910-agent-writing") return true;
-      if (key === "htpr-8798-writing-house-rules") return false;
-      return false;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === "yper4-910-agent-writing" },
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: actor.id }) },
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => actor },
     "@/utils/generateRank": { default: () => "b" },

@@ -2,9 +2,8 @@ import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
 import { EMPTY_CARD_PARTS, cardPartsView } from "@/lib/kanban/cardParts";
 import { useCardParts } from "@/hooks/General/useCardParts";
-import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { DraggableProvided, DraggableStateSnapshot } from "@hello-pangea/dnd";
-import React, { useContext } from "react";
+import React from "react";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { useFlag } from "@/hooks/useFlag";
 
@@ -22,7 +21,6 @@ import TaskDraggableContainer from "./TaskDraggableContainer";
 import TaskTagsRow from "./TaskTagsRow";
 import type { BlockerUser } from "./BlockerChip";
 import TaskTopRow from "./TaskTopRow";
-import SelectionCheckbox from "@/components/Common/selection-checkbox";
 import { cn } from "@/utils/undoActions/helperFuncs";
 
 interface KanbanTaskCardProps {
@@ -64,7 +62,6 @@ interface KanbanTaskCardProps {
     event?: React.MouseEvent<HTMLElement>,
   ) => void;
   selectionMode?: boolean;
-  phoneHoldSelect?: boolean;
 }
 
 const KanbanTaskCard = ({
@@ -103,9 +100,7 @@ const KanbanTaskCard = ({
   onSubtaskClick,
   onSelectionClick,
   selectionMode = false,
-  phoneHoldSelect = false,
 }: KanbanTaskCardProps) => {
-  const isMobile = useContext(MobileViewContext);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const savedParts = useCardParts();
@@ -143,23 +138,16 @@ const KanbanTaskCard = ({
       selected={selected}
       selectionMode={selectionMode}
       onSelectToggle={
-        (onSelectionClick)
+        onSelectionClick
           ? (event) => onSelectionClick(task.id, event)
           : undefined
-      }
-      selectionControl={
-        null
       }
       taskHref={`/detail/project-${task.projectId}/${task.uniqueIndex}`}
       _currentProject={project}
       openDetail={openDetail}
       active={active}
       blocked={card.blocked}
-      linkClassName={cn(
-        "px-3 py-2 gap-2",
-        false,
-        false,
-      )}
+      linkClassName="px-3 py-2 gap-2"
       parentClassName={cn(isArchivedOnBoard && "opacity-50", "rounded-[4px]")}
     >
       <FlattenedParentTask

@@ -18,7 +18,6 @@ import { useSettingsTeam } from "./useSettingsTeam";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7980_STRIPE_PORTAL_BILLING_FLAG } from "@/lib/flags/definitions/htpr-7980-stripe-portal-billing";
 import {
-  legacyBillingDisplay,
   settingsBillingDisplay,
 } from "@/lib/settingsBillingDisplay";
 import { settingsBillingSummary } from "@/lib/settingsBillingSummary";

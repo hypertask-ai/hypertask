@@ -11,15 +11,6 @@ export async function agentWritingPolicyEnabled(userId: number): Promise<boolean
   }
 }
 
-async function houseRulesEnabled(userId: number, context: AgentWritingContext): Promise<boolean> {
-  if (context.houseRules === true) return true
-  try {
-    return true
-  } catch {
-    return true
-  }
-}
-
 export async function peopleCommentWholeCheckEnabled(userId: number): Promise<boolean> {
   try {
     return true
@@ -36,7 +27,6 @@ export async function enforceAgentWriting(
   context: AgentWritingContext = {},
 ): Promise<void> {
   if (!agentId) return
-  const houseRules = await houseRulesEnabled(userId, context)
   const checkedPrevious = context.commentEdit && await peopleCommentWholeCheckEnabled(userId) ? {} : previous
-  if (await agentWritingPolicyEnabled(userId)) assertAgentWriting(agentId, fields, checkedPrevious, { ...context, houseRules })
+  if (await agentWritingPolicyEnabled(userId)) assertAgentWriting(agentId, fields, checkedPrevious, { ...context, houseRules: true })
 }

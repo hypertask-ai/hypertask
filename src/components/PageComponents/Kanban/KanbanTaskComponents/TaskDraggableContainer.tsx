@@ -84,12 +84,6 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
     blocked: "bg-cardBackground hover:bg-hoverCardBackground",
     plain: "bg-cardBackground hover:bg-hoverCardBackground",
   }[cardState];
-  const stroked =
-    cardState === "blocked" ||
-    cardState === "active" ||
-    cardState === "active-blocked" ||
-    cardState === "selected-blocked" ||
-    (cardState === "selected" && selectedKeepsLayout);
   const cardBody =
     "kanban-task-card group/kanban-selection relative rounded-[5px] outline-none cursor-pointer";
 
@@ -144,8 +138,8 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
       <Link
         prefetch={false}
         className={cn(
-          `flex items-center gap-1.5 flex-wrap ${"py-2 pr-2 pl-3"}`,
-        cardOverflowClamp &&
+          "flex items-center gap-1.5 flex-wrap py-2 pr-2 pl-3",
+          cardOverflowClamp &&
           "min-w-0 w-full max-w-full overflow-x-hidden",
           linkClassName
         )}
@@ -154,7 +148,7 @@ const TaskDraggableContainer: React.FC<ITaskDraggableContainer> = ({
           const shiftSelects =
             onSelectToggle && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && event.button === 0;
           const modifierSelects =
-            (onSelectToggle) && (event.metaKey || event.ctrlKey) && !event.altKey && event.button === 0;
+            Boolean(onSelectToggle) && (event.metaKey || event.ctrlKey) && !event.altKey && event.button === 0;
           if (shiftSelects || modifierSelects) {
             event.preventDefault();
             return;

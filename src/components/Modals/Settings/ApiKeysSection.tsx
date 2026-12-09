@@ -27,8 +27,6 @@ import {
 } from "@/lib/aiProviders";
 import { teamByokKeysQueryKey } from "@/hooks/useTeamCustomEndpoint";
 import { teamAiProvidersQueryKey, teamOwnerOnlyNotice, useTeamAiProviders } from "@/hooks/useTeamAiProviders";
-import { currentUserAtom } from "@/store";
-import { useRecoilValue } from "@/lib/state";
 import SettingsCard from "./SettingsCard";
 import { settingsActionButtonClass } from "./SettingsBillingRow";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -167,8 +165,7 @@ function testResultCopy(state: TestState | undefined) {
 const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: ProviderRow[] }) => {
   const alwaysUseThisKey = useFlag(HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG);
   const queryClient = useQueryClient();
-  const currentUser = useRecoilValue(currentUserAtom);
-  const { ownerAndMembers, team, teamId } = useSettingsTeam();
+  const { teamId } = useSettingsTeam();
   const { canManage: serverCanManage, gdprSafeMode, ownerName, ownKeyOnly } = useTeamAiProviders(teamId);
   const [clearingKey, setClearingKey] = useState<Record<string, boolean>>({});
   const [customInputs, setCustomInputs] = useState<CustomInputs>({
@@ -184,7 +181,6 @@ const ApiKeysSectionContent = ({ visibleProviderRows }: { visibleProviderRows: P
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>(
     {},
   );
-  const isBrowserUserOwner = Boolean(team && currentUser && ((currentUser.accountId && team.googleAccountId === currentUser.accountId) || ownerAndMembers.owner?.id === currentUser.id));
   const canManage = serverCanManage === true;
   const showReadOnlyNotice = serverCanManage === false;
 

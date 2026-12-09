@@ -10,7 +10,6 @@ const slots = ["MONTHLY_PRICE_ID_BYOK", "YEARLY_PRICE_ID_BYOK", "MONTHLY_PRICE_I
 for (const [i, slot] of slots.entries()) process.env[`NEXT_PUBLIC_STRIPE_${slot}`] = `price_choice_${i}`;
 const PAID_BYOK_PRICE = "price_choice_0";
 const PAID_PRO_PRICE = "price_choice_2";
-const COMPED_ROWS_FLAG = "htpr-9529-comped-billing-rows";
 
 const compedUntil = new Date("2099-01-01T12:00:00.000Z");
 const expiredComp = new Date("2020-01-01T12:00:00.000Z");
@@ -18,11 +17,11 @@ const upcomingPeriodEnd = 1793000000;
 const expectedDate = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
 
-let team, dom, mounted, billingData, compedRows;
+let team, dom, mounted, billingData;
 const { deriveTeamBilling } = loadModule("src/lib/deriveCurrentBoardBilling.ts");
 const { default: BillingSection } = loadModule("src/components/Modals/Settings/BillingSection.tsx", {
   "@/components/Modals/OptionPicker": { default: () => null },
-  "@/hooks/useFlag": { useFlag: (key) => (key === COMPED_ROWS_FLAG ? compedRows : false) },
+  "@/hooks/useFlag": { useFlag: () => false },
   "@/lib/state": { useRecoilValue: () => ({ id: 985 }) },
   "@/store": { currentUserAtom: {} },
   "./SettingsSectionShell": { default: ({ children }) => React.createElement("main", null, children) },
@@ -53,7 +52,6 @@ function subscribed(priceId = PAID_PRO_PRICE, status = "active") {
 }
 
 beforeEach(() => {
-  compedRows = true;
   team = {
     id: "team_selected",
     title: "Selected",
@@ -126,18 +124,6 @@ test("a comped Pro team never reads Free Plan on any billing row", async () => {
   assert.equal(actionRowValue("Invoice total"), "—");
   assert.match(document.body.textContent, /No invoices needed on a comped plan/);
   assert.doesNotMatch(document.body.textContent, /Free Plan/);
-});
-
-test("with the switch off a comped Pro team reads the old rows", async () => {
-  compedRows = false;
-  team.compedUntil = compedUntil;
-  team.compedPlan = "Pro";
-
-  await render();
-
-  assert.equal(rowValue("Plan"), "Pro");
-  assert.equal(rowValue("Billing cycle"), "Free Plan");
-  assert.equal(rowValue("Next invoice"), "Free Plan");
 });
 
 test("a normal Free team still reads Free Plan", async () => {

@@ -24,7 +24,6 @@ function render(mobile, props = {}) {
       useFlag: () => false,
     },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": overflowFlag,
-    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/utils/undoActions/helperFuncs": { cn },
     "next/link": { default: ({ prefetch, ...rest }) => React.createElement("a", rest) },

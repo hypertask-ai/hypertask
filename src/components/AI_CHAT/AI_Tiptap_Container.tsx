@@ -263,7 +263,7 @@ export function AI_Tiptap_Container({
   const hasComposerText = controlledComposer
     ? controlledComposer.value.trim().length > 0
     : !isEditorEmpty;
-  const phoneComposerMic = (isMbl) && !controlledComposer;
+  const phoneComposerMic = isMbl && !controlledComposer;
   let recorderWrapperClassName: string | undefined;
   if (phoneComposerMic) {
     recorderWrapperClassName = isRecording ? "min-w-0 flex-1" : "shrink-0";
@@ -449,7 +449,7 @@ export function AI_Tiptap_Container({
               <div className="h-[21px]" />
             )}
           </div>
-          {(isMbl) && !controlledComposer && chatRecorder}
+          {isMbl && !controlledComposer && chatRecorder}
         </div>
         {oneComposer ? (
           <AiChatOneComposerRow

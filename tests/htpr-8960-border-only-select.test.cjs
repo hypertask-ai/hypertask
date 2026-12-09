@@ -4,16 +4,13 @@ const { clsx } = require("clsx");
 const { twMerge } = require("tailwind-merge");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flagKey = "htpr-8960-border-only-select";
-const flag = loader()(`src/lib/flags/definitions/${flagKey}.ts`);
 const MobileViewContext = React.createContext(false);
 const empty = () => null;
 const redStripe = "border-[hsl(0_62.8%_30.6%)]";
 
-function loadCard(enabled) {
+function loadCard() {
   return loader({
-    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
-    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/lib/state": { useRecoilState: () => [null, empty] },
@@ -28,8 +25,8 @@ function loadCard(enabled) {
   })("src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx").default;
 }
 
-function harness(enabled, extra = {}, task = {}) {
-  const Card = loadCard(enabled);
+function harness(extra = {}, task = {}) {
+  const Card = loadCard();
   const app = mount();
   const calls = { opened: 0, selected: [] };
   let defaultPrevented = null;
@@ -69,14 +66,8 @@ function harness(enabled, extra = {}, task = {}) {
   };
 }
 
-test("flag ships as an improvement on for everyone", () => {
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "improvement");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-});
-
-test("flag on: no checkbox at rest, on hover, selected or while selecting, and card content never shifts", () => {
-  const h = harness(true);
+test("no checkbox at rest, on hover, selected or while selecting, and card content never shifts", () => {
+  const h = harness();
   try {
     const classNames = [];
     for (const state of [{}, { hover: true }, { selected: true, selectionMode: true }, { selectionMode: true }]) {
@@ -91,34 +82,15 @@ test("flag on: no checkbox at rest, on hover, selected or while selecting, and c
   }
 });
 
-test("flag off: checkbox and selected pl-7 shift behave as before", () => {
-  const h = harness(false);
-  try {
-    h.render({});
-    assert.ok(h.container.querySelector("button[aria-label='Select item']"));
-    assert.ok(!h.link.classList.contains("group-hover/kanban-selection:pl-7"));
-    assert.ok(!h.link.classList.contains("pl-7"));
-    h.render({ selected: true, selectionMode: true });
-    assert.ok(h.container.querySelector("button[aria-label='Deselect item']"));
-    assert.ok(h.link.classList.contains("pl-7"));
-    h.click({ shiftKey: true });
-    assert.deepEqual(h.calls.selected, []);
-    assert.equal(h.calls.opened, 0);
-    assert.equal(h.defaultPrevented, false, "shift click keeps the browser behaviour when off");
-  } finally {
-    h.close();
-  }
-});
-
 for (const blocked of [false, true]) {
-  test(`flag on: selected card is outlined in hypertasks-purple${blocked ? " and keeps the blocked red stripe" : ""}`, () => {
-    const h = harness(true, {}, blocked ? { blockingTasks: [{ id: 1 }] } : {});
+  test(`selected card is outlined in hypertasks-purple${blocked ? " and keeps the blocked red stripe" : ""}`, () => {
+    const h = harness({}, blocked ? { blockingTasks: [{ id: 1 }] } : {});
     try {
       h.render({ selected: true, selectionMode: true });
       const classes = [...h.card.classList];
       assert.ok(classes.includes("!outline-hypertasks-purple"));
       assert.ok(classes.includes("bg-kanban-active-cardbg"));
-      assert.equal(classes.includes(redStripe), blocked);
+      assert.equal(classes.includes(`before:${redStripe}`), blocked);
       assert.ok(!classes.some(name => name.startsWith("ring-")));
     } finally {
       h.close();
@@ -126,8 +98,8 @@ for (const blocked of [false, true]) {
   });
 }
 
-test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click toggle selection", () => {
-  const h = harness(true);
+test("Shift+click selects, plain click opens, Cmd and Ctrl click toggle selection", () => {
+  const h = harness();
   try {
     h.render({});
     h.click({ shiftKey: true });
@@ -148,8 +120,8 @@ test("flag on: Shift+click selects, plain click opens, Cmd and Ctrl click toggle
   }
 });
 
-test("flag on: while cards are selected a plain click toggles instead of opening", () => {
-  const h = harness(true);
+test("while cards are selected a plain click toggles instead of opening", () => {
+  const h = harness();
   try {
     h.render({ selectionMode: true });
     h.click({});
@@ -167,7 +139,7 @@ test("flag on: while cards are selected a plain click toggles instead of opening
 });
 
 test("archived cards without a selection handler still open on click", () => {
-  const h = harness(true, { onSelectionClick: undefined });
+  const h = harness({ onSelectionClick: undefined });
   try {
     h.render({ selectionMode: true });
     h.click({ shiftKey: true });
@@ -178,21 +150,17 @@ test("archived cards without a selection handler still open on click", () => {
   }
 });
 
-test("drag handles and draggable props are the same with the flag on and off", () => {
-  const attributes = enabled => {
-    const h = harness(enabled);
-    try {
-      h.render({});
-      return {
-        id: h.card.getAttribute("data-rfd-draggable-id"),
-        handle: h.card.getAttribute("data-rfd-drag-handle-id"),
-      };
-    } finally {
-      h.close();
-    }
-  };
-  assert.deepEqual(attributes(true), { id: "task-42", handle: "handle-42" });
-  assert.deepEqual(attributes(true), attributes(false));
+test("drag handles and draggable props stay on the card", () => {
+  const h = harness();
+  try {
+    h.render({});
+    assert.deepEqual(
+      { id: h.card.getAttribute("data-rfd-draggable-id"), handle: h.card.getAttribute("data-rfd-drag-handle-id") },
+      { id: "task-42", handle: "handle-42" },
+    );
+  } finally {
+    h.close();
+  }
 });
 
 const layoutKeys = ["border-l-0", "border-l-4", "border-l-[3px]", "p-2", "pl-3", "py-2", "pr-2"];
@@ -200,8 +168,8 @@ const layoutOf = (h) => [...h.card.classList, ...h.link.classList].filter(name =
 
 for (const blocked of [false, true]) {
   for (const active of [false, true]) {
-    test(`flag on, ${blocked ? "blocked" : "plain"}, ${active ? "active" : "idle"}: selecting never changes card padding or border width`, () => {
-      const h = harness(true, { active }, blocked ? { blockingTasks: [{ id: 1 }] } : {});
+    test(`${blocked ? "blocked" : "plain"}, ${active ? "active" : "idle"}: selecting never changes card padding or border width`, () => {
+      const h = harness({ active }, blocked ? { blockingTasks: [{ id: 1 }] } : {});
       try {
         h.render({});
         const before = layoutOf(h);

@@ -15,7 +15,6 @@ import {
   extractImgSrcs,
   retrieveTaskWriterContext,
   selectTaskWriterModel,
-  TASK_AUTHORING_WEB_STYLE,
 } from "@/app/api/ai/_lib/editorAi";
 import {
   loadCurrentTaskContext,
@@ -33,7 +32,6 @@ import {
   formatBoardVocabulary,
   formatRelatedTicketCandidates,
   formatStyleExamples,
-  TASK_WRITER_BOARD_RESEARCH_WEB_RULES,
   TASK_WRITER_RELATED_CANDIDATE_LIMIT,
   TASK_WRITER_STYLE_EXAMPLE_LIMIT,
   taskWriterCandidateUrl,
@@ -426,8 +424,7 @@ export async function prepareTaskWriterRun(
     suffix += `\n\n${taskWriterDueDateInstructions(dueDateContext)}`;
     if (splitTasks) suffix += "\nFor structured tasks, put each task's own date in that task's dueDate field instead of a marker, and leave it null when that task has no deadline.";
   }
-  const headingLanguageEnabled = body.aiMode === "AiTaskWriter";
-  if (headingLanguageEnabled) {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${renderPrompt("task-writer-output-language")}`;
   }
   let ticketTypeEnabled = false;

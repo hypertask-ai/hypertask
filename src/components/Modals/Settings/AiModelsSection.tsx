@@ -4,8 +4,6 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlag } from "@/hooks/useFlag";
-import { currentUserAtom } from "@/store";
-import { useRecoilValue } from "@/lib/state";
 import { notifyError } from "@/lib/errors/userError";
 import { HTPR_7939_GROK_GEMINI4_MODELS_FLAG } from "@/lib/flags/keys";
 import {
@@ -22,8 +20,7 @@ import { useSettingsTeam } from "./useSettingsTeam";
 
 const AiModelsSection = () => {
   const queryClient = useQueryClient();
-  const currentUser = useRecoilValue(currentUserAtom);
-  const { ownerAndMembers, team, teamId } = useSettingsTeam();
+  const { teamId } = useSettingsTeam();
   const {
     canManage: serverCanManage,
     gdprSafeMode,

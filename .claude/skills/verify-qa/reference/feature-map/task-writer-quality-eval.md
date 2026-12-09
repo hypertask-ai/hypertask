@@ -4,14 +4,14 @@
 
 - `short-task-writer-rollout` Short task-writer rollout.
 - `writer-board-format` With `htpr-7471-writer-board-format` on, Task Writer keeps the board's recurring section order and title pattern, keeps each section short, and fills only that board's custom fields. A Ctrl+J save checks those values against the board before it writes them.
-- `writer-old-structure` With `htpr-7500-writer-old-structure` on, Task Writer keeps the board's full section list, a source-grounded Control, and ICE scores that each have a short reason, while still aiming for about 180 to 240 visible words. Off uses the shorter web style unless board format or task templates are also on.
+- `writer-old-structure` Task Writer keeps the board's full section list, a source-grounded Control, and ICE scores that each have a short reason, while still aiming for about 180 to 240 visible words (`htpr-7500-writer-old-structure` retired; always on).
 - `plain-language-ticket-template` A move into the Valentin Review column on board 15 or board 4060 under `htpr-7933-plain-language-ticket-template` needs the five labels in `docs/ticket-template.md` in the description or the newest agent comment. Agent ticket creates and updates no longer need those labels (HTPR-10148); only the column move still reads them.
-- `task-create-ai-step-timing` With `htpr-8095-task-create-ai-step-timing` on, a Ctrl+J New Task save records how long the writer step took, and the New Task window records how long the title step took, beside the save and screen-update times. Off leaves those two measurements empty. The saved ticket and the screen stay the same.
-- `writing-house-rules` `htpr-8798-writing-house-rules` still checks agent comment and question text for a dashed code name, a plain quote of Valentin, a Question in the wrong shape, or a sentence over twelve words. Agent ticket creates and task updates are no longer refused for ticket parts or any writing rule (HTPR-10148). A human write is not checked.
+- `task-create-ai-step-timing` A Ctrl+J New Task save records how long the writer step took, and the New Task window records how long the title step took, beside the save and screen-update times. The saved ticket and the screen stay the same (`htpr-8095-task-create-ai-step-timing` retired; always on).
+- `writing-house-rules` Agent comment and question text is still checked for a dashed code name, a plain quote of Valentin, a Question in the wrong shape, or a sentence over twelve words. Agent ticket creates and task updates are no longer refused for ticket parts or any writing rule (HTPR-10148). A human write is not checked. `htpr-8798-writing-house-rules` retired; always on.
 - `shared-ticket-writing` Retired on create (HTPR-10148). An agent that saves a new ticket through the app create route is no longer writing-checked; only agent comments and questions still are.
-- `writer-urgency` With `htpr-9009-writer-urgency` on, Task Writer sets priority to Urgent when the note has an urgency word and the three words before it do not negate it. Off leaves today's priority behavior.
-- `task-writer-brain-tag` With `htpr-9010-task-writer-brain-tag` on, and only when the writer is also allowed to set project labels, Task Writer picks exactly one brain label on a board that already has them. The user does not name the tag. Off leaves today's labels.
-- `task-writer-memory` With `htpr-9010-task-writer-memory` on, accepting a Task Writer draft on the New Task window or in the ticket's AI writer records the raw note, capped at 2,000 characters, and the save posts which of those fields changed. Off sends nothing. The screen does not change.
+- `writer-urgency` Task Writer sets priority to Urgent when the note has an urgency word and the three words before it do not negate it (`htpr-9009-writer-urgency` retired; always on).
+- `task-writer-brain-tag` When the writer is also allowed to set project labels, Task Writer picks exactly one brain label on a board that already has them. The user does not name the tag (`htpr-9010-task-writer-brain-tag` retired; always on).
+- `task-writer-memory` Accepting a Task Writer draft on the New Task window or in the ticket's AI writer records the raw note, capped at 2,000 characters, and the save posts which of those fields changed. The screen does not change (`htpr-9010-task-writer-memory` retired; always on).
 - `jev-duplicate-hint` With `htpr-9046-jev-duplicate-hint` on, Task Writer asks Jev whether each similar ticket is the same work. When Jev is at least 0.9 sure, the first sentence of the description is "Looks like TICKET may cover the same work." Off adds no sentence and spends nothing on Jev.
 
 ## How to get to it (user POV)
@@ -98,10 +98,10 @@ https://app.hypertask.ai/detail/project-15/7976#comment-314535.
 
 ### Short task-writer rollout
 
-Flag `htpr-7977-short-task-writer` defaults to Everyone. QA account 985 sees it.
+Short task-writer style is permanent (`htpr-7977-short-task-writer` retired; always on).
 Ordinary drafts stay under 240 visible words and skip experiment headings.
 A/B sections appear only when the ticket is an A/B test and board instructions
-or a matching template request that layout. Flag off keeps the previous prompt.
+or a matching template request that layout.
 
 ### Board label pilot (Jev)
 

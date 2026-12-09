@@ -25,7 +25,7 @@ export function TicketAccountSwitchProbe() {
       void import("@/store").then((mod) => {
         submitTicketAccountSwitch(pathname, () => {
           store.set(mod.showAccountSwitcherAtom, true);
-        }, true === true);
+        }, true);
       });
     };
     ask();

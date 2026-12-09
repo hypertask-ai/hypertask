@@ -563,8 +563,7 @@ const useCreateTaskModalGlobalStates = () => {
     titleGenerationMs?: number | null,
   ) => {
     const formValuesAtSave = formValuesOverride ?? formValues;
-    let measuredTitleMs: number | null = null;
-    measuredTitleMs = titleGenerationMs ?? null;
+    const measuredTitleMs: number | null = titleGenerationMs ?? null;
     const traceScope =
       currentUser?.id && formValuesAtSave.currentProject?.id
         ? beginTaskCreatePerformanceTrace({

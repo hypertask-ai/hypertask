@@ -42,8 +42,6 @@ import {
   DICTATION_PROVIDER_OPTIONS,
   type DictationProvider,
 } from "@/lib/dictationProvider";
-import { useRecoilValue } from "@/lib/state";
-import { currentUserAtom } from "@/store";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import SettingsCard from "./SettingsCard";
 import SettingsSectionShell from "./SettingsSectionShell";
@@ -327,8 +325,7 @@ const AiFeaturesSection = () => {
     ? ticketModelOptions.filter((option) => isAiModelOptionVisible(option, true, true, true))
     : ticketModelOptions.filter((option) => isAiModelOptionVisible(option, false, true, true));
   const queryClient = useQueryClient();
-  const currentUser = useRecoilValue(currentUserAtom);
-  const { ownerAndMembers, team, teamId, billing } = useSettingsTeam();
+  const { teamId, billing } = useSettingsTeam();
   const credentialContext = useAiDefaultModelContext(teamId);
   const defaultContext = { ...credentialContext, haikuDefaultEnabled, plan: billing?.storePlanId, hasByok: hasHaikuByokProviderFlags(billing?.byokProviderFlags) };
   const {
