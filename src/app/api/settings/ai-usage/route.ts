@@ -17,9 +17,6 @@ import {
 } from "./gatewayUsage";
 import { storePlanIdForProject } from "@/app/api/ai/_lib/planGate";
 import { teamAiAllowanceUsd } from "@/lib/aiAllowancePolicy";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8008_GATEWAY_KEY_ERRORS_FLAG } from "@/lib/flags/definitions/htpr-8008-gateway-key-errors";
-import { HTPR_7743_AI_USAGE_AUTH_FLAG } from "@/lib/flags/definitions/htpr-7743-ai-usage-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -433,8 +430,7 @@ export async function GET(request: Request) {
     const reportAuthFailed = reportStatuses.some((status) => status === 401 || status === 403);
     if (
       funding.source === "customer" &&
-      reportAuthFailed &&
-      await isFeatureEnabled(HTPR_8008_GATEWAY_KEY_ERRORS_FLAG, user.id)
+      reportAuthFailed
     ) {
       const usageMessage = reportStatuses.includes(401)
         ? "Your team's AI Gateway key was rejected. Check it in Settings > Bring your own key."
@@ -446,8 +442,7 @@ export async function GET(request: Request) {
     }
     if (
       reportAuthFailed &&
-      reportStatuses.every((status) => status < 400 || status === 401 || status === 403) &&
-      await isFeatureEnabled(HTPR_7743_AI_USAGE_AUTH_FLAG, user.id).catch(() => false)
+      reportStatuses.every((status) => status < 400 || status === 401 || status === 403)
     ) {
       if (!gatewayReportAuthWarningLogged) {
         gatewayReportAuthWarningLogged = true;

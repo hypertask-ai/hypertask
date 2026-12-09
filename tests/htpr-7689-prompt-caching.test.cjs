@@ -290,7 +290,7 @@ test("chat uses one server-evaluated decision for prompt ordering and provider c
     const { model, transform } = h.resolve("openai/gpt-fixture", { context: { initiatingUserId: null } });
     let userPrompt;
     const turn = load("src/lib/ai/chatStream/modelTurn.ts", {
-      "@/lib/ai/prompts/registry": {},
+      "@/lib/ai/prompts/registry": { renderPrompt: () => "" },
       "@/lib/flags/keys": {},
       "@/lib/prisma": {},
       "@/lib/flags": { isFeatureEnabled: async () => false },
@@ -300,7 +300,6 @@ test("chat uses one server-evaluated decision for prompt ordering and provider c
       "@/app/api/ai/chat/stream/persistAssistantMessage": {},
       "@/utils/controllers/comments/linkifyTicketRefs": {},
       "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "Fixed system rules", LEAN_AGENT_SYSTEM_PROMPT: "Lean system rules", CHAT_REQUEST_WRITING_STYLE: "writing style" },
-      "@/lib/flags/definitions/htpr-7861-chat-prompt-lean": { HTPR_7861_CHAT_PROMPT_LEAN_FLAG: "htpr-7861-chat-prompt-lean" },
       "@/lib/ai/tools/compactSchemas": { compactChatToolSchemas: (tools) => tools },
       "@/app/api/ai/_lib/modelProvider": h,
       "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows": { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG: "htpr-7683-ai-chat-ticket-rows" },
@@ -315,8 +314,10 @@ test("chat uses one server-evaluated decision for prompt ordering and provider c
       "./modelReply": { generateModelReply: async (_state, inputs) => { userPrompt = inputs.messages[0].content; } },
       "./chatNames": { nameChatFromFirstMessage: async () => null },
     });
-    await turn.runModelTurn({ body, dbUser: user, selected: { model }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
-    assert.equal(userPrompt, content.createUserPrompt(body, user, "Ticket snapshot", enabled));
+    await turn.runModelTurn({ body, dbUser: user, selected: { model, resolvedModelId: "openai/gpt-fixture" }, trustedChatSessionId: "owned-session", providerAbort: new AbortController() }, body, {});
+    const userText = Array.isArray(userPrompt) ? userPrompt.filter((part) => part.type === "text").map((part) => part.text).join("\n") : userPrompt;
+    const expectedPrompt = `${content.createUserPrompt(body, user, "Ticket snapshot", enabled)}\nIMAGE CAPABILITY: The selected model accepts images. Describe supplied image content; do not claim you cannot read images.`;
+    assert.equal(userText, expectedPrompt);
     const input = params();
     const output = await transform(input);
     if (enabled) {

@@ -5,8 +5,9 @@ const { loadModule: load } = require("./helpers/loadModule.cjs");
 function flagState(enabled) {
   return { isFeatureEnabled: async () => enabled };
 }
+const flags = flagState(true);
 
-function createHarness(board, flagEnabled) {
+function createHarness(board) {
   const writes = [];
   const tx = {
     $executeRaw: async () => undefined,
@@ -35,7 +36,7 @@ function createHarness(board, flagEnabled) {
     "@/lib/auth/agentScope": { recordAgentBoardScopeMiss: () => undefined },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "../description/common-description-create": { default: async () => undefined },
-    "@/lib/flags": flagState(flagEnabled),
+    "@/lib/flags": flags,
     "@vercel/functions": { waitUntil: () => undefined },
     "@/lib/ai/labelClassifier": { scheduleClassifyNewTaskAiLabels: () => undefined },
     "./getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 42 },
@@ -68,7 +69,7 @@ function createHarness(board, flagEnabled) {
 }
 
 test("creating a ticket on an archived board is refused with the board name and nothing is written", async () => {
-  const { call, writes } = createHarness({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" }, true);
+  const { call, writes } = createHarness({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" });
   const response = await call();
   assert.equal(response.status, 400);
   assert.match(response.json.message, /Fleet CI & Infra/);
@@ -77,14 +78,14 @@ test("creating a ticket on an archived board is refused with the board name and 
 });
 
 test("creating a ticket on an active board still succeeds", async () => {
-  const { call, writes } = createHarness({ id: 15, name: "project-15", title: "Hypertask Product", status: "Normal" }, true);
+  const { call, writes } = createHarness({ id: 15, name: "project-15", title: "Hypertask Product", status: "Normal" });
   const response = await call();
   assert.equal(response.status, 200);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].title, "A ticket");
 });
 
-function moveHarness(targetBoard, flagEnabled) {
+function moveHarness(targetBoard) {
   const movedRecords = [];
   const prisma = {
     project: {
@@ -139,7 +140,7 @@ function moveHarness(targetBoard, flagEnabled) {
     "@/utils/controllers/assignees/autoAssignForSection": { autoAssignForSection: async () => "ready" },
     "@/utils/controllers/projects/getAllIncludes": { taskWriteAccessWhere: () => ({}) },
     "../turbopuffer/turbopufferHelper": { upsertPageToTurbopuffer: async () => undefined },
-    "@/lib/flags": flagState(flagEnabled),
+    "@/lib/flags": flags,
   });
   const call = () => moveTaskToDifferentBoard({
     taskId: 500,
@@ -152,7 +153,7 @@ function moveHarness(targetBoard, flagEnabled) {
 }
 
 test("moving a ticket into an archived board is refused with the board name and the ticket stays put", async () => {
-  const { call, movedRecords } = moveHarness({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive", uniqueIdentifier: "HYCI" }, true);
+  const { call, movedRecords } = moveHarness({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive", uniqueIdentifier: "HYCI" });
   const result = await call();
   assert.equal(result.success, false);
   assert.equal(result.statusCode, 400);
@@ -162,13 +163,13 @@ test("moving a ticket into an archived board is refused with the board name and 
 });
 
 test("moving a ticket into an active board still moves it", async () => {
-  const { call, movedRecords } = moveHarness({ id: 16, name: "project-16", title: "Fleet CI & Infra", status: "Normal", uniqueIdentifier: "HTPR" }, true);
+  const { call, movedRecords } = moveHarness({ id: 16, name: "project-16", title: "Fleet CI & Infra", status: "Normal", uniqueIdentifier: "HTPR" });
   const result = await call();
   assert.equal(result.success, true);
   assert.equal(movedRecords.length, 2);
 });
 
-function mcpAccess(board, flagEnabled) {
+function mcpAccess(board) {
   const projectQueries = [];
   const prisma = {
     project: {
@@ -182,26 +183,24 @@ function mcpAccess(board, flagEnabled) {
   };
   const { validateProjectAccess } = load("src/lib/mcp/tasks/services.ts", {
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/flags": flagState(flagEnabled),
+    "@/lib/flags": flags,
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
   });
   return { validateProjectAccess, projectQueries };
 }
 
 test("MCP create and move refuse an archived board with the same archived error as the API", async () => {
-  const { validateProjectAccess } = mcpAccess({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" }, true);
+  const { validateProjectAccess } = mcpAccess({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" });
   const result = await validateProjectAccess(11514, 6, null, null, { refuseArchivedBoard: true });
   assert.equal(result.error.status, 400);
   assert.match(result.error.message, /Fleet CI & Infra/);
   assert.match(result.error.message, /archived/);
 });
 
-test("MCP board lookups outside the create and move paths keep the 404 and the flag switch", async () => {
+test("MCP board lookups outside the create and move paths keep the 404", async () => {
   const board = { id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" };
-  const withoutOption = await mcpAccess(board, true).validateProjectAccess(11514, 6, null, null);
+  const withoutOption = await mcpAccess(board).validateProjectAccess(11514, 6, null, null);
   assert.equal(withoutOption.error.status, 404);
-  const flagOff = await mcpAccess(board, false).validateProjectAccess(11514, 6, null, null, { refuseArchivedBoard: true });
-  assert.equal(flagOff.error.status, 404);
 });
 
 const ARCHIVED_MESSAGE = 'Board "Fleet CI & Infra" is archived, so it cannot take new tickets.';
@@ -271,7 +270,7 @@ test("MCP create still reports a missing board and a permission failure in their
   assert.equal(forbidden.body.message, "User does not have permission to create tasks in this project");
 });
 
-function appCreateRoute(board, flagEnabled) {
+function appCreateRoute(board) {
   const { load } = require("./task-route-loader.cjs");
   const sharedRoute = load("src/lib/api/task-writes/route.ts", {
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: 6 }) },
@@ -287,8 +286,7 @@ function appCreateRoute(board, flagEnabled) {
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => ({ id: 6 }) },
     "@/lib/auth/resolveActingAgent": { resolveActingAgent: () => ({ ok: true, agentId: null }) },
     "@/lib/media/inlineAgentImages.server": {},
-    "@/lib/flags": { isFeatureEnabled: async () => flagEnabled },
-    "@/lib/flags/keys": { HTPR_7740_CREATE_RESPONSE_FLAG: "htpr-7740-create-response" },
+    "@/lib/flags": flags,
     "@/lib/prisma": {
       default: {
         project: { findFirst: async () => board },
@@ -312,13 +310,13 @@ function appCreateRoute(board, flagEnabled) {
 }
 
 test("a board with no sections but archived status names the board instead of a missing section", async () => {
-  const response = await appCreateRoute({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" }, true)();
+  const response = await appCreateRoute({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Archive" })();
   assert.equal(response.status, 400);
   assert.equal(response.body.message, ARCHIVED_MESSAGE);
 });
 
 test("a board with no sections that is not archived still reports the missing section", async () => {
-  const response = await appCreateRoute({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Normal" }, true)();
+  const response = await appCreateRoute({ id: 11514, name: "project-11514", title: "Fleet CI & Infra", status: "Normal" })();
   assert.equal(response.status, 404);
   assert.equal(response.body.message, "No active section found");
 });

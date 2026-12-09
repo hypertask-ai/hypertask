@@ -41,7 +41,7 @@ function effect(file, handlerName, bindings) {
 function menu(pathname, show = true, authenticatedUserId = 1) {
   const expression = findNode(provider, (node) => ts.isJsxExpression(node) && node.expression?.getText().includes("showCommands.show") && node.expression.getText().includes("<HypertasksCommands"));
   return evaluate(expression.slice(1, -1), {
-    React, ...shortcuts, pathname, authenticatedUserId, showCommands: { show }, myTasksSingleCommandCenter: false, HypertasksCommands: "command-menu",
+    React, ...shortcuts, pathname, authenticatedUserId, showCommands: { show }, HypertasksCommands: "command-menu",
   });
 }
 
@@ -81,14 +81,14 @@ function keyboardFixture(pathname, isApple = false, authenticatedUserId = 1) {
   };
 }
 
-for (const pathname of ["/settings", "/settings/board-general", "/settings/profile", "/settings/board-members", "/settings/slack/link", "/agents/chat", "/pages", "/timers", "/welcome", "/my-tasks"]) {
+for (const pathname of ["/settings", "/settings/board-general", "/settings/profile", "/settings/board-members", "/settings/slack/link", "/agents/chat", "/pages", "/timers", "/welcome"]) {
   test(`the shared shell renders the existing menu on ${pathname}`, () => {
     assert.equal(menu(pathname)?.type, "command-menu");
     assert.equal(menu(pathname, false), false);
   });
 }
 
-for (const pathname of ["/project", "/detail/project-15/6871", "/page/abc", "/search", "/inbox", "/inbox/agent", "/calendar", "/scheduled", "/reminders", "/report", "/all-tasks", "/starred", "/pinned", "/archived"]) {
+for (const pathname of ["/project", "/detail/project-15/6871", "/page/abc", "/search", "/inbox", "/inbox/agent", "/calendar", "/scheduled", "/reminders", "/report", "/all-tasks", "/starred", "/pinned", "/archived", "/my-tasks"]) {
   test(`the shell does not duplicate the contextual command host on ${pathname}`, () => {
     assert.equal(menu(pathname), false);
   });

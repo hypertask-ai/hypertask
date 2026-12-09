@@ -141,6 +141,7 @@ const Header = ({
                 <FilterHeader currentProject={currentProject} />
                 {currentProject.timeTrackingEnabled && (
                   <HeaderIconWrapper
+                    label="Show only tasks with a running timer"
                     className={runningOnly ? "board-header-icon-active text-[#51A4F1]" : undefined}
                     onClick={() => setRunningOnly((value) => !value)}
                   >

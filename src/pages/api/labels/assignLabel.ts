@@ -156,7 +156,7 @@ export default  async function handler(
     return res.status(200).json(taskLabels)
 
   } catch (error) {
-      console.log(error)
+      console.error("[labels/assignLabel] request failed")
       if (error instanceof LabelAssignmentError) {
         return res.status(error.statusCode).json({ message: error.message });
       }

@@ -26,7 +26,7 @@ const panel = loadModule("src/components/PageComponents/TaskDetail/TaskInfoColum
   "@/lib/contexts/mobileContext": { MobileViewContext: mobile },
   "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
   "@/lib/api/typedClient": { getTaskCycle: noop },
-  axios: { default: {} },
+  "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
   "@tanstack/react-query": { useQueryClient: () => ({}) },
   "@/lib/state": { useRecoilState: () => [{}, noop] },

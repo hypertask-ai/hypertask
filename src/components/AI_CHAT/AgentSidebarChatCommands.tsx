@@ -9,7 +9,6 @@ import type { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
 import { CommandMode } from "@/models/enums";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
-import { HTPR_7702_PHONE_CHAT_LIST_FLAG } from "@/lib/flags/definitions/htpr-7702-phone-chat-list";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
 
@@ -24,7 +23,6 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
   const rowRef = useRef<HTMLDivElement>(null);
   const [selectedKey, setSelectedKey] = useState(context.target.kind === "ai" ? "ai" : context.target.agent.id);
   const pastChatsFirst = useFlag(HTPR_7688_PAST_CHATS_FIRST_FLAG);
-  const phoneChatList = useFlag(HTPR_7702_PHONE_CHAT_LIST_FLAG);
   const { runningSessionIds, currentSession, sessions, historySessions, sessionPagingEnabled, hasMoreSessions, isLoadingMoreSessions, loadMoreSessions, refreshHistorySessions } = useAiChatContext();
   const [expanded, setExpanded] = useState(false);
   const [expandedAgentId, setExpandedAgentId] = useState<string | null>(null);
@@ -107,7 +105,7 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
       const box = anchor.getBoundingClientRect();
       const top = agentsOnly ? host.getBoundingClientRect().top : box.bottom;
       let maxHeight = window.innerHeight - top - 12;
-      if (agentsOnly || (isMobile && phoneChatList)) {
+      if (agentsOnly || (isMobile)) {
         const composers = host.closest('[data-testid="ai-sidebar"]')?.querySelectorAll<HTMLElement>('[data-ai-chat-composer-root]:not([inert])');
         const composer = Array.from(composers ?? []).find((node) => {
           const rect = node.getBoundingClientRect();
@@ -134,7 +132,7 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape, true);
     window.addEventListener("resize", place);
-    const viewport = agentsOnly || (isMobile && phoneChatList) ? window.visualViewport : null;
+    const viewport = agentsOnly || (isMobile) ? window.visualViewport : null;
     viewport?.addEventListener("resize", place);
     viewport?.addEventListener("scroll", place);
     return () => {
@@ -144,7 +142,7 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
       viewport?.removeEventListener("resize", place);
       viewport?.removeEventListener("scroll", place);
     };
-  }, [anchorRef, onClose, isMobile, phoneChatList, agentsOnly]);
+  }, [anchorRef, onClose, isMobile, agentsOnly]);
 
   useEffect(() => {
     if (selected) hostRef.current?.querySelector(`[data-command-key="${selected.key}"]`)?.scrollIntoView({ block: "nearest" });

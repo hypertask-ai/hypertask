@@ -42,7 +42,11 @@ const nextServer = { NextResponse: FakeResponse, NextRequest: class {} };
 const refusalReason = load("src/lib/api/refusalReason.ts", (request) => {
   throw new Error(`Unexpected refusal reason import: ${request}`);
 });
+const refusalError = load("src/lib/api/refusalError.ts", (request) => {
+  throw new Error(`Unexpected refusal error import: ${request}`);
+});
 const refusalModule = load("src/lib/api/refusal.ts", (request) => {
+  if (request === "./refusalError") return refusalError;
   if (request === "next/server") return nextServer;
   if (request === "@/lib/mcp/fieldError") return { buildFieldError: () => ({}) };
   if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false };
@@ -143,6 +147,7 @@ function world({ agentId = "agent-1", ctxRole, dbRole, flag = "on" }) {
         "@/lib/mcp/agents/scopes": scopes,
         "@/lib/mcp/agents/readRoleGuard": guard,
         "@/lib/api/refusal": refusalModule,
+        "@/lib/api/refusalError": refusalError,
         zod: require("zod"),
         ...extra,
       };

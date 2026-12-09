@@ -3,13 +3,14 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
+const { stubFlags } = require("./helpers/flags.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const output = load(path.join(root, "src/lib/ai/labelClassifierOutput.ts"));
 const allowanceError = load(path.join(root, "src/app/api/ai/_lib/allowanceError.ts"));
 
-function fixture({ error, failAt = "generate", enabled = true, flagError = false } = {}) {
+function fixture({ error, failAt = "generate", enabled = true } = {}) {
   const errors = [], pending = [], activities = [], broadcasts = [];
   const labels = new Set(["existing"]);
   const updatedAt = new Date("2026-10-27T14:00:00Z");
@@ -52,7 +53,7 @@ function fixture({ error, failAt = "generate", enabled = true, flagError = false
     "@/lib/realtime/server": { broadcastBoardChange: async (projectId) => broadcasts.push(projectId) },
     "@/lib/agentWebhooks/outbox": { persistAgentTaskUpdatedWebhook: async () => [], publishAgentWebhookDeliveries: async () => {} },
     "@/utils/controllers/activities/createLabelActivity": { __esModule: true, default: async ({ status }) => activities.push(status) },
-    "@/lib/flags": { isFeatureEnabled: async () => { if (flagError) throw new Error("Flag store unavailable"); return enabled; } },
+    "@/lib/flags": stubFlags({ "htpr-8904-agent-automatic-ai": enabled }),
     "@vercel/functions": { waitUntil: (promise) => pending.push(promise) },
     ai: { generateText: async () => { if (error) throw error; return { text: '["bug"]' }; } },
   };

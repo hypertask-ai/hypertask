@@ -174,25 +174,14 @@ test("focused and selected containers do not introduce vertical borders or paddi
 });
 
 const { loader, mount } = require("./helpers/htpr-7260-ui.cjs");
-const hoverFlagKey = "htpr-8629-kanban-hover-layout";
-const hoverFlag = loader()(`src/lib/flags/definitions/${hoverFlagKey}.ts`);
 
-test("hover layout bugfix defaults to everyone", () => {
-  assert.equal(hoverFlag.default.key, hoverFlagKey);
-  assert.equal(hoverFlag.default.kind, "bugfix");
-  assert.equal(hoverFlag.default.defaultMode, "EVERYONE");
-  assert.equal(hoverFlag.default.releaseRisk.risk, "small");
-});
-
-function loadCard(enabled) {
+function loadCard() {
   const cn = (...args) => twMerge(clsx(args));
-  const flags = (key) => key === hoverFlagKey && enabled;
   const mocks = {
     ...shared,
-    "@/hooks/useFlag": { useFlag: flags },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-8629-kanban-hover-layout": hoverFlag,
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/definitions/htpr-7975-column-work-limits": {},
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => null },
@@ -206,39 +195,37 @@ function loadCard(enabled) {
   return loader(mocks)("src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx").default;
 }
 
-for (const enabled of [false, true]) {
-  test(`card selection and content layout: fix ${enabled}`, () => {
-    const Card = loadCard(enabled);
-    const app = mount();
-    const selections = [];
-    let opened = 0;
-    const props = {
-      task: { id: 42, projectId: 15, uniqueIndex: 42, ticketNumber: "HTPR-42", title: "Example card", notifications: [{ seen: false }], _count: { notifications: 1 }, parentTask: { ticketNumber: "HTPR-1", title: "Parent card" } },
-      currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false,
-      hover: false, hasDraft: false, openDetail: () => opened++, onSelectionClick: (id, event) => selections.push([id, event.shiftKey]),
-    };
-    try {
-      for (const state of [{}, { selected: true }, { selectionMode: true }]) {
-        app.render(React.createElement(Card, { ...props, ...state }));
-        const link = app.container.querySelector("a[href='/detail/project-15/42']");
-        const button = app.container.querySelector("button[aria-label$='item']");
-        const selecting = !!(state.selected || state.selectionMode);
-        assert.ok(link.textContent.includes("HTPR-1: Parent card"));
-        assert.ok(link.textContent.includes("HTPR-42"));
-        assert.ok(link.textContent.includes("Example card"));
-        assert.ok(link.querySelector("[data-testid='card-inbox-flag'] svg"), "unread notification remains visible");
-        assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), !enabled);
-        assert.equal(link.classList.contains("pl-7"), selecting);
-        if (!selecting) assert.ok(link.classList.contains("px-3"));
-        assert.equal(button.classList.contains("-left-2"), enabled && !selecting);
-        assert.equal(button.classList.contains("left-2"), !enabled || selecting);
-        assert.equal(button.style.width, "15px");
-        React.act(() => button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: true })));
-        assert.deepEqual(selections.at(-1), [42, true]);
-        assert.equal(opened, 0, "selection must not open the card");
-      }
-    } finally {
-      app.close();
+test("card selection and content layout keep the stable hover inset", () => {
+  const Card = loadCard();
+  const app = mount();
+  const selections = [];
+  let opened = 0;
+  const props = {
+    task: { id: 42, projectId: 15, uniqueIndex: 42, ticketNumber: "HTPR-42", title: "Example card", notifications: [{ seen: false }], _count: { notifications: 1 }, parentTask: { ticketNumber: "HTPR-1", title: "Parent card" } },
+    currentSetting: "Flattened", assignedUsers: [], agentAssignees: [], active: false,
+    hover: false, hasDraft: false, openDetail: () => opened++, onSelectionClick: (id, event) => selections.push([id, event.shiftKey]),
+  };
+  try {
+    for (const state of [{}, { selected: true }, { selectionMode: true }]) {
+      app.render(React.createElement(Card, { ...props, ...state }));
+      const link = app.container.querySelector("a[href='/detail/project-15/42']");
+      const button = app.container.querySelector("button[aria-label$='item']");
+      const selecting = !!(state.selected || state.selectionMode);
+      assert.ok(link.textContent.includes("HTPR-1: Parent card"));
+      assert.ok(link.textContent.includes("HTPR-42"));
+      assert.ok(link.textContent.includes("Example card"));
+      assert.ok(link.querySelector("[data-testid='card-inbox-flag'] svg"), "unread notification remains visible");
+      assert.equal(link.classList.contains("group-hover/kanban-selection:pl-7"), false);
+      assert.equal(link.classList.contains("pl-7"), selecting);
+      if (!selecting) assert.ok(link.classList.contains("px-3"));
+      assert.equal(button.classList.contains("-left-2"), !selecting);
+      assert.equal(button.classList.contains("left-2"), selecting);
+      assert.equal(button.style.width, "15px");
+      React.act(() => button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: true })));
+      assert.deepEqual(selections.at(-1), [42, true]);
+      assert.equal(opened, 0, "selection must not open the card");
     }
-  });
-}
+  } finally {
+    app.close();
+  }
+});

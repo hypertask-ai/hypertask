@@ -7,8 +7,6 @@ import { escapeHtml } from "@/utils/htmlEscape";
 import assigneesAssign from "@/utils/controllers/assignees/assign";
 import { createProvisionedTaskCore } from "@/utils/controllers/tasks/createTaskCore";
 import { HYPERTASKS_STORAGE_PUBLIC_BASE_URL } from "@/lib/storage/hypertasksS3";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8887_FEEDBACK_BRAIN_TAG_FLAG } from "@/lib/flags/keys";
 import { NextRequest, NextResponse } from "next/server";
 
 const FEEDBACK_PROJECT_ID = 15;
@@ -208,10 +206,6 @@ export async function POST(request: NextRequest) {
   ) as FeedbackContext;
 
   try {
-    const brainTag = await isFeatureEnabled(
-      HTPR_8887_FEEDBACK_BRAIN_TAG_FLAG,
-      session.userId
-    );
     const [user, project, labelIds] = await Promise.all([
       prisma.user.findUnique({
         where: { id: session.userId },
@@ -234,9 +228,7 @@ export async function POST(request: NextRequest) {
         },
       }),
       Promise.all(
-        [FEEDBACK_LABEL_VALUE, ...(brainTag ? [BRAIN_LABEL_VALUE] : [])].map(
-          labelIdFor
-        )
+        [FEEDBACK_LABEL_VALUE, BRAIN_LABEL_VALUE].map(labelIdFor)
       ),
     ]);
 
@@ -292,8 +284,8 @@ export async function POST(request: NextRequest) {
           throw new Error(`assign failed with status ${result.status}`);
         }
         if (recipientId === user.id) {
-          const assign = (result.json as any).body?.find(
-            (a: any) => a.userId === user.id && !a.agentId
+          const assign = result.json.body?.find(
+            (a) => a.userId === user.id && !a.agentId
           );
           await prisma.notification.create({
             data: {

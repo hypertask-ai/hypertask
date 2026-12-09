@@ -1,33 +1,13 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const helperSource = fs.readFileSync(
-  path.join(root, "src/utils/helperFunctions/chunkLoadRecovery.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(helperSource, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const loaded = { exports: {} };
-new Function("module", "exports", "require", javascript)(
-  loaded,
-  loaded.exports,
-  require,
-);
 
 const {
   buildChunkRecoveryUrl,
   canReachPage,
   nextChunkRecoveryAttempt,
   stripChunkRecoveryParam,
-} = loaded.exports;
+} = loadModule("src/utils/helperFunctions/chunkLoadRecovery.ts");
 
 function mockBrowser(t, { userAgent, online = true, fetchPage }) {
   const navigatorDescriptor = Object.getOwnPropertyDescriptor(

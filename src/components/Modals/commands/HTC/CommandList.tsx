@@ -33,7 +33,7 @@ const CommandList: React.FC<CommandListProps> = ({ onClickHandler, commandLists,
                             onMouseEnter={() => handleMouseEnter(command, index, groupIndex)}
                             className={isMobile
                                 ? `flex min-h-[52px] cursor-pointer items-center gap-3 border-b border-light-black-border-1 px-4 text-content transition-colors duration-75 ${chatListRows ? "h-auto py-2" : ""} ${selectedCommand===command?"bg-active-modal-element":""}`
-                                : `${chatListRows ? "h-auto min-h-[36px] py-2" : "h-[36px]"} cursor-pointer transition-all gap-3 duration-75 mx-1.5 rounded-sm px-3 text-dense ${selectedCommand===command?"bg-active-modal-element":""}`}
+                                : `${chatListRows ? "h-auto min-h-[36px] py-2" : "h-[36px]"} cursor-pointer transition-colors gap-3 duration-75 mx-1.5 rounded-sm px-3 text-dense ${selectedCommand===command?"bg-active-modal-element":""}`}
                             id={inline ? `agent-sidebar-command-${command.key}` : `command-${groupIndex}-${index}`}
                             onClick={() => onClickHandler(command)}
                             style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
@@ -70,7 +70,7 @@ const HTC_Command: React.FC<THTC_Command> = ({ name, keyboardCommands, isNew, is
             <span className={clampName ? "min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]" : "flex flex-grow items-center"} >
                 {name}
                 {isNew && (
-                    <span className="ml-2 rounded-sm bg-hypertasks-purple px-[5px] py-[2px] text-micro font-medium leading-none text-white">
+                    <span className="ml-2 rounded-sm bg-label-span px-[5px] py-[2px] text-micro font-medium leading-none text-white-black">
                         New
                     </span>
                 )}

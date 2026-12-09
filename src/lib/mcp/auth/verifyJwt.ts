@@ -1,3 +1,4 @@
+import { RefusalError, ServerError } from '@/lib/api/refusalError'
 import prisma from '@/lib/prisma';
 import jwt from 'jsonwebtoken';
 import { randomUUID, createHash } from 'crypto';
@@ -165,7 +166,7 @@ export function agentTokenCredentialFields(token: string | null): {
   const decoded = jwt.decode(token) as jwt.JwtPayload | null
   const generation = decoded?.jti
   if (typeof generation !== 'string' || generation.length === 0) {
-    throw new Error('Agent token has no jti and could never be revoked')
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Agent token has no jti and could never be revoked', forwarded: true })
   }
 
   return { mcpTokenHash: hashAgentToken(token), mcpTokenJti: generation }
@@ -438,7 +439,7 @@ export async function validateJwtToken(token: string, options: ValidateMcpAuthOp
         LoggedById: user.id,
       }).catch((err) => {
         if (options.boundedLogging) boundedMcpAuthLog('[MCP Auth] Failed to log mcp_connected:', err)
-        else console.error('[MCP Auth] Failed to log mcp_connected:', err)
+        else console.warn('[MCP Auth] Failed to log mcp_connected:', err)
       })
     }
 
@@ -468,7 +469,7 @@ export function createMcpToken(
   agentTeamScope?: AgentTokenTeamScope
 ): string {
   if (!JWT_SECRET) {
-    throw new Error('JWT_SECRET not configured')
+    throw new ServerError('JWT_SECRET not configured')
   }
 
   const jti = randomUUID()
@@ -484,10 +485,10 @@ export function createMcpToken(
   if (agentId) payload.agentId = agentId
   if (agentTeamScope) {
     if (!agentId) {
-      throw new Error('A team-bound token requires an agent id')
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'A team-bound token requires an agent id', forwarded: true })
     }
     if (!agentTeamScope.teamId || !agentTeamScope.accessBinding) {
-      throw new Error('A team-bound token requires a complete team scope')
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'A team-bound token requires a complete team scope', forwarded: true })
     }
     payload[AGENT_TEAM_ID_CLAIM] = agentTeamScope.teamId
     payload[AGENT_TEAM_ACCESS_BINDING_CLAIM] = agentTeamScope.accessBinding
@@ -515,10 +516,10 @@ export function createOAuthToken(
   agentTeamScope?: AgentTokenTeamScope
 ): string {
   if (!JWT_SECRET) {
-    throw new Error('JWT_SECRET not configured')
+    throw new ServerError('JWT_SECRET not configured')
   }
   if (!clientId || clientId.length > 64) {
-    throw new Error('OAuth tokens require a valid client id')
+    throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'OAuth tokens require a valid client id', forwarded: true })
   }
 
   const oauthIssuer = JWT_OAUTH_ISSUER
@@ -536,17 +537,17 @@ export function createOAuthToken(
   }
   if (agentId) {
     if (!agentTokenJti) {
-      throw new Error('Agent OAuth tokens require the current agent token jti')
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'Agent OAuth tokens require the current agent token jti', forwarded: true })
     }
     payload.agentId = agentId
     payload[AGENT_TOKEN_GENERATION_CLAIM] = agentTokenJti
   }
   if (agentTeamScope) {
     if (!agentId) {
-      throw new Error('A team-bound OAuth token requires an agent id')
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'A team-bound OAuth token requires an agent id', forwarded: true })
     }
     if (!agentTeamScope.teamId || !agentTeamScope.accessBinding) {
-      throw new Error('A team-bound OAuth token requires a complete team scope')
+      throw new RefusalError({ status: 400, reason: 'invalid_field', message: 'A team-bound OAuth token requires a complete team scope', forwarded: true })
     }
     payload[AGENT_TEAM_ID_CLAIM] = agentTeamScope.teamId
     payload[AGENT_TEAM_ACCESS_BINDING_CLAIM] = agentTeamScope.accessBinding
@@ -574,7 +575,7 @@ export async function revokeTokenByJti(jti: string, userId: number, expiresAt: D
       },
     })
   } catch (error) {
-    console.error('[MCP Auth] Error revoking token:', error)
+    console.warn('[MCP Auth] Error revoking token:', error)
     throw error
   }
 }

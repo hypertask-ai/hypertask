@@ -586,8 +586,7 @@ const TaskContent = ({
         )?.children;
 
         if (tasksList!.length > 0) {
-          // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-          tasksList![tasksList!.length - 1].focus();
+          (tasksList![tasksList!.length - 1] as HTMLElement).focus();
         }
         e.preventDefault();
       } else {
@@ -649,8 +648,7 @@ const TaskContent = ({
           `tasks-list-${sectionIndex}`
         )!.children;
         if (tasksList.length > 0) {
-          // @ts-expect-error querySelectorAll returns Element, which does not declare focus.
-          tasksList[0].focus();
+          (tasksList[0] as HTMLElement).focus();
         }
         e.preventDefault();
       } else {

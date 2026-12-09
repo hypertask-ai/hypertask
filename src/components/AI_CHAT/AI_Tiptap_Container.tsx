@@ -8,7 +8,7 @@ import { EditorContent, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import styles from "@/styles/tiptap.module.scss";
 import { ControlledComposerEditor } from "@/lib/controlledComposerEditor";
-import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
+import { useComposerChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   ArrowDown,
   Clipboard,
@@ -63,7 +63,7 @@ import { ChatScopeChip } from "./ChatScopeChip";
 import { SendMessageButton } from "./SendMessageButton";
 export { SendMessageButton } from "./SendMessageButton";
 import { QueuedMessagesStrip } from "@/components/Common/QueuedMessagesStrip";
-import toast from "react-hot-toast";
+import { notifyError } from "@/lib/errors/userError";
 import {
   FOCUS_REQUEST_WINDOW_MS,
   isEditableElement,
@@ -152,7 +152,7 @@ export function AI_Tiptap_Container({
     fileInputRef,
     fileItems,
     removeFile,
-  } = useAiChatContext();
+  } = useComposerChatContext(Boolean(controlledComposer));
   const visibleContextList = sidebarAgent ? contextList.filter((item) => item.type !== "agent") : contextList;
   const [audioProcessing, setAudioProcessing] = useState(false);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
@@ -168,14 +168,14 @@ export function AI_Tiptap_Container({
     const input = event.currentTarget;
     const files = Array.from(input.files ?? []);
     if (files.some((file) => !SCREENSHOT_MIME_TYPES.has(file.type))) {
-      toast.error("Choose a PNG, JPEG, or WebP screenshot.");
+      notifyError(undefined, { action: "screenshot-wrong-type", fallback: "Choose a PNG, JPEG, or WebP screenshot.", bucket: "user" });
       input.value = "";
       return;
     }
     try {
       await handleFileUpload(event);
-    } catch {
-      toast.error("Couldn't attach that screenshot. Please try again.");
+    } catch (error) {
+      notifyError(error, { action: "attach-chat-screenshot", fallback: "Couldn't attach that screenshot. Please try again." });
     } finally {
       input.value = "";
     }
@@ -821,7 +821,7 @@ function CancelStreamButton({ onClick }: { onClick: () => void }) {
     >
       <Tooltip
         {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-          .cancel_stream_button as any)}
+          .cancel_stream_button)}
       />
       <Square size={16} strokeWidth={1.75} />
     </button>
@@ -849,7 +849,7 @@ function AddContextButton({
       {!mobile && (
         <Tooltip
           {...(aiTaskWriterConfig.shortcutsAndTooltips.ai_chat
-            .add_context_button as any)}
+            .add_context_button)}
         />
       )}
       <span className={mobile ? "text-meta" : "text-emphasis font-bold text-icon-dark-gray hover:text-white-black"}>

@@ -429,7 +429,7 @@ const DropDownButton = ({
       {isDropDown && (
         <div className="absolute mt-2 top-full left-0 w-[100px] scrollbar-thin overflow-y-auto bg-modalBackground rounded-md shadow-md z-40">
           <ul className="">
-            {["day", "week", "month"].map((option, index) => (
+            {(["day", "week", "month"] as const).map((option, index) => (
               <li
                 key={`ai-option-label-${index}`}
                 className={`capitalize text-content flex justify-between items-center min-h-[35px] cursor-pointer transition-all duration-75 gap-1 px-2 py-1 leading-normal ${
@@ -438,7 +438,7 @@ const DropDownButton = ({
                 onMouseOver={() => setIsActive(index)}
                 onClick={() => {
                   setIsDropDown((prev) => !prev);
-                  optionCallback(option as any);
+                  optionCallback(option);
                   setIsActive(0);
                 }}
               >

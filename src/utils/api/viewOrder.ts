@@ -1,4 +1,4 @@
-import axios from "axios";
+import { postJsonWithResponse } from "@/lib/httpClient";
 
 const viewOrderSaveQueues = new Map<number, Promise<string[]>>();
 
@@ -8,7 +8,7 @@ export const saveViewOrder = async (projectId: number, viewOrder: string[]) => {
     ? previousSave.catch(() => [])
     : Promise.resolve([])
   ).then(async () => {
-    const response = await axios.post("/api/projects/views/update-order", {
+    const response = await postJsonWithResponse("/api/projects/views/update-order", {
       projectId,
       viewOrder,
     });
@@ -26,14 +26,14 @@ export const saveViewOrder = async (projectId: number, viewOrder: string[]) => {
 };
 
 export const resetViewOrder = async (projectId: number) => {
-  await axios.post("/api/projects/views/reset-order", { projectId });
+  await postJsonWithResponse("/api/projects/views/reset-order", { projectId });
 };
 
 export const setDefaultViewOrder = async (
   projectId: number,
   viewOrder: string[]
 ) => {
-  const response = await axios.post("/api/projects/views/set-default-order", {
+  const response = await postJsonWithResponse("/api/projects/views/set-default-order", {
     projectId,
     viewOrder,
   });
