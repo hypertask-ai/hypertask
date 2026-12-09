@@ -28,5 +28,6 @@ test("the create modal cancels stale default lookups and contains failures", () 
   assert.match(hook, /sectionDefaultsRequestRef\.current\?\.abort\(\)/);
   assert.match(hook, /signal: controller\.signal/);
   assert.match(hook, /sectionDefaultsRequestRef\.current === controller/);
-  assert.match(hook, /if \(!axios\.isCancel\(error\)\)/);
+  assert.match(hook, /if \(!\(error instanceof DOMException && error\.name === "AbortError"\)\)/);
+  assert.doesNotMatch(hook, /from "axios"/);
 });
