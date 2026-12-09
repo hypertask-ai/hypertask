@@ -43,6 +43,7 @@ function fixture(options = {}) {
       return ![101, 102].includes(comment.id) || comment.taskId !== where.taskId || comment.activity !== null ? null : { id: comment.id };
     } },
     user: { findUnique: async ({ where }) => where.id === 7 ? owner : { displayName: "Member" } },
+    notification: { findMany: async () => [] },
     agent: {
       findFirst: async ({ where }) => where.id === "11111111-1111-4111-8111-111111111111" && !options.agentMissing
         ? { id: where.id, displayName: "Runner 9", userId: 6 }
@@ -250,7 +251,7 @@ test("blocker comment and person are set in one write, replaced, read in the rec
   assert.deepEqual(f.writes[1].data, { blockerCommentId: 102 });
   assert.equal(f.activities.length, 1);
 
-  const cleared = await f.post({ taskId: 42, userId: null, blockerCommentId: null });
+  const cleared = await f.post({ taskId: 42, userId: null, blockerCommentId: null, reason: "Answered in the ticket" });
   assert.equal(cleared.status, 200);
   assert.deepEqual((await cleared.json()).task, { id: 42, blockerCommentId: null, waitingOnUserId: null, waitingOnSetById: null, waitingOnSetAt: null, waitingOnAgentId: null });
   assert.equal(f.writes.length, 3);
@@ -266,7 +267,9 @@ test("app session and Pages callers can mark and unmark without changing the wai
   assert.equal(cleared.status, 200);
   assert.equal(cleared.body.blockerCommentId, null);
   assert.equal(cleared.body.waitingOnUserId, 8);
-  assert.deepEqual(f.activities, []);
+  assert.deepEqual(f.activities.map(({ activityBody }) => activityBody.data), [
+    { fromUserId: 7, fromUser: f.owner, waitingOnDisplayName: null, blockerCleared: true, reason: null },
+  ]);
   assert.deepEqual(f.members, []);
   assert.deepEqual(f.inboxes, []);
   assert.equal(f.taskChanges.length, 2);
@@ -356,7 +359,7 @@ for (const blockerCommentId of [101, null]) {
   test(`marker-only blockerCommentId=${blockerCommentId} leaves the waiting person alone`, async () => {
     const f = fixture();
     f.task.blockerCommentId = 102;
-    const response = await f.post({ taskId: 42, blockerCommentId });
+    const response = await f.post({ taskId: 42, blockerCommentId, reason: "Answered in the ticket" });
     assert.equal(response.status, 200);
     const receipt = (await response.json()).task;
     assert.equal(receipt.blockerCommentId, blockerCommentId);
@@ -365,24 +368,17 @@ for (const blockerCommentId of [101, null]) {
     assert.deepEqual(f.writes.map(({ data }) => data), [{ blockerCommentId }]);
     assert.deepEqual(f.flags, [
       { key: "htpr-7724-blocker-comment", userId: 7 },
-      ...(blockerCommentId === null ? [{ key: "htpr-8205-agent-clear-blocker", userId: 7 }] : []),
     ]);
-    for (const calls of [f.members, f.activities, f.inboxes]) assert.deepEqual(calls, []);
+    assert.deepEqual(f.activities.map(({ activityBody }) => activityBody.data), blockerCommentId === null
+      ? [{ fromUserId: 7, fromUser: f.owner, waitingOnDisplayName: null, blockerCleared: true, reason: "Answered in the ticket" }]
+      : []);
+    for (const calls of [f.members, f.inboxes]) assert.deepEqual(calls, []);
   });
 }
 
 const runner9 = "11111111-1111-4111-8111-111111111111";
 
-test("agent waiting flag off refuses an agent id before a write", async () => {
-  const f = fixture();
-  const response = await f.post({ taskId: 42, agentId: runner9 });
-  assert.equal(response.status, 404);
-  assert.deepEqual(await response.json(), { success: false, error: "Agent waiting person is not enabled" });
-  assert.deepEqual(f.writes, []);
-  assert.deepEqual(f.access, []);
-});
-
-test("agent waiting flag on stores the agent, clears the person, and names the agent", async () => {
+test("agent waiting person stores the agent, clears the person, and names the agent", async () => {
   const f = fixture({ agentWaitingFlag: true });
   const response = await f.post({ taskId: 42, agentId: runner9 });
   assert.equal(response.status, 200);

@@ -33,7 +33,7 @@ function task(id, changes = {}) {
 function fixture({ ctx = { user: { id: 6 }, agentId: null, teamScope: null }, rows = [] } = {}) {
   const queries = []
   const { getBlockers } = load('src/lib/mcp/operations/inbox/list/blockers.ts', {
-    '@/lib/flags': stubFlags({ 'htpr-8917-agent-waiting-person': true }),
+    '@/lib/flags': stubFlags({}),
     '@/utils/controllers/projects/getAllIncludes': { getProjectListingWhere },
     '@/lib/prisma': { default: { task: { findMany: async (query) => { queries.push(query); return rows.filter((row) => matches(row, query.where)).map((row) => ({
       ...row,

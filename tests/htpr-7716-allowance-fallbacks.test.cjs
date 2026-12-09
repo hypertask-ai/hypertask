@@ -83,20 +83,6 @@ for (const surface of ["task-questions", "commentSummaries"]) {
     assert.deepEqual(warnings, Array.from({ length: 3 }, () => [`[${tag}] refused: included AI allowance used up`]));
   });
 
-  if (surface === "task-questions") {
-    test(`${surface}: flag off preserves the old allowance error reporting`, async (t) => {
-      const { warnings, errors } = captureConsole(t);
-      const error = Object.assign(new Error("Included allowance used up"), { name: "SharedAiAllowanceExceededError" });
-      const actual = await invoke(surface, { error, enabled: false });
-      assert.deepEqual(actual.result, surface === "task-questions" ? { questions: [] } : null);
-      assert.equal(errors.length, 1);
-      if (surface === "task-questions") assert.deepEqual(errors[0], ["[ai/task-questions] failed:"]);
-      else assert.equal(errors[0][1], error);
-      assert.equal(actual.reports.length, surface === "task-questions" ? 1 : 0);
-      assert.deepEqual(warnings, []);
-    });
-  }
-
   test(`${surface}: real failures still report and log errors`, async (t) => {
     const { warnings, errors } = captureConsole(t);
     const error = new Error("Provider unavailable");
