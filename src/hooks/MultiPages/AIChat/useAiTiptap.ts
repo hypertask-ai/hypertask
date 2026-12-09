@@ -1,4 +1,3 @@
-import { HTPR_5908_RETYPE_LOWERCASE_FLAG } from "@/lib/flags/definitions/htpr-5908-retype-lowercase";
 import Highlight from "@tiptap/extension-highlight";
 import OrderedList from "@tiptap/extension-ordered-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -40,9 +39,8 @@ const useTiptapForAI = ({
 }) => {
   const projectIdRef = useRef(projectId);
   projectIdRef.current = projectId;
-  const retypeLowercase = useFlag(HTPR_5908_RETYPE_LOWERCASE_FLAG);
-  const retypeLowercaseRef = useRef(retypeLowercase);
-  retypeLowercaseRef.current = retypeLowercase;
+  const retypeLowercaseRef = useRef(true);
+  retypeLowercaseRef.current = true;
   const oneComposer = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const oneComposerRef = useRef(false);
   if (oneComposer) oneComposerRef.current = true;

@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { taskWriteRoute } from "./route";
 import { loadSessionUserRecord } from "@/lib/auth/sessionUserRecord";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import { setTaskWaitingOn } from "@/lib/tasks/setWaitingOn";
 
 export const POST = taskWriteRoute({
@@ -26,9 +24,6 @@ export const POST = taskWriteRoute({
         return NextResponse.json({ message: "Bad request" }, { status: 400 });
       }
 
-      if (waitingAgentId !== undefined && !(await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, currentUser.id))) {
-        return NextResponse.json({ message: "Agent waiting person is not enabled" }, { status: 404 });
-      }
       const result = await setTaskWaitingOn({ taskId, userId, waitingAgentId, blockerCommentId, reason, currentUser });
       return NextResponse.json(result.body, { status: result.status });
     } catch (error) {

@@ -1,7 +1,5 @@
 import { isFeatureEnabled } from "@/lib/flags";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
-import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { agentScopeEnforced } from "@/lib/auth/agentScope";
 import { notificationBoardAccessWhere } from "@/utils/controllers/notifications/boardAccess";
@@ -232,7 +230,7 @@ const notificationGetAll = async (
     const inboxWhere: Prisma.NotificationWhereInput = agentId || teamScope != null
       ? { AND: [visibleUserInboxWhere(parsedUserId), notificationBoardAccessWhere(parsedUserId, agentId, teamScope)] }
       : visibleUserInboxWhere(parsedUserId);
-    const includeAgentWaiting = Boolean(agentId) && await isFeatureEnabled(HTPR_8917_AGENT_WAITING_PERSON_FLAG, parsedUserId);
+    const includeAgentWaiting = Boolean(agentId);
     const [
       notifications,
       actorActivityRows,
@@ -714,8 +712,7 @@ const notificationGetAll = async (
         notification.archivedAt && notification.archivedAt >= (task.waitingOnSetAt ?? task.createdAt)
       )
     );
-    const blockedInboxArchive = dismissedBlockedTasks.length > 0
-      && await isFeatureEnabled(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG, parsedUserId).catch(() => false);
+    const blockedInboxArchive = dismissedBlockedTasks.length > 0;
     const dismissedBlockedTaskIds = new Set(blockedInboxArchive ? dismissedBlockedTasks.map((task) => task.id) : []);
     const blockedByYouRows = blockedTasks.filter((task) => needsYouEnabled || !dismissedBlockedTaskIds.has(task.id))
       .map(({ notifications: archivedNotifications, ...task }) => {

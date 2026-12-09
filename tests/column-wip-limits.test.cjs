@@ -116,11 +116,3 @@ test("flag Off refuses limit writes without blocking ordinary column edits", asy
   assert.equal((await f.update({ ranking: "A2", wipLimit: 3 })).status, 200);
   assert.equal(f.section.wipLimit, 3);
 });
-
-test("flag Off lets legacy full-section deletion preserve unchanged limit metadata", async () => {
-  const f = fixture({ enabled: false });
-  const response = await f.update({ ...f.section, deleted: true });
-  assert.equal(response.status, 204);
-  assert.equal(f.section.deleted, true);
-  assert.equal(f.section.wipLimit, 3);
-});

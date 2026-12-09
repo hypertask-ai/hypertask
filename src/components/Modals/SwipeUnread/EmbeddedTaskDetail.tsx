@@ -10,7 +10,7 @@ import { mergeRealtimeTaskDetail, preserveTaskAssigneesChangedDuringFetch, shoul
 import TaskDetail from "@/app/detail/[...slug]/TaskDetailComp";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7395_CACHED_STATIC_FIRST_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG } from "@/lib/flags/keys";
 import globalConstants from "@/lib/constants";
 import { FollowersProvider } from "@/lib/contexts/TaskDetail/FollowersProvider";
 import { TasksProvider } from "@/lib/contexts/TaskDetail/TaskProvider";
@@ -87,7 +87,6 @@ const EmbeddedTaskDetail = ({
   const queryClient = useQueryClient();
   const { data: preferences } = useGetUserPreferences();
   const stableLayoutFlag = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
-  const cachedStaticFirst = useFlag(HTPR_7395_CACHED_STATIC_FIRST_FLAG);
   const currentTaskRef = useRef<ITask | null>(initialTask ?? null);
   const assigneeSnapshotRef = useRef<{ assignees: ITask["assignees"] } | null>(null);
   const taskQuery = useQuery({
@@ -160,7 +159,7 @@ const EmbeddedTaskDetail = ({
       scrollSetting={preferences.scrollSetting}
       embedded={embedded}
       cachedNavigation={!embedded && stableLayoutFlag}
-      cachedEditorAfterPaint={cachedStaticFirst ? !embedded : false}
+      cachedEditorAfterPaint={!embedded}
       scrollElementRef={scrollElementRef}
     >
       {embedded ? detail : (

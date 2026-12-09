@@ -35,6 +35,19 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7029-keep-demo-board-on-email-signup",
+  "htpr-7036-ctrlk-column-delete-keeps-cards",
+  "htpr-7091-static-description-first",
+  "htpr-7395-cached-static-first",
+  "htpr-7544-ctrlj-sidebar-on-new-task",
+  "htpr-7756-chat-opens-task",
+  "htpr-7840-blocked-inbox-archive",
+  "htpr-5908-retype-lowercase",
+  "htpr-7716-allowance-fallbacks",
+  "htpr-8205-agent-clear-blocker",
+  "htpr-8917-agent-waiting-person",
+  "htpr-9529-comped-billing-rows",
+  "htpr-9754-escape-stays-on-board",
   "htpr-7057-writer-heading-language",
   "htpr-7123-writer-ticket-type",
   "htpr-7312-ctrlj-skills",

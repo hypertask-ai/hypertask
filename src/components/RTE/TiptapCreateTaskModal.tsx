@@ -1,6 +1,6 @@
 import { PlanLimitRefusal } from "@/lib/planLimitsClient";
 import { escapeHtml } from "@/utils/helperFunctions/escapeHtml";
-import { HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG , HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
+import { HTPR_6556_MOBILE_DESCRIPTION_FIRST_FLAG } from "@/lib/flags/keys";
 import { creationScreenshotAttachments, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
 import { hostedScreenshotFiles } from "@/lib/media/hostedScreenshotFiles";
 import { useRecoilValue, useSetRecoilState , useRecoilState } from "@/lib/state";
@@ -194,7 +194,6 @@ const TiptapCreateTaskModal = () => {
   );
   const { continueTourInModal, isTourActive, endTour } = useTourContext();
   const mobileWriterSave = Boolean(isMbl);
-  const ctrlJSidebarOnNewTask = useFlag(HTPR_7544_CTRLJ_SIDEBAR_ON_NEW_TASK_FLAG);
   const startAiStepTimer = useCallback(
     () => (typeof performance !== "undefined" ? performance.now() : null),
     []
@@ -204,7 +203,7 @@ const TiptapCreateTaskModal = () => {
     []
   );
   let composeShortcutCapture = true;
-  if (ctrlJSidebarOnNewTask) composeShortcutCapture = false;
+  composeShortcutCapture = false;
   if (!isMbl) composeShortcutCapture = false;
   const newTaskWindow = !mobileWriterSave;
   const [inlineAiOpen, setInlineAiOpen] = useState(false);

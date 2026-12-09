@@ -6,8 +6,6 @@ import { taskReadQuery } from "@/lib/api/task-writes/read-query";
 import prisma from "@/lib/prisma";
 import { broadcastInboxChange, socketIdFromHeader } from "@/lib/realtime/server";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG } from "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive";
 import { BLOCKED_INBOX_DISMISSAL_MESSAGE } from "@/lib/inbox/blockedInboxDismissal";
 import { projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
 
@@ -40,8 +38,7 @@ const route = taskWriteRoute({
     if (
       parsedTaskId !== null &&
       parsedTaskId > 0 &&
-      Number(id) === -parsedTaskId &&
-      await isFeatureEnabled(HTPR_7840_BLOCKED_INBOX_ARCHIVE_FLAG, userId)
+      Number(id) === -parsedTaskId
     ) {
       const task = await prisma.task.findFirst({
         where: {

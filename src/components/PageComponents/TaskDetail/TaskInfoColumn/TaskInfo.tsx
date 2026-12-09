@@ -1,6 +1,4 @@
 import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_8917_AGENT_WAITING_PERSON_FLAG } from "@/lib/flags/definitions/htpr-8917-agent-waiting-person";
 import {
   ADD_FIELD_EVENT,
   addFieldOptions,
@@ -177,7 +175,6 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     ["waiting-on-members", currentTask.projectId],
     currentTask.projectId
   );
-  const agentWaitingEnabled = useFlag(HTPR_8917_AGENT_WAITING_PERSON_FLAG);
   const emptySizeLabel = "No size";
   const sizeValue = estimate_
     ? EstimateConstants.find((x) => x.estimate_index === estimate_?.estimate_index)
@@ -490,7 +487,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         currentTask={currentTask}
       />
 
-      {(currentTask.waitingOnUserId || (agentWaitingEnabled && currentTask.waitingOnAgent)) && (
+      {(currentTask.waitingOnUserId || (currentTask.waitingOnAgent)) && (
         <TaskInfoRow>
           <LocalRightSideInfo
             onClick={openWaitingOnPicker}
@@ -506,7 +503,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
           >
             <span className="inline-flex max-w-full items-center gap-1.5 font-medium text-white-black">
               <span className="truncate">
-                {(agentWaitingEnabled && currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || "Unknown user"}
+                {(currentTask.waitingOnAgent?.displayName) || waitingOnUser?.displayName || "Unknown user"}
               </span>
               {waitingOnAge && (
                 <span
