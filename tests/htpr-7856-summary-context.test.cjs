@@ -69,7 +69,8 @@ async function modelTurn(context) {
   });
   const body = { message: "Summarize this ticket", default_context: { project_id: 15, task_id: 42, scope: "ticket" } };
   await runModelTurn({ body, dbUser: { id: 985 }, contextTaskId: 42, selected: { model: "test" }, providerAbort: new AbortController(), send() {} }, body, {});
-  return replies[0].messages[0].content;
+  const raw = replies[0].messages[0].content;
+  return Array.isArray(raw) ? raw.filter((part) => part.type === "text").map((part) => part.text).join("\n") : raw;
 }
 
 test("chat model-turn boundary sends stored summary and precisely the latest 20 of 200 comments", async () => {

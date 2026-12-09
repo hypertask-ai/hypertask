@@ -132,7 +132,7 @@ function toolCreate() {
   };
 }
 
-test("the shared rule list is what both ticket creates refuse", async () => {
+test("the shared rule list still refuses comment text while both ticket creates save it", async () => {
   const app = appCreate();
   const tool = toolCreate();
   for (const rule of AGENT_WRITING_RULES) {
@@ -142,16 +142,12 @@ test("the shared rule list is what both ticket creates refuse", async () => {
     assert.equal(direct.rule, rule.id, rule.id);
     assert.match(direct.message, new RegExp(rule.fix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     const saved = await app.post(fields);
-    const posted = await tool.post(fields);
-    assert.equal(saved.status, 400, `${rule.id} app ${JSON.stringify(saved.body)}`);
-    assert.equal(posted.status, 400, `${rule.id} tool ${JSON.stringify(posted.body)}`);
-    assert.equal(saved.body.message, direct.message, rule.id);
-    assert.equal(posted.body.error, direct.message, rule.id);
-    assert.equal(saved.body.field, direct.field);
-    assert.equal(posted.body.field, direct.field);
+    const posted = await tool.post(fields, false);
+    assert.equal(saved.status, 200, `${rule.id} app ${JSON.stringify(saved.body)}`);
+    assert.equal(posted.status, 200, `${rule.id} tool ${JSON.stringify(posted.body)}`);
   }
-  assert.equal(app.writes.length, 0);
-  assert.equal(tool.calls.writes, 0);
+  assert.equal(app.writes.length, AGENT_WRITING_RULES.length);
+  assert.equal(tool.calls.writes, AGENT_WRITING_RULES.length);
 });
 
 test("the same finished ticket is saved by the app and accepted by the agent tool", async () => {

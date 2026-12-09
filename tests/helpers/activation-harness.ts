@@ -267,7 +267,6 @@ export function activationHarness() {
   const outbox = () => load("src/lib/telemetry/analyticsOutbox.ts");
   mocks["@/lib/telemetry/analyticsOutbox"] = {
     isAnalyticsOutboxEnabled: async () => false,
-    isSignupIdentifyOutboxEnabled: (userId: number) => outbox().isSignupIdentifyOutboxEnabled(userId),
     deliverAnalyticsOutbox: (row: any) => outbox().deliverAnalyticsOutbox(row),
     retryAnalyticsOutbox: () => outbox().retryAnalyticsOutbox(),
   };

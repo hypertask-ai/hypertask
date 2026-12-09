@@ -1,5 +1,3 @@
-import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
@@ -8,9 +6,7 @@ import { PrismaClient } from "@prisma/client"
 import upsertTaskDescription from "../description/common-description-create";
 import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
-import { isFeatureEnabled } from "@/lib/flags";
 import { waitUntil } from "@vercel/functions";
-import { HTPR_8798_WRITING_HOUSE_RULES_FLAG } from "@/lib/flags/definitions/htpr-8798-writing-house-rules";
 import { scheduleClassifyNewTaskAiLabels } from "@/lib/ai/labelClassifier";
 import { getNextUniqueTaskIndex } from "./getNextUniqueTaskIndex";
 import { taskWriteAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -87,16 +83,6 @@ const recordTeamTaskCreated = async (teamId: string | null | undefined): Promise
 
 const create = async ({title, description, section, userId, ranking, projectId,sectionId,index,currentUser,agentId,teamScope}:IProps) => {
         try {
-            try {
-                if (await isFeatureEnabled(HTPR_8798_WRITING_HOUSE_RULES_FLAG, userId)) {
-                    await enforceAgentWriting(userId, agentId, { title, description }, {}, { create: true, houseRules: true });
-                } else {
-                    await enforceAgentWriting(userId, agentId, { title, description });
-                }
-            } catch (error) {
-                if (error instanceof AgentWritingError) throw error;
-                await enforceAgentWriting(userId, agentId, { title, description }, {}, { create: true, houseRules: true });
-            }
             const allowedProject = await prisma.project.findFirst({
                 where: {
                     id: projectId,
@@ -304,7 +290,6 @@ const create = async ({title, description, section, userId, ranking, projectId,s
                 json:task
             })
         } catch (error) {
-            if (error instanceof AgentWritingError) return { status: 400, json: { message: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) } };
             if (error instanceof ArchivedBoardTicketError) return { status: 400, json: { message: error.message } };
             if (isPlanLimitReachedError(error)) {
                 const refusal = planLimitResponse(error)

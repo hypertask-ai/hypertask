@@ -1,8 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routeSource = fs.readFileSync(
@@ -25,19 +26,14 @@ function loadParser() {
     extractFunction("parsePositiveIntegerParam", "parseNonNegativeIntegerParam"),
     "module.exports = { parsePositiveIntegerParam };",
   ].join("\n");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "URLSearchParams", javascript)(
-    loaded,
-    loaded.exports,
-    URLSearchParams,
-  );
-  return loaded.exports.parsePositiveIntegerParam;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "ht-mcp-task-query-"));
+  const filename = path.join(directory, "parser.ts");
+  fs.writeFileSync(filename, source);
+  try {
+    return loadModule(filename).parsePositiveIntegerParam;
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 test("MCP task list accepts project as a project_id alias", () => {
