@@ -1,9 +1,9 @@
 import { wrapMcpRoute } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from 'next/server';
 import { getRedis } from '@/lib/redis';
-import { checkMcpRateLimit } from '@/lib/mcp/auth';
+import { checkMcpRateLimit, verifyMcpJwtToken } from '@/lib/mcp/auth';
 import { handleMcpTokenRefresh } from '@/lib/mcp/token/refresh';
-import { featureFlagCandidateUserIds, isFeatureEnabled } from '@/lib/flags';
+import { isFeatureEnabled } from '@/lib/flags';
 import { HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG } from '@/lib/flags/keys';
 
 export const runtime = 'nodejs';
@@ -13,24 +13,19 @@ const RATE_WINDOW_SEC = 60;
 const LEGACY_REFRESHES_PER_WINDOW = 10;
 const DEFAULT_REFRESHES_PER_WINDOW = 120;
 
-function bearerUserId(request: NextRequest): number {
+function verifiedUserId(request: NextRequest): number {
   const header = request.headers.get('authorization')
   const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined
-  const parts = token?.split('.') ?? []
-  if (parts.length !== 3) return 0
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as { userId?: unknown }
-    return typeof payload.userId === 'number' && Number.isFinite(payload.userId) ? payload.userId : 0
-  } catch {
-    return 0
-  }
+  if (!token) return 0
+  const userId = verifyMcpJwtToken(token, { boundedLogging: true })?.userId
+  return typeof userId === 'number' && Number.isFinite(userId) ? userId : 0
 }
 
 async function relaxedRefreshLimitApplies(request: NextRequest): Promise<boolean> {
   try {
-    const userId = bearerUserId(request)
-    if (userId !== 0) return await isFeatureEnabled(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG, userId)
-    return (await featureFlagCandidateUserIds(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG)) === null
+    const userId = verifiedUserId(request)
+    if (userId === 0) return false
+    return await isFeatureEnabled(HTPR_10150_RELAXED_MCP_RATE_LIMITS_FLAG, userId)
   } catch {
     return false
   }

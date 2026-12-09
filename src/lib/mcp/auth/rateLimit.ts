@@ -197,9 +197,16 @@ export async function checkMcpRateLimit(
       localWindowStart = windowStartSeconds
     }
     const unverified = unverifiedUserId(token)
-    const authContext = unverified === 0 && token.startsWith('htk_')
-      ? await resolveAuthContext(resolveAuth)
-      : undefined
+    let resolvedAuth: McpAuthContext | null | undefined
+    let authAttempted = false
+    const auth = async (): Promise<McpAuthContext | null | undefined> => {
+      if (!authAttempted) {
+        authAttempted = true
+        resolvedAuth = await resolveAuthContext(resolveAuth)
+      }
+      return resolvedAuth
+    }
+    const authContext = rateLimitSkipsUpstash(token) ? await auth() : undefined
     const budget = await relaxedRateLimitBudget(authenticatedUserId(authContext) || unverified)
     const agentLimit = await agentRateLimitSkipsUpstash(token, authContext)
     if (agentLimit.skip) {
@@ -257,10 +264,8 @@ export async function checkMcpRateLimit(
 
     let limit = budget.agent
     if (countOutcome === 'resolve-tier') {
-      const ctx = authContext !== undefined
-        ? authContext
-        : await (resolveAuth ? resolveAuth() : validateMcpAuth(request))
-      limit = resolveMcpRateLimit(ctx, token, budget)
+      const ctx = authContext !== undefined ? authContext : await auth()
+      limit = resolveMcpRateLimit(ctx === undefined ? await validateMcpAuth(request) : ctx, token, budget)
     }
 
     const decision = decideMcpRateLimit(count, limit, windowStartSeconds, nowSeconds)
