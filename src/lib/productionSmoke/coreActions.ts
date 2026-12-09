@@ -438,6 +438,13 @@ export async function runCoreActionsSmoke(options: {
     }
     cleanup.push(`failed: ${cleanupFailure.action}`);
   };
+  const runCleanupStep = async (step: () => Promise<void>) => {
+    try {
+      await step();
+    } catch (error) {
+      recordCleanupFailure(error);
+    }
+  };
   try {
     await reconcile();
 
@@ -664,7 +671,7 @@ export async function runCoreActionsSmoke(options: {
       cleanup.push("skipped: this run did not own fixture state");
     } else {
       if (inboxStarted) {
-        try {
+        await runCleanupStep(async () => {
           const discovery = await Promise.allSettled([
             getInbox("inbox cleanup discover active"),
             getInbox("inbox cleanup discover archived", true),
@@ -691,11 +698,9 @@ export async function runCoreActionsSmoke(options: {
           const discoveryFailure = discovery.find((result) => result.status === "rejected");
           if (discoveryFailure?.status === "rejected") throw discoveryFailure.reason;
           cleanup.push("inbox deleted smoke notifications");
-        } catch (error) {
-          recordCleanupFailure(error);
-        }
+        });
       }
-      try {
+      await runCleanupStep(async () => {
         if (markerId === null) {
           const comments = await getComments("cleanup marker discovery");
           const discovered = comments.find(
@@ -755,9 +760,7 @@ export async function runCoreActionsSmoke(options: {
             "fixture state was not restored",
           );
         }
-      } catch (error) {
-        recordCleanupFailure(error);
-      }
+      });
     }
   }
 
