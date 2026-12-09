@@ -27,7 +27,7 @@ function settingsTurn() {
     "@/utils/controllers/comments/linkifyTicketRefs": { linkifyTicketRefs: async (html) => html },
     "@/lib/ai/chatStream/prompt": { AGENT_SYSTEM_PROMPT: "", PRODUCT_ANSWERS_FROM_DOCS_PROMPT: "Docs rules" },
     "@/app/api/ai/_lib/modelProvider": { configureAiModelUsage() {}, aiPromptCachingEnabled: async () => false },
-    "@/lib/ai/chatStream/content": { createUserContent: () => "request" },
+    "@/lib/ai/chatStream/content": { createImageAwareUserContent: () => "request" },
     "@/lib/ai/chatStream/title": {},
     "@/lib/ai/tools": { buildTools: () => ({
       hypertask_settings: { execute: async () => ({ success: true }) },

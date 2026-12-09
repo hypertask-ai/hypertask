@@ -10,12 +10,10 @@ const MobileViewContext = React.createContext(false);
 const empty = () => null;
 const redStripe = "border-[hsl(0_62.8%_30.6%)]";
 
-const outlineKey = "htpr-7614-selected-card-border";
-
-function loadCard(enabled, outline) {
+function loadCard(enabled) {
   return loader({
-    "@/hooks/useFlag": { useFlag: key => key === flagKey ? enabled : key === outlineKey && outline },
-    "@/lib/flags/keys": { HTPR_7614_SELECTED_CARD_BORDER_FLAG: outlineKey },
+    "@/hooks/useFlag": { useFlag: key => key === flagKey && enabled },
+    "@/lib/flags/keys": { HTPR_9070_STILL_FOCUS_BAR_FLAG: "htpr-9070-still-focus-bar" },
     "@/hooks/General/useCardParts": { useCardParts: () => loader()("src/lib/kanban/cardParts.ts").ALL_CARD_PARTS },
     "@/lib/contexts/mobileContext": { MobileViewContext },
     "@/lib/state": { useRecoilState: () => [null, empty] },
@@ -30,8 +28,8 @@ function loadCard(enabled, outline) {
   })("src/components/PageComponents/Kanban/KanbanTaskComponents/KanbanTaskCard.tsx").default;
 }
 
-function harness(enabled, extra = {}, task = {}, outline = false) {
-  const Card = loadCard(enabled, outline);
+function harness(enabled, extra = {}, task = {}) {
+  const Card = loadCard(enabled);
   const app = mount();
   const calls = { opened: 0, selected: [] };
   let defaultPrevented = null;
@@ -113,27 +111,8 @@ test("flag off: checkbox and selected pl-7 shift behave as before", () => {
 });
 
 for (const blocked of [false, true]) {
-  test(`flag on: selected card keeps the blue border and selected background${blocked ? " and the blocked red stripe" : ""}`, () => {
+  test(`flag on: selected card is outlined in hypertasks-purple${blocked ? " and keeps the blocked red stripe" : ""}`, () => {
     const h = harness(true, {}, blocked ? { blockingTasks: [{ id: 1 }] } : {});
-    try {
-      h.render({ selected: true, selectionMode: true });
-      const classes = [...h.card.classList];
-      assert.ok(classes.includes("ring-hypertasks-purple"));
-      assert.ok(classes.includes("bg-kanban-active-cardbg"));
-      assert.equal(classes.includes(redStripe), blocked);
-      h.render({});
-      const rest = [...h.card.classList];
-      assert.ok(!rest.includes("ring-hypertasks-purple"));
-      assert.equal(rest.includes(redStripe), blocked);
-    } finally {
-      h.close();
-    }
-  });
-}
-
-for (const blocked of [false, true]) {
-  test(`flag on with the live outline border: selected card is outlined in hypertasks-purple${blocked ? " and keeps the blocked red stripe" : ""}`, () => {
-    const h = harness(true, {}, blocked ? { blockingTasks: [{ id: 1 }] } : {}, true);
     try {
       h.render({ selected: true, selectionMode: true });
       const classes = [...h.card.classList];
@@ -222,7 +201,7 @@ const layoutOf = (h) => [...h.card.classList, ...h.link.classList].filter(name =
 for (const blocked of [false, true]) {
   for (const active of [false, true]) {
     test(`flag on, ${blocked ? "blocked" : "plain"}, ${active ? "active" : "idle"}: selecting never changes card padding or border width`, () => {
-      const h = harness(true, { active }, blocked ? { blockingTasks: [{ id: 1 }] } : {}, true);
+      const h = harness(true, { active }, blocked ? { blockingTasks: [{ id: 1 }] } : {});
       try {
         h.render({});
         const before = layoutOf(h);

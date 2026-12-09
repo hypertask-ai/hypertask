@@ -51,7 +51,6 @@ async function clickDelete(status = 200, repeated = false, baseline = false) {
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/flags/keys": { HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG: "htpr-7097-deleted-view-leaves-tabs" },
       "@/lib/flags/definitions/htpr-9274-board-default-subtasks": { HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG: "htpr-9274-board-default-subtasks" },
-      "@/lib/flags/definitions/htpr-9362-hide-active-view": { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG: "htpr-9362-hide-active-view" },
       "@/lib/table-view/tableGroupByTag": {
         getActiveTableGroupByFromProject: () => "column",
         buildTableSectionsGroupedByTag: sections => sections,

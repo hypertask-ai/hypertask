@@ -55,7 +55,7 @@ function harness({ enabled = true, redisFailure = false, existing = false } = {}
   const aliases = {
     ...straightBoardRouteStubs,
     '@/lib/redis': { getRedis: async () => { if (redisFailure) throw new Error('Redis down'); return redis } },
-    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7290-durable-signup-identify' || key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: 'htpr-7292-shared-account-category', FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
+    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: 'htpr-7292-shared-account-category', FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
     '@/lib/prisma': {
       user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
       googleAccount: { findFirst: async () => null },
@@ -126,6 +126,12 @@ function harness({ enabled = true, redisFailure = false, existing = false } = {}
     }
     return row[key] === value
   })
+  const outboxRows = []
+  prisma.analyticsOutbox = {
+    findUnique: async ({ where }) => outboxRows.find((row) => row.key === where.key) ?? null,
+    findFirst: async () => null,
+    create: async ({ data }) => { const row = { id: outboxRows.length + 1, attempts: 0, deliveredAt: null, ...data }; outboxRows.push(row); return row },
+  }
   prisma.analyticsIntent = {
     createMany: async ({ data }) => { for (const row of data) if (!intents.some(({ key }) => key === row.key)) intents.push({ ...row, payload: JSON.parse(JSON.stringify(row.payload)), attempts: 0, processedAt: null, nextAttemptAt: new Date(), createdAt: new Date() }) },
     findUniqueOrThrow: async ({ where }) => ({ ...intents.find((row) => matches(row, where)) }),

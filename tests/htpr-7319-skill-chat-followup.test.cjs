@@ -37,15 +37,11 @@ function load(file, mocks = {}, sourceRoot = root) {
     if (id === "@/lib/flags/keys") return keys;
     if (id === "@/lib/flags/definitions/htpr-7736-chat-follows-task") return jiti(path.join(root, "src/lib/flags/definitions/htpr-7736-chat-follows-task.ts"));
     if (id === "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys") return { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG: "htpr-8260-ctrlj-composer-keys" };
-    if (id === "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette") return { HTPR_8945_CTRL_TAB_PALETTE_FLAG: "htpr-8945-ctrl-tab-palette" };
-    if (id === "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs") return { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG: "htpr-8931-ctrlk-integrated-tabs" };
     if (id === "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer") return { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" };
     if (id === "@/lib/flags/definitions/htpr-9021-no-empty-chats") return { HTPR_9021_NO_EMPTY_CHATS_FLAG: "htpr-9021-no-empty-chats" };
     if (id === "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing") return { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG: "htpr-8095-task-create-ai-step-timing" };
-    if (id === "@/lib/flags/definitions/htpr-9300-compose-cached-open") return { HTPR_9300_COMPOSE_CACHED_OPEN_FLAG: "htpr-9300-compose-cached-open" };
     if (id === "@/lib/analytics/productPerformance") return { beginTaskCreatePerformanceTrace: () => null, completeTaskCreatePerformanceTrace: () => {}, completeTaskCreatePerformanceTraceAfterPaint: () => {} };
     if (id === "@/components/Common/ComposerPlusActions") return { ComposerPlusActions: () => null };
-    if (id === "@/lib/flags/definitions/htpr-8943-ctrlk-tabs-on-top") return { HTPR_8943_CTRLK_TABS_ON_TOP_FLAG: "htpr-8943-ctrlk-tabs-on-top" };
     if (id === "@/components/Global/ModelSelectorDropdown") return { TaskWriterModelPicker: () => null, useTaskWriterModel: () => undefined };
     if (id === "@/lib/configs/composeWriterFooterKeys") return jiti(path.join(root, "src/lib/configs/composeWriterFooterKeys.ts"));
     if (id === "@/lib/net/downloadWithoutBrotli") return { downloadWithoutBrotli: undefined };
@@ -370,10 +366,12 @@ async function withCompose(options, check) {
     "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ updateTaskInCache() {} }) },
     "@/lib/navigation/cachedTaskDetail": { cachedTaskDetailKey: () => ["task-43"], openSavedComposeTask: (fastOpen, openCached) => fastOpen && openCached(), openCachedTaskDetail: () => false },
     "@/lib/realtime/taskDetailRefresh": { preserveTaskAssigneesChangedDuringFetch: (_current, saved) => saved, refreshTaskDetailQueryCache: async () => {}, shouldPreserveTaskEditorContent: () => false, mergeRealtimeTaskDetail: (_current, saved) => saved },
-    "@/lib/ai/composeTaskBoard": {}, "./composeBoardTarget": { resolveComposeBoardTarget: () => ({ boardId: 15, showChip: false }) },
+    "@/lib/ai/composeTaskBoard": { matchComposeTaskBoard: () => undefined }, "./composeBoardTarget": { resolveComposeBoardTarget: () => ({ boardId: 15, showChip: false }) },
     "@/components/Common/Tooltip": { default: () => null },
-    "@/components/AI_CHAT/ChatScopeChip": {}, "@/components/Modals/MoveTaskToBoard": {},
+    "@/components/AI_CHAT/ChatScopeChip": { ChatScopeChip: React.forwardRef(() => null) }, "@/components/Modals/MoveTaskToBoard": { default: () => null },
     "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu": { useSkillSlashMenu: () => ({ onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, menu: null }) },
+    "./useComposeMentionMenu": { useComposeMentionMenu: () => ({ open: false, onKeyDown: () => false, onInput() {}, onCaretMove() {}, close() {}, reset() {}, mentions: [], menu: null }) },
+    "@/lib/ai/taskWriterMentions": { composeTaskMentionKey: (mention) => mention.kind === "person" ? `person:${mention.userId}` : `agent:${mention.agentId}` },
     "@/lib/createTaskAttachmentUploads": { discardUnboundCreateTaskUploads() {} },
   }).default;
   global.fetch = async (url, init) => {

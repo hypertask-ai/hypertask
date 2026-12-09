@@ -107,7 +107,7 @@ for (const [field, value] of [["assignees", [{ userId: 985 }]], ["title", "Local
       const context = { _parsedTask: h.task(), currentTask: h.task(), queryClient: h.client, ...writes,
         _setActiveItem: noop, setInViewObject: noop, setCurrentTask: noop, setShowAssignModal: noop };
       load("src/app/detail/[...slug]/useTaskDetailCommentActions.tsx", { ...h.mocks,
-        "react-hot-toast": { __esModule: true, default: noop }, "@prisma/client": {},
+        "react-hot-toast": { __esModule: true, default: noop }, "@/lib/errors/userError": { notifyError: () => {} }, "@prisma/client": {},
         "@/utils/helperFunctions/hasFigmaEmbed": {} }).useTaskDetailCommentActions(() => context).toggleModal(value);
     } else writes.updateTaskInCache({ [field]: value }, 42, 15, null);
     global.fetch = () => new Promise(() => {});

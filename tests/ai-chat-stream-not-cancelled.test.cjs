@@ -133,11 +133,11 @@ test("the New badge does not rely on a translucent tint for contrast", () => {
   const badge = source.slice(source.indexOf("{isNew && ("), source.indexOf("New\n"));
   assert.doesNotMatch(
     badge,
-    /bg-hypertasks-purple\/\d+/,
+    /bg-label-span\/\d+/,
     "a tinted background leaves the badge unreadable on a dark selected row"
   );
-  assert.match(badge, /bg-hypertasks-purple\b/, "badge needs a solid fill");
-  assert.match(badge, /text-white\b/, "badge needs light text on that fill");
+  assert.match(badge, /bg-label-span\b/, "badge needs a solid fill");
+  assert.match(badge, /text-white-black\b/, "badge needs readable text on that fill");
 });
 
 test("the summarize prompt carries no em dash, since the user sees it verbatim", () => {

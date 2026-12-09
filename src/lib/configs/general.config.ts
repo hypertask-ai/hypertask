@@ -45,6 +45,6 @@ export const MOBILE_TARGET =
   "min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center";
 
 export const TOUCH_HALO =
-  "before:absolute before:-inset-y-1.5 before:-inset-x-1 before:content-['']";
+  "before:absolute before:-inset-1.5 before:content-['']";
 
 export const TOUCH_HALO_X = "before:absolute before:-inset-x-1.5 before:inset-y-0 before:content-['']";

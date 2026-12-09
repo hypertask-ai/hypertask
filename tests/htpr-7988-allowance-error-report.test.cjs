@@ -1,12 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const policy = load("../src/lib/aiAllowancePolicy.ts");
+const { loadModule } = require("./helpers/loadModule.cjs");
+const policy = loadModule("src/lib/aiAllowancePolicy.ts");
 
 function reporter({ captured = true } = {}) {
   const calls = { captures: [], tickets: [] };
@@ -26,18 +21,8 @@ function reporter({ captured = true } = {}) {
       return captured;
     } },
   };
-  const filename = path.join(root, "src/lib/errors/reportError.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => stubs[id] ?? load(id.startsWith("@/") ? path.join(root, "src", id.slice(2)) : id.startsWith("./") ? path.resolve(path.dirname(filename), id) : id),
-    process: { env: { NODE_ENV: "production", VERCEL_ENV: "production", ERROR_BOARD_PROJECT_ID: "15" } },
-    console: { log() {}, error() {} }, Date, Math, Number,
-  }, { filename });
-  return { reportError: loadedModule.exports.reportError, calls };
+  const { reportError } = loadModule("src/lib/errors/reportError.ts", stubs, { globals: { process: { env: { NODE_ENV: "production", VERCEL_ENV: "production", ERROR_BOARD_PROJECT_ID: "15" } }, console: { log() {}, error() {} } } });
+  return { reportError, calls };
 }
 
 for (const message of [policy.SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE, policy.DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE]) {

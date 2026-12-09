@@ -16,7 +16,7 @@ type PaletteCommandOptions = {
   now: number; boardLayout: BoardLayout; calendarSettings: { showWeekends: boolean };
   projects: IProject[]; currentProject: IProject | null; frequentlyUsed: Record<string, ICommandList>;
   contextOptions?: IAllCommands; getCommands: (options?: IAllCommands) => CommandGroup[];
-  columnArchiveEnabled: boolean; triageInboxEnabled: boolean; appShellRailOn?: boolean;
+  triageInboxEnabled: boolean; appShellRailOn?: boolean;
   kanbanSelectAllEnabled: boolean; selectedTasksFirst: boolean; pinCommentActions: boolean;
   pageActions: { version: number } | null; pagesEnabled: boolean; standalonePages: boolean;
   pathname: string | null; isMobile: boolean; onAgentChat: boolean; onCalendar: boolean; onMyTasks: boolean;
@@ -28,7 +28,7 @@ type PaletteCommandOptions = {
 
 export function buildPaletteCommands({
   now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
-  getCommands, columnArchiveEnabled, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
+  getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
   selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled, standalonePages, pathname,
   isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
   hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
@@ -44,7 +44,7 @@ export function buildPaletteCommands({
   };
   const boardCommands = getBoardCommands({
     projects, currentProject, onMyTasks, myTasksViewsEnabled: true,
-    myTasksScopesEnabled: true, columnArchiveEnabled, context: contextOptions?.context,
+    myTasksScopesEnabled: true, columnArchiveEnabled: true, context: contextOptions?.context,
   });
   const registryGroups = getCommands({
     context: "Others", ...contextOptions, triageInboxEnabled, appShellRailOn, agentChatOn: onAgentChat,

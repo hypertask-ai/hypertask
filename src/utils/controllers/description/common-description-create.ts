@@ -1,4 +1,3 @@
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
 import prisma from "@/lib/prisma";
 import { assertAgentAssignmentChangeAllowed } from "@/lib/mcp/tasks/agentMutationFence";
@@ -50,7 +49,6 @@ const upsertTaskDescription = async (
     });
 
     const oldContent = existing?.content ?? data.previousContent ?? "";
-    await enforceAgentWriting(actingUserId, agentId, { description: content }, { description: oldContent });
     if (existing && oldContent !== content) {
       const priorVersions = await tx.docVersion.count({
         where: { entityType: "task_description", entityId: taskId },

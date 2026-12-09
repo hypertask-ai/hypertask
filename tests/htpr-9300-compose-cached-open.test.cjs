@@ -62,15 +62,6 @@ test("a saved Ctrl+J task opens from the copy already in hand", () => {
   client.clear();
 });
 
-test("the flag off leaves the full page open in charge", () => {
-  let cached = 0;
-  assert.equal(openSavedComposeTask(false, () => {
-    cached += 1;
-    return true;
-  }), false);
-  assert.equal(cached, 0);
-});
-
 test("a cache miss still needs the full page open", () => {
   const client = new QueryClient();
   withWindow(() => {

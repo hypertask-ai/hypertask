@@ -18,9 +18,8 @@ import { SendMessageButton } from "@/components/AI_CHAT/SendMessageButton";
 import { AiComposerTextarea } from "@/components/AI_CHAT/AiComposerTextarea";
 import FullScreenChatLoading from "@/components/AI_CHAT/FullScreenChatLoading";
 import Tooltip from "@/components/Common/Tooltip";
-import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7305_BOARD_FROM_TEXT_FLAG, HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7085_CTRLJ_WRITER_REASON_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG, HTPR_7343_CTRLJ_WRITER_PROPERTIES_FLAG, HTPR_7652_CTRLJ_ENTER_QUEUE_FLAG, HTPR_7675_CTRLJ_ENTER_BEFORE_TEXT_RENDERS_FLAG, HTPR_8253_CTRLJ_CTRL_ENTER_SEND_FLAG } from "@/lib/flags/keys";
+import { HTPR_7979_ACTION_CHIPS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7312_CTRLJ_SKILLS_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG } from "@/lib/flags/definitions/htpr-8095-task-create-ai-step-timing";
-import { HTPR_9300_COMPOSE_CACHED_OPEN_FLAG } from "@/lib/flags/definitions/htpr-9300-compose-cached-open";
 import { HintKey } from "@/components/Common/CommonModalComponents";
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { composeTaskBoardId, composeTaskAssistantMessage, createComposedTask, requestComposeSkillFollowup, type ComposeTaskStage } from "@/lib/ai/composeTask";
@@ -37,14 +36,13 @@ import { matchComposeTaskBoard } from "@/lib/ai/composeTaskBoard";
 import type { CommandFocusProxy } from "@/components/commandTypes";
 import { useSkillSlashMenu } from "@/components/PageComponents/TaskDetail/AI Task Writer/useSkillSlashMenu";
 import { HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG } from "@/lib/flags/definitions/htpr-8260-ctrlj-composer-keys";
-import { HTPR_8945_CTRL_TAB_PALETTE_FLAG } from "@/lib/flags/definitions/htpr-8945-ctrl-tab-palette";
-import { HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG } from "@/lib/flags/definitions/htpr-8931-ctrlk-integrated-tabs";
 import { composeWriterFooterKeys } from "@/lib/configs/composeWriterFooterKeys";
 import { resolveComposeBoardTarget } from "./composeBoardTarget";
 import { ChatScopeChip } from "@/components/AI_CHAT/ChatScopeChip";
 import { Plus, X } from "lucide-react";
 import { ComposerPlusActions } from "@/components/Common/ComposerPlusActions";
 import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
+import { useComposeMentionMenu } from "./useComposeMentionMenu";
 import MoveTaskGlobal from "@/components/Modals/MoveTaskToBoard";
 import { TaskWriterModelPicker, useTaskWriterModel } from "@/components/Global/ModelSelectorDropdown";
 import { discardUnboundCreateTaskUploads } from "@/lib/createTaskAttachmentUploads";
@@ -65,7 +63,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const chatAutoOpenAllowed = useRef(false);
   chatAutoOpenAllowed.current = false;
   if (!aiChatOpenSwitchesEnabled) chatAutoOpenAllowed.current = aiChatOpenSwitchesReady && chatAutoOpenReady && !keepAiChatClosed;
-  const ctrljFooterOneLine = useFlag(HTPR_7306_CTRLJ_FOOTER_ONE_LINE_FLAG);
   const skillFollowupFlag = useFlag(HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG);
   let skillFollowupEnabled = false;
   if (skillFollowupFlag) skillFollowupEnabled = true;
@@ -75,21 +72,11 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const ticketQuestionsEnabled = useFlag(HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
   const newTaskWindow = true;
-  const writerReasonEnabled = useFlag(HTPR_7085_CTRLJ_WRITER_REASON_FLAG);
   const inlineAgentImages = useFlag(HTPR_7514_INLINE_AGENT_IMAGES_FLAG);
   const aiStepTimingEnabled = useFlag(HTPR_8095_TASK_CREATE_AI_STEP_TIMING_FLAG);
-  const fastComposeOpen = useFlag(HTPR_9300_COMPOSE_CACHED_OPEN_FLAG);
-  const applyWriterProperties = useFlag(HTPR_7343_CTRLJ_WRITER_PROPERTIES_FLAG);
-  const boardFromTextEnabled = useFlag(HTPR_7305_BOARD_FROM_TEXT_FLAG);
-  const alwaysShowBoardChip = useFlag(HTPR_7313_CTRLJ_ALWAYS_BOARD_CHIP_FLAG);
-  const queueEnterWhileBoardsLoad = useFlag(HTPR_7652_CTRLJ_ENTER_QUEUE_FLAG);
-  const holdEnterUntilTextRenders = useFlag(HTPR_7675_CTRLJ_ENTER_BEFORE_TEXT_RENDERS_FLAG);
-  const ctrlEnterSends = useFlag(HTPR_8253_CTRLJ_CTRL_ENTER_SEND_FLAG);
   const footerButtonClassName = "rounded-[4px] transition hover:bg-hover-active hover:text-white-black focus-visible:bg-hover-active focus-visible:outline-none";
   const composerKeysEnabled = useFlag(HTPR_8260_CTRLJ_COMPOSER_KEYS_FLAG);
-  const tabPaletteCycle = useFlag(HTPR_8945_CTRL_TAB_PALETTE_FLAG);
   const sharedPlusMenu = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
-  const integratedTabsFlag = useFlag(HTPR_8931_CTRLK_INTEGRATED_TABS_FLAG);
   const stopDictationButtonId = "compose-task-stop-dictation";
   const cancelDictationButtonId = "compose-task-cancel-dictation";
   const createAfterDictation = useRef(false);
@@ -105,7 +92,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   taskContextRef.current = taskContext;
   const isApple = useDeviceContext();
   const commandKey = isApple ? "Cmd" : "Ctrl";
-  const sendHint = ctrlEnterSends ? `${commandKey} Enter` : "Enter";
+  const sendHint = `${commandKey} Enter`;
   const inView = useRecoilValue(inViewObjectAtom);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -113,7 +100,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   const mobile = Boolean(useContext(MobileViewContext));
   const phoneTaskWriterSheet = mobile && active;
   const plusLayout = Boolean(newTaskWindow && !mobile && !phoneTaskWriterSheet);
-  const tabPaletteCycleActive = plusLayout && tabPaletteCycle;
+  const tabPaletteCycleActive = plusLayout;
   const composerKeysLayout = Boolean(composerKeysEnabled && newTaskWindow && !plusLayout);
   const [text, setText] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
@@ -166,8 +153,8 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     queryFn: () => globalAPIHandlers.getAllProjectsMinimal("ExtraMinimal"),
     enabled: active && Boolean(user?.id),
   });
-  const waitingForBoards = boardFromTextEnabled && loadingBoards && !boards.length;
-  const textBoardId = boardFromTextEnabled && selectedBoardId === undefined ? matchComposeTaskBoard(text, boards) : undefined;
+  const waitingForBoards = loadingBoards && !boards.length;
+  const textBoardId = selectedBoardId === undefined ? matchComposeTaskBoard(text, boards) : undefined;
   const target = resolveComposeBoardTarget({
     url: typeof window === "undefined" ? "/" : window.location.href,
     focusedTicketBoardId: inView?.taskId ? inView.taskProjectId : undefined,
@@ -176,18 +163,38 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     selectedBoardId: selectedBoardId ?? textBoardId,
   });
   const targetBoardId: number | undefined = target.boardId;
-  let showBoardChip = target.showChip;
-  if (alwaysShowBoardChip) showBoardChip = true;
   const targetBoard: IProject | undefined = boards.find((board) => board.id === targetBoardId)
     ?? (destinationProject?.id === targetBoardId ? destinationProject : undefined)
     ?? (currentProject && currentProject.id === targetBoardId ? currentProject : undefined);
   const writerModel = useTaskWriterModel(targetBoard);
   const skillMenu = useSkillSlashMenu({ textAreaRef: input, setValue: setText });
+  const mentionMenu = useComposeMentionMenu({
+    projectId: targetBoardId,
+    textAreaRef: input,
+    value: text,
+    setValue: (value: string) => { typedTextNotRendered.current = value; textHeldUntilRendered.current = null; setText(value); },
+  });
+  const previousBoardIdRef = useRef<number | undefined>(targetBoardId);
+  useEffect(() => {
+    const previousBoardId = previousBoardIdRef.current;
+    previousBoardIdRef.current = targetBoardId;
+    if (previousBoardId === undefined || targetBoardId === undefined || previousBoardId === targetBoardId) return;
+    mentionMenu.reset();
+  }, [targetBoardId, mentionMenu.reset]);
   const skillMenuConsumedKey = useRef(false);
-  const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
+  useEffect(() => {
+    if (!mentionMenu.open || !skillMenu.menu) return;
+    skillMenu.close();
+  }, [mentionMenu.open, skillMenu.menu, skillMenu.close]);
   const closePlusMenu = () => {
     if (plusMenu.current) plusMenu.current.open = false;
   };
+  useEffect(() => {
+    if (active) return;
+    setBoardPickerOpen(false);
+    closePlusMenu();
+  }, [active]);
+  const boardShortcut = getShortcutDisplay({ key: 66, modifiers: ["ctrl", "shift"], description: "Change board" }, isApple).join("+");
   const insertContextMark = () => {
     const field = input.current;
     const current = field?.value ?? text;
@@ -200,6 +207,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     textHeldUntilRendered.current = null;
     setText(next);
     const caretAt = start + mark.length;
+    mentionMenu.onInput(next, caretAt);
     requestAnimationFrame(() => {
       const nextField = input.current;
       if (!nextField) return;
@@ -213,12 +221,6 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     if (field) caret.current = { start: field.selectionStart, end: field.selectionEnd, direction: field.selectionDirection };
     setBoardPickerOpen(true);
   };
-  useEffect(() => {
-    if (!active) {
-      setBoardPickerOpen(false);
-      closePlusMenu();
-    }
-  }, [active]);
   useEffect(() => {
     if (!plusLayout) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -351,7 +353,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
   };
 
   const send = async () => {
-    if (queueEnterWhileBoardsLoad && waitingForBoards && !sending.current && !dictating && text.trim()) {
+    if (waitingForBoards && !sending.current && !dictating && text.trim()) {
       textHeldUntilBoardsLoad.current = text;
       return;
     }
@@ -365,7 +367,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     const assigneesAtFetchStart = taskContextRef.current?.currentTask?.assignees;
     let traceScope: TaskCreateTraceScope | null = null;
     try {
-      if (fastComposeOpen) void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch(() => undefined);
+      void import("@/components/Modals/SwipeUnread/EmbeddedTaskDetail").catch(() => undefined);
       let existingTaskId: number | undefined;
       const detail = window.location.pathname.match(/^\/detail\/project-(\d+)\/(\d+)$/);
       if (newTaskWindow && !destinationProject && detail && inView?.taskId &&
@@ -385,8 +387,9 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       if (!mounted.current) return;
       if (!project) throw new Error("Your last board is unavailable. Open a board and try again.");
       const composed = await createComposedTask({
-        text, files, project, userId: user.id, explainWriterFailure: writerReasonEnabled, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(applyWriterProperties ? { applyWriterProperties } : {}), ...(existingTaskId ? { existingTaskId } : {}),
+        text, files, project, userId: user.id, explainWriterFailure: true, applyWriterProperties: true, ...(inlineAgentImages ? { inlineAgentImages } : {}), ...(invokeSkills ? { invokeSkills } : {}), ...(existingTaskId ? { existingTaskId } : {}),
         ...(writerModel ? { writerModel } : {}),
+        ...(mentionMenu.mentions.length ? { mentions: mentionMenu.mentions } : {}),
         ...(currentProject?.id === projectId && !existingTaskId &&
           /^\/project(?:\/|$)/.test(window.location.pathname) ? { viewProject: currentProject } : {}),
         ...(showProgress ? { onProgress: (next: ComposeTaskStage) => { if (mounted.current) setStage(next); } } : {}),
@@ -468,7 +471,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
       }
       const taskPath = `/detail/project-${projectId}/${task.uniqueIndex}`;
       setNewTicketPath(taskPath);
-      if (!openSavedComposeTask(fastComposeOpen && !window.location.pathname.startsWith("/chat"), () => openCachedTaskDetail({
+      if (!openSavedComposeTask(!window.location.pathname.startsWith("/chat"), () => openCachedTaskDetail({
         queryClient,
         accountId: user.id,
         projectId,
@@ -477,6 +480,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         task,
       }))) router.push(taskPath);
       completeTaskCreatePerformanceTraceAfterPaint("task_detail", traceScope);
+      mentionMenu.reset();
       if (!mobile || !newTaskWindow) onCreated();
     } catch (failure) {
       completeTaskCreatePerformanceTrace("error", traceScope);
@@ -507,17 +511,17 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     typedTextNotRendered.current = null;
     const heldText = textHeldUntilRendered.current;
     textHeldUntilRendered.current = null;
-    if (holdEnterUntilTextRenders && active && heldText === text) void send();
+    if (active && heldText === text) void send();
   }, [text]);
 
   useEffect(() => {
     const heldText = textHeldUntilBoardsLoad.current;
     if (heldText === null) return;
-    const holdStillValid = queueEnterWhileBoardsLoad && boardFromTextEnabled && active && !dictating && text === heldText;
+    const holdStillValid = active && !dictating && text === heldText;
     if (holdStillValid && (waitingForBoards || addingImages)) return;
     textHeldUntilBoardsLoad.current = null;
     if (holdStillValid && boardsLoaded) void send();
-  }, [waitingForBoards, addingImages, active, queueEnterWhileBoardsLoad, boardFromTextEnabled, boardsLoaded, dictating, text]);
+  }, [waitingForBoards, addingImages, active, boardsLoaded, dictating, text]);
 
   const attachments = fileItems.length > 0 && (
     <Suspense fallback={null}>
@@ -549,7 +553,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     </div>
   );
 
-  const boardControl = showBoardChip && <div className="min-w-0 max-w-full">
+  const boardControl = <div className="min-w-0 max-w-full">
     {<Tooltip portal bottom={0} left={0} text="Change board" keyCombination={boardShortcut.split("+")} />}
     <ChatScopeChip ref={boardChip} compose mobile={mobile} kind="board" label={targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")} title={targetBoard?.title} isOpen={boardPickerOpen} data-compose-board-chip
       aria-label={`Change target board: ${targetBoard?.title ?? (targetBoardId ? `Board ${targetBoardId}` : "Choose a board")}`}
@@ -572,13 +576,12 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
     recording,
     transcribing,
     commandKey,
-    board: Boolean(showBoardChip),
+    board: true,
     dictate: Boolean(true),
-    ctrlEnterSends,
   });
 
   return (
-    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={skillMenuEnabled && skillMenu.menu ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
+    <div hidden={!active} data-compose-task-writer data-compose-board-picker-open={active && boardPickerOpen ? "" : undefined} data-compose-skill-menu-open={(skillMenuEnabled && skillMenu.menu) || mentionMenu.open ? "" : undefined} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col" : newTaskWindow && mobile ? "max-h-[65dvh] overflow-y-auto" : undefined}
       onDragOver={(event) => { if (!writing && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={(event) => {
         if (!event.dataTransfer.files.length) return;
@@ -591,7 +594,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         </div>
       ) : (
         <div ref={composer} className={phoneTaskWriterSheet ? "flex min-h-0 flex-1 flex-col p-2" : "p-2"}>
-          <div className={phoneTaskWriterSheet ? "flex min-h-0 w-full flex-1 flex-col rounded-[5px] bg-ai-tiptap px-3 py-2" : plusLayout || (integratedTabsFlag && newTaskWindow && !mobile) ? "flex w-full flex-col rounded-[4px] bg-ai-tiptap px-3 py-2" : "flex w-full flex-col rounded-[5px] bg-ai-tiptap px-3 py-2"}>
+          <div className={phoneTaskWriterSheet ? "flex min-h-0 w-full flex-1 flex-col rounded-[4px] bg-ai-tiptap px-3 py-2" : "flex w-full flex-col rounded-[4px] bg-ai-tiptap px-3 py-2"}>
             {(newTaskWindow || phoneTaskWriterSheet) && attachments && (phoneTaskWriterSheet ? (
               <div className="min-h-0 overflow-y-auto">{attachments}</div>
             ) : mobile ? attachments : (
@@ -604,18 +607,25 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                 setInputFocused(false);
                 if (skillMenuEnabled) requestAnimationFrame(skillMenu.close);
               }}
-              onClick={skillMenuEnabled ? skillMenu.onCaretMove : undefined}
-              onKeyUp={skillMenuEnabled ? (event) => {
+              onClick={() => {
+                mentionMenu.onCaretMove();
+                if (skillMenuEnabled) skillMenu.onCaretMove();
+              }}
+              onKeyUp={(event) => {
                 if (skillMenuConsumedKey.current) return;
-                if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) skillMenu.onCaretMove();
-              } : undefined}
+                if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) return;
+                mentionMenu.onCaretMove();
+                if (skillMenuEnabled) skillMenu.onCaretMove();
+              }}
               value={text}
               onChange={(event) => {
                 if (focusProxy) delete focusProxy.pendingEnter;
                 typedTextNotRendered.current = event.target.value;
                 textHeldUntilRendered.current = null;
                 setText(event.target.value);
-                if (skillMenuEnabled) skillMenu.onInput(event.target.value, event.target.selectionStart ?? event.target.value.length);
+                const caretAt = event.target.selectionStart ?? event.target.value.length;
+                mentionMenu.onInput(event.target.value, caretAt);
+                if (skillMenuEnabled) skillMenu.onInput(event.target.value, caretAt);
               }}
               rows={mobile ? 3 : 2}
               placeholder="Describe the task"
@@ -629,9 +639,11 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               }}
               disabled={dictating}
               onKeyDown={(event) => {
+                const mentionConsumed = !event.nativeEvent.isComposing && mentionMenu.onKeyDown(event);
+                if (mentionConsumed) return;
                 skillMenuConsumedKey.current = skillMenuEnabled && !event.nativeEvent.isComposing && skillMenu.onKeyDown(event);
                 if (skillMenuConsumedKey.current) return;
-                if (showBoardChip && !plusLayout && event.key === "Tab" && !event.shiftKey &&
+                if (!plusLayout && event.key === "Tab" && !event.shiftKey &&
                     !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
@@ -639,11 +651,10 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
                   return;
                 }
                 const cmdEnter = event.key === "Enter" && (event.ctrlKey || event.metaKey);
-                const plainEnter = event.key === "Enter" && !event.shiftKey;
-                if ((ctrlEnterSends ? cmdEnter : plainEnter) && !event.nativeEvent.isComposing) {
+                if (cmdEnter && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   event.stopPropagation();
-                  if (holdEnterUntilTextRenders && typedTextNotRendered.current !== null && typedTextNotRendered.current !== text) {
+                  if (typedTextNotRendered.current !== null && typedTextNotRendered.current !== text) {
                     textHeldUntilRendered.current = typedTextNotRendered.current;
                     return;
                   }
@@ -652,6 +663,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
               }}
             />
             {skillMenuEnabled && skillMenu.menu}
+            {mentionMenu.menu}
             {!newTaskWindow && !phoneTaskWriterSheet && attachments}
             {plusLayout ? (
               <div data-compose-plus-row className="flex w-full items-center justify-between pt-2">
@@ -762,7 +774,7 @@ export default function ComposeTaskWriter({ active, focusProxy, destinationProje
         {<button type="button" aria-label={newTaskWindow ? "Attach files" : "Add images"} className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || addingImages || dictating} onClick={handleAttachmentClick}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 85, modifiers: ["ctrl"], description: "Attach" }, isApple).join("+") : "Ctrl+U"}</HintKey> {newTaskWindow ? "Attach files" : "Add images"}</button>}
         {<button type="button" aria-label="Search" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} onClick={onSearch}><HintKey>{newTaskWindow ? getShortcutDisplay({ key: 75, modifiers: ["ctrl"], description: "Search" }, isApple).join("+") : "Ctrl+K"}</HintKey> Search</button>}
         {(<button type="button" aria-label="Board" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing || dictating} onClick={openBoardPicker}><HintKey>{boardShortcut}</HintKey> Board</button>)}
-        {(!ctrljFooterOneLine || !newTaskWindow || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
+        {(!newTaskWindow || mobile) && (<button type="button" aria-label="Close" className={footerButtonClassName} onMouseDown={(event) => event.preventDefault()} disabled={writing} onClick={onClose}><HintKey>Esc</HintKey> Close</button>)}
       </div>)}
       {active && boardPickerOpen && <MoveTaskGlobal
         boards={loadingBoards && !boards.length ? undefined : boards}
