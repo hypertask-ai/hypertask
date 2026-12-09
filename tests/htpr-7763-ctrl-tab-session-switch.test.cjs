@@ -109,11 +109,12 @@ function chat({ shared = false, paging = true, width = 1440, current = "today", 
     "@/components/AI_CHAT/MessageList": { MessageList: "MessageList" },
     "@/components/AI_CHAT/WelcomeScreen": { WelcomeScreen: "WelcomeScreen" },
     "@/hooks/MultiPages/useGetAllTeamsMinimal": { useGetAllTeamsMinimal: () => ({ data: [] }) },
-    "@/hooks/useFlag": { useFlag: () => paging },
+    "@/hooks/useFlag": { useFlag: key => key === "htpr-9079-older-rail-folded" ? false : paging },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
     "@/lib/flags/keys": { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: "paging" },
     "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "htpr-8824-ai-chat-one-composer" },
+    "@/lib/flags/definitions/htpr-9079-older-rail-folded": { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: "htpr-9079-older-rail-folded" },
     "@/lib/aiChat/railSectionFold": require("./helpers/loadModule.cjs").loadModule("src/lib/aiChat/railSectionFold.ts"),
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => context },
     "@/lib/aiChatDisplayMode": displayMode,
@@ -220,7 +221,7 @@ for (const paging of [false, true]) {
     const view = chat({ paging });
     try {
       assert.deepEqual(view.groups, ["Pinned", "Today", "Previous 7 days", "Older"]);
-      assert.deepEqual(view.ids, ["pinned", "today", "hidden", "week"]);
+      assert.deepEqual(view.ids, ["pinned", "today", "hidden", "week", "older"]);
       assert.equal(view.press().defaultPrevented, true);
       assert.equal(view.context.currentSession.id, "hidden");
       assert.equal(document.activeElement, view.composer);

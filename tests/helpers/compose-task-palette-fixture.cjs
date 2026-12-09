@@ -252,7 +252,10 @@ async function withPalette(t, config, check) {
   const globals = ['window', 'document', 'navigator', 'HTMLElement', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT', 'File', 'requestAnimationFrame', 'fetch', 'DOMParser']
     .map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]);
   const animationFrames = [];
-  Object.assign(global, { DOMParser: dom.window.DOMParser, window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, localStorage: dom.window.localStorage, File: dom.window.File, IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: (fn) => config.deferAnimationFrames ? animationFrames.push(fn) : fn() });
+  const raf = (fn) => config.deferAnimationFrames ? animationFrames.push(fn) : fn();
+  Object.assign(global, { DOMParser: dom.window.DOMParser, window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, localStorage: dom.window.localStorage, File: dom.window.File, IS_REACT_ACT_ENVIRONMENT: true, requestAnimationFrame: raf });
+  const prevWindowRaf = dom.window.requestAnimationFrame;
+  dom.window.requestAnimationFrame = raf;
   Object.defineProperty(global, 'navigator', { configurable: true, value: dom.window.navigator });
   const focus = shared.focus;
   const focusProxy = { current: null, compose: !config.legacyProxy, pendingEnter: config.pendingEnter };
@@ -442,6 +445,9 @@ async function withPalette(t, config, check) {
       }
       stubTargets.forEach((filename) => isAppSource(filename) ? installStubProxy(filename) : releaseStubProxy(filename));
       for (const [key, descriptor] of globals) descriptor ? Object.defineProperty(global, key, descriptor) : delete global[key];
+      dom.window.requestAnimationFrame = prevWindowRaf;
+      delete dom.window.__htTaskCreateTraces;
+      delete dom.window.__hypertaskProductPerformanceQueue;
       dom.window.document.body.replaceChildren(Object.assign(dom.window.document.createElement('div'), { id: 'root' }));
     }
   }

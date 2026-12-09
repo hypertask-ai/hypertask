@@ -46,7 +46,6 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-9010-task-writer-brain-tag",
   "htpr-9010-task-writer-memory",
   "htpr-8095-task-create-ai-step-timing",
-  "htpr-9079-older-rail-folded",
   "htpr-9685-anthropic-credit-first",
   "htpr-9070-still-focus-bar",
   "htpr-9670-phone-chat-field-mic",

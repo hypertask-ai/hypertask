@@ -1359,7 +1359,7 @@ export function callLadder(payload, spawnImpl = spawnSync) {
   if (!text) throw new Error("model returned nothing");
   return text;
 }
-export const SEEDED_FIXTURES = "active board {id}\ntask {task}\narchived board {archived}\nagent {agent}: seeded agent, owned by the seeded user, a new feature flag is off for that user, and an agent route takes {agent}, never {task}\nagent token: seeded agent (agent-only routes)\nagent chat: two questions, the newer one answered, the agent inbox is empty\nAI rail (desktop only, hidden on phone /chat): Rail today (0d), Rail previous week (2d), Rail older (10d)";
+export const SEEDED_FIXTURES = "active board {id}\ntask {task}\narchived board {archived}\nagent {agent}: seeded agent, owned by the seeded user, a new feature flag is off for that user, and an agent route takes {agent}, never {task}\nagent token: seeded agent (agent-only routes)\nagent chat: two questions, the newer one answered, the agent inbox is empty\nAI rail (htpr-9079-older-rail-folded): Rail today (0d), Rail previous week (2d), Rail older (10d)";
 const VERIFY_HEADING = /^\s{0,3}#{1,6}\s+(?:verification(?:\s+steps)?|how\s+to\s+verify|verify|test\s+plan|testing)\b/i;
 const API_CALL = /\b(GET|POST|PUT|PATCH|DELETE)\s+`?(\/api\/[A-Za-z0-9_\-./{}]*[A-Za-z0-9_\-{}](?:\?[A-Za-z0-9_\-.=&%{}]*[A-Za-z0-9_\-{}])?)`?/g;
 const NOT_A_STEP = /\b(?:do not|don't|never|must not|avoid)\b/i;

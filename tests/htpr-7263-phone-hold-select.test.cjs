@@ -374,9 +374,8 @@ for (const overview of [false, true]) test(`a card tap toggles the shared select
     React.act(() => fx.selection.toggleTaskSelection(2, 20));
     const target = fx.container.querySelector('#task-1 a');
     fx.touch("touchstart", 1, { target });
-    assert.equal(fx.touch("touchend", 1, { target }).defaultPrevented, false);
+    assert.equal(fx.touch("touchend", 1, { target }).defaultPrevented, true);
     assert.equal(fx.calls.some(([kind]) => kind === "lift"), false);
-    React.act(() => target.click());
     assert.deepEqual(fx.selection.selectedIdsArray, [2, 1]);
     assert.deepEqual(fx.opened, []);
   } finally { fx.close(); }
