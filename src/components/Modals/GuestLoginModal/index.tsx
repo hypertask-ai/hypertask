@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { KeyRound, X } from "lucide-react";
 import { useAuth } from "@/hooks/General/useAuth";
@@ -11,6 +11,8 @@ import { guestSignupLandingUrl } from "@/lib/demo/guestSignupLanding";
 
 type Pending = "google" | "passkey" | "email" | "code" | null;
 
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+
 export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
   const { loginWithGoogle } = useAuth();
   const freeModeSignupEnabled = useFlag(HTPR_7983_FREE_MODE_SIGNUP_FLAG);
@@ -20,6 +22,16 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
   const [pending, setPending] = useState<Pending>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPasskeySupported, setIsPasskeySupported] = useState(false);
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+  const emailId = useId();
+  const codeId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     setIsPasskeySupported(typeof window !== "undefined" && !!window.PublicKeyCredential);
@@ -27,11 +39,32 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      const panel = panelRef.current;
+      if (e.key !== "Tab" || !panel) return;
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const outside = !panel.contains(active);
+      if (e.shiftKey && (outside || active === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (outside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [opener]);
 
   const handlePasskey = async () => {
     setError(null);
@@ -115,10 +148,13 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const methodButton =
-    "w-full flex items-center gap-3 rounded-[5px] bg-label-span hover:bg-hover-active px-4 py-2.5 text-content font-medium disabled:opacity-50 disabled:cursor-not-allowed";
+  const focusRing =
+    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border";
+  const methodButton = `w-full flex items-center gap-3 rounded-[4px] bg-label-span hover:bg-hover-active px-4 py-2.5 text-content font-medium disabled:opacity-50 disabled:cursor-not-allowed ${focusRing}`;
+  const primaryButton = `w-full rounded-[4px] bg-shadcn-primary px-4 py-2.5 text-content font-medium text-primary-foreground transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
   const inputClass =
-    "w-full rounded-[5px] bg-label-span px-4 py-2.5 text-content outline-none placeholder:text-text-light-gray";
+    "w-full rounded-[4px] bg-label-span px-4 py-2.5 text-base sm:text-content outline-none placeholder:text-text-light-gray focus-visible:ring-2 focus-visible:ring-border";
+  const errorClass = "text-meta text-destructive";
 
   return createPortal(
     <div
@@ -127,12 +163,18 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-[400px] rounded-[8px] bg-modalBackground p-8 text-white-black shadow-customshadow-2">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full max-w-[400px] rounded-[4px] bg-modalBackground p-8 text-white-black shadow-customshadow-2"
+      >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-3 top-3 text-text-light-gray hover:text-white-black"
+          className={`absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-[4px] text-text-light-gray hover:text-white-black ${focusRing}`}
         >
           <X size={18} strokeWidth={1.75} />
         </button>
@@ -140,7 +182,7 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
         {step === "email" ? (
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="space-y-1">
-              <h2 className="text-subheading font-semibold">Log in or sign up</h2>
+              <h2 id={titleId} className="text-subheading font-semibold">Log in or sign up</h2>
               <p className="text-content text-text-light-gray">
                 You&apos;ll keep this board and can invite your team, connect AI, and more.
               </p>
@@ -189,8 +231,13 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
             </div>
 
             <form onSubmit={handleSendCode} className="w-full space-y-3">
+              <label htmlFor={emailId} className="sr-only">
+                Email address
+              </label>
               <input
+                id={emailId}
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email address"
@@ -200,14 +247,14 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
               <button
                 type="submit"
                 disabled={pending === "email"}
-                className="btn btn-primary w-full rounded-[5px] py-2 text-content font-medium disabled:opacity-50"
+                className={primaryButton}
               >
                 {pending === "email" ? "Sending…" : "Continue"}
               </button>
             </form>
 
             {error && (
-              <p className="text-meta text-red-400" role="alert">
+              <p className={errorClass} role="alert">
                 {error}
               </p>
             )}
@@ -215,15 +262,20 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
         ) : (
           <form onSubmit={handleVerifyCode} className="flex flex-col items-center gap-4 text-center">
             <div className="space-y-1">
-              <h2 className="text-subheading font-semibold">Check your email</h2>
+              <h2 id={titleId} className="text-subheading font-semibold">Check your email</h2>
               <p className="text-content text-text-light-gray">We sent a code to {email}</p>
             </div>
 
+            <label htmlFor={codeId} className="sr-only">
+              Verification code
+            </label>
             <input
+              id={codeId}
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="6-digit code"
               inputMode="numeric"
+              autoComplete="one-time-code"
               maxLength={6}
               autoFocus
               className={`${inputClass} text-center tracking-[4px]`}
@@ -232,13 +284,13 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
             <button
               type="submit"
               disabled={pending === "code"}
-              className="btn btn-primary w-full rounded-[5px] py-2 text-content font-medium disabled:opacity-50"
+              className={primaryButton}
             >
               {pending === "code" ? "Signing in…" : "Continue"}
             </button>
 
             {error && (
-              <p className="text-meta text-red-400" role="alert">
+              <p className={errorClass} role="alert">
                 {error}
               </p>
             )}
@@ -250,7 +302,7 @@ export default function GuestLoginModal({ onClose }: { onClose: () => void }) {
                 setCode("");
                 setError(null);
               }}
-              className="text-meta text-text-light-gray hover:text-white-black"
+              className={`rounded-[4px] text-meta text-text-light-gray hover:text-white-black ${focusRing}`}
             >
               Back
             </button>

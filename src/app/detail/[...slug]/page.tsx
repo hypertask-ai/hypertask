@@ -167,7 +167,8 @@ export default async function Page(
   }
 
   return (
-    <>
+    <main>
+      <h1 className="sr-only">{task.title}</h1>
       <TasksProvider
         key={`task-detail-page-tasks-provider-${task.id}`}
         stack={{ stack, foldCommentsFromFirstPaint }}
@@ -191,6 +192,6 @@ export default async function Page(
           </FollowersProvider>
         </Suspense>
       </TasksProvider>
-    </>
+    </main>
   )
 }

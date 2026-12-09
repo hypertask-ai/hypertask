@@ -1,11 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const flagsPath = path.join(root, "src/lib/flags.ts");
-const prismaPath = path.join(root, "src/lib/prisma.ts");
-const projectAccessPath = path.join(root, "src/utils/controllers/projects/getAllIncludes.ts");
 const flagChecks = [];
 const lookups = [];
 const skill = {
@@ -18,22 +14,14 @@ const skill = {
   enabled: true,
 };
 
-require.cache[flagsPath] = {
-  id: flagsPath,
-  filename: flagsPath,
-  loaded: true,
-  exports: {
+const stubs = {
+  "@/lib/flags": {
     isFeatureEnabled: async (...args) => {
       flagChecks.push(args);
       assert.fail("Skill resolution must not read a feature flag");
     },
   },
-};
-require.cache[prismaPath] = {
-  id: prismaPath,
-  filename: prismaPath,
-  loaded: true,
-  exports: {
+  "@/lib/prisma": {
     default: {
       aI_Skill: {
         findMany: async (query) => {
@@ -43,21 +31,12 @@ require.cache[prismaPath] = {
       },
     },
   },
-};
-require.cache[projectAccessPath] = {
-  id: projectAccessPath,
-  filename: projectAccessPath,
-  loaded: true,
-  exports: { getProjectWhere: (userId) => ({ userId }) },
+  "@/utils/controllers/projects/getAllIncludes": {
+    getProjectWhere: (userId) => ({ userId }),
+  },
 };
 
-const jiti = require("jiti")(path.join(root, "tests/chat-skill-resolution.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-});
-const { resolveSkillsForAiRequest } = jiti(
-  path.join(root, "src/app/api/ai/_lib/chatSkillResolution.ts")
-);
+const { resolveSkillsForAiRequest } = loadModule("src/app/api/ai/_lib/chatSkillResolution.ts", stubs);
 
 for (const [name, userId, text] of [
   ["Agent Chat", 42, "chat"],

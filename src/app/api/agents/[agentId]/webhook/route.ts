@@ -1,10 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { getSessionUser } from "@/lib/auth/getSessionUser";
 import {
   AgentWebhookInputError,
   manageAgentWebhook,
   upsertAgentWebhook,
 } from "@/lib/agentWebhooks/management";
+
+const webhookConfigSchema = z.looseObject({
+  projectId: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(2147483647)
+    .nullable()
+    .optional(),
+});
+
+const webhookActionSchema = z.object({
+  action: z.enum(["test", "replay"]).optional(),
+  deliveryId: z.string().optional(),
+});
 
 async function currentUserId(request: NextRequest): Promise<number | null> {
   const session = await getSessionUser(request.headers);
@@ -84,15 +100,19 @@ export async function PUT(
         { status: 403 },
       );
     }
-    const body = await request.json();
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const body: unknown = await request.json().catch(() => null);
+    if (body === null) {
+      throw new AgentWebhookInputError("Request body must be valid JSON");
+    }
+    const parsed = webhookConfigSchema.safeParse(body);
+    if (!parsed.success) {
       throw new AgentWebhookInputError("Request body must be a JSON object");
     }
     const { agentId } = await props.params;
     const result = await upsertAgentWebhook({
       userId,
       agentId,
-      body: body as Record<string, unknown>,
+      body: parsed.data,
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
@@ -148,12 +168,12 @@ export async function POST(
       );
     }
     const { agentId } = await props.params;
-    const body = (await request.json()) as {
-      action?: unknown;
-      deliveryId?: unknown;
-    };
-    const action = body.action ?? "replay";
-    if (action !== "test" && action !== "replay") {
+    const body: unknown = await request.json().catch(() => null);
+    if (body === null) {
+      throw new AgentWebhookInputError("Request body must be valid JSON");
+    }
+    const parsed = webhookActionSchema.safeParse(body);
+    if (!parsed.success) {
       throw new AgentWebhookInputError(
         "action must be test or replay",
         "action",
@@ -162,8 +182,8 @@ export async function POST(
     const result = await manageAgentWebhook({
       userId,
       agentId,
-      action,
-      deliveryId: body.deliveryId,
+      action: parsed.data.action ?? "replay",
+      deliveryId: parsed.data.deliveryId,
     });
     return NextResponse.json(result, { status: 202 });
   } catch (error) {

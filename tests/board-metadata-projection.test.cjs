@@ -1,11 +1,8 @@
+const { loadModule } = require("./helpers/loadModule.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { Prisma } = require("@prisma/client");
 
-const root = path.resolve(__dirname, "..");
 
 function loadBoardController(prisma) {
   const cache = new Map();
@@ -20,34 +17,7 @@ function loadBoardController(prisma) {
     },
     "@/lib/savedViews/boardDefaultSubtasks": { boardDefaultShowsSubtasks: async () => false },
   };
-  function load(file) {
-    if (cache.has(file)) return cache.get(file).exports;
-    const mod = { exports: {} };
-    cache.set(file, mod);
-    const javascript = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    }).outputText;
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => {
-        if (stubs[request]) return stubs[request];
-        if (request.startsWith("@/")) {
-          return load(path.join(root, "src", `${request.slice(2)}.ts`));
-        }
-        if (request.startsWith(".")) {
-          return load(path.resolve(path.dirname(file), `${request}.ts`));
-        }
-        return require(request);
-      },
-    );
-    return mod.exports;
-  }
-  return load(path.join(root, "src/utils/controllers/projects/getBoardTasks.ts")).default;
+  return loadModule("src/utils/controllers/projects/getBoardTasks.ts", stubs, { cache }).default;
 }
 
 async function boardQuery() {

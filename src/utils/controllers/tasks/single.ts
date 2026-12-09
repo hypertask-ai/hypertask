@@ -1,7 +1,6 @@
+import { taskInclude, singleTaskReadInclude, hasNestedTaskWrites, taskUpdateData, taskFieldChanges, descriptionActivityBody, taskUpdateWhere, taskSummaryOptions } from "./singleTaskFieldHelpers";
 import { TASK_IDENTITY_CONFLICT_CODE, isTaskIdentityConflict, openObservationGates, openObservationGateMessage, destinationIsDoneColumn, taskUpdatedEvent, type UpdateTaskSingleOptions, type UpdateTaskSingleResult } from "./singleTaskHelpers";
 export { TASK_IDENTITY_CONFLICT_CODE } from "./singleTaskHelpers";
-import { AgentWritingError, agentWritingDetails } from '@/lib/agents/writing'
-import { enforceAgentWriting } from '@/lib/agents/writingEnforcement'
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { processAnalyticsIntentSoon } from "@/lib/telemetry/analyticsIntents";
@@ -10,7 +9,6 @@ import { isTaskSaveTimeout, taskSaveBudget, taskSaveTimeoutResult, taskSaveTrans
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { enqueueAgentTaskCompletion } from "@/lib/telemetry/activationOccurrences";
 import prisma from "@/lib/prisma";
-import { ITaskUpdateDescriptionActivity } from "@/models/ActivityModels";
 import { IUser } from "@/models/model";
 import { Prisma, Status } from "@prisma/client";
 import createActivity from "../activities/createActivity";
@@ -45,12 +43,10 @@ import {
   persistAgentTaskUpdatedWebhook,
   publishAgentWebhookDeliveries,
 } from "@/lib/agentWebhooks/outbox";
-import type { AgentWebhookTaskChanges } from "@/lib/agentWebhooks/events";
 import {
   hasRequestedTaskStateChange,
   normalizeRequestedTaskMutation,
   requestedTaskStateChanges,
-  taskLifecycleTimestampChanges,
 } from "@/lib/mcp/tasks/humanMutationOverride";
 import {
   AgentDoneLifecycleDeniedError,
@@ -119,22 +115,12 @@ export async function updateTaskSingle(
         };
       }
     }
-
-    await enforceAgentWriting(currentUser.id, agentId, newTask, { title: oldTask.title, description: oldTask.description_?.content ?? oldTask.description });
     recordAgentBoardScopeMiss(oldTask.projectId, "write");
     let taskBeforeWrite = oldTask;
     let sectionChanged = false;
     let sectionIdChanged = false;
     const normalizedTask = normalizeRequestedTaskMutation(newTask);
-    const nestedWriteKeys = [
-      "connect", "connectOrCreate", "create", "createMany", "set",
-      "disconnect", "delete", "deleteMany", "update", "updateMany", "upsert",
-    ];
-    if (Object.values(normalizedTask).some((value) =>
-      value !== null && typeof value === "object" &&
-      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) &&
-      nestedWriteKeys.some((key) => Object.prototype.hasOwnProperty.call(value, key))
-    )) {
+    if (hasNestedTaskWrites(normalizedTask)) {
       return {
         status: 400,
         json: { message: "Nested writes are not allowed" },
@@ -169,21 +155,6 @@ export async function updateTaskSingle(
         ).HTPR_8231_AGENT_ARCHIVE_DONE_FLAG,
         currentUser.id,
       );
-
-    const taskInclude = {
-      description_: true,
-      user: true,
-      project: {
-        select: {
-          team: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-        },
-      },
-    } satisfies Prisma.TaskInclude;
     const {
       task,
       newComment,
@@ -207,7 +178,6 @@ export async function updateTaskSingle(
           if (!destination?.uniqueIdentifier) throw new Error("Destination board has no ticket prefix");
           requestedMutation.ticketNumber = `${destination.uniqueIdentifier}-${requestedMutation.uniqueIndex ?? oldTask.uniqueIndex}`;
         }
-
         if (typeof requestedMutation.cycleId === "number") {
           await assertCycleAssignable(
             tx,
@@ -260,7 +230,6 @@ export async function updateTaskSingle(
           agentId,
           { mayArchive: mayArchiveDoneTask },
         );
-
         if (isHumanOverride) {
           const currentComparableState = {
             ...currentState,
@@ -287,35 +256,7 @@ export async function updateTaskSingle(
             );
           }
         }
-
-        const updateData: any = {
-          title: currentState.title,
-          description: currentState.description,
-          section: currentState.section,
-          sectionId: currentState.sectionId,
-          userId: currentState.userId,
-          status: currentState.status,
-          ranking: currentState.ranking,
-          archivedAt: currentState.archivedAt,
-          deletedAt: currentState.deletedAt,
-          updatedAt: currentState.updatedAt,
-          parentTaskId: currentState.parentTaskId,
-          uniqueIndex: currentState.uniqueIndex,
-          projectId: currentState.projectId,
-          dueDate: currentState.dueDate,
-        };
-        for (const key in requestedMutation) {
-          if (requestedMutation[key] !== undefined) {
-            updateData[key] = requestedMutation[key];
-          }
-        }
-        Object.assign(
-          updateData,
-          taskLifecycleTimestampChanges(
-            requestedMutation.status,
-            new Date(),
-          ),
-        );
+        const updateData = taskUpdateData(currentState, requestedMutation);
         const targetProject = updateData.projectId;
         if (
           updateData.parentTaskId != null &&
@@ -440,7 +381,6 @@ export async function updateTaskSingle(
         }
         if (sectionChanged) updateData.sectionChangedAt = new Date();
         updateData.updatedAt = new Date();
-
         if (enforceMoveLimits) {
           const projectIds = [...new Set([currentState.projectId, requestedMutation.projectId as number])].sort((a, b) => a - b);
           for (const projectId of projectIds) {
@@ -453,7 +393,6 @@ export async function updateTaskSingle(
           if (!destination?.uniqueIdentifier) throw new Error("Destination board has no ticket prefix");
           updateData.ticketNumber = `${destination.uniqueIdentifier}-${requestedMutation.uniqueIndex ?? currentState.uniqueIndex}`;
         }
-
         if (
           updateData.projectId !== currentState.projectId ||
           updateData.uniqueIndex !== currentState.uniqueIndex
@@ -481,18 +420,8 @@ export async function updateTaskSingle(
             },
           });
         }
-
         let updatedTask = await tx.task.update({
-          where: {
-            id: newTask.id,
-            ...(options.expectedStatus !== undefined ? { status: options.expectedStatus } : {}),
-            ...(options.expectedSectionId !== undefined ? {
-              projectId: options.expectedProjectId,
-              sectionId: options.expectedSectionId,
-              ...(options.expectedUpdatedAt !== undefined ? { updatedAt: options.expectedUpdatedAt } : {}),
-              ...(options.expectedAssigneeAgentId !== undefined ? { assignees: { some: { agentId: options.expectedAssigneeAgentId } } } : {}),
-            } : {}),
-          },
+          where: taskUpdateWhere(newTask.id, options),
           data: updateData,
           include: taskInclude,
         });
@@ -579,18 +508,7 @@ export async function updateTaskSingle(
                 })
               : Promise.resolve(null),
           ]);
-          const userForActivity = fullUser
-            ? { ...currentUser, photoURL: fullUser.photoURL ?? undefined }
-            : currentUser;
-          const activityBody: ITaskUpdateDescriptionActivity = {
-            type: "TaskDescriptionUpdate",
-            data: {
-              fromUserId: currentUser.id,
-              fromUserDisplayName: currentUser.displayName ?? "",
-              fromUser: userForActivity,
-              fromAgent: actingAgent ?? null,
-            },
-          };
+          const activityBody = descriptionActivityBody(currentUser, fullUser, actingAgent);
           descriptionActivity = await createActivity({
             activityBody,
             taskId: newTask.id,
@@ -602,45 +520,20 @@ export async function updateTaskSingle(
             include: taskInclude,
           });
         }
-        const changes: Record<string, unknown> = {};
+        let sections: { id: number; section_title: string }[] = [];
         if (currentState.sectionId !== updatedTask.sectionId) {
           const sectionIds = [
             currentState.sectionId,
             updatedTask.sectionId,
           ].filter((id): id is number => typeof id === "number");
-          const sections = sectionIds.length
+          sections = sectionIds.length
             ? await tx.section.findMany({
                 where: { id: { in: sectionIds } },
                 select: { id: true, section_title: true },
               })
             : [];
-          const toRef = (id: number | null) => {
-            const found = sections.find((section) => section.id === id);
-            return found ? { id: found.id, title: found.section_title } : null;
-          };
-          changes.section = {
-            from: toRef(currentState.sectionId),
-            to: toRef(updatedTask.sectionId),
-          };
         }
-        if (currentState.status !== updatedTask.status) {
-          changes.status = {
-            from: currentState.status,
-            to: updatedTask.status,
-          };
-        }
-        const dueFrom = currentState.dueDate?.toISOString() ?? null;
-        const dueTo = updatedTask.dueDate?.toISOString() ?? null;
-        if (dueFrom !== dueTo) {
-          changes.dueDate = { from: dueFrom, to: dueTo };
-        }
-        const agentChanges: AgentWebhookTaskChanges = {};
-        if (changes.section) {
-          agentChanges.section = changes.section as AgentWebhookTaskChanges["section"];
-        }
-        if (changes.status) {
-          agentChanges.status = changes.status as AgentWebhookTaskChanges["status"];
-        }
+        const { changes, agentChanges } = taskFieldChanges(currentState, updatedTask, sections);
         const agentWebhookDeliveryIds = Object.keys(agentChanges).length
           ? await persistAgentTaskUpdatedWebhook(tx, {
               taskId: updatedTask.id,
@@ -707,7 +600,6 @@ export async function updateTaskSingle(
         : Promise.resolve(),
       moveNotification,
     ]);
-
     if (requestedMutation.description !== undefined) {
       try {
         await sendNotificationForTask(
@@ -724,7 +616,6 @@ export async function updateTaskSingle(
         );
       }
     }
-
     if (sectionIdChanged && !options.skipAutoAssign) {
       const autoAssigned = await autoAssignForSection({
         taskId: task.id,
@@ -740,7 +631,6 @@ export async function updateTaskSingle(
         );
       }
     }
-
     if (taskBeforeWrite.recurrence && !options.skipRecurrence) {
       const becameArchived =
         requestedMutation.status === Status.Archive &&
@@ -756,10 +646,7 @@ export async function updateTaskSingle(
         console.log("🤔 ~ updateTaskSingle ~ recurrence spawn error:", error);
       }
     }
-
-    const titleChanged =
-      requestedMutation.title !== undefined &&
-      requestedMutation.title !== taskBeforeWrite.title;
+    const titleChanged = requestedMutation.title !== undefined && requestedMutation.title !== taskBeforeWrite.title;
     try {
       await upsertTaskToTurbopuffer(task.id, { strict: true });
       if (
@@ -779,26 +666,13 @@ export async function updateTaskSingle(
       requestedMutation.description !==
         (taskBeforeWrite.description_?.content ??
           taskBeforeWrite.description);
-    scheduleTaskSummaryGeneration({
-      taskId: newTask.id,
-      agentId: agentId ?? null,
-      ownerUserId: taskBeforeWrite.userId,
-      activityOnlyOwnerId:
-        !titleChanged &&
-        !descriptionChanged &&
-        requestedMutation.ticketNumber === undefined &&
-        requestedMutation.projectId === undefined
-          ? taskBeforeWrite.userId
-          : null,
-    });
+    scheduleTaskSummaryGeneration(taskSummaryOptions(newTask.id, agentId, taskBeforeWrite.userId, requestedMutation, titleChanged, descriptionChanged));
     if (titleChanged || descriptionChanged) {
       scheduleClassifyTaskAiLabels(task.id, task.projectId, agentId);
     }
-
     return committedResult;
     });
   } catch (error) {
-    if (error instanceof AgentWritingError) return { status: 400, json: { message: error.message, code: error.code, field: error.field, details: agentWritingDetails(error) } };
     if (isPlanLimitReachedError(error)) {
       const refusal = planLimitResponse(error);
       return { status: refusal.status, json: refusal.body };
@@ -878,37 +752,8 @@ export async function updateTaskSingle(
 export async function getTaskSingle(taskId: number) {
   try {
     const task = await prisma.task.findUnique({
-      where: {
-        id: taskId,
-      },
-      include: {
-        taskLabels: {
-          select: {
-            label: true,
-            labelId: true,
-            id: true,
-            taskId: true,
-          },
-        },
-        estimate: true,
-        priority: true,
-        description_: { select: { content: true } },
-        subTasks: {
-          where: {
-            status: {
-              not: "Deleted",
-            },
-          },
-          orderBy: {
-            createdAt: "asc",
-          },
-        },
-        parentTask: {
-          include: {
-            subTasks: { where: { status: { not: "Deleted" } } },
-          },
-        },
-      },
+      where: { id: taskId },
+      include: singleTaskReadInclude,
     });
     return {
       status: 200,

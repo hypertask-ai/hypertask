@@ -114,7 +114,7 @@ test("empty inbox split titles reserve the loaded 32px row and remain hidden on 
       tab: { project: "Important", length: 0 }, onClick: noop,
     })))).window.document;
     assert.equal(ready.querySelector(".pills-row").className, row.className);
-    assert.equal(ready.querySelector(".pills-row").textContent, "Important");
+    assert.equal(ready.querySelector(".footer_tags").textContent, "Important");
     assert.match(ready.querySelector(".footer_tags_main").className, /@md:h-8/);
   }
 });

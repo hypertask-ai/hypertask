@@ -78,11 +78,11 @@ test("Tab picks the skill instead of switching to Search in the New Task window"
   });
 });
 
-test("still allowed: Enter without a / token creates the ticket as before", async (t) => {
+test("still allowed: Ctrl+Enter without a / token creates the ticket", async (t) => {
   await withSkillMenu(t, {}, async ({ typeAndWait, press, menu, requests }) => {
     await typeAndWait("Improve search");
     assert.equal(menu(), null);
-    await press("Enter", { code: "Enter" });
+    await press("Enter", { code: "Enter", ctrlKey: true });
     assert.equal(requests.length, 1);
   });
 });

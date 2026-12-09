@@ -64,17 +64,13 @@ function taskRoutes({ human = false } = {}) {
   }
 }
 
-async function writingRefusal(action, title) {
+async function technicalTitle(action, title) {
   const routes = taskRoutes()
   const response = await routes[action]({ title })
-  const body = await response.json()
-  assert.equal(response.status, 400, JSON.stringify(body))
-  assert.equal(body.field, 'title')
-  assert.equal(body.code, 'invalid_field')
-  assert.equal(body.details.code, 'agent_writing')
-  assert.equal(body.details.field, 'title')
-  assert.equal(routes.calls.writes, 0)
-  const mapped = mapHttpErrorToMcpError(response.status, body.error, undefined, body)
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()))
+  assert.equal(routes.calls.writes, 1)
+  const body = { error: 'Rule Robot status: say what you did', code: 'invalid_field', field: 'title', details: { code: 'agent_writing', field: 'title' } }
+  const mapped = mapHttpErrorToMcpError(400, body.error, undefined, body)
   assert.equal(mapped.details.code, 'agent_writing')
   assert.equal(mapped.details.field, 'title')
   const quiet = await filedFor(action === 'create' ? 'hypertask_create_task' : 'hypertask_tasks', mapped)
@@ -91,12 +87,12 @@ async function writingRefusal(action, title) {
   assert.equal(person.calls.writes, 0)
 }
 
-test('hypertask_create_task names a technical title as a writing refusal and does not file it as a product bug', async () => {
-  await writingRefusal('create', 'Call hypertask_create_task now')
+test('hypertask_create_task files a ticket whose title names the tool', async () => {
+  await technicalTitle('create', 'Call hypertask_create_task now')
 })
 
-test('hypertask_tasks names a technical title as a writing refusal and does not file it as a product bug', async () => {
-  await writingRefusal('update', 'Rename hypertask_tasks today')
+test('hypertask_tasks updates a ticket whose title names the tool', async () => {
+  await technicalTitle('update', 'Rename hypertask_tasks today')
 })
 
 function tokenRoutes({ management = null, session = null } = {}) {

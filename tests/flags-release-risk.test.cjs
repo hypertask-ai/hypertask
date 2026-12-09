@@ -1,19 +1,13 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-for (const [relative, exports] of [
-  ["src/lib/prisma.ts", { __esModule: true, default: { featureFlag: { findMany: async () => [] }, featureFlagChange: { findMany: async () => [] } } }],
-  ["src/lib/auth/getSessionUser.ts", { getSessionUser: async () => null }],
-]) {
-  const filename = path.join(root, relative);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src"), react: require.resolve("react") }, interopDefault: true });
-const { FEATURE_FLAG_KEYS, listFeatureFlagModes } = jiti(path.join(root, "src/lib/flags.ts"));
-const { FEATURE_FLAG_RELEASE_RISKS: risks, RELEASE_RISK_REQUIRED_FROM } = jiti(path.join(root, "src/lib/flags/releaseRisk.ts"));
+const stubs = {
+  "@/lib/prisma": { __esModule: true, default: { featureFlag: { findMany: async () => [] }, featureFlagChange: { findMany: async () => [] } } },
+  "@/lib/auth/getSessionUser": { getSessionUser: async () => null },
+};
+const { FEATURE_FLAG_KEYS, listFeatureFlagModes } = loadModule("src/lib/flags.ts", stubs);
+const { FEATURE_FLAG_RELEASE_RISKS: risks, RELEASE_RISK_REQUIRED_FROM } = loadModule("src/lib/flags/releaseRisk.ts", stubs);
 
 function missingRiskEntries(definitions, risks) {
   return definitions.filter(flag => flag.shippedOn >= RELEASE_RISK_REQUIRED_FROM && !risks[flag.key]).map(flag => flag.key);
@@ -44,7 +38,7 @@ test("release-risk metadata uses declared keys, the three labels and plain one-l
 });
 
 test("high-risk categories expose the fixed values and human labels", () => {
-  const { HIGH_RISK_CATEGORIES, HIGH_RISK_LABELS } = jiti(path.join(root, "src/lib/flags/releaseRisk.ts"));
+  const { HIGH_RISK_CATEGORIES, HIGH_RISK_LABELS } = loadModule("src/lib/flags/releaseRisk.ts", stubs);
   assert.deepEqual(HIGH_RISK_CATEGORIES, ["money", "access", "data-deletion", "customer-email"]);
   assert.deepEqual(HIGH_RISK_LABELS, {
     money: "Money", access: "Login and access", "data-deletion": "Data deletion", "customer-email": "Customer emails",

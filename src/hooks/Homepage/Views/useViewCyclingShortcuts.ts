@@ -7,11 +7,8 @@ import useKanbanViews from './useKanbanViews'
 import useRenderedViews from './useRenderedViews'
 import { MobileViewContext } from '@/lib/contexts/mobileContext'
 import { getActiveBoardViewId, getHiddenOpenViewToLeave } from '@/lib/constants/builtinViews'
-import { useFlag } from '@/hooks/useFlag'
-import { HTPR_9362_HIDE_ACTIVE_VIEW_FLAG } from '@/lib/flags/definitions/htpr-9362-hide-active-view'
 
 const useViewCyclingShortcuts = (project: IProject | null) => {
-  const hideOpenView = useFlag(HTPR_9362_HIDE_ACTIVE_VIEW_FLAG)
   const { renderedViews: views, orderedViews } = useRenderedViews(project)
   const { switchViewHandler } = useKanbanViews(project)
   const showBoardManager = useRecoilValue(showBoardManagerAtom)
@@ -21,11 +18,9 @@ const useViewCyclingShortcuts = (project: IProject | null) => {
   const isMbl = useContext(MobileViewContext)
   const appShellRailOn = useRecoilValue(appShellRailAtom) && !isMbl
   const leavingHiddenView = useRef<string | null>(null)
-  const viewToLeaveTo = hideOpenView
-    ? getHiddenOpenViewToLeave(project, activeBuiltinViews, orderedViews, hiddenViewTabIds)
-    : undefined
+  const viewToLeaveTo = getHiddenOpenViewToLeave(project, activeBuiltinViews, orderedViews, hiddenViewTabIds)
 
-  useEffect(hideOpenView ? () => {
+  useEffect(() => {
     if (!project || !viewToLeaveTo) {
       leavingHiddenView.current = null
       return
@@ -37,7 +32,7 @@ const useViewCyclingShortcuts = (project: IProject | null) => {
     void Promise.resolve(switchViewHandler(viewToLeaveTo)).catch(() => {
       if (leavingHiddenView.current === leaveKey) leavingHiddenView.current = null
     })
-  } : () => {}, [activeBuiltinViews, hideOpenView, project, switchViewHandler, viewToLeaveTo])
+  }, [activeBuiltinViews, project, switchViewHandler, viewToLeaveTo])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

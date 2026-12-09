@@ -4,14 +4,13 @@ const fs = require('node:fs')
 const path = require('node:path')
 const ts = require('typescript')
 const { NextRequest } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const root = path.resolve(__dirname, '..')
-const source = fs.readFileSync(path.join(root, 'src/lib/mcp/operations/index.ts'), 'utf8')
+const sourceFile = 'src/lib/mcp/operations/index.ts'
+const source = fs.readFileSync(path.join(root, sourceFile), 'utf8')
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') } })
-const { ApiError } = jiti(path.join(root, 'src/lib/mcp-server/utils/errors.ts'))
+const { ApiError } = loadModule('src/lib/mcp-server/utils/errors.ts')
 let call
-const loadedModule = { exports: {} }
-const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
 function exportedMethods(file) {
   const sf = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true)
   const names = []
@@ -27,21 +26,16 @@ function exportedMethods(file) {
   }
   return names.filter((name) => methods.has(name))
 }
-new Function('module', 'exports', 'require', code)(loadedModule, loadedModule.exports, (name) => {
-  if (name === '@/lib/mcp-server/utils/errors') return { ApiError }
-  const chatRoute = [
-    '@/app/api/mcp/chat/pending/route',
-    '@/app/api/mcp/chat/sessions/[sessionId]/messages/route',
-  ].includes(name)
-  assert.ok(chatRoute || (name.startsWith('./') && name.endsWith('/operation')), `Unexpected operation import ${name}`)
-  const file = chatRoute ? 'src/' + name.slice(2) + '.ts' : 'src/lib/mcp/operations/' + name.slice(2) + '.ts'
-  return Object.fromEntries(exportedMethods(file).map((method) => [method, async (request, context) => {
-    call = { file, method, params: await context.params, request }
-    return Response.json({ success: true })
-  }]))
-})
-const { executeMcpOperation } = loadedModule.exports
+const chatRoutes = ['@/app/api/mcp/chat/pending/route', '@/app/api/mcp/chat/sessions/[sessionId]/messages/route']
 const operationModules = [...source.matchAll(/load: \(\) => import\('\.\/([^']+)\/operation'\)/g)].map((match) => match[1])
+const recording = (file) => Object.fromEntries(exportedMethods(file).map((method) => [method, async (request, context) => {
+  call = { file, method, params: await context.params, request }
+  return Response.json({ success: true })
+}]))
+const stubs = { '@/lib/mcp-server/utils/errors': { ApiError } }
+for (const operation of operationModules) stubs[`./${operation}/operation`] = recording(`src/lib/mcp/operations/${operation}/operation.ts`)
+for (const route of chatRoutes) stubs[route] = recording(`src/${route.slice(2)}.ts`)
+const { executeMcpOperation } = loadModule(sourceFile, stubs)
 for (const operation of operationModules) {
   test(`${operation} routes every existing method to the same shared function with decoded parameters`, async () => {
     const file = `src/lib/mcp/operations/${operation}/operation.ts`

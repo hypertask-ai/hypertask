@@ -56,9 +56,9 @@ test("phone flag Off restores the old viewport", async () => {
 });
 
 for (const enabled of [false, true]) {
-  test(`desktop scale stays unchanged, flag ${enabled}`, async () => {
+  test(`desktop viewport allows fivefold zoom, flag ${enabled}`, async () => {
     const result = await viewport({ mobile: false, enabled });
-    assert.equal(result.maximumScale, 1.2);
+    assert.equal(result.maximumScale, 5);
     assert.equal(result.minimumScale, 0.5);
     assert.equal(result.userScalable, true);
   });

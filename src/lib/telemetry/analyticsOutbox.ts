@@ -1,7 +1,5 @@
 import type { AnalyticsOutbox } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG } from "@/lib/flags/definitions/htpr-7290-durable-signup-identify";
 import { isActivationEligible } from "./activationAnalytics";
 import { postHogClient } from "./signupAnalytics";
 
@@ -14,16 +12,13 @@ export async function isAnalyticsOutboxEnabled(userId: number): Promise<boolean>
   return await isActivationEligible(userId);
 }
 
-export async function isSignupIdentifyOutboxEnabled(userId: number): Promise<boolean> {
-  return await isFeatureEnabled(HTPR_7290_DURABLE_SIGNUP_IDENTIFY_FLAG, userId);
-}
-
 export async function deliverAnalyticsOutbox(row: AnalyticsOutbox): Promise<DeliveryResult> {
   let lease: Date | undefined;
   try {
     const client = postHogClient();
     if (!client) return "skipped";
-    if (!(await (row.event === "$identify" ? isSignupIdentifyOutboxEnabled(row.userId) : isAnalyticsOutboxEnabled(row.userId)))) {
+    const enabled = row.event === "$identify" || await isAnalyticsOutboxEnabled(row.userId);
+    if (!enabled) {
       await prisma.analyticsOutbox.updateMany({
         where: { id: row.id, deliveredAt: null, nextAttemptAt: { lte: new Date() }, attempts: { lt: 10 } },
         data: { nextAttemptAt: new Date(Date.now() + 3600000) },

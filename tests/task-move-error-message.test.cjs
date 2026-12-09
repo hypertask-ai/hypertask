@@ -25,6 +25,7 @@ function execute(javascript, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
+  stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
   const originalLoad = Module._load;
   Module._load = (request, parent, isMain) =>

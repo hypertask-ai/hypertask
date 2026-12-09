@@ -9,7 +9,6 @@ test("page search preserves hybrid ranking and falls back to BM25", async (t) =>
   const { searchPagesInTurbopuffer } = loadModule(
     "src/utils/controllers/turbopuffer/pageSearch.ts",
     {
-      "@/lib/flags": { isFeatureEnabled: async () => true },
       "@/lib/turbopuffer": {
         default: { namespace: () => ({ query: async (request) => {
           calls.push(request);

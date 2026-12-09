@@ -16,6 +16,7 @@ const javascript = new Map();
 function load(file, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
+  stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
   if (!javascript.has(file)) javascript.set(file, ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },

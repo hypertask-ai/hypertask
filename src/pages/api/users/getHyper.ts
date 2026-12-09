@@ -19,7 +19,7 @@ const handler: NextApiHandler = async (req, res) => {
     if (dedupe) res.setHeader("Cache-Control", "private, max-age=300");
     return res.status(200).json(user);
   } catch (error) {
-    console.log(error);
+    console.error("[users/getHyper] request failed");
     return res.status(400).json({ message: "Unable to find HyperAI from DB" });
   }
 };
