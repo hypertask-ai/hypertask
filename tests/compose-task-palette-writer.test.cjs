@@ -407,8 +407,8 @@ test('New Task label, purple sparkle, dictation, tooltips and Tab hold on deskto
         const otherControl = document.querySelector(mobile ? '[aria-label="Attach files"]' : 'summary[aria-label="Add"]');
         assert.equal((await press('Tab', {}, otherControl)).defaultPrevented, !mobile);
         await React.act(async () => set('showCommandsAtom', { show: true, mode: 0, paletteTab: 'compose' }));
-        assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, true);
-        assert.equal(values.get('showCommandsAtom').paletteTab, 'search');
+        assert.equal((await press('Tab', { shiftKey: true }, input())).defaultPrevented, !mobile);
+        assert.equal(values.get('showCommandsAtom').paletteTab, mobile ? 'compose' : 'search');
       } else {
         assert.equal((await press('Tab', {}, input())).defaultPrevented, false);
         assert.equal(values.get('showCommandsAtom').paletteTab, 'compose');
