@@ -28,6 +28,9 @@ const modules = {
   ],
   "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],
+  "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": [
+    "aiTaskWriterHelpers.ts",
+  ],
   "src/components/Common/AttachmentsUpload/index.tsx": [
     "attachmentUploadTypes.ts", "useAttachmentUploadState.ts",
     "MobileAttachmentEdit.tsx", "AttachmentControls.tsx",

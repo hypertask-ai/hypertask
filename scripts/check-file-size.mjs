@@ -19,7 +19,7 @@ export const LEGACY_MAX_LINES = {
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,
   "src/components/Modals/commands/manageColumn.tsx": 1037,
   "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx": 1105,
-  "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": 1139,
+  "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": 944,
   "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": 1001,
   "src/components/ProviderGlobal/GloablProviders.tsx": 1427,
   "src/components/RTE/Components/AudioButton.tsx": 1003,
