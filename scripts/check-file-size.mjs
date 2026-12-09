@@ -22,7 +22,6 @@ export const LEGACY_MAX_LINES = {
   "src/components/Global/ModelSelectorDropdown.tsx": 1008,
   "src/components/Modals/Settings/ApiKeysSection.tsx": 868,
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,
-  "src/components/Modals/commands/HTC/commands.tsx": 964,
   "src/components/Modals/commands/manageColumn.tsx": 1037,
   "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx": 1105,
   "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx": 992,
