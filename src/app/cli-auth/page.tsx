@@ -77,16 +77,23 @@ function CopyableField({
   agentSignIn?: boolean;
 }) {
   const useSharedErrorHandler = useFlag(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG);
+  const reportCopyFailure = () => {
+    if (useSharedErrorHandler) {
+      notifyError(undefined, {
+        action: "cli_auth.copy",
+        fallback: "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
+        bucket: "user",
+      });
+    } else {
+      toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
+    }
+  };
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(value);
       toast.success(`${copyLabel} copied to clipboard.`);
     } catch {
-      if (useSharedErrorHandler) {
-        notifyError(undefined, { action: "cli_auth.copy", fallback: "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).", bucket: "user" });
-      } else {
-        toast.error('Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).');
-      }
+      reportCopyFailure();
     }
   };
 
@@ -144,6 +151,14 @@ function CliAuthContent() {
 
   const port = searchParams?.get('port') || '3456';
 
+  const reportConnectFailure = useCallback((err: unknown) => {
+    if (useSharedErrorHandler) {
+      notifyError(err, { action: "cli_auth.connect", fallback: "Failed to connect to CLI. Please try again." });
+    } else {
+      toast.error('Failed to connect to CLI. Please try again.');
+    }
+  }, [useSharedErrorHandler]);
+
   const runAuthorize = useCallback(async () => {
     setError(null);
     setConnected(null);
@@ -188,15 +203,11 @@ function CliAuthContent() {
         }
       }
       console.error('Failed to generate CLI auth code', err);
-      if (useSharedErrorHandler) {
-        notifyError(err, { action: "cli_auth.connect", fallback: "Failed to connect to CLI. Please try again." });
-      } else {
-        toast.error('Failed to connect to CLI. Please try again.');
-      }
+      reportConnectFailure(err);
       setError('Failed to generate authentication code.');
       setStep('error');
     }
-  }, [port, useSharedErrorHandler]);
+  }, [port, reportConnectFailure]);
 
   const handleAllow = () => {
     if (!currentUser) return;

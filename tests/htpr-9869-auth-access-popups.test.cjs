@@ -55,15 +55,16 @@ test("agent archive and delete popups go through notifyError behind the flag", (
   assert.equal(imports(parsed, "HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG", "@/lib/flags/keys").length, 1);
   const text = parsed.getFullText();
   assert.match(text, /useFlag\(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG\)/);
-  assert.match(text, /action: "agent_access\.archive"/);
-  assert.match(text, /action: "agent_access\.delete"/);
+  assert.match(text, /notifyError\(error, \{ action, fallback \}\)/);
+  assert.match(text, /reportAgentError\(e, "agent_access\.archive", "Could not archive agent"\)/);
+  assert.match(text, /reportAgentError\(e, "agent_access\.delete", "Could not delete agent"\)/);
 
   const errorToasts = descendants(parsed, (node) => ts.isCallExpression(node)
     && ts.isPropertyAccessExpression(node.expression)
     && ts.isIdentifier(node.expression.expression)
     && node.expression.expression.text === "toast"
     && node.expression.name.text === "error");
-  assert.equal(errorToasts.length, 2, "legacy toast.error stays as the off switch");
+  assert.equal(errorToasts.length, 1, "the legacy toast.error stays as the off switch in one place");
 
   const statusAssignments = descendants(parsed, (node) => ts.isPropertyAssignment(node)
     && node.name.text === "status");
@@ -81,7 +82,7 @@ test("CLI auth copy and connect popups go through notifyError behind the flag", 
   assert.match(text, /action: "cli_auth\.copy"/);
   assert.match(text, /action: "cli_auth\.connect"/);
   assert.match(text, /bucket: "user"/);
-  assert.match(text, /\}, \[port, useSharedErrorHandler\]\);/);
+  assert.match(text, /\}, \[port, reportConnectFailure\]\);/);
 
   const copyAction = descendants(parsed, (node) => ts.isCallExpression(node)
     && ts.isIdentifier(node.expression)
@@ -98,4 +99,6 @@ test("CLI auth copy and connect popups go through notifyError behind the flag", 
     "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
     "Copy failed. Select the text in the field and copy manually (Ctrl/Cmd+C).",
   ]);
+  assert.match(text, /reportCopyFailure\(\);/);
+  assert.match(text, /reportConnectFailure\(err\);/);
 });

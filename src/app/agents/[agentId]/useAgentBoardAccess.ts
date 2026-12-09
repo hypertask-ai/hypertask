@@ -42,6 +42,13 @@ export function useAgentBoardAccess({
   archiving, setArchiving, patchAgent, setAgent, router, deleting, setDeleting, agentId, isMbl,
 }: Props) {
   const useSharedErrorHandler = useFlag(HTPR_9869_AUTH_ACCESS_ERROR_HANDLER_FLAG);
+  const reportAgentError = (error: unknown, action: string, fallback: string) => {
+    if (useSharedErrorHandler) {
+      notifyError(error, { action, fallback });
+    } else {
+      toast.error(error instanceof Error ? error.message : fallback);
+    }
+  };
   const changeBoardMembership = async (
     board: TAgentBoardAccess,
     member: boolean,
@@ -107,11 +114,7 @@ export function useAgentBoardAccess({
       toast.success(archiving_ ? "Agent archived" : "Agent restored");
       if (archiving_) router.push("/agents?active=archived");
     } catch (e) {
-      if (useSharedErrorHandler) {
-        notifyError(e, { action: "agent_access.archive", fallback: "Could not archive agent" });
-      } else {
-        toast.error(e instanceof Error ? e.message : "Could not archive agent");
-      }
+      reportAgentError(e, "agent_access.archive", "Could not archive agent");
     } finally {
       setArchiving(false);
     }
@@ -138,11 +141,7 @@ export function useAgentBoardAccess({
       toast.success("Agent deleted");
       router.push("/agents");
     } catch (e) {
-      if (useSharedErrorHandler) {
-        notifyError(e, { action: "agent_access.delete", fallback: "Could not delete agent" });
-      } else {
-        toast.error(e instanceof Error ? e.message : "Could not delete agent");
-      }
+      reportAgentError(e, "agent_access.delete", "Could not delete agent");
       setDeleting(false);
     }
   };
