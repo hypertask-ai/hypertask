@@ -1,30 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, {
-  interopDefault: true, alias: { "@": path.join(root, "src") }, fsCache: false,
-});
-const keys = load(path.join(root, "src/lib/flags/keys.ts"));
-const editorPrompts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts"));
-const taskPrompts = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
-const research = load(path.join(root, "src/app/api/ai/_lib/taskWriterBoardResearch.ts"));
-const registry = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
+const keys = loadModule("src/lib/flags/keys.ts");
+const editorPrompts = loadModule("src/app/api/ai/_lib/editorAiPrompts.ts");
+const taskPrompts = loadModule("src/app/api/ai/_lib/taskWriterPrompt.ts");
+const research = loadModule("src/app/api/ai/_lib/taskWriterBoardResearch.ts");
+const registry = loadModule("src/lib/ai/prompts/registry.ts");
 
 function instructionText(value) {
   return typeof value === "string" ? value : value.map((message) => message.content).join("\n\n");
 }
 
 async function prepare({ prompt, aiMode = "AiTaskWriter" }) {
-  const filename = path.join(root, "src/app/api/ai/_lib/taskWriterRun.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
   const checks = [];
   const stubs = {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
@@ -50,18 +39,14 @@ async function prepare({ prompt, aiMode = "AiTaskWriter" }) {
     },
     "@/app/api/ai/_lib/taskWriterPrompt": taskPrompts,
     "@/app/api/ai/_lib/taskWriterBoardResearch": research,
-    "@/app/api/ai/_lib/boardTemplateContext": load(path.join(root, "src/app/api/ai/_lib/boardTemplateContext.ts")),
+    "@/app/api/ai/_lib/boardTemplateContext": loadModule("src/app/api/ai/_lib/boardTemplateContext.ts"),
     "@/app/api/ai/_lib/providerGate": { getProjectTeamProviderContext: async () => ({ settings: {} }) },
     "@/app/api/ai/_lib/skills": { resolveSkills: async (text) => ({ cleanedText: text, skills: [], systemPromptAddition: "Use the board structure." }) },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "", resolveAiUsageTaskId: async () => null },
   };
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports, console,
-    require: (id) => stubs[id] ?? (id.startsWith("@/") ? load(path.join(root, "src", id.slice(2))) : require(id)),
-  }, { filename });
-  const body = loadedModule.exports.taskWriterRequestSchema.parse({ projectId: 7057, PROMPT: prompt, aiMode });
-  return { run: await loadedModule.exports.prepareTaskWriterRun(body, 1000), checks };
+  const loaded = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", stubs);
+  const body = loaded.taskWriterRequestSchema.parse({ projectId: 7057, PROMPT: prompt, aiMode });
+  return { run: await loaded.prepareTaskWriterRun(body, 1000), checks };
 }
 
 {
@@ -100,8 +85,8 @@ test("Write with AI has its own comment template and no heading-language rule", 
 });
 
 test("German headings and localized property chrome survive extraction correctly on server and browser", () => {
-  const { extractTaskWriterProperties } = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
-  const { extractTitleAndDescription, extractTaskProperties } = load(path.join(root, "src/utils/aiWriterUtils.ts"));
+  const { extractTaskWriterProperties } = loadModule("src/app/api/ai/_lib/taskWriterProperties.ts");
+  const { extractTitleAndDescription, extractTaskProperties } = loadModule("src/utils/aiWriterUtils.ts");
   const description = "<h2>Problem</h2><p>Der Inhalt geht verloren.</p><h2>Akzeptanzkriterien</h2><p>Der Inhalt bleibt erhalten.</p><h2>Nicht im Umfang</h2><p>Keine Layoutänderung.</p>";
   const html = '<h1 id="ai-generated-task-title">Speichern reparieren</h1>' + description +
     '<p id="ai-generated-task-properties">Vorgeschlagene Eigenschaften: Priorität <strong>Hoch</strong>, Größe <strong>S</strong>' +

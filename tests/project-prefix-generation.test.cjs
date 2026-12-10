@@ -1,30 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("./refactored-module-source.cjs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-});
-const { getSequentialLetters } = jiti(
-  path.join(root, "src/utils/helperFunctions/helperFunctions.ts"),
-);
+const { getSequentialLetters } = loadModule("src/utils/helperFunctions/helperFunctions.ts");
 
 function loadUpdateUniqueIdentifier(prisma) {
-  const source = fs.readFileSync(
-    path.join(root, "src/utils/controllers/projects/create.ts"),
-    "utf8",
-  );
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
   const stubs = {
     "@/lib/planLimits": { assertBoardRoom: async () => {}, isPlanLimitReachedError: () => false },
     "@/lib/telemetry/activationOccurrences": { captureActivationOccurrence: async () => null, enqueueAgentTaskCompletion: async () => null },
@@ -45,13 +25,7 @@ function loadUpdateUniqueIdentifier(prisma) {
       isBoardLimitReached: async () => false,
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-  return mod.exports.updateUniqueIdentifier;
+  return loadModule("src/utils/controllers/projects/create.ts", stubs).updateUniqueIdentifier;
 }
 
 test("identical board titles always produce the same human-readable prefix", () => {

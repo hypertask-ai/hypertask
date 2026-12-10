@@ -11,15 +11,15 @@ import type { TAiProviderKey, TByokProviderKey } from "@/lib/aiProviders";
 import type { CustomEndpointConfig } from "@/lib/ai/customEndpoint";
 import { BASETEN_MODEL_SLUGS } from "@/lib/aiProviders";
 import {
-  classifySafeProviderError, extractHttpStatusCode, utcDayKey, utcMonthKey,
+  anthropicMonthlyCreditLimitUsd, classifySafeProviderError, extractHttpStatusCode,
+  formatUsd, incidentTitle, isPlatformAnthropicCredential, isVercelAiGatewayKey,
+  platformAnthropicApiKey, utcDayKey, utcMonthBounds, utcMonthKey,
   type AiFundingIncidentCause, type AiPayer, type AiProviderErrorClass, type AnthropicFallbackReason,
+  type PlatformAnthropicCredential,
 } from "./aiFundingHelpers";
 
 export * from "./aiFundingHelpers";
 
-export const PLATFORM_ANTHROPIC_ENV_VAR = "ANTHROPIC_API_KEY";
-export const PLATFORM_ANTHROPIC_CREDIT_ENV_VAR = "ANTHROPIC_MONTHLY_CREDIT_USD";
-export const DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD = 200;
 export const PLATFORM_ANTHROPIC_USAGE_PROVIDER = "platform:anthropic";
 
 const MICRO_USD_PER_USD = 1_000_000;
@@ -40,16 +40,6 @@ export type BasetenCredential = {
   kind: "baseten";
   apiKey: string;
   modelKey: keyof typeof BASETEN_MODEL_SLUGS;
-};
-
-export type PlatformAnthropicCredential = {
-  kind: "platform-anthropic";
-  apiKey: string;
-  fallbackGatewayApiKey?: string;
-  gatewayFundingSource?: "managed" | "shared";
-  anthropicSpentUsd: number;
-  anthropicLimitUsd: number;
-  month: string;
 };
 
 export type AiModelCredential =
@@ -249,17 +239,6 @@ export type AiFundingDecision = {
   directProvider?: TAiProviderKey;
 };
 
-export function isPlatformAnthropicCredential(
-  credential: unknown,
-): credential is PlatformAnthropicCredential {
-  return (
-    credential !== null &&
-    typeof credential === "object" &&
-    "kind" in credential &&
-    (credential as { kind?: unknown }).kind === "platform-anthropic"
-  );
-}
-
 export function isBasetenCredential(
   credential: unknown,
 ): credential is BasetenCredential {
@@ -269,47 +248,6 @@ export function isBasetenCredential(
     "kind" in credential &&
     (credential as { kind?: unknown }).kind === "baseten"
   );
-}
-
-export function isVercelAiGatewayKey(apiKey: unknown): apiKey is string {
-  return typeof apiKey === "string" && apiKey.trim().startsWith("vck_");
-}
-
-export function platformAnthropicApiKey(): string | undefined {
-  return process.env[PLATFORM_ANTHROPIC_ENV_VAR]?.trim() || undefined;
-}
-
-export function anthropicMonthlyCreditLimitUsd(): number {
-  const raw = process.env[PLATFORM_ANTHROPIC_CREDIT_ENV_VAR]?.trim();
-  if (!raw) return DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) && parsed >= 0
-    ? parsed
-    : DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD;
-}
-
-export function utcMonthBounds(month: string): { start: Date; end: Date } {
-  const [year, monthIndex] = month.split("-").map(Number);
-  return {
-    start: new Date(Date.UTC(year, monthIndex - 1, 1)),
-    end: new Date(Date.UTC(year, monthIndex, 1)),
-  };
-}
-
-export function isCustomerPaidCredential(
-  credential: unknown,
-  sharedGatewayKey = process.env.AI_GATEWAY_API_KEY?.trim(),
-  isManagedGatewayKey?: (key: string) => boolean,
-): boolean {
-  if (!credential) return false;
-  if (isPlatformAnthropicCredential(credential)) return false;
-  if (typeof credential === "object") return true;
-  if (typeof credential !== "string") return false;
-  const trimmed = credential.trim();
-  if (!trimmed) return false;
-  if (sharedGatewayKey && trimmed === sharedGatewayKey) return false;
-  if (isManagedGatewayKey?.(trimmed)) return false;
-  return true;
 }
 
 export function createFundingGatewayClient(options: { apiKey: string }) {
@@ -577,29 +515,6 @@ export async function getAnthropicMonthlyCreditState(
     available: true,
     fallbackReason: null,
   };
-}
-
-function formatUsd(amount: number): string {
-  return `$${amount.toFixed(2)}`;
-}
-
-function incidentTitle(cause: AiFundingIncidentCause): string {
-  switch (cause) {
-    case "anthropic_credit_exhausted":
-      return "[URGENT] AI fell back to Vercel Gateway: monthly Anthropic credit used up";
-    case "anthropic_key_missing":
-      return "[URGENT] AI fell back to Vercel Gateway: ANTHROPIC_API_KEY is missing";
-    case "anthropic_error":
-      return "[URGENT] AI fell back to Vercel Gateway: direct Anthropic call failed";
-    case "token_pass_unavailable":
-      return "[URGENT] Auto fell back to paid Vercel Gateway: Token Pass unavailable";
-    case "gateway_credit_exhausted":
-      return "[URGENT] Vercel AI Gateway failed: credit exhausted";
-    case "gateway_refusal":
-      return "[URGENT] Vercel AI Gateway failed: request refused";
-    case "gateway_error":
-      return "[URGENT] Vercel AI Gateway failed: provider error";
-  }
 }
 
 async function claimDailyIncidentSlot(

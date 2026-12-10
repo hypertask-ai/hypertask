@@ -3,11 +3,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
-const { getTaskShortcutAction } = jiti(path.join(root, "src/lib/keyboard/taskShortcuts.ts"));
-const { CommandMode } = jiti(path.join(root, "src/models/enums.ts"));
+const { getTaskShortcutAction } = loadModule("src/lib/keyboard/taskShortcuts.ts");
+const { CommandMode } = loadModule("src/models/enums.ts");
 const shared = ts.createSourceFile("shared.tsx", fs.readFileSync(path.join(root, "src/components/PageComponents/Kanban/TableView/tableViewShared.tsx"), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const sharedDeclarations = [];
 function collect(node) {
@@ -16,8 +16,7 @@ function collect(node) {
 }
 collect(shared);
 assert.equal(sharedDeclarations.length, 2);
-const sharedCode = ts.transpileModule(sharedDeclarations.join("\n"), {}).outputText;
-const { TASK_SHORTCUT_COMMAND_MODES, isTaskRow } = new Function("CommandMode", `${sharedCode}\nreturn { TASK_SHORTCUT_COMMAND_MODES, isTaskRow };`)(CommandMode);
+const { TASK_SHORTCUT_COMMAND_MODES, isTaskRow } = loadSource(`${sharedDeclarations.join("\n")}\nmodule.exports = { TASK_SHORTCUT_COMMAND_MODES, isTaskRow };`, {}, { globals: { CommandMode } });
 const file = "src/components/PageComponents/Kanban/TableView/useTableActions.ts";
 const source = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
 let declaration;
@@ -27,9 +26,7 @@ function visit(node) {
 }
 visit(source);
 assert.ok(declaration);
-const compiled = ts.transpileModule(`const ${declaration.getText(source)};`, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const compiled = `const ${declaration.getText(source)};`;
 
 function fixture() {
   const calls = [];
@@ -49,7 +46,7 @@ function fixture() {
     openTask: (task, index) => calls.push(["open", task.id, index]),
     shouldRunArchiveShortcut: () => true,
   };
-  const run = new Function(...Object.keys(env), `${compiled}\nreturn runTaskShortcut;`)(...Object.values(env));
+  const run = loadSource(`${compiled}\nmodule.exports = { runTaskShortcut };`, {}, { globals: env }).runTaskShortcut;
   return { calls, run };
 }
 const row = { type: "task", task: { id: 42, projectId: 7049 } };

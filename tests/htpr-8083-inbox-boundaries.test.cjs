@@ -1,15 +1,13 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
 const { JSDOM } = require("jsdom");
-const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
-const navigation = jiti(path.join(root, "src/lib/inboxKeyboardNavigation.ts"));
+const navigation = loadModule("src/lib/inboxKeyboardNavigation.ts");
 const source = fs.readFileSync(path.join(root, "src/components/notifications/inboxSplit/index.tsx"), "utf8");
 const tree = ts.createSourceFile("index.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function declaration(name) {
@@ -56,10 +54,10 @@ function fixture({ draft = false, empty = false } = {}) {
     keyboardNavigationStarted: { current: true }, inboxFirstRow: true,
     setGlobalFocus: update => indexes.push(update({ currIdx: 1 }).currIdx),
   };
-  const script = `${declaration("focusKeyboardRow")}\n${declaration("handleKeyDown")}\nglobalThis.handle = handleKeyDown;`;
-  vm.runInNewContext(ts.transpileModule(script, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);
+  const script = `${declaration("focusKeyboardRow")}\n${declaration("handleKeyDown")}\nmodule.exports = { handle: handleKeyDown };`;
+  const { handle } = loadSource(script, {}, { globals: context });
   const gg = async shiftKey => {
-    for (let i = 0; i < 2; i++) await context.handle({ keyCode: 71, shiftKey, target: active, preventDefault() {} });
+    for (let i = 0; i < 2; i++) await handle({ keyCode: 71, shiftKey, target: active, preventDefault() {} });
   };
   return { gg, focus, indexes, scrolls, keyboardRows, dom };
 }
