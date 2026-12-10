@@ -1,16 +1,14 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
+const stubs = {};
 const agentId = "85b985ac-afe8-41a3-a1ac-d9549a9310c7";
 let calls;
 let autoAssignResult = "ready";
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 const prisma = {
@@ -27,7 +25,7 @@ const prisma = {
 };
 stubModule("src/lib/prisma.ts", { __esModule: true, default: prisma });
 stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
-stubModule("src/utils/controllers/tasks/create.ts", { getUniqueTaskCount: async () => 10 });
+stubs["./create"] = { getUniqueTaskCount: async () => 10 };
 stubModule("src/utils/generateRank.ts", { __esModule: true, default: () => "a" });
 stubModule("src/utils/controllers/description/common-description-create.ts", {
   __esModule: true,
@@ -61,11 +59,7 @@ stubModule("src/lib/agentWebhooks/taskCreatedRecovery.ts", {
     return "recovered";
   },
 });
-const jiti = createJiti(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-});
-const { createTaskCore } = jiti(path.join(root, "src/utils/controllers/tasks/createTaskCore.ts"));
+const { createTaskCore } = loadModule("src/utils/controllers/tasks/createTaskCore.ts", stubs, { cache: new Map() });
 
 for (const [name, options, expectedAgentId, assignmentResult] of [
   ["agent creation", { agentId }, agentId, "ready"],

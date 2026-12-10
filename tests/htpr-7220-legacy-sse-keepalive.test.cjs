@@ -1,36 +1,22 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const test = require('node:test')
-const { createJiti } = require('jiti')
-const { stubModule } = require('./helpers/loadModule.cjs')
+const { loadModule, stubModule } = require('./helpers/loadModule.cjs')
 
-const root = path.resolve(__dirname, '..')
-
-function stub(filename, exports) {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+const stubs = {
+  'server-only': {},
+  '@/lib/flags': { isFeatureEnabled: async () => false },
+  '@/lib/aiFeedback/automatic': { observeFeedbackTools: (tools) => tools },
+  '@/lib/aiFeedback/clientInfo': { rememberFeedbackClient: () => {} },
+  './stateless-http': {
+    handleStatelessMcpRequest: async () => new Response(null, { status: 202 }),
+    MCP_SERVER_INFO: { name: 'test', version: '0.0.0' },
+  },
+  './consolidated-tools': { selectMcpTools: (tools) => tools },
+  '@/lib/mcp/agents/scopes': { getAgentRole: async () => undefined },
+  '@/lib/mcp/operationContext': { withMcpExecutionContext: (_token, _ctx, fn) => fn() },
 }
-function source(file, exports) {
-  stub(path.join(root, file), exports)
-}
 
-source('src/lib/flags.ts', {
-  isFeatureEnabled: async () => false,
-})
-source('src/lib/aiFeedback/automatic.ts', { observeFeedbackTools: (tools) => tools })
-source('src/lib/aiFeedback/clientInfo.ts', { rememberFeedbackClient: () => {} })
-source('src/lib/mcp-server/stateless-http.ts', {
-  handleStatelessMcpRequest: async () => new Response(null, { status: 202 }),
-  MCP_SERVER_INFO: { name: 'test', version: '0.0.0' },
-})
-source('src/lib/mcp-server/consolidated-tools.ts', { selectMcpTools: (tools) => tools })
-source('src/lib/mcp/agents/scopes.ts', { getAgentRole: async () => undefined })
-source('src/lib/mcp/operationContext.ts', { withMcpExecutionContext: (_token, _ctx, fn) => fn() })
-
-const jiti = createJiti(__filename, {
-  interopDefault: true,
-  alias: { '@': path.join(root, 'src') },
-})
-const { handleLegacySseRequest, LEGACY_SSE_KEEPALIVE_MS } = jiti(path.join(root, 'src/lib/mcp-server/legacy-sse.ts'))
+const { handleLegacySseRequest, LEGACY_SSE_KEEPALIVE_MS } = loadModule('src/lib/mcp-server/legacy-sse.ts', stubs, { cache: new Map() })
 
 async function openStream(t) {
   process.env.REDIS_URL = 'redis://fake'
@@ -42,6 +28,7 @@ async function openStream(t) {
   delete globalThis.__hypertaskLegacySseBus
   const clients = []
   stubModule(t, 'ioredis', {
+    __esModule: true,
     default: class {
       constructor() { clients.push(this); this.commands = [] }
       on() { return this }

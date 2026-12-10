@@ -1,4 +1,4 @@
-const { readFileSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const ts = require("typescript");
 
@@ -86,7 +86,12 @@ function createProductionRetriever({ rows, index, vectors, bm25Field, cosineRank
     cache.set(file, loaded);
     const localRequire = (request) => {
       if (Object.hasOwn(stubs, request)) return stubs[request];
+      if (file.startsWith("src/utils/controllers/turbopuffer/") && /^\.\/[A-Za-z0-9_-]+$/.test(request)) {
+        const sibling = `src/utils/controllers/turbopuffer/${request.slice(2)}.ts`;
+        if (existsSync(join(__dirname, "../..", sibling))) return load(sibling);
+      }
       if (request === "@/utils/controllers/turbopuffer/turbopufferHelper") return load("src/utils/controllers/turbopuffer/turbopufferHelper.ts");
+      if (request === "./turbopufferFormatHelpers") return load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts");
       if (request === "@/utils/controllers/search/rankHits") return load("src/utils/controllers/search/rankHits.ts");
       if (request === "./authorizeIndexedRows") return load("src/lib/rag/authorizeIndexedRows.ts");
       if (request === "@/lib/flags/definitions/htpr-9013-rag-comments") return load("src/lib/flags/definitions/htpr-9013-rag-comments.ts");
