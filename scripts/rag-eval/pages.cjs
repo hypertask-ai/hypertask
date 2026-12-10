@@ -176,6 +176,7 @@ function createPageReplay({ corpus, tokenize }) {
     "@/lib/prisma": { default: prisma, __esModule: true },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": () => load("src/utils/controllers/turbopuffer/turbopufferHelper.ts"),
+    "./turbopufferFormatHelpers": () => load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts"),
     "@/utils/controllers/search/rankHits": () => load("src/utils/controllers/search/rankHits.ts"),
     "@/lib/turbopuffer": {
       __esModule: true,

@@ -87,6 +87,7 @@ function createProductionRetriever({ rows, index, vectors, bm25Field, cosineRank
     const localRequire = (request) => {
       if (Object.hasOwn(stubs, request)) return stubs[request];
       if (request === "@/utils/controllers/turbopuffer/turbopufferHelper") return load("src/utils/controllers/turbopuffer/turbopufferHelper.ts");
+      if (request === "./turbopufferFormatHelpers") return load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts");
       if (request === "@/utils/controllers/search/rankHits") return load("src/utils/controllers/search/rankHits.ts");
       if (request === "./authorizeIndexedRows") return load("src/lib/rag/authorizeIndexedRows.ts");
       if (request === "@/lib/flags/definitions/htpr-9013-rag-comments") return load("src/lib/flags/definitions/htpr-9013-rag-comments.ts");
