@@ -139,11 +139,10 @@ test("hidden popover triggers and mobile handoff visibility follow the editor mo
     const element = runHook(TaskDetailEditorPanels, [context]);
     const children = element.props.children[0].props.children.props.children;
     const portal = children[2];
-    const inlineDrafts = mode !== "read-edit-description";
-    assert.equal(portal.props.hidden, inlineDrafts, `${mode}: the chat handoff hides the panel for inline-draft modes`);
+    assert.equal(portal.props.hidden, false, `${mode}: inline-draft modes never hide the mobile editor for chat handoff`);
     children[3].props.onClick();
-    assert.equal(h.writer(), !inlineDrafts);
-    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), inlineDrafts ? [["toggle"]] : []);
+    assert.equal(h.writer(), true);
+    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), []);
   }
 });
 
