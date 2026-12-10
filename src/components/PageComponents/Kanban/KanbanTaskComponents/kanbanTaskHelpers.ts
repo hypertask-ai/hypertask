@@ -190,3 +190,65 @@ export function runTaskShortcutTail(
     navigateToTask(task.projectId, task.uniqueIndex, "push", `?audio=true`, task);
   }
 }
+
+type NavigatePage = ReturnType<typeof useHypertasksNavigate>["navigate"];
+
+const G_THEN_KEY_ROUTES: {
+  keyCode: number;
+  page: Parameters<NavigatePage>[0];
+}[] = [
+  { keyCode: KeyCodes.A, page: "All Tasks" },
+  { keyCode: KeyCodes.C, page: "Calendar" },
+  { keyCode: KeyCodes.S, page: "Starred" },
+  { keyCode: KeyCodes.P, page: "Pinned" },
+  { keyCode: KeyCodes.D, page: "Drafts" },
+  { keyCode: KeyCodes.U, page: "Scheduled" },
+];
+
+export function runTaskGNavigation(
+  e: KeyboardEvent,
+  ctx: { lastgPress: { current: number | null }; navigate: NavigatePage },
+): boolean {
+  const lastPress = ctx.lastgPress.current;
+  if (!lastPress) return false;
+  const route = G_THEN_KEY_ROUTES.find((entry) => entry.keyCode === e.keyCode);
+  if (!route) return false;
+  if (new Date().getTime() - lastPress >= 500) return false;
+  ctx.lastgPress.current = null;
+  ctx.navigate(route.page);
+  return true;
+}
+
+type MoveItem = (sectionId: number, itemId: number) => Promise<void>;
+
+export async function runTaskMoveShortcut(
+  e: KeyboardEvent,
+  ctx: {
+    sectionId: number;
+    taskId: number;
+    setMovingItem: (moving: boolean) => void;
+    moveItemUp: MoveItem;
+    moveItemDown: MoveItem;
+    moveItemLeft: MoveItem;
+    moveItemRight: MoveItem;
+  },
+): Promise<boolean> {
+  if (!e.shiftKey) return false;
+  const handlers: Record<number, MoveItem> = {
+    [KeyCodes.K]: ctx.moveItemUp,
+    [KeyCodes.ARROW_UP]: ctx.moveItemUp,
+    [KeyCodes.J]: ctx.moveItemDown,
+    [KeyCodes.ARROW_DOWN]: ctx.moveItemDown,
+    [KeyCodes.H]: ctx.moveItemLeft,
+    [KeyCodes.ARROW_LEFT]: ctx.moveItemLeft,
+    [KeyCodes.L]: ctx.moveItemRight,
+    [KeyCodes.ARROW_RIGHT]: ctx.moveItemRight,
+  };
+  const move = handlers[e.keyCode];
+  if (!move) return false;
+  e.preventDefault();
+  ctx.setMovingItem(true);
+  await move(ctx.sectionId, ctx.taskId);
+  ctx.setMovingItem(false);
+  return true;
+}
