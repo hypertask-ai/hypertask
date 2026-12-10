@@ -1,16 +1,11 @@
-import type { LabelResponse } from "@/lib/api/contracts/taskWrites";
 import {
   ADD_FIELD_EVENT,
-  addFieldOptions,
   customFieldIdFromOptionKey,
   customFieldRailRows,
-  filledRightColumnFields,
   revealAfterEditEnds,
   type AddFieldEventDetail,
   type CustomFieldValueEdits,
-  type RightColumnFieldValues,
 } from "@/lib/taskDetail/rightColumnFields";
-import { splitAssignees } from "@/lib/assignees";
 import React, {
   Suspense,
   useContext,
@@ -19,7 +14,6 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { postJsonWithResponse } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
@@ -41,15 +35,7 @@ import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import Tooltip from "@/components/Common/Tooltip";
 import PriorityLabelComponent from "@/components/Modals/TaskPriority/PriorityLabelComponent";
 import TaskLabelComponent from "@/components/Modals/CreateLabel/TaskLabelComponent";
-import {
-  ISection,
-  ITask,
-  ITaskLabel,
-  ITaskPullRequest,
-  IUser,
-  IAssignees,
-  ICycle,
-} from "@/models/model";
+import { ITaskLabel, ITaskPullRequest } from "@/models/model";
 import RelatedTaskLabel from "./RelatedTaskLabel";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import {
@@ -60,84 +46,30 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import DueDateLabel from "@/components/Labels/DueDateLabel";
-import { EstimateConstants } from "@/lib/constants/constants";
 import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import TaskTime, { useTimerNow } from "./TaskTime";
-import { daysSince, stalenessLevel } from "@/lib/staleness";
 import { cn } from "@/utils/undoActions/helperFuncs";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { RECURRENCE_LABELS, type RecurrenceRule } from "@/lib/recurrence";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import CyclePicker from "@/components/Modals/CyclePicker";
-import {
-  formatWaitingOnAge,
-  WAITING_ON_OVERDUE_MS,
-} from "@/lib/waitingOn";
+import { formatWaitingOnAge } from "@/lib/waitingOn";
 import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
 import { pullRequestBadgeByState } from "@/components/PageComponents/TaskDetail/pullRequestBadge";
-
-type RelationDirection = "from" | "to";
-
-const getRelationSectionTitle = (
-  relationType: string,
-  direction: RelationDirection
-) => {
-  if (relationType === "BlockedBy")
-    return direction === "from" ? "Blocked by" : "Blocks";
-  if (relationType === "BlockedTo")
-    return direction === "from" ? "Blocks" : "Blocked by";
-  if (relationType === "Duplicate")
-    return direction === "from" ? "Duplicate of" : "Duplicate";
-  return "Related";
-};
-import { CustomFieldType } from "@prisma/client";
-
-export interface ICustomField {
-  id: number;
-  name: string;
-  type: CustomFieldType;
-  options: { id: string; label: string }[] | null;
-  ranking: string;
-  showInRail?: boolean | null;
-}
-
-export interface ICustomFieldValue {
-  fieldId: number;
-  value: string;
-  numericValue: number | null;
-}
-
-export interface ITaskInfoContainer {
-  dynamicTopValue: number;
-  toggleModal: (_assignees?: IAssignees[]) => void;
-  showAssignModal: boolean;
-  slugs: string[];
-  _parsedTask: ITask;
-  sectionsForProjectTQ: any;
-  toggleMoveModal: () => void;
-  moveTaskToNextColumn(sectionToMoveTo: ISection): Promise<void>;
-  toggleDueDate: (refresh?: boolean) => void;
-  toggleMoveToBoardModal: () => void;
-  togglePriorityModal: (refresh?: boolean) => void;
-  toggleEstimateModal: (refresh?: boolean) => void;
-  estimate_: any;
-  priority_: any;
-  toggleLabelModal: (taskLabels?: LabelResponse, refresh?: boolean, shouldCloseOnUpdate?: boolean) => void;
-  labelsFromTQ: any;
-  currentTask: ITask & {
-    customFieldValues?: ICustomFieldValue[];
-    project?: ITask["project"] & { customFields?: ICustomField[] };
-  };
-  removeRelationHandler: (relationId: number) => Promise<void>;
-  followers: any[];
-  updateWaitingOn: (fields: {
-    waitingOnUserId: number | null;
-    waitingOnSetById: number | null;
-    waitingOnSetAt: string | null;
-  }) => void;
-  updateCycle: (cycle: ICycle | null) => void;
-}
+import {
+  buildRelationSections,
+  buildRightColumnFields,
+  clearWaitingOnPersonRequest,
+  deriveStaleness,
+  estimateSizeLabel,
+  isWaitingOnOverdue,
+  resolveWaitingOnUser,
+  saveCustomFieldValueRequest,
+  type ICustomField,
+  type ICustomFieldValue,
+  type ITaskInfoContainer,
+} from "./taskInfoHelpers";
 
 const TaskInfo = (props: ITaskInfoContainer) => {
   const {
@@ -176,10 +108,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     currentTask.projectId
   );
   const emptySizeLabel = "No size";
-  const sizeValue = estimate_
-    ? EstimateConstants.find((x) => x.estimate_index === estimate_?.estimate_index)
-        ?.estimate_full_value
-    : undefined;
+  const sizeValue = estimateSizeLabel(estimate_);
   const [revealedCustomField, setRevealedCustomField] = useState<{
     taskId: number;
     fieldId: string;
@@ -202,26 +131,13 @@ const TaskInfo = (props: ITaskInfoContainer) => {
         [String(fieldId)]: value,
       },
     }));
-  const { humanAssignees, agentAssignees } = splitAssignees(currentTask.assignees);
-  const fieldValues: RightColumnFieldValues = {
-    assigneeCount: humanAssignees.length,
-    agentCount: agentAssignees.length,
-    dueDate: currentTask.dueDate,
-    cyclesEnabled: Boolean(currentTask.project?.cyclesEnabled),
-    cycle: currentTask.cycle,
+  const { filled, emptyFieldOptions } = buildRightColumnFields({
+    task: currentTask,
+    labelsFromTQ,
     priority: priority_,
     size: sizeValue,
-    tagValues: (labelsFromTQ ?? []).map(
-      (taskLabel: ITaskLabel) => taskLabel.label?.value
-    ),
-  };
-  const filled = filledRightColumnFields(fieldValues);
-  const emptyFieldOptions = addFieldOptions(
-    fieldValues,
-    currentTask.project?.customFields ?? [],
-    currentTask.customFieldValues,
-    customEdits
-  );
+    customEdits,
+  });
   const openAddField = () =>
     setShowCommands({
       show: true,
@@ -253,24 +169,13 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     toggleEstimateModal,
     toggleLabelModal,
   ]);
-  const waitingOnUser = useMemo(() => {
-    const users: IUser[] = [
-      ...(membersAndOwner?.owner ? [membersAndOwner.owner] : []),
-      ...(membersAndOwner?.members ?? []).map(
-        (member: { user: IUser }) => member.user
-      ),
-    ];
-    return users.find((user) => user.id === currentTask.waitingOnUserId);
-  }, [currentTask.waitingOnUserId, membersAndOwner]);
-  const now = useTimerNow(true, serverTaskSeed?.updatedAt, 60_000);
-  const waitingOnAge = formatWaitingOnAge(
-    currentTask.waitingOnSetAt,
-    now
+  const waitingOnUser = useMemo(
+    () => resolveWaitingOnUser(membersAndOwner, currentTask.waitingOnUserId),
+    [currentTask.waitingOnUserId, membersAndOwner]
   );
-  const waitingOnIsOverdue = currentTask.waitingOnSetAt
-    ? now - new Date(currentTask.waitingOnSetAt).getTime() >
-      WAITING_ON_OVERDUE_MS
-    : false;
+  const now = useTimerNow(true, serverTaskSeed?.updatedAt, 60_000);
+  const waitingOnAge = formatWaitingOnAge(currentTask.waitingOnSetAt, now);
+  const waitingOnIsOverdue = isWaitingOnOverdue(currentTask.waitingOnSetAt, now);
   const [pullRequests, setPullRequests] = useState<ITaskPullRequest[]>(
     currentTask.pullRequests ?? []
   );
@@ -282,9 +187,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const clearWaitingOn = async (event: React.MouseEvent) => {
     event.stopPropagation();
     try {
-      const response = await postJsonWithResponse("/api/tasks/waiting-on", {
+      const response = await clearWaitingOnPersonRequest({
         taskId: currentTask.id,
-        userId: null,
       });
       updateWaitingOn(response.data);
       await Promise.all([
@@ -297,20 +201,8 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       notifyError(error, { action: "clear-blocked-by-person", fallback: "Unable to clear blocked by person" });
     }
   };
-  const inColumnDays = daysSince(
-    currentTask.sectionChangedAt ?? currentTask.createdAt,
-    now
-  );
-  const lastCommentDays = daysSince(currentTask.lastCommentAt, now);
-  const onBoardDays = daysSince(currentTask.createdAt, now);
-  const commentDays = lastCommentDays ?? onBoardDays;
-  const staleLevel = stalenessLevel(
-    Math.max(inColumnDays ?? 0, commentDays ?? 0),
-    {
-      warnDays: currentTask.project?.staleWarnDays,
-      hotDays: currentTask.project?.staleHotDays,
-    },
-  );
+  const { inColumnDays, lastCommentDays, onBoardDays, staleLevel } =
+    deriveStaleness(currentTask, now);
   const idRow = currentTask?.ticketNumber && (
     <TaskInfoRow>
       <>
@@ -931,30 +823,7 @@ function PullRequestRows({ pullRequests }: { pullRequests: ITaskPullRequest[] })
 }
 
 function TaskRelations({ currentTask, removeRelationHandler }: Pick<ITaskInfoContainer, "currentTask" | "removeRelationHandler">) {
-  const relationItems = [
-    ...(currentTask.relatedFromTasks ?? []).map((relation) => ({
-      relation,
-      task: relation.targetTask,
-      title: getRelationSectionTitle(String(relation.relationType), "from"),
-    })),
-    ...(currentTask.relatedToTasks ?? []).map((relation) => ({
-      relation,
-      task: relation.sourceTask,
-      title: getRelationSectionTitle(String(relation.relationType), "to"),
-    })),
-  ];
-  const relationSections = [
-    "Blocked by",
-    "Blocks",
-    "Duplicate of",
-    "Duplicate",
-    "Related",
-  ]
-    .map((title) => ({
-      title,
-      items: relationItems.filter((item) => item.title === title),
-    }))
-    .filter((section) => section.items.length > 0);
+  const relationSections = buildRelationSections(currentTask);
 
   return (
     <>
@@ -1099,7 +968,7 @@ function CustomFieldRow({
     }
     setSavedValue(val);
     try {
-      await postJsonWithResponse("/api/customFields/value", {
+      await saveCustomFieldValueRequest({
         fieldId: field.id,
         taskId,
         value: val,
