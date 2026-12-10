@@ -1,25 +1,19 @@
 const { withStubs } = require('./helpers/stub-map.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { createJiti } = require('jiti')
-const root = path.resolve(__dirname, '..')
 const { stubFlags } = createJiti(__filename, { interopDefault: true })(path.join(__dirname, 'helpers/flags.ts'))
 
 function load(file, stubs) {
-  stubs = withStubs({ '@/lib/auth/agentScope': () => require('./helpers/agent-board-scope.cjs').enforcedScope }, stubs)
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText
+  const factories = withStubs({ '@/lib/auth/agentScope': () => require('./helpers/agent-board-scope.cjs').enforcedScope }, stubs)
   const imports = []
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', 'process', code)(mod, mod.exports, name => {
-    imports.push(name)
-    assert.ok(name in stubs, `Unexpected import ${name}`)
-    return stubs[name]()
-  }, { env: {} })
-  return { exports: mod.exports, imports }
+  const recorded = new Proxy(Object.create(null), {
+    has: (_target, name) => name in factories,
+    get: (_target, name) => { imports.push(name); return factories[name]() },
+  })
+  return { exports: loadModule(file, recorded), imports }
 }
 
 function sessionHarness({ authFails = false } = {}) {
