@@ -1,38 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-function loadTypeScriptModule(filePath, localRequire = require) {
-  const source = fs.readFileSync(filePath, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    loaded,
-    loaded.exports,
-    localRequire
-  );
-  return loaded.exports;
-}
-
-const imageUrlModule = loadTypeScriptModule(
-  path.join(__dirname, "../src/lib/media/isImageUrl.ts")
-);
-const loaded = {
-  exports: loadTypeScriptModule(
-    path.join(__dirname, "../src/lib/ai/taskWriterMedia.ts"),
-    (specifier) =>
-      specifier === "@/lib/media/isImageUrl"
-        ? imageUrlModule
-        : require(specifier)
-  ),
-};
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const {
   createTaskWriterMediaTokenFactory,
@@ -40,7 +8,7 @@ const {
   extractTaskWriterMedia,
   maskTaskWriterMedia,
   restoreTaskWriterMedia,
-} = loaded.exports;
+} = loadModule("src/lib/ai/taskWriterMedia.ts", {}, { cache: new Map() });
 
 test("turns a pasted image URL into restorable Task Writer media", () => {
   const input =
