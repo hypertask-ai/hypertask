@@ -1,5 +1,7 @@
 import { parseSearchQuery } from "@/lib/search/operators";
 import { searchConfig } from "@/lib/configs/search.config";
+import { HTPR_6994_SEARCH_ESC_LEAVES_FLAG } from "@/lib/flags/keys";
+import { useFlag } from "@/hooks/useFlag";
 import { isServerSearchFor, type ServerStartedSearch } from "@/lib/search/serverStartedSearch";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -81,6 +83,7 @@ export function useSearch(
   const router = useRouter();
   const queryClient = useQueryClient();
   const isApple = useDeviceContext();
+  const searchEscLeavesEnabled = useFlag(HTPR_6994_SEARCH_ESC_LEAVES_FLAG);
   const isSearchDraft = submittedQuery !== inputValue.trim();
 
   function currentSearchKey(searchTerm: string, showArchived: boolean, searchProjects = projects) {
@@ -380,7 +383,8 @@ export function useSearch(
       document.activeElement === document.body &&
       !event.ctrlKey && !event.metaKey && !event.altKey &&
       ["ArrowDown", "ArrowUp"].includes(event.key);
-    if ((event.defaultPrevented && !resultArrow)) return;
+    if ((event.defaultPrevented && !resultArrow) ||
+      (event.key === "Escape" && !searchEscLeavesEnabled && tasksInputRef.current?.getAttribute("aria-expanded") === "true")) return;
     const cycleSearchTabs = !isSearchDraft && event.key === "Tab" &&
       !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey &&
       tasksInputRef.current?.getAttribute("aria-expanded") !== "true";
@@ -398,6 +402,19 @@ export function useSearch(
 
     if (event.keyCode === KeyCodes.ESCAPE && !showCommands.show) {
       event.preventDefault();
+      if (!searchEscLeavesEnabled) {
+        const history = getTabSearchHistory();
+        if (!isSearchDraft) history.pop();
+        const previous = history.at(-1) ?? "";
+        try { sessionStorage.setItem("htpr-6879-search-history", JSON.stringify(history)); } catch {}
+        setInputValue(previous);
+        setExplicitTabIndex(undefined);
+        handleStatesOnResponse(searchConfig.responseMessages.default);
+        if (previous) void executeSearch(previous, searchCache.history ?? [], { resetTab: true });
+        else updateSearchHistory("");
+        tasksInputRef.current?.focus();
+        return;
+      }
       return router.back();
     }
 
@@ -646,6 +663,7 @@ export function useSearch(
     inputValue,
     searchCache,
     includeArchived,
+    searchEscLeavesEnabled,
     isSearchDraft,
     activeSplit,
     tabs,

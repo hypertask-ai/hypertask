@@ -5,6 +5,7 @@ const React = require('react')
 const { JSDOM } = require('jsdom')
 const { createJiti } = require('jiti')
 const root = path.resolve(__dirname, '..')
+const leavesFlag = 'htpr-6994-search-esc-leaves'
 
 async function withSearch(t, config, check) {
   const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/search' })
@@ -19,7 +20,7 @@ async function withSearch(t, config, check) {
   const stub = (filename, exports) => { require.cache[filename] = { id: filename, filename, loaded: true, exports } }
   const source = (file, exports) => stub(path.join(root, file), exports)
   if (config.storedHistory !== undefined) sessionStorage.setItem('htpr-6879-search-history', config.storedHistory)
-  const flags = {}
+  const flags = { [leavesFlag]: true }
   Object.assign(flags, config.flags)
   const requests = []
   const lookups = []
@@ -108,7 +109,7 @@ async function withSearch(t, config, check) {
   }
 }
 
-test('Escape from the empty box with tips leaves once without changing input or history', async (t) => {
+test('6994 on: Escape from the empty box with tips leaves once without changing input or history', async (t) => {
   await withSearch(t, { history: ['recent search'], storedHistory: '["previous search"]' }, async ({ input, state, press, navigations, requests, options }) => {
     await React.act(async () => input().focus())
     assert.equal(input().value, '')
@@ -126,7 +127,7 @@ test('Escape from the empty box with tips leaves once without changing input or 
   })
 })
 
-test('one Escape immediately after landing in the empty box leaves', async (t) => {
+test('6994 on: one Escape immediately after landing in the empty box leaves', async (t) => {
   await withSearch(t, { history: ['recent search'] }, async ({ input, state, press, navigations, requests, options }) => {
     assert.equal(document.activeElement, input())
     assert.equal(input().value, '')
@@ -143,7 +144,7 @@ test('one Escape immediately after landing in the empty box leaves', async (t) =
   })
 })
 
-test('one Escape over typed suggestions leaves without changing draft or history', async (t) => {
+test('6994 on: one Escape over typed suggestions leaves without changing draft or history', async (t) => {
   await withSearch(t, { query: 'first' }, async ({ input, state, type, tick, press, complete, options, navigations, requests }) => {
     await complete()
     await type('board:inn')
@@ -161,7 +162,7 @@ test('one Escape over typed suggestions leaves without changing draft or history
   })
 })
 
-test('one Escape with suggestions open and the box blurred leaves', async (t) => {
+test('6994 on: one Escape with suggestions open and the box blurred leaves', async (t) => {
   await withSearch(t, { query: 'first' }, async ({ input, type, tick, complete, navigations, dom }) => {
     await complete()
     await type('board:inn')
@@ -173,7 +174,7 @@ test('one Escape with suggestions open and the box blurred leaves', async (t) =>
   })
 })
 
-test('Escape after submitting a search leaves instead of restoring the previous search', async (t) => {
+test('6994 on: Escape after submitting a search leaves instead of restoring the previous search', async (t) => {
   await withSearch(t, { query: 'first' }, async ({ input, state, type, press, complete, render, navigations, requests }) => {
     await complete()
     await type('second')
@@ -196,3 +197,31 @@ test('Escape after submitting a search leaves instead of restoring the previous 
   })
 })
 
+test('6994 off: Escape restores the previous submitted search and never leaves', async (t) => {
+  await withSearch(t, { query: 'first', flags: { [leavesFlag]: false } }, async ({ input, state, type, press, complete, render, navigations, requests }) => {
+    await complete()
+    await type('second')
+    await press('Enter')
+    await complete()
+    await render('second')
+    assert.equal(state().isSearchDraft, false)
+    assert.equal(input().getAttribute('aria-expanded'), 'false')
+    assert.deepEqual(JSON.parse(sessionStorage.getItem('htpr-6879-search-history')), ['first', 'second'])
+    const priorNavigations = [...navigations]
+    const requestCount = requests.length
+    await press('Escape')
+    assert.equal(navigations.length, priorNavigations.length + 1)
+    assert.deepEqual(navigations.slice(0, -1), priorNavigations)
+    assert.equal(new URL(navigations.at(-1), 'https://example.test').searchParams.get('searchTerm'), 'first')
+    assert.ok(!navigations.includes('back'))
+    assert.equal(input().value, 'first')
+    assert.equal(state().inputValue, 'first')
+    assert.equal(requests.length, requestCount + 1)
+    assert.equal(requests.at(-1).body.searchQuery, 'first')
+    assert.deepEqual(JSON.parse(sessionStorage.getItem('htpr-6879-search-history')), ['first'])
+    await complete()
+    await render('first')
+    assert.equal(state().isSearchDraft, false)
+    assert.ok(document.getElementById('task_1'))
+  })
+})

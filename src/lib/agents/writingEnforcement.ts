@@ -1,10 +1,11 @@
 import { assertAgentWriting, type AgentWritingContext } from '@/lib/agents/writing'
 import { isFeatureEnabled } from '@/lib/flags'
+import { YPER4_910_AGENT_WRITING_FLAG } from '@/lib/flags/definitions/yper4-910-agent-writing'
 
 export async function agentWritingPolicyEnabled(userId: number): Promise<boolean> {
   const { isFeatureEnabled } = await import('@/lib/flags')
   try {
-    return true
+    return await isFeatureEnabled(YPER4_910_AGENT_WRITING_FLAG, userId)
   } catch {
     return true
   }

@@ -50,7 +50,7 @@ require.cache[aiPath].exports = {
   createGateway: ({ apiKey }) => {
     gatewayKeys.push(apiKey);
     return (modelId) => {
-      assert.equal(modelId, "openai/gpt-6-luna");
+      assert.equal(modelId, "anthropic/claude-haiku-5.5");
       return model;
     };
   },

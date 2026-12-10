@@ -12,6 +12,7 @@
     "htpr-6899-stable-layout": "OFF",
     "htpr-6936-ask-ai-fullscreen": "EVERYONE",
     "htpr-6971-chat-history-paging": "EVERYONE",
+    "htpr-6994-search-esc-leaves": "EVERYONE",
     "htpr-7032-email-expiry-copy": "EVERYONE",
     "htpr-7035-demo-login-own-board": "EVERYONE",
     "htpr-7077-task-writer-real-error": "EVERYONE",
@@ -23,6 +24,7 @@
     "htpr-7146-agent-scope-enforce": "OFF",
     "htpr-7260-kanban-select-all": "EVERYONE",
     "htpr-7263-phone-hold-select": "EVERYONE",
+    "htpr-7292-shared-account-category": "EVERYONE",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",
     "htpr-7298-standalone-pages": "EVERYONE",
     "htpr-7308-phone-layout-width": "EVERYONE",
@@ -36,6 +38,7 @@
     "htpr-7328-rounded-theme": "OFF",
     "htpr-7339-agent-pulse-dot": "OFF",
     "htpr-7379-inbox-actions-no-outline": "EVERYONE",
+    "htpr-7387-search-operator-colours": "EVERYONE",
     "htpr-7393-comment-inline-ai": "EVERYONE",
     "htpr-7394-remaining-ai-spend": "OWNER_AND_QA",
     "htpr-7462-mcp-ratelimit-exact-count": "EVERYONE",
@@ -43,6 +46,7 @@
     "htpr-7498-expired-key-feedback": "EVERYONE",
     "htpr-7509-write-agents-create-boards": "EVERYONE",
     "htpr-7510-favorites-menu-contrast": "EVERYONE",
+    "htpr-7513-writer-project-labels": "EVERYONE",
     "htpr-7514-inline-agent-images": "EVERYONE",
     "htpr-7515-connect-github-per-board": "OWNER_AND_QA",
     "htpr-7518-agent-sidebar-chats": "EVERYONE",
@@ -51,6 +55,7 @@
     "htpr-7547-search-lazy-closed": "EVERYONE",
     "htpr-7552-agent-code-signin": "OWNER_AND_QA",
     "htpr-7553-email-straight-board": "OWNER_AND_QA",
+    "htpr-7559-enter-runs-search": "EVERYONE",
     "htpr-7560-flag-reader-subscribe": "EVERYONE",
     "htpr-7582-agent-access-request": "OFF",
     "htpr-7585-ctrlj-waits-for-flags": "EVERYONE",
@@ -156,6 +161,7 @@
     "htpr-9621-auto-switch-account": "OWNER_AND_QA",
     "htpr-9625-agents-join-boards": "OWNER_AND_QA",
     "yper4-651-self-follow-quiet": "OWNER_AND_QA",
-    "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA"
+    "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA",
+    "yper4-910-agent-writing": "EVERYONE"
   }
 }

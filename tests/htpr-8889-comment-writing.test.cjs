@@ -7,8 +7,13 @@ const agent = "85b985ac-afe8-41a3-a1ac-d9549a9310c7";
 const keptStatus = "<p>Next: old status.</p><p>Saved.</p>";
 const keptStatusEdit = "<p>Next: old status.</p><p>Saved now.</p>";
 
-function flags() {
-  return { isFeatureEnabled: async (_key) => false };
+function flags(modes = {}) {
+  return {
+    isFeatureEnabled: async (key) => {
+      if (key === "yper4-910-agent-writing") return modes.writing !== false;
+      return false;
+    },
+  };
 }
 
 function isPeopleWritingRefusal(error) {
@@ -20,7 +25,7 @@ function isPeopleWritingRefusal(error) {
   return true;
 }
 
-function loadUpdate(stored) {
+function loadUpdate(stored, modes) {
   const writes = [];
   const service = load("src/utils/controllers/comments/updateCommentService.ts", {
     "@prisma/client": { Prisma: {} },
@@ -38,7 +43,7 @@ function loadUpdate(stored) {
         }),
       },
     },
-    "@/lib/flags": flags(),
+    "@/lib/flags": flags(modes),
     "@/lib/agents/publicAgent": { publicAgentSelect: { id: true } },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: async () => {} },
@@ -86,6 +91,13 @@ test("a short agent edit still saves, and a human edit of a status line still sa
   assert.equal(human.writes.length, 1);
 });
 
+test("the writing switch off still accepts the same edit", async () => {
+  const stored = { id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } };
+  const policyOff = loadUpdate(stored, { writing: false });
+  await policyOff.updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent });
+  assert.equal(policyOff.writes.length, 1);
+});
+
 function pastWritingPrisma() {
   const later = new Proxy(() => {
     throw new Error("past-writing");
@@ -103,13 +115,13 @@ function pastWritingPrisma() {
   });
 }
 
-function loadCreate() {
+function loadCreate(modes) {
   const noop = async () => {};
   return load("src/utils/controllers/comments/createCommentService.ts", {
     "@prisma/client": { Prisma: {} },
     "server-only": {},
     "@/lib/prisma": { default: pastWritingPrisma() },
-    "@/lib/flags": flags(),
+    "@/lib/flags": flags(modes),
     "@/utils/controllers/notifications/IdsToSendNotificationsTo": { default: async () => [] },
     "@/lib/realtime/server": { broadcastBoardChange: noop, broadcastInboxChange: noop, broadcastTaskComment: noop },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { checkRemindersAndCreateNotifications: noop },
@@ -184,6 +196,10 @@ test("an agent run reply that is a status line is refused before it is saved", a
   const createCommentService = loadCreate({});
   await assert.rejects(createCommentService(runReply("<p>Next: wait.</p>")), isPeopleWritingRefusal);
   await assert.rejects(createCommentService(runReply("<p>Saved.</p>")), /past-writing/);
+});
+
+test("a run reply stays unchecked when the writing switch is off", async () => {
+  await assert.rejects(loadCreate({ writing: false })(runReply("<p>Next: wait.</p>")), /past-writing/);
 });
 
 test("a replay of a stored run comment is not checked again", async () => {

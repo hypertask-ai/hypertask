@@ -598,7 +598,7 @@ test("flag definition and generated registry use the designed Owner + QA rollout
   assert.equal(definition.key, flag);
   assert.equal(definition.kind, "feature");
   assert.equal(definition.defaultMode, "EVERYONE");
-  assert.deepEqual(definition.related, ["htpr-7317-ctrlj-ticket-questions"]);
+  assert.equal(definition.related, undefined);
   assert.equal(definition.releaseRisk.risk, "small");
   assert.ok(definition.releaseRisk.reason.trim());
   assert.equal(keys.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, flag);

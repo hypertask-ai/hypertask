@@ -47,7 +47,7 @@ function mcpCreate() {
       IdempotencyInProgressError: class extends Error {},
     },
     "@/lib/prisma": { default: { task: { findMany: async () => [] }, user: { findUnique: async () => null }, label: { findMany: async () => [] } } },
-    "@/lib/flags": stubFlags({ "htpr-7933-plain-language-ticket-template": true }),
+    "@/lib/flags": stubFlags({ "yper4-910-agent-writing": true, "htpr-7933-plain-language-ticket-template": true }),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/utils/helperFunctions/sanitizeRichHtml": { sanitizeRichHtml: (text) => text },
     "@/lib/planLimits": { isPlanLimitReachedError: () => false, planLimitResponse: () => null },
@@ -88,7 +88,9 @@ function appCreate() {
     isAgentAssignee: () => false,
   };
   const api = load("src/lib/api/task-writes/create-global.ts", {
-    "@/lib/flags": stubFlags(),
+    "@/lib/flags": stubFlags({
+      "htpr-7513-writer-project-labels": true,
+    }),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/api/task-writes/create-global-effects": effects,
     "./create-global-effects": effects,
@@ -136,7 +138,7 @@ function taskRoutes() {
     "@/lib/mcp/tasks/mappers": { mapTaskToDetail: (task) => task },
     "@/lib/mcp/idempotency/idempotencyStore": { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     "@/lib/prisma": { default: { task: { findMany: async () => [{ id: 42, title: "Original", description: "" }] }, user: { findUnique: async () => ({ id: 6, email: "qa@example.com" }) } } },
-    "@/lib/flags": { isFeatureEnabled: async (_key) => false },
+    "@/lib/flags": { isFeatureEnabled: async (key) => key === "yper4-910-agent-writing" },
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (request, error) => { throw error; } },
     "@/lib/mcp/tasks/agentMutationLeaseAdoption": { withAdoptedAgentMutationLease: async (_db, _actor, execute) => execute() },

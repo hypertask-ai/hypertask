@@ -44,7 +44,7 @@ function harness({ failIndex = false, denied = false } = {}) {
   };
   const mocks = {
     "@/lib/prisma": { default: db },
-    "@/lib/flags": stubFlags(),
+    "@/lib/flags": stubFlags({ "yper4-910-agent-writing": true }),
     "@/lib/auth/getSessionUser": { getSessionUser: async () => ({ userId: actor.id }) },
     "@/lib/auth/sessionUserRecord": { loadSessionUserRecord: async () => actor },
     "@/utils/generateRank": { default: () => "b" },

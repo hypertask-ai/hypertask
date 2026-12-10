@@ -17,7 +17,7 @@ function assertComment(response, calls, kind) {
   assert.equal(calls.broadcasts.length, 1)
 }
 
-test('agent chatter is refused as a comment and writes a parsed thought without comment notifications', async () => {
+test('flag on refuses chatter as a comment and writes a parsed thought without comment notifications', async () => {
   const { post, calls } = setup()
   const response = await post()
   assert.equal(response.status, 202)
@@ -36,17 +36,18 @@ test('agent chatter is refused as a comment and writes a parsed thought without 
   assert.equal(calls.urls.length, 0)
   assert.deepEqual(calls.runs, [[{ userId: 6, agentId: 'agent-1', teamScope: null, displayName: 'Owner', source: 'agent' }, { taskId: 99, title: null, source: 'runtime' }]])
   assert.equal(calls.activities[0][2].type, 'THOUGHT')
+  assert.deepEqual(calls.flags, [{ key: 'yper4-910-agent-writing', userId: 6 }])
 })
 
 for (const kind of routing.COMMENT_KINDS) {
-  test(`agent kind ${kind} still persists as a comment`, async () => {
+  test(`flag on still allows agent kind ${kind} as a persisted comment`, async () => {
     const { post, calls } = setup()
     assertComment(await post({ kind }), calls, kind)
     assert.equal(calls.runs.length, 0)
   })
 }
 
-test('human posts remain comments', async () => {
+test('human posts remain comments with flag on', async () => {
   const { post, calls } = setup({ human: true })
   assertComment(await post(), calls)
 })

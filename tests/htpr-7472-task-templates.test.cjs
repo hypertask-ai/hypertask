@@ -69,6 +69,7 @@ function writerHarness(options = {}) {
     "@/lib/flags": { ...keys, isFeatureEnabled: async (key, userId) => {
       checks.push([key, userId]);
       if (key === flag) return options.enabled !== false;
+      if (key === keys.HTPR_7513_WRITER_PROJECT_LABELS_FLAG) return Boolean(options.labels);
       if (key === keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG) return true;
       return false;
     } },

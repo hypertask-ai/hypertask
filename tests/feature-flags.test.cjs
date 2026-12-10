@@ -838,7 +838,7 @@ test("the retired comment shortcuts flag is hidden, immutable and enabled for ol
 test("ticket titles are only fetched when requested, and cover undeclared stored keys too", async () => {
   listedRows = [{ key: "htpr-1111-aaa", mode: "OFF", updatedAt: null }];
   taskRows = [
-    { uniqueIndex: 6921, title: "Slack Marketplace" },
+    { uniqueIndex: 7318, title: "Ticket shows your own recent AI chats with one-click resume" },
     { uniqueIndex: 1111, title: "Some legacy ticket" },
   ];
 
@@ -847,7 +847,7 @@ test("ticket titles are only fetched when requested, and cover undeclared stored
 
   const withTitles = await flags.listFeatureFlagModes({ includeTicketTitles: true });
   const declared = withTitles.find(({ key }) => key === "htpr-7318-ticket-chat-reminder");
-  assert.equal(declared.ticketTitle, "Slack Marketplace");
+  assert.equal(declared.ticketTitle, "Ticket shows your own recent AI chats with one-click resume");
   const undeclaredStored = withTitles.find(({ key }) => key === "htpr-1111-aaa");
   assert.equal(undeclaredStored.ticketTitle, "Some legacy ticket");
 });
