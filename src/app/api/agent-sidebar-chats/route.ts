@@ -74,12 +74,11 @@ export async function GET(request: NextRequest) {
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       select: { id: true, title: true, updatedAt: true, createdAt: true },
     });
-    let status: string | null = null;
     return {
       id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL,
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
       sessions: sessions.slice(0, 50), hasMoreSessions: sessions.length > 50,
-      status,
+      status: null as "working" | null,
       deliveryMode: agentChatDeliveryMode({ heartbeatAt: agent.heartbeatAt, subscription: agent.agentWebhookSubscription }, new Date(), chatAllEnabled),
     };
   }));
