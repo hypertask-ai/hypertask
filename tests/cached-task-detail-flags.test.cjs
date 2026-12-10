@@ -3,27 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
-const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
-const includes = jiti(path.join(root, "src/utils/controllers/projects/getAllIncludes.ts"));
-
-function load(relative, mocks) {
-  const exports = {};
-  const source = fs.readFileSync(path.join(root, relative), "utf8");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function("require", "exports", js)((name) => {
-    if (name in mocks) return mocks[name];
-    if (name.startsWith("@/")) return jiti(path.join(root, "src", name.slice(2)));
-    return require(name);
-  }, exports);
-  return exports;
-}
+const includes = loadModule("src/utils/controllers/projects/getAllIncludes.ts");
 
 test("server board and My Tasks always include cached bodies after their authorized first read", async () => {
   let firstRead = Promise.withResolvers();
   let boardArgs;
-  const board = load("src/utils/controllers/projects/getBoardTasks.ts", {
+  const board = loadModule("src/utils/controllers/projects/getBoardTasks.ts", {
     "@/lib/flags": { isFeatureEnabled: () => assert.fail("board data must not read a feature flag") },
     "@/utils/controllers/tasks/attachAgentStatus": { attachAgentStatus: async (tasks) => tasks },
     "@/lib/prisma": { __esModule: true, default: {
@@ -43,7 +30,7 @@ test("server board and My Tasks always include cached bodies after their authori
 
   firstRead = Promise.withResolvers();
   let myTasksArgs;
-  const myTasks = load("src/utils/controllers/tasks/myTasks.ts", {
+  const myTasks = loadModule("src/utils/controllers/tasks/myTasks.ts", {
     "@/lib/flags": { isFeatureEnabled: () => assert.fail("My Tasks must not read a feature flag") },
     "@/lib/prisma": { __esModule: true, default: { task: { findMany: async (args) => { myTasksArgs = args; return []; } } } },
     "../projects/getAllMinimal": { __esModule: true, default: () => firstRead.promise },
@@ -58,7 +45,7 @@ test("server board and My Tasks always include cached bodies after their authori
 
 test("Inbox bodies are included after ID selection while preserving the visible-account filter", async () => {
   const selectedRead = Promise.withResolvers();
-  const { getInboxNotifications, inboxTaskSelect } = load("src/utils/controllers/notifications/getAll.ts", {
+  const { getInboxNotifications, inboxTaskSelect } = loadModule("src/utils/controllers/notifications/getAll.ts", {
     "@/lib/flags": { isFeatureEnabled: () => assert.fail("Inbox must not read a feature flag") },
     "@/lib/prisma": { __esModule: true, default: {} },
   });
@@ -90,14 +77,16 @@ test("board and table handlers always use cached data without changing productio
     }
     visit(source);
     assert.equal(statements.length, 1);
-    const js = ts.transpileModule(`${statements.join("\n")}\nreturn openTask;`, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
     {
       const navigations = [];
       const selected = [];
       const playlist = [];
-      const openTask = new Function("useCallback", "navigateToTask", "setTasksPlayList", "tasksPlayList", "setSelectedIndex", "updateActiveItemAndItemInView", "rows", "isTaskRow", "tableGroupByTagEnabled", js)(
-        (callback) => callback, (...args) => navigations.push(args), (value) => playlist.push(value), [{ projectId: 15, uniqueIndex: 43 }], (index) => selected.push(index), () => {}, [{ task }], () => true, false,
-      );
+      const openTask = loadSource(`${statements.join("\n")}\nmodule.exports = { openTask };`, {}, { globals: {
+        useCallback: (callback) => callback, navigateToTask: (...args) => navigations.push(args),
+        setTasksPlayList: (value) => playlist.push(value), tasksPlayList: [{ projectId: 15, uniqueIndex: 43 }],
+        setSelectedIndex: (index) => selected.push(index), updateActiveItemAndItemInView: () => {},
+        rows: [{ task }], isTaskRow: () => true, tableGroupByTagEnabled: false,
+      } }).openTask;
       await openTask(task, 2);
       assert.deepEqual(navigations, [[15, 43, "push", undefined, task]]);
       assert.equal(playlist.length, 1);

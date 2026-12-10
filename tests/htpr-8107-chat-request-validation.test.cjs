@@ -1,32 +1,13 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") },
-  interopDefault: true,
-});
-const { chatRequestSchema } = jiti(path.join(root, "src/lib/ai/chatStream/request.ts"));
-const { SSE_HEADERS } = jiti(path.join(root, "src/lib/ai/tools/constants.ts"));
-const { toErrorMessage } = jiti(path.join(root, "src/lib/api/errorMessage.ts"));
+const { chatRequestSchema } = loadModule("src/lib/ai/chatStream/request.ts");
+const { SSE_HEADERS } = loadModule("src/lib/ai/tools/constants.ts");
+const { toErrorMessage } = loadModule("src/lib/api/errorMessage.ts");
 
 function load(relativePath, dependencies, logger) {
-  const filename = path.join(root, relativePath);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded,
-    exports: loaded.exports,
-    require: (id) => dependencies[id] ?? {},
-    Response, console: logger, Error, SyntaxError,
-  }, { filename });
-  return loaded.exports;
+  return loadModule(relativePath, dependencies, { globals: { console: logger } });
 }
 
 function harness() {
@@ -40,6 +21,8 @@ function harness() {
   }, logger);
   let sidebarCalls = 0;
   const route = load("src/app/api/ai/chat/stream/route.ts", {
+    "server-only": {},
+    "@/lib/crypto/byokCipher": {},
     "@/app/api/ai/_lib/requestUser": { getAiRequestUser: async () => ({ id: 985 }) },
     "@/lib/ai/chatStream/errors": errors,
     "@/lib/ai/chatStream/request": { chatRequestSchema },

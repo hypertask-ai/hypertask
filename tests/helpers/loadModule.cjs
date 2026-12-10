@@ -1,4 +1,5 @@
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { createRequire } = require("node:module");
 const ts = require("typescript");
@@ -77,6 +78,17 @@ function loadModule(file, stubs = {}, options = {}) {
   return load(path.resolve(root, file));
 }
 
+function loadSource(source, stubs = {}, options = {}) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "harness-source-"));
+  const filename = path.join(directory, options.tsx ? "module.tsx" : "module.ts");
+  fs.writeFileSync(filename, source);
+  try {
+    return loadModule(filename, stubs, options);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 function withPrelude(source, prelude) {
   const directive = /^(['"])use strict\1;/.exec(source);
   return directive ? `${directive[0]}${prelude}${source.slice(directive[0].length)}` : prelude + source;
@@ -121,4 +133,4 @@ function findElement(element, type) {
   }
 }
 
-module.exports = { loadModule, stubModule, reloadModule, findElement, root };
+module.exports = { loadModule, loadSource, stubModule, reloadModule, findElement, root };
