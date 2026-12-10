@@ -35,6 +35,12 @@ import SettingsSectionShell from "./SettingsSectionShell";
 import SettingsToggle from "./SettingsToggle";
 import { useSettingsTeam } from "./useSettingsTeam";
 
+const inputClass =
+  "h-9 w-full border-0 bg-transparent px-2 font-mono text-dense font-medium text-white-black outline-none placeholder:font-sans placeholder:text-text-light-gray focus:bg-active-modal-element disabled:cursor-not-allowed disabled:text-text-light-gray";
+
+const modelChipClass =
+  "rounded-[4px] bg-active-modal-element px-1.5 py-[1px] text-micro font-medium text-text-light-gray";
+
 function testResultCopy(state: TestState | undefined) {
   if (!state || state.result === "idle") {
     return { className: "text-text-light-gray", text: "not tested" };
