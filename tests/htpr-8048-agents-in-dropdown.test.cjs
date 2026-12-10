@@ -344,7 +344,7 @@ test("arrow keys move the active agent row and Enter opens it", async () => {
   }
 });
 
-test("native agent chat reads Message <agent>; without an agent the default placeholder stays", () => {
+test("native agent chat reads Message <agent>; without an agent the one-composer placeholder stays", () => {
   assert.equal(placeholderFor("Alpha"), "Message Alpha");
-  assert.equal(placeholderFor(null), "Focus with CTRL + Q, @ for context");
+  assert.equal(placeholderFor(null), "Ask anything, @ for context");
 });

@@ -69,6 +69,7 @@ function container({ mobile = false, pathname = '/project' }) {
     './AiChatOneComposer': { AiChatOneComposerRow: 'OneRow', AiChatOneComposerBelowRow: 'BelowRow' },
     'next/navigation': { usePathname: () => pathname },
     '@/lib/state': { useRecoilState: () => [null, noop] },
+    '@/hooks/useFlag': { useFlag: () => false },
   });
   return AI_Tiptap_Container({});
 }

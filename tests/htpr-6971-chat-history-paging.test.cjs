@@ -185,11 +185,7 @@ test('fullscreen rail renders title-only history independently of the active tra
     await React.act(async () => document.querySelectorAll('aside li > div > button')[2].click()); await flush();
     assert.equal(history().currentSession.id, id(1));
     assert.deepEqual(titles(), ['Chat 8', 'Chat 7', 'Chat 1']);
-    await React.act(async () => document.querySelector('aside button[aria-haspopup="menu"]').click());
-    const boardFour = [...document.querySelectorAll('aside [role="menu"] button')].find((button) => button.textContent.includes('Board four'));
-    assert.equal(boardFour.textContent.trim(), 'Board four2', 'board counts use summary message-presence metadata');
-    await React.act(async () => boardFour.click());
-    assert.deepEqual(titles(), ['Chat 8', 'Chat 1']);
+    assert.equal(document.querySelector('aside button[aria-haspopup="menu"]') === null, true, 'the board scope picker lives in the one composer, not the rail');
   });
 });
 

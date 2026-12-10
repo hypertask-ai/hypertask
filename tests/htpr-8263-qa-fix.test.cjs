@@ -54,10 +54,10 @@ test('full-screen placeholder reads Listening... while dictating and redraws on 
   assert.equal(live.captured.dispatches, 1);
 });
 
-test('docked chat keeps its placeholder while dictating', () => {
+test('docked chat keeps its one-composer placeholder while dictating', () => {
   const docked = loadTiptapHook({ pathname: '/tasks', flagOn: true });
   docked.useTiptapForAI({ contextCallback: () => {}, listening: true });
-  assert.equal(docked.captured.placeholder(), 'Focus with CTRL + Q, @ for context');
+  assert.equal(docked.captured.placeholder(), 'Ask anything, @ for context');
   docked.captured.effects.forEach((effect) => effect());
   assert.equal(docked.captured.dispatches, 0);
 });
