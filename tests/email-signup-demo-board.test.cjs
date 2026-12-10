@@ -3,9 +3,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
 const { load } = require('./task-route-loader.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const guestId = 900
@@ -21,19 +21,11 @@ function loadTs(relativePath, aliases) {
     '@/lib/auth/signupAttributionContext': { createSignupContext: async () => null, consumeSignupContext: async () => null, consumeSignupCookie: async () => null, consumeGoogleSignupContext: async () => null, bindSignupCodeContext: async () => {}, takeSignupCodeContext: async () => null },
   }, aliases)
 
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), 'utf8'), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => aliases[specifier] ?? require(specifier), loaded, loaded.exports,
-  )
-  return loaded.exports
+  return loadModule(relativePath, aliases, { cache: new Map() })
+}
+
+function loadFlags(relativePath) {
+  return require('./helpers/flag-files.cjs').load(relativePath)
 }
 
 function makeHarness({ guestBoard = true, existing = false, memberships = 0, flagMode = 'EVERYONE', skipOnboarding = true, failProvision = false, failAdoption = false } = {}) {
@@ -100,7 +92,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     '@/lib/prisma': prisma,
     '@/lib/auth/getSessionUser': {},
     '@/lib/agentRuns/model': {},
-    '@/lib/flags/keys': loadTs('src/lib/flags/keys.ts', {}),
+    '@/lib/flags/keys': loadFlags('src/lib/flags/keys.ts'),
     '@/lib/auth/session': {
       SESSION_COOKIE: 'ht_session', SESSION_TTL_SECONDS: 3600,
       verifySession: (token) => token === 'guest-session' ? { id: guestId } : null,
@@ -152,7 +144,7 @@ function makeHarness({ guestBoard = true, existing = false, memberships = 0, fla
     '@/lib/funnelProbe/inbox': { isProbeRecipientEmail: () => false, storeProbeVerificationLink: async () => {} },
     '@/lib/funnelProbe/signupGuard': { gateProbeInstantSignup: async () => ({ ok: true }) },
   }
-  aliases['@/lib/flags/definitions'] = loadTs('src/lib/flags/definitions.ts', aliases)
+  aliases['@/lib/flags/definitions'] = loadFlags('src/lib/flags/definitions.ts')
   aliases['@/lib/flags'] = loadTs('src/lib/flags.ts', aliases)
   aliases['@/lib/onboarding/installCommands'] = loadTs('src/lib/onboarding/installCommands.ts', {})
   const onboarding = loadTs('src/utils/controllers/users/completeOnboardingStep.ts', aliases)

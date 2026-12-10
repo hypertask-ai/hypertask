@@ -1,31 +1,21 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
-const ladder = load(path.join(root, "src/lib/systemModelLadder.ts"));
-const composer = load(path.join(root, "src/app/api/android/ai/composer/config.ts"));
-const fallback = load(path.join(root, "src/app/api/ai/chat/stream/modelFallback.ts"));
-const guest = load(path.join(root, "src/lib/demo/guestModels.ts"));
-const pricing = load(path.join(root, "src/app/api/ai/_lib/sharedAllowance.ts"));
-const probe = load(path.join(root, "src/app/api/settings/byok-test/providerTest.ts"));
+const { loadModule } = require("./helpers/loadModule.cjs");
+const load = (file) => loadModule(file);
+const catalog = load("src/lib/aiModelOptions.ts");
+const ladder = load("src/lib/systemModelLadder.ts");
+const composer = load("src/app/api/android/ai/composer/config.ts");
+const fallback = load("src/app/api/ai/chat/stream/modelFallback.ts");
+const guest = load("src/lib/demo/guestModels.ts");
+const pricing = load("src/app/api/ai/_lib/sharedAllowance.ts");
+const probe = load("src/app/api/settings/byok-test/providerTest.ts");
 const haiku = catalog.getAiModelOptionById("claude-haiku-5-5");
 const aliases = ["claude-haiku-4.5", "claude-haiku-4-5", "anthropic/claude-haiku-4.5", "anthropic/claude-haiku-4-5", "claude-haiku-4-5-20251001"];
 
 function stubbedModule(file, stubs) {
-  stubs = { "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
+  stubs = { "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/flags": { isFeatureEnabled: async () => false }, "@/lib/flags/definitions/htpr-7732-baseten-byok": { HTPR_7732_BASETEN_BYOK_FLAG: "htpr-7732-baseten-byok" }, "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" }, "@/lib/ai/forcedTeamKey": load("src/lib/ai/forcedTeamKey.ts"), "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: (id) => stubs[id] ?? require(id), process, console }, { filename });
-  return loaded.exports;
+  return loadModule(file, stubs, { cache: new Map() });
 }
 
 test("plan-aware defaults keep Luna on Free and choose Haiku for paid or compatible BYOK", () => {
@@ -40,7 +30,7 @@ test("plan-aware defaults keep Luna on Free and choose Haiku for paid or compati
   }
   for (const provider of ["anthropic", "claude", "gateway", "openrouter"]) assert.equal(catalog.hasHaikuByokProvider(new Set([provider])), true);
   for (const provider of ["openai", "google", "custom", "managed_gateway"]) assert.equal(catalog.hasHaikuByokProvider(new Set([provider])), false);
-  const flags = load(path.join(root, "src/lib/byokSelectedProviderGate.ts"));
+  const flags = load("src/lib/byokSelectedProviderGate.ts");
   for (const provider of ["claude", "gateway", "openrouter"]) {
     assert.equal(flags.hasHaikuByokProviderFlags([{ provider, enabled: true }]), true);
     assert.equal(flags.hasHaikuByokProviderFlags([{ provider, enabled: false }]), false);
@@ -143,7 +133,7 @@ test("Free plan gate admits Haiku and server availability preserves user checks"
     "@/lib/prisma": {}, "@/lib/planFromStripePriceId": {}, "@/lib/internalCompTeams": {},
     "@/lib/teamComp": {}, "@/lib/subscriptionAccess": {},
     "@/lib/aiModelOptions": catalog,
-    "@/lib/flags/keys": load(path.join(root, "src/lib/flags/keys.ts")),
+    "@/lib/flags/keys": load("src/lib/flags/keys.ts"),
     "@/lib/flags": { isFeatureEnabled: async (name, id) => { checks.push([name, id]); if (fail) throw new Error("flag unavailable"); return false; } },
   });
   await api.assertModelAllowedForPlan(null, haiku, null, undefined);
@@ -208,7 +198,7 @@ test("server BYOK eligibility preserves Free-plan BYOK restrictions and skips un
             "@/utils/controllers/projects/getAllIncludes": {},
             "@/app/api/ai/_lib/modelProvider": { isVercelAiGatewayKey: () => false },
             "@/lib/aiModelOptions": catalog,
-            "@/lib/aiProviders": load(path.join(root, "src/lib/aiProviders.ts")),
+            "@/lib/aiProviders": load("src/lib/aiProviders.ts"),
             "@/lib/ai/customEndpoint": {},
             "@/app/api/ai/_lib/managedGatewayKeys": { MANAGED_TEAM_GATEWAY_PROVIDER: "managed_gateway" },
             "@/app/api/ai/_lib/planGate": { haiku55ModelEnabled: async () => enabled, storePlanIdForProject: async () => plan },
@@ -260,7 +250,7 @@ test("server title default sites retain Free Luna and route paid or compatible B
 });
 
 test("Android maps BYOK sources to catalog provider keys and preserves Free-plan BYOK restrictions", async () => {
-  const providers = load(path.join(root, "src/lib/aiProviders.ts"));
+  const providers = load("src/lib/aiProviders.ts");
   for (const enabled of [false, true]) {
     for (const plan of ["Free", "Pro", "BYOK"]) {
       for (const provider of ["claude", "gateway", "openrouter"]) {

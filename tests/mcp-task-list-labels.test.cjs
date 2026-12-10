@@ -1,24 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const mapperPath = path.join(root, "src/lib/mcp/tasks/mappers.ts");
-const mapperSource = fs.readFileSync(mapperPath, "utf8");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadMappers() {
-  const javascript = ts.transpileModule(mapperSource, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
-  const stubs = {
+  return loadModule("src/lib/mcp/tasks/mappers.ts", {
     "@/lib/identity": require("./task-route-loader.cjs").load("src/lib/identity.ts", {}),
     "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
     "@/lib/tasks/sameBoardRelations": require("./task-route-loader.cjs").load("src/lib/tasks/sameBoardRelations.ts", {}),
@@ -50,12 +35,7 @@ function loadMappers() {
     "@/lib/blockingTasks": {
       mapOpenBlockingTasksForRead: (tasks) => tasks,
     },
-  };
-  const loaded = new Module(mapperPath);
-  loaded.filename = mapperPath;
-  loaded.require = (request) => stubs[request] ?? require(request);
-  loaded._compile(javascript, mapperPath);
-  return loaded.exports;
+  }, { cache: new Map() });
 }
 
 test("task list counts only assignees visible to the task board", () => {
