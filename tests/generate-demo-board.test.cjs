@@ -1,10 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const ai = require("ai");
 const { MockLanguageModelV3 } = require("ai/test");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const board = {
   name: "SaaS MVP",
   views: [
@@ -44,26 +43,23 @@ const model = new MockLanguageModelV3({
     };
   },
 });
-const aiPath = require.resolve("ai");
-require.cache[aiPath].exports = {
-  ...ai,
-  createGateway: ({ apiKey }) => {
+const stubs = {
+  ai: {
+    ...ai,
+    createGateway: ({ apiKey }) => {
     gatewayKeys.push(apiKey);
     return (modelId) => {
       assert.equal(modelId, "anthropic/claude-haiku-5.5");
       return model;
     };
   },
+  },
+  "@/lib/flags": { isFeatureEnabled: async () => false },
 };
-const flagsPath = path.join(root, "src/lib/flags.ts");
-require.cache[flagsPath] = { id: flagsPath, filename: flagsPath, loaded: true, exports: { isFeatureEnabled: async () => false } };
-const jiti = require("jiti")(path.join(root, "tests/generate-demo-board-jiti.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-const { generateDemoBoard, DemoBoardGenerationUnavailableError } = jiti(
-  path.join(root, "src/lib/demo/generateDemoBoard.ts"),
+const { generateDemoBoard, DemoBoardGenerationUnavailableError } = loadModule(
+  "src/lib/demo/generateDemoBoard.ts",
+  stubs,
+  { cache: new Map() },
 );
 const originalKey = process.env.DEMO_AI_GATEWAY_API_KEY;
 test.beforeEach(() => {

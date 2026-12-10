@@ -1,23 +1,20 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const Ajv = require('ajv')
 const Ajv2020 = require('ajv/dist/2020')
-const { root, loader, sample } = require('./htpr-6927-fixtures.cjs')
+const { loader, sample } = require('./htpr-6927-fixtures.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-for (const [file, exports] of [
-  ['src/lib/prisma.ts', { __esModule: true, default: {} }],
-  ['src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null }],
-]) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+const stubs = {
+  'server-only': {},
+  '@/lib/prisma': { __esModule: true, default: {} },
+  '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
 }
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-const load = (file) => jiti(path.join(root, file))
-const { MCP_TOOLS } = load('src/lib/mcp-server/tools/index.ts')
-const { resolvePortableTools } = load('src/lib/mcp-server/listQueryContract.ts')
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
-const { CONSOLIDATED_TOOL_DESCRIPTIONS: definitions } = load('src/lib/mcp-server/config/consolidated-descriptions.ts')
+const options = { cache: new Map() }
+const { MCP_TOOLS } = loadModule('src/lib/mcp-server/tools/index.ts', stubs, options)
+const { resolvePortableTools } = loadModule('src/lib/mcp-server/listQueryContract.ts', stubs, options)
+const { selectMcpTools } = loadModule('src/lib/mcp-server/consolidated-tools.ts', stubs, options)
+const { CONSOLIDATED_TOOL_DESCRIPTIONS: definitions } = loadModule('src/lib/mcp-server/config/consolidated-descriptions.ts', stubs, options)
 const legacy = resolvePortableTools(MCP_TOOLS)
 const visible = (tools) => tools.filter((tool) => !tool.hidden)
 const forbidden = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', 'enum', 'const']
@@ -68,6 +65,7 @@ test('read agents advertise only allowed actions in both the enum and nested var
 
 test('authenticated HTTP requests advertise the flat schema', async () => {
   const isolated = loader({
+    'server-only': {},
     './tools': { MCP_TOOLS: legacy },
     './code-mode': { appendCodeModeTools: async (tools) => tools },
     '@/lib/mcp/auth': { extractBearerToken: () => 'fixture', validateMcpAuth: async () => ({ user: { id: 7 } }) },

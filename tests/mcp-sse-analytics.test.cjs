@@ -1,9 +1,8 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const test = require('node:test')
-const { createJiti } = require('jiti')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-const root = path.resolve(__dirname, '..')
+const stubs = { 'server-only': {} }
 const captures = []
 const scheduled = []
 const response = new Response('legacy transport response', {
@@ -15,11 +14,8 @@ let authenticated = true
 let failBody = false
 let clientAvailable = true
 
-function stub(filename, exports) {
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
 function source(file, exports) {
-  stub(path.join(root, file), exports)
+  stubs[`@/${file.replace(/^src\//, '').replace(/\.ts$/, '')}`] = exports
 }
 
 source('src/lib/mcp-server/legacy-sse.ts', {
@@ -46,16 +42,16 @@ source('src/lib/telemetry/signupAnalytics.ts', {
     },
   } : undefined,
 })
-stub(require.resolve('mcp-handler'), {
+stubs['mcp-handler'] = {
   createMcpHandler: () => async () => response,
   withMcpAuth: (handler) => handler,
-})
-stub(require.resolve('@vercel/functions'), {
+}
+stubs['@vercel/functions'] = {
   waitUntil: (promise) => {
     scheduled.push(promise)
     if (failSchedule) throw new Error('scheduling unavailable')
   },
-})
+}
 class McpAttachmentRequestBodyError extends Error {
   status = 413
 }
@@ -66,14 +62,15 @@ source('src/lib/mcp/attachments/readRequestBody.ts', {
     return new Uint8Array(await request.arrayBuffer())
   },
 })
-const jiti = createJiti(__filename, {
-  interopDefault: true,
-  alias: { '@': path.join(root, 'src') },
-})
+stubs['./signupAnalytics'] = stubs['@/lib/telemetry/signupAnalytics']
+stubs['./legacy-sse'] = stubs['@/lib/mcp-server/legacy-sse']
+stubs['./tools'] = stubs['@/lib/mcp-server/tools']
+stubs['./listQueryContract'] = stubs['@/lib/mcp-server/listQueryContract']
+const options = { cache: new Map() }
 const routes = {
-  '/sse': jiti(path.join(root, 'src/app/sse/route.ts')),
-  '/message': jiti(path.join(root, 'src/app/message/route.ts')),
-  '/mcp': jiti(path.join(root, 'src/app/mcp/route.ts')),
+  '/sse': loadModule('src/app/sse/route.ts', stubs, options),
+  '/message': loadModule('src/app/message/route.ts', stubs, options),
+  '/mcp': loadModule('src/app/mcp/route.ts', stubs, options),
 }
 
 async function call(endpoint, method = 'GET') {
