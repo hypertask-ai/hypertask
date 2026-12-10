@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -17,9 +18,6 @@ function visit(node) {
 }
 visit(parsed);
 assert.ok(placement, "load the real placement effect, not a copied sizing formula");
-const compiled = ts.transpileModule(`const effect = ${placement.arguments[0].getText(parsed)};`, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText;
 
 function view({ mobile = true, agentsOnly = false, composerTop = 558, listTop = 330, viewportHeight = 664, noComposer = false, noSidebar = false, anchorLeft = 58 } = {}) {
   const dom = new JSDOM(`<div data-ai-chat-composer-root id="other-sidebar"></div><div data-testid="ai-sidebar"><button id="anchor"></button><ul id="list" tabindex="-1"></ul><div data-ai-chat-composer-root inert id="inactive"></div><div hidden><div data-ai-chat-composer-root id="hidden"></div></div>${noComposer ? "" : '<div data-ai-chat-composer-root id="composer"><input id="editor"></div>'}</div>`);
@@ -42,9 +40,10 @@ function view({ mobile = true, agentsOnly = false, composerTop = 558, listTop = 
   Object.defineProperty(window, "innerHeight", { value: viewportHeight, writable: true });
   Object.defineProperty(window, "visualViewport", { value: new window.EventTarget() });
   let closed = 0;
-  const effect = new Function("hostRef", "anchorRef", "isMobile", "agentsOnly", "onClose", "window", "document", `${compiled}\nreturn effect;`)(
-    { current: host }, { current: anchor }, mobile, agentsOnly, () => { closed++; }, window, document,
-  );
+  const effect = loadSource(`module.exports = ${placement.arguments[0].getText(parsed)};`, {}, { tsx: true, globals: {
+    hostRef: { current: host }, anchorRef: { current: anchor }, isMobile: mobile, agentsOnly,
+    onClose: () => { closed++; }, window, document,
+  } });
   const cleanup = effect();
   return { window, host, anchor, composer, editor, geometry, cleanup, get closed() { return closed; }, dispose() { cleanup(); window.close(); } };
 }

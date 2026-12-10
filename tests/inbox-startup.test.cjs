@@ -2,8 +2,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const inbox = read("src/app/inbox/Inbox.tsx");
@@ -11,10 +11,7 @@ const hook = read("src/hooks/Inbox/useGetNotifications.ts");
 
 function callbacks(source, bindings) {
   const effects = [];
-  const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  new Function("useEffect", ...Object.keys(bindings), js)(
-    (effect) => effects.push(effect), ...Object.values(bindings),
-  );
+  loadSource(source, {}, { globals: { useEffect: (effect) => effects.push(effect), ...bindings } });
   return effects;
 }
 

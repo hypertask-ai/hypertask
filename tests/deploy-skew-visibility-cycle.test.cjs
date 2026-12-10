@@ -1,29 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const source = fs.readFileSync(
-  path.resolve(
-    __dirname,
-    "../src/components/System/deploySkewGuardLogic.ts",
-  ),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const mod = { exports: {} };
-new Function("module", "exports", javascript)(mod, mod.exports);
 const {
   decideHiddenReload,
   decideIdleReload,
   isDeploySkewReloadEligiblePath,
-} = mod.exports;
+} = loadModule("src/components/System/deploySkewGuardLogic.ts");
 
 test("deploy skew never auto-reloads a board route", () => {
   assert.equal(isDeploySkewReloadEligiblePath("/project"), false);
