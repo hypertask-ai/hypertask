@@ -1,8 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const fs = require("node:fs");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(path.join(root, "tests/board-realtime-reconciliation-entry.cjs"), {
   interopDefault: true,
@@ -81,25 +80,7 @@ test("my-tasks reconcile flush waits for the applied payload", async () => {
   assert.deepEqual(applied, ["flushed"]);
 });
 
-function loadTypeScriptModule(filename, stubs) {
-  const source = fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? require(request);
-  new Function("module", "exports", "require", javascript)(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-  );
-  return loadedModule.exports;
-}
+const loadTypeScriptModule = (filename, stubs) => loadModule(filename, stubs);
 
 function createEventTarget(properties = {}) {
   const listeners = new Map();
