@@ -6,8 +6,6 @@ import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/keys";
 import SearchTasks from "@/components/Modals/commands/searchTasks";
 import { changePageLink, type LinkedPageTicket } from "@/lib/pages/browser";
 import type { ITask } from "@/models/model";
@@ -22,7 +20,6 @@ export default function PageLinkedTickets({
   beforeNavigate: () => Promise<void>;
 }) {
   const router = useRouter();
-  const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const [picking, setPicking] = useState(false);
   const [changing, setChanging] = useState(false);
   const openPicker = useCallback(() => setPicking(true), []);
@@ -57,7 +54,7 @@ export default function PageLinkedTickets({
     }
   };
 
-  return pagesEnabled ? (
+  return (
     <section aria-label="Linked tickets" className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-text-light-gray">
       <span>Linked tickets ({tickets.length})</span>
       {tickets.map((task) => (
@@ -77,5 +74,5 @@ export default function PageLinkedTickets({
       <button type="button" onClick={openPicker} className="min-h-11 hover:text-white-black">+ Link ticket</button>
       {picking && <SearchTasks header="Link ticket to page" closeHandler={() => setPicking(false)} onSelect={linkTicket} />}
     </section>
-  ) : null;
+  );
 }

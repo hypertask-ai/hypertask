@@ -47,7 +47,6 @@ import { useGetAllTeamsMinimal } from "@/hooks/MultiPages/useGetAllTeamsMinimal"
 import { extractPastedImageFiles } from "@/utils/aiChat/extractPastedImageFiles";
 import { AiChatComposerActionRow } from "./AiChatComposerActionRow";
 import { AiChatOneComposerBelowRow, AiChatOneComposerRow } from "./AiChatOneComposer";
-import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { AttachmentButton } from "./AttachmentButton";
 import { AiComposerTextarea } from "./AiComposerTextarea";
 import { useFlag } from "@/hooks/useFlag";
@@ -79,7 +78,6 @@ export function AI_Tiptap_Container({
   sidebarAgent,
 }: AI_Tiptap_ContainerProps = {}) {
   const sharedShortcuts = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
-  const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const thinkingControlsFlag = useFlag(HTPR_9004_THINKING_EFFORT_FLAG);
   const agentContextEnabled = !!controlledComposer?.showScope;
@@ -91,7 +89,7 @@ export function AI_Tiptap_Container({
   const fullScreenCleanup = pathname?.startsWith("/chat") ?? false;
   const chatCleanupEnabled = !pathname?.startsWith("/chat");
   const isMbl = useContext(MobileViewContext);
-  const oneComposer = oneComposerFlag && !isMbl && !controlledComposer;
+  const oneComposer = (!isMbl) && !controlledComposer;
   const [controlledEditor, setControlledEditor] = useState<Editor | null>(null);
   const {
     tiptapKeydown,

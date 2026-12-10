@@ -664,7 +664,6 @@ test("the real quote insertion effect fills the composer before centering it cle
     let html = "";
     const editor = { state: { selection: { $from: { parent: { textBetween: () => "" }, parentOffset: 0 } } }, commands: { insertContent: content => { html += content; events.push("insert"); } } };
     const useEvents = load("src/components/RTE/useTaskDetailEditorEvents.tsx", {
-      "@/lib/flags/definitions/htpr-8173-description-inline-drafts": { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG: "htpr-8173-description-inline-drafts" },
       "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({}) },
       react: { useEffect: callback => effects.push(callback), useLayoutEffect: noop },
       "@/hooks/useFlag": { useFlag: key => key === "stable" && stable },

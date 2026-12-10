@@ -1,6 +1,5 @@
 "use client";
 import type { NavigationHistoryLike } from "@/lib/navigation/pageReturn";
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import {
   IAllCommands,
   IAttachment,
@@ -97,7 +96,6 @@ const useTaskDetailGlobalStates = (
   const queryClient = useQueryClient();
 
   const [editMode, setEditMode] = useState<ITaskDetailEditMode>(null);
-  const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
   let blockerCommentEnabled = false;
   blockerCommentEnabled = true;
   const { editTicketWithAi } = useCommentToAiChat();
@@ -396,7 +394,7 @@ const useTaskDetailGlobalStates = (
   };
 
   const refocusAndOpenTaskWriter = (prevActive: string) => {
-    const sidebarEditWithAi = !((prevActive === "comment" || prevActive.startsWith("comment-"))) && !(descriptionInlineDrafts && prevActive === descriptionContainerId);
+    const sidebarEditWithAi = !((prevActive === "comment" || prevActive.startsWith("comment-"))) && !(prevActive === descriptionContainerId);
     if (sidebarEditWithAi) {
       void editTicketWithAi(currentTask!.id);
       return;
@@ -407,7 +405,7 @@ const useTaskDetailGlobalStates = (
 
   const CTRL_J_ENTER_Handler = (shouldTriggerAi: boolean = false) => {
     const currentFocusedType = returnCurrentFocusedType();
-    const sidebarEditWithAi = !((currentFocusedType === "Edit-Comment" || currentFocusedType === "New-Comment")) && !(descriptionInlineDrafts && currentFocusedType === "Description");
+    const sidebarEditWithAi = !((currentFocusedType === "Edit-Comment" || currentFocusedType === "New-Comment")) && !(currentFocusedType === "Description");
     if (shouldTriggerAi && sidebarEditWithAi) {
       setShowCommands({ show: true, mode: CommandMode.Command, paletteTab: "compose" });
       return;

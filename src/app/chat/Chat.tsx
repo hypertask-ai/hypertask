@@ -42,7 +42,6 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 
 import {
   FULL_SCREEN_CHAT_RAIL_MIN_PX,
@@ -370,7 +369,6 @@ function CtrlTabSessionSwitch({
 export default function Chat({ initialSessionId }: ChatProps) {
   const sharedShortcutsEnabled = useFlag(HTPR_7766_CHAT_SHORTCUTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const oneComposerFlag = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const historyEndRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -669,15 +667,7 @@ export default function Chat({ initialSessionId }: ChatProps) {
           </button>
         </div>
 
-        {!oneComposerFlag && (
-          <div className="px-3 pb-3">
-            <FullScreenChatBoardSelector
-              sessions={railSessions}
-              scope={fullScreenChatScope}
-              onScopeChange={setFullScreenChatScope}
-            />
-          </div>
-        )}
+        {false}
 
         <div className="px-3 pb-3">
           <div className="relative">

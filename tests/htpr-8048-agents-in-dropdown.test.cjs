@@ -304,7 +304,6 @@ function placeholderFor(attribute) {
     "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "c" },
-    "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "e" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/RTE/Components/AI_Chat/MentionData": { createMentionData: () => ({}) },
     "@/components/RTE/Extensions/LinkableMention": { LinkableMention: chain() },
@@ -345,7 +344,7 @@ test("arrow keys move the active agent row and Enter opens it", async () => {
   }
 });
 
-test("native agent chat reads Message <agent>; without an agent the default placeholder stays", () => {
+test("native agent chat reads Message <agent>; without an agent the one-composer placeholder stays", () => {
   assert.equal(placeholderFor("Alpha"), "Message Alpha");
-  assert.equal(placeholderFor(null), "Focus with CTRL + Q, @ for context");
+  assert.equal(placeholderFor(null), "Ask anything, @ for context");
 });

@@ -1,7 +1,12 @@
 const test = require('node:test')
+const { before, after } = test
 const assert = require('node:assert/strict')
 const { NextRequest } = require('next/server')
 const { loadModule } = require('./helpers/loadModule.cjs')
+
+const realDateNow = Date.now
+before(() => { Date.now = () => 1_770_000_010_000 })
+after(() => { Date.now = realDateNow })
 
 const relaxedFlagKey = 'htpr-10150-relaxed-mcp-rate-limits'
 const skipUpstashFlagKey = 'htpr-8978-agent-upstash-skip'

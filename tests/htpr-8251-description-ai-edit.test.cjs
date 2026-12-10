@@ -8,7 +8,7 @@ function harness() {
     actions,
     mocks: {
       "@/hooks/useFlag": {
-        useFlag: key => key === "htpr-8173-description-inline-drafts",
+        useFlag: () => false,
         useFlagLoaded: () => true,
       },
       "@/lib/flags/keys": { HTPR_7337_EDIT_WITH_AI_FLAG: "htpr-7337-edit-with-ai" },
