@@ -1,7 +1,7 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG } from "@/lib/flags/keys";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { taskWriterDueDateForSave } from "@/lib/ai/taskWriterDueDate";
@@ -132,7 +132,8 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const storedDescription = agentId && typeof description === "string"
       ? await inlineAgentImagesForUser(description, userId, { inlineImages: body.inline_images, attachments: Array.isArray(urlsToAdd) ? urlsToAdd.filter((file) => file.Attachment).map((file) => ({ url: file.urlString, fileName: file.title, mimeType: file.attachmentType })) : [] }) : description;
     let customFields: import("@/lib/ai/taskWriterCustomFields").TaskWriterCustomFieldValue[] = [];
-    if (body.requestKind === "compose-task" && Array.isArray(body.customFields) && body.customFields.length) {
+    if (body.requestKind === "compose-task" && Array.isArray(body.customFields) && body.customFields.length &&
+        await isFeatureEnabled(HTPR_7471_WRITER_BOARD_FORMAT_FLAG, userId)) {
       const { validateTaskWriterCustomFields } = await import("@/lib/ai/taskWriterCustomFields");
       const { getCustomFieldsForProject } = await import("@/utils/controllers/customFields");
       customFields = validateTaskWriterCustomFields(await getCustomFieldsForProject(projectId), body.customFields);

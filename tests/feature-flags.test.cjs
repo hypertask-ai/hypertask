@@ -1035,8 +1035,9 @@ test("explicit defaults beat bugfix classification in runtime and local seeds", 
 });
 
 test("listed related keys cannot mutate registered flag metadata", async () => {
-  const key = flags.HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG;
-  const first = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);
+  const first = (await flags.listFeatureFlagModes()).find(entry => entry.related?.length > 0);
+  assert.ok(first);
+  const key = first.key;
   const expected = [...first.related];
   first.related.length = 0;
   const second = (await flags.listFeatureFlagModes()).find(entry => entry.key === key);

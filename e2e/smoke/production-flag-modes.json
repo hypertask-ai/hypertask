@@ -42,6 +42,7 @@
     "htpr-7393-comment-inline-ai": "EVERYONE",
     "htpr-7394-remaining-ai-spend": "OWNER_AND_QA",
     "htpr-7462-mcp-ratelimit-exact-count": "EVERYONE",
+    "htpr-7471-writer-board-format": "EVERYONE",
     "htpr-7472-task-templates": "OFF",
     "htpr-7498-expired-key-feedback": "EVERYONE",
     "htpr-7509-write-agents-create-boards": "EVERYONE",

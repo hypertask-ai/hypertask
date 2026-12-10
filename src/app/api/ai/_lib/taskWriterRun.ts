@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -233,7 +233,8 @@ export async function prepareTaskWriterRun(
     }) : undefined;
   };
   const loadBoardFormat = async () => {
-    const enabled = body.aiMode === "AiTaskWriter";
+    const enabled = body.aiMode === "AiTaskWriter" &&
+      await isFeatureEnabled(HTPR_7471_WRITER_BOARD_FORMAT_FLAG, userId);
     const taskTemplatesEnabled = body.aiMode === "AiTaskWriter" &&
       await isFeatureEnabled(HTPR_7472_TASK_TEMPLATES_FLAG, userId);
     const [customInstructions, customFieldDefinitions] = await Promise.all([

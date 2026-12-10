@@ -41,7 +41,6 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7060-task-writer-empty-and-research",
   "htpr-7075-background-claude",
   "htpr-7097-deleted-view-leaves-tabs",
-  "htpr-7471-writer-board-format",
   "htpr-7317-ctrlj-ticket-questions",
   "htpr-7688-past-chats-first",
   "htpr-7029-keep-demo-board-on-email-signup",
