@@ -1,16 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function modulePath(relativePath) {
-  return path.join(root, relativePath);
-}
+const stubs = {};
 
 function stubModule(relativePath, exports) {
-  const filename = modulePath(relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 function responseRecorder() {
@@ -43,15 +38,13 @@ stubModule("src/utils/controllers/projects/getFirst.ts", {
   },
 });
 
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  cache: false,
-});
-const { signSession, SESSION_COOKIE } = jiti(
-  modulePath("src/lib/auth/session.ts"),
+const options = { cache: new Map() };
+const { signSession, SESSION_COOKIE } = loadModule(
+  "src/lib/auth/session.ts",
+  stubs,
+  options,
 );
-const loadedRoute = jiti(modulePath("src/pages/api/projects/getFirst.ts"));
+const loadedRoute = loadModule("src/pages/api/projects/getFirst.ts", stubs, options);
 const handler =
   typeof loadedRoute === "function" ? loadedRoute : loadedRoute.default;
 

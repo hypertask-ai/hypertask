@@ -26,12 +26,12 @@ export const LEGACY_MAX_LINES = {
   "src/components/commandDispatcher.ts": 1050,
   "src/components/notifications/inboxSplit/index.tsx": 928,
   "src/components/sidebars/leftSidebar.tsx": 975,
-  "src/lib/ai/prompts/definitions.ts": 1441,
+  "src/lib/ai/prompts/definitions.ts": 1286,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,
-  "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1499,
+  "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1345,
 };
 
 const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
