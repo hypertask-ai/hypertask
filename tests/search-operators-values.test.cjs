@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { test } = require('node:test')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 let state
 const matches = (row, filter) => {
   if (filter.AND) return filter.AND.every((part) => matches(row, part))
@@ -26,10 +25,10 @@ const query = (rows, args) => rows.filter((row) => matches(row, args.where))
     return 0
   }).slice(0, args.take)
 const mocks = new Map([
-  ['src/lib/auth/getSessionUser.ts', { getSessionUser: async () => state.session }],
-  ['src/lib/auth/agentScope.ts', { withAgentScopeRequest: (_request, run) => run() }],
-  ['src/utils/controllers/projects/getAllIncludes.ts', { getProjectWhere: (id) => ({ ownerId: id }) }],
-  ['src/lib/prisma.ts', { default: {
+  ['@/lib/auth/getSessionUser', { getSessionUser: async () => state.session }],
+  ['@/lib/auth/agentScope', { withAgentScopeRequest: (_request, run) => run() }],
+  ['@/utils/controllers/projects/getAllIncludes', { getProjectWhere: (id) => ({ ownerId: id }) }],
+  ['@/lib/prisma', { default: {
     project: { findMany: async ({ where }) => {
       assert.deepEqual(where, { status: 'Normal', ownerId: 6, AND: [{ ownerId: 6 }] })
       return [{ id: 7, title: 'Visible' }]
@@ -55,12 +54,7 @@ const mocks = new Map([
     } },
   } }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-const handler = jiti(path.join(root, 'src/pages/api/search/values.ts')).default
+const handler = loadModule('src/pages/api/search/values.ts', Object.fromEntries(mocks)).default
 const person = (id, name) => ({ id, displayName: name, email: `${id}@example.com`, members: [{ projectId: 7 }], tasks: [], assignees: [] })
 async function lookup(operator, value, overrides = {}) {
   state = { session: { userId: 6 }, people: [], labels: [], labelQueries: [], peopleQueries: [], ...overrides }

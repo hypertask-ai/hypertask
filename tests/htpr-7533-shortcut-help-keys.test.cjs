@@ -101,7 +101,7 @@ contract(globalGroup, "Archive", "E", "row", 'taskShortcutAction === "edit"', "e
 contract(globalGroup, "Move focus down", "J", "board", '(e.keyCode === 74 ||e.key==="ArrowDown") && !e.shiftKey && !cmdControl', "spaceship.focus.down()");
 contract(globalGroup, "Move focus up", "K", "board", '(e.keyCode === 75 ||e.key==="ArrowUp") && (!e.shiftKey && !cmdControl )', "spaceship.focus.up()");
 contract(globalGroup, "Move focus", "←|⭡|⭣|→", "src/lib/utils/keyboardShortcuts.ts", "keys: [KeyCodes.ARROW_LEFT, KeyCodes.H]", "keys: [KeyCodes.ARROW_UP, KeyCodes.K]", "keys: [KeyCodes.ARROW_DOWN, KeyCodes.J]", "keys: [KeyCodes.ARROW_RIGHT, KeyCodes.L]");
-contract(globalGroup, "Open Hypertask Command", "MOD|K", "src/app/inbox/Inbox.tsx", "e.keyCode === KeyCodes.K && cmdControl", "toggleShowCommands()");
+contract(globalGroup, "Open Hypertask Command", "MOD|K", "src/app/inbox/useInboxKeyboardAndActions.ts", "e.keyCode === KeyCodes.K && cmdControl", "toggleShowCommands()");
 for (const title of ["New Task", "Compose task"]) contract(globalGroup, title, "MOD|J", "nav", 'action: "aiWriter", matches: () => e.keyCode === KeyCodes.J && cmdControl', 'paletteTab: "compose"');
 contract(globalGroup, "Undo latest action", "MOD|Z", "nav", 'action: "undo", matches: () => e.keyCode === KeyCodes.Z && undoData.length > 0', "undoHandler(");
 contract(globalGroup, "Use snippet", ";", "detail", 'e.key === ";" && !cmdControl && !e.altKey', "requestCommentSnippetPicker()");

@@ -15,7 +15,7 @@ import {
   taskDetailEntryPathForRoute,
 } from "@/lib/analytics/taskDetailReadiness";
 
-type Pages =
+export type Pages =
   | "Reminders"
   | "Inbox"
   | "Inbox Archive"

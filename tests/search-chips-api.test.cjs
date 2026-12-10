@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { test } = require('node:test')
 const { Prisma } = require('@prisma/client')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 let state
 function eligible(row, where) {
   if (where.projectId && !(where.projectId.in ?? [where.projectId]).includes(row.projectId)) return false
@@ -41,29 +40,24 @@ const db = {
   } },
 }
 const mocks = new Map([
-  ['src/lib/auth/getSessionUser.ts', { getSessionUser: async () => state.session }],
-  ['src/lib/prisma.ts', { default: db }],
-  ['src/lib/flags.ts', {
+  ['@/lib/auth/getSessionUser', { getSessionUser: async () => state.session }],
+  ['@/lib/prisma', { default: db }],
+  ['@/lib/flags', {
     isFeatureEnabled: async () => true,
   }],
-  ['src/utils/controllers/projects/getAllIncludes.ts', {
+  ['@/utils/controllers/projects/getAllIncludes', {
     projectContentAccessWhere: (userId) => ({ ownerId: userId }),
   }],
-  ['src/utils/controllers/turbopuffer/turbopufferHelper.ts', {
+  ['@/utils/controllers/turbopuffer/turbopufferHelper', {
     searchPreviewText: (text) => text,
     searchTasks: async ({ topK }) => { state.windows.push(topK); return state.taskHits.slice(0, topK) },
     searchComments: async ({ limit }) => { state.commentWindows.push(limit); return state.commentHits.slice(0, limit) },
   }],
-  ['src/utils/controllers/search/document.ts', {
+  ['@/utils/controllers/search/document', {
     turbopufferGetDocuments: async () => { state.legacyCalls++; return { status: 200 } },
   }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-const handler = jiti(path.join(root, 'src/pages/api/search/document.ts')).default
+const handler = loadModule('src/pages/api/search/document.ts', Object.fromEntries(mocks)).default
 function response() {
   return { statusCode: 200, body: null,
     status(code) { this.statusCode = code; return this },

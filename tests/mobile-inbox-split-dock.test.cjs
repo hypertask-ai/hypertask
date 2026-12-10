@@ -19,6 +19,7 @@ const provider = read("src/components/ProviderGlobal/GloablProviders.tsx");
 const primaryDock = read("src/components/Global/MobileTabBar.tsx");
 const header = read("src/components/Global/MobileHeaderStrip.tsx");
 const inbox = read("src/app/inbox/Inbox.tsx");
+const inboxKeys = read("src/app/inbox/useInboxKeyboardAndActions.ts");
 const agentInbox = read("src/app/inbox/agent/AgentInbox.tsx");
 const splitDock = read("src/components/notifications/MobileInboxSplitDock.tsx");
 const dockHeightPath = path.join(
@@ -126,7 +127,7 @@ test("the split dock is reachable, scrollable, and owns shell spacing safely", (
   );
   assert.match(splitDock, /}, \[hidden\]\);/);
   assert.match(splitDock, /const observer = new ResizeObserver\(publishHeight\)/);
-  assert.match(inbox, /if \(isMbl && e\.keyCode === KeyCodes\.TAB\) return/);
+  assert.match(inboxKeys, /if \(isMbl && e\.keyCode === KeyCodes\.TAB\) return/);
   assert.match(
     agentInbox,
     /if \(isMbl && e\.keyCode === KeyCodes\.TAB\) return/,
