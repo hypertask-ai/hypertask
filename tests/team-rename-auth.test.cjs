@@ -1,20 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const routePath = path.join(root, "src/pages/api/teams/changeTeamName.ts");
-const source = fs.readFileSync(routePath, "utf8");
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-  fileName: routePath,
-}).outputText;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadRoute({ sessionUserId = null, ownerUserId = 6, transferAfterRead = false } = {}) {
   const calls = { reads: [], writes: [] };
@@ -50,16 +36,7 @@ function loadRoute({ sessionUserId = null, ownerUserId = 6, transferAfterRead = 
     "@/lib/auth/desktopCliTokenUser": { logDesktopCliResponse() {} },
     "@/lib/prisma": { __esModule: true, default: prisma },
   };
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? require(request);
-
-  new Function("module", "exports", "require", javascript)(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-  );
-
-  return { handler: loadedModule.exports.default, calls };
+  return { handler: loadModule("src/pages/api/teams/changeTeamName.ts", stubs).default, calls };
 }
 
 function responseRecorder() {
