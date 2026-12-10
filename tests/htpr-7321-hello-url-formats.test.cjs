@@ -1,30 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const { createJiti } = require("jiti");
-
-const root = path.resolve(__dirname, "..");
-
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadHello(projects) {
-  stubModule("src/lib/prisma.ts", { default: { project: { findMany: async () => projects, findFirst: async () => projects[0] ?? null }, agent: { findUnique: async () => null } } });
-  stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
-  stubModule("src/lib/mcp/auth.ts", {
-    checkMcpRateLimit: async () => null,
-    createUnauthorizedResponse: () => null,
-    validateMcpAuth: async () => null,
+  return loadModule("src/lib/mcp/hello/getHelloPayload.ts", {
+    "@/lib/prisma": { default: { project: { findMany: async () => projects, findFirst: async () => projects[0] ?? null }, agent: { findUnique: async () => null } } },
+    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/mcp/auth": {
+      checkMcpRateLimit: async () => null,
+      createUnauthorizedResponse: () => null,
+      validateMcpAuth: async () => null,
+    },
+    "@/utils/controllers/projects/getAllIncludes": { getProjectListingWhere: () => ({}) },
   });
-  stubModule("src/utils/controllers/projects/getAllIncludes.ts", { getProjectListingWhere: () => ({}) });
-  delete require.cache[path.join(root, "src/lib/mcp/hello/getHelloPayload.ts")];
-  const jiti = createJiti(path.join(root, "tests/htpr-7321-hello-loader.cjs"), {
-    alias: { "@": path.join(root, "src") },
-    interopDefault: true,
-  });
-  return jiti(path.join(root, "src/lib/mcp/hello/getHelloPayload.ts"));
 }
 
 const ctx = { user: { id: 985, displayName: "QA", email: "qa@example.test" }, agentId: "agent-runner-1" };

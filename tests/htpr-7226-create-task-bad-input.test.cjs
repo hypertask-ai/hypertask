@@ -1,21 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const file = path.join(root, "src/lib/mcp/operations/tasks/create/operation.ts");
-const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
-const validators = jiti(path.join(root, "src/lib/mcp/tasks/validators.ts"));
+const file = "src/lib/mcp/operations/tasks/create/operation.ts";
+const validators = loadModule("src/lib/mcp/tasks/validators.ts");
 
 function loadPost() {
-  const js = ts.transpileModule(fs.readFileSync(file, "utf8"), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
   const calls = { created: 0 };
   const stubs = {
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
     "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (fn) => fn,
       validateMcpRouteAuth: async () => ({ user: { id: 1 } }),
@@ -37,22 +30,7 @@ function loadPost() {
     "@/lib/flags": { isFeatureEnabled: async () => false },
     "@/lib/prisma": { __esModule: true, default: {} },
   };
-  const m = new Module(file, module);
-  m.filename = file;
-  m.paths = Module._nodeModulePaths(path.dirname(file));
-  const originalLoad = Module._load;
-  Module._load = function (request, parent, isMain) {
-    if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (request in stubs) return stubs[request];
-    if (request.startsWith("@/")) return jiti(path.join(root, "src", request.slice(2)));
-    return originalLoad.call(this, request, parent, isMain);
-  };
-  try {
-    m._compile(js, file);
-  } finally {
-    Module._load = originalLoad;
-  }
-  return { POST: m.exports.POST, calls };
+  return { POST: loadModule(file, stubs).POST, calls };
 }
 
 const post = async (body) => {
