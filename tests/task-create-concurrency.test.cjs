@@ -1,37 +1,16 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load(relativePath, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const javascript = ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    (request) => {
-      if (request === "@/utils/controllers/projects/archivedBoardTickets") return { assertBoardTakesNewTickets: async () => undefined };
-      if (request === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-      assert.ok(request in stubs, `Unexpected dependency: ${request}`);
-      return stubs[request];
-    },
-  );
-  return mod.exports;
+  stubs = withStubs({
+    "@/utils/controllers/projects/archivedBoardTickets": { assertBoardTakesNewTickets: async () => undefined },
+    "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+  }, stubs);
+  return loadModule(relativePath, stubs, { cache: new Map() });
 }
 
 function harness({ uniqueIndexes = [41], issuedUniqueIndex = 0, teamActivityRow = true } = {}) {

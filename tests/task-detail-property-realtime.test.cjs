@@ -1,43 +1,15 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const Module = require("node:module");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const USER_ID = 6;
 const PROJECT_ID = 15;
 const TASK_ID = 6281;
 
-function transpileHandler(relativePath) {
-  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
-  return ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-}
-
 function loadHandler(relativePath, stubs) {
-  const javascript = transpileHandler(relativePath);
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "htpr-6281-"));
-  const file = path.join(tmpDir, "handler.js");
-  fs.writeFileSync(file, javascript);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = require(file);
-    return mod.default ?? mod;
-  } finally {
-    Module._load = originalLoad;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
+  const mod = loadModule(relativePath, stubs, { cache: new Map() });
+  return mod.default ?? mod;
 }
 
 function makeResponse() {
