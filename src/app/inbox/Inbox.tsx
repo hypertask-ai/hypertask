@@ -13,7 +13,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -53,7 +52,7 @@ import Image from "next/image";
 import toast from "react-hot-toast";
 import useGlobalFocusHandler from "@/hooks/Inbox/useGlobalFocusHandler";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { type InboxTabMeta, isAIChatElementFocused } from "@/utils/helperFunctions/helperFunctions";
+import { type InboxTabMeta } from "@/utils/helperFunctions/helperFunctions";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
 import {
@@ -66,7 +65,6 @@ import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
-import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import InboxZeroState from "@/components/Common/InboxZeroState";
@@ -83,20 +81,15 @@ import InboxNotifyNudge from "@/components/notifications/InboxNotifyNudge";
 import ManageSplitsModal from "@/components/notifications/ManageSplitsModal";
 import GuestAuthLinks from "@/components/PageComponents/Kanban/HeaderComponents/GuestAuthLinks";
 import {
-  getLearnTutorialStorageKey,
-  LEARN_TUTORIAL_STATE_UPDATED_EVENT,
-  parseLearnTutorialState,
-} from "@/lib/tutorial/learnTutorialState";
-import {
   restoreInboxAfterUndo,
   updateInboxOptimistically,
 } from "@/lib/inboxSync/optimistic";
 import { canWarmPreviousBoardFromInbox } from "@/lib/inboxSync/warmPreviousBoard";
 import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
-import { shouldPreserveNativeInboxTab, shouldResumeInboxRow } from "@/lib/inboxKeyboardNavigation";
-import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
-import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
+import { shouldResumeInboxRow } from "@/lib/inboxKeyboardNavigation";
 import { useInboxDocumentAndOpening, useInboxPageRuntime } from "@/app/inbox/useInboxPageHooks";
+import { createInboxKeyDownHandler, createUpdateUnseenNotification, useInboxVisibleNotifications,
+  useInitialInboxSplitSelection } from "@/app/inbox/useInboxKeyboardAndActions";
 
 const Inbox = ({
   currentUser,
@@ -203,184 +196,15 @@ const Inbox = ({
   const [showInboxSearch, setShowInboxSearch] = useState(false);
   const [showManageSplits, setShowManageSplits] = useState(false);
   const [inboxSearch, setInboxSearch] = useState("");
-  const [tutorialInboxNotificationIds, setTutorialInboxNotificationIds] =
-    useState<Set<number> | null>(
-      queryParams?.tutorial === "1" ? new Set() : null,
-    );
-  useEffect(() => {
-    if (queryParams?.tutorial !== "1") {
-      setTutorialInboxNotificationIds(null);
-      return;
-    }
-    const readTutorialTargets = () => {
-      const state = parseLearnTutorialState(
-        window.sessionStorage.getItem(
-          getLearnTutorialStorageKey(currentUser.id),
-        ),
-      );
-      setTutorialInboxNotificationIds(
-        new Set(
-          state?.tutorialInboxTargets.map(
-            ({ notificationId }) => notificationId,
-          ) ?? [],
-        ),
-      );
-    };
-    readTutorialTargets();
-    window.addEventListener(
-      LEARN_TUTORIAL_STATE_UPDATED_EVENT,
-      readTutorialTargets,
-    );
-    return () =>
-      window.removeEventListener(
-        LEARN_TUTORIAL_STATE_UPDATED_EVENT,
-        readTutorialTargets,
-      );
-  }, [currentUser.id, queryParams?.tutorial]);
-  const visibleNotifications = useMemo(() => {
-    const keyword = inboxSearch.trim().toLowerCase();
-    if (!__notifications) return __notifications;
-
-    const tutorialFiltered = tutorialInboxNotificationIds
-      ? __notifications.map((notifications) =>
-          notifications.filter((notification) =>
-            tutorialInboxNotificationIds.has(Number(notification.id)),
-          ),
-        )
-      : __notifications;
-    if (!keyword) return tutorialFiltered;
-
-    return tutorialFiltered.map((notifications) =>
-      notifications.filter((notification) => matchesInboxSearch(notification, keyword)),
-    );
-  }, [__notifications, inboxSearch, tutorialInboxNotificationIds]);
+  const { visibleNotifications } = useInboxVisibleNotifications({ notifications: __notifications, inboxSearch,
+    userId: currentUser.id, tutorial: queryParams?.tutorial });
   const [_notifications, setNotifications] = useState<INotification[] | undefined>(() => inboxDocument?.data.payload.structuredData.data[inboxDocument.selection.split ?? 0]);
   const [_selectedInbox, setSelectedInbox] = useState<INotification | null | undefined>(() => inboxDocument?.data.payload.structuredData.data[inboxDocument.selection.split ?? 0]?.[0]);
-  const classNamesToReturnFrom = [
-    "modal-open",
-    "ProseMirror ProseMirror-focused",
-    undefined,
-  ];
   const { archiveNotificationGetter, bulkArchiveNotifications } =
     useGlobalFocusHandler();
   const { starTask } = useStarAndPin();
   const { navigate } = useHypertasksNavigate();
   const isApple = useDeviceContext();
-
-  const handleKeyDown = async (e: KeyboardEvent) => {
-    var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
-    const shouldPreventEscape = document.querySelector(".bulk-active");
-    const modalOpenOrCarouselExists =
-      document.querySelector(".modal") ||
-      document.getElementById("carousel-container");
-    const isAIChatTiptapFocused = isAIChatElementFocused();
-
-    const searchInputFocused =
-      document.activeElement?.id === "search-inbox-filter-input";
-
-    if (searchInputFocused) {
-      if (e.keyCode === KeyCodes.ESCAPE) {
-        (document.activeElement as HTMLElement).blur();
-        setInboxSearch("");
-        setShowInboxSearch(false);
-      }
-      if (e.keyCode === 70 && cmdControl) e.preventDefault();
-      return;
-    }
-
-    if (
-      e.keyCode === KeyCodes.TAB &&
-      shouldPreserveNativeInboxTab(document.activeElement)
-    ) {
-      return;
-    }
-
-    if (isMbl && e.keyCode === KeyCodes.TAB) return;
-
-    if (
-      showCommands.show ||
-      modalOpenOrCarouselExists ||
-      document?.activeElement?.role === "dialog" ||
-      document?.activeElement?.id === "modalButtons" ||
-      document.activeElement?.tagName === "INPUT" ||
-      document.activeElement?.id === "htc" ||
-      classNamesToReturnFrom.includes(document?.activeElement?.className) ||
-      document.activeElement?.id === "boardManager" ||
-      isAIChatTiptapFocused
-    )
-      return;
-
-    if (!isMbl && e.keyCode === 70 && cmdControl) {
-      e.preventDefault();
-      setShowInboxSearch(true);
-      setTimeout(() => {
-        document.getElementById("search-inbox-filter-input")?.focus();
-      }, 0);
-      return;
-    }
-
-    if (e.keyCode === KeyCodes.ESCAPE && !shouldPreventEscape) {
-      router.back();
-      queryClient.refetchQueries({
-        queryKey: inboxConfig.navigation.queryKeys.inbox,
-      });
-    }
-
-    if (e.keyCode === KeyCodes.Z && undoData.length > 0) {
-      const firstUndoData = undoData[undoData.length - 1];
-      undoHandler(firstUndoData, firstUndoData.id);
-    }
-
-    if (e.keyCode === KeyCodes.K && cmdControl) {
-      e.preventDefault();
-      toggleShowCommands();
-    }
-
-    if (e.keyCode === KeyCodes.G) {
-      lastgClick.current = new Date().getTime();
-    }
-
-    const goTarget = resolveInboxGoTarget(e.keyCode, new Date().getTime(), lastgClick.current, inboxConfig.scroll.debounceGKeyMs);
-    if (goTarget !== null) {
-      lastgClick.current = null;
-      if (goTarget === "defaultSplit")
-        navigateTabs(inboxConfig.navigation.defaultSplitIndex);
-      else {
-        navigate(goTarget);
-        return;
-      }
-    }
-
-    if (e.keyCode === KeyCodes.C && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-      e.preventDefault();
-      toggleCreateTask();
-    }
-
-    if (e.keyCode === KeyCodes.TAB) {
-      e.preventDefault();
-      navigateTabs(resolveInboxTabTarget(globalFocus.currSplit, _notificationsTQ?.structuredData?.data.length ?? 0, e.shiftKey));
-    }
-  };
-
-  const updateUnseenNotification = async (notificationId: string) => {
-    const notification = _notificationsTQ?.notifications.find(
-      (item) => item.id === notificationId,
-    );
-    if (!notification) return;
-    const cachePayload = updateInboxOptimistically({
-      queryClient,
-      queryKey: inboxDataQueryKey(currentUser.id),
-      accountId: currentUser.id,
-      mutation: {
-        type: "set_seen",
-        notificationId,
-        seen: !notification.seen,
-      },
-    });
-    if (!cachePayload) return;
-
-    _setNotifications(cachePayload.structuredData.data);
-  };
 
   const starTaskUpdateInCache = async (notification: INotification) => {
     const response = await starTask(notification.taskId, notification.projectId);
@@ -425,6 +249,13 @@ const Inbox = ({
     currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction, toggleCreateTaskGlobally,
   });
 
+  const handleKeyDown = createInboxKeyDownHandler({
+    isApple, isMbl, commandsOpen: showCommands.show, undoData, setInboxSearch, setShowInboxSearch, lastgClick, router,
+    queryClient, undoHandler, toggleShowCommands, navigate, navigateTabs, toggleCreateTask, focus: globalFocus,
+    tabCount: _notificationsTQ?.structuredData?.data.length ?? 0,
+  });
+  const updateUnseenNotification = createUpdateUnseenNotification({ notifications: _notificationsTQ, queryClient, accountId: currentUser.id, setRows: _setNotifications });
+
   useEffect(() => {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -440,29 +271,10 @@ const Inbox = ({
     toggleCreateTask,
   ]);
 
-  useEffect(() => {
-    if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
-    const tabs = _notificationsTQ?.structuredData?.tabs ?? [];
-    const initialSplitIndex = getInitialInboxSplitIndex({
-      tabs,
-      split: preselectedSplit,
-      projectId: preselectedProject,
-      urlSelectionProcessed: preselectedSplitProcessed.current,
-      defaultSelectionProcessed: initialResetToFirstDone.current,
-    });
-    if (initialSplitIndex === null) return;
-
-    if (preselectedProject || preselectedSplit) {
-      preselectedSplitProcessed.current = true;
-    } else {
-      initialResetToFirstDone.current = true;
-    }
-    navigateTabs(initialSplitIndex);
-  }, [
-    _notificationsTQ?.structuredData?.tabs,
-    preselectedProject,
-    preselectedSplit,
-  ]);
+  useInitialInboxSplitSelection({
+    tabs: _notificationsTQ?.structuredData?.tabs, preselectedProject, preselectedSplit,
+    urlSelectionProcessed: preselectedSplitProcessed, defaultSelectionProcessed: initialResetToFirstDone, navigateTabs,
+  });
 
   const handleBulkArchive = async (selectedNotifications: INotification[]) => {
     await bulkArchiveNotifications(

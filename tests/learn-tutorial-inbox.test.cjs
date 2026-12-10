@@ -69,14 +69,15 @@ test("tutorial inbox bootstrap retries and discards stale candidates", () => {
 
 test("tutorial inbox rendering is filtered to authenticated notification ids", () => {
   const inbox = readSource("src/app/inbox/Inbox.tsx");
+  const inboxFilter = readSource("src/app/inbox/useInboxKeyboardAndActions.ts");
   const split = readSource("src/components/notifications/inboxSplit/index.tsx");
 
-  assert.match(inbox, /queryParams\?\.tutorial === "1"/);
+  assert.match(inboxFilter, /tutorial === "1"/);
   assert.match(
-    inbox,
+    inboxFilter,
     /tutorialInboxNotificationIds\.has\(Number\(notification\.id\)\)/,
   );
-  assert.match(inbox, /parseLearnTutorialState/);
+  assert.match(inboxFilter, /parseLearnTutorialState/);
   assert.doesNotMatch(inbox, /queryParams\?\.tutorialInbox/);
   assert.match(inbox, /data-tutorial-inbox-loaded=/);
   assert.match(
