@@ -1,26 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-let jitiEntryId = 0;
-
+const stubs = {};
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-function resetModules(relativePaths) {
-  for (const relativePath of relativePaths) delete require.cache[path.join(root, relativePath)];
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 function loadTs(relativePath) {
-  const jiti = require("jiti")(path.join(root, `tests/jiti-htpr-7682-${++jitiEntryId}.cjs`), {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
-  const loaded = jiti(path.join(root, relativePath));
+  const loaded = loadModule(relativePath, stubs, { cache: new Map() });
   return typeof loaded === "function" ? loaded : loaded.default ?? loaded;
 }
 
@@ -38,15 +26,6 @@ const inboxRow = { id: 5, userId: 6, taskId: 77, status: "Normal", type: "TaskRe
 
 function loadHandler({ session = { userId: 6 } } = {}) {
   const updates = [];
-  resetModules([
-    "src/pages/api/notifications/markAsDone.ts",
-    "src/lib/api/notification-writes/mark-done.ts",
-    "src/lib/auth/getSessionUser.ts",
-    "src/lib/api/task-writes/route.ts",
-    "src/lib/realtime/server.ts",
-    "src/lib/prisma.ts",
-    "src/lib/flags.ts",
-  ]);
   stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
   stubModule("src/lib/auth/getSessionUser.ts", { getSessionUser: async () => session });
   stubModule("src/lib/realtime/server.ts", { broadcastInboxChange: async () => {}, socketIdFromHeader: () => null });

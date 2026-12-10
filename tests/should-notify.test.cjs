@@ -1,45 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-let jitiEntryId = 0;
-
-const stubbedModulePaths = [
-  "src/lib/prisma.ts",
-  "src/utils/controllers/notifications/shouldNotify.ts",
-];
-
-function resetModules() {
-  for (const relativePath of stubbedModulePaths) {
-    delete require.cache[path.join(root, relativePath)];
-  }
-}
+const stubs = {};
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 function loadTs(relativePath) {
-  const jiti = require("jiti")(
-    path.join(root, `tests/jiti-entry-${++jitiEntryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
-  );
-  return jiti(path.join(root, relativePath));
+  return loadModule(relativePath, stubs, { cache: new Map() });
 }
 
 function loadWithSetting(setting) {
-  resetModules();
   stubModule("src/lib/prisma.ts", {
     default: {
       userSetting: {
