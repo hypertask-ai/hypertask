@@ -21,6 +21,7 @@ function loadModule(file, stubs) {
       if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
       if (id === './turbopufferFormatHelpers') return loadModule('src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts', stubs);
       if (id === './turbopufferSchemas') return loadModule('src/utils/controllers/turbopuffer/turbopufferSchemas.ts', stubs);
+      if (id === './turbopufferRowBuilders') return loadModule('src/utils/controllers/turbopuffer/turbopufferRowBuilders.ts', stubs);
       assert.ok(id in stubs, `Unexpected import: ${id}`);
       return stubs[id];
     },
