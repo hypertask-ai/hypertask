@@ -1,8 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
+import type { SetterOrUpdater } from "@/lib/state";
+import type { IGlobalNotificationFocus } from "@/store";
+import { useGetUserDrafts, type IUserDraft } from "@/hooks/General/useGetUserDrafts";
+import { useBulkActions } from "@/hooks/MultiPages/useBulkActions";
+import { usePrefetchInboxTaskDetail } from "@/hooks/Inbox/usePrefetchInboxTaskDetail";
+import useUpdateInView from "@/hooks/Inbox/useUpdateInView";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { reconcileInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
@@ -10,8 +15,10 @@ import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import type { INotification } from "@/models/model";
 import { markNotificationSeen } from "@/utils/api/Inbox";
 import {
+  buildBulkActions,
   buildInboxTimeline,
   buildKeyboardRows,
+  createInboxKeyController,
   filterActiveDrafts,
 } from "./inboxSplitHelpers";
 
@@ -19,7 +26,10 @@ type InboxTaskTarget = { projectId: number; uniqueIndex: number };
 
 type InboxSplitInteractionsOptions = {
   notifications: INotification[];
-  drafts: IUserDraft[];
+  value: number;
+  index: number;
+  selectedReset: INotification | null | undefined;
+  initialFocus: number;
   selectedSplit: string;
   draftSearchQuery: string;
   snapshot: Parameters<typeof buildInboxTimeline>[0]["snapshot"];
@@ -38,7 +48,6 @@ type InboxSplitInteractionsOptions = {
     mode: "push",
     suffix: string,
   ) => void;
-  prefetchInboxTaskDetail: (index: number) => void;
   taskRef: RefObject<HTMLDivElement | null>;
 };
 
@@ -47,7 +56,10 @@ export const useInboxSplitInteractions = (
 ) => {
   const {
     notifications,
-    drafts,
+    value,
+    index,
+    selectedReset,
+    initialFocus,
     selectedSplit,
     draftSearchQuery,
     snapshot,
@@ -61,9 +73,13 @@ export const useInboxSplitInteractions = (
     currentUserId,
     setTasksPlayList,
     navigateToTask,
-    prefetchInboxTaskDetail,
     taskRef,
   } = options;
+  const { drafts } = useGetUserDrafts(currentUserId);
+  const prefetchInboxTaskDetail = usePrefetchInboxTaskDetail({ notifications, userId: currentUserId });
+  const { updateInView } = useUpdateInView({
+    value, index, selectedReset, initialFocus, _notifications: notifications,
+  });
   const activeDrafts = useMemo(
     () =>
       filterActiveDrafts(drafts, notifications, selectedSplit, draftSearchQuery),
@@ -172,5 +188,63 @@ export const useInboxSplitInteractions = (
     selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft,
     markSeenOnOpen, currentHoveredDiv, debounceTimeout, prefetchHoverTimeout,
     clearPrefetchHoverTimeout, handleMouseLeave, handleTouchStart,
+    updateInView, drafts, prefetchInboxTaskDetail,
   };
+};
+
+export const useInboxSplitSync = ({ isActiveSplit, activeKeyboardRowKey, selectedKeyboardRowKey, selectedKeyboardNotificationIndex, currentFocusIndex, setActiveKeyboardRowKey, setGlobalFocus, notificationsCount, activeDraftsCount, reducedSearchActive, setIsInboxZero }: {
+  isActiveSplit: boolean; activeKeyboardRowKey: string | null; selectedKeyboardRowKey: string | null;
+  selectedKeyboardNotificationIndex: number | null; currentFocusIndex: number;
+  setActiveKeyboardRowKey: (key: string | null) => void;
+  setGlobalFocus: SetterOrUpdater<IGlobalNotificationFocus>;
+  notificationsCount: number; activeDraftsCount: number; reducedSearchActive: boolean;
+  setIsInboxZero: (value: boolean) => void;
+}) => {
+  useEffect(() => {
+    if (!isActiveSplit) return;
+    if (activeKeyboardRowKey !== selectedKeyboardRowKey) setActiveKeyboardRowKey(selectedKeyboardRowKey);
+    if (selectedKeyboardNotificationIndex !== null && selectedKeyboardNotificationIndex !== currentFocusIndex) {
+      setGlobalFocus((previous) => ({ ...previous, currIdx: selectedKeyboardNotificationIndex }));
+    }
+  }, [activeKeyboardRowKey, currentFocusIndex, isActiveSplit, selectedKeyboardNotificationIndex, selectedKeyboardRowKey, setActiveKeyboardRowKey, setGlobalFocus]);
+  useEffect(() => {
+    if (isActiveSplit && !reducedSearchActive) setIsInboxZero(notificationsCount === 0 && activeDraftsCount === 0);
+  }, [isActiveSplit, notificationsCount, reducedSearchActive, activeDraftsCount, setIsInboxZero]);
+};
+export const useInboxSplitBulkActions = ({ notifications, handleBulkArchive, enableKeyboardShortcuts }: {
+  notifications: INotification[]; handleBulkArchive: Parameters<typeof buildBulkActions>[0]; enableKeyboardShortcuts: boolean;
+}) =>
+  useBulkActions({
+    items: notifications.map((x) => ({ ...x, id: parseInt(x.id) })),
+    actions: buildBulkActions(handleBulkArchive),
+    enableKeyboardShortcuts,
+  });
+export const useInboxSplitKeyboardListeners = ({ updateInView, handleKeyDown, handleKeyUp, prefetch, clearPrefetchHoverTimeout, value, index, focusIndex, deps }: {
+  updateInView: () => void; handleKeyDown: (event: KeyboardEvent) => void | Promise<void>;
+  handleKeyUp: (event: KeyboardEvent) => void; prefetch: (index: number) => void;
+  clearPrefetchHoverTimeout: () => void; value: number; index: number; focusIndex: number; deps: unknown[];
+}) => {
+  useEffect(() => {
+    updateInView();
+    document.addEventListener("keydown", handleKeyDown as EventListener);
+    document.addEventListener("keyup", handleKeyUp);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown as EventListener);
+      document.removeEventListener("keyup", handleKeyUp);
+    };
+  }, deps);
+  useEffect(() => {
+    if (value !== index) return;
+    const t = setTimeout(() => prefetch(focusIndex), 150);
+    return () => clearTimeout(t);
+  }, [focusIndex, index, prefetch, value]);
+  useEffect(() => () => clearPrefetchHoverTimeout(), [clearPrefetchHoverTimeout]);
+};
+
+export const useInboxSplitKeyboardController = () => {
+  const controller = useRef(createInboxKeyController()).current;
+  const handleKeyUp = useCallback((event: KeyboardEvent) => {
+    if (controller[event.keyCode]) controller[event.keyCode].pressed = false;
+  }, [controller]);
+  return { controller, handleKeyUp };
 };
