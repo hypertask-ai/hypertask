@@ -18,7 +18,7 @@ import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7622_AI_SETTINGS_FLAG } from "@/lib/flags/definitions/htpr-7622-ai-settings";
 import { HTPR_8088_MANUAL_CHAT_FLAG } from "@/lib/flags/definitions/htpr-8088-manual-chat";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import { aiOptionsWithoutOpenRouter } from "./aiChatShared";
 import { defaultAiModelOption, toAutoModelOption } from "@/lib/aiModelOptions";
 import { createSessionMessageQueue, type QueuedAiChatMessage } from "@/lib/aiChat/sessionMessageQueue";
@@ -80,9 +80,8 @@ export function useAiChatState(parallelChatsEnabled = false, windowScope?: AiCha
   const storedManualChat = useFlag(HTPR_8088_MANUAL_CHAT_FLAG);
   const manualChat = windowSecondary || storedManualChat;
   const manualDockedChat = manualChat && !(pathname?.startsWith("/demo") ?? false);
-  const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const ticketScopeSelected =
-    ticketScopeEnabled && !isFullScreenChat && isDetailPage &&
+    (!isFullScreenChat) && isDetailPage &&
     !!inViewObject?.taskId && dockedChatScope === "ticket";
 
   useEffect(() => {

@@ -14,8 +14,6 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
 import { getBoardDetail } from "@/lib/api/typedClient";
 import { discardEarlyBoardBootstrap } from "@/lib/boardBootstrap/earlyBoardBootstrap";
 import { useHydrated } from "@/hooks/General/useHydrated";
@@ -295,7 +293,6 @@ export const useGetAllBoards = (
     onCriticalBoardRequestSettled?: () => void;
   }
 ) => {
-  const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const accountIdRef = useRef(user.id);
@@ -347,7 +344,7 @@ export const useGetAllBoards = (
           enabled: false,
         }),
     queryFn: async ({ signal }) => {
-      if (boardCardFresh) signal.addEventListener("abort", () => recoverAbortedProjectsAll(queryClient), { once: true });
+      signal.addEventListener("abort", () => recoverAbortedProjectsAll(queryClient), { once: true });
       const generation = ++requestGenerationRef.current;
       const requestId = nextProjectsAuthorizationRequestId();
       const requestAccountId = user.id;

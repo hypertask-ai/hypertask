@@ -1,6 +1,4 @@
 import type { MoveTaskComment, LabelResponse } from "@/lib/api/contracts/taskWrites";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import { moveTask, readMoveTaskResponse } from "@/lib/api/typedClient";
 import { IComment, ISection } from "@/models/model";
@@ -10,7 +8,6 @@ import { descriptionContainerId } from "@/lib/constants/TaskDetail";
 import globalConstants from "@/lib/constants";
 import type { TaskDetailContext } from "./TaskDetailContext";
 export function useTaskDetailNavigationActions(getContext: () => TaskDetailContext) {
-  const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const { updateCommentsActivityQuery, comments, currentTask, setComments, sectionsForProjectTQ, movingItem, setCurrentTask, setMovingItem, removeFromListWithStatus, moveItem, getProjectIdxAndAllData, setTasksPlayList, currentUser, navigate, setEditMode, focusOn, lastGPress, defaultCommentFocus, scrollVirtualize, editModeCheck, markAsDone, copyTaskURL, undoAction, queryClient, navigateToPreviousTask, showCreateLabelModal, setShowCreateLabelModal, _parsedTask, updateTaskInCache, currentProject, lastM_APress, setShowMoveTaskToBoard, currentId } = getContext();
 
   const taskUpdateCommentsInCache = (newComment: MoveTaskComment) => {
@@ -164,7 +161,7 @@ export function useTaskDetailNavigationActions(getContext: () => TaskDetailConte
       queryClient.prefetchQuery({ queryKey: [taskDetailConfig.queryKeys.taskLabels, _parsedTask.id] });
 
       const taskToReturn = { taskLabels: taskLabels };
-      const boardTask = boardCardFresh && currentTask ? currentTask : _parsedTask;
+      const boardTask = (currentTask) ? currentTask : _parsedTask;
       updateTaskInCache(
         taskToReturn,
         boardTask.id,

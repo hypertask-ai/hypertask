@@ -8,15 +8,12 @@ import taskDetailConfig from "@/lib/configs/taskDetail.config";
 import { ViewVisibility } from "@prisma/client";
 import globalConstants from "@/lib/constants";
 import { postJsonWithResponse } from "@/lib/httpClient";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { refreshTaskDetailReadAfterWrite } from "@/lib/taskDetailReads";
 import type { TaskDetailContext } from "./TaskDetailContext";
 export function useTaskDetailCommentActions(getContext: () => TaskDetailContext) {
   const visibleLinks = useRef<Set<string>>(new Set());
-  const blockerCommentFlag = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   let blockerCommentEnabled = false;
-  if (blockerCommentFlag) blockerCommentEnabled = true;
+  blockerCommentEnabled = true;
   const { currentId, comments, editCommentHandler, handlePinComment, currentTask, toggleCreateTaskGlobally, refocusAndOpenTaskWriter, queryClient, _parsedTask, defaultCommentFocus, scrollVirtualize, _setActiveItem, setInViewObject, showAssignModal, setCurrentTask, updateTaskInCache, currentProject, setShowAssignModal, setShowTaskDeleteModal, setShowLinksModal, showMoveModal, navigate, setShowMoveModal } = getContext();
 
 

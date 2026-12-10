@@ -2,15 +2,12 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const inlineFlag = "htpr-7393-comment-inline-ai";
-const keys = {
-  HTPR_7393_COMMENT_INLINE_AI_FLAG: inlineFlag,
-};
 const skill = { slug: "deeper", name: "Deeper", description: "Think deeply", isProject: true };
 
-async function pick({ mode = "create-comment", inline = true, base = false, keyboard = false, targetId = "comment-input", query = "", skills = [skill] } = {}) {
+async function pick({ mode = "create-comment", base = false, keyboard = false, targetId = "comment-input", query = "", skills = [skill] } = {}) {
   const view = mount();
   const events = [];
+  const runs = [];
   let writer = false;
   let trigger;
   const range = { from: 8, to: 12 };
@@ -28,6 +25,7 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
   document.body.append(target);
   const editor = {
     storage: { slashCommands }, view: { dom },
+    getText: () => content,
     state: { doc: { textBetween: () => " " } },
     chain() {
       return {
@@ -41,9 +39,8 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
   const onEvent = event => events.push(event.detail);
   window.addEventListener("ai-task-writer-trigger", onEvent);
   const load = loader({
-    "@/hooks/useFlag": { useFlag: key => key === inlineFlag ? inline : false },
-    "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
-    "@/lib/flags/keys": keys,
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/keys": {},
     "@/lib/state": { useRecoilState: () => [{ id: 7049 }, () => {}], useSetRecoilState: () => () => {} },
     "@/store": { currentProjectAtom: "project" },
     "@/assets/AILogo.png": { default: { src: "ai.png" } },
@@ -51,7 +48,10 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
       ...loader()("src/lib/skills/slashSkills.ts"),
       fetchSlashSkills: async () => skills,
     },
-    "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({ editTicketWithAi: () => assert.fail("Skill pick must not open sidebar chat") }) },
+    "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({
+      editTicketWithAi: () => assert.fail("Skill pick must not open sidebar chat"),
+      runCommentSkill: async (taskId, prompt, text) => { runs.push({ taskId, prompt, text }); return true; },
+    }) },
     "@/models/enums": { CommandMode: { Command: "command" } },
     "@/hooks/MultiPages/useClickOutside": { default: () => {} },
     "./Components/EmojiGifPicker": { OPEN_EMOJI_GIF_PICKER_EVENT: "emoji" },
@@ -64,7 +64,7 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
   const { useTaskDetailEditorEvents } = load("src/components/RTE/useTaskDetailEditorEvents.tsx");
   function Events() {
     useTaskDetailEditorEvents({
-      mode, id: targetId, currentTask: { id: 123 }, divIds: {}, suggestReplyAbortRef: {},
+      editor, mode, id: targetId, currentTask: { id: 123 }, divIds: {}, suggestReplyAbortRef: {},
       setShouldShowAITaskWriter: value => { writer = value; },
       setAiTriggerData: value => { trigger = value; },
     });
@@ -78,7 +78,7 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
   try {
     await React.act(async () => { view.render(React.createElement(React.Fragment, null, React.createElement(Events), React.createElement(CommandsList, props))); });
     if (!base) {
-      const enabledSkills = mode === "create-comment" || mode === "ai-chat" || (mode === "read-edit-comments" && inline);
+      const enabledSkills = mode === "create-comment" || mode === "ai-chat" || (mode === "read-edit-comments");
       const expected = enabledSkills ? skills.filter(skill => ["SKILL", `/${skill.slug}`, skill.slug, skill.name].some(value => value.toLowerCase().includes(query.toLowerCase()))).map(skill => `/${skill.slug}`) : [];
       assert.deepEqual([...view.container.querySelectorAll("li h3:last-child")].map(item => item.textContent), expected, "Menu contains exactly the fetched skill items");
     }
@@ -87,14 +87,15 @@ async function pick({ mode = "create-comment", inline = true, base = false, keyb
       ? ref.current.onKeyDown({ event: { key: "Enter" } })
       : item.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true })));
     if (events.length) {
-      assert.equal(writer, true, "targeted comment writer opens");
-      assert.deepEqual(trigger, { autoTrigger: true, initialPrompt: events[0].prompt });
+      assert.equal(writer, false, "comment skills run in the sidebar instead of the inline writer");
+      assert.equal(trigger, undefined);
+      assert.deepEqual(runs, [{ taskId: 123, prompt: events[0].prompt, text: "Before  after" }], "the targeted comment editor runs the skill with the intact prompt");
     }
     return { content, events, visible: Boolean(item) };
   } finally { view.close(); }
 }
 
-test("comment skill picks remove only the slash query and open that editor's writer with the intact skill prompt", async () => {
+test("comment skill picks remove only the slash query and run the skill for that editor with the intact prompt", async () => {
   for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
     const targetId = mode === "create-comment" ? "comment-input" : "comment-2";
     assert.deepEqual(await pick({ mode, keyboard, targetId }), {
@@ -103,10 +104,8 @@ test("comment skill picks remove only the slash query and open that editor's wri
   }
 });
 
-test("inline-writer-off and AI-chat skill picks keep inserting text", async () => {
-  for (const options of [{ inline: false }, { mode: "ai-chat" }]) {
-    assert.deepEqual(await pick(options), { content: "Before /deeper  after", events: [], visible: true });
-  }
+test("AI-chat skill picks keep inserting text", async () => {
+  assert.deepEqual(await pick({ mode: "ai-chat" }), { content: "Before /deeper  after", events: [], visible: true });
   assert.deepEqual(await pick({ mode: "read-edit-description" }), { content: "Before /dee after", events: [], visible: false });
 });
 

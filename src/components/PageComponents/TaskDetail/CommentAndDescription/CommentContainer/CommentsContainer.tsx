@@ -18,8 +18,6 @@ import { DELIBERATE_DOUBLE_CLICK_MS } from "@/lib/constants/TaskDetail";
 import ReplyToComment from "./CommentOptions/ReplyToComment";
 import SwipeableCommentRow from "./SwipeableCommentRow";
 import { Reply } from "lucide-react";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import CommentReactions from "./CommentReactions";
@@ -81,8 +79,7 @@ const CommentsContainer = () => {
     useDescriptionAndCommentsContext();
   const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
-  const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
-  const isBlocker = blockerCommentEnabled && !comment.activity && currentTask?.blockerCommentId === Number(comment.id);
+  const isBlocker = (!comment.activity) && currentTask?.blockerCommentId === Number(comment.id);
   const bind = useDoubleTap(handleDoubleTap, 200, {
     onSingleTap: handleSingleTap,
     shouldHandleEvent: (event) => isTaskDetailEditTarget(event.target, event.currentTarget),

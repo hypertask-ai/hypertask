@@ -223,15 +223,15 @@ test("background history refreshes preserve the mounted cached detail, but route
   const Detail = () => null;
   const mocks = {
     "react-dom": { flushSync: callback => callback() },
-    "react": { Suspense: require("react").Suspense, useMemo: (factory) => factory(), useRef: value => value === undefined ? previousLocation : { current: value }, useState: () => [Detail], useEffect: () => {}, useSyncExternalStore: () => pathname },
+    "react": { Suspense: require("react").Suspense, useMemo: (factory) => factory(), useRef: value => value === undefined ? previousLocation : { current: value }, useState: (initial) => [typeof initial === "function" ? Detail : initial, () => {}], useEffect: () => {}, useSyncExternalStore: () => pathname },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({}) },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: currentAccountId }) },
     "@/store": { currentUserAtom: {} },
-  "@/hooks/useFlag": { useFlag: (key) => ["htpr-7129-board-card-fresh-after-escape", "htpr-9939-instant-ticket-open"].includes(key) ? false : flagEnabled },
+  "@/hooks/useFlag": { useFlag: (key) => key === "htpr-9939-instant-ticket-open" ? false : flagEnabled },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-  "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape", HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
+  "@/lib/flags/keys": { HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
     "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
     "@/lib/navigation/cachedTaskDetail": cache,

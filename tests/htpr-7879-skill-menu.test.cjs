@@ -4,16 +4,12 @@ const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const tiptap = require("@tiptap/react");
 const { Extension } = require("@tiptap/core");
 
-const sidebarFlag = "htpr-7800-skill-runs-in-sidebar";
-const keys = {
-  HTPR_7393_COMMENT_INLINE_AI_FLAG: "inline-ai",
-};
 const boardSkills = [
   { slug: "deeper", name: "Deeper", enabled: true, projectId: 15 },
   { slug: "minimalist-review", name: "Minimalist review", enabled: true, projectId: 15 },
 ];
 
-async function withEditor({ chat = false, sidebar = true, inline = true, boardPageId = 7049 } = {}, run) {
+async function withEditor({ chat = false, boardPageId = 7049 } = {}, run) {
   const view = mount();
   const globals = {
     fetch: async url => {
@@ -42,8 +38,8 @@ async function withEditor({ chat = false, sidebar = true, inline = true, boardPa
       ...options,
       extensions: options.extensions.filter(extension => ["starterKit", "slashCommands"].includes(extension.name)),
     }) },
-    "@/hooks/useFlag": { useFlag: key => key === sidebarFlag ? sidebar : key === "inline-ai" ? inline : false },
-    "@/lib/flags/keys": keys,
+    "@/hooks/useFlag": { useFlag: () => false },
+    "@/lib/flags/keys": {},
     "@/models/enums": { CommandMode: { Command: "command" } },
     "@/lib/state": { useRecoilState: () => [boardPageId == null ? undefined : { id: boardPageId }, () => {}], useSetRecoilState: () => () => {} },
     "@/store": { currentProjectAtom: "project", showCommandsAtom: "commands" },
@@ -120,17 +116,15 @@ async function withEditor({ chat = false, sidebar = true, inline = true, boardPa
   }
 }
 
-test("comment slash suggestions open with the ticket board's skills regardless of the sidebar and inline flags", async () => {
-  for (const sidebar of [false, true]) for (const inline of [false, true]) {
-    await withEditor({ sidebar, inline }, async ({ type, menu, requests }) => {
-      await type("/");
-      assert.ok(menu(), "typing slash opens the existing suggestion popup");
-      assert.match(menu().textContent, /\/minimalist-review/, "board skill is listed even with stale board-page state");
-      assert.deepEqual(requests, ["/api/ai/skills?projectId=15"]);
-      await type("/minimalist");
-      assert.match(menu().textContent, /\/minimalist-review/);
-    });
-  }
+test("comment slash suggestions open with the ticket board's skills", async () => {
+  await withEditor({}, async ({ type, menu, requests }) => {
+    await type("/");
+    assert.ok(menu(), "typing slash opens the existing suggestion popup");
+    assert.match(menu().textContent, /\/minimalist-review/, "board skill is listed even with stale board-page state");
+    assert.deepEqual(requests, ["/api/ai/skills?projectId=15"]);
+    await type("/minimalist");
+    assert.match(menu().textContent, /\/minimalist-review/);
+  });
 });
 
 test("chat slash suggestions request the selected project, track board switches, and preserve personal scope", async () => {

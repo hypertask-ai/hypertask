@@ -89,7 +89,7 @@ test("AI list_tasks exposes open BlockedBy targets like the board payload", asyn
     ...attachDeps,
     "@/lib/prisma": prismaMock,
     "@/lib/flags": { isFeatureEnabled: async () => false },
-    "@/lib/flags/keys": { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: "htpr-7733" },
+    "@/lib/flags/keys": {},
     "@/lib/mcp/listQuery": require("./task-route-loader.cjs").load("src/lib/mcp/listQuery.ts", {}),
     "@/lib/mcp/agents": require("./task-route-loader.cjs").load("src/lib/mcp/agents.ts", {
       "@/lib/prisma": { __esModule: true, default: {} },

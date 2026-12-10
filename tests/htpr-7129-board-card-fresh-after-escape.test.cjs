@@ -12,7 +12,6 @@ const rq = require("@tanstack/react-query");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti").createJiti(__filename, { fsCache: false, interopDefault: true, jsx: true, alias: { "@": path.join(root, "src") } });
 const flags = jiti(path.join(root, "src/lib/flags/keys.ts"));
-const KEY = "htpr-7129-board-card-fresh-after-escape";
 
 const load = (rel, mocks) => {
   const source = fs.readFileSync(path.join(root, rel), "utf8");
@@ -25,21 +24,12 @@ const load = (rel, mocks) => {
   return loaded.exports;
 };
 
-test("flag is a bugfix, default Everyone, with release risk", () => {
-  const def = jiti(path.join(root, "src/lib/flags/definitions/htpr-7129-board-card-fresh-after-escape.ts"));
-  assert.equal(def.default.key, KEY);
-  assert.equal(flags.HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, KEY);
-  assert.equal(def.default.kind, "bugfix");
-  assert.equal(def.default.defaultMode, undefined);
-  assert.ok(def.default.releaseRisk?.reason);
-});
-
 const inView = { taskId: 77, taskProjectId: 5, sectionId: 9 };
-const pickerFixture = (rel, writeName, axiosPath, flagOn, responseData) => {
+const pickerFixture = (rel, writeName, axiosPath, responseData) => {
   const patches = [], refetches = [], posts = [];
   const write = async (body) => { posts.push(body); return { data: responseData }; };
   const mod = load(rel, {
-    "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : true) },
+    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/flags/keys": flags,
     "@/lib/api/typedClient": { [writeName]: write },
     "@/hooks/MultiPages/useUpdateTaskInBoards": { __esModule: true, default: () => ({ updateTaskInCache: (...args) => patches.push(args) }) },
@@ -59,82 +49,71 @@ const pickerFixture = (rel, writeName, axiosPath, flagOn, responseData) => {
 const priorityRow = { id: "p1", taskId: 77, projectId: 5, sectionId: 9, priority_index: 3, Priority_Value: "High" };
 const sizeRow = { id: "e1", taskId: 77, projectId: 5, sectionId: 9, estimate_index: 4, estimate_value: "L" };
 
-for (const flagOn of [true, false]) {
-  test(`priority pick ${flagOn ? "patches the board card with the saved row" : "keeps today's board refetch"} (flag ${flagOn ? "on" : "off"})`, async () => {
-    const f = pickerFixture("src/hooks/MultiPages/Tasks/usePriorityModal.ts", "setTaskPriority", "/api/priority/setPriority", flagOn, priorityRow);
-    let closed;
-    const { EnterOnClickHandler } = f.mod.usePriorityModal("Task", (v) => { closed = v; });
-    await EnterOnClickHandler({ priority_index: 3, Priority_Value: "High" });
-    assert.equal(closed, true);
-    if (flagOn) {
-      assert.deepEqual(f.patches, [[{ priority: priorityRow }, 77, 5, 9]]);
-      assert.ok(!f.refetches.some((k) => k[0] === "projectsAll"), "no board refetch that could overwrite a later size or tag patch");
-    } else {
-      assert.deepEqual(f.patches, []);
-      assert.ok(f.refetches.some((k) => k[0] === "projectsAll"));
-    }
-  });
+test("priority pick patches the board card with the saved row", async () => {
+  const f = pickerFixture("src/hooks/MultiPages/Tasks/usePriorityModal.ts", "setTaskPriority", "/api/priority/setPriority", priorityRow);
+  let closed;
+  const { EnterOnClickHandler } = f.mod.usePriorityModal("Task", (v) => { closed = v; });
+  await EnterOnClickHandler({ priority_index: 3, Priority_Value: "High" });
+  assert.equal(closed, true);
+  assert.deepEqual(f.patches, [[{ priority: priorityRow }, 77, 5, 9]]);
+  assert.ok(!f.refetches.some((k) => k[0] === "projectsAll"), "no board refetch that could overwrite a later size or tag patch");
+});
 
-  test(`size pick ${flagOn ? "patches" : "does not patch"} the board card (flag ${flagOn ? "on" : "off"})`, async () => {
-    const f = pickerFixture("src/hooks/MultiPages/Tasks/useEstimateModal.ts", "setTaskEstimate", "/api/estimate/setEstimate", flagOn, sizeRow);
-    const { EnterOnClickHandler } = f.mod.useEstimateModal("Task", () => {});
-    await EnterOnClickHandler({ estimate_index: 4, estimate_value: "L" });
-    assert.deepEqual(f.patches, flagOn ? [[{ estimate: sizeRow }, 77, 5, 9]] : []);
-  });
-}
+test("size pick patches the board card", async () => {
+  const f = pickerFixture("src/hooks/MultiPages/Tasks/useEstimateModal.ts", "setTaskEstimate", "/api/estimate/setEstimate", sizeRow);
+  const { EnterOnClickHandler } = f.mod.useEstimateModal("Task", () => {});
+  await EnterOnClickHandler({ estimate_index: 4, estimate_value: "L" });
+  assert.deepEqual(f.patches, [[{ estimate: sizeRow }, 77, 5, 9]]);
+});
 
 test("clearing priority or size removes it from the board card", async () => {
   const cleared = { message: "Successfully deleted" };
-  const p = pickerFixture("src/hooks/MultiPages/Tasks/usePriorityModal.ts", "setTaskPriority", "", true, cleared);
+  const p = pickerFixture("src/hooks/MultiPages/Tasks/usePriorityModal.ts", "setTaskPriority", "", cleared);
   await p.mod.usePriorityModal("Task", () => {}).EnterOnClickHandler({ priority_index: 0, Priority_Value: "No Priority" });
   assert.deepEqual(p.patches, [[{ priority: undefined }, 77, 5, 9]]);
-  const e = pickerFixture("src/hooks/MultiPages/Tasks/useEstimateModal.ts", "setTaskEstimate", "", true, cleared);
+  const e = pickerFixture("src/hooks/MultiPages/Tasks/useEstimateModal.ts", "setTaskEstimate", "", cleared);
   await e.mod.useEstimateModal("Task", () => {}).EnterOnClickHandler({ estimate_index: 0, estimate_value: "No size" });
   assert.deepEqual(e.patches, [[{ estimate: undefined }, 77, 5, 9]]);
 });
 
-for (const flagOn of [true, false]) {
-  test(`tag pick patches the board card in the open task's column (flag ${flagOn ? "on" : "off"})`, () => {
-    const patches = [];
-    const mod = load("src/app/detail/[...slug]/useTaskDetailNavigationActions.tsx", {
-      "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : false) },
-      "@/lib/flags/keys": flags,
-      "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: () => {} },
-      "@/lib/api/typedClient": {},
-      "react-hot-toast": { __esModule: true, default: () => {} },
-      "@/components/undoToast": {},
-      "@/lib/configs/taskDetail.config": { __esModule: true, default: { queryKeys: { taskLabels: "labels" } } },
-      "@/lib/constants/TaskDetail": {},
-      "@/lib/constants": { __esModule: true, default: { CommentsTQPrefixKey: "comments" } },
-    });
-    const currentTask = { id: 77, projectId: 5, sectionId: 12 };
-    const ctx = {
-      currentTask, _parsedTask: { id: 77, projectId: 5, sectionId: 9 }, currentProject: { id: 5 },
-      showCreateLabelModal: true, setShowCreateLabelModal: () => {}, updateActiveItemAndItemInView: () => {},
-      queryClient: { prefetchQuery: () => {}, refetchQueries: () => {} },
-      updateTaskInCache: (...args) => patches.push(args.slice(0, 4)),
-    };
-    const { toggleLabelModal } = mod.useTaskDetailNavigationActions(() => ctx);
-    const labels = [{ id: 1, taskId: 77, labelId: "l", label: { value: "QA" } }];
-    toggleLabelModal(labels, true, false);
-    assert.deepEqual(patches, [[{ taskLabels: labels }, 77, 5, flagOn ? 12 : 9]]);
+test("tag pick patches the board card in the open task's column", () => {
+  const patches = [];
+  const mod = load("src/app/detail/[...slug]/useTaskDetailNavigationActions.tsx", {
+    "@/hooks/useFlag": { useFlag: () => true },
+    "@/lib/flags/keys": flags,
+    "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: () => {} },
+    "@/lib/api/typedClient": {},
+    "react-hot-toast": { __esModule: true, default: () => {} },
+    "@/components/undoToast": {},
+    "@/lib/configs/taskDetail.config": { __esModule: true, default: { queryKeys: { taskLabels: "labels" } } },
+    "@/lib/constants/TaskDetail": {},
+    "@/lib/constants": { __esModule: true, default: { CommentsTQPrefixKey: "comments" } },
   });
-}
+  const currentTask = { id: 77, projectId: 5, sectionId: 12 };
+  const ctx = {
+    currentTask, _parsedTask: { id: 77, projectId: 5, sectionId: 9 }, currentProject: { id: 5 },
+    showCreateLabelModal: true, setShowCreateLabelModal: () => {}, updateActiveItemAndItemInView: () => {},
+    queryClient: { prefetchQuery: () => {}, refetchQueries: () => {} },
+    updateTaskInCache: (...args) => patches.push(args.slice(0, 4)),
+  };
+  const { toggleLabelModal } = mod.useTaskDetailNavigationActions(() => ctx);
+  const labels = [{ id: 1, taskId: 77, labelId: "l", label: { value: "QA" } }];
+  toggleLabelModal(labels, true, false);
+  assert.deepEqual(patches, [[{ taskLabels: labels }, 77, 5, 12]]);
+});
 
-for (const keep of [true, false]) {
-  test(`board return ${keep ? "keeps" : "replaces"} the patched in-memory board over the older saved snapshot (flag ${keep ? "on" : "off"})`, () => {
-    const { buildAuthorizedLocalPublication } = jiti(path.join(root, "src/hooks/Homepage/useSyncedBoardReadModel.ts"));
-    const staleTask = { id: 77, title: "T", sectionId: 9, projectId: 5 };
-    const patchedTask = { ...staleTask, priority: priorityRow, estimate: sizeRow, taskLabels: [{ id: 1, labelId: "l", label: { value: "QA" } }] };
-    const current = { accountId: 985, dataOrigin: "network", index: 0, updatedProjects: [{ id: 5, title: "B", section: [], tasks: [patchedTask], sections: [] }], notificationsCount: { all: 0, unseen: 0 } };
-    const payload = { project: { id: 5, title: "B", section: [] }, tasks: [staleTask], allViews: [] };
-    const publication = buildAuthorizedLocalPublication({ accountId: 985, projectId: 5, authorizedProjectIds: [5], current, payload, ...(keep ? { keepHydratedCache: true } : {}) });
-    const task = publication.projectsData.updatedProjects[0].tasks.find((t) => t.id === 77);
-    assert.equal(task.priority?.Priority_Value, keep ? "High" : undefined);
-    assert.equal(task.estimate?.estimate_value, keep ? "L" : undefined);
-    assert.equal(task.taskLabels?.length ?? 0, keep ? 1 : 0);
-  });
-}
+test("board return keeps the patched in-memory board over the older saved snapshot", () => {
+  const { buildAuthorizedLocalPublication } = jiti(path.join(root, "src/hooks/Homepage/useSyncedBoardReadModel.ts"));
+  const staleTask = { id: 77, title: "T", sectionId: 9, projectId: 5 };
+  const patchedTask = { ...staleTask, priority: priorityRow, estimate: sizeRow, taskLabels: [{ id: 1, labelId: "l", label: { value: "QA" } }] };
+  const current = { accountId: 985, dataOrigin: "network", index: 0, updatedProjects: [{ id: 5, title: "B", section: [], tasks: [patchedTask], sections: [] }], notificationsCount: { all: 0, unseen: 0 } };
+  const payload = { project: { id: 5, title: "B", section: [] }, tasks: [staleTask], allViews: [] };
+  const publication = buildAuthorizedLocalPublication({ accountId: 985, projectId: 5, authorizedProjectIds: [5], current, payload, keepHydratedCache: true });
+  const task = publication.projectsData.updatedProjects[0].tasks.find((t) => t.id === 77);
+  assert.equal(task.priority?.Priority_Value, "High");
+  assert.equal(task.estimate?.estimate_value, "L");
+  assert.equal(task.taskLabels?.length ?? 0, 1);
+});
 
 const recoveryHarness = () => {
   const { recoverAbortedProjectsAll, PROJECTS_ALL_QUERY_KEY } = jiti(path.join(root, "src/hooks/Homepage/useGetBoards.ts"));
@@ -238,7 +217,7 @@ test("board drag writes are counted while in flight", async () => {
 const href = (task) => `/detail/project-${task.projectId}/${task.uniqueIndex}`;
 const child = { id: 44, projectId: 6859, uniqueIndex: 45, title: "Child title", description_: { content: "Child body" } };
 
-async function boardReturn(t, flagOn) {
+async function boardReturn(t) {
   const dom = new JSDOM('<div id="root"></div>', { url: "https://app.hypertask.ai/project" });
   const names = ["window", "document", "Event", "MutationObserver", "IS_REACT_ACT_ENVIRONMENT"];
   const previous = Object.fromEntries(names.map((n) => [n, global[n]]));
@@ -273,7 +252,7 @@ async function boardReturn(t, flagOn) {
     "next/navigation": { usePathname: () => window.location.pathname, useRouter: () => ({ replace: () => {}, refresh: () => {} }) },
     "@tanstack/react-query": rq,
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) }, "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: (key) => (key === KEY ? flagOn : key !== flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG) },
+    "@/hooks/useFlag": { useFlag: (key) => key !== flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG },
     "@/lib/flags/keys": flags, "@/lib/navigation/cachedTaskDetail": cache,
     "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },
@@ -305,15 +284,8 @@ async function boardReturn(t, flagOn) {
   return { loads: loads - before.loads, aborts: aborts - before.aborts, mounts: boardMounts - before.boardMounts, text: board.textContent };
 }
 
-test("returning to the board loads it once and keeps the fresh response (flag on)", async (t) => {
-  const r = await boardReturn(t, true);
+test("returning to the board loads it once and keeps the fresh response", async (t) => {
+  const r = await boardReturn(t);
   assert.deepEqual({ loads: r.loads, aborts: r.aborts, mounts: r.mounts }, { loads: 1, aborts: 0, mounts: 1 });
   assert.equal(r.text, "load 2");
-});
-
-test("control: with the flag off the reveal remounts the board and aborts its first load", async (t) => {
-  const r = await boardReturn(t, false);
-  assert.equal(r.mounts, 2);
-  assert.equal(r.aborts, 1);
-  assert.equal(r.loads, 2);
 });

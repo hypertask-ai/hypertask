@@ -7,8 +7,6 @@ import { useRecoilValue } from "@/lib/state";
 import { currentProjectAtom, inViewObjectAtom } from "@/store";
 import { useDockedChatScope } from "@/hooks/MultiPages/AIChat/useDockedChatScope";
 import { isDockedChatTicketScope } from "@/hooks/MultiPages/AIChat/dockedChatScope";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import type { AgentChatContext } from "@/lib/agents/chatContext";
 import { notifyError } from "@/lib/errors/userError";
 import { MAX_MESSAGE_LENGTH, TChatMessage } from "./agentChatTypes";
@@ -74,13 +72,12 @@ export function useAgentChatSend({
   setStopping, loadMessages, draft, dismissMention, composerEditorRef, composerRef, focusComposer,
   composerLocked, roster, selectedId, selectAgent, messages, projectIdForPrefix,
 }: Props) {
-  const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const [scope] = useDockedChatScope();
   const currentProject = useRecoilValue(currentProjectAtom);
   const inViewObject = useRecoilValue(inViewObjectAtom);
   const pathname = usePathname();
   const onTask = !!pathname?.startsWith("/detail") && inViewObject?.taskId != null;
-  const selectedTaskId = isDockedChatTicketScope(scope, onTask, ticketScopeEnabled) ? inViewObject.taskId : null;
+  const selectedTaskId = isDockedChatTicketScope(scope, onTask, true) ? inViewObject.taskId : null;
   const context: AgentChatContext | undefined = embedded ? {
     project_id: selectedTaskId != null ? inViewObject.taskProjectId ?? currentProject?.id ?? embedded.projectId
       : typeof scope === "number" ? scope : scope === "all" ? undefined : currentProject?.id ?? embedded.projectId,

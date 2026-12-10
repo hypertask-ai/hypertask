@@ -125,7 +125,7 @@ Send `agentId` (an agent UUID that is a member of the board) instead of `userId`
 
 Both fields are updated atomically. The person must be a board member, and the comment must belong to that ticket and not be an activity entry. Omit either field to preserve it; send both as `null` to clear both. A comment-only update or clear leaves the blocking person unchanged. Task reads and marker-write receipts expose `blockerCommentId`. Deleting the marked comment clears the marker automatically.
 
-This is the app repository's API/MCP contract; native CLI argument parsing lives in the separate CLI repository. The ticket switch `htpr-7724-blocker-comment` defaults to Owner + QA because it can move a ticket to Trash. Switching it off hides the new action/frame and refuses marker writes, without changing existing person-only app writes or the separate `htpr-7723-task-waiting-on` switch.
+This is the app repository's API/MCP contract; native CLI argument parsing lives in the separate CLI repository. The blocker marker `htpr-7724-blocker-comment` is retired and always on, so the action/frame and marker writes are always available, without changing existing person-only app writes or the separate `htpr-7723-task-waiting-on` switch.
 
 ### Archive or delete a ticket
 

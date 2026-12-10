@@ -66,11 +66,10 @@ import type { SerializedAgentRunActivity } from "@/lib/agentRuns/model";
 import { mergeTaskThreadFeed } from "@/lib/agentRuns/taskActivityFeed";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { useFlag, useFlagLoaded } from "@/hooks/useFlag";
 import { commentsStackedSetting, foldCommentsFromFirstPaintNow } from "@/lib/taskDetailCommentsStacked";
 import { useHydrated } from "@/hooks/General/useHydrated";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG, HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_6899_STABLE_LAYOUT_FLAG, HTPR_7611_COMMENTS_FOLD_FROM_FIRST_PAINT_FLAG } from "@/lib/flags/keys";
 
 import {
   type TReturnFocusedEl,
@@ -98,11 +97,9 @@ const useTaskDetailGlobalStates = (
   const queryClient = useQueryClient();
 
   const [editMode, setEditMode] = useState<ITaskDetailEditMode>(null);
-  const commentInlineAi = useFlag(HTPR_7393_COMMENT_INLINE_AI_FLAG);
   const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
-  const blockerCommentFlag = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   let blockerCommentEnabled = false;
-  if (blockerCommentFlag) blockerCommentEnabled = true;
+  blockerCommentEnabled = true;
   const { editTicketWithAi } = useCommentToAiChat();
   const stableLayout = useFlag(HTPR_6899_STABLE_LAYOUT_FLAG);
   const initialCommentsPayload = useMemo(() => JSON.parse(_comments), [_comments]);
@@ -399,7 +396,7 @@ const useTaskDetailGlobalStates = (
   };
 
   const refocusAndOpenTaskWriter = (prevActive: string) => {
-    const sidebarEditWithAi = !(commentInlineAi && (prevActive === "comment" || prevActive.startsWith("comment-"))) && !(descriptionInlineDrafts && prevActive === descriptionContainerId);
+    const sidebarEditWithAi = !((prevActive === "comment" || prevActive.startsWith("comment-"))) && !(descriptionInlineDrafts && prevActive === descriptionContainerId);
     if (sidebarEditWithAi) {
       void editTicketWithAi(currentTask!.id);
       return;
@@ -410,7 +407,7 @@ const useTaskDetailGlobalStates = (
 
   const CTRL_J_ENTER_Handler = (shouldTriggerAi: boolean = false) => {
     const currentFocusedType = returnCurrentFocusedType();
-    const sidebarEditWithAi = !(commentInlineAi && (currentFocusedType === "Edit-Comment" || currentFocusedType === "New-Comment")) && !(descriptionInlineDrafts && currentFocusedType === "Description");
+    const sidebarEditWithAi = !((currentFocusedType === "Edit-Comment" || currentFocusedType === "New-Comment")) && !(descriptionInlineDrafts && currentFocusedType === "Description");
     if (shouldTriggerAi && sidebarEditWithAi) {
       setShowCommands({ show: true, mode: CommandMode.Command, paletteTab: "compose" });
       return;

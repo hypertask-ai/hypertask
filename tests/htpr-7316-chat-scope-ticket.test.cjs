@@ -3,7 +3,6 @@ const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
 
-const flag = "htpr-7316-chat-scope-ticket";
 const user = { id: 7, email: "reader@example.test" };
 const ticket = {
   id: 42, title: "Scoped ticket", ticketNumber: "HTPR-42",
@@ -11,7 +10,7 @@ const ticket = {
   comments: [{ text: "<p>Scoped comment</p>", activity: null, createdAt: new Date(), agentDisplayName: null, agent: null, creator: { displayName: "Reader" } }],
 };
 
-function server({ enabled = true, readable = true } = {}) {
+function server({ readable = true } = {}) {
   const started = [], queries = [], writes = [];
   const access = { OR: [{ creatorId: user.id }, { members: { some: { userId: user.id } } }] };
   const currentTask = load("src/app/api/ai/_lib/currentTaskContext.ts", {
@@ -30,7 +29,7 @@ function server({ enabled = true, readable = true } = {}) {
     "@/app/api/ai/_lib/cronServiceAuth": { getCronServiceRequestUser: async () => null },
     "@/lib/nativeAgent/heartbeatTurnEnvelope": {},
     "@/lib/prisma": { default: { user: { findUnique: async () => user }, chatSession: { updateMany: async (query) => { writes.push(query); return { count: 1 }; } } } },
-    "@/lib/flags": stubFlags({ "htpr-7316-chat-scope-ticket": enabled }),
+    "@/lib/flags": stubFlags({}),
     "@/app/api/ai/chat/stream/ensureNativeChatTurn": {},
     "@/app/api/ai/_lib/currentTaskContext": currentTask,
     "@/app/api/ai/chat/stream/streamLease": { acquireAiChatStreamLease: async () => ({}) },
@@ -73,14 +72,6 @@ for (const default_context of [{ scope: "ticket", project_id: 15 }, { scope: "ti
     assert.equal(h.started.length, 0);
   });
 }
-
-test("flag off ignores ticket scope and preserves today's context even for an unreadable id", async () => {
-  const h = server({ enabled: false, readable: false });
-  assert.equal((await h.send({ project_id: 15, task_id: 42, scope: "ticket", view_name: "Board view" })).status, 200);
-  assert.equal(h.started[0].contextTaskId, null);
-  assert.deepEqual(h.started[0].body.default_context, { project_id: 15, task_id: 42, view_name: "Board view" });
-  assert.deepEqual(h.started[0].body.context_list, [{ type: "task", id: 999 }]);
-});
 
 for (const default_context of [{ project_id: 15, task_id: 42 }, { project_id: 22 }, {}]) {
   test(`current board, pinned board and All boards keep their existing server context: ${JSON.stringify(default_context)}`, async () => {
@@ -126,13 +117,4 @@ test("model turn uses the existing authorized builder for only the chosen ticket
   assert.equal(query.select.title, true);
   assert.equal(query.select.description_.select.content, true);
   assert.equal(query.select.comments.take, 20);
-});
-
-test("ticket scope feature definition is registered with the Everyone default and release risk", () => {
-  const definitions = load("src/lib/flags/definitions.ts", {});
-  const definition = definitions.FEATURE_FLAG_DEFINITIONS.find((entry) => entry.key === flag);
-  assert.ok(definition);
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "new");
 });

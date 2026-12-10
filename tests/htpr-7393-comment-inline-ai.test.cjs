@@ -2,18 +2,15 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-7393-comment-inline-ai";
 const keys = {
-  HTPR_7393_COMMENT_INLINE_AI_FLAG: flag,
   HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
 };
 const modes = ["create-comment", "read-edit-comments", "read-edit-description"];
-function harness(enabled) {
+function harness() {
   const actions = [];
   let writer = false;
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
-    "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
+    "@/hooks/useFlag": { useFlag: key => ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
     "@/lib/flags/keys": keys,
     "@/lib/state": { useSetRecoilState: () => value => actions.push(["commands", value]), useRecoilValue: () => true },
     "@/store": { showCommandsAtom: "commands", showAIChatInterfaceAtom: "chat" },
@@ -43,17 +40,17 @@ function runHook(fn, args) {
   finally { view.close(); }
 }
 
-test("comment AI buttons restore inline toggle, while flag off and descriptions retain sidebar handoff", () => {
+test("comment AI buttons restore inline toggle, while descriptions retain sidebar handoff", () => {
   const previous = global.document;
   global.document = { getElementById: () => null };
   try {
-    for (const enabled of [false, true]) for (const mode of modes) for (const mobile of [false, true]) {
-      const h = harness(enabled);
+    for (const mode of modes) for (const mobile of [false, true]) {
+      const h = harness();
       const context = { ...h.context(mode), mobileExistingEditOpen: mobile };
       const { useTaskDetailEditorSave } = loader(h.mocks)("src/components/RTE/useTaskDetailEditorSave.tsx");
       useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
-      const inline = enabled && mode !== "read-edit-description";
-      assert.equal(h.writer(), inline, `${mode}, flag=${enabled}, mobile=${mobile}`);
+      const inline = mode !== "read-edit-description";
+      assert.equal(h.writer(), inline, `${mode}, mobile=${mobile}`);
       assert.deepEqual(h.actions, inline ? [] : [["blur"], ...(mobile ? [["handoff", true]] : []), ["chat", 123]]);
       if (inline) {
         useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
@@ -63,22 +60,22 @@ test("comment AI buttons restore inline toggle, while flag off and descriptions 
   } finally { global.document = previous; }
 });
 
-test("Ctrl+J stays inside comment editors only with the bugfix enabled", () => {
-  for (const enabled of [false, true]) for (const mode of modes) for (const apple of [false, true]) {
-    const h = harness(enabled);
+test("Ctrl+J stays inside comment editors", () => {
+  for (const mode of modes) for (const apple of [false, true]) {
+    const h = harness();
     const context = { ...h.context(mode), isApple: apple, toggleAiTaskWriter: () => h.actions.push(["inline"]) };
     const { useTaskDetailEditorKeyboard } = loader(h.mocks)("src/components/RTE/useTaskDetailEditorKeyboard.tsx");
     let prevented = false;
     useTaskDetailEditorKeyboard(() => context).handleKeydown({ key: "j", keyCode: 74, ctrlKey: !apple, metaKey: apple, preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
-    assert.deepEqual(h.actions, enabled && mode !== "read-edit-description" ? [["inline"]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
+    assert.deepEqual(h.actions, mode !== "read-edit-description" ? [["inline"]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
   }
 });
 
 test("targeted AI events deliver the prompt to comment writers instead of starting a sidebar session", () => {
-  for (const enabled of [false, true]) for (const mode of modes) {
+  for (const mode of modes) {
     const view = mount();
-    const h = harness(enabled);
+    const h = harness();
     const context = { ...h.context(mode), divIds: {}, shouldTriggerAiTaskWriter: false, suggestReplyAbortRef: {} };
     const { useTaskDetailEditorEvents } = loader({ ...h.mocks,
       "@/hooks/MultiPages/useClickOutside": { default: () => {} },
@@ -92,7 +89,7 @@ test("targeted AI events deliver the prompt to comment writers instead of starti
       assert.equal(h.writer(), false);
       assert.deepEqual(h.actions, []);
       window.dispatchEvent(new window.CustomEvent("ai-trigger", { detail: { targetId: "test-editor", prompt: "rewrite this" } }));
-      const inline = enabled && mode !== "read-edit-description";
+      const inline = mode !== "read-edit-description";
       assert.equal(h.writer(), inline);
       assert.deepEqual(h.actions, inline ? [["prompt", { autoTrigger: true, initialPrompt: "rewrite this" }]] : [["chat", 123]]);
     } finally { view.close(); }
@@ -115,19 +112,19 @@ function stateMocks(h) {
   };
 }
 
-test("an open comment writer remains visible, including when the sidebar flag is also on", () => {
-  for (const enabled of [false, true]) for (const mode of modes) {
-    const h = harness(enabled);
+test("an open comment writer remains visible", () => {
+  for (const mode of modes) {
+    const h = harness();
     const { useTaskDetailEditorState } = loader(stateMocks(h))("src/components/RTE/useTaskDetailEditorState.tsx");
     const state = runHook(useTaskDetailEditorState, [{ mode, shouldTriggerAiTaskWriter: true }]);
-    assert.equal(state.shouldShowAiTaskWriter, enabled && mode !== "read-edit-description");
+    assert.equal(state.shouldShowAiTaskWriter, mode !== "read-edit-description");
   }
 });
 
 test("hidden popover triggers and mobile handoff visibility follow the editor mode", () => {
   const Empty = () => null;
-  for (const enabled of [false, true]) for (const mode of modes) {
-    const h = harness(enabled);
+  for (const mode of modes) {
+    const h = harness();
     const { TaskDetailEditorPanels } = loader({ ...h.mocks,
       "react-dom": { createPortal: child => child },
       "next/dynamic": { default: () => Empty },
@@ -145,10 +142,10 @@ test("hidden popover triggers and mobile handoff visibility follow the editor mo
     const element = runHook(TaskDetailEditorPanels, [context]);
     const children = element.props.children[0].props.children.props.children;
     const portal = children[2];
-    assert.equal(portal.props.hidden, !(enabled && mode !== "read-edit-description"));
+    assert.equal(portal.props.hidden, mode === "read-edit-description");
     children[3].props.onClick();
-    assert.equal(h.writer(), enabled && mode !== "read-edit-description");
-    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), enabled && mode !== "read-edit-description" ? [] : [["toggle"]]);
+    assert.equal(h.writer(), mode !== "read-edit-description");
+    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), mode !== "read-edit-description" ? [] : [["toggle"]]);
   }
 });
 
@@ -176,11 +173,11 @@ function globalHook(h) {
   })("src/hooks/Task Detail/useTaskDetailGlobalStates.ts").default;
 }
 
-test("global comment shortcuts restore inline edit modes; description and flag-off keep current routing", t => {
+test("global comment shortcuts restore inline edit modes; description keeps current routing", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  for (const enabled of [false, true]) for (const id of ["comment", "comment-0", "description-container"]) for (const refocus of [false, true]) {
+  for (const id of ["comment", "comment-0", "description-container"]) for (const refocus of [false, true]) {
     const view = mount();
-    const h = harness(enabled);
+    const h = harness();
     let api;
     function Hook() { api = globalHook(h)(task, '{"comments":[{"id":"456","creatorId":985}]}', {}, {}); return null; }
     try {
@@ -189,7 +186,7 @@ test("global comment shortcuts restore inline edit modes; description and flag-o
       target.id = id; target.tabIndex = 0; document.body.append(target);
       if (!refocus) target.focus();
       React.act(() => refocus ? api.refocusAndOpenTaskWriter(id) : api.CTRL_J_ENTER_Handler(true));
-      const inline = enabled && id !== "description-container";
+      const inline = id !== "description-container";
       assert.deepEqual(h.actions.filter(([kind]) => kind === "chat" || kind === "commands"), inline ? [] : refocus ? [["chat", 123]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
       if (inline) {
         React.act(() => t.mock.timers.tick(100));
@@ -198,13 +195,4 @@ test("global comment shortcuts restore inline edit modes; description and flag-o
       }
     } finally { view.close(); }
   }
-});
-
-test("bugfix definition releases to Everyone with a bounded rollback risk", () => {
-  const definition = loader()(`src/lib/flags/definitions/${flag}.ts`).default;
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.shippedOn, "2026-10-20");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
 });

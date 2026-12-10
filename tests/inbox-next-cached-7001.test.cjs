@@ -66,7 +66,7 @@ function fixture(t, { authenticatedId = 2343, inboxAccountId = 2343, cached = tr
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
     "@/store": { currentUserAtom: {} },
     "@/hooks/useFlag": { useFlag: key => {
-      assert.ok([flags.HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG, flags.HTPR_9922_DEFER_BOARD_WARMING_FLAG, flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG].includes(key), key);
+      assert.ok([flags.HTPR_9922_DEFER_BOARD_WARMING_FLAG, flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG].includes(key), key);
       return false;
     } },
     "@/lib/flags/keys": flags,

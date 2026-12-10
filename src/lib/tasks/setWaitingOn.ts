@@ -4,8 +4,6 @@ import { broadcastBoardChange, broadcastInboxChange, broadcastTaskChange } from 
 import { validateProjectMemberIds } from "@/lib/mcp/tasks/services";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import createActivity from "@/utils/controllers/activities/createActivity";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 import { actingAgentSelect } from "@/lib/agents/activityAttribution";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 
@@ -30,9 +28,6 @@ export async function setTaskWaitingOn({
   agentId?: string | null;
   teamScope?: AgentTokenTeamScope | null;
 }) {
-  if (blockerCommentId !== undefined && !(await isFeatureEnabled(HTPR_7724_BLOCKER_COMMENT_FLAG, currentUser.id))) {
-    return { status: 404, body: { message: "Blocker comments are not enabled" } };
-  }
 
   const task = await prisma.task.findFirst({
     where: {

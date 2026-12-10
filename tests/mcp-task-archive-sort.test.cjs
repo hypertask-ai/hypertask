@@ -90,7 +90,6 @@ function loadRoute(tasks = []) {
       isFeatureEnabled: async () => false,
     },
     "@/lib/flags/keys": {
-      HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: "htpr-7733-person-assignment-filter",
       HTPR_8340_ASSIGNEE_FILTER_VALIDATION_FLAG: "htpr-8340-assignee-filter-validation",
     },
     "@/lib/mcp/listQuery": {

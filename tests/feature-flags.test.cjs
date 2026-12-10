@@ -42,7 +42,7 @@ const prisma = {
       return row;
     },
     findMany: async () =>
-      listedRows ?? (row ? [{ key: "htpr-7318-ticket-chat-reminder", ...row }] : []),
+      listedRows ?? (row ? [{ key: "htpr-7518-agent-sidebar-chats", ...row }] : []),
     upsert: async ({ where, create, update }) => {
       const data = row ? update : create;
       row = { ...(row ?? {}), ...data, key: where.key, updatedAt: new Date() };
@@ -606,15 +606,15 @@ test("per-user flag responses distinguish QA from normal members", async () => {
 
 test("stored owner-only flags stay unavailable to QA until changed", async () => {
   row = { mode: "OWNER_ONLY", updatedAt: new Date() };
-  assert.equal(await flags.isFeatureEnabled("htpr-7318-ticket-chat-reminder", 6), true);
-  assert.equal(await flags.isFeatureEnabled("htpr-7318-ticket-chat-reminder", 985), false);
-  await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "OWNER_AND_QA");
-  assert.equal(await flags.isFeatureEnabled("htpr-7318-ticket-chat-reminder", 985), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 6), true);
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 985), false);
+  await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OWNER_AND_QA");
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 985), true);
 });
 
 test("database failures fail closed instead of becoming the default", async () => {
   readError = new Error("database unavailable");
-  await assert.rejects(flags.isFeatureEnabled("htpr-7318-ticket-chat-reminder", 6), /database unavailable/);
+  await assert.rejects(flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 6), /database unavailable/);
 });
 
 test("declared flags remain listed with ticket details and can be changed", async () => {
@@ -633,38 +633,38 @@ test("declared flags remain listed with ticket details and can be changed", asyn
     );
   });
 
-  const changed = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE");
+  const changed = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.equal(changed.mode, "EVERYONE");
-  assert.match(changed.description, /AI chat threads/);
-  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/7318");
-  assert.equal(await flags.isFeatureEnabled("htpr-7318-ticket-chat-reminder", 7), true);
+  assert.match(changed.description, /existing sidebar/);
+  assert.equal(changed.ticketUrl, "https://app.hypertask.ai/detail/project-15/7518");
+  assert.equal(await flags.isFeatureEnabled("htpr-7518-agent-sidebar-chats", 7), true);
 });
 
 test("switching to Everyone starts a fresh removal countdown", async () => {
   const before = Date.now();
-  const released = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE");
+  const released = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.ok(released.releasedAt.getTime() >= before);
 
   row.releasedAt = new Date("2026-01-01T00:00:00.000Z");
   row.removalTaskId = 4242;
-  const again = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE");
+  const again = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.equal(again.releasedAt.toISOString(), "2026-01-01T00:00:00.000Z");
   assert.equal(again.removalTaskId, 4242);
 
-  await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "OWNER_ONLY");
-  const rereleased = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE");
+  await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OWNER_ONLY");
+  const rereleased = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
   assert.ok(rereleased.releasedAt.getTime() >= before);
   assert.equal(rereleased.removalTaskId, null);
 });
 
 test("Keep pauses removal without moving the release date", async () => {
-  const released = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE");
-  const kept = await flags.setFeatureFlagKeep("htpr-7318-ticket-chat-reminder", true);
+  const released = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE");
+  const kept = await flags.setFeatureFlagKeep("htpr-7518-agent-sidebar-chats", true);
   assert.equal(kept.keep, true);
   assert.equal(kept.mode, "EVERYONE");
   assert.equal(kept.releasedAt.toISOString(), released.releasedAt.toISOString());
 
-  const resumed = await flags.setFeatureFlagKeep("htpr-7318-ticket-chat-reminder", false);
+  const resumed = await flags.setFeatureFlagKeep("htpr-7518-agent-sidebar-chats", false);
   assert.equal(resumed.keep, false);
   assert.equal(resumed.releasedAt.toISOString(), released.releasedAt.toISOString());
 
@@ -838,7 +838,7 @@ test("the retired comment shortcuts flag is hidden, immutable and enabled for ol
 test("ticket titles are only fetched when requested, and cover undeclared stored keys too", async () => {
   listedRows = [{ key: "htpr-1111-aaa", mode: "OFF", updatedAt: null }];
   taskRows = [
-    { uniqueIndex: 7318, title: "Ticket shows your own recent AI chats with one-click resume" },
+    { uniqueIndex: 7518, title: "Switch between AI chat and accepted board agents in the existing sidebar" },
     { uniqueIndex: 1111, title: "Some legacy ticket" },
   ];
 
@@ -846,8 +846,8 @@ test("ticket titles are only fetched when requested, and cover undeclared stored
   withoutTitles.forEach(({ ticketTitle }) => assert.equal(ticketTitle, null));
 
   const withTitles = await flags.listFeatureFlagModes({ includeTicketTitles: true });
-  const declared = withTitles.find(({ key }) => key === "htpr-7318-ticket-chat-reminder");
-  assert.equal(declared.ticketTitle, "Ticket shows your own recent AI chats with one-click resume");
+  const declared = withTitles.find(({ key }) => key === "htpr-7518-agent-sidebar-chats");
+  assert.equal(declared.ticketTitle, "Switch between AI chat and accepted board agents in the existing sidebar");
   const undeclaredStored = withTitles.find(({ key }) => key === "htpr-1111-aaa");
   assert.equal(undeclaredStored.ticketTitle, "Some legacy ticket");
 });
@@ -1070,7 +1070,7 @@ test("every registered flag has a valid kind and only registered explicit relate
 
 test("typed property writes are no longer listed as a rollout", async () => {
   const modes = await flags.listFeatureFlagModes();
-  assert.ok(modes.some((flag) => flag.key === "htpr-7318-ticket-chat-reminder"));
+  assert.ok(modes.some((flag) => flag.key === "htpr-7518-agent-sidebar-chats"));
   assert.equal(modes.some((flag) => flag.key === "htpr-6975-typed-writes"), false);
 });
 
@@ -1136,7 +1136,7 @@ test("owner userId check requires both the owner id and registered email", async
 });
 
 test("actor mode changes are audited inside the locked transaction, including an unstored default", async () => {
-  const key = "htpr-7318-ticket-chat-reminder";
+  const key = "htpr-7518-agent-sidebar-chats";
   const actor = { userId: 6, agentId: "runner-3", agentName: "Runner 3", reason: "https://app.hypertask.ai/detail/project-4060/215", source: "api" };
   const order = [];
   const originalLock = prisma.$executeRaw;
@@ -1165,7 +1165,7 @@ test("actor mode changes are audited inside the locked transaction, including an
 test("page audits use the user display name and retain the release countdown semantics", async () => {
   usersById.set(6, { displayName: "Valentin", email: "valentin.yeo@gmail.com" });
   const actor = { userId: 6, source: "page" };
-  const key = "htpr-7318-ticket-chat-reminder";
+  const key = "htpr-7518-agent-sidebar-chats";
   const released = await flags.setFeatureFlagMode(key, "EVERYONE", actor);
   assert.equal(released.lastChange.actorName, "Valentin");
   row.removalTaskId = 123;
@@ -1187,7 +1187,7 @@ test("a throwing verifier prevents flag reads, audits and upsert after the advis
   const read = t.mock.method(prisma.featureFlag, "findUnique");
   const audit = t.mock.method(prisma.featureFlagChange, "create");
   const upsert = t.mock.method(prisma.featureFlag, "upsert");
-  await assert.rejects(flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE", { userId: 6, source: "api" }, async (tx) => {
+  await assert.rejects(flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE", { userId: 6, source: "api" }, async (tx) => {
     assert.equal(tx, prisma);
     order.push("verify");
     throw failure;
@@ -1206,7 +1206,7 @@ test("a successful verifier runs before the flag read and upsert", async (t) => 
   t.mock.method(prisma, "$executeRaw", async () => { order.push("lock"); return 0; });
   t.mock.method(prisma.featureFlag, "findUnique", async (args) => { order.push("read"); return originalRead(args); });
   t.mock.method(prisma.featureFlag, "upsert", async (args) => { order.push("upsert"); return originalUpsert(args); });
-  const changed = await flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "OFF", undefined, async (tx) => {
+  const changed = await flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "OFF", undefined, async (tx) => {
     assert.equal(tx, prisma);
     order.push("verify");
   });
@@ -1217,12 +1217,12 @@ test("a successful verifier runs before the flag read and upsert", async (t) => 
 test("audit failure prevents the mode write", async () => {
   row = { mode: "OFF" };
   auditFails = true;
-  await assert.rejects(flags.setFeatureFlagMode("htpr-7318-ticket-chat-reminder", "EVERYONE", { userId: 6, source: "page" }), /audit unavailable/);
+  await assert.rejects(flags.setFeatureFlagMode("htpr-7518-agent-sidebar-chats", "EVERYONE", { userId: 6, source: "page" }), /audit unavailable/);
   assert.equal(row.mode, "OFF");
 });
 
 test("listing uses one latest-per-key audit query with agent, display name and email fallback", async () => {
-  const keys = ["htpr-7318-ticket-chat-reminder", "legacy-second", "legacy-third"];
+  const keys = ["htpr-7518-agent-sidebar-chats", "legacy-second", "legacy-third"];
   listedRows = keys.map((key) => ({ key, mode: "OFF" }));
   usersById.set(7, { displayName: "Page owner", email: "page@example.test" });
   changes = [
@@ -1252,7 +1252,7 @@ test("listing skips audit queries unless lastChange is explicitly requested", as
 });
 
 test("stored modes override registry defaults for declared and legacy keys in every reader", async () => {
-  for (const key of ["htpr-7318-ticket-chat-reminder", "legacy-stored"]) {
+  for (const key of ["htpr-7518-agent-sidebar-chats", "legacy-stored"]) {
     for (const mode of ["OFF", "OWNER_ONLY", "OWNER_AND_QA", "EVERYONE"]) {
       row = { key, mode };
       listedRows = [row];

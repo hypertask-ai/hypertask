@@ -8,7 +8,7 @@
 - `retired-image-generation` Retired image generation.
 - `agent-writing-rules` Agent writing rules.
 - `idle-comment-mic` With `htpr-6555-idle-comment-mic` on, the closed phone comment bar shows a microphone beside "Add a comment…". One tap starts dictation before the editor opens. The spoken text then opens the editor and is inserted. A tap on the placeholder while that recording runs does not open the editor. Desktop keeps "Tip: Hit CTRL+M to comment" and shows no idle microphone.
-- `blocker-comment` With `htpr-7724-blocker-comment` on, the comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker. The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task. Off hides the command and answers that blocker comments are not enabled.
+- `blocker-comment` The comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker (flag retired; always on). The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task.
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
 - `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
@@ -80,8 +80,8 @@ On desktop, confirm that bar has no microphone. The phone idle mic and the
 desktop composer mic share the id `create-comment-audio-button`, so prove
 absence with the phone placeholder (`_mbl`) or by viewport, never by id alone.
 
-With `htpr-7724-blocker-comment` on, mark one real comment, reload, and
-confirm the red outline. Unmark it. An activity row has no blocker command.
+Mark one real comment, reload, and confirm the red outline. Unmark it.
+An activity row has no blocker command.
 
 With `htpr-7858-comment-summary-reuse` on, run the summary job twice on an
 unchanged comment of at least 120 words. The second run returns the stored

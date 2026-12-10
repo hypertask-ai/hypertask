@@ -121,7 +121,6 @@ const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDe
   "./SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/components/PageComponents/TaskDetail/CommentAndDescription/SettledComposerSlot": { SettledComposerSlot: childrenOnly },
   "@/lib/flags/keys": { HTPR_6899_STABLE_LAYOUT_FLAG: "stable", HTPR_9890_TASK_DETAIL_LAYOUT_STABILITY_FLAG: FLAG },
-  "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
   "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
   "@/lib/contexts/mobileContext": { MobileViewContext },
   "next/dynamic": { default: () => noop },
