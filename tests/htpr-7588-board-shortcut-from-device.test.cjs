@@ -3,19 +3,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const { QueryClient } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 
-function load(relative) {
-  const compiled = ts.transpileModule(read(relative), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(require, exports);
-  return exports;
-}
+const load = (relative) => loadModule(relative);
 
 const target = load("src/lib/keyboard/boardShortcutTarget.ts");
 const userId = 2343;
