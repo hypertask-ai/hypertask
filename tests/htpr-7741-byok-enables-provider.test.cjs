@@ -1,31 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const providers = load(path.join(root, "src/lib/aiProviders.ts"));
 const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
 
-function moduleWithStubs(file, stubs) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports, Headers,
-    console: { error() {} },
-    require: (id) => {
-      if (Object.hasOwn(stubs, id)) return stubs[id];
-      throw new Error(`Unexpected dependency: ${id}`);
-    },
-  }, { filename });
-  return loaded.exports;
-}
+const moduleWithStubs = (file, stubs) => loadModule(file, stubs);
 
 function harness({ settings = {}, rows = {}, paid = true, owner = true, failSettings = false } = {}) {
   const state = { settings: structuredClone(settings), rows: structuredClone(rows) };
