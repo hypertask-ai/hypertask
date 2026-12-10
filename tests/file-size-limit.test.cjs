@@ -52,7 +52,7 @@ test("a legacy file one line past its frozen ceiling fails and at the ceiling pa
 test("a stale LEGACY_MAX_LINES entry fails when the file is gone or already under MAX_LINES", async () => {
   const { evaluateSizes, LEGACY_MAX_LINES, MAX_LINES } = await load();
   const gone = "src/app/api/ai/_lib/byokKeys.ts";
-  const shrinkable = "src/app/api/ai/_lib/aiFunding.ts";
+  const shrinkable = "src/app/api/ai/_lib/sharedAllowance.ts";
   const withoutGone = atCeilings(LEGACY_MAX_LINES).filter(({ file }) => file !== gone);
   assert.deepEqual(
     evaluateSizes(withoutGone).map(({ file, stale }) => [file, stale]),
