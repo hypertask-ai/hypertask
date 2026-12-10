@@ -65,6 +65,7 @@ for (const mobile of [false, true]) {
       "@/lib/errors/userError": { notifyError: noop },
       "../Common/Tooltip": { __esModule: true, default: () => null },
       "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
+      "./chatHeaderHelpers": require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     });
     const container = document.getElementById("root");
     const renderer = createRoot(container);
