@@ -206,7 +206,8 @@ test('pending card still exposes both actions and the failure slot is inline', (
 });
 test('Inbox mounts variant outside task Link; double-submit and task-only keyboard actions are guarded', () => {
   const code = source('src/components/notifications/inboxSplit/index.tsx');
-  assert.match(code, /boardAccessDecisions \|\| item.notification.type !== "AgentBoardAccessRequest"/);
+  assert.match(source('src/components/notifications/inboxSplit/inboxSplitHelpers.ts'), /showBoardAccessRequests\s*\|\|\s*item\.notification\.type !== "AgentBoardAccessRequest"/);
+  assert.match(code, /showBoardAccessRequests: boardAccessDecisions/);
   assert.match(code, /id=\{`inbox-\$\{notification.id\}`\}/);
   assert.match(code, /!clickTarget \|\| clickTarget.type === "AgentBoardAccessRequest"/); assert.match(code, /!selectedKeyboardRow.item.notification.task/);
   assert.match(source('src/components/notifications/NotificationRow.tsx'), /if \(submitting.current\) return/);
