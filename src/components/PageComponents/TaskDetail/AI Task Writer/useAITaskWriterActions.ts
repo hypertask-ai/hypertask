@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { KeyboardEvent, RefObject } from "react";
-import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
-import { buildTaskWriterPrompt } from "@/lib/ai/autoDescriptionSuggestion";
 import type { ITaskWriterAttachment, TAiMode } from "@/models/AI_Task_writer_model";
 import {
   applyWriterCreateTaskResult,
@@ -96,12 +94,6 @@ export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
       isRecording, showConfirmationModal],
   );
 
-  const handleMobileResend = useCallback(() => {
-    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
-    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
-    sendAIRequest(buildTaskWriterPrompt(userPrompt, taskTitle), "Thinking...");
-  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
-
   useEffect(() => {
     if (!isMobile) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -115,5 +107,5 @@ export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isMobile, isRecording, showConfirmationModal, handleEscape]);
 
-  return { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown, handleMobileResend };
+  return { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown };
 }

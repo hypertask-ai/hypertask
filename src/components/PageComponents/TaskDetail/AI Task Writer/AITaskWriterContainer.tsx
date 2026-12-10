@@ -165,11 +165,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
         if (onCreateTaskFailure) setMobileRequestFinished(true);
       }
     })();
-  }, [
-    autoTrigger, initialPrompt, isByokBlocked, isLoading, isMobileCreateFlow,
-    currentDisplayResponse, presentation, userPrompt, sendAIRequest,
-    onCreateTaskFailure, isUploadingAttachments,
-  ]);
+  }, [autoTrigger, initialPrompt, isByokBlocked, isLoading, isMobileCreateFlow, currentDisplayResponse, presentation, userPrompt, sendAIRequest, onCreateTaskFailure, isUploadingAttachments]);
 
   useEffect(() => {
     if (isLoading) {
@@ -187,10 +183,9 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
 
   const { handleEscape, handleAccept, onConfirmDiscard, onCancelDiscard } = useMemo(
     () => buildWriterActionHandlers(props, { currentDisplayResponse, getAttachments: () => getCurrentResponseItem()?.attachments, clearHistory, setShowConfirmationModal }),
-    [props.presentation, props.EscapeHandler, props.AISaveHandler, currentDisplayResponse, getCurrentResponseItem, clearHistory, setShowConfirmationModal],
-  );
+    [props.presentation, props.EscapeHandler, props.AISaveHandler, currentDisplayResponse, getCurrentResponseItem, clearHistory, setShowConfirmationModal]);
 
-  const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown, handleMobileResend } = useAITaskWriterActions({
+  const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown } = useAITaskWriterActions({
     props, aiMode, projectId, userPrompt, isLoading, isByokBlocked,
     isRecording: Boolean(isRecording), isUploadingAttachments, isApple, isMobile,
     isMobileCreateFlow, hasError, autoTrigger, initialPrompt, firstBrief,
@@ -198,6 +193,12 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
     onClickHandler, sendAIRequest, getCurrentResponseItem, clearHistory,
     setUserPrompt, setIsInitializing, promptRef: textAreaRef,
   });
+
+  const handleMobileResend = useCallback(() => {
+    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
+    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
+    void sendAIRequest(buildTaskWriterPrompt(userPrompt, taskTitle), "Thinking...");
+  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
 
   const headlineEl = (
     <AITaskWriterHeadline
