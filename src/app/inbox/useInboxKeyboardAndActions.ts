@@ -50,7 +50,7 @@ export const createInboxKeyDownHandler = (deps: KeyDownDeps) => async (e: Keyboa
     setTimeout(() => { document.getElementById("search-inbox-filter-input")?.focus(); }, 0);
     return;
   }
-  if (e.keyCode === KeyCodes.ESCAPE && !shouldPreventEscape {
+  if (e.keyCode === KeyCodes.ESCAPE && !shouldPreventEscape) {
     router.back();
     queryClient.refetchQueries({ queryKey: inboxConfig.navigation.queryKeys.inbox });
   }
