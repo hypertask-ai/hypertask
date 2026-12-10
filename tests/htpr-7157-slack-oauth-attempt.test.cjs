@@ -1,27 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
 const nextServer = require("next/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const SECRET = "slack-client-secret";
 const ORIGIN = "https://app.hypertask.ai";
 
-function load(relPath, stubs) {
-  const source = fs.readFileSync(path.join(root, relPath), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    if (request in stubs) return stubs[request];
-    if (request.startsWith("node:")) return require(request);
-    throw new Error(`Unexpected import in ${relPath}: ${request}`);
-  });
-  return mod.exports;
-}
+const load = (relPath, stubs) => loadModule(relPath, stubs);
 
 const oauthState = load("src/lib/slack/oauthState.ts", {});
 const authorize = load("src/lib/slack/authorize.ts", {});

@@ -4,23 +4,12 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const flagKey = "htpr-7530-keep-ai-chat-closed";
 const flagModule = { HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG: flagKey, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG: "htpr-7650-ai-chat-open-switches" };
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-function load(file, mocks) {
-  const loadedModule = { exports: {} };
-  const js = ts.transpileModule(read(file), { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022,
-  } }).outputText;
-  new Function("require", "module", "exports", js)((name) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    assert.ok(name.startsWith("react"), `unmocked dependency: ${name}`);
-    return require(name);
-  }, loadedModule, loadedModule.exports);
-  return loadedModule.exports;
-}
+const load = (file, mocks) => loadModule(file, mocks);
 
 test("the client-safe flag is an Everyone improvement with release risk", async () => {
   const filename = `src/lib/flags/definitions/${flagKey}.ts`;
