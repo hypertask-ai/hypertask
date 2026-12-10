@@ -1,26 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const fixFlag = "htpr-7585-ctrlj-waits-for-flags";
 
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", compiled)((specifier) => {
-    if (Object.hasOwn(mocks, specifier)) return { __esModule: true, ...mocks[specifier] };
-    assert.equal(specifier, "react", `unmocked dependency: ${specifier}`);
-    return React;
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
+const load = (relativePath, mocks) => loadModule(relativePath, mocks);
 
 async function withBoard({ apple = false, flags = {}, commandCenter = false }, check) {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "https://app.hypertask.ai/project/15" });
