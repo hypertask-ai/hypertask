@@ -89,7 +89,7 @@ test("the board and its task cards are not chat focus", () => {
 });
 
 const guardedPages = [
-  "src/app/inbox/Inbox.tsx",
+  "src/app/inbox/useInboxKeyboardAndActions.ts",
   "src/app/inbox/agent/AgentInbox.tsx",
   "src/app/starred/StarredComp.tsx",
   "src/app/pinned/PinnedComp.tsx",
