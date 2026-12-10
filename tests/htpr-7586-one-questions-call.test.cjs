@@ -9,7 +9,6 @@ const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
-const questionsFlag = "htpr-7317-ctrlj-ticket-questions";
 const intro = { taskId: 43, content: "I created QASA-43 from your note. Want me to refine it?" };
 const newQuestions = ["Which boards get the sidebar first?", "Add steps for the empty sidebar"];
 const genericQuestions = ["What is blocking this ticket?", "Who should take the next step?"];
@@ -40,7 +39,7 @@ async function withSidebar(options, check) {
   let questionsTaskId = options.questionsTaskId ?? null;
   let dataReady = options.dataReady ?? true;
   let session = { id: "s1", taskId: 43, messages: [] };
-  const flags = new Set([questionsFlag]);
+  const flags = new Set();
   for (const disabled of options.disabledFlags ?? []) flags.delete(disabled);
   const atoms = {
     currentProjectAtom: "project", inViewObjectAtom: "task", taskDetailNonEssentialReadyAtom: "ready",
@@ -53,7 +52,7 @@ async function withSidebar(options, check) {
     "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
-    "@/lib/flags/keys": { HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG: questionsFlag },
+    "@/lib/flags/keys": {},
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": {
       useAiChatContext: () => ({
         isDetailPage: true, currentSession: session, showWelcomeScreen: session.messages.length === 0,
@@ -216,11 +215,10 @@ test("MessageList leaves another task's marker intact", async () => {
   });
 });
 
-test("unrelated or non-question intros and disabled source flags do not suppress generic questions", async () => {
+test("unrelated or non-question intros do not suppress generic questions", async () => {
   for (const options of [
     { pendingIntro: { ...intro, taskId: 99 } },
     { pendingIntro: { ...intro, content: "I created 2 tickets from your note." } },
-    { pendingIntro: intro, disabledFlags: [questionsFlag] },
   ]) {
     await withSidebar(options, async (view) => {
       assert.deepEqual(view.requests, [request({ taskId: 43 })]);

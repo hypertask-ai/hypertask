@@ -3,24 +3,15 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { renderToStaticMarkup } = require("react-dom/server");
-const { root, loadTs } = require("./slack-app-fixtures.cjs");
+const { root } = require("./slack-app-fixtures.cjs");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const keys = loadTs("src/lib/flags/keys.ts");
-const marketplaceKey = keys.HTPR_6921_SLACK_MARKETPLACE_FLAG;
-const flags = loadTs("src/lib/flags.ts", {
-  "@/lib/prisma": { __esModule: true, default: { featureFlag: { findMany: async () => [] } } },
-  "@/lib/auth/getSessionUser": {},
-});
-
-function loadPage(relativePath, user, isFeatureEnabled) {
+function loadPage(relativePath, user) {
   const mocks = {
     "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
     "next/headers": { headers: async () => new Headers() },
     "@/lib/auth/serverUser": { getServerCookieUser: async () => user },
     "@/lib/auth/requestBaseUrl": { getRequestBaseUrl: () => "https://app.hypertask.ai" },
-    "@/lib/flags": { isFeatureEnabled },
-    "@/lib/flags/keys": keys,
     "@/lib/slack/authorize": {
       SLACK_BOT_SCOPES: ["commands"],
       buildSlackAuthorizeUrl: () => new URL("https://slack.com/oauth/v2/authorize"),
@@ -32,34 +23,8 @@ function loadPage(relativePath, user, isFeatureEnabled) {
 const supportPath = "src/app/slack/support/page.tsx";
 const installPath = "src/app/add-to-slack/page.tsx";
 
-test("Marketplace flag defaults to Everyone and Off hides the public support page", async () => {
-  assert.equal(marketplaceKey, "htpr-6921-slack-marketplace");
-  assert.ok(flags.FEATURE_FLAG_KEYS.includes(marketplaceKey));
-  const db = {
-    featureFlag: { findUnique: async () => null, findMany: async () => [] },
-    user: { findUnique: async ({ where }) => ({ email: where.id === 6 ? "valentin.yeo@gmail.com" : "valentin@hypertask.ai" }) },
-  };
-  const entry = (await flags.listFeatureFlagModes()).find(({ key }) => key === marketplaceKey);
-  assert.equal(entry.mode, "EVERYONE");
-  assert.deepEqual(await Promise.all([6, 985, 7, -1].map(id => flags.isFeatureEnabled(marketplaceKey, id, db))), [true, true, true, true]);
-  db.featureFlag.findUnique = async () => ({ mode: "OFF" });
-  assert.equal(await flags.isFeatureEnabled(marketplaceKey, 6, db), false);
-});
-
-test("support calls notFound on the server when its flag is off for signed-in or anonymous visitors", async () => {
-  for (const user of [null, { id: 6 }, { id: 985 }]) {
-    const calls = [];
-    const page = loadPage(supportPath, user, async (...args) => { calls.push(args); return false; });
-    await assert.rejects(page(), /NOT_FOUND/);
-    assert.deepEqual(calls, [[marketplaceKey, user?.id ?? -1]]);
-  }
-});
-
-test("support renders anonymously when enabled and includes setup, retention, uninstall, and existing support email", async () => {
-  const calls = [];
-  const page = loadPage(supportPath, null, async (...args) => { calls.push(args); return true; });
-  const html = renderToStaticMarkup(await page());
-  assert.deepEqual(calls, [[marketplaceKey, -1]]);
+test("support renders anonymously and includes setup, retention, uninstall, and existing support email", async () => {
+  const html = renderToStaticMarkup(await loadPage(supportPath, null)());
   for (const copy of ["/ht connect", "/ht disconnect", "automatically", "8,000 bytes", "24 hours", "no expiry", "not immediately purged", "organization-wide installs are not supported", "mailto:help@hypertask.ai"]) {
     assert.ok(html.includes(copy), copy);
   }
@@ -67,24 +32,16 @@ test("support renders anonymously when enabled and includes setup, retention, un
   assert.ok(existingSupport.includes("mailto:help@hypertask.ai"));
 });
 
-test("Add to Slack renders for every visitor and gates only Marketplace links", async () => {
-  for (const enabled of [false, true]) {
-    const calls = [];
-    const page = loadPage(installPath, { id: 985 }, async (key, userId) => {
-      calls.push([key, userId]);
-      return key === marketplaceKey && enabled;
-    });
-    const html = renderToStaticMarkup(await page());
+test("Add to Slack renders for every visitor with the Marketplace links", async () => {
+  for (const user of [null, { id: 985 }]) {
+    const html = renderToStaticMarkup(await loadPage(installPath, user)());
     assert.match(html, /Support the \/ht slash command/);
     assert.ok(html.includes("Add to Slack"));
-    assert.deepEqual(calls, [[marketplaceKey, 985]]);
     for (const href of ["https://hypertask.ai/privacy/", "https://hypertask.ai/terms/", "/slack/support"]) {
-      assert.equal(html.includes(`href="${href}"`), enabled, href);
+      assert.equal(html.includes(`href="${href}"`), true, href);
     }
     assert.doesNotMatch(html, /\/hypertask\b(?!\.)/);
   }
-  const html = renderToStaticMarkup(await loadPage(installPath, null, async () => false)());
-  assert.ok(html.includes("Add to Slack"));
 });
 
 test("support is exempt from signed-out and incomplete-onboarding redirects, without exposing sibling routes", () => {

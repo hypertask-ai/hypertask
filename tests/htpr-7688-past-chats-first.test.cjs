@@ -22,7 +22,6 @@ function load(file, mocks = {}) {
   return loaded.exports;
 }
 
-const flag = load("src/lib/flags/definitions/htpr-7688-past-chats-first.ts");
 const chip = load("src/lib/agentStatus/chip.ts");
 const availability = load("src/lib/agents/chatAvailability.ts");
 
@@ -61,7 +60,7 @@ const agents = [
   { id: "heartbeat", displayName: "Heartbeat runner", status: "connected", deliveryMode: "polling", runtimeType: "EXTERNAL" },
 ];
 
-function menu({ enabled = true, paging = false, mobile = false } = {}) {
+function menu({ paging = false, mobile = false } = {}) {
   const state = hooks();
   const selections = [], targets = [];
   let closed = 0, focused = 0, loads = 0;
@@ -72,10 +71,7 @@ function menu({ enabled = true, paging = false, mobile = false } = {}) {
   const { AgentSidebarChatCommands } = load("src/components/AI_CHAT/AgentSidebarChatCommands.tsx", {
     react: { ...state.react, useContext: () => mobile },
     "lucide-react": require("lucide-react"),
-    "@/hooks/useFlag": { useFlag: key => {
-      if (key === "htpr-8334-multi-chat-windows") return false; assert.equal(key, flag.HTPR_7688_PAST_CHATS_FIRST_FLAG); return enabled;
-    } },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": flag,
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => history },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
@@ -93,7 +89,7 @@ function menu({ enabled = true, paging = false, mobile = false } = {}) {
   };
 }
 
-test("flag on lists AI chat, five newest personal titles, Show N more, then agents in the existing desktop and mobile rows", () => {
+test("lists AI chat, five newest personal titles, Show N more, then agents in the existing desktop and mobile rows", () => {
   for (const paging of [false, true]) for (const mobile of [false, true]) {
     const view = menu({ paging, mobile });
     const rows = view.render();
@@ -143,16 +139,6 @@ test("Show more loads remaining paged history without closing or selecting a con
   assert.deepEqual(view.selections, []);
 });
 
-test("flag off preserves AI and agent-only rows, legacy status words and agent selection", () => {
-  const view = menu({ enabled: false });
-  view.history.hasMoreSessions = true;
-  const rows = view.render();
-  assert.deepEqual(rows.commandLists.map(row => row.name), ["AI chat", "Runner · working · webhook", "Quiet runner · offline", "Heartbeat runner · connected · polling"]);
-  rows.onClickHandler(rows.commandLists.find(row => row.key === "quiet"));
-  assert.deepEqual(view.targets, [{ kind: "native-agent", agent: agents[1] }]);
-  assert.deepEqual(view.selections, []);
-});
-
 function sidebar(initialSession = { id: "remembered", agentId: null }, { createSession = () => assert.fail("An explicit saved chat must not create a replacement") } = {}) {
   let shortcutOptions;
   const events = [];
@@ -171,7 +157,6 @@ function sidebar(initialSession = { id: "remembered", agentId: null }, { createS
     "@/lib/flags/definitions/htpr-7766-chat-shortcuts": { HTPR_7766_CHAT_SHORTCUTS_FLAG: "htpr-7766-chat-shortcuts" },
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: (options) => { shortcutOptions = options; return { enabled: true }; } },
     "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": flag,
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
@@ -239,7 +224,7 @@ test("an in-flight native open cannot overwrite an explicit saved-chat selection
   } finally { global.fetch = originalFetch; }
 });
 
-function roster(enabled) {
+function roster() {
   const queries = [], snapshots = [], flagReads = [];
   const now = Date.now();
   const rosterAgents = ["working", "quiet", "stale", "done", "denied", "foreign-native"].map(id => ({
@@ -269,8 +254,8 @@ function roster(enabled) {
     "@/lib/agents/chatService": { openAgentChat: noop }, "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
     "@/lib/agents/chatAvailability": availability,
     "@/utils/controllers/agents/boardMembers": { getAgentTeamIds: async () => new Map() },
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { flagReads.push([key, userId]); return enabled; } },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": flag, "@/lib/agentStatus/chip": chip,
+    "@/lib/flags": { isFeatureEnabled: async (key, userId) => { flagReads.push([key, userId]); return true; } },
+    "@/lib/agentStatus/chip": chip,
     "@/lib/flags/definitions/htpr-7742-agent-chat-all": { HTPR_7742_AGENT_CHAT_ALL_FLAG: "htpr-7742-agent-chat-all" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/api/rateLimit": { checkRestRateLimit: noop }, "@/lib/agentRuns/service": { browserMutationIsSameOrigin: noop },
@@ -284,7 +269,7 @@ function roster(enabled) {
 }
 
 test("roster batches authorized agent IDs once and marks only fresh ACTIVE runs working", async () => {
-  const view = roster(true);
+  const view = roster();
   const before = Date.now();
   const response = await view.get();
   const after = Date.now();
@@ -293,7 +278,7 @@ test("roster batches authorized agent IDs once and marks only fresh ACTIVE runs 
   assert.deepEqual(body.agents.map(agent => [agent.id, agent.status, agent.deliveryMode]), [
     ["working", "working", "webhook"], ["quiet", null, "polling"], ["stale", null, null], ["done", null, null],
   ]);
-  assert.deepEqual(view.flagReads, [[flag.HTPR_7688_PAST_CHATS_FIRST_FLAG, 6], ["htpr-7742-agent-chat-all", 6]]);
+  assert.deepEqual(view.flagReads, [["htpr-7742-agent-chat-all", 6]]);
   assert.equal(view.queries.length, 1);
   const query = view.queries[0];
   assert.deepEqual(query.where.agentId.in, ["working", "quiet", "stale", "done"]);
@@ -303,23 +288,6 @@ test("roster batches authorized agent IDs once and marks only fresh ACTIVE runs 
   assert.deepEqual(query.select, { agentId: true });
   assert.deepEqual(query.distinct, ["agentId"]);
   assert.deepEqual(view.snapshots, [], "heartbeat/runtime snapshots must not decide working status with the fix on");
-});
-
-test("flag-off roster retains runtime and heartbeat status and never queries active runs", async () => {
-  const view = roster(false);
-  const body = await (await view.get()).json();
-  assert.deepEqual(body.agents.map(agent => [agent.id, agent.status]), [["working", "waiting"], ["quiet", "connected"], ["stale", "offline"], ["done", "offline"]]);
-  assert.deepEqual(view.queries, []);
-  assert.deepEqual(view.snapshots, ["working", "quiet", "stale", "done"]);
-});
-
-test("the ticket bugfix flag defaults to Everyone with the agreed ship date and small release risk", () => {
-  assert.equal(flag.default.key, "htpr-7688-past-chats-first");
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.shippedOn, "2026-10-23");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.ok(flag.default.releaseRisk.reason.length > 0);
 });
 
 test("native-to-AI new-chat shortcut creates one session and external targets disable native keys", async () => {

@@ -6,7 +6,6 @@ const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const questionsFlag = "htpr-7317-ctrlj-ticket-questions";
 const chipsFlag = "htpr-7979-action-chips";
 const savedIntro = (id) => ({ id, role: "assistant", content: "I created QASA-3581 from your note. Want me to refine it?" });
 const intro = (taskId) => ({ id: `compose-task-${taskId}`, role: "assistant", content: `I created QASA-${taskId} from your note. Want me to refine it?` });
@@ -24,7 +23,7 @@ const mocks = {
   "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
   "@/lib/ai/chipEvents": { signalAiChip: () => {} },
   "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
-  "@/lib/flags/keys": { HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG: questionsFlag, HTPR_7979_ACTION_CHIPS_FLAG: chipsFlag },
+  "@/lib/flags/keys": { HTPR_7979_ACTION_CHIPS_FLAG: chipsFlag },
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
   "./MessageItem": { MessageItem: ({ message }) => React.createElement("div", { "data-message": message.id }, message.content) },
@@ -61,7 +60,7 @@ async function renderList() {
 }
 
 test("now refused: the previous Ctrl+J ticket's session shown while a new ticket is in view sends no questions request", async () => {
-  flags = new Set([questionsFlag]);
+  flags = new Set();
   viewedTaskId = 67988;
   session = { id: "old", taskId: 67986, messages: [intro(67986)] };
   const view = await renderList();
@@ -70,7 +69,7 @@ test("now refused: the previous Ctrl+J ticket's session shown while a new ticket
 });
 
 test("still allowed: the new ticket's own session asks once and shows its questions", async () => {
-  flags = new Set([questionsFlag]);
+  flags = new Set();
   viewedTaskId = 67988;
   session = { id: "new", taskId: 67988, messages: [intro(67988)] };
   const view = await renderList();
@@ -79,7 +78,7 @@ test("still allowed: the new ticket's own session asks once and shows its questi
 });
 
 test("still allowed: with no ticket in view the session's questions load as today", async () => {
-  flags = new Set([questionsFlag]);
+  flags = new Set();
   viewedTaskId = null;
   session = { id: "board", taskId: 67986, messages: [intro(67986)] };
   const view = await renderList();
@@ -87,7 +86,7 @@ test("still allowed: with no ticket in view the session's questions load as toda
 });
 
 test("still allowed: a manual chat whose saved intro lost its local id still shows the new ticket's questions", async () => {
-  flags = new Set([questionsFlag, chipsFlag]);
+  flags = new Set([chipsFlag]);
   viewedTaskId = 83662;
   originalNote = { taskId: 83662, note: "Search is slow on Safari" };
   session = { id: "manual", taskId: null, messages: [savedIntro("server-1"), savedIntro("server-2")] };
@@ -98,7 +97,7 @@ test("still allowed: a manual chat whose saved intro lost its local id still sho
 });
 
 test("now refused: a saved intro with no remembered new ticket sends no questions request", async () => {
-  flags = new Set([questionsFlag, chipsFlag]);
+  flags = new Set([chipsFlag]);
   viewedTaskId = 83662;
   originalNote = null;
   session = { id: "manual", taskId: null, messages: [savedIntro("server-1"), savedIntro("server-2")] };
@@ -108,7 +107,7 @@ test("now refused: a saved intro with no remembered new ticket sends no question
 });
 
 test("now refused: with the action chips flag off a saved intro with a remembered ticket sends no request", async () => {
-  flags = new Set([questionsFlag]);
+  flags = new Set();
   viewedTaskId = 83662;
   originalNote = { taskId: 83662, note: "Search is slow on Safari" };
   session = { id: "manual", taskId: null, messages: [savedIntro("server-1"), savedIntro("server-2")] };
@@ -118,7 +117,7 @@ test("now refused: with the action chips flag off a saved intro with a remembere
 });
 
 test("still allowed: a session still bound to the clicked older ticket shows the viewed new ticket's questions", async () => {
-  flags = new Set([questionsFlag, chipsFlag]);
+  flags = new Set([chipsFlag]);
   viewedTaskId = 83662;
   originalNote = { taskId: 83662, note: "Search is slow on Safari" };
   session = { id: "bound", taskId: 83600, messages: [savedIntro("server-1"), savedIntro("server-2")] };
@@ -129,7 +128,7 @@ test("still allowed: a session still bound to the clicked older ticket shows the
 });
 
 test("now refused: a session bound to the older ticket sends no request while a third ticket is in view", async () => {
-  flags = new Set([questionsFlag, chipsFlag]);
+  flags = new Set([chipsFlag]);
   viewedTaskId = 83700;
   originalNote = { taskId: 83662, note: "Search is slow on Safari" };
   session = { id: "bound", taskId: 83600, messages: [savedIntro("server-1"), savedIntro("server-2")] };

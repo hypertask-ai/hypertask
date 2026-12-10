@@ -22,7 +22,6 @@ import { ChevronLeft, ChevronRight, Search, Settings2, X } from "lucide-react";
 import {
   INotification,
   ISavedContent,
-  ITask,
   IUser,
   QueryParams,
   TRemoveFromInboxMode,
@@ -81,7 +80,6 @@ import InboxZeroState from "@/components/Common/InboxZeroState";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 
 import { useWarmProjectsAllQuery } from "@/hooks/Homepage/useGetBoards";
-import { resolveInboxFocusScroll } from "@/lib/inboxFocusScroll";
 import SplitTitle from "@/components/notifications/inboxSplit/SplitTitle";
 import InboxZeroSheet from "@/components/notifications/InboxZeroSheet";
 import { DEFAULT_INBOX_ZERO_RULES, type InboxZeroRules } from "@/lib/inboxZero";
@@ -108,6 +106,7 @@ import {
   shouldResumeInboxRow,
 } from "@/lib/inboxKeyboardNavigation";
 import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
+import { matchesInboxSearch, reconcileInboxRows, resolveCreateTaskSeed, resolveInboxGoTarget, resolveInboxTabTarget, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
 
 const Inbox = ({
   currentUser,
@@ -276,11 +275,7 @@ const Inbox = ({
     if (!keyword) return tutorialFiltered;
 
     return tutorialFiltered.map((notifications) =>
-      notifications.filter(
-        (notification) =>
-          notification.task?.title?.toLowerCase().includes(keyword) ||
-          notification.task?.ticketNumber?.toLowerCase().includes(keyword),
-      ),
+      notifications.filter((notification) => matchesInboxSearch(notification, keyword)),
     );
   }, [__notifications, inboxSearch, tutorialInboxNotificationIds]);
   const [_notifications, setNotifications] = useState<INotification[] | undefined>(() => inboxDocument?.data.payload.structuredData.data[inboxDocument.selection.split ?? 0]);
@@ -369,53 +364,16 @@ const Inbox = ({
     }
 
     if (e.keyCode === KeyCodes.G) {
-      const now = new Date().getTime();
-      lastgClick.current = now;
+      lastgClick.current = new Date().getTime();
     }
 
-    if (e.keyCode === KeyCodes.I) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < inboxConfig.scroll.debounceGKeyMs
-      ) {
-        lastgClick.current = null;
+    const goTarget = resolveInboxGoTarget(e.keyCode, new Date().getTime(), lastgClick.current, inboxConfig.scroll.debounceGKeyMs);
+    if (goTarget !== null) {
+      lastgClick.current = null;
+      if (goTarget === "defaultSplit")
         navigateTabs(inboxConfig.navigation.defaultSplitIndex);
-      }
-    }
-
-    if (e.keyCode === KeyCodes.C) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < inboxConfig.scroll.debounceGKeyMs
-      ) {
-        lastgClick.current = null;
-        navigate("Calendar");
-        return;
-      }
-    }
-
-    if (e.keyCode === KeyCodes.D) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < inboxConfig.scroll.debounceGKeyMs
-      ) {
-        lastgClick.current = null;
-        navigate("Drafts");
-        return;
-      }
-    }
-
-    if (e.keyCode === KeyCodes.U) {
-      const now = new Date().getTime();
-      if (
-        lastgClick.current &&
-        now - lastgClick.current < inboxConfig.scroll.debounceGKeyMs
-      ) {
-        lastgClick.current = null;
-        navigate("Scheduled");
+      else {
+        navigate(goTarget);
         return;
       }
     }
@@ -427,22 +385,7 @@ const Inbox = ({
 
     if (e.keyCode === KeyCodes.TAB) {
       e.preventDefault();
-
-      let newValue;
-      if (e.shiftKey) {
-        newValue =
-          globalFocus.currSplit !== 0
-            ? globalFocus.currSplit - 1
-            : _notificationsTQ?.structuredData?.data.length - 1;
-      } else {
-        newValue =
-          globalFocus.currSplit !==
-          _notificationsTQ?.structuredData?.data.length - 1
-            ? globalFocus.currSplit + 1
-            : 0;
-      }
-
-      navigateTabs(newValue);
+      navigateTabs(resolveInboxTabTarget(globalFocus.currSplit, _notificationsTQ?.structuredData?.data.length ?? 0, e.shiftKey));
     }
   };
 
@@ -538,39 +481,14 @@ const Inbox = ({
   };
 
   const toggleCreateTask = useCallback(() => {
-    if (!visibleNotifications || visibleNotifications.length === 0)
-      return toggleCreateTaskGlobally();
-    if (
-      !visibleNotifications[globalFocus.currSplit] ||
-      visibleNotifications[globalFocus.currSplit].length === 0
-    )
-      return toggleCreateTaskGlobally();
-    const task: ITask =
-      visibleNotifications[globalFocus.currSplit][globalFocus.currIdx].task;
-    toggleCreateTaskGlobally({
-      sectionId: task.sectionId!,
-      sectionTitle: task.section,
-      position: "top",
-      projectId:
-        visibleNotifications[globalFocus.currSplit][globalFocus.currIdx]
-          .projectId,
-    });
+    const seed = resolveCreateTaskSeed(visibleNotifications, globalFocus.currSplit, globalFocus.currIdx);
+    if (seed) toggleCreateTaskGlobally(seed);
+    else toggleCreateTaskGlobally();
   }, [_notifications, globalFocus, visibleNotifications]);
 
   const createSubTask = useCallback(() => {
-    if (!_notifications) return;
-    if (!_notifications[globalFocus.currIdx]) return;
-    const task: ITask = _notifications[globalFocus.currIdx].task;
-    toggleCreateTaskGlobally({
-      sectionId: task.sectionId!,
-      sectionTitle: task.section,
-      position: "top",
-      parentTask: {
-        title: task.title,
-        id: task.id,
-        ticketNumber: task.ticketNumber,
-      },
-    });
+    const seed = resolveSubTaskSeed(_notifications, globalFocus.currIdx);
+    if (seed) toggleCreateTaskGlobally(seed);
   }, [_notifications, globalFocus]);
 
   const htcCallbackHandler = (payload: any, mode: string) => {
@@ -611,92 +529,16 @@ const Inbox = ({
     });
   }, [inboxSearch, visibleNotifications, setGlobalFocus]);
 
-  const initialScroll = async () => {
-    if (visibleNotifications) {
-      if (!visibleNotifications[globalFocus.currSplit])
-        setGlobalFocus({
-          currSplit: inboxConfig.navigation.defaultSplitIndex,
-          currIdx: 0,
-        });
-      const notificationId =
-        visibleNotifications[globalFocus.currSplit][initialIndexReset]?.id;
-      const element = document.getElementById(`inbox-${notificationId}`);
-      if (element) {
-        if (window.innerWidth < 760) {
-          element.scrollIntoView({
-            block: "center",
-            behavior: inboxConfig.scroll.mobileBehavior,
-          });
-        } else {
-          element.scrollIntoView({
-            block: "center",
-            behavior: inboxConfig.scroll.desktopBehavior,
-          });
-        }
-      }
-    }
-  };
+  const initialScroll = async () =>
+    scrollInboxToInitialRow(visibleNotifications, globalFocus.currSplit, initialIndexReset, setGlobalFocus);
 
   const lastFocusedNotificationId = useRef<string | null>(null);
 
-  const newCommentsHandler = () => {
-    try {
-      const splits = _notificationsTQ?.structuredData?.data;
-      let effectiveSplit = globalFocus?.currSplit ?? 0;
-
-      if (splits && !splits[effectiveSplit]) {
-        effectiveSplit = inboxConfig.navigation.defaultSplitIndex;
-        setGlobalFocus({ currSplit: effectiveSplit, currIdx: 0 });
-      } else if (trigger === "ShowAll" && splits) {
-        effectiveSplit = splits.length - 1;
-        setGlobalFocus({ currSplit: effectiveSplit, currIdx: 0 });
-      }
-
-      _setNotifications(_notificationsTQ?.structuredData?.data);
-      setNotifications(_notificationsTQ?.structuredData?.data[0]);
-      _notificationsTQ?.structuredData?.data[0] &&
-        _notificationsTQ?.structuredData?.data[0][globalFocus.currIdx ?? 0] &&
-        setSelectedInbox(
-          _notificationsTQ?.structuredData?.data[0][globalFocus.currIdx ?? 0],
-        );
-
-      const focusedNotification =
-        splits?.[effectiveSplit]?.[globalFocus.currIdx ?? 0];
-      const focusedNotificationId = focusedNotification
-        ? String(focusedNotification.id)
-        : null;
-      const previousFocusedNotificationId = lastFocusedNotificationId.current;
-      lastFocusedNotificationId.current = focusedNotificationId;
-      const focusedRowStillListed =
-        previousFocusedNotificationId !== null &&
-        splits?.[effectiveSplit]?.some(
-          (notification) => String(notification.id) === previousFocusedNotificationId,
-        ) === true;
-
-      const inboxElement = focusedNotificationId
-        ? document.getElementById(`inbox-${focusedNotificationId}`)
-        : null;
-      const focusScroll = resolveInboxFocusScroll({
-        keepsScroll: true,
-        focusedRowStillListed,
-      });
-      if (!focusScroll.scroll) return;
-      if (!inboxElement)
-        document.getElementById(`tab-${effectiveSplit}`)?.scrollIntoView({
-          behavior: "instant" as ScrollBehavior,
-          inline: "center",
-          block: focusScroll.block,
-        });
-      else {
-        inboxElement.scrollIntoView({
-          behavior: "instant" as ScrollBehavior,
-          block: focusScroll.block,
-        });
-      }
-    } catch (error) {
-      console.log("🚀 ~ newCommentsHandler ~ error:", error);
-    }
-  };
+  const newCommentsHandler = () =>
+    reconcileInboxRows(
+      _notificationsTQ?.structuredData?.data, globalFocus?.currSplit, globalFocus.currIdx, trigger,
+      setGlobalFocus, _setNotifications, setNotifications, setSelectedInbox, lastFocusedNotificationId,
+    );
 
   const initialDocumentRows = useRef(inboxDocument?.data.payload.structuredData.data);
   useEffect(() => {

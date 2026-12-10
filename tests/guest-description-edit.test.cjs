@@ -117,7 +117,7 @@ test("the guest component path requests editing synchronously without changing e
     component.indexOf("const handleDesktopClick"),
     component.indexOf("  return ("),
   );
-  assert.match(singleClickHandler, /doubleClickToEdit && !isTaskDetailEditTarget\(event\.target, event\.currentTarget\)/);
+  assert.match(singleClickHandler, /!isTaskDetailEditTarget\(event\.target, event\.currentTarget\)/);
   assert.doesNotMatch(singleClickHandler, /if \(doubleClickToEdit\) return;/);
   assert.match(singleClickHandler, /shouldEnterGuestDescriptionEdit/);
   assert.match(singleClickHandler, /editGuestDescriptionHandler\(\);/);

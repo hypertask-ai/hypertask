@@ -1,12 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 test("quick-entry Escape cancels only the card, discards its text, and never submits", async (t) => {
   const dom = new JSDOM("<!doctype html><div id='root'></div>", {
@@ -35,7 +31,7 @@ test("quick-entry Escape cancels only the card, discards its text, and never sub
     "next/navigation": { useRouter: () => ({ refresh: () => {} }) },
     "../MultiPages/useAddDeleteTaskInBoards": { default: () => ({ createItem: async () => { submitted++; return true; } }) },
     "../RecoilRoot/useHypertasksRecoilStates": { default: () => ({ toggleCreateTaskGlobally: () => assert.fail("full editor must not open") }) },
-    "@/models/CreateTaskModalModels/model": require("jiti").createJiti(__filename, { alias: { "@": path.join(root, "src") } })(path.join(root, "src/models/CreateTaskModalModels/model.ts")),
+    "@/models/CreateTaskModalModels/model": loadModule("src/models/CreateTaskModalModels/model.ts"),
     "@/lib/constants": { default: {} },
     "@/lib/contexts/deviceContext": { useDeviceContext: () => false },
     "@/utils/helperFunctions/helperFunctions": { returnIfModalOrInputActive: () => document.activeElement?.tagName === "INPUT" },
@@ -48,17 +44,7 @@ test("quick-entry Escape cancels only the card, discards its text, and never sub
     "react-hot-toast": { default: () => {} },
     "@/lib/httpClient": { postJson: () => assert.fail("cancellation must not write") },
   };
-  function load(relativePath) {
-    const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-    }).outputText;
-    const loaded = { exports: {} };
-    new Function("require", "module", "exports", compiled)(
-      (specifier) => mocks[specifier] ? { __esModule: true, ...mocks[specifier] } : require(specifier),
-      loaded, loaded.exports,
-    );
-    return loaded.exports.default;
-  }
+  const load = (relativePath) => loadModule(relativePath, mocks).default;
   const useSections = load("src/hooks/Homepage/useSections.ts");
   const NewTask = load("src/components/Common/newTask.tsx");
   const populatedItems = [{ id: 101, ranking: "a" }, { id: 102, ranking: "b" }];

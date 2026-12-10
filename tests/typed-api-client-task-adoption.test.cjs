@@ -1,10 +1,7 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const flush = () => new Promise(setImmediate);
 
 function ui(file, data, error) {
@@ -28,14 +25,13 @@ function ui(file, data, error) {
     "@/lib/constants/APIRouteConstants": { taskDescriptionVersionsRoute: (id) => `/api/tasks/${id}/description-versions`, taskDescriptionRestoreRoute: (id) => `/api/tasks/${id}/description-restore` },
     "@/lib/cycles": { cycleDateRange: () => "date range" },
   };
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("require", "module", "exports", javascript)((name) => {
-    if (mocks[name]) return { __esModule: true, ...mocks[name] };
-    if (name === "react/jsx-runtime") return require(name);
-    return new Proxy({}, { get: (_, property) => property === "__esModule" ? true : String(property) });
-  }, loadedModule, loadedModule.exports);
-  return { calls, states, effects, timers, toasts, render: (props) => { cursor = 0; return loadedModule.exports.default(props); } };
+  const fallback = new Proxy({}, { get: (_, property) => property === "__esModule" ? true : String(property) });
+  const stubs = new Proxy(mocks, {
+    has: (_, name) => name !== "react/jsx-runtime",
+    get: (target, name) => Object.hasOwn(target, name) ? target[name] : fallback,
+  });
+  const loadedModule = loadModule(file, stubs);
+  return { calls, states, effects, timers, toasts, render: (props) => { cursor = 0; return loadedModule.default(props); } };
 }
 function elements(tree) {
   if (!tree || typeof tree !== "object") return [];

@@ -44,7 +44,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 A missing `view=rooms` makes `/agents/chat` redirect to the direct-chat sidebar
 (`src/app/agents/chat/page.tsx:29`); embedded board chat hides the rooms link on purpose
-(`src/components/AI_CHAT/AI_Chat_Sidebar.tsx:407`); membership scopes disappear; expired
+(`src/components/AI_CHAT/AI_Chat_Sidebar.tsx:415`); membership scopes disappear; expired
 sessions look empty.
 
 ### What proof to collect

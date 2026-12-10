@@ -4,8 +4,6 @@ import Link from "next/link";
 
 import { getRequestBaseUrl } from "@/lib/auth/requestBaseUrl";
 import { getServerCookieUser } from "@/lib/auth/serverUser";
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_6921_SLACK_MARKETPLACE_FLAG } from "@/lib/flags/keys";
 import { SLACK_BOT_SCOPES, buildSlackAuthorizeUrl } from "@/lib/slack/authorize";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +26,6 @@ const SCOPE_PURPOSES: Record<string, string> = {
 
 export default async function AddToSlackPage() {
   const user = await getServerCookieUser();
-  const marketplaceEnabled = await isFeatureEnabled(
-    HTPR_6921_SLACK_MARKETPLACE_FLAG,
-    user?.id ?? -1,
-  );
   const headerList = await headers();
   const authorizeUrl = buildSlackAuthorizeUrl(
     getRequestBaseUrl(
@@ -85,7 +79,7 @@ export default async function AddToSlackPage() {
             Slack installation is not configured yet. Please try again later.
           </p>
         )}
-        {marketplaceEnabled && (
+        {(
           <p className="text-dense text-text-light-gray">
             <a href="https://hypertask.ai/privacy/" className="underline">Privacy policy</a>
             {" · "}

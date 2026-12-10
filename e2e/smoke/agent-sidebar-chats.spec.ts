@@ -7,7 +7,6 @@ import { withRealtime } from './lib/realtime'
 import { waitForTicketInitialScroll } from './lib/layout-lock-scroll'
 
 const FLAG = 'htpr-7518-agent-sidebar-chats'
-const PAST_CHATS_FLAG = 'htpr-7688-past-chats-first'
 const stateFile = process.env.BROWSER_SMOKE_STATE_FILE || 'e2e/smoke/.state/smoke-state.json'
 const readFixture = (): Fixture => JSON.parse(readFileSync(path.join(path.dirname(stateFile), 'agent-sidebar-fixture.json'), 'utf8'))
 test.use({ storageState: async ({}, applyState, info) => {
@@ -99,7 +98,6 @@ async function open(page: Page, lane: string) {
   await expect(page.getByRole('button', { name: 'Switch conversation', exact: true })).toBeVisible()
   const enabledFlags = (await (await flags).json()).flags
   expect(enabledFlags[FLAG], 'server sidebar flag in disposable fixture').toBe(true)
-  expect(enabledFlags[PAST_CHATS_FLAG], 'past chats flag in disposable fixture').toBe(true)
   await expect(page.getByTestId('agent-sidebar-conversations')).toBeVisible()
   await choose(page, fixture.personalChats.find(chat => chat.lane === lane)!.title)
   return enabledFlags

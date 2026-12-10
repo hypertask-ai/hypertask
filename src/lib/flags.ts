@@ -35,6 +35,13 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-6921-slack-marketplace",
+  "htpr-7044-double-click-to-edit",
+  "htpr-7060-task-writer-empty-and-research",
+  "htpr-7075-background-claude",
+  "htpr-7097-deleted-view-leaves-tabs",
+  "htpr-7317-ctrlj-ticket-questions",
+  "htpr-7688-past-chats-first",
   "htpr-7029-keep-demo-board-on-email-signup",
   "htpr-7036-ctrlk-column-delete-keeps-cards",
   "htpr-7091-static-description-first",

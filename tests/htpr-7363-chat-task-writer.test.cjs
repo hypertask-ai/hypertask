@@ -90,7 +90,7 @@ function harness(options = {}) {
       return { taskRows, commentRows };
     } },
     "@/lib/prisma": { __esModule: true, default: prisma },
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (key) => key === keys.HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG },
+    "@/lib/flags": { ...keys, isFeatureEnabled: async () => false },
     "@/lib/flags/keys": keys,
     "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
     "@/lib/ai/taskWriterUrgency": load(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
@@ -137,7 +137,7 @@ function harness(options = {}) {
       return { success: true, task: { id: task_id, ...row }, url: `/detail/project-${row.projectId}/${task_id}` };
     } },
     "@/lib/flags/keys": keys,
-    "@/lib/flags": { isFeatureEnabled: async () => false },
+    "@/lib/flags": { isFeatureEnabled: async (_key) => false },
     ai,
     "@/app/api/ai/chat/stream/bulkTools": { buildBulkOperationKey: (kind, tasks) => JSON.stringify([kind, tasks]) },
     "@/lib/ai/bulkConfirmation": { requireCrossMessageConfirmation: async (args) => { confirmations.push(args); return options.confirmed ? "execute" : "preview"; } },

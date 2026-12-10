@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -18,13 +18,7 @@ test("the ticket page runs the linked-comment scroll next to the initial scroll"
   assert.match(comp, /useTaskDetailInitialScroll\(keyboardContext\);\s*useLinkedCommentScroll\(keyboardContext\);/);
 });
 
-const config = (() => {
-  const source = read("src/lib/configs/taskDetail.config.ts");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)(() => ({ escapeHtml: (value) => value }), exports);
-  return exports.default;
-})();
+const config = loadModule("src/lib/configs/taskDetail.config.ts").default;
 
 function createHarness(element = null) {
   const refs = [];
@@ -32,9 +26,6 @@ function createHarness(element = null) {
   let effectCalls = [];
   const timers = [];
   let refIndex = 0;
-  const source = read("src/app/detail/[...slug]/useLinkedCommentScroll.tsx");
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
-  const exports = {};
   const react = {
     useRef: (initial) => (refs[refIndex] ??= { current: initial }, refs[refIndex++]),
     useEffect: (callback, deps) => effectCalls.push({ callback, deps }),
@@ -47,11 +38,12 @@ function createHarness(element = null) {
   const fakeClearTimeout = (id) => { timers[id].cleared = true; };
   const fakeRequestAnimationFrame = (callback) => frames.push({ callback, cancelled: false }) - 1;
   const fakeCancelAnimationFrame = (id) => { frames[id].cancelled = true; };
-  const fakeDocument = { getElementById: (id) => (element && id === element.id ? element : null) };
-  const fakeWindow = { innerHeight: 900 };
-  new Function("require", "exports", "setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "document", "window", js)(
-    (name) => mocks[name], exports, fakeSetTimeout, fakeClearTimeout, fakeRequestAnimationFrame, fakeCancelAnimationFrame, fakeDocument, fakeWindow
-  );
+  const exports = loadModule("src/app/detail/[...slug]/useLinkedCommentScroll.tsx", mocks, { globals: {
+    setTimeout: fakeSetTimeout, clearTimeout: fakeClearTimeout,
+    requestAnimationFrame: fakeRequestAnimationFrame, cancelAnimationFrame: fakeCancelAnimationFrame,
+    document: { getElementById: (id) => (element && id === element.id ? element : null) },
+    window: { innerHeight: 900 },
+  } });
   let lastDeps = null;
   let cleanup = null;
   return {
