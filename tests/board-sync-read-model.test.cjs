@@ -61,7 +61,9 @@ const { resolveAuthorizedLocalFallback } = jiti(
 );
 
 const fixture = JSON.parse(read("tests/fixtures/board-sync-v1.json"));
-const landingPageSource = read("src/app/[...boardURL]/LandingPage.tsx");
+const landingPageSource =
+  read("src/app/[...boardURL]/LandingPage.tsx") +
+  read("src/app/[...boardURL]/useLandingBoardSurface.ts");
 const pilotStateInitialization =
   landingPageSource.match(
     /const \[syncedBoardPilotEnabled,[\s\S]*?const localDatabasePilotEnabled/,
@@ -991,7 +993,9 @@ test("an already hydrated local board still drops revoked metadata", () => {
 });
 
 test("the product integration restores, reconciles, measures, and clears", () => {
-  const landing = read("src/app/[...boardURL]/LandingPage.tsx");
+  const landing =
+    read("src/app/[...boardURL]/LandingPage.tsx") +
+    read("src/app/[...boardURL]/useLandingBoardSurface.ts");
   const hook = read("src/hooks/Homepage/useSyncedBoardReadModel.ts");
   const boardsHook = read("src/hooks/Homepage/useGetBoards.ts");
   const homepageApi = read("src/utils/api/Homepage/index.ts");
