@@ -3,11 +3,9 @@ const PGQL = ["postgresql", "//"].join(":");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const ai = require("ai");
 const { z } = require("zod");
-const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const { extractTaskWriterProperties } = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
@@ -52,20 +50,11 @@ function harness(env = local) {
   };
   mocks["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(mocks);
   function module(file) {
-    const filename = path.join(root, file);
-    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText;
-    const output = { exports: {} };
     const consoleStub = { info: (...args) => logs.push(args.join(" ")) };
-    const requireModule = withModelProviderModules((id) => mocks[id] ?? require(id), { process: { env: runtimeEnv }, URL, ReadableStream, performance, setTimeout, clearTimeout, console: consoleStub });
-    vm.runInNewContext(code, {
-      module: output, exports: output.exports,
-      require: requireModule,
-      process: { env: runtimeEnv }, URL, ReadableStream, performance, setTimeout, clearTimeout,
-      console: consoleStub,
-    }, { filename });
-    return output.exports;
+    return loadModule(file, mocks, {
+      cache: new Map(),
+      globals: { process: { env: runtimeEnv }, URL, ReadableStream, performance, setTimeout, clearTimeout, console: consoleStub },
+    });
   }
   const guard = module("src/lib/premergeStubs.ts");
   mocks["@/lib/premergeStubs"] = mocks["./premergeStubs"] = guard;

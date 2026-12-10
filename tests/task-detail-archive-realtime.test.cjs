@@ -1,35 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 const { stubFlags } = require("./helpers/flags.cjs");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(path.join(root, "tests/task-detail-archive-realtime.test.cjs"), {
-  interopDefault: true,
-});
-
-const { refreshTaskDetailQueryCache } = jiti(
-  path.join(root, "src/lib/realtime/taskDetailRefresh.ts")
-);
+const { refreshTaskDetailQueryCache } = loadModule("src/lib/realtime/taskDetailRefresh.ts");
 
 const MEMBER_USER_ID = 6;
 const MEMBER_PROJECT = 15;
 const TASK_ID = 5690;
-
-function transpileHandler(relativePath) {
-  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
-  return ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-}
 
 function loadArchiveHandler() {
   const broadcasts = [];
@@ -171,21 +150,8 @@ function loadSweepAutoArchives() {
     "@/models/model": {},
   };
 
-  const javascript = transpileHandler("src/utils/controllers/tasks/sweepAutoArchive.ts");
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request)
-    );
-    return { sweepAutoArchives: mod.exports.sweepAutoArchives, updated, broadcasts };
-  } finally {
-    Module._load = originalLoad;
-  }
+  const mod = loadModule("src/utils/controllers/tasks/sweepAutoArchive.ts", stubs, { cache: new Map() });
+  return { sweepAutoArchives: mod.sweepAutoArchives, updated, broadcasts };
 }
 
 test("refreshTaskDetailQueryCache cancels stale fetches before writing archived status", async () => {

@@ -1,14 +1,11 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const { EventEmitter } = require('node:events')
 const { Pool } = require('pg')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
 const { load } = require('./task-route-loader.cjs')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 function timingHarness() {
   let now = 0
@@ -19,15 +16,11 @@ function timingHarness() {
     connect(done) { this.connected = done }
     end(done) { this.emit('end'); done?.() }
   }
-  const source = ts.transpileModule(fs.readFileSync(path.join(root, 'src/lib/mcp/dbTiming.ts'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('require', 'module', 'exports', 'performance', source)(
-    name => name === 'pg' ? { Pool, Client: FakeClient } : require(name), mod, mod.exports,
-    { now: () => { clocks++; return now } },
-  )
-  return { timing: mod.exports, clients, advance: ms => { now += ms }, clocks: () => clocks }
+  const timing = loadModule('src/lib/mcp/dbTiming.ts', { pg: { Pool, Client: FakeClient } }, {
+    cache: new Map(),
+    globals: { performance: { now: () => { clocks++; return now } } },
+  })
+  return { timing, clients, advance: ms => { now += ms }, clocks: () => clocks }
 }
 
 function prismaHook(timing) {
