@@ -128,6 +128,7 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = fal
   const dates = load(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
   const keys = load(path.join(root, "src/lib/flags/keys.ts"));
   const on = new Set([keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
+  if (dueDate) on.add(keys.HTPR_7054_CTRLJ_DUE_DATE_FLAG);
   const flags = { isFeatureEnabled: async (flag) => on.has(flag), ...keys };
   const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {

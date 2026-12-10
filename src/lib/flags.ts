@@ -37,7 +37,6 @@ export const FEATURE_FLAG_QA_USER = {
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-6921-slack-marketplace",
   "htpr-7044-double-click-to-edit",
-  "htpr-7054-ctrlj-due-date",
   "htpr-7060-task-writer-empty-and-research",
   "htpr-7075-background-claude",
   "htpr-7097-deleted-view-leaves-tabs",
