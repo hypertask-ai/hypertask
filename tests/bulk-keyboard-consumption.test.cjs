@@ -72,6 +72,8 @@ function fixture({ selected = true, isApple = false } = {}) {
       lastgPress: { current: null }, lastgClick: { current: null }, lastM_APress: { current: null },
       shouldRunArchiveShortcut: event => !event.repeat,
       runTaskShortcutTail: () => {},
+      runTaskGNavigation: () => false,
+      runTaskMoveShortcut: () => Promise.resolve(false),
       matchesShortcut: () => false, keyboard_shortcuts: { dueDateModal: { default: "d" } },
     };
     Object.assign(cardEnv, load(cardFile, ["handleKeyDown"], cardEnv));

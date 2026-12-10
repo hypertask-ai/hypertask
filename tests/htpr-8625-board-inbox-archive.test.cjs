@@ -51,6 +51,7 @@ function board(enabled, task) {
     latestRef: { current: { task, isActive: true, isApple: false, taskRef: { current: element }, showCommands: {}, boardInboxArchive: enabled, eHandler: handler } },
     document: { activeElement: element, body: {} },
     getTaskShortcutAction, returnIfModalOrInputActive: () => false, runTaskShortcutTail,
+    runTaskGNavigation: () => false, runTaskMoveShortcut: () => Promise.resolve(false),
     KeyCodes: loadModule("src/lib/constants/keyboard-handler.ts").KeyCodes,
     lastgPress: { current: null }, lastgClick: { current: null }, lastM_APress: { current: null },
   });
