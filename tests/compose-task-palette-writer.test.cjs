@@ -122,18 +122,16 @@ test('Enter sends the current board and opens its detail with regular task-scope
   });
 });
 
-for (const ticketQuestions of [true, false]) {
-  test(`Ctrl+J records the questions task only when new-ticket questions are enabled: ${ticketQuestions}`, async (t) => {
-    await withPalette(t, { tab: 'compose', ticketQuestions }, async ({ type, press, finish, values }) => {
-      assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), null);
-      await type('Fix login button spacing');
-      await press('Enter', { code: 'Enter', ctrlKey: true });
-      await finish();
-      assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), ticketQuestions ? 91 : null);
-      assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
-    });
+test('Ctrl+J records the questions task for the new ticket', async (t) => {
+  await withPalette(t, { tab: 'compose' }, async ({ type, press, finish, values }) => {
+    assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), null);
+    await type('Fix login button spacing');
+    await press('Enter', { code: 'Enter', ctrlKey: true });
+    await finish();
+    assert.equal(values.get('composeTaskQuestionsTaskIdAtom'), 91);
+    assert.equal(values.get('composeTaskChatIntroAtom').taskId, 91);
   });
-}
+});
 
 test('non-board page uses previousBoard instead of stale currentProject and reports raw fallback in chat', async (t) => {
   await withPalette(t, { url: '/settings', previousBoard: 'project-8|&|view', tab: 'compose', clientCookies: { parseClientCookies: () => ({ previousBoard: 'project-8|&|view' }), setClientCookie() {}, destroyClientCookie() {} } }, async ({ type, press, requests, finish, navigations, values }) => {

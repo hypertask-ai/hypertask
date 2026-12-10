@@ -3,7 +3,7 @@
 ## Sub-features
 
 - `short-task-writer-rollout` Short task-writer rollout.
-- `writer-board-format` With `htpr-7471-writer-board-format` on, Task Writer keeps the board's recurring section order and title pattern, keeps each section short, and fills only that board's custom fields. A Ctrl+J save checks those values against the board before it writes them.
+- `writer-board-format` Task Writer keeps the board's recurring section order and title pattern, keeps each section short, and fills only that board's custom fields. A Ctrl+J save checks those values against the board before it writes them.
 - `writer-old-structure` Task Writer keeps the board's full section list, a source-grounded Control, and ICE scores that each have a short reason, while still aiming for about 180 to 240 visible words (`htpr-7500-writer-old-structure` retired; always on).
 - `plain-language-ticket-template` A move into the Valentin Review column on board 15 or board 4060 under `htpr-7933-plain-language-ticket-template` needs the five labels in `docs/ticket-template.md` in the description or the newest agent comment. Agent ticket creates and updates no longer need those labels (HTPR-10148); only the column move still reads them.
 - `task-create-ai-step-timing` A Ctrl+J New Task save records how long the writer step took, and the New Task window records how long the title step took, beside the save and screen-update times. The saved ticket and the screen stay the same (`htpr-8095-task-create-ai-step-timing` retired; always on).

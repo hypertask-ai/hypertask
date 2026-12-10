@@ -36,7 +36,6 @@ async function pickSkill({ enabled = true, mode = "create-comment", keyboard = f
     "@/hooks/MultiPages/AIChat/useChatShortcuts": { useChatShortcuts: () => ({ enabled: false }) },
     "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["inline-ai", "agent-chats"].includes(key) },
     "@/lib/flags/keys": keys,
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
     "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "reminder-off" },
     "@/lib/state": {
       useRecoilState: atom => {

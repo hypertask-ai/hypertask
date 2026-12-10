@@ -44,12 +44,11 @@ function moduleWithStubs(file, stubs) {
   return loadedModule.exports;
 }
 
-function harness({ plan = "Pro", saved = null, teamByok = false, managed = false, openai = false, openaiGateway = false, gateway = false, openrouter = false, agentProvider = null, agentCiphertext = null, agentKeys = {}, agentId = null, settings = {}, background = false } = {}) {
+function harness({ plan = "Pro", saved = null, teamByok = false, managed = false, openai = false, openaiGateway = false, gateway = false, openrouter = false, agentProvider = null, agentCiphertext = null, agentKeys = {}, agentId = null, settings = {} } = {}) {
   const checks = [], calls = [], reservations = [], agentLookups = [], usage = [], observations = [];
   let preferenceReads = 0;
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
-    if (key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG) return background;
     return false;
   } };
   const prisma = { __esModule: true, default: {
@@ -212,7 +211,7 @@ function harness({ plan = "Pro", saved = null, teamByok = false, managed = false
       validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
       checkMcpRouteRateLimit: async () => null,
     },
-    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }) },
+    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }), hasUsableTaskWriterDraft: () => true },
     "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Fixture" },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
@@ -259,13 +258,11 @@ function assertCall(h, model, credential) {
 for (const kind of ["app", "mcp"]) {
   for (const plan of ["Pro", "AI"]) {
     test(`${kind} ${plan}: OpenAI-only default uses Luna on the direct key, including background Claude`, async () => {
-      for (const background of [false, true]) {
-        const h = harness({ plan, openai: true, background });
-        const result = await h.post(kind);
-        assert.equal(result.status, 200, result.content);
-        assertCall(h, "gpt-6-luna", "fixture-direct-openai");
-        assert.equal(h.reservations.length, 0);
-      }
+      const h = harness({ plan, openai: true });
+      const result = await h.post(kind);
+      assert.equal(result.status, 200, result.content);
+      assertCall(h, "gpt-6-luna", "fixture-direct-openai");
+      assert.equal(h.reservations.length, 0);
     });
 
     for (const [route, credential, model] of [

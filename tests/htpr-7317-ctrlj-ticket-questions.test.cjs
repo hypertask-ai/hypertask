@@ -10,19 +10,17 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
-const flag = "htpr-7317-ctrlj-ticket-questions";
 const intro = { id: "compose-task-43", role: "assistant", content: "I created QASA-43 from your note. Want me to refine it?" };
-let enabled = true;
 let session = { id: "s1", taskId: 43, messages: [intro] };
 const sent = [];
 const mocks = {
   "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {} },
   "@/store": { composeTaskQuestionsTaskIdAtom: "questionsTaskId" },
   "@/lib/state": { useRecoilValue: () => null, useSetRecoilState: () => () => {} },
-  "@/hooks/useFlag": { useFlag: (key) => enabled && key === flag },
+  "@/hooks/useFlag": { useFlag: () => true },
   "@/lib/ai/chipEvents": { signalAiChip: () => {} },
   "@/lib/ai/composeIntroTaskId": { composeIntroTaskId: () => undefined },
-  "@/lib/flags/keys": { HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG: flag },
+  "@/lib/flags/keys": {},
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
   "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen": { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: "htpr-8032-phone-chat-fullscreen" },
   "./MessageItem": { MessageItem: ({ message }) => React.createElement("div", { "data-message": message.id }, message.content) },
@@ -62,13 +60,13 @@ async function renderList(answer) {
 const ok = (questions) => ({ ok: true, json: async () => ({ questions }) });
 
 test("the intro reloaded from the server under its own id still gets chips", async () => {
-  enabled = true; session = { id: "s1", taskId: 43, messages: [{ ...intro, id: "dc86e522-server-id" }] };
+  session = { id: "s1", taskId: 43, messages: [{ ...intro, id: "dc86e522-server-id" }] };
   const view = await renderList(() => ok(["Which boards get the sidebar first?", "Add steps for the empty sidebar"]));
   try { assert.equal(view.chips.length, 2); } finally { await view.cleanup(); }
 });
 
 test("Ctrl+J intro gets ticket-specific chips from the new-ticket questions request; a click sends the chip", async () => {
-  enabled = true; session = { id: "s1", taskId: 43, messages: [intro] }; sent.length = 0;
+  session = { id: "s1", taskId: 43, messages: [intro] }; sent.length = 0;
   const view = await renderList(() => ok(["Which boards get the sidebar first?", "Add steps for the empty sidebar"]));
   try {
     assert.deepEqual(view.requests, [{ url: "/api/ai/task-questions", body: { taskId: 43, kind: "new-ticket" } }]);
@@ -81,7 +79,7 @@ test("Ctrl+J intro gets ticket-specific chips from the new-ticket questions requ
 
 test("no generic fallback chips when the route returns nothing or fails", async () => {
   for (const answer of [() => ok([]), () => ({ ok: false, json: async () => ({}) })]) {
-    enabled = true; session = { id: "s1", taskId: 43, messages: [intro] };
+    session = { id: "s1", taskId: 43, messages: [intro] };
     const view = await renderList(answer);
     try {
       assert.equal(view.chips.length, 0);
@@ -91,15 +89,14 @@ test("no generic fallback chips when the route returns nothing or fails", async 
   }
 });
 
-test("no request and no chips with the flag off, once the user replied, or for a batch of tickets", async () => {
+test("no request and no chips once the user replied, or for a batch of tickets", async () => {
   const cases = [
-    { flagOn: false, messages: [intro] },
-    { flagOn: true, messages: [intro, { id: "m2", role: "human", content: "Shorten the title" }] },
-    { flagOn: true, messages: [{ ...intro, content: "<p>I created 2 tickets from your note.</p>" }] },
-    { flagOn: true, messages: [{ ...intro, content: "Here is a summary of QASA-43." }] },
+    [intro, { id: "m2", role: "human", content: "Shorten the title" }],
+    [{ ...intro, content: "<p>I created 2 tickets from your note.</p>" }],
+    [{ ...intro, content: "Here is a summary of QASA-43." }],
   ];
-  for (const { flagOn, messages } of cases) {
-    enabled = flagOn; session = { id: "s1", taskId: 43, messages };
+  for (const messages of cases) {
+    session = { id: "s1", taskId: 43, messages };
     const view = await renderList(() => ok(["Should never render"]));
     try {
       assert.equal(view.requests.length, 0);
@@ -117,10 +114,4 @@ test("route asks a dedicated new-ticket prompt for at most 4 items; the default 
   const prompts = read("src/lib/ai/prompts/definitions.ts");
   assert.match(prompts, /Produce 2 to 4 short prompts/);
   assert.match(prompts, /Never suggest generic actions/);
-});
-
-test("flag ships on Everyone with a feature kind", () => {
-  const definition = read("src/lib/flags/definitions/htpr-7317-ctrlj-ticket-questions.ts");
-  assert.match(definition, /kind: "feature"/);
-  assert.match(definition, /defaultMode: "EVERYONE"/);
 });

@@ -10,7 +10,7 @@
 ## How to get to it (user POV)
 
 - Open `/add-to-slack` to read the install overview and requested scopes. The page is always on.
-- Open `/slack/support`, or click Slack app support on the install page. The `htpr-6921-slack-marketplace` flag gates the support page and the install page's Privacy policy, Terms, and Slack app support links. The support flag defaults to Everyone. Switching it Off returns 404, including signed-out visitors.
+- Open `/slack/support`, or click Slack app support on the install page (`src/app/slack/support/page.tsx`, `src/app/add-to-slack/page.tsx`). The support page and the install page's Privacy policy, Terms, and Slack app support links are always on. `htpr-6921-slack-marketplace` is retired.
 - Sign in and open Settings > Slack (`/settings/slack`), select an accessible Hypertask team, and choose Connect Slack. This uses `/api/slack/install?teamId=<team-id>` to redirect to Slack OAuth. The install overview also offers an Add to Slack authorization link.
 - Open `/integrations` while signed in. Read the Slack card. Leave Discord and Microsoft Teams disabled. Do not press Connect Slack on a read-only run.
 - Open `/settings/slack/link` while signed in and without a link token. The page says the link is invalid and tells you to run `/ht connect` in Slack. Do not submit Connect account. A `status=linked` visit is the success screen and can be closed.
@@ -29,7 +29,7 @@
 10. Open `/settings/slack/link` signed in, with no token. Confirm the invalid-link copy and that the address stays on this page. Signed out lands on `/login`. Do not post the form.
 11. Slack app parity is proved in a real Slack workspace, which this run already records as UNREACHABLE. Do not install, disconnect, or send a Slack message to manufacture it.
 
-Worked on production, 2026-11-20, QA 985. Live mode: `htpr-6921-slack-marketplace` reads EVERYONE.
+Worked on production, 2026-11-20, QA 985. `htpr-6921-slack-marketplace` is retired, so the support page is always on.
 
 ```text
 /add-to-slack        200  title "Add Hypertask to Slack"
