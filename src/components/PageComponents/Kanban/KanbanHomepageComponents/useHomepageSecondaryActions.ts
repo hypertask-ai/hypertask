@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef } from "react";
-import type { DragStart, DropResult } from "@hello-pangea/dnd";
+import { useCallback, useMemo } from "react";
+import type { DragStart } from "@hello-pangea/dnd";
 import type { IAgent, IAllCommands, ILabel, IProject, ISection, ITask, IUser } from "@/models/model";
 import { activeItemAtom } from "../../../../store";
 import axiosClient from "@/utils/axiosClient";
@@ -21,7 +21,7 @@ export const useHiddenSectionIndexes = ({
 }: {
   displaySections: ISection[];
   searchKeyword: string;
-  searchProjectId: number;
+  searchProjectId: number | null;
   projectId: number;
   timeTrackingEnabled: boolean;
   runningOnly: boolean;
@@ -47,10 +47,6 @@ export const useHomepageSecondaryActions = ({
   store,
   mobileView,
   boardZoomedOut,
-  onTaskDragEnd,
-  handleColumnDragEnd,
-  progressiveRendering,
-  setRenderAllTasks,
 }: {
   currentProject: IProject;
   getBulkSourceSectionId: (task: ITask) => number | undefined;
@@ -60,17 +56,11 @@ export const useHomepageSecondaryActions = ({
   store: BoardStore;
   mobileView: boolean;
   boardZoomedOut: boolean;
-  onTaskDragEnd: (result: DropResult) => void;
-  handleColumnDragEnd: (result: DropResult) => void;
-  progressiveRendering: boolean;
-  setRenderAllTasks: (renderAll: boolean) => void;
 }) => {
   const moveTaskToSection = useMoveTaskToSection();
   const assignTaskUser = useAssignTaskUser();
-  const { start: startEdgeAutoScroll, stop: stopEdgeAutoScroll } = useBoardEdgeAutoScroll();
+  const { start: startEdgeAutoScroll } = useBoardEdgeAutoScroll();
   const isApple = useDeviceContext();
-  const onTaskDragEndRef = useRef(onTaskDragEnd);
-  onTaskDragEndRef.current = onTaskDragEnd;
 
   const moveTaskForBulk = useCallback(
     async (task: ITask, destination: ISection) => {
@@ -161,29 +151,9 @@ export const useHomepageSecondaryActions = ({
     [mobileView, startEdgeAutoScroll],
   );
 
-  const handleDragEnd = useCallback(
-    (result: DropResult) => {
-      stopEdgeAutoScroll();
-      setRenderAllTasks(false);
-      if (result.type === "COLUMN") {
-        handleColumnDragEnd(result);
-        return;
-      }
-      onTaskDragEndRef.current(result);
-    },
-    [handleColumnDragEnd, setRenderAllTasks, stopEdgeAutoScroll],
-  );
-
-  const handleBeforeCapture = useCallback(
-    ({ draggableId }: { draggableId: string }) => {
-      if (progressiveRendering && draggableId.startsWith("task-")) setRenderAllTasks(true);
-    },
-    [progressiveRendering, setRenderAllTasks],
-  );
-
   return {
     moveTaskForBulk, assignTaskForBulk, labelTaskForBulk,
     getTaskOptions, createContextOptionsForHTC,
-    handleDragStart, handleDragEnd, handleBeforeCapture,
+    handleDragStart,
   };
 };

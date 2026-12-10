@@ -73,6 +73,7 @@ import { useHiddenSectionIndexes, useHomepageSecondaryActions } from "./useHomep
 import { useBoardScrollRestore } from "@/hooks/Kanban/useBoardScrollRestore";
 import { useMobileBoardZoom } from "@/hooks/Kanban/useMobileBoardZoom";
 import { useLongPressTouchSensor } from "@/hooks/Kanban/useLongPressTouchSensor";
+import { useBoardEdgeAutoScroll } from "@/hooks/Kanban/useBoardEdgeAutoScroll";
 import { BOARD_OVERVIEW_SCALE } from "@/hooks/Kanban/mobileBoardGestures";
 
 const BOARD_SENSORS = [
@@ -563,12 +564,32 @@ const HomePage = ({
 
   const {
     moveTaskForBulk, assignTaskForBulk, labelTaskForBulk, createContextOptionsForHTC,
-    handleDragStart, handleDragEnd, handleBeforeCapture,
+    handleDragStart,
   } = useHomepageSecondaryActions({
     currentProject: _currentProject, getBulkSourceSectionId, updateTaskInCache,
     sectionsToDisplay, showArchivedOnBoard, store, mobileView: _mbl, boardZoomedOut,
-    onTaskDragEnd: onDragEndHandler, handleColumnDragEnd, progressiveRendering, setRenderAllTasks,
   });
+
+  const { stop: stopEdgeAutoScroll } = useBoardEdgeAutoScroll();
+  const handleDragEnd = useCallback(
+    (result: DropResult) => {
+      stopEdgeAutoScroll();
+      setRenderAllTasks(false);
+      if (result.type === "COLUMN") {
+        handleColumnDragEnd(result);
+        return;
+      }
+      onDragEndHandler(result);
+    },
+    [handleColumnDragEnd, onDragEndHandler, stopEdgeAutoScroll],
+  );
+
+  const handleBeforeCapture = useCallback(
+    ({ draggableId }: { draggableId: string }) => {
+      if (progressiveRendering && draggableId.startsWith("task-")) setRenderAllTasks(true);
+    },
+    [progressiveRendering, setRenderAllTasks],
+  );
 
   const tasksHydrated = Array.isArray(_currentProject?.tasks)
   useBoardScrollRestore(_mbl, tasksHydrated);
