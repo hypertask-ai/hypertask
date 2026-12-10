@@ -1,8 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const root = path.resolve(__dirname, "..");
-let entry = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 async function inbox({ kind = "qa", assigned = true, muted = false, status = "Normal", section = "In Progress", laterUpdate = false, laterChatter = false, laterHuman = false, stale = false, splitMuted = false } = {}) {
   const now = new Date();
@@ -52,19 +50,11 @@ async function inbox({ kind = "qa", assigned = true, muted = false, status = "No
     taskReadState: { findMany: async () => [] },
     comment: { groupBy: async () => [] },
   };
-  for (const [file, exports] of [
-    ["src/lib/prisma.ts", { default: prisma }],
-    ["src/lib/flags.ts", { isFeatureEnabled: async () => true }],
-  ]) {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  }
-  const jiti = require("jiti")(path.join(root, `tests/8090-important-${++entry}.cjs`), {
-    interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false,
-  });
-  const controllerPath = path.join(root, "src/utils/controllers/notifications/getAll.ts");
-  delete require.cache[controllerPath];
-  const loaded = jiti(controllerPath);
+  const stubs = {
+    "@/lib/prisma": { default: prisma },
+    "@/lib/flags": { isFeatureEnabled: async () => true },
+  };
+  const loaded = loadModule("src/utils/controllers/notifications/getAll.ts", stubs, { cache: new Map() });
   const result = await (loaded.default ?? loaded)("6");
   assert.equal(result.status, 200);
   const important = result.json.structuredData.tabs.find((tab) => tab.project === "Important");

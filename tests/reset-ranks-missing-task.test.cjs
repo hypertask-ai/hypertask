@@ -1,17 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
+const stubs = {};
 const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 };
 
 const response = () => {
@@ -51,12 +44,6 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
     },
   };
 
-  delete require.cache[path.join(root, "src/lib/prisma.ts")];
-  delete require.cache[path.join(root, "src/lib/realtime/server.ts")];
-  delete require.cache[path.join(root, "src/lib/auth/getSessionUser.ts")];
-  delete require.cache[path.join(root, "src/utils/controllers/projects/getAllIncludes.ts")];
-  delete require.cache[path.join(root, "src/pages/api/section/resetRanks.ts")];
-  delete require.cache[path.join(root, "src/lib/api/section-writes/reset-ranks.ts")];
   stubModule("src/lib/prisma.ts", { default: prisma });
   stubModule("src/lib/realtime/server.ts", { broadcastBoardChange: async () => {} });
   stubModule("src/lib/auth/getSessionUser.ts", {
@@ -65,14 +52,7 @@ test("resetRanks skips a task deleted concurrently instead of 500ing (HTPR-5310)
   stubModule("src/utils/controllers/projects/getAllIncludes.ts", {
     taskWriteAccessWhere: () => ({}),
   });
-  const jiti = require("jiti")(__filename, {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
-  const handler = jiti(
-    path.join(root, "src/pages/api/section/resetRanks.ts"),
-  ).default;
+  const handler = loadModule("src/pages/api/section/resetRanks.ts", stubs).default;
 
   const req = {
     method: "POST",
