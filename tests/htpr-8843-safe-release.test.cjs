@@ -9,10 +9,6 @@ const migration = fs.readFileSync(
   "utf8",
 );
 
-const RELEASED = [
-  "htpr-6921-slack-marketplace",
-];
-
 const HELD = {
   "yper4-651-self-follow-quiet": "customer-email",
   "htpr-8143-quiet-agent-updates": "customer-email",
@@ -39,14 +35,6 @@ test("reversible flags ship to everyone and the release migration names each one
     .map((row) => row.definition);
   const byKey = new Map(definitions.map((definition) => [definition.key, definition]));
 
-  for (const key of RELEASED) {
-    const definition = byKey.get(key);
-    assert.ok(definition, key);
-    assert.equal(modeOf(definition), "EVERYONE", key);
-    assert.equal(definition.releaseRisk?.highRisk, undefined, key);
-    assert.equal(migration.includes(`'${key}'`), true, key);
-    assert.equal(definition.releaseRisk?.reason?.trim().length > 0, true, key);
-  }
   assert.equal(migration.includes("flag.mode = 'OWNER_AND_QA'"), true);
   assert.equal(migration.includes("live-qa-failed:%"), true);
   assert.equal(migration.includes("'htpr-7146-agent-scope-enforce'"), false);

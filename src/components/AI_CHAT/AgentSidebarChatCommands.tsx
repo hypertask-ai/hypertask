@@ -7,8 +7,6 @@ import CommandList from "@/components/Modals/commands/HTC/CommandList";
 import { findCommandPosition } from "@/components/Modals/commands/HTC/commandSelection";
 import type { ICommandList } from "@/components/Modals/commands/HTC/HTCTypes";
 import { CommandMode } from "@/models/enums";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
 
@@ -22,15 +20,12 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
   const hostRef = useRef<HTMLUListElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const [selectedKey, setSelectedKey] = useState(context.target.kind === "ai" ? "ai" : context.target.agent.id);
-  const pastChatsFirst = useFlag(HTPR_7688_PAST_CHATS_FIRST_FLAG);
   const { runningSessionIds, currentSession, sessions, historySessions, sessionPagingEnabled, hasMoreSessions, isLoadingMoreSessions, loadMoreSessions, refreshHistorySessions } = useAiChatContext();
   const [expanded, setExpanded] = useState(false);
   const [expandedAgentId, setExpandedAgentId] = useState<string | null>(null);
-  const personalSessions = pastChatsFirst
-    ? [...((sessionPagingEnabled ? historySessions : sessions) ?? [])]
+  const personalSessions = [...((sessionPagingEnabled ? historySessions : sessions) ?? [])]
       .filter((session) => !session.agentId)
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    : [];
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   const visibleSessions = expanded ? personalSessions : personalSessions.slice(0, 5);
   const hiddenCount = personalSessions.length - visibleSessions.length;
   const commands = useMemo<ICommandList[]>(() => agentsOnly ? context.agents.flatMap((agent) => [
@@ -47,18 +42,16 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
       key: `session:${session.id}`, name: session.title, payload: session.id, commandMode: CommandMode.GoToAgentChat,
       isRunning: runningSessionIds.includes(session.id),
     })),
-    ...(pastChatsFirst && (hiddenCount > 0 || hasMoreSessions) ? [{
+    ...(((hiddenCount > 0 || hasMoreSessions)) ? [{
       key: "more", name: hiddenCount > 0 ? `Show ${hiddenCount} more` : "Show more", commandMode: CommandMode.GoToAgentChat,
     }] : []),
     ...context.agents.map((agent) => ({
       key: agent.id,
-      name: pastChatsFirst
-        ? `${agent.displayName}${agent.status === "working" ? " · working" : ""}${agent.deliveryMode ? ` · ${agent.deliveryMode}` : ""}`
-        : `${agent.displayName} · ${agent.status}${agent.deliveryMode ? ` · ${agent.deliveryMode}` : ""}`,
+      name: `${agent.displayName}${agent.status === "working" ? " · working" : ""}${agent.deliveryMode ? ` · ${agent.deliveryMode}` : ""}`,
       commandMode: CommandMode.GoToAgentChat,
     })),
     ...(context.error ? [{ key: "retry", name: `${context.error}. Retry`, commandMode: CommandMode.GoToAgentChat }] : []),
-  ], [context.agents, context.error, context.target.kind, pastChatsFirst, visibleSessions, hiddenCount, hasMoreSessions, agentsOnly, expandedAgentId, runningSessionIds, currentSession]);
+  ], [context.agents, context.error, context.target.kind, visibleSessions, hiddenCount, hasMoreSessions, agentsOnly, expandedAgentId, runningSessionIds, currentSession]);
   const groups = [{ group: "Conversations", commandLists: commands }];
   const selected = commands.find((command) => command.key === selectedKey) ?? commands[0];
   const choose = (command: ICommandList) => {
@@ -149,8 +142,8 @@ export function AgentSidebarChatCommands({ context, anchorRef, onClose, agentsOn
   }, [selected?.key]);
 
   useEffect(() => {
-    if (pastChatsFirst && sessionPagingEnabled) void refreshHistorySessions();
-  }, [pastChatsFirst, sessionPagingEnabled, refreshHistorySessions]);
+    if (sessionPagingEnabled) void refreshHistorySessions();
+  }, [sessionPagingEnabled, refreshHistorySessions]);
 
   return (
     // eslint-disable-next-line hypertask-ui/no-new-choice-menus -- HTPR-7518 comments 296781/296783 approve this named anchored command host; expires 2026-11-04.

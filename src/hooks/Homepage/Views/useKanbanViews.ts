@@ -69,7 +69,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG } from "@/lib/flags/definitions/htpr-9274-board-default-subtasks";
-import { HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG } from "@/lib/flags/keys";
 import type { TableColumnSettings, TableSortLevel } from "@/lib/table-view/tableViewSettings";
 import { reconcileActiveBoardQuery } from "@/lib/boardSync/reconcileActiveBoardQuery";
 
@@ -82,7 +81,6 @@ const useKanbanViews = (project: IProject | null) => {
   const { getProjectIdxAndAllData, updateProjectView } =
     UpdateKanban();
   const queryClient = useQueryClient();
-  const deletedViewLeavesTabs = useFlag(HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG);
   const boardDefaultSubtasks = useFlag(HTPR_9274_BOARD_DEFAULT_SUBTASKS_FLAG);
   const router = useRouter();
   const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom);
@@ -585,11 +583,7 @@ const useKanbanViews = (project: IProject | null) => {
 
     if (deletingAppliedView) updateCookieAndURL(projectId);
     cacheUpdateHandler({ data: updatedProjectView }, { call: "update" });
-    if (deletedViewLeavesTabs) {
-      void reconcileActiveBoardQuery(queryClient, projectId);
-    } else {
-      void queryClient.refetchQueries({ queryKey: ["projectsAll"] });
-    }
+    void reconcileActiveBoardQuery(queryClient, projectId);
     return updatedProjectView;
   };
   const saveAsDefaultHandler = async (body: TCreate_view_body) => {

@@ -43,14 +43,13 @@ function moduleWithStubs(file, stubs) {
   return loadedModule.exports;
 }
 
-function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, background = false, failFirst = false } = {}) {
+function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, failFirst = false } = {}) {
   const checks = [], calls = [], reservations = [], agentLookups = [], usage = [], observations = [];
   let preferenceReads = 0;
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
     assert.notEqual(key, "htpr-7038-task-writer-sonnet");
     if (key === "htpr-9019-saved-model-auto") return savedAuto;
-    if (key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG) return background;
     return false;
   } };
   const prisma = { __esModule: true, default: {
@@ -217,7 +216,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
       checkMcpRouteRateLimit: async () => null,
     },
-    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }) },
+    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }), hasUsableTaskWriterDraft: () => true },
     "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Fixture" },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
@@ -287,12 +286,12 @@ async function main() {
     assert.equal((await newDefault.post(kind)).status, 200);
     assert.equal(newDefault.calls.at(-1).modelId, "anthropic/claude-sonnet-5.5");
     for (const teamByok of [false, true]) {
-      const h = harness({ plan: "Pro", teamByok, unavailable: true });
+      const h = harness({ plan: "Pro", teamByok, failFirst: true });
       const result = await h.post(kind);
       assert.equal(result.status, 200);
       assert.ok(result.content.includes(output));
       assert.equal(h.calls.length, 2);
-      assert.equal(h.calls[1].modelId, teamByok ? "claude-sonnet-5" : "anthropic/claude-sonnet-5");
+      assert.equal(h.calls[1].modelId, teamByok ? "claude-sonnet-5-5" : "anthropic/claude-sonnet-5.5");
       assert.equal(h.calls[1].credential, teamByok ? teamKey : managedKey);
       assert.equal(h.calls[1].params.providerOptions.anthropic.effort, "medium");
     }
@@ -314,20 +313,20 @@ async function main() {
   const agentWithoutKey = harness({ plan: "Pro", teamByok: true, agentId: "fixture-agent" });
   assert.equal((await agentWithoutKey.post("mcp")).status, 200);
   assert.equal(agentWithoutKey.calls.at(-1).credential, teamKey);
-  const agentFallback = harness({ plan: "Pro", agentByok: true, agentId: "fixture-agent", unavailable: true });
+  const agentFallback = harness({ plan: "Pro", agentByok: true, agentId: "fixture-agent", failFirst: true });
   assert.equal((await agentFallback.post("mcp")).status, 200);
-  assert.equal(agentFallback.calls[1].modelId, "claude-sonnet-5");
+  assert.equal(agentFallback.calls[1].modelId, "claude-sonnet-5-5");
   assert.equal(agentFallback.calls[1].credential, agentKey);
   assert.ok(agentFallback.usage.length > 0);
   assert.ok(agentFallback.usage.every((row) => row.userId === userId && row.agentId === "fixture-agent"));
   for (const teamByok of [false, true]) {
-    const retried = harness({ background: true, plan: "Pro", teamByok, failFirst: true });
+    const retried = harness({ plan: "Pro", teamByok, failFirst: true });
     assert.equal((await retried.post("app")).status, 200);
     assert.equal(retried.calls.length, 2);
     assert.equal(retried.calls[1].modelId, retried.calls[0].modelId);
     assert.equal(retried.calls[1].credential, retried.calls[0].credential);
     assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]5$/);
-    const failing = harness({ background: true, plan: "Pro", teamByok, unavailable: true });
+    const failing = harness({ plan: "Pro", teamByok, unavailable: true });
     await failing.post("app").catch(() => null);
     assert.ok(failing.calls.length >= 1);
     assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]5$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());

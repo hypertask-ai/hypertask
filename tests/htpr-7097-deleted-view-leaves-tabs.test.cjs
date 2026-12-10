@@ -2,9 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-7097-deleted-view-leaves-tabs";
-
-function loadHook({ flagOn, calls }) {
+function loadHook({ calls }) {
   const file = "src/hooks/Homepage/Views/useKanbanViews.ts";
   const projectView = { id: "pv", projectId: 15, allViews: [], user_project_views: [] };
   const queryClient = {
@@ -22,8 +20,7 @@ function loadHook({ flagOn, calls }) {
       useRecoilValue: () => ({}),
       useSetRecoilState: () => () => {},
     },
-    "@/hooks/useFlag": { useFlag: (key) => (key === FLAG ? flagOn : false) },
-    "@/lib/flags/keys": { HTPR_7097_DELETED_VIEW_LEAVES_TABS_FLAG: FLAG },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/MultiPages/useUpdateTaskInBoards": {
       __esModule: true,
       default: () => ({
@@ -52,9 +49,9 @@ function loadHook({ flagOn, calls }) {
   })).default;
 }
 
-async function deleteAfterBuiltinVisit(flagOn) {
+async function deleteAfterBuiltinVisit() {
   const calls = [];
-  const useKanbanViews = loadHook({ flagOn, calls });
+  const useKanbanViews = loadHook({ calls });
   const project = { id: 15, project_view: { user_project_views: [{ appliedView: { id: "other" } }] } };
   const { deleteView } = useKanbanViews(project);
   await deleteView("saved", 15);
@@ -62,8 +59,8 @@ async function deleteAfterBuiltinVisit(flagOn) {
   return calls;
 }
 
-test("flag on: delete expires this board's cached boardTasks before refetching projectsAll", async () => {
-  const calls = await deleteAfterBuiltinVisit(true);
+test("delete expires this board's cached boardTasks before refetching projectsAll", async () => {
+  const calls = await deleteAfterBuiltinVisit();
   const kinds = calls.map((call) => call[0]);
   assert.deepEqual(kinds, ["patch", "invalidate", "refetch"]);
   const { predicate } = calls[1][1];
@@ -71,16 +68,4 @@ test("flag on: delete expires this board's cached boardTasks before refetching p
   assert.equal(predicate({ queryKey: ["boardTasks", 6, 16] }), false);
   assert.equal(predicate({ queryKey: ["projectsAll"] }), false);
   assert.deepEqual(calls[2][1], { queryKey: ["projectsAll"] });
-});
-
-test("flag off: delete behaves as before and leaves boardTasks alone", async () => {
-  const calls = await deleteAfterBuiltinVisit(false);
-  assert.deepEqual(calls.map((call) => call[0]), ["patch", "refetch"]);
-});
-
-test("the flag is registered as an Everyone-by-default bugfix with release risk", () => {
-  const def = loadModule("src/lib/flags/definitions/htpr-7097-deleted-view-leaves-tabs.ts").default;
-  assert.equal(def.key, FLAG);
-  assert.equal(def.kind, "bugfix");
-  assert.ok(def.releaseRisk);
 });

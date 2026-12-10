@@ -200,7 +200,7 @@ Ask the sidebar chat to create a task from a brief. The create path runs the tas
 
 ### Agents in the sidebar
 
-With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`.
+With `htpr-7518-agent-sidebar-chats` on, open AI chat on a board where you are the owner or an accepted member. The header reads AI chat, or the selected agent's name. Choose another accepted agent on that board to open that agent's conversation in the same sidebar. A revoked or non-member board does not load that list. The list loads only while this flag is on. The command rows live in `src/components/AI_CHAT/AgentSidebarChatCommands.tsx`. Past chats are always listed first in that component, and `src/components/AI_CHAT/MessageList.tsx` renders the transcript below them.
 
 ### Keep chat closed
 

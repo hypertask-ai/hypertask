@@ -50,7 +50,7 @@ require.cache[aiPath].exports = {
   createGateway: ({ apiKey }) => {
     gatewayKeys.push(apiKey);
     return (modelId) => {
-      assert.equal(modelId, "openai/gpt-6-luna");
+      assert.equal(modelId, "anthropic/claude-haiku-5.5");
       return model;
     };
   },
@@ -100,7 +100,7 @@ test("demo generation leaves room for reasoning and a complete validated board",
   assert.equal(generated.views.length, 3);
   assert.equal(generated.columns.flatMap((column) => column.tasks).filter((task) => task.dueInDays !== null).length, 5);
   assert.deepEqual(gatewayKeys, ["dedicated-demo-test-key"]);
-  assert.deepEqual(calls[0].providerOptions.openai, { reasoningEffort: "low" });
+  assert.equal(calls[0].providerOptions.openai, undefined);
   assert.deepEqual(calls[0].providerOptions.gateway, { tags: ["demo-board"] });
   assert.equal(calls[0].temperature, undefined);
 });

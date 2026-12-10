@@ -6,7 +6,7 @@ const { NextRequest } = require("next/server");
 
 const root = path.resolve(__dirname, "..");
 const protectedKey = "htpr-6072-shallow-board-switch";
-const registeredKey = "htpr-6921-slack-marketplace";
+const registeredKey = "htpr-7742-agent-chat-all";
 const removedKey = "htpr-6561-preserve-ai-edited-description-structure";
 let dueFlags = [];
 let candidates = [];
@@ -146,7 +146,7 @@ test("the removal sweep leaves overdue unregistered rows unchanged and tickets a
 test("bugfix flags are due after 7 days while money and data-deletion stay at 14, and Keep files nothing", async () => {
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   dueFlags = [
-    { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
+    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7462-mcp-ratelimit-exact-count", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
     { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(8) },
@@ -172,19 +172,20 @@ test("bugfix flags are due after 7 days while money and data-deletion stay at 14
 
 test("money and data-deletion flags file after 14 days and a 6 day bugfix does not", async () => {
   const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const fifteenDaysAgo = daysAgo(15);
   dueFlags = [
-    { key: "htpr-6921-slack-marketplace", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
-    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
+    { key: "htpr-7742-agent-chat-all", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
+    { key: "htpr-7324-plan-ai-caps", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
     { key: "htpr-7462-mcp-ratelimit-exact-count", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(6) },
-    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: daysAgo(15) },
+    { key: "htpr-7766-chat-shortcuts", mode: "EVERYONE", keep: false, removalTaskId: null, releasedAt: fifteenDaysAgo },
   ];
   const response = await GET(new NextRequest("https://app.hypertask.ai/api/cron/feature-flag-removals", {
     headers: { authorization: "Bearer test-cron-secret" },
   }));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).keys, [
-    "htpr-6921-slack-marketplace",
     "htpr-7324-plan-ai-caps",
+    "htpr-7742-agent-chat-all",
     "htpr-7766-chat-shortcuts",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));

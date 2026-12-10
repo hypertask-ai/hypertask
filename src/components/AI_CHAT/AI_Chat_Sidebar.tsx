@@ -6,7 +6,6 @@ import { useChatShortcuts } from "@/hooks/MultiPages/AIChat/useChatShortcuts";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_9021_NO_EMPTY_CHATS_FLAG } from "@/lib/flags/definitions/htpr-9021-no-empty-chats";
 import { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar";
-import { HTPR_7688_PAST_CHATS_FIRST_FLAG } from "@/lib/flags/definitions/htpr-7688-past-chats-first";
 import { HTPR_7318_TICKET_CHAT_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder";
 import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG } from "@/lib/flags/keys";
 import AgentChatClient from "@/app/agents/chat/AgentChatClient";
@@ -41,7 +40,6 @@ export const AI_Chat_Sidebar = ({
   const chat = useAiChatContext();
   const { showWelcomeScreen, minimized } = chat;
   const enabled = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
-  const pastChatsFirst = useFlag(HTPR_7688_PAST_CHATS_FIRST_FLAG);
   const noEmptyChats = useFlag(HTPR_9021_NO_EMPTY_CHATS_FLAG);
   const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const skillRunsInSidebar = useFlag(HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG);
@@ -269,7 +267,7 @@ export const AI_Chat_Sidebar = ({
 
   useEffect(() => {
     if (!generalChatPending || resolvingGeneralChat.current) return;
-    if (pastChatsFirst && aiSessionRef.current) return;
+    if (aiSessionRef.current) return;
     resolvingGeneralChat.current = true;
     void (noEmptyChats ? chat.showGeneralChat() : chat.startNewSession()).catch((error) => {
       setRosterError(error instanceof Error ? error.message : "Could not open AI chat");
@@ -388,7 +386,7 @@ export const AI_Chat_Sidebar = ({
         )}
       >
         <ChatHeader sidebarChats={enabled && sidebarEnabled ? { projectId: projectId!, target, agents, error: rosterError,
-          onSelect: (next) => void selectTarget(next), onSelectSession: pastChatsFirst ? (id) => void selectTarget({ kind: "ai" }, id) : chat.selectSession, onRetry: () => void loadRoster(),
+          onSelect: (next) => void selectTarget(next), onSelectSession: (id) => void selectTarget({ kind: "ai" }, id), onRetry: () => void loadRoster(),
             onSelectAgentSession: (agent: SidebarChatAgent, sessionId: string) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { sessionId }),
             onLoadMoreAgentSessions: (agent: SidebarChatAgent) => void loadMoreAgentSessions(agent),
             onStartAgentSession: (agent: SidebarChatAgent) => void selectTarget({ kind: agent.runtimeType === "EXTERNAL" ? "external-agent" : "native-agent", agent }, undefined, { newSession: true }),
