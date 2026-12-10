@@ -2,10 +2,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, {
@@ -16,19 +16,6 @@ const navigation = jiti(path.join(root, "src/lib/taskDetailArchiveNavigation.ts"
 const mutation = jiti(path.join(root, "src/lib/inboxSync/mutation.ts"));
 const tutorial = jiti(path.join(root, "src/lib/tutorial/learnTutorialState.ts"));
 const { inboxConfig } = jiti(path.join(root, "src/lib/configs/inbox.config.ts"));
-
-function loadSource(relativePath, mocks) {
-  const javascript = ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true } },
-  ).outputText;
-  const exports = {};
-  new Function("require", "exports", javascript)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return { __esModule: true, ...mocks[name] };
-  }, exports);
-  return exports;
-}
 
 const task = {
   id: 42,
@@ -102,7 +89,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     useSearchParams: () => searchParams,
     useRouter: () => ({ refresh: () => assert.fail("detail removal must not race navigation with refresh") }),
   };
-  const optimistic = loadSource("src/lib/inboxSync/optimistic.ts", {
+  const optimistic = loadModule("src/lib/inboxSync/optimistic.ts", {
     "@/lib/boardSync/pilot": {},
     "@/utils/helperFunctions/helperFunctions": { buildInboxQueryCache },
     "./revision": { isInboxReadModelRevision: () => false },
@@ -152,7 +139,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     global.document = originalDocument;
     client.clear();
   });
-  const focus = loadSource("src/hooks/Inbox/useGlobalFocusHandler.tsx", {
+  const focus = loadModule("src/hooks/Inbox/useGlobalFocusHandler.tsx", {
     "@/lib/api/typedClient": {
       toggleNotificationArchive: (body, headers) => global.fetch("/api/notifications/markAsDone", {
         method: "POST",
@@ -181,7 +168,7 @@ function makeFlow(t, initialTask, currentTask, playlist = [task], { flags = new 
     "@/lib/inboxSync/optimistic": optimistic,
     "@/lib/inboxSync/mutation": mutation,
   }).default();
-  const useArchive = loadSource("src/hooks/Task Detail/useArchiveAndNavigate.ts", {
+  const useArchive = loadModule("src/hooks/Task Detail/useArchiveAndNavigate.ts", {
     "@/hooks/useFlag": { useFlag: (key) => flags.has(key) },
     "@/lib/flags/keys": { HTPR_7311_DECISION_COMMENT_LINK_FLAG: "htpr-7311-decision-comment-link" },
     "@/lib/flags/definitions/htpr-7840-blocked-inbox-archive": {

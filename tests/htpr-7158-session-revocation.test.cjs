@@ -1,22 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createHmac, createHash } = require('node:crypto')
-const { readFileSync } = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
-
-function load(relativePath, imports = {}) {
-  const javascript = ts.transpileModule(readFileSync(path.join(__dirname, '..', relativePath), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', javascript)(mod, mod.exports, (name) => {
-    if (name in imports) return imports[name]
-    if (name === 'crypto') return require('node:crypto')
-    throw new Error(`Unexpected import: ${name}`)
-  })
-  return mod.exports
-}
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const originalSecret = process.env.SESSION_SECRET
 process.env.SESSION_SECRET = 'htpr-7158-local-session-fixture'
@@ -24,10 +9,10 @@ test.after(() => {
   if (originalSecret === undefined) delete process.env.SESSION_SECRET
   else process.env.SESSION_SECRET = originalSecret
 })
-const session = load('src/lib/auth/session.ts')
+const session = loadModule('src/lib/auth/session.ts')
 
 function revocations(redis, getRedis = async () => redis) {
-  return load('src/lib/auth/sessionRevocation.ts', {
+  return loadModule('src/lib/auth/sessionRevocation.ts', {
     '@/lib/auth/session': session,
     '@/lib/redis': { getRedis },
     react: require('react'),
