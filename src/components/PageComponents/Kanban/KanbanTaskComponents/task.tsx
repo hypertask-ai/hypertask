@@ -40,7 +40,11 @@ import { listenForCardIntent } from "@/lib/navigation/cardPrefetchIntent";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import KanbanTaskCard from "./KanbanTaskCard";
 import { useBoardCardData } from "./BoardCardData";
-import { runTaskShortcutTail } from "./kanbanTaskHelpers";
+import {
+  runTaskGNavigation,
+  runTaskMoveShortcut,
+  runTaskShortcutTail,
+} from "./kanbanTaskHelpers";
 import type { BlockerUser } from "./BlockerChip";
 import { splitAssignees } from "@/lib/assignees";
 import { useKanbanBulkSelection } from "@/lib/contexts/Kanban/BulkSelectionContext";
@@ -421,37 +425,7 @@ const TaskContent = ({
       setShowAssignModal(true);
     }
 
-    if (e.keyCode === KeyCodes.A && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("All Tasks");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.C && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("Calendar");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.S && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("Starred");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.P && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("Pinned");
-      }
-    }
+    runTaskGNavigation(e, { lastgPress, navigate });
 
     if (!lastgPress.current && taskShortcutAction === "dueDate") {
       e.preventDefault();
@@ -461,41 +435,15 @@ const TaskContent = ({
       });
     }
 
-    if (e.keyCode === KeyCodes.D && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("Drafts");
-      }
-    }
-
-    if (e.keyCode === KeyCodes.U && lastgPress.current) {
-      const now = new Date().getTime();
-      if (now - lastgPress.current < 500) {
-        lastgPress.current = null;
-        navigate("Scheduled");
-      }
-    }
-
-    if (
-      (e.keyCode === KeyCodes.K || e.keyCode === KeyCodes.ARROW_UP) &&
-      e.shiftKey
-    ) {
-      e.preventDefault();
-      setMovingItem(true);
-      await moveItemUp(sectionId, task.id);
-      setMovingItem(false);
-    }
-
-    if (
-      (e.keyCode === KeyCodes.J || e.keyCode === KeyCodes.ARROW_DOWN) &&
-      e.shiftKey
-    ) {
-      e.preventDefault();
-      setMovingItem(true);
-      await moveItemDown(sectionId, task.id);
-      setMovingItem(false);
-    }
+    await runTaskMoveShortcut(e, {
+      sectionId,
+      taskId: task.id,
+      setMovingItem,
+      moveItemUp,
+      moveItemDown,
+      moveItemLeft,
+      moveItemRight,
+    });
 
     if (taskShortcutAction === "label") {
       e.preventDefault();
@@ -503,24 +451,6 @@ const TaskContent = ({
         show: true,
         mode: CommandMode.LabelModal,
       });
-    }
-    if (
-      (e.keyCode === KeyCodes.H || e.keyCode === KeyCodes.ARROW_LEFT) &&
-      e.shiftKey
-    ) {
-      e.preventDefault();
-      setMovingItem(true);
-      await moveItemLeft(sectionId, task.id);
-      setMovingItem(false);
-    }
-    if (
-      (e.keyCode === KeyCodes.L || e.keyCode === KeyCodes.ARROW_RIGHT) &&
-      e.shiftKey
-    ) {
-      e.preventDefault();
-      setMovingItem(true);
-      await moveItemRight(sectionId, task.id);
-      setMovingItem(false);
     }
     if (e.ctrlKey) {
       if (e.keyCode === KeyCodes.TAB) {
