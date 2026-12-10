@@ -35,6 +35,9 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7309-pages-screens",
+  "htpr-8173-description-inline-drafts",
+  "htpr-8824-ai-chat-one-composer",
   "htpr-7129-board-card-fresh-after-escape",
   "htpr-7393-comment-inline-ai",
   "htpr-7316-chat-scope-ticket",

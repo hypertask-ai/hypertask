@@ -37,7 +37,7 @@ function withDom() {
   };
 }
 
-function loadPanel({ flags = { pages: true, standalone: true, hold: true }, created, requested, gate, taskRef } = {}) {
+function loadPanel({ flags = { standalone: true, hold: true }, created, requested, gate, taskRef } = {}) {
   const calls = created || [];
   const fetched = requested || [];
   const task = taskRef || { current: { id: 42, projectId: 15, uniqueIndex: 8241, title: 'Link page click' } };
@@ -52,12 +52,10 @@ function loadPanel({ flags = { pages: true, standalone: true, hold: true }, crea
     },
     '@/hooks/useFlag': {
       useFlag: (key) => ({
-        pages: flags.pages,
         standalone: flags.standalone,
         hold: flags.hold,
       })[key] ?? false,
     },
-    '@/lib/flags/definitions/htpr-7309-pages-screens': { HTPR_7309_PAGES_SCREENS_FLAG: 'pages' },
     '@/lib/flags/definitions/htpr-7298-standalone-pages': { HTPR_7298_STANDALONE_PAGES_FLAG: 'standalone' },
     '@/lib/pages/intents': intents,
     '@/lib/pages/browser': {

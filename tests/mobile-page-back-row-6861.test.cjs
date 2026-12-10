@@ -76,13 +76,13 @@ test("page actions are transient, with desktop navigation only behind Pages, usi
   const deletePage = () => {};
   const flushPendingSaves = async () => {};
   for (const isMobile of [false, true]) {
-    for (const pagesEnabled of [false, true]) {
+    for (const standalonePages of [false, true]) {
       const updates = [];
       const cleanup = evaluate(`(${publish.getText()})()`, {
-        isMobile, pagesEnabled, standalonePages: true, page: { publicId: "example" }, version: 7,
+        isMobile, standalonePages, page: { publicId: "example" }, version: 7,
         deletePage, flushPendingSaves, setCurrentPageActions: (value) => updates.push(value),
       });
-      if (!isMobile && !pagesEnabled) {
+      if (!isMobile && !standalonePages) {
         assert.deepEqual(updates, []);
         assert.equal(cleanup, undefined);
       } else {

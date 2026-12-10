@@ -588,7 +588,7 @@ test('Pages list creates a document, links a ticket, persists, unlinks and separ
   test.skip(!process.env.BROWSER_SMOKE_PR, 'Writes only to disposable PR fixtures')
   const stateFile = process.env.BROWSER_SMOKE_STATE_FILE || 'e2e/smoke/.state/smoke-state.json'
   const fixture = JSON.parse(readFileSync(path.join(path.dirname(stateFile), 'card-fixture.json'), 'utf8'))
-  test.skip(!fixture.flags['htpr-7298-standalone-pages'] || !fixture.flags['htpr-7309-pages-screens'], 'Pages screens are off in this flag mode')
+  test.skip(!fixture.flags['htpr-7298-standalone-pages'], 'Pages screens are off in this flag mode')
   const pageFixture = fixture.pages[testInfo.project.name]
   const boardId = pageFixture.projectId
   const title = `Pages smoke ${testInfo.project.name} ${Date.now()}`

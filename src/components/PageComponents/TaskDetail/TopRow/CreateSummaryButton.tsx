@@ -1,5 +1,3 @@
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
-import { useFlag } from "@/hooks/useFlag";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
 import { useTaskContext } from '@/lib/contexts/TaskDetail/TaskProvider';
 import React from 'react'
@@ -7,15 +5,10 @@ import AIWriterButton from "@/components/Common/AIWriterButton";
 
 const CreateSummaryButton = () => {
     const { setEditMode, currentTask } = useTaskContext();
-    const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
     const { editTicketWithAi } = useCommentToAiChat();
 
     const openDescriptionAi = () => {
-        if (descriptionInlineDrafts) {
-            setEditMode('description-ai');
-        } else {
-            void editTicketWithAi(currentTask!.id);
-        }
+        setEditMode('description-ai');
     }
 
     return (

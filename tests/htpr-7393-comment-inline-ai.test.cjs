@@ -40,7 +40,7 @@ function runHook(fn, args) {
   finally { view.close(); }
 }
 
-test("comment AI buttons restore inline toggle, while descriptions retain sidebar handoff", () => {
+test("comment AI buttons restore inline toggle, and descriptions now follow the same inline drafts", () => {
   const previous = global.document;
   global.document = { getElementById: () => null };
   try {
@@ -49,13 +49,10 @@ test("comment AI buttons restore inline toggle, while descriptions retain sideba
       const context = { ...h.context(mode), mobileExistingEditOpen: mobile };
       const { useTaskDetailEditorSave } = loader(h.mocks)("src/components/RTE/useTaskDetailEditorSave.tsx");
       useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
-      const inline = mode !== "read-edit-description";
-      assert.equal(h.writer(), inline, `${mode}, mobile=${mobile}`);
-      assert.deepEqual(h.actions, inline ? [] : [["blur"], ...(mobile ? [["handoff", true]] : []), ["chat", 123]]);
-      if (inline) {
-        useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
-        assert.equal(h.writer(), false, "second click closes the existing writer");
-      }
+      assert.equal(h.writer(), true, `${mode}, mobile=${mobile}`);
+      assert.deepEqual(h.actions, [], `${mode}, mobile=${mobile}`);
+      useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
+      assert.equal(h.writer(), false, "second click closes the existing writer");
     }
   } finally { global.document = previous; }
 });
@@ -68,7 +65,7 @@ test("Ctrl+J stays inside comment editors", () => {
     let prevented = false;
     useTaskDetailEditorKeyboard(() => context).handleKeydown({ key: "j", keyCode: 74, ctrlKey: !apple, metaKey: apple, preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
-    assert.deepEqual(h.actions, mode !== "read-edit-description" ? [["inline"]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
+    assert.deepEqual(h.actions, [["inline"]]);
   }
 });
 
@@ -89,9 +86,9 @@ test("targeted AI events deliver the prompt to comment writers instead of starti
       assert.equal(h.writer(), false);
       assert.deepEqual(h.actions, []);
       window.dispatchEvent(new window.CustomEvent("ai-trigger", { detail: { targetId: "test-editor", prompt: "rewrite this" } }));
-      const inline = mode !== "read-edit-description";
-      assert.equal(h.writer(), inline);
-      assert.deepEqual(h.actions, inline ? [["prompt", { autoTrigger: true, initialPrompt: "rewrite this" }]] : [["chat", 123]]);
+      const inlineDrafts = mode !== "read-edit-description";
+      assert.equal(h.writer(), true);
+      assert.deepEqual(h.actions, [["prompt", { autoTrigger: inlineDrafts, initialPrompt: "rewrite this" }]]);
     } finally { view.close(); }
   }
 });
@@ -117,7 +114,7 @@ test("an open comment writer remains visible", () => {
     const h = harness();
     const { useTaskDetailEditorState } = loader(stateMocks(h))("src/components/RTE/useTaskDetailEditorState.tsx");
     const state = runHook(useTaskDetailEditorState, [{ mode, shouldTriggerAiTaskWriter: true }]);
-    assert.equal(state.shouldShowAiTaskWriter, mode !== "read-edit-description");
+    assert.equal(state.shouldShowAiTaskWriter, true);
   }
 });
 
@@ -142,10 +139,10 @@ test("hidden popover triggers and mobile handoff visibility follow the editor mo
     const element = runHook(TaskDetailEditorPanels, [context]);
     const children = element.props.children[0].props.children.props.children;
     const portal = children[2];
-    assert.equal(portal.props.hidden, mode === "read-edit-description");
+    assert.equal(portal.props.hidden, false, `${mode}: inline-draft modes never hide the mobile editor for chat handoff`);
     children[3].props.onClick();
-    assert.equal(h.writer(), mode !== "read-edit-description");
-    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), mode !== "read-edit-description" ? [] : [["toggle"]]);
+    assert.equal(h.writer(), true);
+    assert.deepEqual(h.actions.filter(([name]) => name === "toggle"), []);
   }
 });
 
@@ -173,8 +170,9 @@ function globalHook(h) {
   })("src/hooks/Task Detail/useTaskDetailGlobalStates.ts").default;
 }
 
-test("global comment shortcuts restore inline edit modes; description keeps current routing", t => {
+test("global comment shortcuts restore inline edit modes for comments and descriptions", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
+  const editModes = { "comment": "new-comment-ai", "comment-0": "edit-comment-ai", "description-container": "description-ai" };
   for (const id of ["comment", "comment-0", "description-container"]) for (const refocus of [false, true]) {
     const view = mount();
     const h = harness();
@@ -186,13 +184,10 @@ test("global comment shortcuts restore inline edit modes; description keeps curr
       target.id = id; target.tabIndex = 0; document.body.append(target);
       if (!refocus) target.focus();
       React.act(() => refocus ? api.refocusAndOpenTaskWriter(id) : api.CTRL_J_ENTER_Handler(true));
-      const inline = id !== "description-container";
-      assert.deepEqual(h.actions.filter(([kind]) => kind === "chat" || kind === "commands"), inline ? [] : refocus ? [["chat", 123]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
-      if (inline) {
-        React.act(() => t.mock.timers.tick(100));
-        assert.equal(api.editMode, id === "comment" ? "new-comment-ai" : "edit-comment-ai");
-        if (id === "comment-0") assert.equal(api.editState, 0);
-      }
+      assert.deepEqual(h.actions.filter(([kind]) => kind === "chat" || kind === "commands"), []);
+      React.act(() => t.mock.timers.tick(100));
+      assert.equal(api.editMode, editModes[id]);
+      if (id === "comment-0") assert.equal(api.editState, 0);
     } finally { view.close(); }
   }
 });
