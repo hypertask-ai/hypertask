@@ -1,22 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-
-const source = fs.readFileSync(
-  path.join(root, "src/lib/auth/getSessionUser.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
 
 const originalRedis = global.redis;
 global.redis = { get: async () => null, mget: async (...keys) => keys.map(() => null) };
@@ -39,25 +26,15 @@ const realRevocationModule = jiti(path.join(root, "src/lib/auth/sessionRevocatio
 const { signSession, SESSION_COOKIE } = realSessionModule;
 
 function loadGetSessionUser(getSession) {
-  const mod = { exports: {} };
-  const mockRequire = (request) => {
-    if (request === "@/lib/prisma") return { default: {} };
-    if (request === "@/lib/auth/agentTeamScope") return {};
-    if (request === "@/lib/auth/agentScope") return jiti(path.join(root, "src/lib/auth/agentScope.ts"));
-    if (request === "better-auth/cookies") return realCookiesModule;
-    if (request === "@/lib/auth/betterAuth") {
-      return { auth: { api: { getSession } } };
-    }
-    if (request === "@/lib/auth/session") return realSessionModule;
-    if (request === "@/lib/auth/sessionRevocation") return realRevocationModule;
-    throw new Error(`Unexpected import in getSessionUser.ts: ${request}`);
-  };
-  new Function("module", "exports", "require", javascript)(
-    mod,
-    mod.exports,
-    mockRequire,
-  );
-  return mod.exports.getSessionUser;
+  return loadModule("src/lib/auth/getSessionUser.ts", {
+    "@/lib/prisma": { default: {} },
+    "@/lib/auth/agentTeamScope": {},
+    "@/lib/auth/agentScope": jiti(path.join(root, "src/lib/auth/agentScope.ts")),
+    "better-auth/cookies": realCookiesModule,
+    "@/lib/auth/betterAuth": { auth: { api: { getSession } } },
+    "@/lib/auth/session": realSessionModule,
+    "@/lib/auth/sessionRevocation": realRevocationModule,
+  }).getSessionUser;
 }
 
 const headersWithCookies = (pairs) =>
