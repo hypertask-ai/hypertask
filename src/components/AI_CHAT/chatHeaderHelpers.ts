@@ -99,7 +99,7 @@ type Setter<T> = (value: T) => void;
 
 export type ChatHeaderActionsInput = {
   setIsDropdownOpen: Setter<boolean>; setIsOverflowOpen: Setter<boolean>; setAiChatPinned: Setter<boolean>; setKeepAiChatClosed: Setter<boolean>; setAiChatExplicitOpenAt: Setter<number>; setShowAiChatInterface: Setter<boolean>; setAiChatAutoOpenSuppressed: Setter<boolean>;
-  sidebarChats?: SidebarChatContext; resolvedSessionId?: string; chatWindowControls?: ChatWindowControls; editor?: { view: { dom: { focus: () => void } } } | null; isFullScreenChat: boolean; isMbl: boolean; isSidebarMode: boolean; aiChatPinned: boolean; keepAiChatClosed: boolean;
+  sidebarChats?: SidebarChatContext; resolvedSessionId?: string | null; chatWindowControls?: ChatWindowControls; editor?: { view: { dom: { focus: () => void } } } | null; isFullScreenChat: boolean; isMbl: boolean; isSidebarMode: boolean; aiChatPinned: boolean; keepAiChatClosed: boolean;
   router: { push: (path: string) => void }; startNewSession: () => Promise<unknown>; selectSession: (id: string) => void; deleteSession: (id: string) => Promise<unknown>; togglePopover: () => void; minimizeChat: () => void; toggleSidebarMode: () => void; toggleRenameChatModal: () => void;
 };
 
