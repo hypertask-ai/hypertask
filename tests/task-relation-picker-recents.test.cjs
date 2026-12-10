@@ -1,31 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { load } = require("./task-route-loader.cjs");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadTypeScript(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? require(request);
-
-  new Function("module", "exports", "require", javascript)(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-  );
-  return loadedModule.exports.default ?? loadedModule.exports;
+  const loaded = loadModule(relativePath, stubs, { cache: new Map() });
+  return loaded.default ?? loaded;
 }
 
 function responseRecorder() {
