@@ -81,7 +81,7 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
   const { openSettings } = navigation.useSettingsNavigation();
   let pending;
   let closed = 0;
-  const dispatcher = loadModule("src/components/commandDispatcher.ts", {
+  const dispatcherMocks = {
     "@/models/enums": { CommandMode },
     "@/lib/agents/chatPaletteCommands": {},
     "@/hooks/Kanban/mobileBoardGestures": {},
@@ -95,7 +95,10 @@ function fixture(t, { pathname = "/project", query = "id=15", currentProject = b
     "@/lib/snippets": {},
     "@/lib/timeQuickLog": {},
     "@/lib/aiChatDisplayMode": {},
-  }).createCommandDispatcher({
+    "./commandDispatcherGroups": null,
+  };
+  dispatcherMocks["./commandDispatcherGroups"] = loadModule("src/components/commandDispatcherGroups.ts", dispatcherMocks);
+  const dispatcher = loadModule("src/components/commandDispatcher.ts", dispatcherMocks).createCommandDispatcher({
     openSettings: (section) => { pending = openSettings(section); },
     setShowCommands: () => {},
     setCommandMode: () => {},

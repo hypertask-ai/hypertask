@@ -34,6 +34,8 @@ const cases = {
     ["manage-board", "Only board owner can manage this board", "user"],
     ["open-board-velocity-report", "Open a board first to see its velocity report", "user"],
     ["use-snippet", "Focus an editor before using a snippet", "user"],
+  ],
+  "commandDispatcherGroups.ts": [
     ["suggest-reply", "Open a task first to suggest a reply", "user"],
     ["start-kanban-tutorial", "Please navigate to a kanban board to start the tutorial", "user"],
     ["start-task-writer-tutorial", "Please navigate to a kanban board to start the tutorial", "user"],
