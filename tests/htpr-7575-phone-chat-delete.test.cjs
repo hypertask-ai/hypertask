@@ -42,6 +42,7 @@ async function withHistory({ mobile = true, paging = false } = {}, run) {
     "date-fns": require("date-fns"),
     "next/navigation": { usePathname: () => "/project", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
     "./AgentSidebarChatCommands": { AgentSidebarChatCommands: () => null },
+    "./chatHeaderHelpers": require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => state },
     "@/hooks/useFlag": { useFlag: (key) => key === pagingFlag && paging },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },

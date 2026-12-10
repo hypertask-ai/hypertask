@@ -496,6 +496,7 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     '@tanstack/react-query': { useQueryClient: () => queryClient },
     'next/navigation': { usePathname: () => '/chat', useRouter: () => ({ push() {} }), useSearchParams: () => new URLSearchParams() },
     './AgentSidebarChatCommands': { AgentSidebarChatCommands: () => null },
+    './chatHeaderHelpers': require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     '@/lib/configs/general.config': { MOBILE_TARGET: 'min-h-[44px] min-w-[44px]' },
     '@/utils/undoActions/helperFuncs': { cn: (...values) => values.filter(Boolean).join(' ') },
     '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
