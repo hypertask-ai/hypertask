@@ -19,7 +19,6 @@ import {
   globalNotificationFocusAtom,
   currentProjectAtom,
 } from "@/store";
-import { markAsUnseen } from "@/utils/api/Inbox";
 import Link from "next/link";
 import { NotificationProvider } from "@/lib/contexts/NotificationContext";
 import dynamic from "next/dynamic";
@@ -34,10 +33,10 @@ import {
   useInboxSplitKeyboardController, useInboxSplitKeyboardListeners,
   useInboxSplitSync,
 } from "./useInboxSplitInteractions";
+import { useInboxSplitKeyDown } from "./useInboxSplitKeyDown";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 
 import {
-  returnIfModalOrInputActive,
   scrollToCenterIfNearBottom,
   scrollToCenterIfNearTop,
 } from "@/utils/helperFunctions/helperFunctions";
@@ -49,7 +48,6 @@ import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { useFlag } from "@/hooks/useFlag";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
-import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
 import { useBulkSelectionContext } from "@/lib/contexts/Inbox/BulkSelectionContext";
 import { decisionsSplitName, inboxConfig } from "@/lib/configs/inbox.config";
@@ -58,14 +56,10 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useInboxZero } from "@/lib/contexts/InboxZeroContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
 import InboxDraftRow from "@/components/notifications/InboxDraftRow";
 import Tooltip from "@/components/Common/Tooltip";
-import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { notifyError } from "@/lib/errors/userError";
 import { buildInboxTasksPlaylist } from "@/lib/inbox/inboxTasksPlaylist";
-
-const classNamesToReturnFrom = ["modal-open", "ProseMirror ProseMirror-focused", undefined];
 
 const MaybeSwipeable = ({
   enabled,
@@ -232,212 +226,6 @@ const InboxSplit = ({
     enableKeyboardShortcuts: value === index && !disableBulkActions,
   });
 
-  const handleKeyDown = async (e: KeyboardEvent) => {
-    if (value !== index) return;
-    if (
-      e.target instanceof Element &&
-      (e.target.closest('[data-inbox-draft-control="true"]') ||
-        e.target.closest('[data-inbox-decision-control="true"]'))
-    ) {
-      return;
-    }
-    var cmdControl = (isApple && e.metaKey) || (!isApple && e.ctrlKey);
-    if (controller[e.keyCode]) {
-      controller[e.keyCode].pressed = true;
-    }
-    const bulkResult =
-      selectedKeyboardNotificationIndex === null
-        ? undefined
-        : bulkHandleKeyDown(e, selectedKeyboardNotificationIndex);
-
-    if (e.defaultPrevented) {
-      if (
-        bulkResult?.newFocusIndex !== undefined &&
-        bulkResult.newFocusIndex !== null
-      ) {
-        const targetRow = keyboardRows.find(
-          (row) =>
-            row.item.kind === "notification" &&
-            row.item.notificationIndex === bulkResult.newFocusIndex,
-        );
-        if (targetRow) focusKeyboardRow(targetRow);
-        return;
-      }
-    }
-    const keyTarget = e.target instanceof Element ? e.target : null;
-    if (
-      keyTarget?.closest("input, textarea, select, [contenteditable]") ||
-      returnIfModalOrInputActive() ||
-      showCommands.show ||
-      document?.activeElement?.role === "dialog" ||
-      document?.activeElement?.id === "modalButtons" ||
-      document.activeElement?.tagName === "INPUT" ||
-      document.activeElement?.id === "htc" ||
-      classNamesToReturnFrom.includes(document?.activeElement?.className) ||
-      document.activeElement?.id === "boardManager"
-    )
-      return;
-
-
-    const gSequenceActive = () => {
-      const now = new Date().getTime();
-      return (
-        lastgClick.current &&
-        now - lastgClick.current < inboxConfig.interactions.keyboard.gKeyDelayMs
-      );
-    };
-
-    if (
-      controller[KeyCodes.G]?.pressed &&
-      e.keyCode === KeyCodes.G &&
-      gSequenceActive()
-    ) {
-      lastgClick.current = null;
-      e.preventDefault();
-      const targetRow = keyboardRows[e.shiftKey ? keyboardRows.length - 1 : 0];
-      if (targetRow) focusKeyboardRow(targetRow, "boundary");
-      return;
-    }
-
-    if (
-      controller[KeyCodes.T]?.pressed &&
-      e.keyCode === KeyCodes.T &&
-      gSequenceActive()
-    ) {
-      lastgClick.current = null;
-      const focusedProjectId =
-        selectedKeyboardRow?.item.kind === "draft"
-          ? selectedKeyboardRow.item.draft.task.projectId
-          : selectedKeyboardRow?.item.notification.projectId;
-      if (!focusedProjectId || focusedProjectId === currentProject?.id)
-        router.push("/");
-      else goToProjectShortcut(focusedProjectId, true);
-      return;
-    }
-
-    if (
-      controller[KeyCodes.D]?.pressed &&
-      e.keyCode === KeyCodes.D &&
-      gSequenceActive()
-    ) {
-      lastgClick.current = null;
-      navigate("Drafts");
-      return;
-    }
-
-    if (
-      controller[KeyCodes.U]?.pressed &&
-      e.keyCode === KeyCodes.U &&
-      gSequenceActive()
-    ) {
-      lastgClick.current = null;
-      navigate("Scheduled");
-      return;
-    }
-
-    if (e.keyCode === KeyCodes.G) {
-      const now = new Date().getTime();
-      lastgClick.current = now;
-      setTimeout(() => {
-        lastgClick.current = null;
-      }, inboxConfig.interactions.keyboard.gKeyDelayMs);
-      return;
-    }
-
-
-    if (e.keyCode === KeyCodes.ENTER) {
-      e.preventDefault();
-      if (selectedKeyboardRow?.item.kind === "draft") {
-        openDraft(selectedKeyboardRow.item.draft);
-      } else {
-        openTask("view");
-      }
-      return;
-    }
-
-    if (e.keyCode === KeyCodes.R && cmdControl) {
-      e.preventDefault();
-      if (selectedKeyboardRow?.item.kind === "draft") {
-        openDraft(selectedKeyboardRow.item.draft);
-        return;
-      }
-      openTask("reply");
-    }
-    else if (
-      e.keyCode === KeyCodes.V &&
-      e.altKey &&
-      !e.shiftKey &&
-      selectedKeyboardRow?.item.kind === "notification"
-    )
-      openTask("audio");
-    else if (e.keyCode === KeyCodes.J || e.keyCode === KeyCodes.ARROW_DOWN) {
-      e.preventDefault();
-      if (keyboardNavigationStarted.current) {
-        const targetRow = getAdjacentInboxKeyboardRow(
-          keyboardRows,
-          selectedKeyboardRow?.key ?? null,
-          1,
-        );
-        if (targetRow) focusKeyboardRow(targetRow, 1);
-        return;
-      }
-      const firstRow = keyboardRows[0];
-      if (firstRow) focusKeyboardRow(firstRow, "boundary");
-      return;
-    }
-    else if (
-      (e.keyCode === KeyCodes.K || e.keyCode === KeyCodes.ARROW_UP) &&
-      !cmdControl
-    ) {
-      e.preventDefault();
-      if (keyboardNavigationStarted.current) {
-        const targetRow = getAdjacentInboxKeyboardRow(
-          keyboardRows,
-          selectedKeyboardRow?.key ?? null,
-          -1,
-        );
-        if (targetRow) focusKeyboardRow(targetRow, -1);
-        return;
-      }
-      const firstRow = keyboardRows[0];
-      if (firstRow) focusKeyboardRow(firstRow, "boundary");
-      return;
-    }
-
-    if (selectedKeyboardRow?.item.kind !== "notification") return;
-
-
-    if (e.keyCode === KeyCodes.O && e.shiftKey && cmdControl) {
-      e.preventDefault();
-      toggleSubtaskLinking();
-    }
-
-    const selectedNotification = selectedKeyboardRow.item.notification;
-    if (e.keyCode === KeyCodes.U && selectedNotification.id) {
-      updateNotification(selectedNotification.id);
-      void markAsUnseen(
-        Number.parseInt(selectedNotification.id),
-        selectedNotification.seen,
-        undefined,
-      ).finally(() =>
-        queryClient.invalidateQueries({
-          queryKey: queryKey ?? inboxDataQueryKey(currentUser?.id),
-          exact: true,
-        }),
-      );
-    } else if (
-      e.keyCode === KeyCodes.E ||
-      (e.keyCode === KeyCodes.E && cmdControl)
-    ) {
-      e.preventDefault();
-      void eHandler(cmdControl, undefined, "keyboard");
-    }
-
-    if (e.keyCode === KeyCodes.S && e.altKey && selectedNotification.task) {
-      e.preventDefault();
-      return starTaskUpdateInCache(selectedNotification);
-    }
-  };
 
   const eHandler = async (
     cmdControl: boolean,
@@ -606,6 +394,15 @@ const InboxSplit = ({
         return "";
     }
   };
+
+  const handleKeyDown = useInboxSplitKeyDown({
+    value, index, isApple, controller, selectedKeyboardNotificationIndex,
+    bulkHandleKeyDown, showCommands, keyboardRows, selectedKeyboardRow,
+    focusKeyboardRow, keyboardNavigationStarted, lastgClick, navigate, router,
+    currentProject, goToProjectShortcut, openTask, openDraft, updateNotification,
+    queryClient, queryKey, currentUser, starTaskUpdateInCache,
+    toggleSubtaskLinking, eHandler,
+  });
 
   useInboxSplitKeyboardListeners({
     updateInView, handleKeyDown, handleKeyUp, prefetch: prefetchInboxTaskDetail,
