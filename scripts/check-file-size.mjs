@@ -15,7 +15,6 @@ export const LEGACY_MAX_LINES = {
   "src/app/inbox/Inbox.tsx": 1099,
   "src/app/my-tasks/MyTasks.tsx": 1171,
   "src/app/time/TimeComp.tsx": 1400,
-  "src/components/Modals/Settings/ApiKeysSection.tsx": 868,
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,
   "src/components/Modals/commands/manageColumn.tsx": 1037,
   "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx": 1105,
