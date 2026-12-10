@@ -13,7 +13,7 @@ export const LEGACY_MAX_LINES = {
   "src/app/api/ai/_lib/editorAi.ts": 1239,
   "src/app/api/ai/_lib/sharedAllowance.ts": 1499,
   "src/app/api/webhooks/github/route.ts": 963,
-  "src/app/inbox/Inbox.tsx": 1099,
+  "src/app/inbox/Inbox.tsx": 963,
   "src/app/my-tasks/MyTasks.tsx": 1171,
   "src/app/time/TimeComp.tsx": 1400,
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,

@@ -19,18 +19,11 @@ import {
 } from "react";
 
 import { ChevronLeft, ChevronRight, Search, Settings2, X } from "lucide-react";
-import {
-  INotification,
-  ISavedContent,
-  IUser,
-  QueryParams,
-  TRemoveFromInboxMode,
-} from "@/models/model";
+import { INotification, IUser, QueryParams } from "@/models/model";
 import Goback from "@/assets/gobackicon.svg";
 const loadInboxSplit = () => import("@/components/notifications/inboxSplit");
 const ClientInboxSplit = dynamic(loadInboxSplit, { ssr: false });
 const SeededInboxSplit = dynamic(() => import("@/components/notifications/inboxSplit"));
-import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import FirstScreenMobileChrome from "@/components/Global/FirstScreenMobileChrome";
 
@@ -60,7 +53,7 @@ import Image from "next/image";
 import toast from "react-hot-toast";
 import useGlobalFocusHandler from "@/hooks/Inbox/useGlobalFocusHandler";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
-import { type InboxQueryPayload, type InboxTabMeta, isAIChatElementFocused } from "@/utils/helperFunctions/helperFunctions";
+import { type InboxTabMeta, isAIChatElementFocused } from "@/utils/helperFunctions/helperFunctions";
 import useHypertasksRecoilStates from "@/hooks/RecoilRoot/useHypertasksRecoilStates";
 import { useStarAndPin } from "@/hooks/Task Detail/useStarAndPin";
 import {
@@ -100,13 +93,10 @@ import {
 } from "@/lib/inboxSync/optimistic";
 import { canWarmPreviousBoardFromInbox } from "@/lib/inboxSync/warmPreviousBoard";
 import MobileInboxSplitDock from "@/components/notifications/MobileInboxSplitDock";
-import {
-  resolveInboxOpeningPosition,
-  shouldPreserveNativeInboxTab,
-  shouldResumeInboxRow,
-} from "@/lib/inboxKeyboardNavigation";
+import { shouldPreserveNativeInboxTab, shouldResumeInboxRow } from "@/lib/inboxKeyboardNavigation";
 import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
-import { matchesInboxSearch, reconcileInboxRows, resolveCreateTaskSeed, resolveInboxGoTarget, resolveInboxTabTarget, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
+import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
+import { useInboxDocumentAndOpening, useInboxPageRuntime } from "@/app/inbox/useInboxPageHooks";
 
 const Inbox = ({
   currentUser,
@@ -127,20 +117,17 @@ const Inbox = ({
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);
   const queryClient = useQueryClient();
-  const [inboxDocument] = useState(() => {
-    const candidate = getInboxDocument(snapshot, currentUser.id);
-    const cached = queryClient.getQueryData<InboxQueryPayload>(inboxDataQueryKey(currentUser.id));
-    return cached?.serverDocumentGeneration === candidate?.scope.generation ? candidate : null;
-  });
-  const [seeded] = useState(() => Boolean(inboxDocument));
+  const [globalFocus, setGlobalFocus] = useRecoilState(globalNotificationFocusAtom);
+  const preselectedProject = queryParams?.projectId;
+  const preselectedSplit = queryParams?.split;
+  const {
+    inboxDocument, seeded, inboxTab, openingTab, inboxOpening, initialIndexReset, setInitialIndexReset,
+  } = useInboxDocumentAndOpening({ snapshot, currentUser, queryClient, preselectedProject, preselectedSplit, globalFocus });
   const { drafts } = useGetUserDrafts(currentUser.id, inboxDocument?.data.drafts);
   const InboxSplit = seeded ? SeededInboxSplit : ClientInboxSplit;
   const isMbl = useMobileView();
   const [appShellRail] = useRecoilState(appShellRailAtom);
   const appShellRailOn = appShellRail && !isMbl;
-  const [globalFocus, setGlobalFocus] = useRecoilState(
-    globalNotificationFocusAtom,
-  );
   const { undoData, undoAction } = useUndoContext();
   const [trigger, setTrigger] = useState<"ShowAll" | undefined>(
     queryParams?.showAll === "true" ? "ShowAll" : undefined,
@@ -150,17 +137,6 @@ const Inbox = ({
   const initialResetToFirstDone = useRef<boolean>(Boolean(inboxDocument));
   const router = useRouter();
   const searchParams = useSearchParams();
-  const preselectedProject = queryParams?.projectId;
-  const preselectedSplit = queryParams?.split;
-  const inboxTab = `${preselectedProject ?? ""}|${preselectedSplit ?? ""}`;
-  const [openingTab] = useState(inboxTab);
-  const [inboxOpening] = useState(() =>
-    resolveInboxOpeningPosition({
-          split: preselectedSplit,
-          projectId: preselectedProject,
-          lastIndex: globalFocus.currIdx,
-        }),
-  );
   const notificationsQuery = useGetNotifications(currentUser.id);
   useWarmProjectsAllQuery({
     user: currentUser,
@@ -280,9 +256,6 @@ const Inbox = ({
   }, [__notifications, inboxSearch, tutorialInboxNotificationIds]);
   const [_notifications, setNotifications] = useState<INotification[] | undefined>(() => inboxDocument?.data.payload.structuredData.data[inboxDocument.selection.split ?? 0]);
   const [_selectedInbox, setSelectedInbox] = useState<INotification | null | undefined>(() => inboxDocument?.data.payload.structuredData.data[inboxDocument.selection.split ?? 0]?.[0]);
-  const [initialIndexReset, setInitialIndexReset] = useState<number>(
-    inboxOpening.index,
-  );
   const classNamesToReturnFrom = [
     "modal-open",
     "ProseMirror ProseMirror-focused",
@@ -389,26 +362,6 @@ const Inbox = ({
     }
   };
 
-  const navigateTabs = (newValue: number) => {
-    document.getElementById(`tab-${newValue}`)?.scrollIntoView({
-      behavior: inboxConfig.scroll.desktopBehavior,
-      inline: "center",
-      block: "center",
-    });
-
-    setGlobalFocus({ currSplit: newValue, currIdx: 0 });
-    const tab = _notificationsTQ?.structuredData?.tabs?.[newValue];
-    const isProjectSplit = tab?.projectId != null;
-    const projectIdParam = isProjectSplit ? `&projectId=${tab.projectId}` : "";
-    const tutorialParams = queryParams?.tutorial === "1" ? "&tutorial=1" : "";
-    router.replace(
-      `/inbox?split=${encodeURIComponent(tab.project)}${projectIdParam}${tutorialParams}`,
-    );
-
-    if (trigger !== undefined) setTrigger(undefined);
-    setInitialIndexReset(0);
-  };
-
   const updateUnseenNotification = async (notificationId: string) => {
     const notification = _notificationsTQ?.notifications.find(
       (item) => item.id === notificationId,
@@ -430,16 +383,9 @@ const Inbox = ({
   };
 
   const starTaskUpdateInCache = async (notification: INotification) => {
-    const response = await starTask(
-      notification.taskId,
-      notification.projectId,
-    );
-    let content: ISavedContent[] = [];
-    if (response.status === 200) {
-      content.push({ ...response.data });
-      toast(`Starred Task ${notification.task?.ticketNumber?.toUpperCase()}`);
-    } else
-      toast(`Unstarred Task ${notification.task?.ticketNumber?.toUpperCase()}`);
+    const response = await starTask(notification.taskId, notification.projectId);
+    const content = response.status === 200 ? [{ ...response.data }] : [];
+    toast(`${response.status === 200 ? "Starred" : "Unstarred"} Task ${notification.task?.ticketNumber?.toUpperCase()}`);
     const cachePayload = updateInboxOptimistically({
       queryClient,
       queryKey: inboxDataQueryKey(currentUser.id),
@@ -452,18 +398,7 @@ const Inbox = ({
     });
     if (!cachePayload) return;
     _setNotifications(cachePayload.structuredData.data);
-    await queryClient.invalidateQueries({
-      queryKey: inboxDataQueryKey(currentUser.id),
-      exact: true,
-    });
-  };
-
-  const markAsDone = async (
-    notification: INotification,
-    index: number,
-    mode: TRemoveFromInboxMode,
-  ) => {
-    return archiveNotificationGetter(notification, mode, undoHandler);
+    await queryClient.invalidateQueries({ queryKey: inboxDataQueryKey(currentUser.id), exact: true });
   };
 
   const undoHandler = async (data: any, toastId: string) => {
@@ -480,22 +415,15 @@ const Inbox = ({
     toast.dismiss(toastId);
   };
 
-  const toggleCreateTask = useCallback(() => {
-    const seed = resolveCreateTaskSeed(visibleNotifications, globalFocus.currSplit, globalFocus.currIdx);
-    if (seed) toggleCreateTaskGlobally(seed);
-    else toggleCreateTaskGlobally();
-  }, [_notifications, globalFocus, visibleNotifications]);
-
-  const createSubTask = useCallback(() => {
-    const seed = resolveSubTaskSeed(_notifications, globalFocus.currIdx);
-    if (seed) toggleCreateTaskGlobally(seed);
-  }, [_notifications, globalFocus]);
-
-  const htcCallbackHandler = (payload: any, mode: string) => {
-    if (mode === "CreateSubTask") {
-      createSubTask();
-    }
-  };
+  const {
+    navigateTabs, toggleCreateTask, htcCallbackHandler, initialScroll, newCommentsHandler,
+    markAsDone, bulkUndoHandler, splitLengths, unsavedCommentDrafts, activeSplit, canArchiveSafe,
+  } = useInboxPageRuntime({
+    router, queryParams, notifications: _notificationsTQ, trigger, setTrigger, setGlobalFocus, setInitialIndexReset,
+    initialIndexReset, inboxSearch, visibleNotifications, rows: _notifications, inboxDocument, setRows: _setNotifications,
+    setFirstRows: setNotifications, setSelected: setSelectedInbox, drafts, archiveSafeEnabled, globalFocus,
+    currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction, toggleCreateTaskGlobally,
+  });
 
   useEffect(() => {
     document.addEventListener("keydown", handleKeyDown);
@@ -511,41 +439,6 @@ const Inbox = ({
     trigger,
     toggleCreateTask,
   ]);
-
-  const prevInboxSearchRef = useRef(inboxSearch);
-  useEffect(() => {
-    if (prevInboxSearchRef.current !== inboxSearch) {
-      prevInboxSearchRef.current = inboxSearch;
-      setGlobalFocus((prev) => ({ ...prev, currIdx: 0 }));
-      return;
-    }
-    if (!visibleNotifications || !inboxSearch.trim()) return;
-    setGlobalFocus((prev) => {
-      const maxIdx = Math.max(
-        0,
-        (visibleNotifications[prev.currSplit]?.length ?? 1) - 1,
-      );
-      return prev.currIdx > maxIdx ? { ...prev, currIdx: maxIdx } : prev;
-    });
-  }, [inboxSearch, visibleNotifications, setGlobalFocus]);
-
-  const initialScroll = async () =>
-    scrollInboxToInitialRow(visibleNotifications, globalFocus.currSplit, initialIndexReset, setGlobalFocus);
-
-  const lastFocusedNotificationId = useRef<string | null>(null);
-
-  const newCommentsHandler = () =>
-    reconcileInboxRows(
-      _notificationsTQ?.structuredData?.data, globalFocus?.currSplit, globalFocus.currIdx, trigger,
-      setGlobalFocus, _setNotifications, setNotifications, setSelectedInbox, lastFocusedNotificationId,
-    );
-
-  const initialDocumentRows = useRef(inboxDocument?.data.payload.structuredData.data);
-  useEffect(() => {
-    if (initialDocumentRows.current === _notificationsTQ?.structuredData?.data && inboxDocument) return;
-    initialDocumentRows.current = undefined;
-    newCommentsHandler();
-  }, [_notificationsTQ?.structuredData?.data, trigger]);
 
   useEffect(() => {
     if (window.location.pathname.startsWith("/detail/") && window.history.state?.cachedTaskDetail) return;
@@ -579,18 +472,7 @@ const Inbox = ({
     );
   };
 
-  const bulkUndoHandler = async (data: any, toastId: string) => {
-    await undoAction("UNDO_INBOX_ARCHIVE", data);
-    queryClient.refetchQueries({ queryKey: inboxConfig.undo.queryKey });
-    toast.dismiss(toastId);
-  };
   const { isInboxZero } = useInboxZeroStyling();
-  const splitRows = _notificationsTQ?.structuredData?.data ?? inboxDocument?.data.payload.structuredData.data ?? [];
-  const splitLengths = splitRows.map((rows) => rows.length);
-  const unsavedCommentDrafts = drafts.filter((draft) => draft.type === "Comment" && draft.saved !== true).length;
-  const activeSplit = _notificationsTQ?.structuredData?.tabs[globalFocus.currSplit]?.project;
-  const canArchiveSafe = archiveSafeEnabled &&
-    (activeSplit === "Updates" || activeSplit === "Important" || activeSplit === "Agents");
   const archiveSafeAction = canArchiveSafe ? (
       <button
         type="button"
@@ -637,22 +519,14 @@ const Inbox = ({
       <span
         aria-hidden="true"
         className="hidden"
-        data-tutorial-inbox-loaded={
-          notificationsQuery.isFetched && notificationsQuery.isSuccess
-            ? "true"
-            : "false"
-        }
+        data-tutorial-inbox-loaded={notificationsQuery.isFetched && notificationsQuery.isSuccess ? "true" : "false"}
       />
       {appShellRailOn && (
         <AppShellRail
           variant="global"
           currentUser={currentUser}
           notificationsCount={_notificationsTQ?.notifications?.length ?? 0}
-          notificationsUnseen={
-            _notificationsTQ?.notifications?.filter(
-              (notification: INotification) => !notification.seen,
-            ).length ?? 0
-          }
+          notificationsUnseen={_notificationsTQ?.notifications?.filter((notification: INotification) => !notification.seen).length ?? 0}
         />
       )}
       <div
@@ -674,19 +548,9 @@ const Inbox = ({
       <BulkSelectionProvider
         handleBulkArchive={handleBulkArchive}
         resetSelectionKey={inboxSearch.trim()}
-        allItems={
-          visibleNotifications
-            ?.flatMap((inner) => inner.flatMap((n) => n))
-            .filter(
-              (notification) =>
-                bulkBlockedInbox || (!notification.waitingOnSynthetic &&
-                !String(notification.id).startsWith("-")),
-            )
-            .reduce((acc: INotification[], curr) => {
-              if (!acc.some((item) => item.id === curr.id)) acc.push(curr);
-              return acc;
-            }, []) ?? []
-        }
+        allItems={visibleNotifications?.flatMap((inner) => inner.flatMap((n) => n))
+          .filter((notification) => bulkBlockedInbox || (!notification.waitingOnSynthetic && !String(notification.id).startsWith("-")))
+          .reduce((acc: INotification[], curr) => { if (!acc.some((item) => item.id === curr.id)) acc.push(curr); return acc; }, []) ?? []}
       >
         <div
           className={`flex items-center justify-center flex-col w-full min-h-fit transition-all duration-200 ease-in-out ${appShellRailOn ? "pl-[var(--app-shell-rail-w,48px)] " : ""}${
