@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const { load: loadRoute } = require("./task-route-loader.cjs");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { CommandMode } = loadRoute("src/models/enums.ts", {});
 
 for (const enabled of [false, true]) test(`Kanban bulk bar ${enabled ? "reuses working quick actions and clickable Esc" : "is unchanged with flag off"}`, () => {
@@ -83,7 +84,6 @@ test("shortcut footer publishes measured clearance, tracks resize and scrollbar 
   const source = fs.readFileSync(`${root}/src/components/Global/BottomSettings_QuickTips.tsx`, "utf8");
   const ast = ts.createSourceFile("footer.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const tips = ast.statements.find(node => ts.isVariableStatement(node) && node.declarationList.declarations[0].name.getText(ast) === "TipsComp").getText(ast);
-  const compiled = ts.transpileModule(tips, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 } }).outputText;
   const ui = mount();
   let height = 38;
   let scroll = false;
@@ -97,13 +97,15 @@ test("shortcut footer publishes measured clearance, tracks resize and scrollbar 
     observe() {}
     disconnect() { disconnected++; }
   };
-  const Footer = new Function("React", "useRef", "useEffect", "useDeviceContext", "usePathname",
-    "useHypertasksRecoilStates", "useAiChatMainContentLayout", "useRecoilState", "isXScrollOnKanbanAtom", "KBDElement", "X",
-    "useFlag", "HTPR_9018_QUICK_TIPS_FLAG",
-    `${compiled}; return TipsComp;`)(React, React.useRef, React.useEffect, () => false, () => "/project-15",
-    () => ({ toggleShowCommands() {} }), () => ({ mainContentWidth: "100%" }), () => [scroll, () => {}], {},
-    ({ content }) => React.createElement("kbd", null, content), props => React.createElement("button", { ...props, "aria-label": "Dismiss tips" }),
-    () => false, "htpr-9018-quick-tips");
+  const Footer = loadSource(`${tips}\nmodule.exports = { TipsComp };`, { "react/jsx-runtime": require("react/jsx-runtime") }, { tsx: true, globals: {
+    React, useRef: React.useRef, useEffect: React.useEffect, useDeviceContext: () => false, usePathname: () => "/project-15",
+    useHypertasksRecoilStates: () => ({ toggleShowCommands() {} }),
+    useAiChatMainContentLayout: () => ({ mainContentWidth: "100%" }),
+    useRecoilState: () => [scroll, () => {}], isXScrollOnKanbanAtom: {},
+    KBDElement: ({ content }) => React.createElement("kbd", null, content),
+    X: props => React.createElement("button", { ...props, "aria-label": "Dismiss tips" }),
+    useFlag: () => false, HTPR_9018_QUICK_TIPS_FLAG: "htpr-9018-quick-tips",
+  } }).TipsComp;
   let visible = true;
   const render = (rail = false) => ui.render(visible ? React.createElement(Footer, {
     tips: [{ key: ["CTRL", "K"], hint: "command center" }], appShellRailOn: rail,

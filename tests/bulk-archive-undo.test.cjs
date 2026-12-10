@@ -2,11 +2,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { QueryClient } = require("@tanstack/react-query");
-const { refreshTaskDetailReadAfterWrite } = require("jiti")(__filename, { alias: { "@": path.resolve(__dirname, "../src") }, interopDefault: true })(path.resolve(__dirname, "../src/lib/taskDetailReads.ts"));
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 const test = require("node:test");
 const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
+const { refreshTaskDetailReadAfterWrite } = loadModule("src/lib/taskDetailReads.ts");
 const boardFile = "src/hooks/MultiPages/useUpdateTaskInBoards.tsx";
 const bulkFile = "src/lib/contexts/Kanban/BulkSelectionContext.tsx";
 const homepageFile = "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx";
@@ -24,11 +25,8 @@ function load(file, names, env) {
   }
   visit(source);
   assert.equal(declarations.size, names.length, "every requested production declaration exists");
-  const compiled = ts.transpileModule(names.map(name => declarations.get(name)).join("\n"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const bindings = Object.entries(env).filter(([name]) => !names.includes(name));
-  return new Function("exports", ...bindings.map(([name]) => name), `${compiled}\nreturn {${names.join(",")}};`)({}, ...bindings.map(([, value]) => value));
+  const bindings = Object.fromEntries(Object.entries(env).filter(([name]) => !names.includes(name)));
+  return loadSource(`${names.map(name => declarations.get(name)).join("\n")}\nmodule.exports = { ${names.join(",")} };`, {}, { globals: bindings });
 }
 
 function fixture({ archiveFailure, restoreFailure, subtasks = false } = {}) {
