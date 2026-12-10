@@ -46,11 +46,11 @@ function readDefinitions(root) {
   }
   return definitions;
 }
-function dueEntries(flagStates, definitions, now) {
+function dueEntries(flagStates, definitions, now, includeExistingRemovalTasks = false) {
   const rows = Array.isArray(flagStates) ? flagStates : Object.entries(flagStates ?? {}).map(([key, value]) => ({ key, ...value }));
   const releasedAt = (entry) => Date.parse(entry.releasedAt ?? entry.shippedOn ?? "");
   return rows.filter((entry) => entry && entry.mode === "EVERYONE" && !entry.keep &&
-    !(typeof entry.removalTaskId === "number" && entry.removalTaskId > 0) &&
+    (includeExistingRemovalTasks || !(typeof entry.removalTaskId === "number" && entry.removalTaskId > 0)) &&
     Number.isFinite(releasedAt(entry)) && now.getTime() - releasedAt(entry) >= removalWindowDays({ kind: entry.kind, highRisk: Boolean(entry.highRisk || definitions.get(entry.key)?.highRisk) }) * DAY_MS
   ).sort((left, right) => (releasedAt(left) - releasedAt(right)) || (left.key < right.key ? -1 : 1));
 }
@@ -64,6 +64,7 @@ export async function bulkRetireFlags(options = {}) {
   const { values } = parseArgs({ args: argv, options: {
     "flag-states": { type: "string" }, keys: { type: "string" }, count: { type: "string", default: "50" },
     "migration-name": { type: "string", default: "bulk_retire_expired_flags" }, "dry-run": { type: "boolean", default: false },
+    "include-existing-removal-tasks": { type: "boolean", default: false },
   } });
   const count = Number(values.count), requested = values.keys?.split(",").filter(Boolean);
   if (!Number.isInteger(count) || count < 1 || count > 100) throw new Error("--count must be 1..100");
@@ -81,7 +82,7 @@ export async function bulkRetireFlags(options = {}) {
     flagStates = await response.json();
   }
   flagStates = flagStates?.flags ?? flagStates;
-  const ts = loadTypeScript(), definitions = readDefinitions(root), due = dueEntries(flagStates, definitions, now);
+  const ts = loadTypeScript(), definitions = readDefinitions(root), due = dueEntries(flagStates, definitions, now, values["include-existing-removal-tasks"]);
   const sources = new Map([...codeFiles(root, "src"), ...codeFiles(root, "tests")].map((file) => [file, readFileSync(path.join(root, file), "utf8")]));
   const skippedByReason = {}, skip = (reason) => { skippedByReason[reason] = (skippedByReason[reason] ?? 0) + 1; };
   const consumers = (key, identifier) => [...sources.keys()].filter((file) => file.startsWith("src/") && file !== "src/lib/flags.ts" && !file.startsWith(DEFINITIONS) &&

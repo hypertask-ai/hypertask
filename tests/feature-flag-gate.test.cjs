@@ -3630,6 +3630,23 @@ test("the multi-pass auth fold still fails with an unrelated edit", async (t) =>
   assert.match(result.reason, /removes existing feature flag/);
 });
 
+test("the flag folder folds strict comparisons, negations and useFlagLoaded reads", async () => {
+  const folded = await foldAuthRoute(`import { useFlag, useFlagLoaded } from "@/lib/flags";
+import { SEND_LINK_FLAG } from "@/lib/flags/keys";
+export function guard(flags: Record<string, boolean>) {
+  const enabled = useFlag(SEND_LINK_FLAG);
+  const loaded = useFlagLoaded(SEND_LINK_FLAG);
+  const disabled = flags[SEND_LINK_FLAG] === false;
+  const switchedOn = flags[SEND_LINK_FLAG] !== false;
+  const off = !enabled;
+  if (!loaded) return null;
+  return { disabled, switchedOn, off };
+}
+`);
+  for (const gone of ["SEND_LINK_FLAG", "useFlag", "useFlagLoaded", "if (!loaded)"]) assert.ok(!folded.includes(gone), gone);
+  for (const kept of ["const disabled = false;", "const switchedOn = true;", "const off = false;", "return { disabled, switchedOn, off };"]) assert.ok(folded.includes(kept), kept);
+});
+
 for (const change of ["valid", "outside", "derived", "excluded", "duplicate"]) {
   test(`single-list retirement with derived client flags: ${change}`, async (t) => {
     const derived = (key) => retiredFlagsSource(key).replace(/const RETIRED_CLIENT_FEATURE_FLAGS = \{[\s\S]*?\} as const;/,
