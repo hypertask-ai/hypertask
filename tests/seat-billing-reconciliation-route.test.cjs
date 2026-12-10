@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -28,16 +28,6 @@ test("daily reconciliation is authenticated, paginated, and production-scheduled
 
 test("daily reconciliation includes pending subscription cancellations", async () => {
   const pendingKey = "hypertaskPendingPreviousSubscriptionCancellationId";
-  const routeJavascript = ts.transpileModule(
-    read("src/app/api/cron/reconcile-seat-billing/route.ts"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
-      },
-    },
-  ).outputText;
   let findManyArgs;
   const reconciled = [];
   const teams = [
@@ -91,14 +81,8 @@ test("daily reconciliation includes pending subscription cancellations", async (
       },
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", routeJavascript)(
-    mod,
-    mod.exports,
-    (request) => stubs[request] ?? require(request),
-  );
-
-  const response = await mod.exports.GET({
+  const { GET } = loadModule("src/app/api/cron/reconcile-seat-billing/route.ts", stubs, { cache: new Map() });
+  const response = await GET({
     headers: { get: () => "Bearer valid" },
   });
 

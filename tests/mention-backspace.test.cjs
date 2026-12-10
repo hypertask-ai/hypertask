@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const tiptapSource = fs.readFileSync(
@@ -70,21 +71,7 @@ function sharedEditorRegistersMentionDeletion(source) {
 }
 
 function loadTypescriptModule(filePath) {
-  const source = fs.readFileSync(filePath, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const module_ = { exports: {} };
-  new Function("require", "module", "exports", javascript)(
-    require,
-    module_,
-    module_.exports,
-  );
-  return module_.exports;
+  return loadModule(path.relative(root, filePath), {}, { cache: new Map() });
 }
 
 const browserGlobals = (window) => ({
