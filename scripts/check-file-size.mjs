@@ -17,7 +17,6 @@ export const LEGACY_MAX_LINES = {
   "src/app/time/TimeComp.tsx": 1400,
   "src/components/Modals/commands/HTC/AllCommands.ts": 1494,
   "src/components/Modals/commands/manageColumn.tsx": 1037,
-  "src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx": 913,
   "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx": 1001,
   "src/components/ProviderGlobal/GloablProviders.tsx": 1427,
   "src/components/RTE/Components/AudioButton.tsx": 1003,
