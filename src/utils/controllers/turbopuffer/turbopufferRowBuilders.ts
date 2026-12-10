@@ -68,7 +68,7 @@ export type PageForTurbopuffer = Prisma.PageGetPayload<{
 
 const CUSTOM_INSTRUCTION_CHUNK_SIZE = 1800;
 const CUSTOM_INSTRUCTION_CHUNK_OVERLAP = 200;
-const CUSTOM_INSTRUCTION_MAX_CHUNKS = 50;
+export const CUSTOM_INSTRUCTION_MAX_CHUNKS = 50;
 
 export function buildTurbopufferTaskRow(
   task: TaskForTurbopuffer

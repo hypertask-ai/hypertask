@@ -47,6 +47,7 @@ import {
   buildTurbopufferCommentRow,
   buildTurbopufferPageRow,
   buildCustomInstructionFileRows,
+  CUSTOM_INSTRUCTION_MAX_CHUNKS,
 } from "./turbopufferRowBuilders";
 export {
   turbopufferTaskInclude,
