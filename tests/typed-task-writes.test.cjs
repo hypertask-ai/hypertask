@@ -115,14 +115,11 @@ test("native move retains fetch status and JSON semantics with deferred diagnost
   assert.equal(checks.length, 0);
 });
 
-const boardCardFlag = "htpr-7129-board-card-fresh-after-escape";
 function hookMocks(calls, data = { body: [] }) {
   const write = async (transport, ...args) => { calls.push([transport, ...args]); return { data }; };
   return {
     react: { useCallback: (fn) => fn },
-    "@/hooks/useFlag": { useFlag: (requested) => { assert.equal(requested, boardCardFlag); return false; } },
-    "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: boardCardFlag },
-    "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ updateTaskInCache: () => assert.fail("flag off must not patch") }) },
+    "@/hooks/MultiPages/useUpdateTaskInBoards": { default: () => ({ updateTaskInCache: (...args) => calls.push(["cache", ...args]) }) },
     "@/lib/api/typedClient": Object.fromEntries(operations.map(([name]) => [name, (...args) => write(name, ...args)])),
     axios: { default: { post: (...args) => write("legacy", ...args) } },
     "@/lib/state": { useRecoilValue: () => ({ taskId: 12 }) },
@@ -144,7 +141,8 @@ for (const [property, fn, selection] of [
     await result.EnterOnClickHandler(selection);
     const body = { taskId: 12, ...selection };
     assert.deepEqual(calls[0], [fn, body]);
-    assert.equal(calls.filter((call) => call[0] === "refetch").length, property === "Priority" ? 2 : 1);
+    assert.equal(calls.filter((call) => call[0] === "cache").length, 1);
+    assert.equal(calls.filter((call) => call[0] === "refetch").length, 1);
     assert.deepEqual(calls.at(-1), ["close", true]);
   });
 }

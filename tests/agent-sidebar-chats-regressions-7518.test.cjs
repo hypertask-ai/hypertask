@@ -444,11 +444,9 @@ test("native switching snapshots the latest draft and attachments after open, tr
     react: { ...react, default: react },
     "react-hot-toast": { default: { error: assert.fail } },
     "@/lib/errors/userError": { notifyError: assert.fail },
-    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && key !== "htpr-7800-skill-runs-in-sidebar" && sidebarFlag },
+    "@/hooks/useFlag": { useFlag: key => key !== "htpr-9021-no-empty-chats" && sidebarFlag },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/lib/flags/keys": { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG: "htpr-7518-agent-sidebar-chats" },
-    "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: "htpr-7800-skill-runs-in-sidebar" },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/app/agents/chat/AgentChatClient": { default: "AgentChatClient" },
     "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: (...args) => writes.push(args) },
     "@/lib/agents/chatViewerState": viewer,
@@ -522,7 +520,6 @@ test("sidebar command rows forward mobile context to the shared CommandList", ()
       "@/components/Modals/commands/HTC/commandSelection": { findCommandPosition: noop },
       "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-        "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
       "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
       "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
     });
@@ -686,7 +683,6 @@ test("conversation Escape is captured even when the mobile sheet moved focus awa
     "@/components/Modals/commands/HTC/commandSelection": { findCommandPosition: noop },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder": { HTPR_7318_TICKET_CHAT_REMINDER_FLAG: "htpr-7318-ticket-chat-reminder" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({}) },
     "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
   });

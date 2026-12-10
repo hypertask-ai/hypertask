@@ -36,7 +36,7 @@
 - `chat-session-url` Open `/chat/<sessionId>` for one saved conversation. `src/app/chat/[sessionId]/page.tsx` passes that id into the full-screen chat.
 - `chat-history-paging` With `htpr-6971-chat-history-paging` on, the history list loads thirty titles at a time, and messages load only for the conversation you open.
 - `chat-names` A new chat is named after its ticket or board, then after its first message, instead of New AI Chat. A manual rename stays.
-- `chat-scope-ticket` With `htpr-7316-chat-scope-ticket` on, docked chat on an open ticket offers Current ticket and limits context to that title, description and comments.
+- `chat-scope-ticket` Docked chat on an open ticket offers Current ticket and limits context to that title, description and comments (flag retired; always on).
 - `chat-task-writer` Sidebar chat creates a task from a brief through the task writer. A writer failure does not save chat-authored text.
 - `agent-sidebar-chats` With `htpr-7518-agent-sidebar-chats` on, the docked sidebar switches between AI chat and accepted agents on that board.
 - `keep-ai-chat-closed` With `htpr-7530-keep-ai-chat-closed` on, and the separate open switches off, Settings offers Keep AI chat closed always.
@@ -61,7 +61,7 @@
 - `thinking-effort` With `htpr-9004-thinking-effort` on, the model selector adds a Thinking switch and an effort of Low, Medium or High. Thinking starts off.
 - `chip-starters` With `htpr-9031-chip-starters` on, starter questions in a new chat sit at the bottom left, just above the message box, only as wide as their text, in the regular chat font with 4px corners.
 - `jev-auto-model-shadow` With `htpr-9048-jev-auto-model-shadow` on, every Auto turn also asks Jev which effort fits and logs that guess beside Auto's choice. The person still sees Auto's model.
-- `older-rail-folded` With `htpr-9079-older-rail-folded` on, the full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved. Off starts every group open, except one the person already folded.
+- `older-rail-folded` The full-screen chat rail starts with Older folded shut and Today and Previous 7 days open. Opening or folding a group is saved (flag retired; always on).
 
 ## How to get to it (user POV)
 
@@ -192,7 +192,7 @@ Start a chat on a ticket or a board. The title begins as that ticket title or bo
 
 ### Current ticket scope
 
-With `htpr-7316-chat-scope-ticket` on, open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control.
+Open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control. `src/app/agents/chat/useAgentChatSend.ts` sends that scope, and `src/app/api/ai/chat/stream/route.ts` accepts it without a flag gate.
 
 ### Tasks written from chat
 
@@ -284,7 +284,7 @@ Open `/chat` with several chats. The rail in `src/app/chat/Chat.tsx` groups them
 
 ### Older chats start folded
 
-With `htpr-9079-older-rail-folded` on, open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Turning `htpr-9079-older-rail-folded` off starts every group open again, except one the person already folded. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
+Open `/chat` in a fresh browser. The rail in `src/app/chat/Chat.tsx` shows Older folded shut, with Today and Previous 7 days open. Open Older and reload: it stays open. Fold it and reload: it stays shut. Opening or folding Today or Previous 7 days is also kept. Desktop only: the rail is hidden below 768px, so phone `/chat` shows no rail and no Older header.
 
 ### Thinking and effort
 

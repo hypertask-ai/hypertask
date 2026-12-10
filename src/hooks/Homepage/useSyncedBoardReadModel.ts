@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
 
 import type { IProjectsAll } from "@/models/model";
 import type { BoardSyncPayloadV1 } from "@/lib/boardSync/contract";
@@ -323,7 +321,7 @@ export const usePreparedBoardReadModel = ({
   }, []);
 
   const keepHydratedCacheRef = useRef(false);
-  keepHydratedCacheRef.current = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
+  keepHydratedCacheRef.current = true;
   const authorizeAndPublishLocalBoard = useCallback(
     (proof: BoardAuthorizationProof) =>
       publishPreparedLocalBoard({

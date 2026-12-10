@@ -1,7 +1,5 @@
 
 import { currentProjectAtom } from "@/store";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7393_COMMENT_INLINE_AI_FLAG } from "@/lib/flags/keys";
 import { AI_TASK_WRITER_EVENT } from "@/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -38,9 +36,7 @@ const CommandsList = forwardRef<SuggestionListRef, SuggestionListProps>(
     const mode = (props.editor?.storage as any)?.slashCommands?.mode as
       | string
       | undefined;
-    const commentInlineAi = useFlag(HTPR_7393_COMMENT_INLINE_AI_FLAG);
-    const runCommentSkill = commentInlineAi &&
-      (mode === COMMENT_SKILL_MODE || mode === "read-edit-comments");
+    const runCommentSkill = (mode === COMMENT_SKILL_MODE || mode === "read-edit-comments");
     const skillsEnabled =
       mode === COMMENT_SKILL_MODE ||
       mode === AGENT_CHAT_SKILL_MODE ||

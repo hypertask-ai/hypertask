@@ -1,9 +1,7 @@
 "use client";
 
 import { taskSessionQueryOptions } from "@/components/AI_CHAT/WelcomeScreen";
-import { useFlag } from "@/hooks/useFlag";
 import { useOptionalAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/chatContext";
-import { HTPR_7318_TICKET_CHAT_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { aiChatAutoOpenSuppressedAtom, aiChatEditTaskIdAtom, aiChatExplicitOpenAtAtom, currentUserAtom, isAiChatSidebarModeAtom, showAIChatInterfaceAtom } from "@/store";
 import formatDateDifference from "@/utils/generateTime";
@@ -11,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 export const TicketChatSessionsReminder = ({ taskId }: { taskId: number }) => {
-  const enabled = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const user = useRecoilValue(currentUserAtom);
   const chat = useOptionalAiChatContext();
   const chatOpen = useRecoilValue(showAIChatInterfaceAtom);
@@ -23,16 +20,16 @@ export const TicketChatSessionsReminder = ({ taskId }: { taskId: number }) => {
   const [pending, setPending] = useState<{ sessionId: string; taskId: number; userId: number; opened: boolean } | null>(null);
   const sessions = useQuery({
     ...taskSessionQueryOptions(taskId, user?.id),
-    enabled: enabled && Boolean(user?.id) && taskId > 0,
+    enabled: (Boolean(user?.id)) && taskId > 0,
   });
 
   useEffect(() => {
-    if (enabled && user?.id && chat?.sendSettledVersion) void sessions.refetch();
-  }, [enabled, user?.id, taskId, chat?.sendSettledVersion, sessions.refetch]);
+    if ((user?.id) && chat?.sendSettledVersion) void sessions.refetch();
+  }, [user?.id, taskId, chat?.sendSettledVersion, sessions.refetch]);
 
   useEffect(() => {
     if (!pending) return;
-    if (!enabled || pending.taskId !== taskId || pending.userId !== user?.id) {
+    if ((pending.taskId !== taskId) || pending.userId !== user?.id) {
       setPending(null);
       return;
     }
@@ -56,7 +53,7 @@ export const TicketChatSessionsReminder = ({ taskId }: { taskId: number }) => {
     );
     if (!sidebarResumed) chat.selectSession(pending.sessionId);
     chat.restoreChat();
-  }, [pending, enabled, chatOpen, taskId, user?.id, chat, setEditTaskId, setSidebarMode, setSuppressed, setExplicitOpenAt, setChatOpen]);
+  }, [pending, chatOpen, taskId, user?.id, chat, setEditTaskId, setSidebarMode, setSuppressed, setExplicitOpenAt, setChatOpen]);
 
   if (!user || !sessions.data?.length) return null;
 
@@ -64,7 +61,7 @@ export const TicketChatSessionsReminder = ({ taskId }: { taskId: number }) => {
     setPending({ sessionId, taskId, userId: user.id, opened: false });
   };
 
-  return enabled ? (
+  return (
     <section aria-label="You chatted about this ticket" className="flex flex-col gap-1 px-2 py-3">
       <h2 className="px-2 text-xs text-text-light-gray">You chatted about this ticket</h2>
       <p className="px-2 text-[11px] text-text-light-gray">Only you see this</p>
@@ -84,5 +81,5 @@ export const TicketChatSessionsReminder = ({ taskId }: { taskId: number }) => {
         </button>
       ))}
     </section>
-  ) : null;
+  );
 };

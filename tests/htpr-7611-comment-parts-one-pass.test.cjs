@@ -27,7 +27,6 @@ function renderComment() {
     "lucide-react": { Reply: () => null },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),
-    "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: "htpr-7724-blocker-comment" },
     "@/lib/htc/isCommentCreatedByUser": { isCommentCreatedByUser: () => false },
     "@/components/Common/AttachmentsView": { __esModule: true, default: () => null },
     "./CommentBodyDesktop": { __esModule: true, default: ({ children }) => React.createElement("div", { "data-part": "body" }, children) },

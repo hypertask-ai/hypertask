@@ -62,7 +62,6 @@ function fixture(options = {}) {
       flags.push({ key, userId });
       assert.equal(userId, ctx.user.id);
       if (key === "htpr-7665-agent-read-role-guard") return true;
-      if (key === "htpr-7724-blocker-comment") return options.blockerFlagEnabled !== false;
       if (key === "htpr-8205-agent-clear-blocker") return options.clearFlagEnabled === true;
       if (key === "htpr-8917-agent-waiting-person") return options.agentWaitingFlag === true;
       assert.fail(`Unexpected flag ${key}`);
@@ -276,19 +275,8 @@ test("app session and Pages callers can mark and unmark without changing the wai
 });
 
 for (const method of ["post", "session", "pages"]) {
-  test(`now refused: blocker flag off refuses ${method} marker-only and combined setting and clearing before content reads or writes`, async () => {
-    const f = fixture({ blockerFlagEnabled: false });
-    for (const userId of [undefined, 9, null]) {
-      for (const blockerCommentId of [101, null]) {
-        const response = await f[method]({ taskId: 42, userId, blockerCommentId });
-        assert.equal(response.status, 404);
-      }
-    }
-    for (const calls of [f.access, f.commentReads, f.writes, f.members, f.activities, f.boards, f.inboxes, f.taskChanges]) assert.deepEqual(calls, []);
-  });
-
-  test(`still allowed: blocker flag off permits ${method} person-only setting and clearing`, async () => {
-    const f = fixture({ blockerFlagEnabled: false });
+  test(`person-only setting and clearing leaves the blocker comment in place: ${method}`, async () => {
+    const f = fixture();
     f.task.blockerCommentId = 101;
     for (const userId of [9, null]) {
       const response = await f[method]({ taskId: 42, userId });
@@ -300,7 +288,7 @@ for (const method of ["post", "session", "pages"]) {
     for (const write of f.writes) assert.equal(Object.hasOwn(write.data, "blockerCommentId"), false);
     assert.deepEqual(f.commentReads, []);
     assert.deepEqual(f.taskChanges, []);
-    assert.ok(f.flags.every(({ key }) => key !== "htpr-7724-blocker-comment"));
+    assert.deepEqual(f.flags, []);
   });
 }
 
@@ -350,7 +338,7 @@ for (const userId of [9, null]) {
       assert.equal(f.writes.length, 1);
       assert.equal(f.writes[0].data.waitingOnUserId, userId);
       assert.equal(f.writes[0].data.blockerCommentId, blockerCommentId);
-      assert.deepEqual(f.flags, [{ key: "htpr-7724-blocker-comment", userId: 7 }]);
+      assert.deepEqual(f.flags, []);
     });
   }
 }
@@ -366,9 +354,7 @@ for (const blockerCommentId of [101, null]) {
     assert.equal(receipt.waitingOnUserId, 8);
     assert.equal(receipt.waitingOnSetById, 7);
     assert.deepEqual(f.writes.map(({ data }) => data), [{ blockerCommentId }]);
-    assert.deepEqual(f.flags, [
-      { key: "htpr-7724-blocker-comment", userId: 7 },
-    ]);
+    assert.deepEqual(f.flags, []);
     assert.deepEqual(f.activities.map(({ activityBody }) => activityBody.data), blockerCommentId === null
       ? [{ fromUserId: 7, fromUser: f.owner, waitingOnDisplayName: null, blockerCleared: true, reason: "Answered in the ticket" }]
       : []);

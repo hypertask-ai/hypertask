@@ -10,7 +10,7 @@
 - `auto-task-descriptions` With `htpr-6177-auto-task-descriptions` on, Settings, Task page, shows Suggest descriptions from task titles. The line under it is Show an AI draft below empty task descriptions. The saved preference defaults on. The command list includes Settings: Suggest descriptions from task titles.
 - `autocap-undo` With local writing assistance on, Backspace, Ctrl+Z, or Cmd+Z right after that automatic capital restores the lowercase letter. The changed letter stays underlined for 1800ms.
 - `unread-ticket-opens-top` A ticket with no deep link opens at the description when it was never read, at the first unread comment when one exists, and at the newest comment otherwise.
-- `ticket-chat-reminder` With `htpr-7318-ticket-chat-reminder` on (Everyone), above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages. A row opens the AI sidebar and resumes that chat.
+- `ticket-chat-reminder` Above the comments the viewer sees You chatted about this ticket and Only you see this, then that viewer's three newest chats on this ticket that already have messages (flag retired; always on). A row opens the AI sidebar and resumes that chat.
 - `cached-static-first` A cached ticket paints the saved description before the rich editor loads, then mounts the editor after paint. A warm editor keeps the immediate path (flag retired; always on). The paint path is `src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptonBody.tsx` and `src/components/RTE/TaskDetailEditorPanels.tsx`, and the route wrapper that settles the editor is `src/app/detail/[...slug]/useTaskDetailInitialScroll.tsx`.
 - `inline-agent-images` With `htpr-7514-inline-agent-images` on (Everyone), an agent image write embeds the image in the description or comment. Attachment only, link only, or inline_images false keeps the file or link.
 - `ticket-first-screen` With `htpr-7627-ticket-first-screen` on (Owner + QA), a full ticket page seeds that account's flags and board display preferences into the HTML before the first client render. An RSC request or a missing display cookie skips the seed.
@@ -103,12 +103,10 @@ inbox item, scroll setting None stays at the top. Test:
 
 ### Ticket chat reminder
 
-With `htpr-7318-ticket-chat-reminder` on, chat about one disposable ticket
-from the signed-in account, then reopen it. Above the comments, You chatted
-about this ticket and Only you see this list at most three sessions. Another
-account on the same ticket does not see them. Clicking a row opens the AI
-sidebar on that session. Do not switch `htpr-7318-ticket-chat-reminder` Off.
-Off proof: `tests/htpr-7318-ticket-chat-reminder.test.cjs`.
+Chat about one disposable ticket from the signed-in account, then reopen
+it. Above the comments, You chatted about this ticket and Only you see
+this list at most three sessions. Another account on the same ticket does
+not see them. Clicking a row opens the AI sidebar on that session.
 
 ### Cached description, first screen, and summary on view
 

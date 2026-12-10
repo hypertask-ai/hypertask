@@ -8,7 +8,7 @@
 - `scoped-agent-skills` With `htpr-7663-scoped-agent-skills` on, a team-bound agent can list board skills on readable boards in its team without a project id. Off, that list is refused.
 - `chat-skill-drafts` AI chat shows a full skill draft and saves it only after you approve that draft in a new message (flag retired; always on).
 - `skill-offers` With `htpr-7779-skill-offers` on, the same instruction repeated on one board can show one Skill suggestion card. Off hides the card and stops counting.
-- `skill-runs-in-sidebar` With `htpr-7800-skill-runs-in-sidebar` on, picking a `/slug` in a ticket comment runs it in the AI chat sidebar with the ticket and the comment draft. Off opens the comment skill writer.
+- `skill-runs-in-sidebar` Picking a `/slug` in a ticket comment runs it in the AI chat sidebar with the ticket and the comment draft (flag retired; always on).
 
 ## How to get to it (user POV)
 
@@ -105,14 +105,10 @@ board with the flag on or off.
 
 ### Run a comment skill in the sidebar
 
-On a ticket, open the comment box. `htpr-7393-comment-inline-ai` must be
-on, or the slash menu cannot start a skill. Comment skill picks no longer
-have their own flag. Type `/` and pick a skill. With
-`htpr-7800-skill-runs-in-sidebar` on, the AI chat sidebar opens and the
-first message is `/slug` plus the current comment text. The comment
-skill writer stays closed. If chat is already sending, the toast says
-"Could not run the skill. Please try again." Flag off opens the
-comment skill writer instead.
+On a ticket, open the comment box. Type `/` and pick a skill. The AI
+chat sidebar opens and the first message is `/slug` plus the current
+comment text. The comment skill writer stays closed. If chat is already
+sending, the toast says "Could not run the skill. Please try again."
 
 ### Hands-free drive on production
 

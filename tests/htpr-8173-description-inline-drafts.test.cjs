@@ -3,16 +3,14 @@ const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
 const flag = "htpr-8173-description-inline-drafts";
-const commentFlag = "htpr-7393-comment-inline-ai";
 const keys = {
-  HTPR_7393_COMMENT_INLINE_AI_FLAG: commentFlag,
   HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
 };
-function harness(enabled, commentInline = false) {
+function harness(enabled) {
   const actions = [];
   let writer = false;
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : key === commentFlag ? commentInline : ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
+    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
     "@/lib/flags/keys": keys,
     "@/lib/state": { useSetRecoilState: () => value => actions.push(["commands", value]) },
     "@/store": { showCommandsAtom: "commands" },
@@ -53,9 +51,9 @@ test("button opens description editor without generating or opening chat", () =>
 });
 
 test("keyboard and writer toggle preserve description and comment routing", () => {
-  for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment", "read-edit-comments"]) for (const commentInline of [false, true]) for (const apple of [false, true]) {
-    const h = harness(enabled, commentInline);
-    const inline = mode === "read-edit-description" ? enabled : commentInline;
+  for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment", "read-edit-comments"]) for (const apple of [false, true]) {
+    const h = harness(enabled);
+    const inline = mode === "read-edit-description" ? enabled : true;
     const context = { ...h.context(mode), isApple: apple, toggleAiTaskWriter: () => h.actions.push(["toggle"]) };
     const keyboard = loader(h.mocks)("src/components/RTE/useTaskDetailEditorKeyboard.tsx").useTaskDetailEditorKeyboard(() => context);
     let prevented = false;
@@ -94,7 +92,7 @@ test("targeted events seed description drafts without starting requests", () => 
   }
 });
 
-test("initial writer visibility ignores compose suppression only for descriptions with the fix", () => {
+test("initial writer visibility ignores compose suppression for comments and for descriptions with the fix", () => {
   for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment"]) {
     const h = harness(enabled);
     const mocks = { ...h.mocks,
@@ -110,7 +108,7 @@ test("initial writer visibility ignores compose suppression only for description
       "@/hooks/General/useMobileVisualViewport": { useMobileVisualViewport: () => null },
     };
     const hook = loader(mocks)("src/components/RTE/useTaskDetailEditorState.tsx").useTaskDetailEditorState;
-    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, enabled && mode === "read-edit-description");
+    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, mode === "read-edit-description" ? enabled : true);
   }
 });
 
