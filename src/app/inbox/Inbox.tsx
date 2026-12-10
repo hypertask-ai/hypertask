@@ -106,8 +106,7 @@ import {
   shouldResumeInboxRow,
 } from "@/lib/inboxKeyboardNavigation";
 import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
-import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
-import { reconcileInboxRows, resolveCreateTaskSeed, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
+import { matchesInboxSearch, reconcileInboxRows, resolveCreateTaskSeed, resolveInboxGoTarget, resolveInboxTabTarget, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
 
 const Inbox = ({
   currentUser,
