@@ -9,15 +9,9 @@ import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
-import type { INotification, TRemoveFromInboxMode } from "@/models/model";
+import type { INotification } from "@/models/model";
 import { useRouter } from "next/navigation";
-import {
-  ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useRecoilState } from "@/lib/state";
 import {
   showCommandsAtom,
@@ -32,13 +26,16 @@ import dynamic from "next/dynamic";
 const RemindMeComponent = dynamic(() => import("@/components/Modals/RemindMe/RemindMeComponent"));
 import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
-  type InboxKeyboardTimelineRow,
-  buildBulkActions,
+  type InboxKeyboardTimelineRow, type InboxSplitProps,
+  commentIdHash,
 } from "./inboxSplitHelpers";
-import { useInboxSplitInteractions } from "./useInboxSplitInteractions";
+import {
+  useInboxSplitBulkActions, useInboxSplitInteractions,
+  useInboxSplitKeyboardController, useInboxSplitKeyboardListeners,
+  useInboxSplitSync,
+} from "./useInboxSplitInteractions";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
-import useUpdateInView from "@/hooks/Inbox/useUpdateInView";
-import globalConstants from "@/lib/constants";
+
 import {
   returnIfModalOrInputActive,
   scrollToCenterIfNearBottom,
@@ -47,61 +44,28 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import SubtaskLinkingModal from "@/components/Modals/SubtaskLinkingModal/SubtaskLinking";
-import { buildInboxTasksPlaylist } from "@/lib/inbox/inboxTasksPlaylist";
+
 import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { useFlag } from "@/hooks/useFlag";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
-import { useBulkActions } from "@/hooks/MultiPages/useBulkActions";
-import { KeyCodes, KeyValues } from "@/lib/constants/keyboard-handler";
-import BulkActionsInbox from "./bulk-actions-inbox";
+import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
 import { useBulkSelectionContext } from "@/lib/contexts/Inbox/BulkSelectionContext";
 import { decisionsSplitName, inboxConfig } from "@/lib/configs/inbox.config";
 import { withDecisionCommentAnchor } from "@/lib/inboxDecisions";
 import { cn } from "@/utils/undoActions/helperFuncs";
-import InboxZeroState from "@/components/Common/InboxZeroState";
 import { useInboxZero } from "@/lib/contexts/InboxZeroContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
-import { usePrefetchInboxTaskDetail } from "@/hooks/Inbox/usePrefetchInboxTaskDetail";
-import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
 import InboxDraftRow from "@/components/notifications/InboxDraftRow";
 import Tooltip from "@/components/Common/Tooltip";
 import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { notifyError } from "@/lib/errors/userError";
+import { buildInboxTasksPlaylist } from "@/lib/inbox/inboxTasksPlaylist";
 
-interface Props {
-  onLoadCallback: () => void;
-  onContentReady?: () => void;
-  selectedReset: INotification | null | undefined;
-  _notifications: INotification[];
-  index: number;
-  value: number;
-  markAsDone: (
-    notification: INotification,
-    index: number,
-    mode: TRemoveFromInboxMode,
-  ) => Promise<boolean | void>;
-  starTaskUpdateInCache: (notification: INotification) => Promise<void>;
-  initialFocus: number;
-  resumesPosition?: boolean;
-  updateNotification: (notificationIndex: string) => void;
-  originProject: string;
-  selectedSplit: string;
-  disableRowButtons?: boolean;
-  disableBulkActions?: boolean;
-  disableNotificationSideEffects?: boolean;
-  disableInboxFlow?: boolean;
-  appShellRail?: boolean;
-  reducedSearchActive?: boolean;
-  queryKey?: readonly unknown[];
-  draftSearchQuery?: string;
-}
-
-const commentIdHash = (commentId: number) =>
-  inboxConfig.urls.commentHash(commentId);
+const classNamesToReturnFrom = ["modal-open", "ProseMirror ProseMirror-focused", undefined];
 
 const MaybeSwipeable = ({
   enabled,
@@ -142,26 +106,15 @@ const InboxSplit = ({
   reducedSearchActive = false,
   queryKey,
   draftSearchQuery = "",
-}: Props) => {
+}: InboxSplitProps) => {
   const snapshot = useFirstScreenSurface();
   const inboxDocument = getInboxDocument(snapshot, snapshot?.scope.accountId ?? 0);
   const isMbl = useContext(MobileViewContext);
   const [snoozeTarget, setSnoozeTarget] = useState<INotification | null>(null);
-  const [globalFocus, setGlobalFocus] = useRecoilState(
-    globalNotificationFocusAtom,
-  );
-  const [activeKeyboardRowKey, setActiveKeyboardRowKey] = useState<
-    string | null
-  >(null);
+  const [globalFocus, setGlobalFocus] = useRecoilState(globalNotificationFocusAtom);
+  const [activeKeyboardRowKey, setActiveKeyboardRowKey] = useState<string | null>(null);
   const keyboardNavigationStarted = useRef(resumesPosition);
   const { goToProjectShortcut } = useProjectQuery();
-  const { updateInView } = useUpdateInView({
-    value,
-    index,
-    selectedReset,
-    initialFocus,
-    _notifications,
-  });
   const queryClient = useQueryClient();
   const [showCommands, ____] = useRecoilState(showCommandsAtom);
   const [_, setTasksPlayList] = useRecoilState(tasksPlayListAtom);
@@ -169,15 +122,11 @@ const InboxSplit = ({
   const boardAccessDecisions = useFlag(HTPR_7582_AGENT_ACCESS_REQUEST_FLAG);
   const boardAccessDecisionCard = boardAccessDecisions ? <AgentBoardAccessDecision /> : null;
   const bulkBlockedInbox = true;
-  const [showSubtaskLinkingModal, setShowSubtaskLinkingModal] =
-    useState<boolean>(false);
+  const [showSubtaskLinkingModal, setShowSubtaskLinkingModal] = useState<boolean>(false);
   const currentUser = useCurrentUser() ?? inboxDocument?.data.user;
   const decisionCommentLinkEnabled = useFlag(HTPR_7311_DECISION_COMMENT_LINK_FLAG);
   const needsYouEnabled = useFlag(HTPR_9055_NEEDS_YOU_FLAG);
-  let rankedSplit = false;
-  if (needsYouEnabled) {
-    rankedSplit = selectedSplit === NEEDS_YOU_SPLIT;
-  }
+  const rankedSplit = needsYouEnabled ? selectedSplit === NEEDS_YOU_SPLIT : false;
   let decisionCommentLinks = false;
   if (decisionCommentLinkEnabled) {
     decisionCommentLinks = selectedSplit === decisionsSplitName;
@@ -191,33 +140,22 @@ const InboxSplit = ({
   const router = useRouter();
   const isApple = useDeviceContext();
   const lastgClick = useRef<number | null>(null);
-  const controller: { [key: number]: { pressed: boolean } } = {
-    ...globalConstants.multipleKeys,
-  };
+  const { controller, handleKeyUp } = useInboxSplitKeyboardController();
   const { data: userPreferences, dataUpdatedAt: preferencesUpdatedAt } = useGetUserPreferences();
-  const { drafts } = useGetUserDrafts(currentUser?.id);
-  const prefetchInboxTaskDetail = usePrefetchInboxTaskDetail({
-    notifications: _notifications,
-    userId: currentUser?.id,
-  });
-  const classNamesToReturnFrom = [
-    "modal-open",
-    "ProseMirror ProseMirror-focused",
-    undefined,
-  ];
   const { handleBulkArchive, selectedIdsArray } = useBulkSelectionContext();
   const { setIsInboxZero } = useInboxZero();
   const {
     activeDrafts, groupedInboxEntries, keyboardRows, selectedKeyboardRow,
     selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft, markSeenOnOpen,
     currentHoveredDiv, debounceTimeout, prefetchHoverTimeout, clearPrefetchHoverTimeout,
-    handleMouseLeave, handleTouchStart,
+    handleMouseLeave, handleTouchStart, updateInView, prefetchInboxTaskDetail,
   } = useInboxSplitInteractions({
-    notifications: _notifications, drafts, selectedSplit, draftSearchQuery, snapshot,
+    notifications: _notifications, value, index, selectedReset, initialFocus,
+    selectedSplit, draftSearchQuery, snapshot,
     showBoardAccessRequests: boardAccessDecisions, ranked: rankedSplit,
     currentFocusIndex: globalFocus.currIdx, activeKeyboardRowKey, resumesPosition,
     queryClient, queryKey, currentUserId: currentUser?.id, setTasksPlayList,
-    navigateToTask, prefetchInboxTaskDetail, taskRef,
+    navigateToTask, taskRef,
   });
 
   const focusKeyboardRow = (
@@ -228,10 +166,7 @@ const InboxSplit = ({
     keyboardNavigationStarted.current = true;
     if (row.item.kind === "notification") {
       const notificationIndex = row.item.notificationIndex;
-      setGlobalFocus((previous) => ({
-        ...previous,
-        currIdx: notificationIndex,
-      }));
+      setGlobalFocus((previous) => ({ ...previous, currIdx: notificationIndex }));
     }
     const activeElement = activeSplitRef.current?.querySelector<HTMLElement>(
       `[id="${row.domId}"]`,
@@ -278,65 +213,22 @@ const InboxSplit = ({
     ) : null;
 
   const isActiveSplit = value === index;
-  useEffect(() => {
-    if (!isActiveSplit) return;
-
-    const selectedKey = selectedKeyboardRow?.key ?? null;
-    if (activeKeyboardRowKey !== selectedKey) {
-      setActiveKeyboardRowKey(selectedKey);
-    }
-    if (
-      selectedKeyboardNotificationIndex !== null &&
-      selectedKeyboardNotificationIndex !== globalFocus.currIdx
-    ) {
-      setGlobalFocus((previous) => ({
-        ...previous,
-        currIdx: selectedKeyboardNotificationIndex,
-      }));
-    }
-  }, [
-    activeKeyboardRowKey,
-    globalFocus.currIdx,
-    isActiveSplit,
-    selectedKeyboardNotificationIndex,
-    selectedKeyboardRow?.key,
-    setGlobalFocus,
-  ]);
-
-  useEffect(() => {
-    if (!isActiveSplit) return;
-    if (!reducedSearchActive) {
-      setIsInboxZero(_notifications.length === 0 && activeDrafts.length === 0);
-    }
-  }, [
-    isActiveSplit,
-    _notifications.length,
-    reducedSearchActive,
-    activeDrafts.length,
-    setIsInboxZero,
-  ]);
-
-  const handleKeyUp = (event: KeyboardEvent) => {
-    if (controller[event.keyCode]) {
-      controller[event.keyCode].pressed = false;
-    }
-  };
+  useInboxSplitSync({
+    isActiveSplit, activeKeyboardRowKey, selectedKeyboardRowKey: selectedKeyboardRow?.key ?? null,
+    selectedKeyboardNotificationIndex, currentFocusIndex: globalFocus.currIdx,
+    setActiveKeyboardRowKey, setGlobalFocus, notificationsCount: _notifications.length,
+    activeDraftsCount: activeDrafts.length, reducedSearchActive, setIsInboxZero,
+  });
 
   const toggleSubtaskLinking = () => {
     if (selectedKeyboardRow?.item.kind !== "notification" || !selectedKeyboardRow.item.notification.task) return;
     setShowSubtaskLinkingModal((prev) => !prev);
   };
-  const bulkActions = buildBulkActions(handleBulkArchive);
   const {
-    selectedIds,
-    selectedCount,
-    selectAll,
-    clearSelection,
-    toggleSelection,
+    selectedIds, selectedCount, selectAll, clearSelection, toggleSelection,
     handleKeyDown: bulkHandleKeyDown,
-  } = useBulkActions({
-    items: _notifications.map((x) => ({ ...x, id: parseInt(x.id) })),
-    actions: bulkActions,
+  } = useInboxSplitBulkActions({
+    notifications: _notifications, handleBulkArchive,
     enableKeyboardShortcuts: value === index && !disableBulkActions,
   });
 
@@ -715,43 +607,13 @@ const InboxSplit = ({
     }
   };
 
-  useEffect(() => {
-    updateInView();
-    document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("keyup", handleKeyUp);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("keyup", handleKeyUp);
-    };
-  }, [
-    _notifications,
-    decisionCommentLinks,
-    activeDrafts,
-    keyboardRows,
-    selectedKeyboardRow?.key,
-    value,
-    index,
-    _notifications[globalFocus.currIdx],
-    showCommands.show,
-    globalFocus.currIdx,
-    lastgClick,
-    globalFocus.currIdx,
-    selectedCount,
-  ]);
-
-  useEffect(() => {
-    if (value !== index) return;
-    const t = setTimeout(
-      () => prefetchInboxTaskDetail(globalFocus.currIdx),
-      150,
-    );
-    return () => clearTimeout(t);
-  }, [globalFocus.currIdx, index, prefetchInboxTaskDetail, value]);
-
-  useEffect(() => {
-    return () => clearPrefetchHoverTimeout();
-  }, [clearPrefetchHoverTimeout]);
+  useInboxSplitKeyboardListeners({
+    updateInView, handleKeyDown, handleKeyUp, prefetch: prefetchInboxTaskDetail,
+    clearPrefetchHoverTimeout, value, index, focusIndex: globalFocus.currIdx,
+    deps: [_notifications, decisionCommentLinks, activeDrafts, keyboardRows,
+      selectedKeyboardRow?.key, value, index, _notifications[globalFocus.currIdx],
+      showCommands.show, globalFocus.currIdx, lastgClick, selectedCount],
+  });
 
   if (selectedSplit === NEEDS_YOU_SPLIT && !needsYouEnabled) return null;
   return (

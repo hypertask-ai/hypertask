@@ -1,23 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const { NextRequest, NextResponse } = require('next/server')
 const cookieHelpers = require('better-auth/cookies')
-
-function load(relativePath, imports = {}) {
-  const javascript = ts.transpileModule(readFileSync(path.join(__dirname, '..', relativePath), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', javascript)(mod, mod.exports, (name) => {
-    if (name in imports) return imports[name]
-    if (name === 'crypto') return require('node:crypto')
-    throw new Error(`Unexpected import: ${name}`)
-  })
-  return mod.exports
-}
 
 const originalSecret = process.env.SESSION_SECRET
 process.env.SESSION_SECRET = 'htpr-7158-local-session-fixture'
@@ -25,7 +10,7 @@ test.after(() => {
   if (originalSecret === undefined) delete process.env.SESSION_SECRET
   else process.env.SESSION_SECRET = originalSecret
 })
-const session = load('src/lib/auth/session.ts')
+const session = loadModule('src/lib/auth/session.ts')
 
 function harness() {
   const store = new Map()
@@ -34,7 +19,7 @@ function harness() {
     set: async (key, value) => { events.push('revoke'); store.set(key, value); return 'OK' },
     mget: async (...keys) => keys.map((key) => store.get(key) ?? null),
   }
-  const revocation = load('src/lib/auth/sessionRevocation.ts', {
+  const revocation = loadModule('src/lib/auth/sessionRevocation.ts', {
     '@/lib/auth/session': session, '@/lib/redis': { getRedis: async () => redis },
     react: require('react'),
   })
@@ -67,7 +52,7 @@ function assertCleared(response) {
 
 test('force-signout revokes the presented cookie before clearing all auth cookies', async () => {
   const h = harness()
-  const { POST } = load('src/app/api/auth/force-signout/route.ts', h.imports)
+  const { POST } = loadModule('src/app/api/auth/force-signout/route.ts', h.imports)
   const token = session.signSession({ id: 7 })
   const response = await POST(request('/api/auth/force-signout', token))
   assert.equal(response.status, 200)
@@ -82,7 +67,7 @@ test('force-signout still clears after a failed Redis write and invalid request 
   t.mock.method(console, 'error', (...args) => errors.push(args))
   let attempts = 0
   h.redis.set = async () => { attempts++; throw new Error('fake outage') }
-  const { POST } = load('src/app/api/auth/force-signout/route.ts', h.imports)
+  const { POST } = loadModule('src/app/api/auth/force-signout/route.ts', h.imports)
   const response = await POST(new Request('http://localhost/api/auth/force-signout', {
     method: 'POST', headers: { cookie: `ht_session=${session.signSession({ id: 7 })}` }, body: 'not-json',
   }))
@@ -94,7 +79,7 @@ test('force-signout still clears after a failed Redis write and invalid request 
 test('demo reset revokes guests before clearing, but leaves real users untouched', async () => {
   for (const isGuest of [true, false]) {
     const h = harness()
-    const { GET } = load('src/app/api/demo/reset/route.ts', {
+    const { GET } = loadModule('src/app/api/demo/reset/route.ts', {
       ...h.imports, '@/lib/demo/guestGuard': { isGuestRequest: async () => isGuest },
     })
     const token = session.signSession({ id: 7 })
@@ -113,7 +98,7 @@ test('delete-account revokes and clears only after a successful authorized reset
   for (const status of [200, 500, 401]) {
     const h = harness()
     const token = session.signSession({ id: 7 })
-    const { POST } = load('src/app/api/users/delete-account/route.ts', {
+    const { POST } = loadModule('src/app/api/users/delete-account/route.ts', {
       ...h.imports,
       '@/lib/auth/serverUser': { getServerCookieUser: async () => status === 401 ? null : { id: 7 } },
       '@/utils/controllers/users/resetUserAccount': {
@@ -136,7 +121,7 @@ test('the actual Better Auth sign-out dispatch and multi-session after-hook reta
   const { multiSession } = await import('better-auth/plugins')
   const token = session.signSession({ id: 7 })
   const unavailable = () => { throw new Error('sign-out must not run login work') }
-  const { legacyCookiePlugin } = load('src/lib/auth/legacyCookiePlugin.ts', {
+  const { legacyCookiePlugin } = loadModule('src/lib/auth/legacyCookiePlugin.ts', {
     ...h.imports, 'better-auth/api': api,
     '@vercel/functions': { waitUntil: unavailable },
     '@/lib/onboarding/emails/welcome': { maybeSendWelcomeEmail: unavailable },
@@ -176,7 +161,7 @@ test('the actual Better Auth sign-out dispatch and multi-session after-hook reta
 
 function legacyHook(h) {
   const unavailable = () => { throw new Error('the revocation hook must not run login work') }
-  const { legacyCookiePlugin } = load('src/lib/auth/legacyCookiePlugin.ts', {
+  const { legacyCookiePlugin } = loadModule('src/lib/auth/legacyCookiePlugin.ts', {
     ...h.imports, 'better-auth/api': require('better-auth/api'),
     '@vercel/functions': { waitUntil: unavailable },
     '@/lib/onboarding/emails/welcome': {}, '@/lib/onboarding/emails/agentNudge': {},
@@ -205,7 +190,7 @@ test('account-specific sign-out makes no client revocation call and a failed swi
   const h = harness()
   t.mock.method(global, 'fetch', async () => { throw new Error('signOutCurrentAccount must not call fetch') })
   global.window = { location: { assign: (url) => h.events.push(`navigate:${url}`) } }
-  const { signOutCurrentAccount } = load('src/lib/auth/accounts.ts', {
+  const { signOutCurrentAccount } = loadModule('src/lib/auth/accounts.ts', {
     "@/lib/clientCookies": {}, '@/lib/configs/auth.config': {},
     '@/lib/auth/betterAuthClient': { authClient: {
       getSession: async () => ({ data: { session: { token: 'A' } } }),

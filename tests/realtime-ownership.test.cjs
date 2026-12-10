@@ -1,41 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-
-function loadTypeScript(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const source = fs.readFileSync(filename, "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  const localRequire = (request) => stubs[request] ?? require(request);
-
-  new Function(
-    "module",
-    "exports",
-    "require",
-    "__filename",
-    "__dirname",
-    javascript,
-  )(
-    loadedModule,
-    loadedModule.exports,
-    localRequire,
-    filename,
-    path.dirname(filename),
-  );
-  return loadedModule.exports.default ?? loadedModule.exports;
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function responseRecorder() {
   const result = { status: null, body: null };
@@ -81,7 +46,7 @@ function loadPusherAuth({
         },
       }
     : null;
-  const handler = loadTypeScript("src/pages/api/pusher/auth.ts", {
+  const handler = loadModule("src/pages/api/pusher/auth.ts", {
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: (userId, agentId) => {
@@ -127,7 +92,7 @@ function loadPusherAuth({
         },
       },
     },
-  });
+  }).default
   return { calls, handler };
 }
 
@@ -314,7 +279,7 @@ function loadRealtimeServer({ configured = true, triggerError = null, scored = 0
   }
 
   try {
-    const realtime = loadTypeScript("src/lib/realtime/server.ts", {
+    const realtime = loadModule("src/lib/realtime/server.ts", {
       pusher: FakePusher,
       "@/utils/controllers/notifications/scoreNeedsYou": { scoreNeedsYouInbox: async (id) => { calls.scored.push(id); return scored; } },
       "@vercel/functions": {

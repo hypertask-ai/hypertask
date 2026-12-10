@@ -1,30 +1,15 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { QueryClient } = require("@tanstack/react-query");
 const { createJiti } = require("jiti");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
 const { CommandMode } = jiti(path.join(root, "src/models/enums.ts"));
 const { getAllCommands } = jiti(path.join(root, "src/components/Modals/commands/HTC/AllCommands.ts"));
 const { boardContextFromPath } = jiti(path.join(root, "src/lib/searchArchive.ts"));
 const { getSettingsProjectForTeam } = jiti(path.join(root, "src/lib/settingsTeamSelection.ts"));
-
-function loadModule(file, mocks) {
-  const source = fs.readFileSync(path.join(root, file), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const loaded = { exports: {} };
-  new Function("require", "module", "exports", js)((name) => {
-    assert.ok(name in mocks, `Unexpected dependency: ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
 
 const boards = [
   { id: 7, teamId: "inne", title: "Previously selected board" },
