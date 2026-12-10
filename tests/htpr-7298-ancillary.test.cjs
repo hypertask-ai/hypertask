@@ -21,6 +21,7 @@ function load(file, mocks = {}, runtime = {}) {
     if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
     if (id === "./turbopufferFormatHelpers") return load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts", mocks, runtime);
     if (id === "./turbopufferSchemas") return load("src/utils/controllers/turbopuffer/turbopufferSchemas.ts", mocks, runtime);
+    if (id === "./turbopufferRowBuilders") return load("src/utils/controllers/turbopuffer/turbopufferRowBuilders.ts", mocks, runtime);
     if (id in mocks) return { __esModule: true, ...mocks[id] };
     assert.ok(!id.startsWith("@/") && !id.startsWith("."), `Unexpected import: ${id}`);
     return require(id);
