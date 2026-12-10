@@ -5,7 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 
 const files = [
-  "src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx",
+  "src/components/PageComponents/TaskDetail/TaskInfoColumn/useTaskInfoLogic.ts",
   "src/components/PageComponents/TaskDetail/CommentAndDescription/UploadingDescription/index.tsx",
   "src/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/DescriptionSubTasks/DescriptionPages.tsx",
   "src/components/Modals/commands/createBoard.tsx",

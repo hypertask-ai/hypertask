@@ -59,6 +59,12 @@ const taskInfoHelpers = load("src/components/PageComponents/TaskDetail/TaskInfoC
   "@/lib/constants/constants": { EstimateConstants: [] },
   "@/lib/httpClient": {},
 });
+const useTaskInfoLogic = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/useTaskInfoLogic.ts", {
+  "./taskInfoHelpers": taskInfoHelpers,
+  "@/lib/taskDetail/rightColumnFields": load("src/lib/taskDetail/rightColumnFields.ts"),
+  "@/lib/waitingOn": load("src/lib/waitingOn.ts"),
+  "@/lib/state": { useRecoilState: () => [{}, noop] }, "@/store": { showCommandsAtom: {} }, "@/models/enums": { CommandMode: {} }, "@/lib/errors/userError": { notifyError: noop }, "@/models/model": {},
+});
 const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx", {
   "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ cachedLayout: true, serverTaskSeed: { updatedAt: serverNow } }) },
   "@/lib/contexts/mobileContext": { MobileViewContext: React.createContext(false) },
@@ -94,6 +100,7 @@ const TaskInfo = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/T
   "@/lib/configs/taskDetail.config": { default: {} },
   "./TaskTime": { default: () => null, useTimerNow: time.useTimerNow },
   "./taskInfoHelpers": taskInfoHelpers,
+  "./useTaskInfoLogic": useTaskInfoLogic,
   "@/lib/staleness": load("src/lib/staleness.ts"),
   "@/store": { showCommandsAtom: {} },
   "@/models/enums": { CommandMode: {} },

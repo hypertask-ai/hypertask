@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const FILE = path.resolve(
   __dirname,
-  "../src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx",
+  "../src/components/PageComponents/TaskDetail/TaskInfoColumn/useTaskInfoLogic.ts",
 );
 
 test("custom field rail editor surfaces save failures via toast", () => {
