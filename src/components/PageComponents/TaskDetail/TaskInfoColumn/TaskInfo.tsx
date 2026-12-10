@@ -1,21 +1,12 @@
 import {
-  ADD_FIELD_EVENT,
-  customFieldIdFromOptionKey,
   customFieldRailRows,
-  revealAfterEditEnds,
-  type AddFieldEventDetail,
   type CustomFieldValueEdits,
 } from "@/lib/taskDetail/rightColumnFields";
 import React, {
   Suspense,
   useContext,
-  useEffect,
-  useMemo,
-  useRef,
   useState,
 } from "react";
-import { notifyError } from "@/lib/errors/userError";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRecoilState } from "@/lib/state";
 import {
   AssigneeCard,
@@ -54,22 +45,18 @@ import { CommandMode } from "@/models/enums";
 import { RECURRENCE_LABELS, type RecurrenceRule } from "@/lib/recurrence";
 import { useGetAllMembersForAssign } from "@/hooks/MultiPages/useGetMembersForAssignees";
 import CyclePicker from "@/components/Modals/CyclePicker";
-import { formatWaitingOnAge } from "@/lib/waitingOn";
 import { derivePullRequestDisplayState } from "@/lib/pullRequests/githubPullRequests";
 import { pullRequestBadgeByState } from "@/components/PageComponents/TaskDetail/pullRequestBadge";
 import {
   buildRelationSections,
   buildRightColumnFields,
-  clearWaitingOnPersonRequest,
   deriveStaleness,
   estimateSizeLabel,
-  isWaitingOnOverdue,
-  resolveWaitingOnUser,
-  saveCustomFieldValueRequest,
   type ICustomField,
   type ICustomFieldValue,
   type ITaskInfoContainer,
 } from "./taskInfoHelpers";
+import { customFieldInputKeyDown, nextSectionForTask, useCustomFieldRowState, useCustomFieldSelections, useWaitingOnRail } from "./useTaskInfoLogic";
 
 const TaskInfo = (props: ITaskInfoContainer) => {
   const {
@@ -96,7 +83,6 @@ const TaskInfo = (props: ITaskInfoContainer) => {
     updateCycle,
   } = props;
   const { cachedLayout, serverTaskSeed } = useTaskContext();
-  const queryClient = useQueryClient();
   const [showCyclePicker, setShowCyclePicker] = useState(false);
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
   const isApple = useDeviceContext();
@@ -109,98 +95,21 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   );
   const emptySizeLabel = "No size";
   const sizeValue = estimateSizeLabel(estimate_);
-  const [revealedCustomField, setRevealedCustomField] = useState<{
-    taskId: number;
-    fieldId: string;
-  } | null>(null);
-  const revealedCustomFieldId =
-    revealedCustomField?.taskId === currentTask.id
-      ? revealedCustomField.fieldId
-      : null;
-  const [customValueEdits, setCustomValueEdits] = useState<{
-    taskId: number;
-    edits: CustomFieldValueEdits;
-  }>({ taskId: currentTask.id, edits: {} });
-  const customEdits =
-    customValueEdits.taskId === currentTask.id ? customValueEdits.edits : {};
-  const recordCustomValue = (fieldId: number | string, value: string) =>
-    setCustomValueEdits((previous) => ({
-      taskId: currentTask.id,
-      edits: {
-        ...(previous.taskId === currentTask.id ? previous.edits : {}),
-        [String(fieldId)]: value,
-      },
-    }));
-  const { filled, emptyFieldOptions } = buildRightColumnFields({
-    task: currentTask,
-    labelsFromTQ,
-    priority: priority_,
-    size: sizeValue,
-    customEdits,
-  });
-  const openAddField = () =>
-    setShowCommands({
-      show: true,
-      mode: CommandMode.Command,
-      scope: "add-field",
-      payload: { taskId: currentTask.id, options: emptyFieldOptions },
-    });
-  useEffect(() => {
-    const openers: Partial<Record<string, () => void>> = {
-      dueDate: () => toggleDueDate(),
-      cycle: () => setShowCyclePicker(true),
-      priority: () => togglePriorityModal(),
-      size: () => toggleEstimateModal(),
-      tags: () => toggleLabelModal(),
-    };
-    const onAddField = (event: Event) => {
-      const { taskId, key } = (event as CustomEvent<AddFieldEventDetail>).detail;
-      if (taskId !== currentTask.id) return;
-      const fieldId = customFieldIdFromOptionKey(key);
-      if (fieldId !== null) setRevealedCustomField({ taskId, fieldId });
-      else openers[key]?.();
-    };
-    window.addEventListener(ADD_FIELD_EVENT, onAddField);
-    return () => window.removeEventListener(ADD_FIELD_EVENT, onAddField);
-  }, [
-    currentTask.id,
-    toggleDueDate,
-    togglePriorityModal,
-    toggleEstimateModal,
-    toggleLabelModal,
-  ]);
-  const waitingOnUser = useMemo(
-    () => resolveWaitingOnUser(membersAndOwner, currentTask.waitingOnUserId),
-    [currentTask.waitingOnUserId, membersAndOwner]
-  );
   const now = useTimerNow(true, serverTaskSeed?.updatedAt, 60_000);
-  const waitingOnAge = formatWaitingOnAge(currentTask.waitingOnSetAt, now);
-  const waitingOnIsOverdue = isWaitingOnOverdue(currentTask.waitingOnSetAt, now);
-  const [pullRequests, setPullRequests] = useState<ITaskPullRequest[]>(
-    currentTask.pullRequests ?? []
-  );
-  useEffect(() => {
-    setPullRequests(currentTask.pullRequests ?? []);
-  }, [currentTask.id, currentTask.pullRequests]);
-  const openWaitingOnPicker = () =>
-    setShowCommands({ show: true, mode: CommandMode.OpenBlockedByModal });
-  const clearWaitingOn = async (event: React.MouseEvent) => {
-    event.stopPropagation();
-    try {
-      const response = await clearWaitingOnPersonRequest({
-        taskId: currentTask.id,
-      });
-      updateWaitingOn(response.data);
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ["task-", currentTask.id],
-        }),
-        queryClient.invalidateQueries({ queryKey: ["inbox"] }),
-      ]);
-    } catch (error) {
-      notifyError(error, { action: "clear-blocked-by-person", fallback: "Unable to clear blocked by person" });
-    }
-  };
+  const { customEdits, revealedFieldId, recordCustomValue, openAddField, onCustomFieldEditEnded } = useCustomFieldSelections({
+    taskId: currentTask.id,
+    openers: { dueDate: () => toggleDueDate(), cycle: () => setShowCyclePicker(true), priority: () => togglePriorityModal(), size: () => toggleEstimateModal(), tags: () => toggleLabelModal() },
+  });
+  const { filled, emptyFieldOptions } = buildRightColumnFields({ task: currentTask, labelsFromTQ, priority: priority_, size: sizeValue, customEdits });
+  const { waitingOnUser, waitingOnAge, waitingOnIsOverdue, pullRequests, openWaitingOnPicker, clearWaitingOn } = useWaitingOnRail({
+    taskId: currentTask.id,
+    waitingOnUserId: currentTask.waitingOnUserId,
+    waitingOnSetAt: currentTask.waitingOnSetAt,
+    taskPullRequests: currentTask.pullRequests,
+    membersAndOwner,
+    now,
+    updateWaitingOn,
+  });
   const { inColumnDays, lastCommentDays, onBoardDays, staleLevel } =
     deriveStaleness(currentTask, now);
   const idRow = currentTask?.ticketNumber && (
@@ -245,13 +154,10 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const statusRow = (
     <TaskInfoRow>
       {(() => {
-        const i = sectionsForProjectTQ?.findIndex(
-          (s: { id: number | undefined }) => s.id === currentTask.sectionId
-        ) ?? -1;
-        const next =
-          i >= 0 && i < (sectionsForProjectTQ?.length ?? 0) - 1
-            ? sectionsForProjectTQ?.[i + 1]
-            : null;
+        const next = nextSectionForTask(
+          sectionsForProjectTQ,
+          currentTask.sectionId
+        );
 
         return (
           <>
@@ -684,14 +590,10 @@ const TaskInfo = (props: ITaskInfoContainer) => {
 
       <CustomFieldRows
         task={currentTask}
-        revealedFieldId={revealedCustomFieldId}
+        revealedFieldId={revealedFieldId}
         customEdits={customEdits}
         onValueSaved={recordCustomValue}
-        onEditEnded={(fieldId, savedValue) =>
-          setRevealedCustomField((previous) =>
-            revealAfterEditEnds(previous, fieldId, savedValue)
-          )
-        }
+        onEditEnded={onCustomFieldEditEnded}
       />
 
       {followers.length > 0 && (
@@ -726,7 +628,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
       )}
 
       {emptyFieldOptions.length > 0 && (
-        <QuietAddLink label="Add field" onClick={openAddField} />
+        <QuietAddLink label="Add field" onClick={() => openAddField(emptyFieldOptions)} />
       )}
 
       {staleLevel !== "none" && (
@@ -952,42 +854,14 @@ function CustomFieldRow({
   onSaved?: (fieldId: number | string, value: string) => void;
   onEditEnded?: (fieldId: number | string, savedValue: string) => void;
 }) {
-  const [savedValue, setSavedValue] = useState(existing?.value ?? "");
-  const [editing, setEditing] = useState(openInEditMode);
-  const [inputValue, setInputValue] = useState(existing?.value ?? "");
-  const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
-  useEffect(() => {
-    if (openInEditMode) (inputRef.current as HTMLElement | null)?.focus();
-  }, [openInEditMode]);
-
-  async function save(val: string) {
-    setEditing(false);
-    if (val === savedValue) {
-      onEditEnded?.(field.id, savedValue);
-      return;
-    }
-    setSavedValue(val);
-    try {
-      await saveCustomFieldValueRequest({
-        fieldId: field.id,
-        taskId,
-        value: val,
-      });
-      onSaved?.(field.id, val);
-    } catch (err) {
-      console.error("CustomField upsert error:", err);
-      setSavedValue(savedValue);
-      notifyError(err, { action: "save-custom-field-value", fallback: `Unable to save ${field.name}` });
-      onEditEnded?.(field.id, savedValue);
-    }
-  }
-
-  function startEditing() {
-    setInputValue(savedValue);
-    setEditing(true);
-    setTimeout(() => (inputRef.current as HTMLElement | null)?.focus(), 0);
-  }
-
+  const { savedValue, editing, inputValue, setInputValue, inputRef, startEditing, save, cancelEdit } = useCustomFieldRowState({
+    field,
+    initialValue: existing?.value ?? "",
+    taskId,
+    openInEditMode,
+    onSaved,
+    onEditEnded,
+  });
   const displayValue = savedValue || null;
 
   return (
@@ -1012,10 +886,7 @@ function CustomFieldRow({
             value={inputValue}
             onChange={setInputValue}
             onSave={save}
-            onCancel={() => {
-              setEditing(false);
-              onEditEnded?.(field.id, savedValue);
-            }}
+            onCancel={cancelEdit}
             inputRef={inputRef}
           />
         ) : displayValue !== null ? (
@@ -1046,16 +917,8 @@ function CustomFieldInput({
   const baseClass =
     "bg-transparent border-b border-[#8E9093] outline-none text-white-black text-[14px] w-full py-[2px]";
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      onSave(value);
-    }
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onCancel();
-    }
-  }
+  const handleKeyDown = (e: React.KeyboardEvent) =>
+    customFieldInputKeyDown(e, value, onSave, onCancel);
 
   if (field.type === "Checkbox") {
     return (
