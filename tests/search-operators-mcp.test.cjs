@@ -1,7 +1,6 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { test } = require('node:test')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 let state
 function matches(row, where) {
   if (where.projectId && !(where.projectId.in ?? [where.projectId]).includes(row.projectId)) return false
@@ -12,24 +11,24 @@ function matches(row, where) {
   return true
 }
 const mocks = new Map([
-  ['src/lib/mcp/auth.ts', {
+  ['@/lib/mcp/auth', {
     validateMcpAuth: async () => ({ user: { id: 6, email: 'user@example.com' }, agentId: null }),
     checkMcpRateLimit: async () => null,
   }],
-  ['src/lib/flags.ts', {
+  ['@/lib/flags', {
     isFeatureEnabled: async () => state.listFlag,
   }],
-  ['src/lib/mcp/readListQuery.ts', { readListQuery: (params) => ({ listQuery: state.listFlag
+  ['@/lib/mcp/readListQuery', { readListQuery: (params) => ({ listQuery: state.listFlag
     ? { query: null, cursor: params.get('cursor'), filter: {}, fields: [], sortBy: state.sortBy, sortOrder: state.sortOrder }
     : null }) }],
-  ['src/lib/mcp/agents.ts', { mcpVisibleAgentSelect: () => ({ id: true }), mapVisibleMcpAgent: () => null }],
-  ['src/utils/controllers/projects/getAllIncludes.ts', { getProjectWhere: () => ({ ownerId: 6 }) }],
-  ['src/utils/controllers/search/document.ts', { turbopufferSearchTaskIds: async () => { state.legacyCalls++; return [8, 123] } }],
-  ['src/utils/controllers/turbopuffer/turbopufferHelper.ts', {
+  ['@/lib/mcp/agents', { mcpVisibleAgentSelect: () => ({ id: true }), mapVisibleMcpAgent: () => null }],
+  ['@/utils/controllers/projects/getAllIncludes', { getProjectWhere: () => ({ ownerId: 6 }) }],
+  ['@/utils/controllers/search/document', { turbopufferSearchTaskIds: async () => { state.legacyCalls++; return [8, 123] } }],
+  ['@/utils/controllers/turbopuffer/turbopufferHelper', {
     searchTasks: async ({ topK }) => { state.windows.push(topK); return state.taskHits.slice(0, topK) },
     searchComments: async ({ limit }) => state.commentHits.slice(0, limit),
   }],
-  ['src/lib/prisma.ts', { default: {
+  ['@/lib/prisma', { default: {
     project: { findMany: async () => [{ id: 7 }] },
     label: { findMany: async () => [{ value: 'bug' }] },
     section: { findMany: async () => [{ projectId: 7, section_title: 'Done', isDone: true }] },
@@ -55,14 +54,9 @@ const mocks = new Map([
     },
   } }],
 ])
-mocks.get('src/lib/flags.ts').isFeatureEnabled = async () => state.listFlag
-mocks.get('src/lib/prisma.ts').default.project.findMany = async ({ select }) => select.title ? [{ title: 'Visible' }] : [{ id: 7 }]
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-const { GET } = jiti(path.join(root, 'src/lib/mcp/operations/tasks/search/operation.ts'))
+mocks.get('@/lib/flags').isFeatureEnabled = async () => state.listFlag
+mocks.get('@/lib/prisma').default.project.findMany = async ({ select }) => select.title ? [{ title: 'Visible' }] : [{ id: 7 }]
+const { GET } = loadModule('src/lib/mcp/operations/tasks/search/operation.ts', Object.fromEntries(mocks))
 const { NextRequest } = require('next/server')
 function row(id, projectId = 7, updatedAt = new Date('2026-09-01')) {
   return { id, projectId, title: 'Cleanup', description: '', ticketNumber: `X-${id}`, section: 'Todo',

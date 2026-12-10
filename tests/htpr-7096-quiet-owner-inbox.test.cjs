@@ -1,21 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let entryId = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load() {
-  const jiti = require("jiti")(path.join(root, `tests/htpr-7096-${++entryId}.cjs`), {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  });
+  const cache = new Map();
+  const options = { cache };
   return {
-    notifications: jiti(path.join(root, "src/utils/controllers/comments/commentNotifications.ts")),
-    quiet: jiti(path.join(root, "src/utils/controllers/notifications/quietOwnerInbox.ts")),
-    pure: jiti(path.join(root, "src/lib/inboxQuietAgents.ts")),
-    tabs: jiti(path.join(root, "src/utils/helperFunctions/inboxHelpers.ts")),
+    notifications: loadModule("src/utils/controllers/comments/commentNotifications.ts", {}, options),
+    quiet: loadModule("src/utils/controllers/notifications/quietOwnerInbox.ts", {}, options),
+    pure: loadModule("src/lib/inboxQuietAgents.ts", {}, options),
+    tabs: loadModule("src/utils/helperFunctions/inboxHelpers.ts", {}, options),
   };
 }
 

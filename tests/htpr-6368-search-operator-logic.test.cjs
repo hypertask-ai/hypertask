@@ -1,28 +1,23 @@
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { test } = require('node:test')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const calls = { tasks: 0, comments: 0, taskWhere: [], groupBy: [], commentRows: null }
 const mocks = new Map([
-  ['src/lib/prisma.ts', { default: {
+  ['@/lib/prisma', { default: {
     section: { findMany: async () => [] },
     comment: { groupBy: async (args) => { calls.groupBy.push(args); return [{ taskId: 2 }] }, findFirst: async () => ({ id: 'c', taskId: 2, commentText: 'hi', text: null, createdAt: new Date(), creator: { displayName: 'A', email: 'a@x' } }) },
     task: { findMany: async (args) => { calls.taskWhere.push(args.where); return [{ id: 1 }, { id: 2 }] } },
   } }],
-  ['src/utils/controllers/turbopuffer/turbopufferHelper.ts', {
+  ['@/utils/controllers/turbopuffer/turbopufferHelper', {
     searchPreviewText: (text) => text,
     searchTasks: async () => { calls.tasks++; return [{ id: '1', descriptionText: '' }] },
     searchComments: async () => { calls.comments++; return calls.commentRows ?? [{ id: 'c', taskId: '2', commentText: 'hi', creatorName: 'A' }] },
   }],
 ])
-for (const [file, exports] of mocks) {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
-}
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-const { parseSearchQuery, SEARCH_OPERATORS, extractTextClauses, searchOperatorClauseCount } = jiti(path.join(root, 'src/lib/search/operators.ts'))
-const { searchFilterWhere } = jiti(path.join(root, 'src/lib/search/filters.ts'))
-const { rankedSearchWhere } = jiti(path.join(root, 'src/lib/search/rankedWhere.ts'))
+const stubs = Object.fromEntries(mocks)
+const { parseSearchQuery, SEARCH_OPERATORS, extractTextClauses, searchOperatorClauseCount } = loadModule('src/lib/search/operators.ts', stubs)
+const { searchFilterWhere } = loadModule('src/lib/search/filters.ts', stubs)
+const { rankedSearchWhere } = loadModule('src/lib/search/rankedWhere.ts', stubs)
 const parse = (raw) => parseSearchQuery(raw, {}, false, true)
 
 test('with logic off nothing new is parsed', () => {
