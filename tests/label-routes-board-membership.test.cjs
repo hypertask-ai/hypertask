@@ -1,21 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let loadId = 0;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const OUTSIDER = 7;
 const MEMBER = 8;
 const BOARD = 15;
 
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
-
 const loadRoute = (relativePath, writes, userId) => {
-  delete require.cache[path.join(root, relativePath)];
   const tx = {
     $queryRaw: async (strings) => {
       const sql = strings.join("?");
@@ -44,41 +35,36 @@ const loadRoute = (relativePath, writes, userId) => {
     },
   };
   const stubs = {
-    "src/lib/prisma.ts": {
+    "@/lib/prisma": {
       default: {
         ...tx,
         user: { findUnique: async () => ({ id: userId, displayName: "U" }) },
         $transaction: async (operation) => operation(tx),
       },
     },
-    "src/lib/auth/getSessionUser.ts": {
+    "@/lib/auth/getSessionUser": {
       getSessionUser: async () => ({ userId, source: "better-auth" }),
     },
-    "src/lib/mcp/tasks/services.ts": {
+    "@/lib/mcp/tasks/services": {
       validateProjectMemberIds: async (projectId, userIds) => ({
         invalidIds: userIds.filter((id) => !(projectId === BOARD && id === MEMBER)),
         error: null,
       }),
     },
-    "src/utils/controllers/activities/createLabelActivity.ts": {
+    "@/utils/controllers/activities/createLabelActivity": {
       default: async () => writes.push("activity"),
     },
-    "src/lib/realtime/server.ts": {
+    "@/lib/realtime/server": {
       broadcastBoardChange: async () => {},
       broadcastTaskChange: async () => {},
     },
-    "src/lib/ai/labelClassifier.ts": { scheduleBackfillAiLabel: () => {} },
-    "src/lib/agentWebhooks/outbox.ts": {
+    "@/lib/ai/labelClassifier": { scheduleBackfillAiLabel: () => {} },
+    "@/lib/agentWebhooks/outbox": {
       persistAgentTaskUpdatedWebhook: async () => [],
       publishAgentWebhookDeliveries: async () => {},
     },
   };
-  for (const [stubPath, exports] of Object.entries(stubs)) stubModule(stubPath, exports);
-  const jiti = require("jiti")(
-    path.join(root, `tests/label-routes-board-membership-${++loadId}.cjs`),
-    { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
-  );
-  return jiti(path.join(root, relativePath)).default;
+  return loadModule(relativePath, stubs, { cache: new Map() }).default;
 };
 
 const call = async (route, userId, body) => {
