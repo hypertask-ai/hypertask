@@ -172,12 +172,19 @@ const taskInfoHelpers = load("src/components/PageComponents/TaskDetail/TaskInfoC
   "@/lib/staleness": { daysSince: () => 0, stalenessLevel: () => "none" },
   "@/lib/waitingOn": { WAITING_ON_OVERDUE_MS: 1000 },
 });
+const useTaskInfoLogic = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/useTaskInfoLogic.ts", {
+  "./taskInfoHelpers": taskInfoHelpers,
+  "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
+  "@/lib/waitingOn": { formatWaitingOnAge: () => "", WAITING_ON_OVERDUE_MS: 1000 },
+  "@/lib/state": { useRecoilState: () => [{}, noop] }, "@/store": { showCommandsAtom: {} }, "@/models/enums": { CommandMode: {} }, "@/lib/errors/userError": { notifyError: noop }, "@/models/model": {}, "@tanstack/react-query": { useQueryClient: () => ({}) },
+});
 const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx", {
   ...common,
   "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
   "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
   "./taskInfoHelpers": taskInfoHelpers,
+  "./useTaskInfoLogic": useTaskInfoLogic,
   "@/lib/api/typedClient": { getTaskCycle: noop },
   "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
