@@ -54,6 +54,7 @@ const prisma = {
     findUnique: async () => participants,
   },
   agentWebhookSubscription: { findUnique: async () => null },
+  agentRun: { findMany: async () => [] },
   user: { findUnique: async () => ({ displayName: "Owner" }) },
   chatMessage,
   $queryRaw: async () => [{ heartbeatAt: new Date() }],

@@ -183,8 +183,8 @@ test("money and data-deletion flags file after 14 days and a 6 day bugfix does n
   }));
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).keys, [
-    "htpr-7324-plan-ai-caps",
     "htpr-7742-agent-chat-all",
+    "htpr-7324-plan-ai-caps",
     "htpr-7766-chat-shortcuts",
   ]);
   assert.ok(filed.every((ticket) => ticket.description.includes("more than 14 days")));

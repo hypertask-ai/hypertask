@@ -65,7 +65,7 @@ function fixture({ marked = true, sessionUserId = 6, teamId = "team-a", runtimeT
     },
     user: { findUnique: async () => ({ id: state.viewer.userId, displayName: "Owner" }) },
     agentWebhookSubscription: { findUnique: async () => null },
-    agentRun: { findFirst: async () => null },
+    agentRun: { findFirst: async () => null, findMany: async () => [] },
     attachment: { findMany: async () => [] },
     $transaction: async (operation) => typeof operation === "function" ? operation(prisma) : Promise.all(operation),
     $queryRaw: async (strings, ...values) => {

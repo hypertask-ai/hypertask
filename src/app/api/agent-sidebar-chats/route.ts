@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
       ...(before ? { cursor: { id: before }, skip: 1 } : {}),
       select: { id: true, title: true, updatedAt: true, createdAt: true },
     });
-    const status: string | null = null;
+    let status: string | null = null;
     return {
       id: agent.id, displayName: agent.displayName, photoURL: agent.photoURL,
       runtimeType: agent.runtimeType, sessionId: session?.id ?? null,
