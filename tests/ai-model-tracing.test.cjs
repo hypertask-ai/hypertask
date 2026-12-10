@@ -1,19 +1,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
 const { wrapLanguageModel } = require('ai');
 const { createAiFundingStub } = require('./helpers/ai-funding-stub.cjs');
-const { withModelProviderModules } = require('./helpers/model-provider-modules.cjs');
-const root = path.resolve(__dirname, '..');
-const load = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, fsCache: false });
-const registry = load(path.join(root, 'src/lib/ai/prompts/registry.ts'));
-const { SharedAiAllowanceExceededError, sharedAiAllowanceErrorMessage, modelCostUsd } = load(path.join(root, 'src/app/api/ai/_lib/sharedAllowance.ts'));
-const providers = load(path.join(root, 'src/lib/aiProviders.ts'));
-const customEndpoint = load(path.join(root, 'src/lib/ai/customEndpoint.ts'));
-const { isHaiku55Model, isHaiku45Model, resolveHaikuModelId } = load(path.join(root, 'src/lib/aiModelOptions.ts'));
+const { loadModule } = require('./helpers/loadModule.cjs');
+const load = (file) => loadModule(file);
+const registry = load("src/lib/ai/prompts/registry.ts");
+const { SharedAiAllowanceExceededError, sharedAiAllowanceErrorMessage, modelCostUsd } = load("src/app/api/ai/_lib/sharedAllowance.ts");
+const providers = load("src/lib/aiProviders.ts");
+const customEndpoint = load("src/lib/ai/customEndpoint.ts");
+const { isHaiku55Model, isHaiku45Model, resolveHaikuModelId } = load("src/lib/aiModelOptions.ts");
 
 function harness({ rejectTelemetry = false, rejectPricing = false, observationSink, teamSnapshot = null } = {}) {
   const rows = [], captures = [], errors = [], pending = [], allowances = [], openAiConfigs = [];
@@ -56,12 +51,8 @@ function harness({ rejectTelemetry = false, rejectPricing = false, observationSi
     '@/lib/ai/customEndpoint': customEndpoint,
   };
   stubs['@/app/api/ai/_lib/aiFunding'] = createAiFundingStub(stubs);
-  const filename = path.join(root, 'src/app/api/ai/_lib/modelProvider.ts');
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loadedModule = { exports: {} };
-  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, setTimeout, clearTimeout, ReadableStream, console });
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: requireModule, process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
-  return { api: loadedModule.exports, rows, captures, errors, allowances, openAiConfigs, usage, result, flush: async () => { await Promise.all(pending.splice(0)); } };
+  const api = loadModule("src/app/api/ai/_lib/modelProvider.ts", stubs, { cache: new Map() });
+  return { api, rows, captures, errors, allowances, openAiConfigs, usage, result, flush: async () => { await Promise.all(pending.splice(0)); } };
 }
 
 const params = { prompt: [{ role: 'system', content: registry.renderPrompt('task-summaries-system-2') }, { role: 'user', content: [{ type: 'text', text: 'private prompt' }] }] };
@@ -228,15 +219,15 @@ test('telemetry failures do not change model results and fallback wrappers retai
 
 test('generation metadata reaches the existing PostHog sink while chat outcomes remain separate events', async () => {
   const sent = [];
-  const filename = path.join(root, 'src/lib/telemetry/aiChatObservability.ts');
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loadedModule = { exports: {} };
   const stubs = {
     'posthog-node': { PostHog: class { async captureImmediate(capture) { sent.push(capture); } } },
-    '@/lib/telemetry/errorSanitization': load(path.join(root, 'src/lib/telemetry/errorSanitization.ts')),
+    '@/lib/telemetry/errorSanitization': load("src/lib/telemetry/errorSanitization.ts"),
   };
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: (id) => stubs[id] ?? require(id), process: { env: { VERCEL_ENV: 'production', POSTHOG_SERVER_PROJECT_TOKEN: 'fixture' } }, console }, { filename });
-  const h = harness({ observationSink: loadedModule.exports.recordAiChatTurn });
+  const { recordAiChatTurn } = loadModule("src/lib/telemetry/aiChatObservability.ts", stubs, {
+    cache: new Map(),
+    globals: { process: { env: { VERCEL_ENV: 'production', POSTHOG_SERVER_PROJECT_TOKEN: 'fixture' } } },
+  });
+  const h = harness({ observationSink: recordAiChatTurn });
   const model = h.api.resolveAiModel('claude', 'claude-sonnet-5.5', 'fixture');
   h.api.configureAiModelUsage(model, { userId: 42, taskId: 99, feature: 'summary' });
   await model.doGenerate(params);
@@ -254,7 +245,7 @@ test('generation metadata reaches the existing PostHog sink while chat outcomes 
   assert.equal(properties.$ai_latency, h.rows[0].latencyMs / 1000);
   assert.equal(properties.$ai_input_tokens, 100);
   assert.equal(properties.$ai_output_tokens, 20);
-  await loadedModule.exports.recordAiChatTurn({ ...h.captures[0], userId: null, costUsd: null, event: 'ai_chat_turn' });
+  await recordAiChatTurn({ ...h.captures[0], userId: null, costUsd: null, event: 'ai_chat_turn' });
   assert.equal(sent[1].event, 'ai_chat_turn');
   assert.equal(sent[1].distinctId, 'ai-system');
   assert.equal(sent[1].properties.$ai_total_cost_usd, undefined);
@@ -262,7 +253,7 @@ test('generation metadata reaches the existing PostHog sink while chat outcomes 
 });
 
 test('Baseten model credentials reach the exact mapped chat endpoint and retain metadata-only tracing', async () => {
-  const catalog = load(path.join(root, 'src/lib/aiModelOptions.ts'));
+  const catalog = load("src/lib/aiModelOptions.ts");
   const expected = {
     'deepseek-v4.1-flash': 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
     'deepseek-v4.1-flash-fast': 'deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast',

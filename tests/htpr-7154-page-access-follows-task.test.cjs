@@ -3,30 +3,25 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
-const ts = require('typescript');
+const { loadModule: sharedLoadModule } = require('./helpers/loadModule.cjs');
+
 const root = path.resolve(__dirname, '..');
 
 function loadModule(file, stubs) {
-  stubs = withStubs({ '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} } }, stubs);
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports,
-    require: (id) => {
-      if (id === '@/lib/mcp/routeWrapper') return require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper(withStubs(stubs, { '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } }));
-      if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-      if (id === './turbopufferFormatHelpers') return loadModule('src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts', stubs);
-      if (id === './turbopufferSchemas') return loadModule('src/utils/controllers/turbopuffer/turbopufferSchemas.ts', stubs);
-      assert.ok(id in stubs, `Unexpected import: ${id}`);
-      return stubs[id];
-    },
-    console: { log() {}, error() {} }, URLSearchParams, Date, process,
-  }, { filename });
-  return loaded.exports;
+  stubs = withStubs({
+    '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} },
+    '@/lib/planLimits': { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} },
+  }, stubs);
+  return sharedLoadModule(file, lazyRouteWrapper(stubs), { cache: new Map() });
+}
+
+function lazyRouteWrapper(stubs) {
+  return new Proxy(stubs, {
+    has: (target, request) => request === '@/lib/mcp/routeWrapper' || request in target,
+    get: (target, request) => request === '@/lib/mcp/routeWrapper'
+      ? require('./helpers/mcp-route-wrapper.cjs').loadRouteWrapper(withStubs(target, { '@/lib/aiFeedback/automatic': { queueRestFailure: () => {} } }))
+      : target[request],
+  });
 }
 
 const PAGE = {

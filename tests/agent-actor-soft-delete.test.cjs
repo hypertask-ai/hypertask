@@ -1,12 +1,8 @@
 const { withStubs } = require("./helpers/stub-map.cjs")
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const MEMBER_USER_ID = 6;
 const TASK_ID = 6376;
 const DONE_SECTION_ID = 12;
@@ -17,39 +13,8 @@ const OTHER_AGENT_ID = "agent-forged-6376";
 process.env.SESSION_SECRET =
   process.env.SESSION_SECRET || "htpr-6376-agent-actor-test-secret";
 
-function compile(relativePath) {
-  return ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
-}
-
-function execute(javascript, stubs) {
-  stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request),
-    );
-    return mod.exports;
-  } finally {
-    Module._load = originalLoad;
-  }
-}
-
 function loadTs(relativePath, stubs = {}) {
-  return execute(compile(relativePath), stubs);
+  return loadModule(relativePath, withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs), { cache: new Map() });
 }
 
 function cookieValue(header, name) {
@@ -66,7 +31,7 @@ const { signSession, verifySession, SESSION_COOKIE } = loadTs(
 );
 const { resolveActingAgent } = loadTs("src/lib/auth/resolveActingAgent.ts");
 const agentDoneLifecycle = loadTs("src/lib/mcp/tasks/agentDoneLifecycle.ts", {
-  "@/lib/api/refusal": require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
+  "@/lib/api/refusal": loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
   "@/lib/mcp/boards/columnRole": loadTs("src/lib/mcp/boards/columnRole.ts"),
 });
 
@@ -202,10 +167,7 @@ function loadDeleteHandler({ sectionId = ACTIVE_SECTION_ID } = {}) {
     },
   };
 
-  const mod = execute(
-    compile("src/pages/api/queues/tasks/taskDeleteReminder.ts"),
-    stubs,
-  );
+  const mod = loadTs("src/pages/api/queues/tasks/taskDeleteReminder.ts", stubs);
   return { handler: mod.default, sideEffects };
 }
 

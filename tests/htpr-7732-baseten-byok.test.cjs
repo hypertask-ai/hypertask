@@ -1,16 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const providers = load(path.join(root, "src/lib/aiProviders.ts"));
-const catalog = load(path.join(root, "src/lib/aiModelOptions.ts"));
-const customEndpoint = load(path.join(root, "src/lib/ai/customEndpoint.ts"));
-const flag = load(path.join(root, "src/lib/flags/definitions/htpr-7732-baseten-byok.ts"));
+const providers = loadModule("src/lib/aiProviders.ts");
+const catalog = loadModule("src/lib/aiModelOptions.ts");
+const customEndpoint = loadModule("src/lib/ai/customEndpoint.ts");
+const flag = loadModule("src/lib/flags/definitions/htpr-7732-baseten-byok.ts");
 const flagKey = "htpr-7732-baseten-byok";
 const fakeKey = "fake-baseten-team-secret";
 const lookup = { trustedTeamId: "fixture-team", userId: 985 };
@@ -21,31 +16,17 @@ const expectedMap = {
   "glm-5.3-flash": "zai-org/GLM-5.3-Flash",
 };
 
-function loadModule(relativePath, stubs) {
-  if (!stubs["@/app/api/ai/_lib/aiFunding"]) {
-    stubs = { ...stubs, "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs) };
-  }
-  const filename = path.join(root, relativePath);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: false },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => {
-      assert.ok(Object.hasOwn(stubs, id), `Unexpected dependency: ${id}`);
-      return stubs[id];
-    },
-    Headers, AbortController, setTimeout, clearTimeout, Date, console,
-    process: { env: { AI_GATEWAY_API_KEY: "vck_fake-shared" } },
-  }, { filename });
-  return loadedModule.exports;
+function load(relativePath, stubs) {
+  return loadModule(relativePath, stubs, {
+    cache: new Map(),
+    globals: { process: { env: { AI_GATEWAY_API_KEY: "vck_fake-shared" } } },
+  });
 }
 
 function routingHarness({ enabled = true, plan = "Pro", saved = true, keyEnabled = true, gdpr = false, providerEnabled = true, nativeKey, gatewayKey, legacyGateway, accessible = true, agentKey } = {}) {
   const calls = { keys: [], agent: [], flags: [], decrypted: [] };
   const settings = { gdprSafeMode: gdpr, providers: { deepseek: providerEnabled, moonshot: providerEnabled, zhipu: providerEnabled } };
-  const api = loadModule("src/app/api/ai/_lib/byokKeys.ts", {
+  const api = load("src/app/api/ai/_lib/byokKeys.ts", {
     ai: {},
     "@/lib/prisma": { default: {
       team: {
@@ -72,7 +53,7 @@ function routingHarness({ enabled = true, plan = "Pro", saved = true, keyEnabled
     "@/lib/flags/definitions/htpr-7732-baseten-byok": flag,
     "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false },
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
-    "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")),
+    "@/lib/ai/forcedTeamKey": loadModule("src/lib/ai/forcedTeamKey.ts"),
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => { calls.flags.push([key, userId]); if (key === "htpr-8049-always-use-this-key") return false; return enabled; } },
     "@/lib/crypto/byokCipher": { decryptByokSecret: (value) => { calls.decrypted.push(value); return value; } },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
@@ -99,11 +80,11 @@ function settingsHarness({ enabled = true, paid = true, gdpr = false, allowed = 
     upsert: async (value) => writes.push(value),
     deleteMany: async (value) => writes.push(value),
   } };
-  const api = loadModule("src/pages/api/teams/byokKeys.ts", {
+  const api = load("src/pages/api/teams/byokKeys.ts", {
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => { assert.equal(key, flagKey); assert.equal(userId, 985); return enabled; } },
     "@/lib/flags/definitions/htpr-7732-baseten-byok": flag,
     "@/lib/flags/definitions/htpr-8049-always-use-this-key": { HTPR_8049_ALWAYS_USE_THIS_KEY_FLAG: "htpr-8049-always-use-this-key" },
-    "@/lib/ai/forcedTeamKey": load(path.join(root, "src/lib/ai/forcedTeamKey.ts")),
+    "@/lib/ai/forcedTeamKey": loadModule("src/lib/ai/forcedTeamKey.ts"),
     "@/lib/prisma": { default: {
       user: { findUnique: async () => ({ id: 985 }) },
       team: { findUnique: async () => ({ googleAccount: { userId: allowed ? 985 : 1 }, members: [] }) },
@@ -134,7 +115,7 @@ function settingsHarness({ enabled = true, paid = true, gdpr = false, allowed = 
 function testKeyHarness({ enabled = true, paid = true, gdpr = false, allowed = true, responseStatus = 200, networkError = false } = {}) {
   const calls = { keys: 0, network: [], settings: 0 };
   let settings = { gdprSafeMode: gdpr };
-  const api = loadModule("src/app/api/settings/byok-test/route.ts", {
+  const api = load("src/app/api/settings/byok-test/route.ts", {
     zod: require("zod"),
     "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
     "@/lib/flags": { isFeatureEnabled: async () => enabled },
@@ -152,7 +133,7 @@ function testKeyHarness({ enabled = true, paid = true, gdpr = false, allowed = t
     "@/lib/aiProviders": providers,
     "@/utils/controllers/teams/assertTeamByokAccess": { assertUserCanManageTeamByok: async () => allowed ? { ok: true } : { ok: false, status: 403, message: "Forbidden" } },
     "@/lib/freeTier": { isPaidTeam: async () => paid },
-    "./providerTest": load(path.join(root, "src/app/api/settings/byok-test/providerTest.ts")),
+    "./providerTest": loadModule("src/app/api/settings/byok-test/providerTest.ts"),
     "@/lib/ai/customEndpoint": customEndpoint,
     "@/utils/controllers/teams/updateTeamAiSettingsAtomically": { updateTeamAiSettingsAtomically: async (_teamId, update) => { calls.settings++; return (settings = update(settings)); } },
   });
