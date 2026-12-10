@@ -164,11 +164,20 @@ test("flag-off title and mobile virtual rows retain the original layout and page
   assert.doesNotMatch(output, /data-part="late-info"/);
 });
 
+const taskInfoHelpers = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/taskInfoHelpers.ts", {
+  "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
+  "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
+  "@/lib/httpClient": {},
+  "@/lib/constants/constants": { EstimateConstants: [] },
+  "@/lib/staleness": { daysSince: () => 0, stalenessLevel: () => "none" },
+  "@/lib/waitingOn": { WAITING_ON_OVERDUE_MS: 1000 },
+});
 const rail = load("src/components/PageComponents/TaskDetail/TaskInfoColumn/TaskInfo.tsx", {
   ...common,
   "@/hooks/useFlag": { useFlag: () => cachedLayout },
   "@/lib/taskDetail/rightColumnFields": require("jiti").createJiti(__filename)(path.join(root, "src/lib/taskDetail/rightColumnFields.ts")),
   "@/lib/assignees": require("jiti").createJiti(__filename)(path.join(root, "src/lib/assignees.ts")),
+  "./taskInfoHelpers": taskInfoHelpers,
   "@/lib/api/typedClient": { getTaskCycle: noop },
   "@/lib/httpClient": {},
   "react-hot-toast": { default: {} },
