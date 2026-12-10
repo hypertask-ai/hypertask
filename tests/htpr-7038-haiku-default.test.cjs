@@ -82,7 +82,7 @@ function harness(enabled, plan = "Free") {
     },
   });
   const byok = moduleWithStubs("src/app/api/ai/_lib/byokKeys.ts", {
-    ai, "@/lib/prisma": { __esModule: true, default: { teamByokApiKey: { findUnique: async () => null } } },
+    ai, "@/lib/prisma": { __esModule: true, default: { team: { findUnique: async () => null }, teamByokApiKey: { findUnique: async () => null } } },
     "@/lib/aiModelOptions": catalog, "@/lib/aiProviders": providers,
     "@/app/api/ai/_lib/modelProvider": modelApi,
     "@/app/api/ai/_lib/planGate": { ...gate, storePlanIdForProject: async () => plan },

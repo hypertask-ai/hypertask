@@ -216,7 +216,7 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       validateMcpRouteAuth: async () => ({ user: { id: userId }, agentId }),
       checkMcpRouteRateLimit: async () => null,
     },
-    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }) },
+    "@/app/api/ai/_lib/taskWriterProperties": { extractTaskWriterProperties: (description) => ({ title: "Fixture", description }), hasUsableTaskWriterDraft: () => true },
     "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Fixture" },
     "@/lib/errors/reportError": { reportError: async () => {} },
   };
