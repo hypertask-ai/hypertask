@@ -31,7 +31,6 @@ export const LEGACY_MAX_LINES = {
   "src/components/sidebars/leftSidebar.tsx": 975,
   "src/lib/ai/prompts/definitions.ts": 1441,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
-  "src/lib/mcp/operations/tasks/operation.ts": 949,
   "src/utils/controllers/assignees/assign.ts": 1240,
   "src/utils/controllers/stripe/createAuthorizedCheckoutSession.ts": 829,
   "src/utils/controllers/turbopuffer/turbopufferHelper.ts": 1499,

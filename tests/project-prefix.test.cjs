@@ -24,6 +24,7 @@ function load(file, stubs = {}) {
   mod.filename = filename;
   mod.require = request => {
     if (request === "./loadHelpers") return require("./helpers/loadModule.cjs").loadModule("src/utils/controllers/taskDetail/loadHelpers.ts", stubs);
+    if (request === "./taskOperationHelpers") return require("./helpers/loadModule.cjs").loadModule("src/lib/mcp/operations/tasks/taskOperationHelpers.ts", stubs);
     if (request === "@/lib/api/refusal") return require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
     if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
     if (request === "@/lib/api/task-writes/route") return loadSharedRoute(stubs["@/lib/auth/getSessionUser"]?.getSessionUser);

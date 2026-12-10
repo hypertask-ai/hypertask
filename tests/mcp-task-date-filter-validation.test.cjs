@@ -10,6 +10,10 @@ const routeSource = fs.readFileSync(
   path.join(root, "src/lib/mcp/operations/tasks/operation.ts"),
   "utf8",
 );
+const helperSource = fs.readFileSync(
+  path.join(root, "src/lib/mcp/operations/tasks/taskOperationHelpers.ts"),
+  "utf8",
+);
 const listQuerySource = fs.readFileSync(path.join(root, "src/lib/mcp/listQuery.ts"), "utf8");
 
 function slice(source, startMarker, endMarker) {
@@ -25,7 +29,7 @@ function loadFinder() {
   const filename = path.join(directory, "dateFilter.ts");
   fs.writeFileSync(filename, [
     slice(listQuerySource, "export function parseUpdatedSince", "export function parseNumericCursor"),
-    slice(routeSource, "function findInvalidDateParam", "function isLabelIdParam"),
+    slice(helperSource, "function findInvalidDateParam", "function isLabelIdParam"),
     "module.exports = { findInvalidDateParam };",
   ].join("\n"));
   try {

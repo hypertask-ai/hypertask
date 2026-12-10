@@ -133,7 +133,9 @@ function loadRoute(tasks = []) {
     routeModule.exports,
     (request) => request === "@/lib/mcp/routeWrapper"
       ? require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request),
+      : request === "./taskOperationHelpers"
+        ? require("./task-route-loader.cjs").load("src/lib/mcp/operations/tasks/taskOperationHelpers.ts", stubs)
+        : stubs[request] ?? require(request),
   );
 
   return { GET: routeModule.exports.GET, taskQueries };

@@ -7,7 +7,7 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const routeSource = fs.readFileSync(
-  path.join(root, "src/lib/mcp/operations/tasks/operation.ts"),
+  path.join(root, "src/lib/mcp/operations/tasks/taskOperationHelpers.ts"),
   "utf8",
 );
 
