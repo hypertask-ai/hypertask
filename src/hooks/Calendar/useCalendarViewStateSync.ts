@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import type { CalendarState } from "./useCalendarView";
-import { calendarSettingsPatch, canonicalCalendarViewState, checkedProjectIds, checkedProjectsRecord, findCalendarView, sanitizeCalendarViewsPreference, type CalendarViewState } from "./calendarViewHelpers";
-import { DEFAULT_CALENDAR_SETTINGS, DEFAULT_CALENDAR_TASK_FILTERS, DEFAULT_CALENDAR_VIEWS, type CalendarEverythingOverride, type CalendarViewsOperation, type CalendarViewsPreference } from "@/models/Calendar/model";
+import { calendarSettingsPatch, canonicalCalendarViewState, checkedProjectIds, checkedProjectsRecord, findCalendarView, type CalendarViewState } from "./calendarViewHelpers";
+import { DEFAULT_CALENDAR_SETTINGS, DEFAULT_CALENDAR_TASK_FILTERS, DEFAULT_CALENDAR_VIEWS, sanitizeCalendarViewsPreference, type CalendarEverythingOverride, type CalendarViewsOperation, type CalendarViewsPreference } from "@/models/Calendar/model";
 import { fetchUserPreference, USER_PREFERENCES_QUERY_KEY, type IUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { patchJson } from "@/lib/httpClient";
 import { notifyError } from "@/lib/errors/userError";
@@ -151,3 +151,5 @@ export function useCalendarViewStateSync({
 
   return { applyCalendarViewState, persistCalendarViews, setCurrentViewFromInteraction, setCalendarSortFromInteraction, currentCalendarView };
 }
+
+export type CalendarViewStateSync = ReturnType<typeof useCalendarViewStateSync>;
