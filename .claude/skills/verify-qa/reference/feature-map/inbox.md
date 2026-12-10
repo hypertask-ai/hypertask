@@ -100,7 +100,7 @@ Confirm the header reads `2 selected` beside bulk archive. Clear the selection a
 ### Waiting on a person or an agent
 
 With `htpr-7723-task-waiting-on` on, POST `/api/mcp/tasks/waiting-on` as an agent with a member `userId`.
-Setting or clearing a blocker comment is always on.
+Setting or clearing a blocker comment is always on: `src/components/useCommandsState.ts` keeps the BlockerComment command without a flag gate.
 Confirm the ticket shows Blocked by that person. POST `userId` null and confirm the clear.
 With the flag off, the same agent write returns 404. The in-app modal still saves.
 POST an accepted board-member `agentId` and no person.

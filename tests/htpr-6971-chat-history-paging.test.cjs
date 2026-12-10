@@ -166,7 +166,8 @@ test('Older folds for ordinary users and remembers header choices', async () => 
 
 test('fullscreen rail renders title-only history independently of the active transcript and pages on scroll', async () => {
   const transcript = deferred();
-  const rows = [session(9, { messages: [], projectId: 4 }), session(8, { projectId: 4 }), session(7, { projectId: 5 }), session(1, { projectId: 4 })];
+  const now = Date.now();
+  const rows = [session(9, { messages: [], projectId: 4, updatedAt: new Date(now) }), session(8, { projectId: 4, updatedAt: new Date(now - 60000) }), session(7, { projectId: 5, updatedAt: new Date(now - 120000) }), session(1, { projectId: 4, updatedAt: new Date(now - 180000) })];
   await withHistory({ rail: true, rows, transcript: (sessionId) => sessionId === id(9) ? transcript.promise : rows.find((row) => row.id === sessionId), page: (options) => response({
     success: true, sessions: (options.cursor ? rows.slice(3) : rows.slice(0, 3)).map(({ messages, ...row }) => ({ ...row, hasMessages: messages.length > 0 })), nextCursor: options.cursor ? null : 'next',
   }) }, async ({ history, requests, flush, dom }) => {
@@ -210,7 +211,7 @@ test('fullscreen rail search can reveal older summary pages and OFF/server rollb
     assert.equal(requests.filter(([type]) => type === 'page').length, 2);
   });
   for (const config of [{ on: false }, { legacyServer: true }]) {
-    await withHistory({ rail: true, ...config, rows: [session(9, { messages: [] }), session(1)] }, async ({ history, requests, dom, observers }) => {
+    await withHistory({ rail: true, ...config, rows: [session(9, { messages: [], updatedAt: new Date() }), session(1, { updatedAt: new Date() })] }, async ({ history, requests, dom, observers }) => {
       assert.equal(history().sessionPagingEnabled, false);
       assert.equal(document.querySelector('aside li button').textContent.trim(), 'Chat 1');
       assert.equal(observers.length, 0);

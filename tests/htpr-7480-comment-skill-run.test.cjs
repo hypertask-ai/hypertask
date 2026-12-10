@@ -7,6 +7,7 @@ const skill = { slug: "deeper", name: "Deeper", description: "Think deeply", isP
 async function pick({ mode = "create-comment", base = false, keyboard = false, targetId = "comment-input", query = "", skills = [skill] } = {}) {
   const view = mount();
   const events = [];
+  const runs = [];
   let writer = false;
   let trigger;
   const range = { from: 8, to: 12 };
@@ -24,6 +25,7 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
   document.body.append(target);
   const editor = {
     storage: { slashCommands }, view: { dom },
+    getText: () => content,
     state: { doc: { textBetween: () => " " } },
     chain() {
       return {
@@ -46,7 +48,10 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
       ...loader()("src/lib/skills/slashSkills.ts"),
       fetchSlashSkills: async () => skills,
     },
-    "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({ editTicketWithAi: () => assert.fail("Skill pick must not open sidebar chat") }) },
+    "@/hooks/MultiPages/AIChat/useCommentToAiChat": { useCommentToAiChat: () => ({
+      editTicketWithAi: () => assert.fail("Skill pick must not open sidebar chat"),
+      runCommentSkill: async (taskId, prompt, text) => { runs.push({ taskId, prompt, text }); return true; },
+    }) },
     "@/models/enums": { CommandMode: { Command: "command" } },
     "@/hooks/MultiPages/useClickOutside": { default: () => {} },
     "./Components/EmojiGifPicker": { OPEN_EMOJI_GIF_PICKER_EVENT: "emoji" },
@@ -82,14 +87,15 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
       ? ref.current.onKeyDown({ event: { key: "Enter" } })
       : item.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true })));
     if (events.length) {
-      assert.equal(writer, true, "targeted comment writer opens");
-      assert.deepEqual(trigger, { autoTrigger: true, initialPrompt: events[0].prompt });
+      assert.equal(writer, false, "comment skills run in the sidebar instead of the inline writer");
+      assert.equal(trigger, undefined);
+      assert.deepEqual(runs, [{ taskId: 123, prompt: events[0].prompt, text: "Before  after" }], "the targeted comment editor runs the skill with the intact prompt");
     }
     return { content, events, visible: Boolean(item) };
   } finally { view.close(); }
 }
 
-test("comment skill picks remove only the slash query and open that editor's writer with the intact skill prompt", async () => {
+test("comment skill picks remove only the slash query and run the skill for that editor with the intact prompt", async () => {
   for (const mode of ["create-comment", "read-edit-comments"]) for (const keyboard of [false, true]) {
     const targetId = mode === "create-comment" ? "comment-input" : "comment-2";
     assert.deepEqual(await pick({ mode, keyboard, targetId }), {

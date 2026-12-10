@@ -192,7 +192,7 @@ Start a chat on a ticket or a board. The title begins as that ticket title or bo
 
 ### Current ticket scope
 
-Open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control.
+Open a ticket and the docked AI chat. The scope control lists Current ticket while that ticket is open. Choose it. The turn uses that ticket's title, description and comments, and does not search other tickets. The default scope stays the board until the person chooses Current ticket. Full-screen `/chat` does not add this docked control. `src/app/agents/chat/useAgentChatSend.ts` sends that scope, and `src/app/api/ai/chat/stream/route.ts` accepts it without a flag gate.
 
 ### Tasks written from chat
 

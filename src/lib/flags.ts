@@ -40,7 +40,6 @@ export const RETIRED_FEATURE_FLAG_KEYS = new Set([
   "htpr-7316-chat-scope-ticket",
   "htpr-7318-ticket-chat-reminder",
   "htpr-7724-blocker-comment",
-  "htpr-7776-default-view-filters",
   "htpr-7800-skill-runs-in-sidebar",
   "htpr-9079-older-rail-folded",
   "htpr-6921-slack-marketplace",

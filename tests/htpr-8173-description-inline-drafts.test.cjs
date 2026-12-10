@@ -92,7 +92,7 @@ test("targeted events seed description drafts without starting requests", () => 
   }
 });
 
-test("initial writer visibility ignores compose suppression only for descriptions with the fix", () => {
+test("initial writer visibility ignores compose suppression for comments and for descriptions with the fix", () => {
   for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment"]) {
     const h = harness(enabled);
     const mocks = { ...h.mocks,
@@ -108,7 +108,7 @@ test("initial writer visibility ignores compose suppression only for description
       "@/hooks/General/useMobileVisualViewport": { useMobileVisualViewport: () => null },
     };
     const hook = loader(mocks)("src/components/RTE/useTaskDetailEditorState.tsx").useTaskDetailEditorState;
-    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, enabled && mode === "read-edit-description");
+    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, mode === "read-edit-description" ? enabled : true);
   }
 });
 

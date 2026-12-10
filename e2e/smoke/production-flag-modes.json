@@ -79,6 +79,7 @@
     "htpr-7751-own-key-rejected": "EVERYONE",
     "htpr-7754-deepseek-auth-refusal": "EVERYONE",
     "htpr-7766-chat-shortcuts": "OWNER_AND_QA",
+    "htpr-7776-default-view-filters": "EVERYONE",
     "htpr-7779-skill-offers": "OFF",
     "htpr-7804-blocked-by-me": "EVERYONE",
     "htpr-7807-empty-view-columns": "OFF",
