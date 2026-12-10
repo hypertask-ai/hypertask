@@ -4,23 +4,12 @@ const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
 
-function loadHook(mocks) {
-  const js = ts.transpileModule(read("src/hooks/Task Detail/useThreadSettled.ts"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((name) => {
-    if (name === "react") return React;
-    assert.ok(name in mocks, `Unexpected dependency ${name}`);
-    return mocks[name];
-  }, exports);
-  return exports.useThreadSettled;
-}
+const loadHook = (mocks) => loadModule("src/hooks/Task Detail/useThreadSettled.ts", mocks).useThreadSettled;
 
 const mocksFor = (hydrated) => ({
   "@/hooks/General/useHydrated": { useHydrated: () => hydrated },

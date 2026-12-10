@@ -1,21 +1,10 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { JSDOM } = require('jsdom');
-const ts = require('typescript');
+const { loadModule } = require('./helpers/loadModule.cjs');
 
-const file = path.resolve(__dirname, '../src/app/cli-auth/page.tsx');
-const compiled = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2022,
-    jsx: ts.JsxEmit.React,
-    esModuleInterop: true,
-  },
-  fileName: file,
-}).outputText;
+const file = 'src/app/cli-auth/page.tsx';
 const code = 'dummy code+&=?#/%';
 
 async function withPage(query, check, { agentCodeSignIn = false, theme = 'light', paintedDark = false } = {}) {
@@ -79,15 +68,12 @@ async function withPage(query, check, { agentCodeSignIn = false, theme = 'light'
       '@/lib/errors/userError': { notifyError: (_err, options) => errors.push(options?.fallback ?? '') },
       zod: require('zod'),
     };
-    const mod = { exports: {} };
     const browser = { location: { set href(url) { navigated.push(url); } } };
-    new Function('require', 'module', 'exports', 'React', 'window', 'localStorage', 'console', 'fetch', compiled)(
-      (name) => {
-        assert.ok(Object.hasOwn(mocks, name), `unexpected import: ${name}`);
-        return mocks[name];
-      },
-      mod, mod.exports, React, browser, dom.window.localStorage, { error() {} },
-      async (url) => {
+    const mod = loadModule(file, mocks, { globals: {
+      window: browser,
+      localStorage: dom.window.localStorage,
+      console: { error() {} },
+      fetch: async (url) => {
         assert.equal(url, '/api/cli/device/start');
         return { ok: true, json: async () => ({
           id: '313a1ed0-d258-4086-9abd-41a122e44e3d',
@@ -95,9 +81,9 @@ async function withPage(query, check, { agentCodeSignIn = false, theme = 'light'
           expiresAt: new Date(Date.now() + 300_000).toISOString(),
         }) };
       },
-    );
+    } });
     root = require('react-dom/client').createRoot(dom.window.document.getElementById('root'));
-    await React.act(async () => root.render(React.createElement(mod.exports.default)));
+    await React.act(async () => root.render(React.createElement(mod.default)));
     const container = dom.window.document.getElementById('root');
     const click = async (label) => {
       const button = [...container.querySelectorAll('button')].find((item) => item.textContent === label);
