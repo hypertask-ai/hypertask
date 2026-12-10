@@ -1,25 +1,13 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { load } = require("./task-route-loader.cjs");
 const { fixture } = require("./legacy-task-relations-fixture.cjs");
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function ui(file, mocks) {
-  const exports = {};
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true }, fileName: file,
-  }).outputText;
-  new Function("require", "module", "exports", javascript)((name) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    if (name.startsWith("@/")) return load(`src/${name.slice(2)}.ts`, mocks);
-    return require(name);
-  }, { exports }, exports);
-  return exports.default;
+  return loadModule(file, mocks).default;
 }
 
 function elements(tree) {
