@@ -7,7 +7,7 @@ export const MAX_LINES = 800;
 export const STATIC_DATA = new Set(["src/lib/constants/emojiData.ts"]);
 
 export const LEGACY_MAX_LINES = {
-  "src/app/[...boardURL]/LandingPage.tsx": 1425,
+  "src/app/[...boardURL]/LandingPage.tsx": 1243,
   "src/app/api/agents/[agentId]/route.ts": 860,
   "src/app/api/ai/_lib/byokKeys.ts": 1050,
   "src/app/api/ai/_lib/editorAi.ts": 1239,
