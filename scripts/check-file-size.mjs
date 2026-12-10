@@ -25,7 +25,6 @@ export const LEGACY_MAX_LINES = {
   "src/components/commandDispatcher.ts": 1050,
   "src/components/notifications/inboxSplit/index.tsx": 928,
   "src/components/sidebars/leftSidebar.tsx": 975,
-  "src/lib/ai/prompts/definitions.ts": 947,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
   "src/utils/controllers/assignees/assign.ts": 1240,
