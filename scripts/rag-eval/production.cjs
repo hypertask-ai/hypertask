@@ -1,5 +1,5 @@
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
+const { readFileSync, existsSync } = require("node:fs");
+const { join, dirname } = require("node:path");
 const ts = require("typescript");
 
 function matches(row, filter) {
@@ -86,6 +86,10 @@ function createProductionRetriever({ rows, index, vectors, bm25Field, cosineRank
     cache.set(file, loaded);
     const localRequire = (request) => {
       if (Object.hasOwn(stubs, request)) return stubs[request];
+      if (request.startsWith("./")) {
+        const sibling = join(dirname(file), `${request.slice(2)}.ts`).replaceAll("\\", "/");
+        if (existsSync(join(__dirname, "../..", sibling))) return load(sibling);
+      }
       if (request === "@/utils/controllers/turbopuffer/turbopufferHelper") return load("src/utils/controllers/turbopuffer/turbopufferHelper.ts");
       if (request === "@/utils/controllers/search/rankHits") return load("src/utils/controllers/search/rankHits.ts");
       if (request === "./authorizeIndexedRows") return load("src/lib/rag/authorizeIndexedRows.ts");

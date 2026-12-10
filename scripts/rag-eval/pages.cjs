@@ -1,5 +1,5 @@
-const { readFileSync } = require("node:fs");
-const { join } = require("node:path");
+const { readFileSync, existsSync } = require("node:fs");
+const { join, dirname } = require("node:path");
 const ts = require("typescript");
 
 const PAGE_FIELDS = ["title", "contentText", "searchText"];
@@ -204,6 +204,10 @@ function createPageReplay({ corpus, tokenize }) {
         const stub = stubs[request];
         if (typeof stub === "function") return stub();
         return request === "@/lib/prisma" ? stub.default : stub;
+      }
+      if (request.startsWith("./")) {
+        const sibling = join(dirname(file), `${request.slice(2)}.ts`).replaceAll("\\", "/");
+        if (existsSync(join(__dirname, "../..", sibling))) return load(sibling);
       }
       if (request === "@/utils/controllers/turbopuffer/pageSearch") return load("src/utils/controllers/turbopuffer/pageSearch.ts");
       if (request.startsWith("@/lib/flags/definitions/")) return load(`src/${request.slice(2)}.ts`);
