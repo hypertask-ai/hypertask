@@ -4,8 +4,6 @@ import {
   combineFilters,
   normalizeTaskRow,
   normalizeCommentRow,
-  normalizeCustomInstructionFileRow,
-  customInstructionFileRowId,
   normalizeWhitespace,
   stringify,
   dateValue,
@@ -18,11 +16,9 @@ import {
   customInstructionFileNamespaceSchema,
   TASK_INCLUDE_ATTRIBUTES,
   COMMENT_INCLUDE_ATTRIBUTES,
-  CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
   type TurbopufferTaskRow,
   type TurbopufferCommentRow,
   type TurbopufferPageRow,
-  type TurbopufferCustomInstructionFileRow,
 } from "./turbopufferSchemas";
 export type {
   TurbopufferTaskRow,
@@ -47,7 +43,6 @@ import {
   buildTurbopufferCommentRow,
   buildTurbopufferPageRow,
   buildCustomInstructionFileRows,
-  CUSTOM_INSTRUCTION_MAX_CHUNKS,
 } from "./turbopufferRowBuilders";
 export {
   turbopufferTaskInclude,
@@ -74,8 +69,8 @@ import {
   type SearchStatus,
   type TicketSearchQuery,
 } from "@/utils/controllers/search/rankHits";
-import { buildCustomInstructionSearchFilters } from "@/app/api/ai/_lib/boardMemoryContract";
 import type { SearchBm25RankBy, TurbopufferSearchNamespace } from "./turbopufferTypes";
+import { createCustomInstructionFileStore } from "./turbopufferCustomInstructions";
 
 export type { SearchBm25RankBy, TurbopufferSearchNamespace } from "./turbopufferTypes";
 
@@ -98,8 +93,6 @@ type OpenAIEmbeddingResponse = {
   }>;
 };
 
-const DEFAULT_CUSTOM_INSTRUCTION_FILE_LIST_LIMIT = 100;
-
 type SearchTasksParams = {
   searchQuery: string;
   projectIds: number[];
@@ -120,14 +113,6 @@ type SearchCommentsParams = {
   keywordOnly?: boolean;
   groupByTask?: boolean;
   preserveRanking?: boolean;
-};
-
-type SearchCustomInstructionFilesParams = {
-  searchQuery: string;
-  projectId: number;
-  topK?: number;
-  keywordOnly?: boolean;
-  includeBoardMemory?: boolean;
 };
 
 const buildTaskBm25RankBy = (query: string): SearchBm25RankBy => [
@@ -515,54 +500,17 @@ export async function upsertTasksToTurbopuffer(taskIds: number[]) {
   }
 }
 
-export async function upsertCustomInstructionFileRowsToTurbopuffer(
-  rows: TurbopufferCustomInstructionFileRow[],
-  options: {
-    beforeWrite?: () => Promise<void>;
-    disableBackpressure?: boolean;
-  } = {}
-) {
-  if (rows.length === 0) return;
-
-  const { rows: rowsWithVectors, hasVectors } = await embedRowsForWrite(
-    rows,
-    "turbopuffer custom instruction file upsert"
-  );
-
-  if (!hasVectors) {
-    console.error(
-      `turbopuffer custom instruction file upsert skipped: embeddings unavailable for ${rows.length} row(s)`
-    );
-    return;
-  }
-
-  await options.beforeWrite?.();
-
-  return turbopuffer
-    .namespace(turbopufferNamespaces.customInstructionFile.name)
-    .write({
-      upsert_rows: rowsWithVectors,
-      distance_metric: "cosine_distance",
-      schema: customInstructionFileNamespaceSchema,
-      ...(options.disableBackpressure ? { disable_backpressure: true } : {}),
-    });
-}
-
-export async function deleteCustomInstructionFileInTurbopuffer(args: {
-  projectId: number;
-  source: string;
-}) {
-  const deletes = Array.from(
-    { length: CUSTOM_INSTRUCTION_MAX_CHUNKS },
-    (_, chunkIndex) =>
-      customInstructionFileRowId(args.projectId, args.source, chunkIndex)
-  );
-
-  return deleteDocsInTurbopuffer(
-    turbopufferNamespaces.customInstructionFile.name,
-    deletes
-  );
-}
+export const {
+  upsertCustomInstructionFileRowsToTurbopuffer,
+  deleteCustomInstructionFileInTurbopuffer,
+  searchCustomInstructionFiles,
+  listCustomInstructionFileRows,
+} = createCustomInstructionFileStore({
+  embedRowsForWrite,
+  deleteDocsInTurbopuffer,
+  embedQueryForSearch,
+  getMultiQueryRows,
+});
 
 export async function searchTasks({
   searchQuery,
@@ -706,112 +654,6 @@ export async function searchComments({
   }
 }
 
-export async function searchCustomInstructionFiles({
-  searchQuery,
-  projectId,
-  topK = 10,
-  keywordOnly = false,
-  includeBoardMemory = false,
-}: SearchCustomInstructionFilesParams): Promise<
-  TurbopufferCustomInstructionFileRow[]
-> {
-  const query = searchQuery.trim();
-  if (!query || !Number.isInteger(projectId)) return [];
-
-  const filters = buildCustomInstructionSearchFilters(
-    projectId,
-    includeBoardMemory
-  );
-  const queryVector = keywordOnly
-    ? null
-    : await embedQueryForSearch(query, "turbopuffer searchCustomInstructionFiles", [projectId]);
-
-  if (queryVector) {
-    try {
-      const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
-        .query({
-          queries: [
-            {
-              rank_by: ["vector", "ANN", queryVector],
-              top_k: topK,
-              filters,
-              include_attributes: CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
-            },
-            {
-              rank_by: [
-                "searchText",
-                "BM25",
-                query,
-                { last_as_prefix: true },
-              ],
-              top_k: topK,
-              filters,
-              include_attributes: CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
-            },
-          ],
-          rerank_by: ["RRF"],
-        });
-
-      return getMultiQueryRows<TurbopufferCustomInstructionFileRow>(response).map(
-        normalizeCustomInstructionFileRow
-      );
-    } catch (error) {
-      console.error(
-        "turbopuffer searchCustomInstructionFiles hybrid error, falling back to BM25:",
-        error
-      );
-    }
-  }
-
-  try {
-    const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
-      .query({
-        rank_by: ["searchText", "BM25", query, { last_as_prefix: true }],
-        top_k: topK,
-        filters,
-        include_attributes: CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
-      });
-
-    return (
-      (response.rows ?? []) as TurbopufferCustomInstructionFileRow[]
-    ).map(normalizeCustomInstructionFileRow);
-  } catch (error) {
-    console.error("turbopuffer searchCustomInstructionFiles error:", error);
-    return [];
-  }
-}
-
-export async function listCustomInstructionFileRows(args: {
-  projectId: number;
-  fileType: string;
-  topK?: number;
-}) {
-  if (!Number.isInteger(args.projectId) || !args.fileType) return [];
-
-  try {
-    const response = await (turbopuffer.namespace(turbopufferNamespaces.customInstructionFile.name) as TurbopufferSearchNamespace)
-      .query({
-        rank_by: ["updatedAt", "desc"],
-        top_k: args.topK ?? DEFAULT_CUSTOM_INSTRUCTION_FILE_LIST_LIMIT,
-        filters: [
-          "And",
-          [
-            ["projectId", "Eq", args.projectId],
-            ["fileType", "Eq", args.fileType],
-          ],
-        ],
-        include_attributes: CUSTOM_INSTRUCTION_FILE_INCLUDE_ATTRIBUTES,
-      });
-
-    return (
-      (response.rows ?? []) as TurbopufferCustomInstructionFileRow[]
-    ).map(normalizeCustomInstructionFileRow);
-  } catch (error) {
-    console.error("turbopuffer listCustomInstructionFileRows error:", error);
-    throw error;
-  }
-}
-
 export async function ensureTurbopufferSchema() {
   await Promise.all([
     ensureNamespaceSchema(
@@ -903,7 +745,7 @@ async function ensureNamespaceSchema(
   });
 }
 
-async function embedRowsForWrite<T extends { searchText: string; projectId?: number; teamId?: string }>(
+export async function embedRowsForWrite<T extends { searchText: string; projectId?: number; teamId?: string }>(
   rows: T[],
   context: string,
   { markKeywordOnly = false } = {}
