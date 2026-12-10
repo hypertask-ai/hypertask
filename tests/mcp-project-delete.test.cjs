@@ -1,24 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const routePath = path.resolve(
-  __dirname,
-  "../src/lib/mcp/operations/projects/archive/operation.ts",
-);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadRoute({ authenticated = true, accessible = true, result } = {}) {
   const calls = [];
   const statusCalls = [];
-  const routeJavascript = ts.transpileModule(fs.readFileSync(routePath, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
   const stubs = {
     "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope,
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} },
@@ -54,15 +40,11 @@ function loadRoute({ authenticated = true, accessible = true, result } = {}) {
       },
     },
   };
-  const routeModule = { exports: {} };
-  new Function("module", "exports", "require", routeJavascript)(
-    routeModule,
-    routeModule.exports,
-    (request) => request === "@/lib/mcp/routeWrapper"
-      ? require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request),
-  );
-  return { POST: routeModule.exports.POST, calls, statusCalls };
+  const routeModule = loadModule("src/lib/mcp/operations/projects/archive/operation.ts", {
+    ...stubs,
+    "@/lib/mcp/routeWrapper": require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs),
+  });
+  return { POST: routeModule.POST, calls, statusCalls };
 }
 
 const request = (body) => ({ json: async () => body });
