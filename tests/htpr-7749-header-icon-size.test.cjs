@@ -1,22 +1,8 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const js = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "module", "exports", js)((name) => {
-    assert.ok(Object.hasOwn(mocks, name), `Unexpected dependency ${name}`);
-    return mocks[name];
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
+const load = (file, mocks = {}) => loadModule(file, mocks);
 
 const directory = "src/components/PageComponents/TaskDetail/TaskOptions/";
 const noop = () => {};

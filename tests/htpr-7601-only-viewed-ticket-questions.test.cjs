@@ -1,15 +1,11 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot } = require("react-dom/client");
 const { JSDOM } = require("jsdom");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const questionsFlag = "htpr-7317-ctrlj-ticket-questions";
 const chipsFlag = "htpr-7979-action-chips";
 const savedIntro = (id) => ({ id, role: "assistant", content: "I created QASA-3581 from your note. Want me to refine it?" });
@@ -40,11 +36,7 @@ const mocks = {
     }),
   },
 };
-const compiled = ts.transpileModule(read("src/components/AI_CHAT/MessageList.tsx"), {
-  compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const exportsObject = {};
-new Function("require", "exports", compiled)((name) => mocks[name] ?? require(name), exportsObject);
+const exportsObject = loadModule("src/components/AI_CHAT/MessageList.tsx", mocks);
 
 async function renderList() {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/detail/project-8190/22" });

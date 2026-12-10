@@ -1,23 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function load(file, dependencies) {
-  const exports = {};
-  const source = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
-  }).outputText;
-  new Function("require", "exports", javascript)((name) => {
-    assert.ok(Object.hasOwn(dependencies, name), `Unexpected import: ${name}`);
-    return dependencies[name];
-  }, exports);
-  return exports;
-}
+const load = (file, dependencies) => loadModule(file, dependencies);
 
 const { CommandMode } = load("src/models/enums.ts", {});
 const iconoir = load("src/components/Common/IconoirIcons.tsx", { "react/jsx-runtime": require("react/jsx-runtime") });

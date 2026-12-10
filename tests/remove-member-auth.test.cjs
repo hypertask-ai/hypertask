@@ -1,32 +1,10 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function transpile(file, stubs) {
-  stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const filename = path.join(root, file);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("module", "exports", "require", "__filename", "__dirname", javascript)(
-    loadedModule,
-    loadedModule.exports,
-    (request) => stubs[request] ?? require(request),
-    filename,
-    path.dirname(filename),
-  );
-  return loadedModule.exports;
+  return loadModule(file, withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs));
 }
 
 function loadRoute(verifySession) {

@@ -7,7 +7,6 @@ import { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG } from "@/lib/flags/definitions/htp
 import { HTPR_7311_DECISION_COMMENT_LINK_FLAG } from "@/lib/flags/keys";
 
 import { useFirstScreenSurface } from "@/lib/firstScreen/SurfaceContext";
-import { groupInboxItemsByDate } from "@/lib/inbox/inboxDateGroups";
 import { NEEDS_YOU_SPLIT } from "@/lib/inbox/needsYou";
 import { HTPR_9055_NEEDS_YOU_FLAG } from "@/lib/flags/definitions/htpr-9055-needs-you";
 import type { INotification, TRemoveFromInboxMode } from "@/models/model";
@@ -34,6 +33,13 @@ import { NotificationProvider } from "@/lib/contexts/NotificationContext";
 import dynamic from "next/dynamic";
 const RemindMeComponent = dynamic(() => import("@/components/Modals/RemindMe/RemindMeComponent"));
 import SwipeableNotificationRow from "./SwipeableNotificationRow";
+import {
+  type InboxKeyboardTimelineRow,
+  buildBulkActions,
+  buildInboxTimeline,
+  buildKeyboardRows,
+  filterActiveDrafts,
+} from "./inboxSplitHelpers";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useUpdateInView from "@/hooks/Inbox/useUpdateInView";
 import globalConstants from "@/lib/constants";
@@ -50,7 +56,7 @@ import useCurrentUser from "@/hooks/General/useCurrentUserCheckFromCookies";
 import { useProjectQuery } from "@/hooks/General/useProjectQuery";
 import { useFlag } from "@/hooks/useFlag";
 import useHypertasksNavigate from "@/hooks/MultiPages/Route/useHypertasksNavigate";
-import { BulkAction, useBulkActions } from "@/hooks/MultiPages/useBulkActions";
+import { useBulkActions } from "@/hooks/MultiPages/useBulkActions";
 import { KeyCodes, KeyValues } from "@/lib/constants/keyboard-handler";
 import BulkActionsInbox from "./bulk-actions-inbox";
 import SelectionCheckbox from "@/components/Common/selection-checkbox";
@@ -101,25 +107,6 @@ interface Props {
   queryKey?: readonly unknown[];
   draftSearchQuery?: string;
 }
-
-type InboxTimelineItem =
-  | {
-      kind: "notification";
-      notification: INotification;
-      notificationIndex: number;
-      date: Date;
-    }
-  | {
-      kind: "draft";
-      draft: IUserDraft;
-      date: Date;
-    };
-
-type InboxKeyboardTimelineRow = {
-  key: string;
-  domId: string;
-  item: InboxTimelineItem;
-};
 
 const commentIdHash = (commentId: number) =>
   inboxConfig.urls.commentHash(commentId);
@@ -222,24 +209,10 @@ const InboxSplit = ({
   };
   const { data: userPreferences, dataUpdatedAt: preferencesUpdatedAt } = useGetUserPreferences();
   const { drafts } = useGetUserDrafts(currentUser?.id);
-  const activeDrafts = useMemo(() => {
-    const keyword = draftSearchQuery.trim().toLowerCase();
-    const taskIdsInSplit = new Set(
-      _notifications.map((notification) => notification.taskId),
-    );
-    const isAllSplit = selectedSplit === "All";
-
-    return drafts.filter((draft) => {
-      if (draft.type !== "Comment" || draft.saved === true) return false;
-      if (!isAllSplit && !taskIdsInSplit.has(draft.taskId)) return false;
-      if (!keyword) return true;
-
-      return (
-        draft.task.title.toLowerCase().includes(keyword) ||
-        draft.task.ticketNumber?.toLowerCase().includes(keyword)
-      );
-    });
-  }, [_notifications, draftSearchQuery, drafts, selectedSplit]);
+  const activeDrafts = useMemo(
+    () => filterActiveDrafts(drafts, _notifications, selectedSplit, draftSearchQuery),
+    [_notifications, draftSearchQuery, drafts, selectedSplit],
+  );
   const prefetchInboxTaskDetail = usePrefetchInboxTaskDetail({
     notifications: _notifications,
     userId: currentUser?.id,
@@ -256,46 +229,21 @@ const InboxSplit = ({
     selectedIdsArray,
   } = useBulkSelectionContext();
   const { setIsInboxZero } = useInboxZero();
-  const groupedInboxItems = useMemo(() => {
-    const timelineItems: InboxTimelineItem[] = [
-      ..._notifications.map((notification, notificationIndex) => ({
-        kind: "notification" as const,
-        notification,
-        notificationIndex,
-        date: new Date(notification.createdAt || 0),
-      })).filter(item => boardAccessDecisions || item.notification.type !== "AgentBoardAccessRequest"),
-      ...activeDrafts.map((draft) => ({
-        kind: "draft" as const,
-        draft,
-        date: new Date(draft.updatedAt ?? 0),
-      })),
-    ];
-
-    return groupInboxItemsByDate(
-      rankedSplit ? timelineItems.filter((item) => item.kind === "notification") : timelineItems,
-      selectedSplit === "Blocked by you",
-      snapshot,
-      rankedSplit,
-    );
-  }, [_notifications, activeDrafts, selectedSplit, snapshot, boardAccessDecisions, rankedSplit]);
-  const groupedInboxEntries = Object.entries(groupedInboxItems);
-  const keyboardRows = useMemo<InboxKeyboardTimelineRow[]>(
+  const groupedInboxItems = useMemo(
     () =>
-      Object.values(groupedInboxItems).flatMap(({ items }) =>
-        items.map((item) =>
-          item.kind === "draft"
-            ? {
-                key: `draft-${item.draft.id}`,
-                domId: `inbox-draft-${item.draft.id}`,
-                item,
-              }
-            : {
-                key: `notification-${item.notification.id}`,
-                domId: `inbox-${item.notification.id}`,
-                item,
-              },
-        ),
-      ),
+      buildInboxTimeline({
+        notifications: _notifications,
+        drafts: activeDrafts,
+        selectedSplit,
+        snapshot,
+        showBoardAccessRequests: boardAccessDecisions,
+        ranked: rankedSplit,
+      }),
+    [_notifications, activeDrafts, selectedSplit, snapshot, boardAccessDecisions, rankedSplit],
+  );
+  const groupedInboxEntries = Object.entries(groupedInboxItems);
+  const keyboardRows = useMemo(
+    () => buildKeyboardRows(groupedInboxItems),
     [groupedInboxItems],
   );
   const fallbackKeyboardRowKey =
@@ -441,22 +389,7 @@ const InboxSplit = ({
     if (selectedKeyboardRow?.item.kind !== "notification" || !selectedKeyboardRow.item.notification.task) return;
     setShowSubtaskLinkingModal((prev) => !prev);
   };
-  const bulkActions: BulkAction<number>[] = [
-    {
-      key: "archive",
-      label: "Archive",
-      keyboardShortcut: [KeyCodes.E],
-      handler: handleBulkArchive,
-    },
-    {
-      key: "remind",
-      label: "Set Reminder",
-      keyboardShortcut: [KeyCodes.H],
-      handler: (selectedNotifications) => {
-        console.log("Setting reminders for:", selectedNotifications);
-      },
-    },
-  ];
+  const bulkActions = buildBulkActions(handleBulkArchive);
   const {
     selectedIds,
     selectedCount,

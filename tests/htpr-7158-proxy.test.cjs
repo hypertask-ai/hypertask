@@ -1,24 +1,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest, NextResponse } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-function load(relativePath, imports = {}) {
-  const javascript = ts.transpileModule(readFileSync(path.join(__dirname, '..', relativePath), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText
-  const mod = { exports: {} }
-  new Function('module', 'exports', 'require', javascript)(mod, mod.exports, (name) => {
-    if (name in imports) return imports[name]
-    if (name === '@/lib/auth/agentCookieBridgeRoutes') return load('src/lib/auth/agentCookieBridgeRoutes.ts')
-    if (name === '@/lib/telemetry/signupAnalytics') return { recordServerCapture: () => {} }
-    if (name === 'crypto') return require('node:crypto')
-    throw new Error(`Unexpected import: ${name}`)
-  })
-  return mod.exports
-}
+const load = (relativePath, imports = {}) => loadModule(relativePath, {
+  '@/lib/telemetry/signupAnalytics': { recordServerCapture: () => {} },
+  ...imports,
+})
 
 const originalSecret = process.env.SESSION_SECRET
 process.env.SESSION_SECRET = 'htpr-7158-local-session-fixture'

@@ -189,7 +189,7 @@ test("multi chat windows: a short screen keeps the whole window reachable", () =
 });
 
 test("multi chat windows: choosing a chat at the cap leaves the current conversation alone", () => {
-  const header = read("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = read("src/components/AI_CHAT/chatHeaderHelpers.ts");
   const guard = header.slice(header.indexOf("atCapacity"));
   assert.ok(header.indexOf("atCapacity") > 0);
   assert.match(guard, /toast\("Close a chat window to open another chat\."\);\n\s*return;/);
@@ -198,14 +198,14 @@ test("multi chat windows: choosing a chat at the cap leaves the current conversa
 });
 
 test("multi chat windows: a new chat adds a window instead of replacing the open one", () => {
-  const header = read("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = read("src/components/AI_CHAT/chatHeaderHelpers.ts");
   assert.match(header, /if \(chatWindowControls\) \{\n      const opened = await chatWindowControls\.openNewChatWindow\(\);/);
   const shortcuts = read("src/hooks/MultiPages/AIChat/useChatShortcuts.tsx");
   assert.match(shortcuts, /const startNewChat = chat\.chatWindows\?\.enabled \? chat\.chatWindows\.openNewChatWindow : options\.onNewChat \?\? chat\.startNewSession;/);
 });
 
 test("multi chat windows: picking a chat adds a window, even from the list inside a window", () => {
-  const header = read("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = read("src/components/AI_CHAT/chatHeaderHelpers.ts");
   assert.doesNotMatch(header, /if \(!windowDrag\) \{/);
   const guard = header.slice(header.indexOf("chatWindowControls.focusOpenSessionWindow(chat.id)"));
   assert.match(guard, /if \(chatWindowControls\.atCapacity\) \{/);
@@ -245,7 +245,7 @@ test("multi chat windows: a new window picks up the session only after the open 
 });
 
 test("multi chat windows: sidebar mode still starts a chat in the sidebar instead of opening a window", () => {
-  const header = read("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = read("src/components/AI_CHAT/chatHeaderHelpers.ts");
   const startNew = header.slice(header.indexOf("handleStartNewSession"));
   assert.match(startNew, /if \(chatWindowControls\) \{/);
   assert.match(startNew, /await startNewSession\(\)/);

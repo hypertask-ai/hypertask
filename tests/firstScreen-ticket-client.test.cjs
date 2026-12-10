@@ -5,25 +5,15 @@ const watchdog = setTimeout(() => {
 watchdog.unref();
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const fs = require('node:fs');
-const path = require('node:path');
 const React = require('react');
 const { renderToString } = require('react-dom/server');
 const { hydrateRoot } = require('react-dom/client');
 const { JSDOM } = require('jsdom');
 const { QueryClientProvider } = require('@tanstack/react-query');
-const ts = require('typescript');
 require('tsx/cjs');
-const root = path.resolve(__dirname, '..');
+const { loadModule } = require('./helpers/loadModule.cjs');
 const { defaultBoardDisplay } = require('../src/lib/firstScreen/boardDisplay.ts');
-function load(relative, mocks = {}) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relative), 'utf8'), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function('require', 'exports', compiled)(name => name in mocks ? { __esModule: true, ...mocks[name] } : require(name), exports);
-  return exports;
-}
+const load = (relative, mocks = {}) => loadModule(relative, mocks);
 const hydration = load('src/hooks/General/useHydrated.ts');
 const state = load('src/lib/state.tsx', { '@/hooks/General/useHydrated': hydration });
 const mobile = load('src/lib/contexts/mobileContext.tsx', { '@/hooks/General/useHydrated': hydration });

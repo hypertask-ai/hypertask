@@ -2,9 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { root, loadTs } = require("./slack-app-fixtures.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const keys = loadTs("src/lib/flags/keys.ts");
 const marketplaceKey = keys.HTPR_6921_SLACK_MARKETPLACE_FLAG;
@@ -14,15 +14,6 @@ const flags = loadTs("src/lib/flags.ts", {
 });
 
 function loadPage(relativePath, user, isFeatureEnabled) {
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-    fileName: relativePath,
-  }).outputText;
   const mocks = {
     "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
     "next/headers": { headers: async () => new Headers() },
@@ -35,13 +26,7 @@ function loadPage(relativePath, user, isFeatureEnabled) {
       buildSlackAuthorizeUrl: () => new URL("https://slack.com/oauth/v2/authorize"),
     },
   };
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", javascript)(mod, mod.exports, (request) => {
-    if (Object.hasOwn(mocks, request)) return mocks[request];
-    assert.ok(["react/jsx-runtime", "next/link"].includes(request), `Unexpected dependency: ${request}`);
-    return require(request);
-  });
-  return mod.exports.default;
+  return loadModule(relativePath, mocks).default;
 }
 
 const supportPath = "src/app/slack/support/page.tsx";

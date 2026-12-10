@@ -8,7 +8,7 @@ const files = {
   "src/lib/contexts/Kanban/BulkSelectionContext.tsx": 6,
   "src/app/my-tasks/MyTasks.tsx": 6,
   "src/lib/contexts/MyTasks/BulkSelectionContext.tsx": 5,
-  "src/components/AI_CHAT/ChatHeader.tsx": 5,
+  "src/components/AI_CHAT/chatHeaderHelpers.ts": 3,
   "src/hooks/MultiPages/AIChat/aiChatSend.ts": 4,
   "src/hooks/MultiPages/Tasks/useHyperMention.ts": 5,
 };

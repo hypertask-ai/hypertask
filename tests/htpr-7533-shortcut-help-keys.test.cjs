@@ -7,6 +7,7 @@ const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const rowHelperFile = "src/components/PageComponents/Kanban/KanbanTaskComponents/kanbanTaskHelpers.ts";
+const inboxHelperFile = "src/components/notifications/inboxSplit/inboxSplitHelpers.ts";
 const compact = (source) => source.replace(/\s+/g, "");
 
 function loadSource(file, dependencies = {}) {
@@ -273,7 +274,7 @@ function assertHelp(rows, apple) {
         }
       }
       if (definition.file) {
-        const source = compact(read(definition.file) + (definition.file === files.row ? read(rowHelperFile) : ""));
+        const source = compact(read(definition.file) + (definition.file === files.row ? read(rowHelperFile) : "") + (definition.file === files.inbox ? read(inboxHelperFile) : ""));
         assert.ok(definition.fragments.length, `No handler evidence: ${id}`);
         for (const fragment of definition.fragments) assert.ok(source.includes(compact(fragment)), `${id}: handler changed in ${definition.file}: ${fragment}`);
       }

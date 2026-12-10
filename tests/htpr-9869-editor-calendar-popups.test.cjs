@@ -12,7 +12,8 @@ const { classifyUserError } = loadModule("src/lib/errors/userError.ts", {
 
 const cases = {
   "src/hooks/General/useSnippetManager.ts": ["validate-snippet-title", "validate-snippet-content", "save-snippet", "delete-snippet"],
-  "src/hooks/Calendar/useCalendarView.ts": ["save-calendar-views", "create-calendar-view", "rename-calendar-view", "delete-calendar-view"],
+  "src/hooks/Calendar/useCalendarView.ts": ["create-calendar-view", "rename-calendar-view", "delete-calendar-view"],
+  "src/hooks/Calendar/useCalendarViewStateSync.ts": ["save-calendar-views"],
   "src/components/RTE/TiptapCreateTaskModal.tsx": ["wait-task-attachment-upload", "generate-task-title", "validate-task-title", "create-task", "create-task", "create-task"],
   "src/components/Modals/Settings/DeveloperAccessSection.tsx": ["create-api-key", "rotate-api-key", "revoke-api-key", "update-api-key-expiry"],
   "src/components/Modals/Settings/BoardGeneralSection.tsx": ["update-ticket-prefix", "update-board-notifications", "update-time-tracking", "update-column-auto-assign"],

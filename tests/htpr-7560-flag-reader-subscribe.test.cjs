@@ -7,18 +7,11 @@ const { JSDOM } = require("jsdom");
 const { renderToString } = require("react-dom/server");
 const { hydrateRoot } = require("react-dom/client");
 const { QueryClient, QueryClientProvider, notifyManager } = require("@tanstack/react-query");
-const ts = require("typescript");
 const root = path.resolve(__dirname, "..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-function load(relative, mocks = {}) {
-  const compiled = ts.transpileModule(read(relative), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)(name => name in mocks ? mocks[name] : require(name), exports);
-  return exports;
-}
+const load = (relative, mocks = {}) => loadModule(relative, mocks);
 
 const hydration = load("src/hooks/General/useHydrated.ts");
 const flags = load("src/hooks/useFlag.tsx", {

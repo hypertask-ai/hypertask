@@ -1,12 +1,9 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 const { Prisma } = require("@prisma/client");
 const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const taskId = 101;
 const userId = 3412;
 const readState = { lastReadAt: new Date("2026-10-01T14:30:00.000Z") };
@@ -17,29 +14,6 @@ function prismaError(code) {
     code,
     clientVersion: "test",
   });
-}
-
-function loadModule(relativePath, stubs) {
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-    fileName: filename,
-  }).outputText;
-  const loadedModule = { exports: {} };
-  new Function("module", "exports", "require", javascript)(
-    loadedModule,
-    loadedModule.exports,
-    (request) => {
-      if (Object.hasOwn(stubs, request)) return stubs[request];
-      if (request === "@prisma/client") return { Prisma };
-      throw new Error(`Unexpected import: ${request}`);
-    },
-  );
-  return loadedModule.exports;
 }
 
 function loadController({ upsertError, updateError, taskExists = true, lookupError } = {}) {
@@ -66,6 +40,7 @@ function loadController({ upsertError, updateError, taskExists = true, lookupErr
     },
   };
   const controller = loadModule("src/utils/controllers/tasks/markRead.ts", {
+    "@prisma/client": { Prisma },
     "@/lib/prisma": { __esModule: true, default: prisma },
     "@vercel/functions": { waitUntil: (work) => { calls.summaryRefreshes.push(work); } },
     "@/app/api/ai/_lib/taskSummaryFreshness": { requestTaskSummaryRefreshOnView: async () => "scheduled" },
