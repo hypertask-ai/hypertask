@@ -75,10 +75,9 @@ async function withHistory(config, check) {
       '@/components/AI_CHAT/WelcomeScreen': { WelcomeScreen: () => null },
       '@/hooks/MultiPages/useGetAllTeamsMinimal': { useGetAllTeamsMinimal: () => ({ data: [{ id: 1, title: 'Team', projects: [{ id: 4, title: 'Board four' }, { id: 5, title: 'Board five' }] }] }) },
       '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => history },
-      '@/hooks/useFlag': { useFlag: (key) => key === 'htpr-9079-older-rail-folded' ? !!config.foldOlder : key === flag && enabled },
+      '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
       '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
       '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: 'htpr-8824-ai-chat-one-composer' },
-      '@/lib/flags/definitions/htpr-9079-older-rail-folded': { HTPR_9079_OLDER_RAIL_FOLDED_FLAG: 'htpr-9079-older-rail-folded' },
       '@/lib/aiChat/railSectionFold': require('./helpers/loadModule.cjs').loadModule('src/lib/aiChat/railSectionFold.ts'),
       '@/lib/state': { useRecoilValue: () => user, useRecoilState: (atom) => {
         const state = React.useState(atom === 'width' ? 280 : atom === 'scope' ? null : atom === 'folds' ? config.savedFolds ?? [] : []);
@@ -126,12 +125,12 @@ async function withHistory(config, check) {
   }
 }
 
-test('Older folds for ordinary users, remembers header choices, and flag off restores the rail', async () => {
+test('Older folds for ordinary users and remembers header choices', async () => {
   const today = new Date();
   const rows = [session(9, { updatedAt: today }), session(8, { updatedAt: new Date(today.getTime() - 2 * 86400000) }), session(7, { updatedAt: new Date(today.getTime() - 10 * 86400000) })];
   const header = (title) => [...document.querySelectorAll('[data-chat-rail-section]')].find((button) => button.textContent.trim() === title);
-  const config = { rail: true, foldOlder: true, rows, pageSize: 30 };
-  await withHistory(config, async ({ render, dom }) => {
+  const config = { rail: true, rows, pageSize: 30 };
+  await withHistory(config, async ({ dom }) => {
     assert.equal(header('Older').getAttribute('aria-expanded'), 'false');
     assert.equal(header('Today').getAttribute('aria-expanded'), 'true');
     assert.equal(header('Previous 7 days').getAttribute('aria-expanded'), 'true');
@@ -149,11 +148,6 @@ test('Older folds for ordinary users, remembers header choices, and flag off res
       search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
     });
     assert.equal(header('Older').getAttribute('aria-expanded'), 'false');
-    config.foldOlder = false;
-    await render();
-    assert.equal(document.querySelectorAll('aside li').length, 3);
-    config.foldOlder = true;
-    await render();
     await React.act(async () => header('Older').click());
     await React.act(async () => header('Today').click());
     assert.equal(header('Older').getAttribute('aria-expanded'), 'true');
@@ -503,7 +497,6 @@ test('real history menu pages on end visibility/scroll, preserves list order, ex
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) }, "@/lib/aiChat/autoOpenPreferences": { AI_CHAT_AUTO_OPEN_KEYS: [], AI_CHAT_AUTO_OPEN_DEFAULTS: {} },
     '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
     '@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen': { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG: 'htpr-8032-phone-chat-fullscreen' },
-    '@/lib/flags/definitions/htpr-7316-chat-scope-ticket': { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: 'htpr-7316-chat-scope-ticket' },
     './AI_Tiptap_Container': { AI_Tiptap_Container: () => null, ChatScopeControl: () => null },
     '../Common/Tooltip': { __esModule: true, default: () => null },
     '@/lib/contexts/mobileContext': { MobileViewContext: React.createContext(false) },

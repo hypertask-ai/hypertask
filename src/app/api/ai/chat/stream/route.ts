@@ -9,7 +9,6 @@ import { getCronServiceRequestUser } from "@/app/api/ai/_lib/cronServiceAuth";
 import { decodeHeartbeatTurnMessage } from "@/lib/nativeAgent/heartbeatTurnEnvelope";
 import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/keys";
 import { ensureNativeChatTurn, findNativeAssistantReplay } from "@/app/api/ai/chat/stream/ensureNativeChatTurn";
 import { resolveAiUsageTaskId } from "@/app/api/ai/_lib/currentTaskContext";
 
@@ -96,9 +95,6 @@ export async function POST(request: NextRequest) {
   }
 
   if (body.default_context?.scope === "ticket") {
-    if (!await isFeatureEnabled(HTPR_7316_CHAT_SCOPE_TICKET_FLAG, dbUser.id)) {
-      delete body.default_context.scope;
-    }
   }
   const contextTaskId = await resolveAiUsageTaskId({
     taskId: body.default_context?.task_id,

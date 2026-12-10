@@ -2,7 +2,6 @@ import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htp
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
 import { HTPR_8628_KANBAN_STICKY_HEADER_FLAG } from "@/lib/flags/definitions/htpr-8628-kanban-sticky-header";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 
 
 import dynamic from "next/dynamic";
@@ -176,7 +175,6 @@ export const Section = ({
 
   const isMbl = useContext(MobileViewContext);
   const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG);
-  const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG);
   const cardLayout = {
     parts: cardParts,
     subtaskSetting: cardBounceFix ? knownSubtaskSetting(currentSetting, () => getActiveSubtaskSettingFromProject(project)) : currentSetting,
@@ -401,10 +399,10 @@ export const Section = ({
             archivedTasks,
             section.sectionId,
             currentProject,
-            { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled },
+            { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !true },
           )
         : [],
-    [archivedTasks, agentCreatorFilterEnabled, defaultFiltersFixEnabled, currentProject, section.sectionId, showArchivedOnBoard]
+    [archivedTasks, agentCreatorFilterEnabled, currentProject, section.sectionId, showArchivedOnBoard]
   );
   const archivedTasksPlayList = useMemo(
     () =>

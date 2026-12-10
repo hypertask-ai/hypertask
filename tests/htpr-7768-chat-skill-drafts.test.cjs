@@ -267,7 +267,7 @@ test("the server sends the skill draft prompt and enables its tools", async () =
   const calls = [], prompts = [];
   const { runModelTurn } = load("src/lib/ai/chatStream/modelTurn.ts", {
     "@/lib/prisma": {},
-    "@/lib/flags": stubFlags({ "htpr-7514-inline-agent-images": false, "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7769-ai-team-settings": false }),
+    "@/lib/flags": stubFlags({ "htpr-7622-ai-settings": false, "htpr-7683-ai-chat-ticket-rows": false, "htpr-7769-ai-team-settings": false }),
     "@/lib/ai/chatStream/ticketGroups": { hydrateTicketGroups: async () => undefined },
     "@/app/api/ai/_lib/currentTaskContext": { loadCurrentTaskContext: async () => "" },
     "@/app/api/ai/chat/stream/streamLease": {},

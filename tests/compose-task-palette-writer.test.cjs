@@ -746,7 +746,6 @@ test('an empty description writer event keeps the inline description writer with
     await withPalette(t, { open: false, inlineDrafts: true }, async ({ source, jiti, mountProbe, dom, values }) => {
       source('src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx', { AI_TASK_WRITER_EVENT: 'test-open-writer' });
       source('src/components/RTE/Components/EmojiGifPicker.tsx', { OPEN_EMOJI_GIF_PICKER_EVENT: 'test-emoji' });
-      source('src/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar.ts', { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: 'htpr-7800-skill-runs-in-sidebar' });
       const { useTaskDetailEditorEvents } = jiti(path.join(root, 'src/components/RTE/useTaskDetailEditorEvents.tsx'));
       const openings = [];
       const context = { mode: 'read-edit-description', id: 'description', shouldTriggerAiTaskWriter: true,
@@ -763,7 +762,7 @@ test('an empty description writer event keeps the inline description writer with
 
 test('description prompts and comment AI toggle, mode trigger, hidden trigger and reply events keep their writer with both flags on', async (t) => {
   for (const mode of ['read-edit-description', 'create-comment', 'read-edit-comments']) for (const mobile of [false, true]) {
-    await withPalette(t, { open: false, mobile, commentInline: true, inlineDrafts: true }, async ({ source, stub, jiti, mountProbe, dom, values }) => {
+    await withPalette(t, { open: false, mobile, inlineDrafts: true }, async ({ source, stub, jiti, mountProbe, dom, values }) => {
       const task = { id: 52, title: 'Existing task', projectId: 7, description_: { content: '<p>Existing body</p>' } };
       source('src/hooks/General/useCurrentUserCheckFromCookies.tsx', { default: () => null });
       source('src/lib/contexts/TaskDetail/TaskProvider.tsx', { useTaskContext: () => ({ parsedTask: JSON.stringify(task) }) });
@@ -774,7 +773,6 @@ test('description prompts and comment AI toggle, mode trigger, hidden trigger an
       stub(require.resolve('@tanstack/react-query'), { useQueryClient: () => ({}) });
       stub(require.resolve('next/navigation'), { useRouter: () => ({}), useSearchParams: () => new URLSearchParams() });
       source('src/components/RTE/Components/EmojiGifPicker.tsx', { default: () => null, OPEN_EMOJI_GIF_PICKER_EVENT: 'test-emoji' });
-      source('src/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar.ts', { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: 'htpr-7800-skill-runs-in-sidebar' });
       source('src/lib/contexts/TaskDetail/TiptapProvider.tsx', { default: ({ children }) => children });
       source('src/components/RTE/Components/TiptapBubbleMenu.tsx', { default: () => null });
       source('src/components/RTE/Components/TiptapMainContainer.tsx', { default: () => null });

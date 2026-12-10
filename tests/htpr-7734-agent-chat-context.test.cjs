@@ -8,12 +8,12 @@ const root = path.resolve(__dirname, "..");
 const noop = () => {};
 const hooks = { useCallback: (fn) => fn, useRef: (current) => ({ current }) };
 
-function ui({ mobile = false, external = true, embedded = true, ticketScopeEnabled = true, scope: initialScope = null } = {}) {
+function ui({ mobile = false, external = true, embedded = true, scope: initialScope = null } = {}) {
   let scope = initialScope;
   const atoms = { currentProjectAtom: "board", currentUserAtom: "user", inViewObjectAtom: "ticket", recentChatBoardIdsAtom: "recent" };
   const source = loader({
     "next/navigation": { usePathname: () => "/detail/project-15/42" },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/store": atoms,
     "@/lib/state": {
@@ -81,7 +81,7 @@ test("native composer keeps the same picker and standalone external chat gets no
   }
 });
 
-function externalSender({ embedded = true, scope = "ticket", ticketScopeEnabled = true, taskId = 42, taskProjectId = 15, pathname = "/detail/project-15/42" } = {}) {
+function externalSender({ embedded = true, scope = "ticket", taskId = 42, taskProjectId = 15, pathname = "/detail/project-15/42" } = {}) {
   const props = {
     embedded: embedded ? { projectId: 15 } : undefined,
     session: { id: "session" }, sessionIdRef: { current: "session" }, selectedIdRef: { current: "agent" },
@@ -93,7 +93,6 @@ function externalSender({ embedded = true, scope = "ticket", ticketScopeEnabled 
   };
   const { useAgentChatSend } = load("src/app/agents/chat/useAgentChatSend.ts", {
     react: hooks, "@/lib/errors/userError": { notifyError: assert.fail },
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-7316-chat-scope-ticket" && ticketScopeEnabled },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
     "@/hooks/MultiPages/AIChat/useDockedChatScope": { useDockedChatScope: () => [scope, noop] },
     "@/lib/state": { useRecoilValue: (key) => key === "board" ? { id: 15 } : { taskId, taskProjectId } },
@@ -125,24 +124,22 @@ for (const [scope, project, ticket] of [["ticket", 15, 42], [null, 15, undefined
   });
 }
 
-for (const ticketScopeEnabled of [false, true]) {
-  for (const scope of [null, "ticket", 22, "all"]) {
-    test(`external dropdown label matches sent context with ticket picker ${ticketScopeEnabled} and scope ${scope}`, async () => {
-      const h = ui({ ticketScopeEnabled, scope });
-      const originalFetch = global.fetch;
-      let payload;
-      global.fetch = async (_url, options) => { payload = JSON.parse(options.body); return { ok: true, json: async () => ({ success: true, message: { id: "sent" } }) }; };
-      try {
-        const ticket = scope === "ticket" || (scope === null && !ticketScopeEnabled);
-        assert.equal(h.trigger().textContent, ticket ? "HTPR-42" : scope === 22 ? "Pinned board" : scope === "all" ? "All boards" : "Current board name");
-        await externalSender({ ticketScopeEnabled, scope }).render().handleSend();
-        assert.deepEqual(payload.default_context, ticket
-          ? { project_id: 15, task_id: 42, scope: "ticket", surface_path: "/detail/project-15/42" }
-          : scope === "all" ? { surface_path: "/detail/project-15/42" }
-            : { project_id: scope === 22 ? 22 : 15, surface_path: "/detail/project-15/42" });
-      } finally { global.fetch = originalFetch; h.close(); }
-    });
-  }
+for (const scope of [null, "ticket", 22, "all"]) {
+  test(`external dropdown label matches sent context with scope ${scope}`, async () => {
+    const h = ui({ scope });
+    const originalFetch = global.fetch;
+    let payload;
+    global.fetch = async (_url, options) => { payload = JSON.parse(options.body); return { ok: true, json: async () => ({ success: true, message: { id: "sent" } }) }; };
+    try {
+      const ticket = scope === "ticket";
+      assert.equal(h.trigger().textContent, ticket ? "HTPR-42" : scope === 22 ? "Pinned board" : scope === "all" ? "All boards" : "Current board name");
+      await externalSender({ scope }).render().handleSend();
+      assert.deepEqual(payload.default_context, ticket
+        ? { project_id: 15, task_id: 42, scope: "ticket", surface_path: "/detail/project-15/42" }
+        : scope === "all" ? { surface_path: "/detail/project-15/42" }
+          : { project_id: scope === 22 ? 22 : 15, surface_path: "/detail/project-15/42" });
+    } finally { global.fetch = originalFetch; h.close(); }
+  });
 }
 
 test("current ticket uses its own board and drops a stale ticket after leaving the detail page", async () => {

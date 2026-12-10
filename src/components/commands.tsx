@@ -14,7 +14,6 @@ import { createCommandModalCallbacks } from "./commandModalCallbacks";
 import { createCommandDispatcher } from "./commandDispatcher";
 import { useEffect } from "react";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
 
 
 
@@ -64,7 +63,6 @@ import "./Modals/commands/HTC/AllCommands";
 
 
 const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHTCProps) => {
-  const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const agentSidebarChatsFlag = useFlag(HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG);
   let agentSidebarChatsEnabled = false;
   if (agentSidebarChatsFlag) agentSidebarChatsEnabled = true;
@@ -143,11 +141,6 @@ const HypertasksCommands = ({ callbackHandler, contextOptions, focusProxy }: IHT
     );
   }
   let dispatchCommentFunction = commentFunctionHandler;
-  if (!blockerCommentEnabled) {
-    dispatchCommentFunction = (type, payload) => {
-      if (type !== "BlockerComment") commentFunctionHandler(type, payload);
-    };
-  }
   const {
   handleAction,
   } = createCommandDispatcher({

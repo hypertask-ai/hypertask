@@ -218,7 +218,6 @@ test("background history refreshes preserve the mounted cached detail, but route
   const { history } = historyFixture(t);
   let pathname = "/detail/project-6859/43";
   let currentAccountId = 2343;
-  let flagEnabled = true;
   const previousLocation = { current: undefined };
   const Detail = () => null;
   const mocks = {
@@ -229,9 +228,9 @@ test("background history refreshes preserve the mounted cached detail, but route
     "@tanstack/react-query": { useQueryClient: () => queryClient },
     "@/lib/state": { useRecoilValue: () => ({ id: currentAccountId }) },
     "@/store": { currentUserAtom: {} },
-  "@/hooks/useFlag": { useFlag: (key) => ["htpr-7129-board-card-fresh-after-escape", "htpr-9939-instant-ticket-open"].includes(key) ? false : flagEnabled },
+  "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
-  "@/lib/flags/keys": { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG: "htpr-7129-board-card-fresh-after-escape", HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
+  "@/lib/flags/keys": { HTPR_9939_INSTANT_TICKET_OPEN_FLAG: "htpr-9939-instant-ticket-open" },
     "./InstantTicketShell": { __esModule: true, default: () => null, useTicketHydrated: () => false },
     "@/components/Modals/SwipeUnread/EmbeddedTaskDetail": { __esModule: true, default: Detail },
     "@/lib/navigation/cachedTaskDetail": cache,

@@ -1,5 +1,3 @@
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG } from "@/lib/flags/keys";
 import UpdateKanban from "@/hooks/MultiPages/useUpdateTaskInBoards";
 import { setTaskPriority } from "@/lib/api/typedClient";
 import { useGetPriorityForTask } from "@/hooks/MultiPages/useGetPriorityForTask";
@@ -15,7 +13,6 @@ export const usePriorityModal = (
   closeHandler: (param?: boolean | IPrioritiesConstants) => void,
 ) => {
   const queryClient = useQueryClient();
-  const boardCardFresh = useFlag(HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
   const { updateTaskInCache } = UpdateKanban();
   const currentProject = useRecoilValue(currentProjectAtom);
   const inViewObject = useRecoilValue(inViewObjectAtom);
@@ -37,16 +34,12 @@ export const usePriorityModal = (
           Priority_Value: priority.Priority_Value,
         };
         const response = await setTaskPriority(body);
-        if (boardCardFresh) {
-          try {
+        try {
             const row = response.data && "priority_index" in response.data ? response.data : undefined;
             updateTaskInCache({ priority: row }, inViewObject.taskId, inViewObject.taskProjectId, inViewObject.sectionId);
           } catch (error) {
             console.error("HTPR-7129 board card priority patch failed", error);
           }
-        } else {
-          queryClient.refetchQueries({ queryKey: ["projectsAll"] });
-        }
         queryClient.refetchQueries({
           queryKey: [globalConstants.CommentsTQPrefixKey, inViewObject.taskId],
         });

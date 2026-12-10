@@ -1,5 +1,4 @@
 import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/htpr-8032-phone-chat-fullscreen";
-import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/definitions/htpr-7316-chat-scope-ticket";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
 import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
@@ -141,7 +140,6 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const chatCleanup = !isFullScreenChat;
   const sessionPagingEnabled = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
-  const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const headerMenus = useFlag("htpr-8956-ai-chat-header-menus");
   const keepClosedSwitch = useFlag("htpr-7530-keep-ai-chat-closed");
   const quietTicketOpen = pathname?.startsWith("/detail/");
@@ -498,7 +496,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
           <ChatScopeControl
             mobile
             compact
-            ticketScopeEnabled={ticketScopeEnabled}
+            ticketScopeEnabled={true}
             onRestoreFocus={() => editor?.commands.focus("end")}
           />
         )}

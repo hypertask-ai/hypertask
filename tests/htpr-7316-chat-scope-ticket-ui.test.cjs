@@ -2,10 +2,9 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const { load } = require("./task-route-loader.cjs");
-const flag = "htpr-7316-chat-scope-ticket";
 const noop = () => {};
 
-function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, scope = null, mobile = false } = {}) {
+function ui({ pathname = "/detail/project-15/42", taskId = 42, scope = null, mobile = false } = {}) {
   const atoms = Object.fromEntries(["currentProjectAtom", "currentUserAtom", "inViewObjectAtom", "dockedChatScopeAtom", "dockedChatScopePickedOnBoardAtom", "recentChatBoardIdsAtom", "aiChatExplicitOpenAtAtom", "fullScreenChatScopeAtom"].map((key) => [key, key]));
   const board = { id: 15, title: "Current board name" };
   let recent = [], pickedOn = scope !== null ? { boardId: board.id } : null, state;
@@ -13,9 +12,9 @@ function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, s
   const source = loader({
     "@/lib/aiChat/chatNavigationState": { ...require("./task-route-loader.cjs").load("src/lib/aiChat/chatNavigationState.ts", {}), chatNavigationKey: () => null, readChatNavigationState: () => ({}), writeChatNavigationState() {}, useChatDraft() {} },
     "next/navigation": { usePathname: () => pathname },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : false },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-    "@/lib/flags/keys": { HTPR_7316_CHAT_SCOPE_TICKET_FLAG: flag },
+    "@/lib/flags/keys": {},
     "@/store": atoms,
     "@/lib/state": {
       useRecoilValue: value,
@@ -70,7 +69,6 @@ function ui({ enabled = true, pathname = "/detail/project-15/42", taskId = 42, s
     open: () => click(trigger()),
     pick: (label) => click(rows().find((row) => row.textContent === label)),
     navigate: (path, id) => { pathname = path; taskId = id; render(); },
-    disable: () => { enabled = false; render(); },
   };
 }
 
@@ -101,8 +99,8 @@ for (const mobile of [false, true]) {
   });
 }
 
-for (const options of [{ enabled: false }, { pathname: "/project-15", taskId: 42 }, { taskId: null }]) {
-  test(`Current ticket stays hidden outside a flagged ticket view: ${JSON.stringify(options)}`, () => {
+for (const options of [{ pathname: "/project-15", taskId: 42 }, { taskId: null }]) {
+  test(`Current ticket stays hidden outside a ticket view: ${JSON.stringify(options)}`, () => {
     const h = ui(options);
     try {
       h.open();
@@ -116,14 +114,13 @@ test("full-screen chat does not acquire a new composer scope dropdown", () => {
   try { assert.equal(h.trigger(), null); } finally { h.close(); }
 });
 
-for (const action of ["leave", "close", "flag off"]) {
+for (const action of ["leave", "close"]) {
   test(`ticket scope falls back to Current board on ${action}`, () => {
     const h = ui({ scope: "ticket" });
     try {
       assert.equal(h.state().ticketScopeSelected, true);
       const ticketKey = h.state().sessionContextKey;
-      if (action === "flag off") h.disable();
-      else h.navigate(action === "leave" ? "/project-15" : "/detail/project-15/42", null);
+      h.navigate(action === "leave" ? "/project-15" : "/detail/project-15/42", null);
       assert.equal(h.scope(), null);
       assert.equal(h.state().ticketScopeSelected, false);
       assert.equal(h.state().scopedProjectId, 15);
@@ -180,26 +177,24 @@ async function sendPayload(state) {
   } finally { global.fetch = originalFetch; console.log = originalLog; }
 }
 
-for (const enabled of [false, true]) {
-  for (const ticketScopeSelected of [false, true]) {
-    test(`chat hook forwards ticket scope ${ticketScopeSelected} with flag ${enabled}`, () => {
-      let sending;
-      const { useAiChat } = load("src/hooks/MultiPages/AIChat/useAiChat.ts", {
-        "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask() {} }) },
-        react: { useState: () => [0, noop], useEffect: noop },
-        "@/hooks/useFlag": { useFlag: (key) => key === flag && enabled },
-        "@/lib/ai/chipEvents": { signalAiChip: () => {} },
-        "@/lib/state": { useRecoilState: () => [null, noop] },
-        "@/store": {},
-        "./useAiChatState": { useAiChatState: () => ({ ticketScopeSelected }) },
-        "./useAiChatSessions": { useAiChatSessions: () => ({}) },
-        "./useAiChatAttachments": { useAiChatAttachments: () => ({}) },
-        "./aiChatSend": { createAiChatSend: (context) => { sending = context; return {}; } },
-        "./aiChatKeyboard": { createAiChatKeyboard: () => ({}) },
-        "./useAiChatPresentation": { useAiChatPresentation: () => ({}) },
-      });
-      useAiChat();
-      assert.equal(sending.ticketScopeSelected, enabled && ticketScopeSelected);
+for (const ticketScopeSelected of [false, true]) {
+  test(`chat hook forwards ticket scope ${ticketScopeSelected}`, () => {
+    let sending;
+    const { useAiChat } = load("src/hooks/MultiPages/AIChat/useAiChat.ts", {
+      "@/hooks/MultiPages/Route/useHypertasksNavigate": { default: () => ({ navigateToTask() {} }) },
+      react: { useState: () => [0, noop], useEffect: noop },
+      "@/hooks/useFlag": { useFlag: () => false },
+      "@/lib/ai/chipEvents": { signalAiChip: () => {} },
+      "@/lib/state": { useRecoilState: () => [null, noop] },
+      "@/store": {},
+      "./useAiChatState": { useAiChatState: () => ({ ticketScopeSelected }) },
+      "./useAiChatSessions": { useAiChatSessions: () => ({}) },
+      "./useAiChatAttachments": { useAiChatAttachments: () => ({}) },
+      "./aiChatSend": { createAiChatSend: (context) => { sending = context; return {}; } },
+      "./aiChatKeyboard": { createAiChatKeyboard: () => ({}) },
+      "./useAiChatPresentation": { useAiChatPresentation: () => ({}) },
     });
-  }
+    useAiChat();
+    assert.equal(sending.ticketScopeSelected, ticketScopeSelected);
+  });
 }

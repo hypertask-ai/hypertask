@@ -12,7 +12,7 @@ import { createAiChatSend } from "./aiChatSend";
 import { useAiChatPresentation } from "./useAiChatPresentation";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG } from "@/lib/flags/definitions/htpr-7683-ai-chat-ticket-rows";
-import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7316_CHAT_SCOPE_TICKET_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7518_AGENT_SIDEBAR_CHATS_FLAG, HTPR_6936_ASK_AI_FULLSCREEN_FLAG, HTPR_6971_CHAT_HISTORY_PAGING_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG } from "@/lib/flags/keys";
 import { signalAiChip } from "@/lib/ai/chipEvents";
 
 import { useRecoilState } from "@/lib/state";
@@ -39,7 +39,6 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   const ticketRowsEnabled = useFlag(HTPR_7683_AI_CHAT_TICKET_ROWS_FLAG);
   const chipEventsEnabled = useFlag(HTPR_7978_AI_CHIP_EVENTS_FLAG);
   const pagingRequested = useFlag(HTPR_6971_CHAT_HISTORY_PAGING_FLAG);
-  const ticketScopeEnabled = useFlag(HTPR_7316_CHAT_SCOPE_TICKET_FLAG);
   const {
   lastWorkspaceFocusRef, queryClient, currentUser, currentProject,
   showAiChatInterface, setShowAIChat, setAiChatAutoOpenSuppressed, setAiChatExplicitOpenAt, aiChatExplicitOpenAt,
@@ -94,7 +93,7 @@ export function useAiChat(windowScope?: AiChatWindowScope) {
   let chipSendSignal: typeof signalAiChip | undefined;
   if (chipEventsEnabled) chipSendSignal = signalAiChip;
   let sendTicketScope = false;
-  if (ticketScopeEnabled) sendTicketScope = ticketScopeSelected;
+  sendTicketScope = ticketScopeSelected;
   const {
   handleSendMessage,
   } = createAiChatSend({

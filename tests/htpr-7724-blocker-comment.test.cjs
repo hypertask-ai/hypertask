@@ -2,19 +2,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { load } = require("./task-route-loader.cjs");
 
-const FLAG = "htpr-7724-blocker-comment";
-
-test("blocker comment has an independent Everyone-default feature flag", () => {
-  const { default: definition, HTPR_7724_BLOCKER_COMMENT_FLAG } = load("src/lib/flags/definitions/htpr-7724-blocker-comment.ts", {});
-  assert.equal(HTPR_7724_BLOCKER_COMMENT_FLAG, FLAG);
-  assert.equal(definition.key, FLAG);
-  assert.equal(definition.kind, "feature");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-  assert.ok(definition.releaseRisk.reason);
-});
-
-function fixture({ enabled = true, failed = false, activity = false } = {}) {
+function fixture({ failed = false, activity = false } = {}) {
   const posts = [], cache = [], invalidations = [], errors = [];
   const context = {
     currentId: "comment-0",
@@ -35,7 +23,7 @@ function fixture({ enabled = true, failed = false, activity = false } = {}) {
     } },
     "react-hot-toast": { default: { error: (message) => errors.push(message) } },
     "@/lib/errors/userError": { notifyError: (_error, options) => errors.push(options.fallback) },
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG && enabled },
+    "@/hooks/useFlag": { useFlag: () => true },
     "@/lib/taskDetailReads": { refreshTaskDetailReadAfterWrite: (...args) => cache.push(args) },
     "@/lib/configs/taskDetail.config": { default: {} },
     "@/lib/constants": { default: {} },
@@ -58,8 +46,8 @@ test("existing comment action marks and unmarks the reason without changing the 
   assert.deepEqual(f.errors, []);
 });
 
-for (const options of [{ enabled: false }, { activity: true }]) {
-  test(`comment action refuses an unavailable marker: ${JSON.stringify(options)}`, async () => {
+for (const options of [{ activity: true }]) {
+  test(`comment action refuses a marker on an activity row: ${JSON.stringify(options)}`, async () => {
     const f = fixture(options);
     await f.actions.handleBlockerCommentFromHTC();
     assert.deepEqual(f.posts, []);
@@ -76,7 +64,7 @@ test("failed comment writes leave the previous marker and caches unchanged", asy
   assert.deepEqual(f.errors, ["Unable to update blocker comment"]);
 });
 
-function renderComment({ mobile, enabled, blockerCommentId }) {
+function renderComment({ mobile, blockerCommentId }) {
   const fs = require("node:fs");
   const path = require("node:path");
   const ts = require("typescript");
@@ -95,9 +83,8 @@ function renderComment({ mobile, enabled, blockerCommentId }) {
     "@/lib/contexts/TaskDetail/DescriptionProvider": { useDescriptionAndCommentsContext: () => ({ updateStackedComments: noop }) },
     "@/lib/state": { useRecoilValue: () => ({}), useRecoilState: () => [{ id: 7 }, noop] },
     "@/store": {},
-    "@/hooks/useFlag": { useFlag: (key) => key === FLAG ? enabled : false },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": {},
-    "@/lib/flags/definitions/htpr-7724-blocker-comment": { HTPR_7724_BLOCKER_COMMENT_FLAG: FLAG },
     "@/models/enums": {},
     "@/hooks/MultiPages/useDoubleTap": { useDoubleTap: () => ({}) },
     "@/lib/constants/TaskDetail": {},
@@ -127,43 +114,37 @@ function commentBoxes(element) {
 }
 
 for (const mobile of [false, true]) {
-  test(`real comment markup gates the blocker frame without removing the existing pin: mobile=${mobile}`, () => {
-    for (const [enabled, blockerCommentId, expected] of [[true, 101, true], [false, 101, undefined], [true, 102, undefined], [true, null, undefined]]) {
-      const boxes = commentBoxes(renderComment({ mobile, enabled, blockerCommentId }));
+  test(`real comment markup frames the blocker comment without removing the existing pin: mobile=${mobile}`, () => {
+    for (const [blockerCommentId, expected] of [[101, true], [102, undefined], [null, undefined]]) {
+      const boxes = commentBoxes(renderComment({ mobile, blockerCommentId }));
       assert.equal(boxes.length, 1);
       assert.equal(boxes[0].props["data-task-comment-blocker"], expected);
     }
   });
 }
 
-for (const enabled of [false, true]) {
-  test(`ticket command dispatch honors the blocker flag without disabling Pin: enabled=${enabled}`, () => {
-    const blockerCalls = [], pinCalls = [];
-    const { useTaskDetailCommandActions } = load("src/app/detail/[...slug]/useTaskDetailCommandActions.tsx", {
-      react: { useCallback: (fn) => fn },
-      axios: { default: {} },
-      "react-hot-toast": { default: {} },
-      "@/lib/errors/userError": { notifyError: () => {} },
-      "@/hooks/useFlag": { useFlag: (key) => {
-        if (key === "htpr-8994-clear-waiting-agent") return true;
-        assert.equal(key, FLAG);
-        return enabled;
-      } },
-      "@/lib/configs/taskDetail.config": { default: { commandModes: { starComment: "StarComment" } } },
-      "@/lib/constants/TaskDetail": {},
-      "@/lib/constants/constants": {},
-      "@/utils/helperFunctions/TaskDetail": {},
-    });
-    const actions = useTaskDetailCommandActions(() => ({
-      handleBlockerCommentFromHTC: () => { blockerCalls.push(true); },
-      handleStarCommentFromHTC: (type) => pinCalls.push(type),
-    }));
-    actions.callback(undefined, "BlockerComment");
-    assert.equal(blockerCalls.length, enabled ? 1 : 0);
-    actions.callback("Public", "StarComment");
-    assert.deepEqual(pinCalls, ["Public"]);
+test("ticket command dispatch runs the blocker comment without disabling Pin", () => {
+  const blockerCalls = [], pinCalls = [];
+  const { useTaskDetailCommandActions } = load("src/app/detail/[...slug]/useTaskDetailCommandActions.tsx", {
+    react: { useCallback: (fn) => fn },
+    axios: { default: {} },
+    "react-hot-toast": { default: {} },
+    "@/lib/errors/userError": { notifyError: () => {} },
+    "@/hooks/useFlag": { useFlag: () => true },
+    "@/lib/configs/taskDetail.config": { default: { commandModes: { starComment: "StarComment" } } },
+    "@/lib/constants/TaskDetail": {},
+    "@/lib/constants/constants": {},
+    "@/utils/helperFunctions/TaskDetail": {},
   });
-}
+  const actions = useTaskDetailCommandActions(() => ({
+    handleBlockerCommentFromHTC: () => { blockerCalls.push(true); },
+    handleStarCommentFromHTC: (type) => pinCalls.push(type),
+  }));
+  actions.callback(undefined, "BlockerComment");
+  assert.equal(blockerCalls.length, 1);
+  actions.callback("Public", "StarComment");
+  assert.deepEqual(pinCalls, ["Public"]);
+});
 
 test("links dispatcher snapshots before opening", () => {
   for (const enabled of [true]) {

@@ -51,11 +51,7 @@ function fixture(t, sourcePath = "/inbox") {
     "@tanstack/react-query": { useQueryClient: () => client },
     "@/lib/state": { useRecoilValue: () => ({ id: 2343 }) },
     "@/store": { currentUserAtom: {} },
-    "@/hooks/useFlag": { useFlag: key => {
-      if (key === flags.HTPR_9922_DEFER_BOARD_WARMING_FLAG || key === flags.HTPR_9939_INSTANT_TICKET_OPEN_FLAG) return false;
-      assert.equal(key, flags.HTPR_7129_BOARD_CARD_FRESH_AFTER_ESCAPE_FLAG);
-      return true;
-    } },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": flags,
     "@/lib/navigation/cachedTaskDetail": cache,
     "@/lib/analytics/productPerformance": { PRODUCT_PERFORMANCE_READY_EVENT: "hypertask:product-performance-ready" },

@@ -35,7 +35,6 @@ import BaseCommentAndDescriptionContainer from "./BaseCommentAndDescriptionConta
 import RichTextPersonHovercards from "@/components/Common/RichTextPersonHovercards";
 import AgentRunActivityRow from "./AgentRunActivityRow";
 import { TicketChatSessionsReminder } from "./TicketChatSessionsReminder";
-import { HTPR_7318_TICKET_CHAT_REMINDER_FLAG } from "@/lib/flags/definitions/htpr-7318-ticket-chat-reminder";
 
 const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
   const {
@@ -84,14 +83,11 @@ const CommentAndDescriptionContainer = (props: ITaskInfoContainer) => {
     newCommentsSnapshotReady,
     showLiveRows,
   } = useTaskContext();
-  const ticketChatReminder = useFlag(HTPR_7318_TICKET_CHAT_REMINDER_FLAG);
   const steadyReactions = useFlag(HTPR_9830_TABULAR_CHROME_STABILITY_FLAG);
   let ticketChatSessionsReminder: React.ReactNode = null;
-  if (ticketChatReminder) {
-    ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
+  ticketChatSessionsReminder = secondaryPanelsReady !== false && currentTask
       ? <TicketChatSessionsReminder taskId={currentTask.id} />
       : null;
-  }
   const serverRowsShown = liveRowsPendingFor(descriptionStart === "server");
 
   const {

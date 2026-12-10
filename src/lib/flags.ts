@@ -35,6 +35,14 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7129-board-card-fresh-after-escape",
+  "htpr-7393-comment-inline-ai",
+  "htpr-7316-chat-scope-ticket",
+  "htpr-7318-ticket-chat-reminder",
+  "htpr-7724-blocker-comment",
+  "htpr-7776-default-view-filters",
+  "htpr-7800-skill-runs-in-sidebar",
+  "htpr-9079-older-rail-folded",
   "htpr-6921-slack-marketplace",
   "htpr-7044-double-click-to-edit",
   "htpr-7060-task-writer-empty-and-research",
