@@ -1,13 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const classifierOutput = load(path.join(root, "src/lib/ai/labelClassifierOutput.ts"));
+const classifierOutput = loadModule("src/lib/ai/labelClassifierOutput.ts");
 
 const BUG_LABEL = "b5a1d852-fafc-4c22-b63e-36b20ac640f4";
 const TASK_ID = 64540;
@@ -94,22 +89,14 @@ function boardWith({ taskLabelIds, modelMatches }) {
       },
     },
   };
-  const filename = path.join(root, "src/lib/ai/labelClassifier.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded,
-    exports: loaded.exports,
-    require: (id) => stubs[id] ?? (id.startsWith("@/") ? {} : require(id)),
+  const classifier = loadModule("src/lib/ai/labelClassifier.ts", stubs, { globals: {
     process: { env: {} },
     console: { ...console, error: () => undefined, warn: () => undefined },
     performance,
     setTimeout,
     clearTimeout,
-  }, { filename });
-  return { classifier: loaded.exports, taskLabels, removed, added, classifiedDefinitions };
+  } });
+  return { classifier, taskLabels, removed, added, classifiedDefinitions };
 }
 
 test("a new task keeps the AI label its creator picked when the AI would not pick it", async () => {

@@ -1,10 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 const ai = require("ai");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const { z } = require("zod");
 
 function harness({ content = [], finishReason = "length", failure, viewer = { id: 985 }, taskExists = true } = {}) {
@@ -27,7 +24,7 @@ function harness({ content = [], finishReason = "length", failure, viewer = { id
     "@/app/api/ai/_lib/allowanceRefusal": { warnIfAllowanceRefused: () => null },
     "@/lib/flags/definitions/htpr-7716-allowance-fallbacks": { HTPR_7716_ALLOWANCE_FALLBACKS_FLAG: "htpr-7716-allowance-fallbacks" },
     "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined },
-    "@/lib/ai/taskWriterSkills": require("jiti")(__filename, { fsCache: false })(path.resolve(__dirname, "../src/lib/ai/taskWriterSkills.ts")),
+    "@/lib/ai/taskWriterSkills": loadModule("src/lib/ai/taskWriterSkills.ts"),
     ai,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => viewer ? { userId: viewer.id } : null },
     "@/lib/auth/agentScope": { withAgentScopeRequest: (_request, run) => run() },
@@ -54,17 +51,7 @@ function harness({ content = [], finishReason = "length", failure, viewer = { id
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => args.fixed },
   };
-  const filename = path.resolve(__dirname, "../src/app/api/ai/task-questions/route.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports, require: (id) => {
-      assert.ok(id in stubs, `Unexpected route dependency: ${id}`);
-      return stubs[id];
-    }, Error, console: { error: (...args) => logs.push(args) },
-  }, { filename });
+  const loaded = { exports: loadModule("src/app/api/ai/task-questions/route.ts", stubs, { globals: { console: { error: (...args) => logs.push(args) } } }) };
   return { reports, logs, calls, post: (body = { taskId: 7013 }) => loaded.exports.POST({ json: async () => body }) };
 }
 
