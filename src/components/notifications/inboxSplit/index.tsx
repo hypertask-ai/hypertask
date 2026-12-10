@@ -13,10 +13,8 @@ import type { INotification, TRemoveFromInboxMode } from "@/models/model";
 import { useRouter } from "next/navigation";
 import {
   ReactNode,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -27,7 +25,7 @@ import {
   globalNotificationFocusAtom,
   currentProjectAtom,
 } from "@/store";
-import { markAsUnseen, markNotificationSeen } from "@/utils/api/Inbox";
+import { markAsUnseen } from "@/utils/api/Inbox";
 import Link from "next/link";
 import { NotificationProvider } from "@/lib/contexts/NotificationContext";
 import dynamic from "next/dynamic";
@@ -36,10 +34,8 @@ import SwipeableNotificationRow from "./SwipeableNotificationRow";
 import {
   type InboxKeyboardTimelineRow,
   buildBulkActions,
-  buildInboxTimeline,
-  buildKeyboardRows,
-  filterActiveDrafts,
 } from "./inboxSplitHelpers";
+import { useInboxSplitInteractions } from "./useInboxSplitInteractions";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import useUpdateInView from "@/hooks/Inbox/useUpdateInView";
 import globalConstants from "@/lib/constants";
@@ -69,15 +65,11 @@ import { useInboxZero } from "@/lib/contexts/InboxZeroContext";
 import { getInboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { usePrefetchInboxTaskDetail } from "@/hooks/Inbox/usePrefetchInboxTaskDetail";
-import { IUserDraft, useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
+import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
-import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import InboxDraftRow from "@/components/notifications/InboxDraftRow";
 import Tooltip from "@/components/Common/Tooltip";
-import {
-  getAdjacentInboxKeyboardRow,
-  reconcileInboxKeyboardRow,
-} from "@/lib/inboxKeyboardNavigation";
+import { getAdjacentInboxKeyboardRow } from "@/lib/inboxKeyboardNavigation";
 import { notifyError } from "@/lib/errors/userError";
 
 interface Props {
@@ -198,21 +190,12 @@ const InboxSplit = ({
   }, [value, index, onContentReady]);
   const router = useRouter();
   const isApple = useDeviceContext();
-  const currentHoveredDiv = useRef<number | null>(null);
-  const debounceTimeout = useRef<NodeJS.Timeout | null>(null);
-  const prefetchHoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
   const lastgClick = useRef<number | null>(null);
   const controller: { [key: number]: { pressed: boolean } } = {
     ...globalConstants.multipleKeys,
   };
   const { data: userPreferences, dataUpdatedAt: preferencesUpdatedAt } = useGetUserPreferences();
   const { drafts } = useGetUserDrafts(currentUser?.id);
-  const activeDrafts = useMemo(
-    () => filterActiveDrafts(drafts, _notifications, selectedSplit, draftSearchQuery),
-    [_notifications, draftSearchQuery, drafts, selectedSplit],
-  );
   const prefetchInboxTaskDetail = usePrefetchInboxTaskDetail({
     notifications: _notifications,
     userId: currentUser?.id,
@@ -222,51 +205,20 @@ const InboxSplit = ({
     "ProseMirror ProseMirror-focused",
     undefined,
   ];
-  const {
-    handleBulkArchive,
-    isAllSelected,
-    selectAllFromAllTabs,
-    selectedIdsArray,
-  } = useBulkSelectionContext();
+  const { handleBulkArchive, selectedIdsArray } = useBulkSelectionContext();
   const { setIsInboxZero } = useInboxZero();
-  const groupedInboxItems = useMemo(
-    () =>
-      buildInboxTimeline({
-        notifications: _notifications,
-        drafts: activeDrafts,
-        selectedSplit,
-        snapshot,
-        showBoardAccessRequests: boardAccessDecisions,
-        ranked: rankedSplit,
-      }),
-    [_notifications, activeDrafts, selectedSplit, snapshot, boardAccessDecisions, rankedSplit],
-  );
-  const groupedInboxEntries = Object.entries(groupedInboxItems);
-  const keyboardRows = useMemo(
-    () => buildKeyboardRows(groupedInboxItems),
-    [groupedInboxItems],
-  );
-  const fallbackKeyboardRowKey =
-    keyboardRows.find(
-      (row) =>
-        row.item.kind === "notification" &&
-        row.item.notificationIndex === globalFocus.currIdx,
-    )?.key ?? null;
-  const selectedKeyboardRow =
-    (activeKeyboardRowKey === null) && !resumesPosition
-      ? keyboardRows[0] ?? null
-      : reconcileInboxKeyboardRow(
-          keyboardRows,
-          activeKeyboardRowKey,
-          fallbackKeyboardRowKey,
-        );
-  const selectedKeyboardNotificationIndex =
-    selectedKeyboardRow?.item.kind === "notification"
-      ? selectedKeyboardRow.item.notificationIndex
-      : null;
-  const selectAllGroupKey = groupedInboxItems.today
-    ? "today"
-    : groupedInboxEntries[groupedInboxEntries.length - 1]?.[0];
+  const {
+    activeDrafts, groupedInboxEntries, keyboardRows, selectedKeyboardRow,
+    selectedKeyboardNotificationIndex, selectAllGroupKey, openDraft, markSeenOnOpen,
+    currentHoveredDiv, debounceTimeout, prefetchHoverTimeout, clearPrefetchHoverTimeout,
+    handleMouseLeave, handleTouchStart,
+  } = useInboxSplitInteractions({
+    notifications: _notifications, drafts, selectedSplit, draftSearchQuery, snapshot,
+    showBoardAccessRequests: boardAccessDecisions, ranked: rankedSplit,
+    currentFocusIndex: globalFocus.currIdx, activeKeyboardRowKey, resumesPosition,
+    queryClient, queryKey, currentUserId: currentUser?.id, setTasksPlayList,
+    navigateToTask, prefetchInboxTaskDetail, taskRef,
+  });
 
   const focusKeyboardRow = (
     row: InboxKeyboardTimelineRow,
@@ -291,21 +243,6 @@ const InboxSplit = ({
     } else if (activeElement && direction === "boundary") {
       activeElement.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-  };
-
-  const openDraft = (draft: IUserDraft) => {
-    setTasksPlayList(
-      activeDrafts.map(({ task }) => ({
-        projectId: task.projectId,
-        uniqueIndex: task.uniqueIndex,
-      })),
-    );
-    navigateToTask(
-      draft.task.projectId,
-      draft.task.uniqueIndex,
-      "push",
-      `?${inboxConfig.urls.queryParams.inboxFlow}&${inboxConfig.urls.queryParams.reply}`,
-    );
   };
 
   const renderSelectAllControl = () =>
@@ -639,12 +576,6 @@ const InboxSplit = ({
     }
   };
 
-  const clearPrefetchHoverTimeout = useCallback(() => {
-    if (!prefetchHoverTimeout.current) return;
-    clearTimeout(prefetchHoverTimeout.current);
-    prefetchHoverTimeout.current = null;
-  }, []);
-
   const handleMouseEnter = (
     index: number,
     pointerMovement?: { movementX: number; movementY: number },
@@ -674,52 +605,6 @@ const InboxSplit = ({
       clearTimeout(debounceTimeout.current);
       debounceTimeout.current = null;
     }
-  };
-
-  const handleMouseLeave = () => {
-    clearPrefetchHoverTimeout();
-
-    if (debounceTimeout.current) {
-      clearTimeout(debounceTimeout.current);
-      debounceTimeout.current = null;
-    }
-    debounceTimeout.current = setTimeout(() => {
-      if (currentHoveredDiv.current !== null && taskRef.current) {
-        (taskRef.current as HTMLDivElement)?.blur();
-        currentHoveredDiv.current = null;
-      }
-    }, inboxConfig.interactions.hover.debounceMs);
-  };
-
-  const handleTouchStart = useCallback(
-    (index: number) => {
-      clearPrefetchHoverTimeout();
-      prefetchInboxTaskDetail(index);
-    },
-    [clearPrefetchHoverTimeout, prefetchInboxTaskDetail],
-  );
-
-
-  const markSeenOnOpen = (notification: INotification) => {
-    if (notification.seen || !notification.id) return;
-
-    const cacheKey = queryKey ?? inboxDataQueryKey(currentUser?.id);
-    if (currentUser?.id) {
-      updateInboxOptimistically({
-        queryClient,
-        queryKey: cacheKey,
-        accountId: currentUser.id,
-        mutation: {
-          type: "set_seen",
-          notificationId: notification.id,
-          seen: true,
-        },
-      });
-    }
-
-    void markNotificationSeen(Number.parseInt(notification.id)).finally(() =>
-      queryClient.invalidateQueries({ queryKey: cacheKey, exact: true }),
-    );
   };
 
   const openTask = async (
