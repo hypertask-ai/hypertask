@@ -3,6 +3,7 @@ const test = require('node:test');
 const { run, contract, operations, baseline } = require('./rest-route-entry-compat.test.cjs');
 const { run: runPage, contract: pageContract, operations: pages, baseline: pageBaseline } = require('./page-route-entry-compat.test.cjs');
 const { load } = require('./task-route-loader.cjs');
+const { loadSource } = require('./helpers/loadModule.cjs');
 const chat = { taskSessions: 'read', allSessions: 'read', createSession: 'write', updateSession: 'write', addMessage: 'write', deleteSession: 'write' };
 const text429 = '{"error":"Rate limit exceeded. Please try again shortly."}';
 const limitHeaders = [['content-type', 'application/json'], ['retry-after', '17']];
@@ -139,17 +140,17 @@ test('real page autosave functions retain local draft and version after 429 and 
   }
   visit(ast);
   assert.equal(declarations.length, wanted.size);
-  const compiled = ts.transpileModule(declarations.join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   const state = { status: 'saved', version: 3, title: 'Unsaved title', content: '<p>Unsaved content</p>' };
   const generationRef = { current: { title: 0, content: 0 } }, pendingRef = { current: { title: false, content: false } }, versionRef = { current: 3 };
   const requests = [], notifications = [];
   let limited = true;
-  const saves = new Function('page', 'pageRoute', 'fetch', 'notifyError', 'window', 'generationRef', 'pendingRef', 'versionRef', 'setSaveStatus', 'setVersion', `${compiled}return {markPending, saveTitle, saveContent};`)(
-    { publicId: 'opaque-id' }, (id) => `/api/pages/${id}`,
-    async (url, request) => { requests.push([url, JSON.parse(request.body)]); return new Response(limited ? text429 : '{"page":{"version":4}}', { status: limited ? 429 : 200 }); },
-    require('./helpers/notify-error-toasts.cjs').notifyInto(notifications), { location: { reload: () => assert.fail('429 must not reload or clear the draft') } },
-    generationRef, pendingRef, versionRef, (status) => { state.status = status; }, (version) => { state.version = version; },
-  );
+  const saves = loadSource(`${declarations.join('\n')}\nmodule.exports = { markPending, saveTitle, saveContent };`, {}, { globals: {
+    page: { publicId: 'opaque-id' }, pageRoute: (id) => `/api/pages/${id}`,
+    fetch: async (url, request) => { requests.push([url, JSON.parse(request.body)]); return new Response(limited ? text429 : '{"page":{"version":4}}', { status: limited ? 429 : 200 }); },
+    notifyError: require('./helpers/notify-error-toasts.cjs').notifyInto(notifications),
+    window: { location: { reload: () => assert.fail('429 must not reload or clear the draft') } },
+    generationRef, pendingRef, versionRef, setSaveStatus: (status) => { state.status = status; }, setVersion: (version) => { state.version = version; },
+  } });
   const oldError = console.error;
   console.error = () => {};
   try {
