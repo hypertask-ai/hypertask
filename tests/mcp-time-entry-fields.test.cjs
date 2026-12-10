@@ -1,24 +1,17 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 function load(relativePath, stubs) {
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const javascript = ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } },
-  ).outputText;
-  const loaded = { exports: {} };
-  new Function("module", "exports", "require", javascript)(loaded, loaded.exports, (name) => {
-    if (name === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
-    assert.ok(name in stubs, `Unexpected dependency: ${name}`);
-    return stubs[name];
-  });
-  return loaded.exports;
+  let routeWrapper;
+  return loadModule(relativePath, new Proxy(stubs, {
+    has: (_, request) => request === "@/lib/mcp/routeWrapper" || request in stubs,
+    get: (_, request) => (request === "@/lib/mcp/routeWrapper"
+      ? (routeWrapper ??= require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs))
+      : stubs[request]),
+  }));
 }
 
 function harness({ authenticated = true, limited = false, accessible = true, enabled = true } = {}) {

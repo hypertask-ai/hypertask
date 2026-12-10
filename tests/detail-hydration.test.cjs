@@ -1,28 +1,12 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { createRoot, hydrateRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-function load(relativePath, mocks) {
-  const compiled = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), "utf8"), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", compiled)((name) => {
-    if (name in mocks) return { __esModule: true, ...mocks[name] };
-    assert.ok(["react", "react/jsx-runtime"].includes(name), `Unexpected dependency: ${name}`);
-    return require(name);
-  }, exports);
-  return exports;
-}
-
-const hydrated = load("src/hooks/General/useHydrated.ts", {});
+const hydrated = loadModule("src/hooks/General/useHydrated.ts", {});
 const MobileViewContext = React.createContext(false);
 const TaskContext = React.createContext(null);
 const noop = () => null;
@@ -65,7 +49,7 @@ const mocks = {
   "./TicketChatSessionsReminder": { TicketChatSessionsReminder: noop },
   "@/lib/flags/definitions/htpr-9830-tabular-chrome-stability": { HTPR_9830_TABULAR_CHROME_STABILITY_FLAG: "htpr-9830-tabular-chrome-stability" },
 };
-const Thread = load("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", mocks).default;
+const Thread = loadModule("src/components/PageComponents/TaskDetail/CommentAndDescription/index.tsx", mocks).default;
 
 function TaskState({ state, descriptionStart, children }) {
   const isHydrated = hydrated.useHydrated();
