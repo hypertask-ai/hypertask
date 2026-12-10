@@ -355,7 +355,10 @@ test("accepted Settings surface exposes six filters and read-only agent controls
 });
 
 test("new mention and unassignment events are persisted at their domain transactions", () => {
-  const assignments = read("src/utils/controllers/assignees/assign.ts");
+  const assignments = [
+    read("src/utils/controllers/assignees/assign.ts"),
+    read("src/utils/controllers/assignees/clearHumanAssignees.ts"),
+  ].join("\n");
   const comments = read("src/utils/controllers/comments/persistComment.ts");
 
   assert.equal(

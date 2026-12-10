@@ -28,6 +28,7 @@ const modules = {
   ],
   "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],
+  "src/utils/controllers/assignees/assign.ts": ["clearHumanAssignees.ts"],
   "src/components/PageComponents/TaskDetail/AI Task Writer/AITaskWriterContainer.tsx": [
     "aiTaskWriterHelpers.ts",
   ],
