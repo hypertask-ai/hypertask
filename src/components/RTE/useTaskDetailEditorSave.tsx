@@ -1,6 +1,4 @@
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import { useCommentToAiChat } from "@/hooks/MultiPages/AIChat/useCommentToAiChat";
-import { useFlag } from "@/hooks/useFlag";
 import { useSetRecoilState } from "@/lib/state";
 import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
@@ -185,8 +183,7 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
   };
 
   const setCommands = useSetRecoilState(showCommandsAtom);
-  const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
-  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(descriptionInlineDrafts && mode === "read-edit-description");
+  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(mode === "read-edit-description");
   const { editTicketWithAi } = useCommentToAiChat();
   const toggleAiTaskWriter = () => {
     if (sidebarEditWithAi) {
@@ -194,10 +191,6 @@ export function useTaskDetailEditorSave(getContext: () => TaskDetailEditorContex
       setShouldShowAITaskWriter(false);
       if (mobileExistingEditOpen) setChatHandoffOpen(true);
       void editTicketWithAi(currentTask.id);
-      return;
-    }
-    if (mode === "read-edit-description" && !descriptionInlineDrafts) {
-      setCommands({ show: true, mode: CommandMode.Command, paletteTab: "compose" });
       return;
     }
     if (mobileExistingEditOpen) {

@@ -33,7 +33,6 @@ import { pageCreationTarget } from "@/lib/pages/commands";
 import { requestPagesIntent, ticketSurface } from "@/lib/pages/intents";
 import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { usePathname, useRouter } from "next/navigation";
-import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
 import { Search } from "lucide-react";
 import { ModalBody } from "reactstrap";
@@ -146,7 +145,6 @@ const Commands = (props: Props) => {
   const calendarSettings = useRecoilValue(calendarSettingsAtom);
   const pathname = usePathname();
   const router = useRouter();
-  const pagesEnabled = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
   const onCalendar = !!pathname?.startsWith("/calendar");
   const onAgentChat = !!pathname?.startsWith("/agents/chat");
@@ -212,7 +210,7 @@ const Commands = (props: Props) => {
     return buildPaletteCommands({
       now, boardLayout, calendarSettings, projects, currentProject, frequentlyUsed, contextOptions,
       getCommands, triageInboxEnabled, appShellRailOn, kanbanSelectAllEnabled,
-      selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled, standalonePages, pathname,
+      selectedTasksFirst, pinCommentActions, pageActions, pagesEnabled: true, standalonePages, pathname,
       isMobile, onAgentChat, onCalendar, onMyTasks, showByokApiKeys, hiddenBasetenCommandKey,
       hiddenAlwaysUseCommandKey, hiddenXaiCommandKeys, hiddenGithubCommandKey,
       autoTaskDescriptionsEnabled, isTicketPrefixCommandVisible, hideLeftSidebar,
@@ -230,7 +228,6 @@ const Commands = (props: Props) => {
     getCommands,
     pinCommentActions,
     pageActions,
-    pagesEnabled,
     standalonePages,
     pathname,
     hiddenGithubCommandKey,
@@ -465,7 +462,7 @@ const Commands = (props: Props) => {
         recordHTCCommandUsage(previousUsage, command)
       );
       (document.activeElement as HTMLElement).blur();
-      if (pagesEnabled && standalonePages && ["gotoPages", "newPage", "linkPage", "linkPageTicket"].includes(command.key)) {
+      if ((standalonePages) && ["gotoPages", "newPage", "linkPage", "linkPageTicket"].includes(command.key)) {
         resetShowCommands();
         const navigate = async (href: string) => {
           if (currentPageActions && pathname === `/page/${currentPageActions.publicId}`) await currentPageActions.beforeNavigate?.();

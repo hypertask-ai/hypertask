@@ -77,7 +77,6 @@ async function withHistory(config, check) {
       '@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context': { useAiChatContext: () => history },
       '@/hooks/useFlag': { useFlag: (key) => key === flag && enabled },
       '@/lib/flags/keys': { HTPR_6971_CHAT_HISTORY_PAGING_FLAG: flag },
-      '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: 'htpr-8824-ai-chat-one-composer' },
       '@/lib/aiChat/railSectionFold': require('./helpers/loadModule.cjs').loadModule('src/lib/aiChat/railSectionFold.ts'),
       '@/lib/state': { useRecoilValue: () => user, useRecoilState: (atom) => {
         const state = React.useState(atom === 'width' ? 280 : atom === 'scope' ? null : atom === 'folds' ? config.savedFolds ?? [] : []);

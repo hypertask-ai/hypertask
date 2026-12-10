@@ -54,7 +54,7 @@
 - `ai-chip-events` With `htpr-7978-ai-chip-events` on, suggestion chips log shown, clicked, ignored and the next typed text, with the board and chip type. The screen does not change.
 - `chat-cleanup` The floating and sidebar composer puts the microphone left of a word Send and shows a Dictation pill, with no sparkle or purple.
 - `full-screen-chat-cleanup` `/chat` uses a title-only header, the microphone left of a text Send button, a plain placeholder, 4px corners and tighter list rows.
-- `ai-chat-one-composer` With `htpr-8824-ai-chat-one-composer` on, full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below.
+- `ai-chat-one-composer` Full-screen, sidebar and floating chat share one text box. The plus menu and microphone sit inside it with Send. The board picker and model picker sit below (flag retired; always on).
 - `evlog-chat-log` With `htpr-8863-evlog-chat-log` on, each AI chat request writes one structured log line: model, outcome, duration, and on a failure the reason and the next step. The reply does not wait on that line.
 - `ai-chat-header-menus` With `htpr-8956-ai-chat-header-menus` on, the header title and chevron are one Chat history button. History is searchable and grouped. The overflow menu lists Pin chat open and Keep chat closed on their own lines.
 - `sidebar-sections` The full-screen rail sections Pinned, Today, Previous 7 days and Older collapse from their headers, and a pinned chat keeps a pin mark.
@@ -268,7 +268,7 @@ Open `/chat`. The header is the title only. The microphone sits left of a Send b
 
 ### One composer
 
-With `htpr-8824-ai-chat-one-composer` on, open `/chat`, the docked sidebar and the floating window. All three use one text box. Inside that row, from `src/components/AI_CHAT/AiChatOneComposer.tsx`, the plus menu, the microphone and Send sit together. The board picker and the model picker sit below the box. Attachments, dictation, context and sending do the same work as before. Off restores the previous placement of those controls.
+Open `/chat`, the docked sidebar and the floating window. All three use one text box. Inside that row, from `src/components/AI_CHAT/AiChatOneComposer.tsx`, the plus menu, the microphone and Send sit together. The board picker and the model picker sit below the box. Attachments, dictation, context and sending do the same work as before. The one composer is always on; the previous placement of those controls is gone.
 
 ### One log line per chat request
 

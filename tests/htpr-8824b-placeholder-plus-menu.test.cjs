@@ -4,18 +4,16 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { loadModule } = require('./helpers/loadModule.cjs');
 
-const ONE_COMPOSER = 'one-composer';
 const chain = () => ({ configure: () => ({}), extend: () => ({}), create: () => ({}) });
 
-const loadTiptapHook = ({ pathname, oneComposer, chatCleanup = true, mobile = false }) => {
+const loadTiptapHook = ({ pathname, chatCleanup = true, mobile = false }) => {
   const captured = {};
   const editor = { isDestroyed: false, state: { tr: {} }, view: { dispatch: () => {} } };
   const stubs = {
     react: { useRef: (initial) => ({ current: initial }), useContext: () => mobile, useEffect: () => {} },
     'next/navigation': { usePathname: () => pathname },
-    '@/hooks/useFlag': { useFlag: (key) => (key === ONE_COMPOSER ? oneComposer : chatCleanup) },
+    '@/hooks/useFlag': { useFlag: () => chatCleanup },
     '@/lib/flags/definitions/htpr-5908-retype-lowercase': { HTPR_5908_RETYPE_LOWERCASE_FLAG: 'c' },
-    '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: ONE_COMPOSER },
     '@/lib/contexts/mobileContext': { MobileViewContext: {} },
     '@/components/RTE/Components/AI_Chat/MentionData': { createMentionData: () => ({}) },
     '@/components/RTE/Extensions/LinkableMention': { LinkableMention: chain() },
@@ -41,16 +39,12 @@ const loadTiptapHook = ({ pathname, oneComposer, chatCleanup = true, mobile = fa
   return captured.placeholder();
 };
 
-test('HTPR-8824b sidebar and floating chat read Ask anything with the flag on', () => {
-  assert.equal(loadTiptapHook({ pathname: '/project', oneComposer: true }), 'Ask anything, @ for context');
+test('HTPR-8824b sidebar and floating chat read Ask anything', () => {
+  assert.equal(loadTiptapHook({ pathname: '/project' }), 'Ask anything, @ for context');
 });
 
-test('HTPR-8824b flag off keeps the Ctrl+Q placeholder outside full-screen', () => {
-  assert.equal(loadTiptapHook({ pathname: '/project', oneComposer: false }), 'Focus with CTRL + Q, @ for context');
-});
-
-test('HTPR-8824b mobile keeps its short placeholder with the flag on', () => {
-  assert.equal(loadTiptapHook({ pathname: '/project', oneComposer: true, mobile: true }), '@ for context');
+test('HTPR-8824b mobile keeps its short placeholder', () => {
+  assert.equal(loadTiptapHook({ pathname: '/project', mobile: true }), '@ for context');
 });
 
 const plusMenu = () => loadModule('src/components/Common/ComposerPlusActions.tsx', {

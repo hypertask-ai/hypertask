@@ -304,7 +304,6 @@ function placeholderFor(attribute) {
     "next/navigation": { usePathname: () => "/project" },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-5908-retype-lowercase": { HTPR_5908_RETYPE_LOWERCASE_FLAG: "c" },
-    "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer": { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: "e" },
     "@/lib/contexts/mobileContext": { MobileViewContext: {} },
     "@/components/RTE/Components/AI_Chat/MentionData": { createMentionData: () => ({}) },
     "@/components/RTE/Extensions/LinkableMention": { LinkableMention: chain() },

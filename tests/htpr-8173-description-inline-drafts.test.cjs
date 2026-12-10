@@ -2,15 +2,14 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const flag = "htpr-8173-description-inline-drafts";
 const keys = {
   HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
 };
-function harness(enabled) {
+function harness() {
   const actions = [];
   let writer = false;
   const mocks = {
-    "@/hooks/useFlag": { useFlag: key => key === flag ? enabled : ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
+    "@/hooks/useFlag": { useFlag: key => ["compose", "new-task"].includes(key), useFlagLoaded: () => true },
     "@/lib/flags/keys": keys,
     "@/lib/state": { useSetRecoilState: () => value => actions.push(["commands", value]) },
     "@/store": { showCommandsAtom: "commands" },
@@ -40,40 +39,37 @@ function runHook(fn, args) {
 }
 
 test("button opens description editor without generating or opening chat", () => {
-  for (const enabled of [false, true]) {
-    const h = harness(enabled);
-    const { default: Button } = loader({ ...h.mocks,
-      "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask: { id: 123 }, comments: [], setEditMode: value => h.actions.push(["mode", value]) }) },
-    })("src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx");
-    Button().props.children.props.onToggle();
-    assert.deepEqual(h.actions, enabled ? [["mode", "description-ai"]] : [["chat", 123]]);
-  }
+  const h = harness();
+  const { default: Button } = loader({ ...h.mocks,
+    "@/lib/contexts/TaskDetail/TaskProvider": { useTaskContext: () => ({ currentTask: { id: 123 }, comments: [], setEditMode: value => h.actions.push(["mode", value]) }) },
+  })("src/components/PageComponents/TaskDetail/TopRow/CreateSummaryButton.tsx");
+  Button().props.children.props.onToggle();
+  assert.deepEqual(h.actions, [["mode", "description-ai"]]);
 });
 
 test("keyboard and writer toggle preserve description and comment routing", () => {
-  for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment", "read-edit-comments"]) for (const apple of [false, true]) {
-    const h = harness(enabled);
-    const inline = mode === "read-edit-description" ? enabled : true;
+  for (const mode of ["read-edit-description", "create-comment", "read-edit-comments"]) for (const apple of [false, true]) {
+    const h = harness();
     const context = { ...h.context(mode), isApple: apple, toggleAiTaskWriter: () => h.actions.push(["toggle"]) };
     const keyboard = loader(h.mocks)("src/components/RTE/useTaskDetailEditorKeyboard.tsx").useTaskDetailEditorKeyboard(() => context);
     let prevented = false;
     keyboard.handleKeydown({ key: "j", keyCode: 74, ctrlKey: !apple, metaKey: apple, preventDefault: () => { prevented = true; } });
     assert.equal(prevented, true);
-    assert.deepEqual(h.actions, inline ? [["toggle"]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
+    assert.deepEqual(h.actions, [["toggle"]]);
     h.actions.length = 0;
     const view = mount();
     try {
       loader(h.mocks)("src/components/RTE/useTaskDetailEditorSave.tsx").useTaskDetailEditorSave(() => context).toggleAiTaskWriter();
-      assert.equal(h.writer(), inline);
-      assert.deepEqual(h.actions, inline ? [] : [["blur"], ["chat", 123]]);
+      assert.equal(h.writer(), true);
+      assert.deepEqual(h.actions, []);
     } finally { view.close(); }
   }
 });
 
 test("targeted events seed description drafts without starting requests", () => {
-  for (const enabled of [false, true]) for (const prompt of ["", "rewrite this"]) {
+  for (const prompt of ["", "rewrite this"]) {
     const view = mount();
-    const h = harness(enabled);
+    const h = harness();
     const context = { ...h.context("read-edit-description"), shouldTriggerAiTaskWriter: false, suggestReplyAbortRef: {} };
     const { useTaskDetailEditorEvents } = loader({ ...h.mocks,
       "@/hooks/MultiPages/useClickOutside": { default: () => {} },
@@ -86,15 +82,15 @@ test("targeted events seed description drafts without starting requests", () => 
       window.dispatchEvent(new window.CustomEvent("ai-trigger", { detail: { targetId: "other", prompt } }));
       assert.deepEqual(h.actions, []);
       window.dispatchEvent(new window.CustomEvent("ai-trigger", { detail: { targetId: "description", prompt } }));
-      assert.equal(h.writer(), enabled);
-      assert.deepEqual(h.actions, enabled ? [["prompt", { autoTrigger: false, initialPrompt: prompt }]] : [["chat", 123]]);
+      assert.equal(h.writer(), true);
+      assert.deepEqual(h.actions, [["prompt", { autoTrigger: false, initialPrompt: prompt }]]);
     } finally { view.close(); }
   }
 });
 
-test("initial writer visibility ignores compose suppression for comments and for descriptions with the fix", () => {
-  for (const enabled of [false, true]) for (const mode of ["read-edit-description", "create-comment"]) {
-    const h = harness(enabled);
+test("initial writer visibility ignores compose suppression for comments and descriptions", () => {
+  for (const mode of ["read-edit-description", "create-comment"]) {
+    const h = harness();
     const mocks = { ...h.mocks,
       "@tanstack/react-query": { useQueryClient: () => ({}) },
       "@/lib/state": { useRecoilState: () => [{ id: 985 }, () => {}] },
@@ -108,32 +104,22 @@ test("initial writer visibility ignores compose suppression for comments and for
       "@/hooks/General/useMobileVisualViewport": { useMobileVisualViewport: () => null },
     };
     const hook = loader(mocks)("src/components/RTE/useTaskDetailEditorState.tsx").useTaskDetailEditorState;
-    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, mode === "read-edit-description" ? enabled : true);
+    assert.equal(runHook(hook, [{ mode, shouldTriggerAiTaskWriter: true }]).shouldShowAiTaskWriter, true);
   }
-});
-
-test("flag defaults to Everyone", () => {
-  const definition = loader()(`src/lib/flags/definitions/${flag}.ts`).default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
 });
 
 test("opening a restored description never auto-generates, while other openings remain unchanged", () => {
-  for (const enabled of [false, true]) {
-    const { taskDetailEditorPresentation } = loader({ "@/lib/taskDetailInboxFlow": {}, "@/utils/helperFunctions/isContentCarouselImage": {} })("src/components/RTE/taskDetailEditorPresentation.tsx");
-    const presentation = taskDetailEditorPresentation({
-      descriptionInlineDrafts: enabled, mode: "read-edit-description", currentTask: { title: "A task", description_: { content: "<p>Draft</p>" } },
-      getDefaultMode: () => "AiTaskWriter", shouldShowInlineDraftAiRef: {}, aiTriggerData: { autoTrigger: false, initialPrompt: "" },
-    });
-    assert.equal(presentation.taskWriterOpening.autoTrigger, !enabled);
-    if (enabled) assert.equal(presentation.taskWriterOpening.initialPrompt, "");
-  }
+  const { taskDetailEditorPresentation } = loader({ "@/lib/taskDetailInboxFlow": {}, "@/utils/helperFunctions/isContentCarouselImage": {} })("src/components/RTE/taskDetailEditorPresentation.tsx");
+  const presentation = taskDetailEditorPresentation({
+    descriptionInlineDrafts: true, mode: "read-edit-description", currentTask: { title: "A task", description_: { content: "<p>Draft</p>" } },
+    getDefaultMode: () => "AiTaskWriter", shouldShowInlineDraftAiRef: {}, aiTriggerData: { autoTrigger: false, initialPrompt: "" },
+  });
+  assert.equal(presentation.taskWriterOpening.autoTrigger, false);
+  assert.equal(presentation.taskWriterOpening.initialPrompt, "");
 });
 
 test("applying a draft updates the editor; saving persists that content", async () => {
-  const h = harness(true);
+  const h = harness();
   let content = "<p>Original</p>";
   const calls = [];
   const context = { ...h.context("read-edit-description"),
@@ -178,12 +164,12 @@ function globalHook(h) {
 }
 
 
-test("global description shortcuts enter inline editing only when enabled", t => {
+test("global description shortcuts enter inline editing", t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const task = { id: 123, userId: 985, projectId: 7049, description_: { content: "body" } };
-  for (const enabled of [false, true]) for (const refocus of [false, true]) {
+  for (const refocus of [false, true]) {
     const view = mount();
-    const h = harness(enabled);
+    const h = harness();
     let api;
     function Hook() { api = globalHook(h)(task, '{"comments":[]}', {}, {}); return null; }
     try {
@@ -192,27 +178,23 @@ test("global description shortcuts enter inline editing only when enabled", t =>
       target.id = "description-container"; target.tabIndex = 0; document.body.append(target);
       if (!refocus) target.focus();
       React.act(() => refocus ? api.refocusAndOpenTaskWriter(target.id) : api.CTRL_J_ENTER_Handler(true));
-      assert.deepEqual(h.actions.filter(([kind]) => kind === "chat" || kind === "commands"), enabled ? [] : refocus ? [["chat", 123]] : [["commands", { show: true, mode: "command", paletteTab: "compose" }]]);
-      if (enabled) {
-        React.act(() => t.mock.timers.tick(100));
-        assert.equal(api.editMode, "description-ai");
-      }
+      assert.deepEqual(h.actions.filter(([kind]) => kind === "chat" || kind === "commands"), []);
+      React.act(() => t.mock.timers.tick(100));
+      assert.equal(api.editMode, "description-ai");
     } finally { view.close(); }
   }
 });
 
 test("initial description trigger survives the compose window suppression", () => {
-  for (const enabled of [false, true]) {
-    const view = mount();
-    const h = harness(enabled);
-    const context = { ...h.context("read-edit-description"), shouldTriggerAiTaskWriter: true, suggestReplyAbortRef: {} };
-    const { useTaskDetailEditorEvents } = loader({ ...h.mocks,
-      "@/hooks/MultiPages/useClickOutside": { default: () => {} },
-      "../PageComponents/TaskDetail/TopRow/CreateSummaryButton": { AI_TASK_WRITER_EVENT: "ai-trigger" },
-      "./Components/EmojiGifPicker": { OPEN_EMOJI_GIF_PICKER_EVENT: "emoji" },
-    })("src/components/RTE/useTaskDetailEditorEvents.tsx");
-    function Hook() { useTaskDetailEditorEvents(context); return null; }
-    try { view.render(React.createElement(Hook)); assert.equal(h.writer(), enabled); }
-    finally { view.close(); }
-  }
+  const view = mount();
+  const h = harness();
+  const context = { ...h.context("read-edit-description"), shouldTriggerAiTaskWriter: true, suggestReplyAbortRef: {} };
+  const { useTaskDetailEditorEvents } = loader({ ...h.mocks,
+    "@/hooks/MultiPages/useClickOutside": { default: () => {} },
+    "../PageComponents/TaskDetail/TopRow/CreateSummaryButton": { AI_TASK_WRITER_EVENT: "ai-trigger" },
+    "./Components/EmojiGifPicker": { OPEN_EMOJI_GIF_PICKER_EVENT: "emoji" },
+  })("src/components/RTE/useTaskDetailEditorEvents.tsx");
+  function Hook() { useTaskDetailEditorEvents(context); return null; }
+  try { view.render(React.createElement(Hook)); assert.equal(h.writer(), true); }
+  finally { view.close(); }
 });
