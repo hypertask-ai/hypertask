@@ -2,19 +2,14 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
 
 const { createAiFundingStub } = require("./helpers/ai-funding-stub.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const jiti = require("jiti")(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-  fsCache: false,
-});
-const catalog = jiti(path.join(root, "src/lib/aiModelOptions.ts"));
-const ladder = jiti(path.join(root, "src/lib/systemModelLadder.ts"));
-const fallback = jiti(path.join(root, "src/app/api/ai/chat/stream/modelFallback.ts"));
+const load = (file) => loadModule(file);
+const catalog = load("src/lib/aiModelOptions.ts");
+const ladder = load("src/lib/systemModelLadder.ts");
+const fallback = load("src/app/api/ai/chat/stream/modelFallback.ts");
 
 const ALL_PROVIDERS_ON = { providers: { openai: true, google: true, deepseek: true, moonshot: true, anthropic: true } };
 const HAIKU_SLUG = "anthropic/claude-haiku-5.5";
@@ -28,18 +23,7 @@ function read(file) {
 function moduleWithStubs(file, stubs) {
   stubs = { "@/lib/flags/definitions/htpr-9019-saved-model-auto": { HTPR_9019_SAVED_MODEL_AUTO_FLAG: "htpr-9019-saved-model-auto" }, "@/app/api/ai/_lib/autoModel": { autoModelEnabled: async () => false, isAutoRequest: () => false, chatStepUp: () => 0, pickAutoModelOption: () => null }, "@/lib/ai/modelFundingGuard": { fallbackRunsOnOurOwnGatewayKey: () => false }, ...stubs };
   if (!stubs["@/app/api/ai/_lib/aiFunding"]) stubs["@/app/api/ai/_lib/aiFunding"] = createAiFundingStub(stubs);
-  const code = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loaded = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loaded, exports: loaded.exports,
-    require: (id) => stubs[id] ?? (id.startsWith("@/") || id.startsWith("./") ? {} : require(id)),
-    process: { env: { DEMO_AI_GATEWAY_API_KEY: "demo-key" } },
-    console: { log() {}, info() {}, warn() {}, error() {} },
-    Error, Promise, Object, Array, Set, Map,
-  }, { filename: path.join(root, file) });
-  return loaded.exports;
+  return loadModule(file, stubs, { cache: new Map(), globals: { process: { env: { DEMO_AI_GATEWAY_API_KEY: "demo-key" } }, console: { log() {}, info() {}, warn() {}, error() {} } } });
 }
 
 test("every system feature resolves to Haiku 5.5 on Anthropic for every team, with the flag on", () => {
@@ -125,7 +109,7 @@ test("a team that disabled Anthropic is reported, and callers return no result i
         haiku55ModelEnabled: async () => true,
         storePlanIdForProject: async () => "Free",
       },
-      "@/lib/aiProviders": jiti(path.join(root, "src/lib/aiProviders.ts")),
+      "@/lib/aiProviders": load("src/lib/aiProviders.ts"),
       "@/lib/prisma": { team: { findUnique: async () => ({ aiProviderSettings: settings }) } },
     });
     const context = await byok.getAiDefaultModelContext({ userId: 7, trustedTeamId: "team-1" });

@@ -1,13 +1,11 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
-const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
+const load = (file) => loadModule(file);
 const key = "htpr-7054-ctrlj-due-date";
 const now = new Date("2026-10-10T02:00:00Z");
 test.mock.timers.enable({ apis: ["Date"], now });
@@ -17,52 +15,32 @@ const html = '<h1 id="ai-generated-task-title">Review onboarding, due 2026-10-16
 function moduleWithStubs(file, stubs) {
   stubs = withStubs({ "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: undefined }, "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", code)(mod, mod.exports, (id) => {
-    if (id === "@/utils/controllers/tasks/parentTaskAccess") return load(path.join(root, "src/utils/controllers/tasks/parentTaskAccess.ts"));
-    if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
-    if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
-    if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-    if (id in stubs) return stubs[id];
-    if (!id.startsWith("@/") && !id.startsWith(".")) return require(id);
-    throw new Error(`Unexpected dependency: ${id}`);
-  });
-  return mod.exports;
+  return loadModule(file, stubs, { cache: new Map() });
 }
 
 async function withComposer(enabled, check) {
-  const cached = new Map(Object.entries(require.cache));
   const dom = new JSDOM("");
   const saved = ["DOMParser", "fetch"].map((name) => [name, Object.getOwnPropertyDescriptor(global, name)]);
   const creates = [], requests = [];
-  const stub = (file, exports) => {
-    const filename = path.join(root, file);
-    require.cache[filename] = { id: filename, filename, loaded: true, exports };
-  };
   try {
     global.DOMParser = dom.window.DOMParser;
     global.fetch = async (_url, options) => {
       requests.push(JSON.parse(options.body));
       return new Response(html, { headers: enabled ? { "X-Task-Writer-Due-Date": "enabled" } : {} });
     };
-    stub("src/lib/deriveCurrentBoardBilling.ts", { deriveCurrentBoardBilling: () => ({}) });
-    stub("src/lib/createTaskAttachmentUploads.ts", { bindCreateTaskUploads() {} });
-    stub("src/utils/api/global/apiHelpers/createTaskGloballycontroller.ts", { default: async (body) => {
-      creates.push(body);
-      return { resposne: { newTask: { id: 91 } } };
-    } });
-    stub("src/lib/httpClient.ts", { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) });
-    const filename = require.resolve("axios");
-    require.cache[filename] = { id: filename, filename, loaded: true, exports: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } } };
-    const api = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true })(path.join(root, "src/lib/ai/composeTask.ts"));
+    const api = loadModule("src/lib/ai/composeTask.ts", {
+      axios: { default: { get: async () => ({ data: { sectionId: 12, section: "Todo", ranking: "a" } }) } },
+      "@/lib/deriveCurrentBoardBilling": { deriveCurrentBoardBilling: () => ({}) },
+      "@/lib/createTaskAttachmentUploads": { bindCreateTaskUploads() {} },
+      "@/utils/api/global/apiHelpers/createTaskGloballycontroller": { default: async (body) => {
+        creates.push(body);
+        return { resposne: { newTask: { id: 91 } } };
+      } },
+      "@/lib/httpClient": { getJson: async () => ({ sectionId: 12, section: "Todo", ranking: "a" }) },
+    }, { cache: new Map() });
     await api.createComposedTask({ text: example, files: [], project: { id: 7, uniqueIdentifier: "TEST" }, userId: 985 });
     await check({ creates, requests });
   } finally {
-    for (const name of Object.keys(require.cache)) if (!cached.has(name)) delete require.cache[name];
-    for (const [name, value] of cached) require.cache[name] = value;
     for (const [name, descriptor] of saved) descriptor ? Object.defineProperty(global, name, descriptor) : delete global[name];
     dom.window.close();
   }
@@ -86,9 +64,9 @@ test("composer leaves legacy title and save payload unchanged when the server fl
   });
 });
 
-const dates = load(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
-const ticketTypes = load(path.join(root, "src/lib/ai/taskWriterTicketType.ts"));
-const keys = load(path.join(root, "src/lib/flags/keys.ts"));
+const dates = load("src/lib/ai/taskWriterDueDate.ts");
+const ticketTypes = load("src/lib/ai/taskWriterTicketType.ts");
+const keys = load("src/lib/flags/keys.ts");
 
 const marker = (date) => `<p>Finish</p><span id="ai-generated-task-due-date" style="display:none">${date}</span>`;
 
@@ -144,7 +122,7 @@ function saveHarness(enabled) {
     "@/lib/ai/prompts/registry": { renderPrompt: () => "output language rule" },
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes, "@/lib/flags/keys": keys,
     "@/lib/api/task-writes/create-global-effects": effects, "./create-global-effects": effects,
-    "@/lib/ai/composeTaskTarget": load(path.join(root, "src/lib/ai/composeTaskTarget.ts")),
+    "@/lib/ai/composeTaskTarget": load("src/lib/ai/composeTaskTarget.ts"),
     "@/lib/flags": { ...keys, isFeatureEnabled: async (flag) => flag === key ? enabled : true },
     "@prisma/client": { Prisma: { PrismaClientKnownRequestError: Error } },
     "@/utils/generateRank": {}, "@/lib/prisma": { __esModule: true, default: prisma },
