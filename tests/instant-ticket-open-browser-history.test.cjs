@@ -148,6 +148,7 @@ test("pending AI header is quiet on ticket routes; resolved titles and other rou
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
     "./AgentSidebarChatCommands": { AgentSidebarChatCommands: noop },
+    "./chatHeaderHelpers": require("./helpers/loadModule.cjs").loadModule("src/components/AI_CHAT/chatHeaderHelpers.ts"),
     "@/lib/configs/general.config": { MOBILE_TARGET: "min-h-[44px] min-w-[44px]" },
     "@/utils/undoActions/helperFuncs": { cn: (...values) => values.filter(Boolean).join(" ") },
     "@/lib/flags/keys": require("./helpers/flag-files.cjs").load("src/lib/flags/keys.ts"),

@@ -2,7 +2,19 @@ import { HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG } from "@/lib/flags/definitions/ht
 import { HTPR_7316_CHAT_SCOPE_TICKET_FLAG } from "@/lib/flags/definitions/htpr-7316-chat-scope-ticket";
 import { ChatScopeControl } from "./AI_Tiptap_Container";
 import { AgentSidebarChatCommands } from "./AgentSidebarChatCommands";
-import type { SidebarChatAgent, SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
+import type { SidebarChatContext } from "@/app/agents/chat/agentChatTypes";
+import type { HistorySession } from "./chatHeaderHelpers";
+import {
+  RECENT_AGENT_COUNT,
+  applyKeepAiChatClosed,
+  filterAgentsByQuery,
+  getSessionUpdatedTime,
+  partitionSessionsByRecency,
+  resolveKeepAiChatClosed,
+  resolveSidebarTitle,
+  resolveTalkingAgentSessionTitle,
+  visibleDropdownAgents,
+} from "./chatHeaderHelpers";
 import { useAiChatContext } from "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context";
 import {
   Bot,
@@ -30,7 +42,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFlag } from "@/hooks/useFlag";
 import { useAiChatOpenPreferences } from "@/hooks/General/useAiChatOpenPreferences";
-import { AI_CHAT_AUTO_OPEN_DEFAULTS, AI_CHAT_AUTO_OPEN_KEYS } from "@/lib/aiChat/autoOpenPreferences";
 import { HTPR_6971_CHAT_HISTORY_PAGING_FLAG } from "@/lib/flags/keys";
 import Tooltip from "../Common/Tooltip";
 import { format } from "date-fns";
@@ -42,7 +53,6 @@ import { cn } from "@/utils/undoActions/helperFuncs";
 import { useDeviceContext } from "@/lib/contexts/deviceContext";
 import { aiTaskWriterConfig } from "@/lib/configs/aiTaskWriter.config";
 import { buildFullScreenChatPath } from "@/lib/aiChatDisplayMode";
-import { IChatSession } from "@/models/model";
 import { getMobileAiChatModelLabel } from "@/lib/aiModelOptions";
 import { useRecoilState } from "@/lib/state";
 import toast from "react-hot-toast";
@@ -55,55 +65,11 @@ import {
   showAIChatInterfaceAtom,
 } from "@/store";
 
-type HistorySession = Pick<IChatSession, "id" | "title" | "updatedAt" | "createdAt" | "agentId"> & { agentName?: string };
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-function getSessionUpdatedTime(session: HistorySession): number {
-  const t = new Date(session.updatedAt).getTime();
-  return Number.isNaN(t) ? 0 : t;
-}
-
-function partitionSessionsByRecency(sessions: HistorySession[], withToday = false): {
-  today: HistorySession[];
-  previous7Days: HistorySession[];
-  older: HistorySession[];
-} {
-  const cutoff = Date.now() - 7 * MS_PER_DAY;
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  const today: HistorySession[] = [];
-  const previous7Days: HistorySession[] = [];
-  const older: HistorySession[] = [];
-  for (const s of sessions) {
-    const updated = getSessionUpdatedTime(s);
-    (withToday && updated >= startOfToday ? today : updated >= cutoff ? previous7Days : older).push(s);
-  }
-  return { today, previous7Days, older };
-}
-
 function ActiveCheck({ className }: { className?: string }) {
   return <Check size={16} className={className} aria-hidden strokeWidth={1.75} />;
 }
 
 const MENU_ROW_CLASS = "flex h-[30px] w-full items-center gap-2 rounded-[4px] px-2 text-left text-content font-medium text-white-black transition-colors hover:bg-hover-active";
-const RECENT_AGENT_COUNT = 3;
-
-const latestAgentSessionTime = (agent: SidebarChatAgent): number =>
-  Math.max(0, ...(agent.sessions ?? []).map((session) => {
-    const time = new Date(session.updatedAt).getTime();
-    return Number.isNaN(time) ? 0 : time;
-  }));
-
-const filterAgentsByQuery = (agents: SidebarChatAgent[], query: string): SidebarChatAgent[] => {
-  const needle = query.trim().toLowerCase();
-  return needle ? agents.filter((agent) => agent.displayName.toLowerCase().includes(needle)) : agents;
-};
-
-const visibleDropdownAgents = (agents: SidebarChatAgent[], query: string, showAll: boolean): SidebarChatAgent[] => {
-  const sorted = [...agents].sort((a, b) => latestAgentSessionTime(b) - latestAgentSessionTime(a) || a.displayName.localeCompare(b.displayName));
-  const matches = filterAgentsByQuery(sorted, query);
-  return showAll || query.trim() ? matches : matches.slice(0, RECENT_AGENT_COUNT);
-};
 
 
 function MenuRow({ icon: Icon, label, onClick, checked }: { icon: LucideIcon; label: string; onClick: () => void; checked?: boolean }) {
@@ -196,9 +162,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
     currentAiOption,
     chatWindows: chatWindowControls,
   } = useAiChatContext();
-  const sidebarTitle = sidebarChats?.target.kind === "ai"
-    ? (currentSession?.title) || "AI chat"
-    : sidebarChats?.target.agent.displayName;
+  const sidebarTitle = resolveSidebarTitle(sidebarChats, currentSession?.title);
   const runningIndicator = sidebarChats?.target.kind !== "external-agent" && currentSession && runningSessionIds.includes(currentSession.id)
     ? <Loader2 size={16} className="shrink-0 animate-spin" role="status" aria-label="Chat running" />
     : null;
@@ -211,11 +175,8 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
   const [aiChatPinned, setAiChatPinned] = useRecoilState(aiChatPinnedAtom);
   const [keepAiChatClosedLegacy, setKeepAiChatClosedLegacy] = useRecoilState(keepAiChatClosedAtom);
   const openPrefs = useAiChatOpenPreferences();
-  const keepAiChatClosed = openPrefs.enabled ? AI_CHAT_AUTO_OPEN_KEYS.every((key) => !openPrefs.values[key]) : keepAiChatClosedLegacy;
-  const setKeepAiChatClosed = (closed: boolean) => {
-    if (!openPrefs.enabled) setKeepAiChatClosedLegacy(closed);
-    else AI_CHAT_AUTO_OPEN_KEYS.forEach((key) => openPrefs.setPreference(key, closed ? false : AI_CHAT_AUTO_OPEN_DEFAULTS[key]));
-  };
+  const keepAiChatClosed = resolveKeepAiChatClosed(openPrefs, keepAiChatClosedLegacy);
+  const setKeepAiChatClosed = (closed: boolean) => applyKeepAiChatClosed(closed, openPrefs, setKeepAiChatClosedLegacy);
   const [historyQuery, setHistoryQuery] = useState("");
   const [agentViewId, setAgentViewId] = useState<string | null>(null);
   const [showAllAgents, setShowAllAgents] = useState(false);
@@ -267,9 +228,7 @@ export const ChatHeader = ({ sidebarChats, windowDrag = false, allowDocking = !w
 
   const talkingAgent = agentsInDropdown && sidebarChats?.target.kind !== "ai" ? sidebarChats?.target.agent : undefined;
   const talkingAgentSessionId = sidebarChats?.target.kind === "native-agent" ? currentSession?.id : talkingAgent?.sessionId;
-  const talkingAgentSessionTitle = talkingAgent
-    ? sidebarChats?.agents.find((agent) => agent.id === talkingAgent.id)?.sessions?.find((session) => session.id === talkingAgentSessionId)?.title
-    : undefined;
+  const talkingAgentSessionTitle = resolveTalkingAgentSessionTitle(sidebarChats, talkingAgent, talkingAgentSessionId);
 
   const resolvedSessionId = sidebarChats?.target.kind === "external-agent" ? sidebarChats.target.agent.sessionId : currentSession?.id;
 
