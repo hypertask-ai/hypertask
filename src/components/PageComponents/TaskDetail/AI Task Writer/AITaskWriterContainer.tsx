@@ -171,12 +171,6 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
     onCreateTaskFailure, isUploadingAttachments,
   ]);
 
-  const handleMobileResend = useCallback(() => {
-    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
-    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
-    sendAIRequest(buildTaskWriterPrompt(userPrompt, taskTitle), "Thinking...");
-  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
-
   useEffect(() => {
     if (isLoading) {
       mobileFallbackAttemptedRef.current = false;
@@ -196,13 +190,19 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
     [props.presentation, props.EscapeHandler, props.AISaveHandler, currentDisplayResponse, getCurrentResponseItem, clearHistory, setShowConfirmationModal],
   );
 
-  const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown } = useAITaskWriterActions({
+  useEffect(() => {
+    const prompt = textAreaRef.current;
+    if (!isMobile || !prompt || document.activeElement !== prompt || !writerViewport) return;
+    prompt.scrollIntoView({ block: "nearest" });
+  }, [isMobile, writerViewport?.bottomInset, writerViewport?.visibleHeight]);
+
+  const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown, handleMobileResend } = useAITaskWriterActions({
     props, aiMode, projectId, userPrompt, isLoading, isByokBlocked,
     isRecording: Boolean(isRecording), isUploadingAttachments, isApple, isMobile,
     isMobileCreateFlow, hasError, autoTrigger, initialPrompt, firstBrief,
     currentDisplayResponse, showConfirmationModal, handleEscape, sendInitialPrompt,
     onClickHandler, sendAIRequest, getCurrentResponseItem, clearHistory,
-    setUserPrompt, setIsInitializing, promptRef: textAreaRef, writerViewport,
+    setUserPrompt, setIsInitializing, promptRef: textAreaRef,
   });
 
   const headlineEl = (

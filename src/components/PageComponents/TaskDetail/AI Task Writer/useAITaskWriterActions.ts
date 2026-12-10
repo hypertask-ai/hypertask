@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { KeyboardEvent, RefObject } from "react";
-import type { MobileVisualViewportState } from "@/hooks/General/useMobileVisualViewport";
+import { DIV_ID_CONSTANTS } from "@/lib/configs/general.config";
+import { buildTaskWriterPrompt } from "@/lib/ai/autoDescriptionSuggestion";
 import type { ITaskWriterAttachment, TAiMode } from "@/models/AI_Task_writer_model";
 import {
   applyWriterCreateTaskResult,
@@ -27,7 +28,6 @@ export type AITaskWriterActionsParams = {
   setUserPrompt: (updater: (previous: string) => string) => void;
   setIsInitializing: (value: boolean) => void;
   promptRef: RefObject<HTMLTextAreaElement | null>;
-  writerViewport: MobileVisualViewportState | null;
 };
 
 export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
@@ -37,7 +37,7 @@ export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
     autoTrigger, initialPrompt, firstBrief, currentDisplayResponse,
     showConfirmationModal, handleEscape, sendInitialPrompt, onClickHandler,
     sendAIRequest, getCurrentResponseItem, clearHistory, setUserPrompt,
-    setIsInitializing, promptRef, writerViewport,
+    setIsInitializing, promptRef,
   } = params;
 
   const hasAutoTriggered = useRef(false);
@@ -96,11 +96,11 @@ export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
       isRecording, showConfirmationModal],
   );
 
-  useEffect(() => {
-    const prompt = promptRef.current;
-    if (!isMobile || !prompt || document.activeElement !== prompt || !writerViewport) return;
-    prompt.scrollIntoView({ block: "nearest" });
-  }, [isMobile, promptRef, writerViewport?.bottomInset, writerViewport?.visibleHeight]);
+  const handleMobileResend = useCallback(() => {
+    if (isLoading || isByokBlocked || isUploadingAttachments || !userPrompt.trim()) return;
+    const taskTitle = document.getElementById(DIV_ID_CONSTANTS.titleInputModal)?.innerHTML;
+    sendAIRequest(buildTaskWriterPrompt(userPrompt, taskTitle), "Thinking...");
+  }, [isLoading, isByokBlocked, isUploadingAttachments, userPrompt, sendAIRequest]);
 
   useEffect(() => {
     if (!isMobile) return;
@@ -115,5 +115,5 @@ export function useAITaskWriterActions(params: AITaskWriterActionsParams) {
     return () => window.removeEventListener("keydown", onKey);
   }, [isMobile, isRecording, showConfirmationModal, handleEscape]);
 
-  return { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown };
+  return { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown, handleMobileResend };
 }
