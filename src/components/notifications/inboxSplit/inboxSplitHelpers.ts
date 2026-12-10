@@ -1,8 +1,48 @@
 import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
 import type { BulkAction } from "@/hooks/MultiPages/useBulkActions";
-import type { INotification } from "@/models/model";
+import type { INotification, TRemoveFromInboxMode } from "@/models/model";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { groupInboxItemsByDate } from "@/lib/inbox/inboxDateGroups";
+import { inboxConfig } from "@/lib/configs/inbox.config";
+import globalConstants from "@/lib/constants";
+
+export interface InboxSplitProps {
+  onLoadCallback: () => void;
+  onContentReady?: () => void;
+  selectedReset: INotification | null | undefined;
+  _notifications: INotification[];
+  index: number;
+  value: number;
+  markAsDone: (
+    notification: INotification,
+    index: number,
+    mode: TRemoveFromInboxMode,
+  ) => Promise<boolean | void>;
+  starTaskUpdateInCache: (notification: INotification) => Promise<void>;
+  initialFocus: number;
+  resumesPosition?: boolean;
+  updateNotification: (notificationIndex: string) => void;
+  originProject: string;
+  selectedSplit: string;
+  disableRowButtons?: boolean;
+  disableBulkActions?: boolean;
+  disableNotificationSideEffects?: boolean;
+  disableInboxFlow?: boolean;
+  appShellRail?: boolean;
+  reducedSearchActive?: boolean;
+  queryKey?: readonly unknown[];
+  draftSearchQuery?: string;
+}
+
+export const commentIdHash = (commentId: number) =>
+  inboxConfig.urls.commentHash(commentId);
+
+export const createInboxKeyController = (): Record<
+  number,
+  { pressed: boolean }
+> => ({
+  ...globalConstants.multipleKeys,
+});
 
 export type InboxTimelineItem =
   | {
