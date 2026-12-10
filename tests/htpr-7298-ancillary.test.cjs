@@ -20,6 +20,7 @@ function load(file, mocks = {}, runtime = {}) {
     if (id === "@/lib/planLimits") return { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertTicketRoom: async () => {}, assertProjectTicketRoom: async () => {}, assertBoardRoom: async () => {} };
     if (id === "@/lib/storage/verifyTaskAttachmentLinks") return { verifyTaskAttachmentLinks: async () => new Map() };
     if (id === "./turbopufferFormatHelpers") return load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts", mocks, runtime);
+    if (id === "./turbopufferSchemas") return load("src/utils/controllers/turbopuffer/turbopufferSchemas.ts", mocks, runtime);
     if (id in mocks) return { __esModule: true, ...mocks[id] };
     assert.ok(!id.startsWith("@/") && !id.startsWith("."), `Unexpected import: ${id}`);
     return require(id);
