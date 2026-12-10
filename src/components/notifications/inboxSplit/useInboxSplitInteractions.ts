@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 import type { QueryClient } from "@tanstack/react-query";
+import type { SetterOrUpdater } from "@/lib/state";
+import type { IGlobalNotificationFocus } from "@/store";
 import { useGetUserDrafts, type IUserDraft } from "@/hooks/General/useGetUserDrafts";
 import { useBulkActions } from "@/hooks/MultiPages/useBulkActions";
 import { usePrefetchInboxTaskDetail } from "@/hooks/Inbox/usePrefetchInboxTaskDetail";
@@ -194,7 +196,7 @@ export const useInboxSplitSync = ({ isActiveSplit, activeKeyboardRowKey, selecte
   isActiveSplit: boolean; activeKeyboardRowKey: string | null; selectedKeyboardRowKey: string | null;
   selectedKeyboardNotificationIndex: number | null; currentFocusIndex: number;
   setActiveKeyboardRowKey: (key: string | null) => void;
-  setGlobalFocus: (update: (previous: { currIdx: number }) => { currIdx: number }) => void;
+  setGlobalFocus: SetterOrUpdater<IGlobalNotificationFocus>;
   notificationsCount: number; activeDraftsCount: number; reducedSearchActive: boolean;
   setIsInboxZero: (value: boolean) => void;
 }) => {
