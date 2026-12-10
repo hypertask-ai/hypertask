@@ -109,9 +109,14 @@ for (const options of [{ pathname: "/project-15", taskId: 42 }, { taskId: null }
   });
 }
 
-test("full-screen chat does not acquire a new composer scope dropdown", () => {
+test("full-screen chat keeps its board picker and never shows docked Current ticket scope", () => {
   const h = ui({ pathname: "/chat", taskId: undefined });
-  try { assert.equal(h.trigger(), null); } finally { h.close(); }
+  try {
+    assert.equal(h.container.querySelector("[data-ai-chat-full-screen-scope]") !== null, true);
+    h.open();
+    assert.equal(h.rows().some((row) => row.textContent === "Current ticket"), false);
+    assert.equal(h.rows().some((row) => row.textContent === "Current board"), false);
+  } finally { h.close(); }
 });
 
 for (const action of ["leave", "close"]) {
