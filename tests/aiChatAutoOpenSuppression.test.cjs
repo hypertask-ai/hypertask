@@ -11,6 +11,7 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 const boardPath = "src/app/[...boardURL]/LandingPage.tsx";
+const boardUrlSyncPath = "src/app/[...boardURL]/useLandingBoardUrlSync.ts";
 const detailPath = "src/app/detail/[...slug]/useTaskDetailModals.tsx";
 
 function load(source, mocks = {}) {
@@ -83,7 +84,7 @@ function userOpenFrom(relative, identifies, invocation) {
     ${invocation(matches[0])}
   }`).open;
 }
-const welcomeOpen = userOpenFrom(boardPath,
+const welcomeOpen = userOpenFrom(boardUrlSyncPath,
   (node, ast) => ts.isIfStatement(node) && node.expression.getText(ast).includes('params.get("welcome_ai")'),
   (source) => source);
 const pinOpen = userOpenFrom("src/components/AI_CHAT/chatHeaderHelpers.ts",
