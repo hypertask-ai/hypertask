@@ -1,8 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
+const { loadModule } = require("./helpers/loadModule.cjs")
 
 process.env.BETTER_AUTH_SECRET = 'oauth-error-landing-test-only-not-a-real-credential'
 process.env.BETTER_AUTH_URL = 'https://app.hypertask.ai'
@@ -71,17 +69,7 @@ async function makeHarness() {
   for (const specifier of ['better-auth', 'better-auth/adapters/prisma', 'better-auth/plugins', 'better-auth/api', '@better-auth/passkey', '@better-auth/api-key']) {
     aliases[specifier] = await import(specifier)
   }
-  const javascript = ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '../src/lib/auth/betterAuth.ts'), 'utf8'), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => {
-      const value = aliases[specifier] ?? require(specifier)
-      return value?.default ? { __esModule: true, ...value } : value
-    }, loaded, loaded.exports,
-  )
-  return { auth: loaded.exports.auth, verifications }
+  return { auth: loadModule("src/lib/auth/betterAuth.ts", aliases).auth, verifications }
 }
 
 function signIn(auth) {
