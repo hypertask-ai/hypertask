@@ -1,26 +1,14 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const noop = () => null;
 
-function load(file, mocks = {}) {
-  const loaded = { exports: {} };
-  const js = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  new Function("require", "module", "exports", js)((name) => {
-    if (Object.hasOwn(mocks, name)) return mocks[name];
-    assert.ok(name.startsWith("react"), `Unexpected dependency ${name}`);
-    return require(name);
-  }, loaded, loaded.exports);
-  return loaded.exports;
-}
+const load = (file, mocks = {}) => loadModule(file, mocks);
 
 const { buildTicketSidebarBootScript, TICKET_SIDEBAR_BOOT_CSS } = load("src/lib/ticketSidebarBoot.ts", {
   "@/lib/configs/style.config": load("src/lib/configs/style.config.ts"),
