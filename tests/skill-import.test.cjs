@@ -1,28 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-const flagsPath = path.join(root, "src/lib/flags.ts");
 const flagChecks = [];
-require.cache[flagsPath] = {
-  id: flagsPath,
-  filename: flagsPath,
-  loaded: true,
-  exports: {
+const { importSkillsFromGitHub } = loadModule("src/app/api/ai/_lib/skillImport.ts", {
+  "@/lib/flags": {
     isFeatureEnabled: async (...args) => {
       flagChecks.push(args);
       assert.fail("Skill import must not read a feature flag");
     },
   },
-};
-const jiti = require("jiti")(path.join(root, "tests/skill-import.test.cjs"), {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
 });
-const { importSkillsFromGitHub } = jiti(
-  path.join(root, "src/app/api/ai/_lib/skillImport.ts")
-);
 
 test("imports a GitHub skill without a feature flag lookup", async (t) => {
   const originalFetch = global.fetch;

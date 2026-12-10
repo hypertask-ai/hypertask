@@ -1,21 +1,10 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const React = require("react");
 const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
-const ts = require("typescript");
-
-const filename = path.join(__dirname, "../src/hooks/Task Detail/useGetComments.ts");
-const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-  fileName: filename,
-}).outputText;
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 async function mountComments(t, { initialData, userId = 2343, enabled, cached } = {}) {
   const dom = new JSDOM("<div id='root'></div>");
@@ -37,12 +26,9 @@ async function mountComments(t, { initialData, userId = 2343, enabled, cached } 
   const response = { comments: [{ id: 2 }], stacked: {}, lastReadAt: null };
   if (cached) client.setQueryData(queryKey, cached.data, { updatedAt: cached.updatedAt });
   const calls = [];
-  const loaded = { exports: {} };
-  const localRequire = (request) => request === "@/utils/api/Task Detail"
-    ? { fetchCommentsHelper: async (...args) => { calls.push(args); return response; } }
-    : require(request);
-  new Function("module", "exports", "require", javascript)(loaded, loaded.exports, localRequire);
-  const { useGetAllComments } = loaded.exports;
+  const { useGetAllComments } = loadModule("src/hooks/Task Detail/useGetComments.ts", {
+    "@/utils/api/Task Detail": { fetchCommentsHelper: async (...args) => { calls.push(args); return response; } },
+  });
   function View() {
     useGetAllComments(queryKey, 42, userId, initialData, { enabled });
     return null;
