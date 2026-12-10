@@ -1,11 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const test = require("node:test");
-
-const root = path.resolve(__dirname, "..");
-
-const { load } = require("./task-route-loader.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function navigation(overrides = {}) {
   const effects = [];
@@ -16,7 +11,7 @@ function navigation(overrides = {}) {
     id: "agent", displayName: "QA agent", runtimeType: "EXTERNAL",
     revokedAt: null, archivedAt: null, boards: [],
   };
-  const { useAgentChatNavigation } = load("src/app/agents/chat/useAgentChatNavigation.ts", {
+  const { useAgentChatNavigation } = loadModule("src/app/agents/chat/useAgentChatNavigation.ts", {
     react: {
       useMemo: (fn) => fn(), useCallback: (fn) => fn,
       useRef: (value) => ({ current: value }), useEffect: (fn) => effects.push(fn),
@@ -83,14 +78,8 @@ test("mobile roster keeps its normal shell when no agent is selected", () => {
 test("first-screen chrome hides during fullscreen and returns afterwards", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const ts = require("typescript");
   let fullscreen = false;
   let snapshot = { scope: { route: "/project" } };
-  const source = fs.readFileSync(path.join(root, "src/components/Global/FirstScreenMobileChrome.tsx"), "utf8");
-  const compiled = ts.transpileModule(source, { compilerOptions: {
-    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-  } }).outputText;
-  const exports = {};
   const mocks = {
     "next/dynamic": { default: () => () => React.createElement("nav", null, "Mobile navigation") },
     "@/lib/firstScreen/SurfaceContext": { useFirstScreenSurface: () => snapshot },
@@ -99,10 +88,7 @@ test("first-screen chrome hides during fullscreen and returns afterwards", () =>
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/keys": {},
   };
-  new Function("require", "module", "exports", compiled)(
-    (name) => mocks[name] ? { __esModule: true, ...mocks[name] } : require(name),
-    { exports }, exports,
-  );
+  const exports = loadModule("src/components/Global/FirstScreenMobileChrome.tsx", mocks);
   const render = () => renderToStaticMarkup(React.createElement(exports.default, { currentUser: { id: 985 } }));
   const normal = render();
   assert.equal(normal, "<nav>Mobile navigation</nav><nav>Mobile navigation</nav>");

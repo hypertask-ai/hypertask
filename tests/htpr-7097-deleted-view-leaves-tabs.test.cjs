@@ -1,20 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-const Module = require("node:module");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 const FLAG = "htpr-7097-deleted-view-leaves-tabs";
 
 function loadHook({ flagOn, calls }) {
   const file = "src/hooks/Homepage/Views/useKanbanViews.ts";
-  const filename = path.join(root, file);
-  const js = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText;
   const projectView = { id: "pv", projectId: 15, allViews: [], user_project_views: [] };
   const queryClient = {
     invalidateQueries: async (options) => { calls.push(["invalidate", options]); },
@@ -53,17 +44,12 @@ function loadHook({ flagOn, calls }) {
       isProjectViewResponseForBoard: () => true,
     },
   };
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (request) => {
-    if (Object.hasOwn(mocks, request)) return mocks[request];
-    if (request.startsWith("@/") || request.startsWith(".")) {
-      return new Proxy({}, { get: (_t, name) => (name === "__esModule" ? true : () => ({})) });
-    }
-    return require(request);
-  };
-  loaded._compile(js, filename);
-  return loaded.exports.default;
+  return loadModule(file, new Proxy({}, {
+    has: (_target, name) => typeof name === "string" && (Object.hasOwn(mocks, name) || name.startsWith("@/") || name.startsWith(".")),
+    get: (_target, name) => Object.hasOwn(mocks, name)
+      ? mocks[name]
+      : new Proxy({}, { get: (_stub, key) => (key === "__esModule" ? true : () => ({})) }),
+  })).default;
 }
 
 async function deleteAfterBuiltinVisit(flagOn) {
