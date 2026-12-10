@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const fs = require("./refactored-module-source.cjs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
@@ -26,7 +26,7 @@ const { mobileMicPresentation } = jiti(
 );
 
 test("mobile prompt focuses with a visible caret as the writer opens", () => {
-  assert.match(container, /useLayoutEffect\(\(\) => \{/);
+  assert.match(container, /useLayoutEffect\(\s*\(\) =>\s*focusMobileWriterPromptOnReveal\(/);
   assert.match(container, /prompt\.focus\(\{ preventScroll: true \}\)/);
   assert.match(
     container,
