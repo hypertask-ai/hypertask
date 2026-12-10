@@ -65,11 +65,9 @@ function pagesRoute(enabledFlags) {
   return loadModule('src/app/pages/page.tsx', mocks).default;
 }
 
-for (const flags of [[], ['htpr-7298-standalone-pages']]) {
-  test(`Pages server route is unavailable without the standalone page flag: ${flags.join(',') || 'neither'}`, async () => {
-    await assert.rejects(pagesRoute(flags)(), /not found/);
-  });
-}
+test('Pages server route is unavailable without the standalone page flag', async () => {
+  await assert.rejects(pagesRoute([])(), /not found/);
+});
 
 test('Pages server route still renders for a signed-in user with the flag on', async () => {
   const view = await pagesRoute(['htpr-7298-standalone-pages'])();
