@@ -1,39 +1,29 @@
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const test = require("node:test");
 const { NextRequest } = require("next/server");
-const { createJiti } = require("jiti");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
 let sessionUserId;
 let disconnectedUserId;
 let syncChange;
 
-function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
-
-stub("src/lib/auth/getSessionUser.ts", {
-  getSessionUser: async () =>
-    sessionUserId ? { userId: sessionUserId } : null,
-});
-stub("src/lib/googleCalendar/connection.ts", {
-  getGoogleCalendarConnection: async () => null,
-  requestGoogleCalendarDisconnect: async (userId) => {
-    disconnectedUserId = userId;
-    return true;
+const route = loadModule("src/app/api/google-calendar/connection/route.ts", {
+  "@/lib/auth/getSessionUser": {
+    getSessionUser: async () =>
+      sessionUserId ? { userId: sessionUserId } : null,
   },
-  setGoogleCalendarSyncEnabled: async (userId, syncEnabled) => {
-    syncChange = { syncEnabled, userId };
-    return true;
+  "@/lib/googleCalendar/connection": {
+    getGoogleCalendarConnection: async () => null,
+    requestGoogleCalendarDisconnect: async (userId) => {
+      disconnectedUserId = userId;
+      return true;
+    },
+    setGoogleCalendarSyncEnabled: async (userId, syncEnabled) => {
+      syncChange = { syncEnabled, userId };
+      return true;
+    },
   },
 });
-
-const route = createJiti(__filename, {
-  interopDefault: true,
-  alias: { "@": path.join(root, "src") },
-})(path.join(root, "src/app/api/google-calendar/connection/route.ts"));
 
 const request = (method, body, origin = "https://app.hypertask.ai") =>
   new NextRequest("https://app.hypertask.ai/api/google-calendar/connection", {

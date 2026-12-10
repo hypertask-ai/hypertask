@@ -1,9 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const builtin = jiti(path.join(root, "src/lib/constants/builtinViews.ts"));
@@ -13,17 +11,7 @@ const flag = jiti(path.join(root, "src/lib/flags/definitions/htpr-7804-blocked-b
 const id = "builtin:blocked-by-me";
 
 function loadHook(relative, stubs) {
-  const filename = path.join(root, relative);
-  const loaded = new Module(filename, module);
-  loaded.filename = filename;
-  loaded.require = (name) => {
-    assert.ok(name in stubs, `Unexpected dependency: ${name}`);
-    return stubs[name];
-  };
-  loaded._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  }).outputText, filename);
-  return loaded.exports.default;
+  return loadModule(relative, stubs).default;
 }
 
 function orderedHarness(enabled, active = {}, loaded = true, react) {

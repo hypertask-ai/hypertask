@@ -1,12 +1,12 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const { JSDOM } = require("jsdom");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
@@ -16,10 +16,15 @@ const projection = jiti(path.join(root, "src/lib/firstScreen/comment.ts"));
 
 function staticImports(file, source = read(file)) {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   return ast.statements.filter(ts.isImportDeclaration)
-    .map(node => node.moduleSpecifier.text)
-    .filter(id => compiled.includes(`require("${id}")`));
+    .filter(node => {
+      const clause = node.importClause;
+      if (!clause || clause.isTypeOnly) return false;
+      return Boolean(clause.name) || !clause.namedBindings ||
+        !ts.isNamedImports(clause.namedBindings) ||
+        !clause.namedBindings.elements.every(element => element.isTypeOnly);
+    })
+    .map(node => node.moduleSpecifier.text);
 }
 
 test("first-screen owners no longer statically import closed dialogs or server HTML parsing", () => {
@@ -35,21 +40,9 @@ test("first-screen owners no longer statically import closed dialogs or server H
   }
 });
 
-function compile(file, mocks) {
-  const exports = {};
-  const code = ts.transpileModule(read(file), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
-  }).outputText;
-  vm.runInNewContext(code, {
-    exports, require: id => Object.hasOwn(mocks, id) ? { __esModule: true, ...mocks[id] } : require(id),
-    document: global.document, window: global.window, console,
-  }, { filename: file });
-  return exports;
-}
 
 test("phone inbox skips legacy downloads; desktop warms only inbox modules", async () => {
   const file = "src/hooks/useInboxLegacyWarm.ts";
-  const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   for (const [mobile, viewport, pathname, warm] of [
     [true, 390, "/project", false], [true, 390, "/inbox", false],
     [true, 390, "/my-tasks", false],
@@ -61,17 +54,14 @@ test("phone inbox skips legacy downloads; desktop warms only inbox modules", asy
   ]) {
     const imports = [];
     const effects = [];
-    const exports = {};
-    vm.runInNewContext(code, {
-      exports,
-      window: { innerWidth: viewport },
-      require: id => {
-        if (id === "react") return { useEffect: callback => effects.push(callback) };
-        imports.push(id);
-        return {};
+    const stubs = new Proxy({ react: { useEffect: callback => effects.push(callback) } }, {
+      has: (target, key) => {
+        if (key !== "react" && typeof key === "string") imports.push(key);
+        return true;
       },
-    }, { filename: file });
-    exports.useInboxLegacyWarm(pathname, mobile);
+      get: (target, key) => target[key] ?? {},
+    });
+    loadModule(file, stubs, { globals: { window: { innerWidth: viewport } } }).useInboxLegacyWarm(pathname, mobile);
     assert.equal(effects.length, 1, "exercise the real import scheduling effect");
     effects[0]();
     await new Promise(resolve => setImmediate(resolve));
@@ -120,7 +110,7 @@ test("inbox content remains identical, with parser code needed only by seeded se
     "@/lib/nativeAgent/agentMessageEnvelope": { decodeAgentMessage: value => value },
   };
   try {
-    const after = compile("src/components/notifications/NotificationRow.tsx", mocks);
+    const after = loadModule("src/components/notifications/NotificationRow.tsx", mocks, { globals: { document: global.document, window: global.window } });
     for (const seeded of [false, true]) {
       snapshot = seeded ? { now: "2026-10-08T08:00:00.000Z" } : null;
       for (const type of ["Comment", "Mentioned", "Assigned", "TaskArchived", "TaskMoved", "AddedToFollowerInTask", "Invited", "TaskDueDate", "TaskReminder", "TaskMovedToInbox", "TaskOverdue", "TaskUpdateDescription", "AgentMessage", "Reacted"]) {
@@ -152,7 +142,7 @@ test("reminder stays closed until click intent mounts its dynamic boundary", asy
   };
   const rootNode = createRoot(document.getElementById("root"));
   try {
-    const Reminder = compile("src/components/notifications/inboxSplit/RemindMeInbox.tsx", mocks).default;
+    const Reminder = loadModule("src/components/notifications/inboxSplit/RemindMeInbox.tsx", mocks, { globals: { document: global.document, window: global.window } }).default;
     await React.act(async () => rootNode.render(React.createElement(Reminder, { show: true })));
     assert.equal(dialogs.length, 0);
     await React.act(async () => document.querySelector("button").click());
