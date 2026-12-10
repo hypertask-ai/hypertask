@@ -14,6 +14,10 @@ function source(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), "utf8");
 }
 
+function headerSource() {
+  return source("src/components/AI_CHAT/ChatHeader.tsx") + "\n" + source("src/components/AI_CHAT/chatHeaderHelpers.ts");
+}
+
 test("the last side-panel or floating-window mode is persisted", () => {
   const store = source("src/store/index.ts");
   const modeAtom = store.match(
@@ -58,7 +62,7 @@ test("automatic board and task opening do not overwrite the saved mode", () => {
 });
 
 test("mobile chat uses the approved header controls and guarded new-chat action", () => {
-  const header = source("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = headerSource();
   const mobileBranch = header.match(/if \(isMbl\) \{[\s\S]*?\n  \}\n\n  return \(/);
   const newSessionHandler = header.match(
     /const handleStartNewSession = async \(\) => \{[\s\S]*?\n  \};/
@@ -98,7 +102,7 @@ test("mobile chat uses the approved header controls and guarded new-chat action"
 });
 
 test("pinning chat does not overwrite the saved mode", () => {
-  const header = source("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = headerSource();
   const commands = source("src/components/commands.tsx");
 
   assert.doesNotMatch(header, /setIsAiChatSidebarMode\(true\)/);
@@ -110,7 +114,7 @@ test("pinning chat does not overwrite the saved mode", () => {
 });
 
 test("the existing chat control still exposes floating and full-screen modes", () => {
-  const header = source("src/components/AI_CHAT/ChatHeader.tsx");
+  const header = headerSource();
 
   assert.match(header, /toggleSidebarMode\(\)/);
   assert.match(header, /buildFullScreenChatPath\(/);

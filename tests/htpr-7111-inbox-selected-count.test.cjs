@@ -40,9 +40,10 @@ test("flag defaults to Owner + QA (feature kind)", () => {
 test("Archive button and E key run the same context archive of the selected set", () => {
   const inbox = read("src/app/inbox/Inbox.tsx");
   const split = read("src/components/notifications/inboxSplit/index.tsx");
+  const splitActions = read("src/components/notifications/inboxSplit/inboxSplitHelpers.ts");
   const ctx = read("src/lib/contexts/Inbox/BulkSelectionContext.tsx");
   assert.match(inbox, /const \{ selectedIdsArray, handleBulkArchive \} = useBulkSelectionContext\(\)/);
-  assert.match(split, /key: "archive"[\s\S]*?handler: handleBulkArchive/);
+  assert.match(splitActions, /key: "archive"[\s\S]*?handler: handleBulkArchive/);
   assert.match(split, /handleBulkArchive,[\s\S]*?\} = useBulkSelectionContext\(\)/);
   assert.match(ctx, /Array\.from\(selectedIds\)[\s\S]*?bulkArchiveFromProps\(selectedNotifications\)/);
 });
