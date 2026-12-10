@@ -1,26 +1,21 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const { z } = require('zod')
-const root = path.resolve(__dirname, '..')
-const stubModule = (file, exports) => {
-  const filename = path.join(root, file)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+const { loadModule } = require('./helpers/loadModule.cjs')
+const stubs = {
+  '@/lib/prisma': { default: {
+    featureFlag: { findUnique: async () => null },
+    user: { findUnique: async ({ where }) => ({ email: where.id === 6 ? 'valentin.yeo@gmail.com' : where.id === 985 ? 'valentin@hypertask.ai' : 'member@example.com' }) },
+  } },
+  '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
+  '@/lib/mcp/auth': {
+    extractBearerToken: (header) => header?.replace(/^Bearer /, ''),
+    validateMcpAuth: async () => ({ user: { id: 985 }, agentId: null }),
+  },
+  '@/lib/telemetry/mcpSseAnalytics': { recordLegacyMcpRequest: () => {} },
 }
-stubModule('src/lib/prisma.ts', { __esModule: true, default: {
-  featureFlag: { findUnique: async () => null },
-  user: { findUnique: async ({ where }) => ({ email: where.id === 6 ? 'valentin.yeo@gmail.com' : where.id === 985 ? 'valentin@hypertask.ai' : 'member@example.com' }) },
-} })
-stubModule('src/lib/auth/getSessionUser.ts', { getSessionUser: async () => null })
-stubModule('src/lib/mcp/auth.ts', {
-  extractBearerToken: (header) => header?.replace(/^Bearer /, ''),
-  validateMcpAuth: async () => ({ user: { id: 985 }, agentId: null }),
-})
-stubModule('src/lib/telemetry/mcpSseAnalytics.ts', { recordLegacyMcpRequest: () => {} })
-const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-const load = (file) => jiti(path.join(root, file))
-const { selectMcpTools } = load('src/lib/mcp-server/consolidated-tools.ts')
-const { executeToolResult } = load('src/lib/mcp-server/tool-response.ts')
+const { selectMcpTools } = loadModule('src/lib/mcp-server/consolidated-tools.ts', stubs)
+const { executeToolResult } = loadModule('src/lib/mcp-server/tool-response.ts', stubs)
 
 function spyTasks(topLevelInputFields = true, { ticketNumber = true } = {}) {
   const calls = []
