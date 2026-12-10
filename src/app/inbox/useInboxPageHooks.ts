@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import type { QueryClient } from "@tanstack/react-query";
-import type { INotification, ISavedContent, IUser, QueryParams, TRemoveFromInboxMode } from "@/models/model";
+import type { INotification, IUser, QueryParams, TRemoveFromInboxMode } from "@/models/model";
 import type { IGlobalNotificationFocus } from "@/store";
 import type { SetterOrUpdater } from "@/lib/state";
 import type { InboxQueryPayload } from "@/utils/helperFunctions/helperFunctions";
 import type { IUserDraft } from "@/hooks/General/useGetUserDrafts";
 import { getInboxDocument, type InboxDocument } from "@/lib/firstScreen/inboxDocument";
 import { inboxDataQueryKey } from "@/hooks/Inbox/useGetNotifications";
-import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { resolveInboxOpeningPosition } from "@/lib/inboxKeyboardNavigation";
 import { reconcileInboxRows, resolveCreateTaskSeed, resolveSubTaskSeed, scrollInboxToInitialRow } from "@/app/inbox/inboxHelpers";
@@ -25,7 +24,6 @@ type InboxPageDeps = {
   setRows: (rows: Rows) => void; setFirstRows: (rows: INotification[] | undefined) => void;
   setSelected: (notification: INotification | null | undefined) => void; drafts: IUserDraft[];
   archiveSafeEnabled: boolean; globalFocus: Focus; currentUser: IUser; queryClient: QueryClient;
-  starTask: (taskId: number, projectId: number) => Promise<{ status: number; data: ISavedContent }>;
   archiveNotificationGetter: (notification: INotification, mode: TRemoveFromInboxMode, undoHandler: any) => Promise<boolean>;
   undoHandler: Undo; undoAction: (mode: "UNDO_INBOX_ARCHIVE", data: any) => Promise<any> | void;
   toggleCreateTaskGlobally: (seed?: ReturnType<typeof resolveCreateTaskSeed>) => void;
@@ -55,7 +53,7 @@ export const useInboxDocumentAndOpening = ({
 export const useInboxPageRuntime = ({
   router, queryParams, notifications, trigger, setTrigger, setGlobalFocus, setInitialIndexReset, inboxSearch,
   visibleNotifications, rows, inboxDocument, setRows, setFirstRows, setSelected, drafts, archiveSafeEnabled,
-  globalFocus, currentUser, queryClient, starTask, archiveNotificationGetter, undoHandler, undoAction,
+  globalFocus, currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction,
   toggleCreateTaskGlobally,
 }: InboxPageDeps) => {
   const navigateTabs = (newValue: number) => {
@@ -113,19 +111,6 @@ export const useInboxPageRuntime = ({
     newCommentsHandler();
   }, [notifications?.structuredData?.data, trigger]);
 
-  const starTaskUpdateInCache = async (notification: INotification) => {
-    const response = await starTask(notification.taskId, notification.projectId);
-    const content = response.status === 200 ? [{ ...response.data }] : [];
-    toast(`${response.status === 200 ? "Starred" : "Unstarred"} Task ${notification.task?.ticketNumber?.toUpperCase()}`);
-    const cachePayload = updateInboxOptimistically({
-      queryClient, queryKey: inboxDataQueryKey(currentUser.id), accountId: currentUser.id,
-      mutation: { type: "set_saved_content", notificationId: notification.id, savedContent: content },
-    });
-    if (!cachePayload) return;
-    setRows(cachePayload.structuredData.data);
-    await queryClient.invalidateQueries({ queryKey: inboxDataQueryKey(currentUser.id), exact: true });
-  };
-
   const markAsDone = async (notification: INotification, _index: number, mode: TRemoveFromInboxMode) =>
     archiveNotificationGetter(notification, mode, undoHandler);
 
@@ -141,7 +126,7 @@ export const useInboxPageRuntime = ({
   const canArchiveSafe = archiveSafeEnabled && (activeSplit === "Updates" || activeSplit === "Important" || activeSplit === "Agents");
 
   return {
-    navigateTabs, toggleCreateTask, htcCallbackHandler, initialScroll, newCommentsHandler, starTaskUpdateInCache,
+    navigateTabs, toggleCreateTask, htcCallbackHandler, initialScroll, newCommentsHandler,
     markAsDone, bulkUndoHandler, splitLengths, unsavedCommentDrafts, activeSplit, canArchiveSafe,
   };
 };

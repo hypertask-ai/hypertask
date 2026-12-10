@@ -382,6 +382,25 @@ const Inbox = ({
     _setNotifications(cachePayload.structuredData.data);
   };
 
+  const starTaskUpdateInCache = async (notification: INotification) => {
+    const response = await starTask(notification.taskId, notification.projectId);
+    const content = response.status === 200 ? [{ ...response.data }] : [];
+    toast(`${response.status === 200 ? "Starred" : "Unstarred"} Task ${notification.task?.ticketNumber?.toUpperCase()}`);
+    const cachePayload = updateInboxOptimistically({
+      queryClient,
+      queryKey: inboxDataQueryKey(currentUser.id),
+      accountId: currentUser.id,
+      mutation: {
+        type: "set_saved_content",
+        notificationId: notification.id,
+        savedContent: content,
+      },
+    });
+    if (!cachePayload) return;
+    _setNotifications(cachePayload.structuredData.data);
+    await queryClient.invalidateQueries({ queryKey: inboxDataQueryKey(currentUser.id), exact: true });
+  };
+
   const undoHandler = async (data: any, toastId: string) => {
     await undoAction("UNDO_INBOX_ARCHIVE", data);
     const undoQueryKey = data.queryKey ?? inboxDataQueryKey(currentUser.id);
@@ -397,7 +416,7 @@ const Inbox = ({
   };
 
   const {
-    navigateTabs, toggleCreateTask, htcCallbackHandler, initialScroll, newCommentsHandler, starTaskUpdateInCache,
+    navigateTabs, toggleCreateTask, htcCallbackHandler, initialScroll, newCommentsHandler,
     markAsDone, bulkUndoHandler, splitLengths, unsavedCommentDrafts, activeSplit, canArchiveSafe,
   } = useInboxPageRuntime({
     router, queryParams, notifications: _notificationsTQ, trigger, setTrigger, setGlobalFocus, setInitialIndexReset,
