@@ -25,6 +25,7 @@ const modules = {
   ],
   "src/app/[...boardURL]/LandingPage.tsx": [
     "LandingPageShared.ts", "LandingPageSection.tsx", "useLandingSectionState.ts",
+    "useLandingBoardSurface.ts",
   ],
   "src/app/api/ai/_lib/editorAi.ts": ["editorAiPrompts.ts"],
   "src/utils/helperFunctions/helperFunctions.ts": ["inboxHelpers.ts"],
