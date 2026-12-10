@@ -6,7 +6,7 @@ import { showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 import { notifyError } from "@/lib/errors/userError";
 import { formatWaitingOnAge } from "@/lib/waitingOn";
-import type { ITaskPullRequest } from "@/models/model";
+import type { ISection, ITaskPullRequest } from "@/models/model";
 import { ADD_FIELD_EVENT, customFieldIdFromOptionKey, revealAfterEditEnds, type AddFieldEventDetail, type AddFieldOption, type CustomFieldValueEdits } from "@/lib/taskDetail/rightColumnFields";
 import { clearWaitingOnPersonRequest, isWaitingOnOverdue, resolveWaitingOnUser, saveCustomFieldValueRequest, type ITaskInfoContainer } from "./taskInfoHelpers";
 
@@ -129,7 +129,7 @@ export function customFieldInputKeyDown(event: KeyboardEvent, value: string, onS
   }
 }
 
-export function nextSectionForTask<Section extends { id?: number | null }>(sections: ReadonlyArray<Section> | null | undefined, sectionId: number | undefined): Section | null {
+export function nextSectionForTask(sections: ReadonlyArray<ISection> | null | undefined, sectionId: number | undefined): ISection | null {
   const index = sections?.findIndex((section) => section.id === sectionId) ?? -1;
   if (index < 0 || index >= (sections?.length ?? 0) - 1) return null;
   return sections?.[index + 1] ?? null;

@@ -96,7 +96,7 @@ const TaskInfo = (props: ITaskInfoContainer) => {
   const emptySizeLabel = "No size";
   const sizeValue = estimateSizeLabel(estimate_);
   const now = useTimerNow(true, serverTaskSeed?.updatedAt, 60_000);
-  const { customEdits, revealedFieldId, recordCustomValue, openAddField, onCustomFieldEditEnded } = useCustomFieldSelections({
+  const { customEdits, revealedFieldId, recordCustomValue, openAddField, onEditEnded: onCustomFieldEditEnded } = useCustomFieldSelections({
     taskId: currentTask.id,
     openers: { dueDate: () => toggleDueDate(), cycle: () => setShowCyclePicker(true), priority: () => togglePriorityModal(), size: () => toggleEstimateModal(), tags: () => toggleLabelModal() },
   });
