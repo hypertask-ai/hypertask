@@ -1,10 +1,10 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-const root = path.resolve(__dirname, '..')
+const stubs = {}
 const signingKey = 'mcp-audience-test-signing-key-0000000000'
 const user = {
   id: 985,
@@ -18,8 +18,7 @@ process.env.JWT_ISSUER = 'hypertask'
 process.env.JWT_OAUTH_AUDIENCE = 'https://mcp.hypertask.ai'
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubs[`@/${relativePath.replace(/^src\//, '').replace(/\.ts$/, '')}`] = exports
 }
 
 stubModule('src/lib/prisma.ts', {
@@ -49,16 +48,14 @@ stubModule('src/lib/flags.ts', {
   HTPR_6542_TEAM_SCOPED_MANAGEMENT_KEYS_FLAG: 'htpr-6542-team-scoped-management-keys',
   isFeatureEnabled: async () => false,
 })
-const jiti = require('jiti')(__filename, {
-  interopDefault: true,
-  cache: false,
-  alias: { '@': path.join(root, 'src') },
-})
-const projectsRoute = jiti(path.join(root, 'src/lib/mcp/operations/projects/operation.ts'))
-const { validateMcpAuth, verifyMcpJwtToken } = jiti(
-  path.join(root, 'src/lib/mcp/auth.ts'),
+const options = { cache: new Map() }
+const projectsRoute = loadModule('src/lib/mcp/operations/projects/operation.ts', stubs, options)
+const { validateMcpAuth, verifyMcpJwtToken } = loadModule(
+  'src/lib/mcp/auth.ts',
+  stubs,
+  options,
 )
-const { handleMcpHttp } = jiti(path.join(root, 'src/lib/mcp-server/mcp-http.ts'))
+const { handleMcpHttp } = loadModule('src/lib/mcp-server/mcp-http.ts', stubs, options)
 
 function tokenFor(audience) {
   return jwt.sign(
