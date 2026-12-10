@@ -2,20 +2,16 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
-const vm = require("node:vm");
+
 const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function load(file, stubs) {
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(javascript, {
-    module: loadedModule, exports: loadedModule.exports, require: (id) => id === "react" ? { cache: (fn) => fn } : id.endsWith("htpr9019ModelChoiceAuto") ? { ensureHtpr9019ModelChoiceAuto: async () => "done" } : stubs[id] ?? {},
-    process: { env: {} }, console: { warn() {}, log() {} },
-  }, { filename: file });
-  return loadedModule.exports;
+  return loadModule(file, {
+    react: { cache: (fn) => fn },
+    "@/lib/ai/htpr9019ModelChoiceAuto": { ensureHtpr9019ModelChoiceAuto: async () => "done" },
+    ...stubs,
+  });
 }
 
 function defaultExport(value) { return { __esModule: true, default: value }; }
