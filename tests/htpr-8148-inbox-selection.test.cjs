@@ -52,7 +52,7 @@ function selectionFixture(count = 2) {
     '@/lib/contexts/InboxZeroContext': { useInboxZero: () => ({}) },
     '@/hooks/useFlag': { useFlag: () => false },
   }, {
-    has: (target, id) => id in target || (id !== 'react/jsx-runtime' && id !== './inboxSplitHelpers' && !String(id).includes('/flags/definitions/')),
+    has: (target, id) => id in target || (id !== 'react/jsx-runtime' && id !== './inboxSplitHelpers' && id !== './useInboxSplitInteractions' && !String(id).includes('/flags/definitions/')),
     get: (target, id) => target[id] ?? {},
   });
   const Component = loadModule('src/components/notifications/inboxSplit/index.tsx', mocks).default;
