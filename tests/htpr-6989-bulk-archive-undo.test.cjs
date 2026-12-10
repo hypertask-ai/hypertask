@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const ts = require("typescript");
+const { loadSource } = require("./helpers/loadModule.cjs");
 const { load } = require("./task-route-loader.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -13,19 +13,7 @@ const proveUnfixed = process.argv.includes("--prove-unfixed");
 
 function compileOriginal(file, mocks) {
   const source = execFileSync("git", ["show", `${originalRevision}:${file}`], { cwd: root, encoding: "utf8" });
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("require", "module", "exports", compiled)(specifier => {
-    if (!Object.hasOwn(mocks, specifier)) {
-      if (specifier.startsWith("@/")) return load(`src/${specifier.slice(2)}.ts`, mocks);
-      return require(specifier);
-    }
-    const mock = mocks[specifier];
-    return Object.hasOwn(mock, "default") ? { __esModule: true, ...mock } : mock;
-  }, mod, mod.exports);
-  return mod.exports;
+  return loadSource(source, mocks);
 }
 
 function fixture(api, original = false) {
@@ -69,8 +57,7 @@ function fixture(api, original = false) {
       broadcastInboxChange: async (...args) => broadcasts.push(args),
     },
   };
-  const web = original ? compileOriginal(bulkWeb, mocks).POST : load(bulkWeb, mocks).POST;
-  mocks["@/lib/api/notification-writes/archive-bulk"] = { POST: web };
+  const web = original ? compileOriginal(bulkWeb, mocks).POST : load(bulkWeb, mocks).POST;  mocks["@/lib/api/notification-writes/archive-bulk"] = { POST: web };
   const page = load(bulkPage, mocks).default;
   const markPage = load("src/pages/api/notifications/markAsDone.ts", mocks).default;
   const markWeb = load("src/lib/api/notification-writes/mark-done.ts", mocks).GET;

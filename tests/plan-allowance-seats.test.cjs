@@ -1,19 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, {
-  alias: { "@": path.join(root, "src") }, interopDefault: true, fsCache: false,
-});
-function stub(file, exports) {
-  const filename = path.join(root, file);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-}
+const { loadModule } = require("./helpers/loadModule.cjs");
 let seats;
 let teamOverride;
 let highWater;
 let plan;
-stub("src/lib/prisma.ts", { default: {
+const policy = loadModule("src/app/api/ai/_lib/planAllowancePolicy.ts", {
+  "@/lib/prisma": { default: {
   team: { findUnique: async ({ select }) => {
     if (select.members) assert.equal(select.members.where.status, "Accepted");
     return ({
@@ -24,16 +17,16 @@ stub("src/lib/prisma.ts", { default: {
     } }], ...teamOverride,
   }); } },
   user: { findUnique: async () => ({ uid: "owner" }) },
-} });
-stub("src/lib/flags.ts", { isFeatureEnabled: async () => true });
-stub("src/lib/redis.ts", { getRedis: async () => ({
-  eval: async (_script, _count, key, quantity) => {
-    const next = Math.max(highWater.get(key) ?? 0, Number(quantity)); highWater.set(key, next); return next;
-  },
-  get: async (key) => highWater.get(key) ?? null,
-}) });
-stub("src/app/api/ai/_lib/planGate.ts", { storePlanIdForProject: async () => plan });
-const policy = load(path.join(root, "src/app/api/ai/_lib/planAllowancePolicy.ts"));
+} },
+  "@/lib/flags": { isFeatureEnabled: async () => true },
+  "@/lib/redis": { getRedis: async () => ({
+    eval: async (_script, _count, key, quantity) => {
+      const next = Math.max(highWater.get(key) ?? 0, Number(quantity)); highWater.set(key, next); return next;
+    },
+    get: async (key) => highWater.get(key) ?? null,
+  }) },
+  "@/app/api/ai/_lib/planGate": { storePlanIdForProject: async () => plan },
+});
 test.beforeEach(() => { seats = 1; teamOverride = {}; highWater = new Map(); plan = "Pro"; });
 test("flat $100 deal with fourteen accepted users gets fourteen AI seats, not Stripe quantity one", async () => {
   teamOverride = {

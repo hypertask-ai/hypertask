@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { createJiti } = require("jiti");
+const { loadModule, loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") } });
@@ -28,10 +29,7 @@ function initializer(file, name) {
 }
 
 function evaluate(source, bindings) {
-  const js = ts.transpileModule(`const result = (${source});`, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  return new Function(...Object.keys(bindings), `${js}; return result;`)(...Object.values(bindings));
+  return loadSource(`module.exports = (${source});`, {}, { globals: bindings });
 }
 
 function flagBindings(file, enabled, githubEnabled = false) {
@@ -85,22 +83,16 @@ function paletteGroups(enabled, frequent = {}, contextOptions, githubEnabled = f
 
 function searchCommands(groups, query) {
   let result;
-  const js = ts.transpileModule(read("src/hooks/MultiPages/HTC/useHTC.tsx"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  const exports = {};
-  new Function("require", "exports", js)((specifier) => {
-    if (specifier === "react") return {
+  const useHTC = loadModule("src/hooks/MultiPages/HTC/useHTC.tsx", {
+    react: {
       useCallback: (callback) => callback, useEffect: () => {},
       useState: (initial) => [initial, (value) => { result = value; }],
-    };
-    if (specifier === "@/lib/state") return { useRecoilState: () => [{}] };
-    if (specifier === "@/store") return {};
-    if (specifier === "@/utils/getCurrentUser") return { getCurrentUserFromCookies: () => ({ id: 6 }) };
-    if (specifier.startsWith("@/")) return jiti(path.join(root, "src", specifier.slice(2)));
-    throw new Error(`Unexpected import: ${specifier}`);
-  }, exports);
-  exports.default(groups).onKeyChange({ target: { value: query } });
+    },
+    "@/lib/state": { useRecoilState: () => [{}] },
+    "@/store": {},
+    "@/utils/getCurrentUser": { getCurrentUserFromCookies: () => ({ id: 6 }) },
+  }).default;
+  useHTC(groups).onKeyChange({ target: { value: query } });
   return result.flatMap((group) => group.commandLists);
 }
 
