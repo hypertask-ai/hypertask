@@ -2,6 +2,20 @@ import type { StorePlanKind } from "@/lib/planFromStripePriceId";
 import type { TAiModelOption } from "@/lib/aiModelOptions";
 import type { TByokProviderKey } from "@/lib/aiProviders";
 
+export const PLATFORM_ANTHROPIC_ENV_VAR = "ANTHROPIC_API_KEY";
+export const PLATFORM_ANTHROPIC_CREDIT_ENV_VAR = "ANTHROPIC_MONTHLY_CREDIT_USD";
+export const DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD = 200;
+
+export type PlatformAnthropicCredential = {
+  kind: "platform-anthropic";
+  apiKey: string;
+  fallbackGatewayApiKey?: string;
+  gatewayFundingSource?: "managed" | "shared";
+  anthropicSpentUsd: number;
+  anthropicLimitUsd: number;
+  month: string;
+};
+
 export type AiPayer = "customer" | "hypertask";
 
 export type AnthropicFallbackReason =
@@ -15,6 +29,81 @@ export type GatewayFailureReason =
   | "gateway_error";
 
 export type AiFundingIncidentCause = AnthropicFallbackReason | GatewayFailureReason | "token_pass_unavailable";
+
+export function isPlatformAnthropicCredential(
+  credential: unknown,
+): credential is PlatformAnthropicCredential {
+  return (
+    credential !== null &&
+    typeof credential === "object" &&
+    "kind" in credential &&
+    (credential as { kind?: unknown }).kind === "platform-anthropic"
+  );
+}
+
+export function isVercelAiGatewayKey(apiKey: unknown): apiKey is string {
+  return typeof apiKey === "string" && apiKey.trim().startsWith("vck_");
+}
+
+export function platformAnthropicApiKey(): string | undefined {
+  return process.env[PLATFORM_ANTHROPIC_ENV_VAR]?.trim() || undefined;
+}
+
+export function anthropicMonthlyCreditLimitUsd(): number {
+  const raw = process.env[PLATFORM_ANTHROPIC_CREDIT_ENV_VAR]?.trim();
+  if (!raw) return DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0
+    ? parsed
+    : DEFAULT_ANTHROPIC_MONTHLY_CREDIT_USD;
+}
+
+export function utcMonthBounds(month: string): { start: Date; end: Date } {
+  const [year, monthIndex] = month.split("-").map(Number);
+  return {
+    start: new Date(Date.UTC(year, monthIndex - 1, 1)),
+    end: new Date(Date.UTC(year, monthIndex, 1)),
+  };
+}
+
+export function isCustomerPaidCredential(
+  credential: unknown,
+  sharedGatewayKey = process.env.AI_GATEWAY_API_KEY?.trim(),
+  isManagedGatewayKey?: (key: string) => boolean,
+): boolean {
+  if (!credential) return false;
+  if (isPlatformAnthropicCredential(credential)) return false;
+  if (typeof credential === "object") return true;
+  if (typeof credential !== "string") return false;
+  const trimmed = credential.trim();
+  if (!trimmed) return false;
+  if (sharedGatewayKey && trimmed === sharedGatewayKey) return false;
+  if (isManagedGatewayKey?.(trimmed)) return false;
+  return true;
+}
+
+export function formatUsd(amount: number): string {
+  return `$${amount.toFixed(2)}`;
+}
+
+export function incidentTitle(cause: AiFundingIncidentCause): string {
+  switch (cause) {
+    case "anthropic_credit_exhausted":
+      return "[URGENT] AI fell back to Vercel Gateway: monthly Anthropic credit used up";
+    case "anthropic_key_missing":
+      return "[URGENT] AI fell back to Vercel Gateway: ANTHROPIC_API_KEY is missing";
+    case "anthropic_error":
+      return "[URGENT] AI fell back to Vercel Gateway: direct Anthropic call failed";
+    case "token_pass_unavailable":
+      return "[URGENT] Auto fell back to paid Vercel Gateway: Token Pass unavailable";
+    case "gateway_credit_exhausted":
+      return "[URGENT] Vercel AI Gateway failed: credit exhausted";
+    case "gateway_refusal":
+      return "[URGENT] Vercel AI Gateway failed: request refused";
+    case "gateway_error":
+      return "[URGENT] Vercel AI Gateway failed: provider error";
+  }
+}
 
 export function utcMonthKey(now = new Date()): string {
   const year = now.getUTCFullYear();
