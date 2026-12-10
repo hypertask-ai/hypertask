@@ -1,11 +1,10 @@
 import type { KeyboardEvent, RefObject } from "react";
-import type { IAITaskWriterContainerProps } from "@/models/AI_Task_writer_model";
+import type { IAITaskWriterContainerProps, ITaskWriterAttachment, ITaskWriterProperties, TAiMode } from "@/models/AI_Task_writer_model";
 import type { MobileVisualViewportState } from "@/hooks/General/useMobileVisualViewport";
 import { KeyCodes } from "@/lib/constants/keyboard-handler";
 import { extractTaskProperties, extractTitleAndDescription, type IExtractedTaskProperties } from "@/utils/aiWriterUtils";
 import { recordBoardMemorySignal, shouldLearnBoardMemoryFromAiMode } from "@/lib/ai/boardMemoryClient";
 import { sanitizeAiHtml } from "@/utils/helperFunctions/sanitizeHtml";
-import type { ITaskWriterAttachment, ITaskWriterProperties, TAiMode } from "@/models/AI_Task_writer_model";
 
 export type AITaskWriterContainerProps = IAITaskWriterContainerProps & {
   autoTrigger?: boolean;

@@ -331,7 +331,7 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
   ]);
 
   const handleInputKeydown = useCallback(
-    (e: React.KeyboardEvent) => runWriterKeydown(e, { isApple, isLoading, currentDisplayResponse, isRecording, isByokBlocked, showConfirmationModal, send: onClickHandler }),
+    (e: React.KeyboardEvent) => runWriterKeydown(e, { isApple, isLoading, currentDisplayResponse, isRecording: Boolean(isRecording), isByokBlocked, showConfirmationModal, send: onClickHandler }),
     [isApple, isLoading, isByokBlocked, currentDisplayResponse, onClickHandler, isRecording, showConfirmationModal]
   );
 
