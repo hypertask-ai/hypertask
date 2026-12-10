@@ -1,33 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const source = fs.readFileSync(
-  path.join(root, "src/lib/ai/hyperAiConfirmation.ts"),
-  "utf8",
-);
-const javascript = ts.transpileModule(source, {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
-const loaded = { exports: {} };
-new Function("module", "exports", "require", javascript)(
-  loaded,
-  loaded.exports,
-  (request) => {
-    if (request === "node:crypto") return require("node:crypto");
-    if (request === "@/lib/redis") {
-      return { getRedis: async () => { throw new Error("inject Redis"); } };
-    }
-    throw new Error(`Unexpected import: ${request}`);
-  },
-);
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const {
   invalidateHyperAiCommentOrigin,
@@ -35,7 +8,9 @@ const {
   isUneditedHyperAiComment,
   recordHyperAiCommentOrigin,
   requireHyperAiCommentConfirmation,
-} = loaded.exports;
+} = loadModule("src/lib/ai/hyperAiConfirmation.ts", {
+  "@/lib/redis": { getRedis: async () => { throw new Error("inject Redis"); } },
+});
 
 class MemoryRedis {
   constructor() {

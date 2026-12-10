@@ -1,42 +1,23 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
 const { z } = require("zod");
-const refusal = require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
+const { loadModule } = require("./helpers/loadModule.cjs");
+const refusal = loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } });
 
-const root = path.resolve(__dirname, "..");
 const selfRefusal = "Ask a member of board 15 to run: hypertask project invite 15 --user acting";
 const genericHint = "Access denied. Use a credential with the required scope and confirm membership in the target board.";
 const nextServer = { NextResponse: { json: (body, init) => Response.json(body, init) } };
 
 function load(relativePath, mocks = {}) {
-  const filename = path.join(root, relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-    fileName: filename,
-  }).outputText;
-  const loaded = new Module(filename);
-  loaded.filename = filename;
-  loaded.require = (specifier) => {
-    if (Object.hasOwn(mocks, specifier)) return mocks[specifier];
-    if (specifier === "zod") return { z };
-    if (specifier === "@/lib/api/refusal") return refusal;
-    if (specifier === "next/server") return nextServer;
-    if (specifier === "@/lib/auth/crossTeamContext") return { crossTeamRequestFence: () => null };
-    if (specifier === "@/lib/agents/crossTeam") return { crossTeamAgentsEnabled: async () => false };
-    if (specifier === "@/lib/mcp/agents/selfJoin") return { allowAgentSelfJoin: async () => ({ ok: false, projectId: 15 }) };
-    if (specifier === "@/lib/db/guardedWrite") return load("src/lib/db/guardedWrite.ts");
-    throw new Error(`Unexpected import in ${relativePath}: ${specifier}`);
-  };
-  loaded._compile(javascript, filename);
-  return loaded.exports;
+  return loadModule(relativePath, {
+    zod: { z },
+    "@/lib/api/refusal": refusal,
+    "next/server": nextServer,
+    "@/lib/auth/crossTeamContext": { crossTeamRequestFence: () => null },
+    "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => false },
+    "@/lib/mcp/agents/selfJoin": { allowAgentSelfJoin: async () => ({ ok: false, projectId: 15 }) },
+    ...mocks,
+  }, { cache: new Map() });
 }
 
 function delegation(role, actingBoards = [15], enforce = false) {
