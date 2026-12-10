@@ -420,9 +420,9 @@ const Inbox = ({
     markAsDone, bulkUndoHandler, splitLengths, unsavedCommentDrafts, activeSplit, canArchiveSafe,
   } = useInboxPageRuntime({
     router, queryParams, notifications: _notificationsTQ, trigger, setTrigger, setGlobalFocus, setInitialIndexReset,
-    inboxSearch, visibleNotifications, rows: _notifications, inboxDocument, setRows: _setNotifications,
+    initialIndexReset, inboxSearch, visibleNotifications, rows: _notifications, inboxDocument, setRows: _setNotifications,
     setFirstRows: setNotifications, setSelected: setSelectedInbox, drafts, archiveSafeEnabled, globalFocus,
-    currentUser, queryClient, starTask, archiveNotificationGetter, undoHandler, undoAction, toggleCreateTaskGlobally,
+    currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction, toggleCreateTaskGlobally,
   });
 
   useEffect(() => {

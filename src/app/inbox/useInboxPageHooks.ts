@@ -19,14 +19,15 @@ type Undo = (data: any, toastId: string) => Promise<void>;
 type InboxPageDeps = {
   router: { replace: (url: string) => void }; queryParams: QueryParams; notifications: InboxQueryPayload | undefined;
   trigger: "ShowAll" | undefined; setTrigger: (trigger: "ShowAll" | undefined) => void;
-  setGlobalFocus: SetterOrUpdater<Focus>; setInitialIndexReset: (index: number) => void; inboxSearch: string;
+  setGlobalFocus: SetterOrUpdater<Focus>; setInitialIndexReset: (index: number) => void; initialIndexReset: number;
+  inboxSearch: string;
   visibleNotifications: Rows; rows: INotification[] | undefined; inboxDocument: InboxDocument | null;
   setRows: (rows: Rows) => void; setFirstRows: (rows: INotification[] | undefined) => void;
   setSelected: (notification: INotification | null | undefined) => void; drafts: IUserDraft[];
   archiveSafeEnabled: boolean; globalFocus: Focus; currentUser: IUser; queryClient: QueryClient;
   archiveNotificationGetter: (notification: INotification, mode: TRemoveFromInboxMode, undoHandler: any) => Promise<boolean>;
   undoHandler: Undo; undoAction: (mode: "UNDO_INBOX_ARCHIVE", data: any) => Promise<any> | void;
-  toggleCreateTaskGlobally: (seed?: ReturnType<typeof resolveCreateTaskSeed>) => void;
+  toggleCreateTaskGlobally: (seed?: NonNullable<ReturnType<typeof resolveCreateTaskSeed> | ReturnType<typeof resolveSubTaskSeed>>) => void;
 };
 
 export const useInboxDocumentAndOpening = ({
@@ -51,7 +52,7 @@ export const useInboxDocumentAndOpening = ({
 };
 
 export const useInboxPageRuntime = ({
-  router, queryParams, notifications, trigger, setTrigger, setGlobalFocus, setInitialIndexReset, inboxSearch,
+  router, queryParams, notifications, trigger, setTrigger, setGlobalFocus, setInitialIndexReset, initialIndexReset, inboxSearch,
   visibleNotifications, rows, inboxDocument, setRows, setFirstRows, setSelected, drafts, archiveSafeEnabled,
   globalFocus, currentUser, queryClient, archiveNotificationGetter, undoHandler, undoAction,
   toggleCreateTaskGlobally,
@@ -60,6 +61,7 @@ export const useInboxPageRuntime = ({
     document.getElementById(`tab-${newValue}`)?.scrollIntoView({ behavior: inboxConfig.scroll.desktopBehavior, inline: "center", block: "center" });
     setGlobalFocus({ currSplit: newValue, currIdx: 0 });
     const tab = notifications?.structuredData?.tabs?.[newValue];
+    if (!tab) return;
     const projectIdParam = tab?.projectId != null ? `&projectId=${tab.projectId}` : "";
     const tutorialParams = queryParams?.tutorial === "1" ? "&tutorial=1" : "";
     router.replace(`/inbox?split=${encodeURIComponent(tab.project)}${projectIdParam}${tutorialParams}`);
