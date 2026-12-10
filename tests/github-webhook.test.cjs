@@ -22,6 +22,7 @@ async function withStubbedGithubRoute(stubbedModules, run) {
     "src/utils/controllers/agents/boardMembers.ts",
     "src/lib/agents/visibility.ts",
     "src/lib/pullRequests/syncTaskPullRequests.ts",
+    "src/app/api/webhooks/github/githubWebhookHelpers.ts",
   ])].map((relativePath) => path.join(root, relativePath));
   const routePath = path.join(root, "src/app/api/webhooks/github/route.ts");
   const previous = new Map(
