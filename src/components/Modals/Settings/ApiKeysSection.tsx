@@ -12,19 +12,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { notifyError } from "@/lib/errors/userError";
 import {
-  aiModelDefinitions,
-  aiModelOptions,
-  type TAiModelKey,
-} from "@/lib/aiModelOptions";
-import {
-  AI_GATEWAY_BYOK_PROVIDER,
-  AI_PROVIDERS,
-  BASETEN_BYOK_PROVIDER,
-  BASETEN_MODEL_SLUGS,
   isByokProviderRestrictedInGdprSafeMode,
-  type TAiProviderInfo,
   type TByokProviderKey,
 } from "@/lib/aiProviders";
+import {
+  SAVE_DEBOUNCE_MS,
+  basetenRow,
+  gatewayRow,
+  providerRows,
+  type ByokKeyRow,
+  type CustomInputs,
+  type ProviderRow,
+  type ServerRow,
+  type TestResponse,
+  type TestState,
+} from "./apiKeysSectionHelpers";
 import { teamByokKeysQueryKey } from "@/hooks/useTeamCustomEndpoint";
 import { teamAiProvidersQueryKey, teamOwnerOnlyNotice, useTeamAiProviders } from "@/hooks/useTeamAiProviders";
 import SettingsCard from "./SettingsCard";
@@ -32,107 +34,6 @@ import { settingsActionButtonClass } from "./SettingsBillingRow";
 import SettingsSectionShell from "./SettingsSectionShell";
 import SettingsToggle from "./SettingsToggle";
 import { useSettingsTeam } from "./useSettingsTeam";
-
-const SAVE_DEBOUNCE_MS = 600;
-
-const inputClass =
-  "h-9 w-full border-0 bg-transparent px-2 font-mono text-dense font-medium text-white-black outline-none placeholder:font-sans placeholder:text-text-light-gray focus:bg-active-modal-element disabled:cursor-not-allowed disabled:text-text-light-gray";
-
-const modelChipClass =
-  "rounded-[4px] bg-active-modal-element px-1.5 py-[1px] text-micro font-medium text-text-light-gray";
-
-type ServerRow = {
-  enabled: boolean;
-  alwaysUse?: boolean;
-  hasSecret: boolean;
-  maskedKey: string | null;
-  baseUrl?: string | null;
-  gdprCompliant?: boolean;
-  modelId?: string | null;
-};
-
-type ByokKeyRow = ServerRow & { provider: TByokProviderKey };
-
-type TestResponse = {
-  result: "works" | "invalid" | "no_credit" | "error";
-  status: number | null;
-  model: string;
-  elapsedMs: number;
-};
-
-type TestState = TestResponse | { result: "idle" } | { result: "testing" };
-
-type ProviderRow = {
-  source: TByokProviderKey;
-  label: string;
-  placeholder: string;
-  keyUrl: string;
-  keyUrlLabel: string;
-  badge?: string;
-  chinaHosted?: boolean;
-  gdprNote?: string;
-  requestDestination?: string;
-  modelLabels: string[];
-};
-
-type CustomInputs = {
-  apiKey: string;
-  baseUrl: string;
-  gdprCompliant: boolean;
-  modelId: string;
-};
-
-function modelLabel(modelKey: TAiModelKey) {
-  const option = aiModelOptions.find(
-    (candidate) => candidate.modelKey === modelKey,
-  );
-  return (
-    option?.title.replace(/ (Instant|Thinking|Light|High)$/, "") ?? modelKey
-  );
-}
-
-function providerModelLabels(provider: TAiProviderInfo) {
-  const labels = aiModelDefinitions
-    .filter((model) => model.provider === provider.key)
-    .map((model) => modelLabel(model.key));
-  return [...new Set(labels)];
-}
-
-const gatewayRow: ProviderRow = {
-  source: AI_GATEWAY_BYOK_PROVIDER.byokKey,
-  label: AI_GATEWAY_BYOK_PROVIDER.label,
-  placeholder: AI_GATEWAY_BYOK_PROVIDER.keyPlaceholder,
-  keyUrl: AI_GATEWAY_BYOK_PROVIDER.keyUrl,
-  keyUrlLabel: AI_GATEWAY_BYOK_PROVIDER.keyUrlLabel,
-  modelLabels: ["Entire AI catalog"],
-};
-
-const basetenRow: ProviderRow = {
-  source: BASETEN_BYOK_PROVIDER.byokKey,
-  label: BASETEN_BYOK_PROVIDER.label,
-  placeholder: BASETEN_BYOK_PROVIDER.keyPlaceholder,
-  keyUrl: BASETEN_BYOK_PROVIDER.keyUrl,
-  keyUrlLabel: BASETEN_BYOK_PROVIDER.keyUrlLabel,
-  badge: BASETEN_BYOK_PROVIDER.badge,
-  requestDestination: "Baseten",
-  modelLabels: Object.keys(BASETEN_MODEL_SLUGS).map((key) => modelLabel(key as TAiModelKey)),
-};
-
-const providerRows: ProviderRow[] = AI_PROVIDERS.map((provider) => ({
-  source: provider.byokKey,
-  label: provider.label,
-  placeholder: provider.keyPlaceholder,
-  keyUrl: provider.keyUrl,
-  keyUrlLabel: provider.keyUrlLabel,
-  badge: provider.badge,
-  chinaHosted: provider.chinaHosted,
-  gdprNote: provider.gdprNote,
-  requestDestination: provider.requestDestination,
-  modelLabels:
-    provider.key === "openrouter"
-      ? ["Legacy model routes"]
-      : providerModelLabels(provider),
-}));
 
 function testResultCopy(state: TestState | undefined) {
   if (!state || state.result === "idle") {
