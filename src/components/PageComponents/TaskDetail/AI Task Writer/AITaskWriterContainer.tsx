@@ -190,12 +190,6 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
     [props.presentation, props.EscapeHandler, props.AISaveHandler, currentDisplayResponse, getCurrentResponseItem, clearHistory, setShowConfirmationModal],
   );
 
-  useEffect(() => {
-    const prompt = textAreaRef.current;
-    if (!isMobile || !prompt || document.activeElement !== prompt || !writerViewport) return;
-    prompt.scrollIntoView({ block: "nearest" });
-  }, [isMobile, writerViewport?.bottomInset, writerViewport?.visibleHeight]);
-
   const { regenerateDescriptionSuggestion, handleAIOptionCallback, handleInputKeydown, handleMobileResend } = useAITaskWriterActions({
     props, aiMode, projectId, userPrompt, isLoading, isByokBlocked,
     isRecording: Boolean(isRecording), isUploadingAttachments, isApple, isMobile,
@@ -474,6 +468,12 @@ const AITaskWriterContainer: React.FC<AITaskWriterContainerProps> = (props) => {
       )}
     </>
   ) : null;
+
+  useEffect(() => {
+    const prompt = textAreaRef.current;
+    if (!isMobile || !prompt || document.activeElement !== prompt || !writerViewport) return;
+    prompt.scrollIntoView({ block: "nearest" });
+  }, [isMobile, writerViewport?.bottomInset, writerViewport?.visibleHeight]);
 
   if (isInitializing) {
     return null;
