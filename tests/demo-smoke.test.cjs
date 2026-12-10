@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
+const stubs = {};
 const seedTitles = ["Seed one", "Seed two"];
 const calls = {
   cleanup: [],
@@ -12,34 +12,10 @@ const calls = {
 let taskTitles = [...seedTitles];
 
 function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
-class NextRequest extends Request {}
-
-class NextResponse {
-  static json(body, init) {
-    return new Response(JSON.stringify(body), {
-      ...init,
-      headers: { "content-type": "application/json", ...init?.headers },
-    });
-  }
-}
-
-const nextServerPath = require.resolve("next/server");
-require.cache[nextServerPath] = {
-  id: nextServerPath,
-  filename: nextServerPath,
-  loaded: true,
-  exports: { NextRequest, NextResponse },
-};
+const { NextRequest } = require("next/server");
 
 stubModule("src/lib/cronAuthorization.ts", {
   hasValidCronAuthorization: (authorization, secret) =>
@@ -69,15 +45,7 @@ stubModule("src/lib/prisma.ts", {
 });
 
 process.env.CRON_SECRET = "secret";
-const jiti = require("jiti")(
-  path.join(root, "tests/demo-smoke-jiti.cjs"),
-  {
-    interopDefault: true,
-    alias: { "@": path.join(root, "src") },
-    cache: false,
-  },
-);
-const { GET } = jiti(path.join(root, "src/app/api/cron/demo-smoke/route.ts"));
+const { GET } = loadModule("src/app/api/cron/demo-smoke/route.ts", stubs, { cache: new Map() });
 
 function request(authorized = true) {
   return new NextRequest("https://app.hypertask.ai/api/cron/demo-smoke", {

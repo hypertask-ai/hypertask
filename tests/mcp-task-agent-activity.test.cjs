@@ -1,14 +1,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const path = require('node:path')
-const { createJiti } = require('jiti')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
-const root = path.resolve(__dirname, '..')
+const stubs = {}
 const calls = []
 let ctx, task, rows, rateLimited, dbError
 function stub(relativePath, exports) {
-  const filename = path.join(root, relativePath)
-  require.cache[filename] = { id: filename, filename, loaded: true, exports }
+  stubs[`@/${relativePath.replace(/^src\//, '').replace(/\.ts$/, '')}`] = exports
 }
 stub('src/utils/controllers/projects/getAllIncludes.ts', {
   projectContentAccessWhere: () => ({}),
@@ -34,9 +32,7 @@ stub('src/lib/prisma.ts', {
     },
   },
 })
-const { GET } = createJiti(__filename, {
-  alias: { '@': path.join(root, 'src') }, interopDefault: true,
-})(path.join(root, 'src/app/api/mcp/tasks/[taskId]/agent-activity/route.ts'))
+const { GET } = loadModule('src/app/api/mcp/tasks/[taskId]/agent-activity/route.ts', stubs, { cache: new Map() })
 
 function reset() {
   calls.length = 0

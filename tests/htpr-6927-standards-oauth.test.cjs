@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { root, loader } = require('./htpr-6927-fixtures.cjs')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const flagOff = { '@/lib/flags': { isFeatureEnabled: async () => false } }
 const load = loader(flagOff)
 const { TOOL_NAMES } = load('src/lib/mcp-server/config/tool-metadata.ts')
@@ -17,15 +18,11 @@ test('complete legacy and consolidated catalogs have unique standards-compliant 
   const discovery = ['hypertask_search_tools', 'hypertask_describe_tool']
   validateCatalog([...TOOL_NAMES, ...discovery])
   validateCatalog([...definitions.map((definition) => definition.name), ...discovery])
-  for (const [file, exports] of Object.entries({
-    'src/lib/prisma.ts': { __esModule: true, default: {} },
-    'src/lib/auth/getSessionUser.ts': { getSessionUser: async () => null },
-  })) {
-    const filename = path.join(root, file)
-    require.cache[filename] = { id: filename, filename, loaded: true, exports }
-  }
-  const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false })
-  const actual = jiti(path.join(root, 'src/lib/mcp-server/tools/index.ts')).MCP_TOOLS.map((tool) => tool.name)
+  const actual = loadModule('src/lib/mcp-server/tools/index.ts', {
+    'server-only': {},
+    '@/lib/prisma': { __esModule: true, default: {} },
+    '@/lib/auth/getSessionUser': { getSessionUser: async () => null },
+  }, { cache: new Map() }).MCP_TOOLS.map((tool) => tool.name)
   validateCatalog(actual)
   assert.deepEqual(new Set(actual), new Set(TOOL_NAMES))
   assert.ok(TOOL_NAMES.length > 0)
