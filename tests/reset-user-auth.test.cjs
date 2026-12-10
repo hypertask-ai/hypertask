@@ -1,20 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-let entryId = 0;
 const transfers = [];
 
-function stubModule(relativePath, exports) {
-  const filename = path.join(root, relativePath);
-  delete require.cache[filename];
-  require.cache[filename] = {
-    id: filename,
-    filename,
-    loaded: true,
-    exports,
-  };
+function stubModule(stubs, relativePath, exports) {
+  stubs[`@/${relativePath.replace(/^src\//, "").replace(/\.ts$/, "")}`] = exports;
 }
 
 function response() {
@@ -35,29 +26,22 @@ function response() {
 function loadRoute() {
   transfers.length = 0;
 
-  stubModule("src/lib/prisma.ts", {
+  const stubs = {};
+  stubModule(stubs, "src/lib/prisma.ts", {
     default: {
       user: { findUnique: async () => null },
       project: { count: async () => 0 },
       team: { count: async () => 0 },
     },
   });
-  stubModule("src/utils/controllers/users/resetUserAccount.ts", {
+  stubModule(stubs, "src/utils/controllers/users/resetUserAccount.ts", {
     resetUserAccount: async (...args) => {
       transfers.push(args);
       return { status: 200, json: { message: "Transferred" } };
     },
   });
 
-  const jiti = require("jiti")(
-    path.join(root, `tests/reset-user-auth-jiti-${++entryId}.cjs`),
-    {
-      interopDefault: true,
-      alias: { "@": path.join(root, "src") },
-      cache: false,
-    },
-  );
-  const loaded = jiti(path.join(root, "src/pages/api/resetUser.ts"));
+  const loaded = loadModule("src/pages/api/resetUser.ts", stubs, { cache: new Map() });
 
   return { handler: loaded.default ?? loaded, transfers };
 }

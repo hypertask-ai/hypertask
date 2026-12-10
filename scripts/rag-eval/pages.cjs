@@ -1,4 +1,4 @@
-const { readFileSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const ts = require("typescript");
 
@@ -176,6 +176,7 @@ function createPageReplay({ corpus, tokenize }) {
     "@/lib/prisma": { default: prisma, __esModule: true },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": () => load("src/utils/controllers/turbopuffer/turbopufferHelper.ts"),
+    "./turbopufferFormatHelpers": () => load("src/utils/controllers/turbopuffer/turbopufferFormatHelpers.ts"),
     "@/utils/controllers/search/rankHits": () => load("src/utils/controllers/search/rankHits.ts"),
     "@/lib/turbopuffer": {
       __esModule: true,
@@ -204,6 +205,10 @@ function createPageReplay({ corpus, tokenize }) {
         const stub = stubs[request];
         if (typeof stub === "function") return stub();
         return request === "@/lib/prisma" ? stub.default : stub;
+      }
+      if (file.startsWith("src/utils/controllers/turbopuffer/") && /^\.\/[A-Za-z0-9_-]+$/.test(request)) {
+        const sibling = `src/utils/controllers/turbopuffer/${request.slice(2)}.ts`;
+        if (existsSync(join(__dirname, "../..", sibling))) return load(sibling);
       }
       if (request === "@/utils/controllers/turbopuffer/pageSearch") return load("src/utils/controllers/turbopuffer/pageSearch.ts");
       if (request.startsWith("@/lib/flags/definitions/")) return load(`src/${request.slice(2)}.ts`);
