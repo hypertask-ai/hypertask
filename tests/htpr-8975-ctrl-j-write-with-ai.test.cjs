@@ -101,7 +101,7 @@ test("Ctrl+J that reaches comment, comment edit and description editors opens Wr
   for (const mode of ["create-comment", "read-edit-comments", "read-edit-description"]) {
     const actions = [];
     const { useTaskDetailEditorKeyboard } = loader({
-      "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8173-description-inline-drafts" },
+      "@/hooks/useFlag": { useFlag: () => false },
       "@/lib/state": { useSetRecoilState: () => (value) => actions.push(["commands", value]) },
       "@/store": { showCommandsAtom: "commands" },
       "@/models/enums": { CommandMode: { Command: "command" } },
@@ -219,7 +219,7 @@ function panel(t, { onClose = () => {}, onParentKeyDown } = {}) {
 
 function editorKeyboard(editor, events) {
   const { useTaskDetailEditorKeyboard } = loader({
-    "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8173-description-inline-drafts" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/state": { useSetRecoilState: () => (value) => events.push(["commands", value]) },
     "@/store": { showCommandsAtom: "commands" },
     "@/models/enums": { CommandMode: { Command: "command" } },

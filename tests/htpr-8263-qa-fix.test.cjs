@@ -6,7 +6,7 @@ const { loadModule } = require('./helpers/loadModule.cjs');
 
 const chain = () => ({ configure: () => ({}), extend: () => ({}), create: () => ({}) });
 
-const loadTiptapHook = ({ pathname, flagOn, oneComposer = false }) => {
+const loadTiptapHook = ({ pathname, flagOn }) => {
   const captured = { effects: [], dispatches: 0 };
   const editor = {
     isDestroyed: false,
@@ -16,9 +16,8 @@ const loadTiptapHook = ({ pathname, flagOn, oneComposer = false }) => {
   const stubs = {
     react: { useRef: (initial) => ({ current: initial }), useContext: () => false, useEffect: (fn) => captured.effects.push(fn) },
     'next/navigation': { usePathname: () => pathname },
-    '@/hooks/useFlag': { useFlag: (key) => (key === 'e' ? oneComposer : flagOn) },
+    '@/hooks/useFlag': { useFlag: () => flagOn },
     '@/lib/flags/definitions/htpr-5908-retype-lowercase': { HTPR_5908_RETYPE_LOWERCASE_FLAG: 'c' },
-    '@/lib/flags/definitions/htpr-8824-ai-chat-one-composer': { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG: 'e' },
     '@/lib/contexts/mobileContext': { MobileViewContext: {} },
     '@/components/RTE/Components/AI_Chat/MentionData': { createMentionData: () => ({}) },
     '@/components/RTE/Extensions/LinkableMention': { LinkableMention: chain() },
@@ -55,10 +54,10 @@ test('full-screen placeholder reads Listening... while dictating and redraws on 
   assert.equal(live.captured.dispatches, 1);
 });
 
-test('docked chat keeps its placeholder while dictating', () => {
+test('docked chat keeps its one-composer placeholder while dictating', () => {
   const docked = loadTiptapHook({ pathname: '/tasks', flagOn: true });
   docked.useTiptapForAI({ contextCallback: () => {}, listening: true });
-  assert.equal(docked.captured.placeholder(), 'Focus with CTRL + Q, @ for context');
+  assert.equal(docked.captured.placeholder(), 'Ask anything, @ for context');
   docked.captured.effects.forEach((effect) => effect());
   assert.equal(docked.captured.dispatches, 0);
 });

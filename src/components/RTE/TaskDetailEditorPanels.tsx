@@ -1,9 +1,7 @@
-import { HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG } from "@/lib/flags/definitions/htpr-8173-description-inline-drafts";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { showAIChatInterfaceAtom, showCommandsAtom } from "@/store";
 import { CommandMode } from "@/models/enums";
 
-import { useFlag } from "@/hooks/useFlag";
 import { createPortal } from "react-dom";
 import { useContext, useEffect } from "react";
 import { StaticDescriptionPlaceholderContext } from "../PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/StaticDescriptionPlaceholder";
@@ -37,13 +35,12 @@ function blankCreationDescription(html = "") {
 export function TaskDetailEditorPanels(context: TaskDetailEditorPresentation) {
   const { divIds, handleReadOnlyContentClick, isMbl, id, newCommentAttachments, creatorname, trigger, allowEdit, isRecording, saveInFlight, mode, uploadingDescription, toggleHighlightHandler, createdAt, editor, stack, user, isSelected, handleCallback, sendComment, handleFocus, getAttachments, handleKeydown, handleCommentEscape, inInbox, currentTask, handleTaskOptions, handleFileDrop, filesDropped, resetDropFiles, discardDraft, toggleAiTaskWriter, shouldShowInlineDraftAi, setShouldShowAITaskWriter, setAiTriggerData, inViewObject, hasCommentDraft, audioTiptapCallback, toggleRecording, allowPerks, toggleHighlight, shouldShowAiTaskWriter, shouldShowFullAiTaskWriter, getBackgroundContent, handleEscape, handleAISave, handleTitleAndDescriptionReturn, getDefaultMode, taskWriterOpening, editMode, mobileExistingEditOpen, mobileEditViewport, mobileEditHeight, mobileEditSaving, cancelMobileExistingEdit, chatHandoffOpen, setChatHandoffOpen, showSetLinkModal, setShowSetLinkModal, setLinkHandlerCallback, emojiGifPicker, setEmojiGifPicker } = context;
 
-  const descriptionInlineDrafts = useFlag(HTPR_8173_DESCRIPTION_INLINE_DRAFTS_FLAG);
-  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(descriptionInlineDrafts && mode === "read-edit-description");
+  const sidebarEditWithAi = !((mode === "create-comment" || mode === "read-edit-comments")) && !(mode === "read-edit-description");
   const showAiChatInterface = useRecoilValue(showAIChatInterfaceAtom);
   useEffect(() => {
     if (!sidebarEditWithAi || !showAiChatInterface || !mobileExistingEditOpen) setChatHandoffOpen(false);
   }, [sidebarEditWithAi, showAiChatInterface, mobileExistingEditOpen, setChatHandoffOpen]);
-  const newTaskWindow = mode === "read-edit-description" && !descriptionInlineDrafts;
+  const newTaskWindow = false;
   const setCommands = useSetRecoilState(showCommandsAtom);
   const staticPlaceholder = useContext(StaticDescriptionPlaceholderContext);
   const mainContainer = !editor && mode === "read-edit-description" ? (

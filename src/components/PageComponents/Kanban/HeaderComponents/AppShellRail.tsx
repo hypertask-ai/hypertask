@@ -65,7 +65,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { currentPageActionsAtom } from "@/store/currentPageActions";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7298_STANDALONE_PAGES_FLAG } from "@/lib/flags/definitions/htpr-7298-standalone-pages";
-import { HTPR_7309_PAGES_SCREENS_FLAG } from "@/lib/flags/definitions/htpr-7309-pages-screens";
 import { prefetchInboxQuery } from "@/hooks/Inbox/useGetNotifications";
 import { HTPR_9686_HIDE_LEFT_SIDEBAR_FLAG } from "@/lib/flags/definitions/htpr-9686-hide-left-sidebar";
 import { useLeftSidebarHidden } from "@/hooks/General/useLeftSidebarHidden";
@@ -127,7 +126,6 @@ const AppShellRail = ({
     defaultIconClass = "[.graphite-2_&]:hidden";
   }
   const inboxRowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
-  const pagesScreen = useFlag(HTPR_7309_PAGES_SCREENS_FLAG);
   const standalonePages = useFlag(HTPR_7298_STANDALONE_PAGES_FLAG);
   const pathname = usePathname();
   const pageActions = useRecoilValue(currentPageActionsAtom);
@@ -289,7 +287,7 @@ const AppShellRail = ({
             <Tooltip left={tooltipLeft} bottom={-8} text="Table layout" keyCombination={["3"]} />
           </button>
         </RailItem>
-        {pagesScreen && standalonePages && !isGuest && (
+        {(standalonePages) && !isGuest && (
           <RailItem wide={wide} label="Pages">
             <Link href={boardProject ? `/pages?project_id=${boardProject.id}` : "/pages"}
               aria-label="Go to pages"

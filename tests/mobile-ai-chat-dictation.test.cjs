@@ -643,9 +643,9 @@ test("the phone Message field carries the reused dictation mic and desktop keeps
     );
     assert.ok(
       container
-        .querySelector("[data-ai-chat-recorder-row]")
+        .querySelector("[data-ai-chat-one-row]")
         .querySelector('[data-control="recorder"]'),
-      "desktop keeps the mic in the action row",
+      "desktop keeps the mic in the one-composer row",
     );
   } finally {
     pathname = "/project";

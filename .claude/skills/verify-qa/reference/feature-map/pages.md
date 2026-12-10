@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `pages` Pages.
+- `pages` Pages, served by `src/app/pages/page.tsx`.
 - `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
 - `page-image-gallery` With `htpr-6872-page-image-gallery` on, a plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. Off, the click only places the cursor.
@@ -13,7 +13,7 @@
 Open a ticket, then "Add page" next to "Add sub-tasks", or "New page" in the
 ticket's "Pages (n)" list. The page opens at `https://app.hypertask.ai/page/<publicId>`
 with "Back to task", "Saved" and the version. Typing `@` in a description can
-mention a page. With `htpr-7298-standalone-pages` and `htpr-7309-pages-screens` enabled,
+mention a page. With `htpr-7298-standalone-pages` enabled,
 the left rail's Pages row and Commands → Go to Pages open `/pages`.
 This board / All boards, search and Archived pages narrow the list.
 New page creates a standalone document on the selected board (or asks for a
@@ -72,7 +72,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 
 - A page with no visible ticket crashing the editor or "Back to task"
   pointing nowhere (it should read "Back to Pages" while `htpr-7298-standalone-pages`
-  and `htpr-7309-pages-screens` are both on, and "Back to board" only when one is off).
+  is on, and "Back to board" only when it is off).
 - A page or its title showing on a ticket to someone who cannot open the
   page's board, or counts that include hidden pages.
 - Moving a ticket to another board: a page moves only when that ticket is its

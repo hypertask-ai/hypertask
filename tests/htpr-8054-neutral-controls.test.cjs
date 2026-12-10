@@ -70,9 +70,8 @@ function renderRail({ enabled, wide, pathname, inboxRowFill, board = false }) {
     "@/components/Modals/Settings/settingsNavigation": { useSettingsNavigation: () => ({ openSettings: () => {} }) },
     "@tanstack/react-query": { useQueryClient: () => ({}) },
     "@/store/currentPageActions": { currentPageActionsAtom: "page-actions" },
-    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === inboxFlag ? inboxRowFill : ["pages", "screens"].includes(key) },
+    "@/hooks/useFlag": { useFlag: (key) => key === flag ? enabled : key === inboxFlag ? inboxRowFill : key === "pages" },
     "@/lib/flags/definitions/htpr-7298-standalone-pages": { HTPR_7298_STANDALONE_PAGES_FLAG: "pages" },
-    "@/lib/flags/definitions/htpr-7309-pages-screens": { HTPR_7309_PAGES_SCREENS_FLAG: "screens" },
     "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: inboxFlag },
     "@/hooks/Inbox/useGetNotifications": { prefetchInboxQuery: () => {} },
   };

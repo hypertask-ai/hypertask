@@ -880,10 +880,25 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat, useComposerChatContext: () => chat },
     "../RTE/Components/AudioButton": { default: AudioButton },
     "./AiChatComposerActionRow": { AiChatComposerActionRow: "ActionRow" },
+    "./AiChatOneComposer": { AiChatOneComposerRow: "OneRow", AiChatOneComposerBelowRow: "BelowRow" },
     "next/navigation": { usePathname: () => "/project" },
     "@/lib/state": { useRecoilState: () => [null, noop] },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/ai/chipEvents": { signalAiChip: () => {} },
+  });
+  const { AiChatOneComposerRow } = loadChatComponent("src/components/AI_CHAT/AiChatOneComposer.tsx", {
+    react: { ...hooks, useRef: () => ({ current: null }), useEffect: noop, useMemo: (callback) => callback(), useState: (value) => [value, noop] },
+    "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => chat },
+    "../RTE/Components/AudioButton": { default: AudioButton },
+    "./SendMessageButton": { SendMessageButton: () => null },
+    "@/components/Common/ComposerPlusActions": { ComposerPlusActions: () => null },
+    "@/hooks/MultiPages/useGetAllTeamsMinimal": {},
+    "@/lib/state": {},
+    "@/store": {},
+    "@/utils/aiChat/sortBoardsByRecent": {},
+    "./ChatScopeChip": {},
+    "@/components/Modals/OptionPicker": {},
+    "lucide-react": {},
   });
   const container = document.getElementById("root");
   const root = createRoot(container);
@@ -896,7 +911,9 @@ for (const scenario of ["inactive", "active", "pending-permission"]) test({
     return null;
   }
   const render = (active) => {
-    const recorder = findElement(AI_Tiptap_Container({ active }), "ActionRow").props.recorder;
+    const row = findElement(AI_Tiptap_Container({ active }), "OneRow");
+    assert.ok(row, "exercise the real general composer's row props");
+    const recorder = findElement(AiChatOneComposerRow(row.props), AudioButton);
     assert.ok(recorder, "exercise the real general composer's recorder props");
     assert.equal(recorder.props.active, active ?? true);
     return React.createElement("div", { hidden: active === false }, recorder, active === false ? React.createElement(InactiveKeyProbe) : null);

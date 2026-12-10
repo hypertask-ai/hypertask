@@ -14,9 +14,7 @@ import SlashCommands from "@/components/RTE/Extensions/SlashCommands/SlashComman
 import { useContext, useEffect, useRef } from "react";
 import { MobileViewContext } from "@/lib/contexts/mobileContext";
 import { writingAssistanceEditorProps, LocalWritingAssistance } from "@/components/RTE/writingAssistance";
-import { useFlag } from "@/hooks/useFlag";
 import { SafeSplitBlock } from "@/components/RTE/Extensions/SafeSplitBlock";
-import { HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG } from "@/lib/flags/definitions/htpr-8824-ai-chat-one-composer";
 import { usePathname } from "next/navigation";
 
 const DisableEnter = Extension.create({
@@ -41,10 +39,8 @@ const useTiptapForAI = ({
   projectIdRef.current = projectId;
   const retypeLowercaseRef = useRef(true);
   retypeLowercaseRef.current = true;
-  const oneComposer = useFlag(HTPR_8824_AI_CHAT_ONE_COMPOSER_FLAG);
   const oneComposerRef = useRef(false);
-  if (oneComposer) oneComposerRef.current = true;
-  else oneComposerRef.current = false;
+  oneComposerRef.current = true;
   const isMobileRef = useRef(false);
   isMobileRef.current = useContext(MobileViewContext);
   const pathname = usePathname();
