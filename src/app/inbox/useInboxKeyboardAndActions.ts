@@ -11,6 +11,7 @@ import { getInitialInboxSplitIndex } from "@/lib/inboxSplitSettings";
 import { matchesInboxSearch, resolveInboxGoTarget, resolveInboxTabTarget } from "@/app/inbox/inboxHelpers";
 import { getLearnTutorialStorageKey, LEARN_TUTORIAL_STATE_UPDATED_EVENT, parseLearnTutorialState } from "@/lib/tutorial/learnTutorialState";
 import { updateInboxOptimistically } from "@/lib/inboxSync/optimistic";
+import type { Pages } from "@/hooks/MultiPages/Route/useHypertasksNavigate";
 
 type Rows = INotification[][] | undefined;
 
@@ -20,7 +21,7 @@ type KeyDownDeps = {
   isApple: boolean; isMbl: boolean; commandsOpen: boolean; undoData: any[]; setInboxSearch: (value: string) => void;
   setShowInboxSearch: (value: boolean) => void; lastgClick: { current: number | null }; router: { back: () => void };
   queryClient: Pick<QueryClient, "refetchQueries">; undoHandler: (data: any, toastId: string) => Promise<void>;
-  toggleShowCommands: () => void; navigate: (target: string) => void; navigateTabs: (index: number) => void;
+  toggleShowCommands: () => void; navigate: (page: Pages, payload?: unknown) => void; navigateTabs: (index: number) => void;
   toggleCreateTask: () => void; focus: IGlobalNotificationFocus; tabCount: number;
 };
 
