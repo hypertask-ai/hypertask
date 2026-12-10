@@ -5,7 +5,7 @@ const test = require("node:test");
 const React = require("react");
 const { renderToString } = require("react-dom/server");
 const query = require("@tanstack/react-query");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -17,18 +17,6 @@ let draftReads = [];
 
 const runningTimers = new Map([[1, { startedAt: "2026-10-24T10:00:00.000Z", pausedAt: null, userName: "QA" }]]);
 const timeTotals = new Map([[2, { calculatedAt: "2026-10-24T10:00:00.000Z", runningTimers: [], totalSeconds: 600 }]]);
-
-function Stub(name) {
-  const component = (props) =>
-    React.createElement("i", { "data-stub": name, "data-label": props?.labelValue ?? props?.startedAt ?? undefined });
-  component.displayName = name;
-  return component;
-}
-
-const stubModule = (name) =>
-  new Proxy({ __esModule: true }, {
-    get: (target, key) => (key in target ? target[key] : Stub(`${name}:${String(key)}`)),
-  });
 
 const mocks = {
   react: React,
@@ -60,22 +48,8 @@ for (const mock of Object.values(mocks)) {
   if (typeof mock === "object" && "default" in mock) mock.__esModule = true;
 }
 
-const compiledModules = {};
-function load(relative) {
-  if (compiledModules[relative]) return compiledModules[relative];
-  const compiled = ts.transpileModule(read(relative), {
-    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  const moduleExports = {};
-  compiledModules[relative] = moduleExports;
-  new Function("require", "exports", compiled)((name) => {
-    if (name === "./BoardCardData") return load("src/components/PageComponents/Kanban/KanbanTaskComponents/BoardCardData.tsx");
-    if (name === "@/lib/kanban/cardLabels") return load("src/lib/kanban/cardLabels.ts");
-    if (name in mocks) return mocks[name];
-    return stubModule(name);
-  }, moduleExports);
-  return moduleExports;
-}
+const cache = new Map();
+const load = (relative) => loadModule(relative, mocks, { cache });
 
 const { BoardCardDataProvider, useBoardCardData } = load("src/components/PageComponents/Kanban/KanbanTaskComponents/BoardCardData.tsx");
 const TaskTagsRow = load("src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTagsRow.tsx").default;

@@ -1,22 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
-const routePath = path.join(root, "src/lib/mcp/operations/tasks/context/operation.ts");
-const routeSource = fs.readFileSync(routePath, "utf8");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 function loadRoute(comments) {
-  const javascript = ts.transpileModule(routeSource, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
   let commentQuery;
   const prisma = {
     task: {
@@ -92,13 +78,9 @@ function loadRoute(comments) {
       getProjectWhere: () => ({}),
     },
   };
-  const loaded = new Module(routePath);
-  loaded.filename = routePath;
-  loaded.require = (request) => request === "@/lib/mcp/routeWrapper"
-      ? require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request);
-  loaded._compile(javascript, routePath);
-  return { GET: loaded.exports.GET, getCommentQuery: () => commentQuery };
+  stubs["@/lib/mcp/routeWrapper"] = require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
+  const { GET } = loadModule("src/lib/mcp/operations/tasks/context/operation.ts", stubs);
+  return { GET, getCommentQuery: () => commentQuery };
 }
 
 const createdAt = new Date("2026-09-03T00:00:00.000Z");

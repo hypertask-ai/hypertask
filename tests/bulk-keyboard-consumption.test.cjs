@@ -4,6 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const ts = require("typescript");
 const { JSDOM } = require("jsdom");
+const { loadSource } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
 const cardFile = "src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx";
@@ -26,10 +27,7 @@ function load(file, names, env) {
   }
   visit(source);
   assert.equal(declarations.size, names.length, "all production handlers exist");
-  const compiled = ts.transpileModule(names.map(name => declarations.get(name)).join("\n"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return new Function(...Object.keys(env), `${compiled}\nreturn {${names.join(",")}};`)(...Object.values(env));
+  return loadSource(`${names.map(name => declarations.get(name)).join("\n")}\nmodule.exports = { ${names.join(",")} };`, {}, { globals: env });
 }
 
 function fixture({ selected = true, isApple = false } = {}) {
