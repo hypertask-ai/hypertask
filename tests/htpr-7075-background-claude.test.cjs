@@ -15,9 +15,6 @@ const jiti = require("jiti")(__filename, {
 const catalog = jiti(path.join(root, "src/lib/aiModelOptions.ts"));
 const ladder = jiti(path.join(root, "src/lib/systemModelLadder.ts"));
 const fallback = jiti(path.join(root, "src/app/api/ai/chat/stream/modelFallback.ts"));
-const keys = jiti(path.join(root, "src/lib/flags/keys.ts"));
-const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, "src/lib/flags/definitions.ts"));
-const { FEATURE_FLAG_RELEASE_RISKS } = jiti(path.join(root, "src/lib/flags/releaseRisk.ts"));
 
 const ALL_PROVIDERS_ON = { providers: { openai: true, google: true, deepseek: true, moonshot: true, anthropic: true } };
 const HAIKU_SLUG = "anthropic/claude-haiku-5.5";
@@ -44,15 +41,6 @@ function moduleWithStubs(file, stubs) {
   }, { filename: path.join(root, file) });
   return loaded.exports;
 }
-
-test("the flag is a bugfix flag that defaults to Everyone and has a release-risk entry", () => {
-  assert.equal(keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG, "htpr-7075-background-claude");
-  const definition = FEATURE_FLAG_DEFINITIONS.find((entry) => entry.key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG);
-  assert.equal(definition.kind, "bugfix");
-  assert.equal(definition.shippedOn, "2026-10-10");
-  assert.equal(definition.defaultMode, undefined, "bugfix flags default to Everyone");
-  assert.ok(FEATURE_FLAG_RELEASE_RISKS["htpr-7075-background-claude"]);
-});
 
 test("every system feature resolves to Haiku 5.5 on Anthropic for every team, with the flag on", () => {
   const teams = [
@@ -189,28 +177,26 @@ test("a failed Claude 5.5 model retries on the same model, never an older versio
   assert.equal(fallback.previousModelForFailedStream("claude-haiku-5-5", { status: 404 }, false, false, true)?.model, "gpt-6-luna");
 });
 
-test("the demo board generator uses Haiku 5.5 with the flag on and Luna with it off", async () => {
-  for (const enabled of [true, false]) {
-    const seen = [];
-    const api = moduleWithStubs("src/lib/demo/generateDemoBoard.ts", {
-      "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
-      "./demoAllowance": { demoCapsEnabled: async () => false },
-      zod: require("zod"),
-      ai: {
-        createGateway: () => (id) => { seen.push(id); return { id }; },
-        Output: require("ai").Output,
-        generateText: async (args) => {
-          seen.push(args.providerOptions);
-          return { output: { name: "N", views: [], columns: [{ tasks: [] }, { tasks: [] }, { tasks: [] }] } };
-        },
+test("the demo board generator uses Haiku 5.5", async () => {
+  const seen = [];
+  const api = moduleWithStubs("src/lib/demo/generateDemoBoard.ts", {
+    "@/app/api/ai/_lib/aiUsage": { logAiUsage: async () => {} },
+    "./demoAllowance": { demoCapsEnabled: async () => false },
+    zod: require("zod"),
+    ai: {
+      createGateway: () => (id) => { seen.push(id); return { id }; },
+      Output: require("ai").Output,
+      generateText: async (args) => {
+        seen.push(args.providerOptions);
+        return { output: { name: "N", views: [], columns: [{ tasks: [] }, { tasks: [] }, { tasks: [] }] } };
       },
-      "@/app/api/ai/_lib/planGate": { backgroundClaudeModelEnabled: async (userId) => { seen.push(["flag", userId]); return enabled; } },
-    });
-    await api.generateDemoBoard("test");
-    assert.deepEqual(seen[0], ["flag", null], "evaluated with no user");
-    assert.equal(seen[1], enabled ? HAIKU_SLUG : "openai/gpt-6-luna");
-    assert.equal("openai" in seen[2], !enabled);
-  }
+    },
+    "@/app/api/ai/_lib/planGate": { backgroundClaudeModelEnabled: async (userId) => { seen.push(["flag", userId]); return true; } },
+  });
+  await api.generateDemoBoard("test");
+  assert.deepEqual(seen[0], ["flag", null], "evaluated with no user");
+  assert.equal(seen[1], HAIKU_SLUG);
+  assert.equal("openai" in seen[2], false);
 });
 
 test("getAiDefaultModelContext reports Claude 5.5 mode for the no-user and user paths", async () => {
@@ -252,12 +238,6 @@ for (const [name, file, pattern] of ENTRY_POINTS) {
     assert.match(read(file), pattern);
   });
 }
-
-test("the Claude 5.5 flag reaches every background decision through one server gate", () => {
-  const gate = read("src/app/api/ai/_lib/planGate.ts");
-  assert.match(gate, /export async function backgroundClaudeModelEnabled/);
-  assert.match(gate, /HTPR_7075_BACKGROUND_CLAUDE_FLAG, userId \?\? 0/);
-});
 
 test("the flagged Claude 5.5 paths never name Luna, Gemini or an older Claude as a fallback", () => {
   const fallbackSource = read("src/app/api/ai/chat/stream/modelFallback.ts");

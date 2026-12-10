@@ -6,7 +6,7 @@ import {
   pickEntitlingSubscriptionRow,
   subscriptionStatusGrantsAccess,
 } from "@/lib/subscriptionAccess";
-import { HTPR_7075_BACKGROUND_CLAUDE_FLAG, HTPR_7098_BATCH_BACKGROUND_AI_FLAG } from "@/lib/flags/keys";
+import { HTPR_7098_BATCH_BACKGROUND_AI_FLAG } from "@/lib/flags/keys";
 import {
   getAiModelDefinition,
   isPremiumAiModelDefinition,
@@ -104,7 +104,7 @@ export async function storePlanIdForProject(
 export async function backgroundClaudeModelEnabled(userId: number | null | undefined): Promise<boolean> {
   try {
     const { isFeatureEnabled } = await import("@/lib/flags");
-    return await isFeatureEnabled(HTPR_7075_BACKGROUND_CLAUDE_FLAG, userId ?? 0);
+    return true;
   } catch {
     return false;
   }

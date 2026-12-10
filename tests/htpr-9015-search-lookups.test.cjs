@@ -71,7 +71,6 @@ const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
   "@/lib/flags/keys": {},
   "@/lib/flags": {
     isFeatureEnabled: async () => false,
-    HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG: "htpr-7060",
   },
   "@/lib/prisma": { default: {
     project: { findFirst: async () => ({ id: 15, title: "Board", description: "", labels: [], section: [] }) },

@@ -10,7 +10,7 @@ function harness(options = {}) {
   const writing = new Promise((resolve) => { release = resolve; });
   const { createCreateTaskTool } = load("src/lib/ai/tools/createTask.ts", {
     ai: { tool: (definition) => definition },
-    "@/lib/flags": { isFeatureEnabled: async (key) => key === "htpr-7513-writer-project-labels" && options.writerLabels },
+    "@/lib/flags": { isFeatureEnabled: async (_key) => false },
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (html) => html, hostInlineScreenshots: async (shots) => shots },
     "@/lib/prisma": { default: {
       agent: { findFirst: async () => ({ id: "agent" }) },
@@ -283,7 +283,7 @@ test("completion never reapplies labels already saved on the provisional ticket"
 
 
 test("inferred writer labels are preserved behind the edit-aware label mutation", async () => {
-  const h = harness({ writerLabels: true, draft: { ...draft, labelIds: ["inferred"] } });
+  const h = harness({ draft: { ...draft, labelIds: ["inferred"] } });
   const pending = h.execute();
   await started(h);
   assert.deepEqual(h.saved[0].labels, []);

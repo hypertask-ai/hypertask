@@ -9,7 +9,6 @@ const prompt = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
 const promptParts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts"));
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const failure = load(path.join(root, "src/utils/helperFunctions/describeTaskWriterFailure.ts"));
-const key = "htpr-7060-task-writer-empty-and-research";
 const message = "Could not write this task, try again";
 
 function moduleWithStubs(file, stubs, globals = {}) {
@@ -32,8 +31,8 @@ function moduleWithStubs(file, stubs, globals = {}) {
   return loadedModule.exports;
 }
 
-function harness({ enabled = true, output = "", finishReason = "stop", mode = "task_writer" } = {}) {
-  const checks = [], calls = [];
+function harness({ output = "", finishReason = "stop", mode = "task_writer" } = {}) {
+  const calls = [];
   const editor = {
     ...moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {}),
     ...promptParts,
@@ -48,10 +47,7 @@ function harness({ enabled = true, output = "", finishReason = "stop", mode = "t
       project: { findFirst: async () => ({ id: 7060, section: [], labels: [] }) },
       taskTemplate: { findMany: async () => [] }, section: { findMany: async () => [] },
     } },
-    "@/lib/flags": { HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG: key, isFeatureEnabled: async (flag, userId) => {
-      checks.push([flag, userId]);
-      return flag === key ? enabled : false;
-    } },
+    "@/lib/flags": { isFeatureEnabled: async (_key) => false },
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/lib/ai/composeTaskTarget": {}, "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
@@ -103,7 +99,7 @@ function harness({ enabled = true, output = "", finishReason = "stop", mode = "t
     const response = await route.POST({ json: async () => body });
     return { status: response.status, content: await response.text() };
   }
-  return { post, checks, calls };
+  return { post, calls };
 }
 
 async function clientError(content) {
@@ -152,37 +148,26 @@ async function main() {
           assert.ok(r.content.includes(message));
           assert.deepEqual(await clientError(r.content), { response: message, hasError: true });
         }
-        assert.deepEqual(h.checks.find(([flag]) => flag === key), [key, 985]);
       }
-      const off = await harness({ enabled: false, output }).post(kind);
-      assert.equal(off.status, 200);
-      if (kind === "mcp") assert.equal(JSON.parse(off.content).success, true);
-      else assert.equal(off.content.includes("event: error"), false);
     }
     for (const mode of ["task_writer", "write_with_ai"]) {
-      for (const enabled of [false, true]) {
-        const h = harness({ enabled, output: normal, mode });
-        const r = await h.post(kind);
-        assert.equal(r.status, 200);
-        assert.equal(h.calls[0].instructions.includes("RESEARCH REQUESTS"), enabled && mode === "task_writer");
-        if (kind === "mcp") assert.equal(JSON.parse(r.content).success, true);
-        else assert.equal(r.content, normal);
-        const error = await harness({ output: "", mode }).post(kind);
-        assert.ok(error.content.includes(message));
-      }
+      const h = harness({ output: normal, mode });
+      const r = await h.post(kind);
+      assert.equal(r.status, 200);
+      assert.equal(h.calls[0].instructions.includes("RESEARCH REQUESTS"), mode === "task_writer");
+      if (kind === "mcp") assert.equal(JSON.parse(r.content).success, true);
+      else assert.equal(r.content, normal);
+      const error = await harness({ output: "", mode }).post(kind);
+      assert.ok(error.content.includes(message));
     }
     {
-      for (const enabled of [false, true]) {
-        const h = harness({ enabled, output: normal });
-        await h.post(kind);
-        const instructions = h.calls[0].instructions;
-        assert.equal(instructions.includes("RESEARCH REQUESTS"), enabled);
-        if (enabled) {
-          assert.match(instructions, /goal, questions, sources, deliverable, and acceptance criteria/);
-          assert.match(instructions, /Never perform the research or state findings, rankings, or facts the user did not provide/);
-        }
-        assert.equal(h.calls[0].maxOutputTokens, 16000);
-      }
+      const h = harness({ output: normal });
+      await h.post(kind);
+      const instructions = h.calls[0].instructions;
+      assert.equal(instructions.includes("RESEARCH REQUESTS"), true);
+      assert.match(instructions, /goal, questions, sources, deliverable, and acceptance criteria/);
+      assert.match(instructions, /Never perform the research or state findings, rankings, or facts the user did not provide/);
+      assert.equal(h.calls[0].maxOutputTokens, 16000);
     }
   }
   assert.deepEqual(await clientError(normal), { response: normal, hasError: false });

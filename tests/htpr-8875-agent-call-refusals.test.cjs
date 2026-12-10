@@ -44,7 +44,7 @@ function taskRoutes({ human = false } = {}) {
     '@/lib/mcp/tasks/mappers': { mapTaskToDetail: (task) => task },
     '@/lib/mcp/idempotency/idempotencyStore': { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     '@/lib/prisma': { default: { task: { findMany: async () => [{ title: 'Original', description: '', description_: { content: '' } }] }, user: { findUnique: async () => ({ id: 6, email: 'qa@example.com' }) } } },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'yper4-910-agent-writing' },
+    '@/lib/flags': { isFeatureEnabled: async (_key) => false },
     '@/lib/media/inlineAgentImages.server': { inlineAgentImagesForUser: async (text) => text },
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: (_request, error) => { throw error } },
     '@/lib/mcp/tasks/agentMutationLeaseAdoption': { withAdoptedAgentMutationLease: async (_db, _actor, execute) => execute() },

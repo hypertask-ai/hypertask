@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRecoilValue, useSetRecoilState } from "@/lib/state";
 import { composeTaskOriginalNoteAtom, composeTaskQuestionsTaskIdAtom, composeTaskSkillFollowupAtom, inViewObjectAtom } from "@/store";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG, HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG, HTPR_7978_AI_CHIP_EVENTS_FLAG, HTPR_7979_ACTION_CHIPS_FLAG } from "@/lib/flags/keys";
 
 import { readChatNavigationState, writeChatNavigationState } from "@/lib/aiChat/chatNavigationState";
 
@@ -39,7 +39,6 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   const scrollKey = navigationScrollKey ?? sidebarKey ?? currentSession?.id ?? "";
   const messages = currentSession?.messages ?? [];
   const lastMessage = messages[messages.length - 1];
-  const ticketQuestionsEnabled = useFlag(HTPR_7317_CTRLJ_TICKET_QUESTIONS_FLAG);
   const phoneChatFullscreen = useFlag(HTPR_8032_PHONE_CHAT_FULLSCREEN_FLAG);
   const isMbl = useContext(MobileViewContext);
   const actionChipsEnabled = useFlag(HTPR_7979_ACTION_CHIPS_FLAG);
@@ -62,7 +61,7 @@ export const MessageList: React.FC<MessageListProps> = ({ sidebarKey, active = t
   if (skillFollowupEnabled) pendingFollowup = pendingFollowupState;
   const waitingForSkillFollowup = Boolean(pendingFollowup) &&
     pendingFollowup?.taskId === (viewedTaskId ?? newTicketId);
-  const showTicketQuestions = !waitingForSkillFollowup && ticketQuestionsEnabled && Boolean(newTicketId) && !sessionIsAnotherTicket && (messages.length === 1 || lastMessageIsIntro) &&
+  const showTicketQuestions = !waitingForSkillFollowup && Boolean(newTicketId) && !sessionIsAnotherTicket && (messages.length === 1 || lastMessageIsIntro) &&
     lastMessageLooksLikeIntro;
   let originalNote: string | undefined;
   if (actionChipsEnabled && originalNoteState?.taskId === newTicketId) originalNote = originalNoteState?.note;

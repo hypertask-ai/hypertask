@@ -1,5 +1,5 @@
 import type { AgentTokenTeamScope } from '@/lib/mcp/auth/types';
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
+import { HTPR_7472_TASK_TEMPLATES_FLAG, HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_9046_JEV_DUPLICATE_HINT_FLAG } from "@/lib/flags/keys";
 import { taskWriterDateContext, taskWriterDueDateInstructions } from "@/lib/ai/taskWriterDueDate";
 import type { TaskWriterCustomFieldDefinition } from "@/lib/ai/taskWriterCustomFields";
 import { taskWriteAccessWhere , projectContentAccessWhere } from "@/utils/controllers/projects/getAllIncludes";
@@ -39,7 +39,7 @@ import {
 import { resolveSkills } from "@/app/api/ai/_lib/skills";
 import { getProjectTeamProviderContext } from "@/app/api/ai/_lib/providerGate";
 import { isAiFeatureEnabled } from "@/lib/systemModelLadder";
-import { isFeatureEnabled, HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG } from "@/lib/flags";
+import { isFeatureEnabled } from "@/lib/flags";
 import type { JevDuplicateDraft } from "@/lib/ai/jevDuplicateCheck";
 import { renderPrompt } from "@/lib/ai/prompts/registry";
 import { doneColumnTitles } from "@/lib/doneColumns";
@@ -225,16 +225,14 @@ export async function prepareTaskWriterRun(
     teamScope,
   });
   const loadBoardLabels = async () => {
-    const enabled = body.aiMode === "AiTaskWriter" &&
-      await isFeatureEnabled(HTPR_7513_WRITER_PROJECT_LABELS_FLAG, userId);
+    const enabled = body.aiMode === "AiTaskWriter";
     return enabled ? prisma.label.findMany({
       where: { projectId: body.projectId },
       select: { id: true, value: true },
     }) : undefined;
   };
   const loadBoardFormat = async () => {
-    const enabled = body.aiMode === "AiTaskWriter" &&
-      await isFeatureEnabled(HTPR_7471_WRITER_BOARD_FORMAT_FLAG, userId);
+    const enabled = body.aiMode === "AiTaskWriter";
     const taskTemplatesEnabled = body.aiMode === "AiTaskWriter" &&
       await isFeatureEnabled(HTPR_7472_TASK_TEMPLATES_FLAG, userId);
     const [customInstructions, customFieldDefinitions] = await Promise.all([
@@ -392,7 +390,6 @@ export async function prepareTaskWriterRun(
           `${authoringStyle}\n\n${boardResearchRules}`
         )
       : null;
-  const validateDraft = await isFeatureEnabled(HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG, userId);
   const splitTasks = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter";
   const fixedInstructions = researchInstructions ?? baseInstructions;
   const inlineImages = await isFeatureEnabled(HTPR_7514_INLINE_AGENT_IMAGES_FLAG, userId);
@@ -411,14 +408,13 @@ export async function prepareTaskWriterRun(
   if (splitTasks) {
     suffix += "\n\nFor this New Task request, replace the single HTML output contract with the structured tasks object. Return 1 to 10 tasks, each with a plain-text title and HTML description. Split only when the user's note clearly requests several separate, independently deliverable tasks (for example search focus, CSV export, and a typo fix). Keep sub-steps, acceptance criteria, and implementation details of one deliverable together in exactly one task, even for a long note. If uncertain, return one task. If more than 10 independent tasks are requested, return only the first 10 in request order. Preserve the board's style and all source details within each task; do not invent tasks. Do not include the title in the description.";
   }
-  if (validateDraft && body.aiMode === "AiTaskWriter") {
+  if (body.aiMode === "AiTaskWriter") {
     suffix += `\n\n${TASK_WRITER_RESEARCH_REQUEST_RULE}`;
   }
   if (body.aiMode === "AiTaskWriter" && await isFeatureEnabled(HTPR_9046_JEV_DUPLICATE_HINT_FLAG, userId)) {
     suffix += `\n\n${renderPrompt("task-writer-duplicate-check-rule")}`;
   }
-  const dueDateEnabled = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter" &&
-    await isFeatureEnabled(HTPR_7054_CTRLJ_DUE_DATE_FLAG, userId);
+  const dueDateEnabled = body.requestKind === "compose-task" && body.aiMode === "AiTaskWriter";
   const dueDateContext = dueDateEnabled ? taskWriterDateContext(body.timeZone) : null;
   if (dueDateContext) {
     suffix += `\n\n${taskWriterDueDateInstructions(dueDateContext)}`;
@@ -465,7 +461,7 @@ export async function prepareTaskWriterRun(
     instructions,
     messages,
     allowedImgSrcs,
-    validateDraft,
+    validateDraft: true,
     skills: skillResolution.skills,
     composeSkillsEnabled,
     usageTaskId,

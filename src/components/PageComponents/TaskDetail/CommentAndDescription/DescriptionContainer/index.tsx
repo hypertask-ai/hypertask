@@ -8,8 +8,6 @@ import {
   descriptionContainerId,
 } from "@/lib/constants/TaskDetail";
 import { useDoubleTap } from "@/hooks/MultiPages/useDoubleTap";
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG } from "@/lib/flags/keys";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { useRecoilValue } from "@/lib/state";
 import { currentUserAtom } from "@/store";
@@ -31,7 +29,6 @@ const DescriptionContainer = (
   const _mbl = useContext(MobileViewContext);
   const currentUser = useRecoilValue(currentUserAtom);
   const isGuest = isGuestUser(currentUser);
-  const doubleClickToEdit = useFlag(HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG);
   const { editMode, setCurrentId, currentId, setEditMode, focusOn, hasDraft, hasDraftInit, currentTask } = useTaskContext();
 
   const enterDescriptionEditMode = useCallback(() => {
@@ -64,9 +61,7 @@ const DescriptionContainer = (
   );
   const bind = useDoubleTap(handleDoubleTap, 200, {
     onSingleTap: () => setCurrentId(descriptionContainerId),
-    shouldHandleEvent: doubleClickToEdit
-      ? (event) => isTaskDetailEditTarget(event.target, event.currentTarget)
-      : undefined,
+    shouldHandleEvent: (event) => isTaskDetailEditTarget(event.target, event.currentTarget),
   });
 
   const pressStartRef = useRef(0);
@@ -74,18 +69,18 @@ const DescriptionContainer = (
   const rememberPressStart = useCallback((event: React.MouseEvent) => {
     if (event.detail <= 1) {
       pressStartRef.current = event.timeStamp;
-      pressEditableRef.current = !doubleClickToEdit || isTaskDetailEditTarget(event.target, event.currentTarget);
+      pressEditableRef.current = (isTaskDetailEditTarget(event.target, event.currentTarget));
     }
-  }, [doubleClickToEdit]);
+  }, []);
   const handleDesktopDoubleClick = useCallback(
     (event: React.MouseEvent) => {
       if (isGuest) return;
-      if (doubleClickToEdit && (!pressEditableRef.current || !isTaskDetailEditTarget(event.target, event.currentTarget))) return;
+      if ((!pressEditableRef.current || !isTaskDetailEditTarget(event.target, event.currentTarget))) return;
       if (event.timeStamp - pressStartRef.current > DELIBERATE_DOUBLE_CLICK_MS)
         return;
       editDescriptionHandler();
     },
-    [doubleClickToEdit, editDescriptionHandler, isGuest]
+    [editDescriptionHandler, isGuest]
   );
   const selectDescription = useCallback(
     () => setCurrentId(descriptionContainerId),
@@ -94,7 +89,7 @@ const DescriptionContainer = (
   const handleDesktopClick = useCallback(
     (event: React.MouseEvent) => {
       selectDescription();
-      if (doubleClickToEdit && !isTaskDetailEditTarget(event.target, event.currentTarget)) return;
+      if (!isTaskDetailEditTarget(event.target, event.currentTarget)) return;
 
       const target = event.target;
       const isEditorSurface =
@@ -116,7 +111,7 @@ const DescriptionContainer = (
         editGuestDescriptionHandler();
       }
     },
-    [_mbl, doubleClickToEdit, editGuestDescriptionHandler, isGuest, selectDescription]
+    [_mbl, editGuestDescriptionHandler, isGuest, selectDescription]
   );
 
   return (

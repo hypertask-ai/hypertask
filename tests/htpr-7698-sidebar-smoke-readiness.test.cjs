@@ -151,7 +151,7 @@ test("open waits for browser activity, flags and lane history", async () => {
   const opening = smoke().open(view.page, "Desktop").then(() => { complete = true; });
   await tick();
   assert.equal(complete, false);
-  flags.resolve({ json: async () => ({ flags: { "htpr-7518-agent-sidebar-chats": true, "htpr-7688-past-chats-first": true } }) });
+  flags.resolve({ json: async () => ({ flags: { "htpr-7518-agent-sidebar-chats": true, } }) });
   await tick();
   assert.equal(complete, false);
   activity.resolve({ status: () => 200 });

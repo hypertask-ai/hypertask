@@ -1,0 +1,15 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-6921-slack-marketplace';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-6994-search-esc-leaves';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7044-double-click-to-edit';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7054-ctrlj-due-date';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7060-task-writer-empty-and-research';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7075-background-claude';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7097-deleted-view-leaves-tabs';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7292-shared-account-category';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7471-writer-board-format';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7317-ctrlj-ticket-questions';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7387-search-operator-colours';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7513-writer-project-labels';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7559-enter-runs-search';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7688-past-chats-first';
+DELETE FROM "FeatureFlag" WHERE "key" = 'yper4-910-agent-writing';

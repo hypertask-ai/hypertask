@@ -86,7 +86,6 @@ function picker({ agentsOnly = true, agents = [{ id: "agent", displayName: "Runn
     "@/components/Modals/commands/HTC/commandSelection": { findCommandPosition: noop },
     "@/models/enums": { CommandMode: { GoToAgentChat: 1 } },
     "@/hooks/useFlag": { useFlag: () => false },
-    "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past" },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => ({ sessions: [], hasMoreSessions: false }) },
   };
   const loadedModule = { exports: {} };

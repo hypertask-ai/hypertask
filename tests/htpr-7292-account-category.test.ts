@@ -4,14 +4,12 @@ import { activationHarness } from "./helpers/activation-harness";
 
 process.env.POSTHOG_SERVER_PROJECT_TOKEN = "mock-local-only";
 
-const flag = "htpr-7292-shared-account-category";
 const CUSTOMER = 123;
 const SMOKE_QA = 2343;
 const AGENT = 501;
 
-function harness(shared = true) {
+function harness() {
   const h = activationHarness();
-  h.setFlagEnabled(flag, shared);
   h.users.set(SMOKE_QA, { id: SMOKE_QA, uid: "real_2343", email: "qa-normal@example.test" });
   h.users.set(AGENT, { id: AGENT, uid: "real_501", email: "runner-3@agents.hypertask.ai" });
   h.prisma.project_View = { upsert: async () => ({ default_view_id: 1 }) };
@@ -68,11 +66,6 @@ test("activation eligibility refuses the smoke QA account and still allows custo
   assert.equal(await isActivationEligible(AGENT), true);
 });
 
-test("with the flag off, eligibility keeps its old answer for the smoke QA account", async () => {
-  const { isActivationEligible } = harness(false).load("src/lib/telemetry/activationAnalytics.ts");
-  assert.equal(await isActivationEligible(SMOKE_QA), true);
-});
-
 test("invite events carry the shared category instead of null", async () => {
   for (const [userId, expected] of [[CUSTOMER, "customer"], [AGENT, "internal"]] as const) {
     const h = harness();
@@ -100,14 +93,12 @@ test("legacy activation events gain the shared category", async () => {
 });
 
 test("saved-work board_created labels the smoke QA owner qa instead of customer", async () => {
-  for (const [shared, expected] of [[true, "qa"], [false, "customer"]] as const) {
-    const h = harness(shared);
-    ownBoard(h, SMOKE_QA);
-    await h.load("src/lib/telemetry/savedWorkAnalytics.ts").captureBoardCreated(15, "manual", { userId: SMOKE_QA }, new Date("2026-10-17T12:00:00Z"));
-    await h.drain();
-    assert.equal(h.captures.length, 1);
-    assert.equal(h.captures[0].properties.account_category, expected);
-  }
+  const h = harness();
+  ownBoard(h, SMOKE_QA);
+  await h.load("src/lib/telemetry/savedWorkAnalytics.ts").captureBoardCreated(15, "manual", { userId: SMOKE_QA }, new Date("2026-10-17T12:00:00Z"));
+  await h.drain();
+  assert.equal(h.captures.length, 1);
+  assert.equal(h.captures[0].properties.account_category, "qa");
 });
 
 test("a missing user keeps the caller's category rather than inventing one", async () => {

@@ -1,8 +1,6 @@
 import { isPlanLimitReachedError, planLimitResponse } from "@/lib/planLimits";
 import { hostInlineScreenshots, inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { creationScreenshotCandidates, guaranteeCreationScreenshots } from "@/lib/media/inlineAgentImages";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG } from "@/lib/flags/keys";
-import { isFeatureEnabled } from "@/lib/flags";
 import type { TaskWriterCustomFieldValue } from "@/lib/ai/taskWriterCustomFields";
 import { tool } from "ai";
 import { z } from "zod";
@@ -238,8 +236,7 @@ export function createCreateTaskTool(context: ToolContext) {
             }), user.id, actingAgentId, abortSignal, undefined, publishTicket);
             if (!draft.success) throw new Error(draft.error);
             if (!draft.title?.trim()) throw new Error("Task Writer returned an empty title. Try again.");
-            if (!labels.length && draft.labelIds?.length &&
-                await isFeatureEnabled(HTPR_7513_WRITER_PROJECT_LABELS_FLAG, user.id)) {
+            if (!labels.length && draft.labelIds?.length) {
               labels = draft.labelIds;
             } else if (input.labels?.length && draft.brainLabelIds?.length && !input.labels.some((id) => draft.brainLabelIds!.includes(id))) {
               const writerBrainLabel = draft.labelIds?.find((id) => draft.brainLabelIds!.includes(id));

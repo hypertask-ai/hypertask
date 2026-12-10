@@ -20,7 +20,6 @@ import SwipeableCommentRow from "./SwipeableCommentRow";
 import { Reply } from "lucide-react";
 import { useFlag } from "@/hooks/useFlag";
 import { HTPR_7724_BLOCKER_COMMENT_FLAG } from "@/lib/flags/definitions/htpr-7724-blocker-comment";
-import { HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG } from "@/lib/flags/keys";
 import { isTaskDetailEditTarget } from "@/lib/taskDetailEditTarget";
 import { isCommentCreatedByUser } from "@/lib/htc/isCommentCreatedByUser";
 import CommentReactions from "./CommentReactions";
@@ -82,14 +81,11 @@ const CommentsContainer = () => {
     useDescriptionAndCommentsContext();
   const [currentUser, _setCurrentUser] = useRecoilState(currentUserAtom);
   const [, setShowCommands] = useRecoilState(showCommandsAtom);
-  const doubleClickToEdit = useFlag(HTPR_7044_DOUBLE_CLICK_TO_EDIT_FLAG);
   const blockerCommentEnabled = useFlag(HTPR_7724_BLOCKER_COMMENT_FLAG);
   const isBlocker = blockerCommentEnabled && !comment.activity && currentTask?.blockerCommentId === Number(comment.id);
   const bind = useDoubleTap(handleDoubleTap, 200, {
     onSingleTap: handleSingleTap,
-    shouldHandleEvent: doubleClickToEdit
-      ? (event) => isTaskDetailEditTarget(event.target, event.currentTarget)
-      : undefined,
+    shouldHandleEvent: (event) => isTaskDetailEditTarget(event.target, event.currentTarget),
   });
 
   function handleDoubleTap() {
@@ -109,12 +105,12 @@ const CommentsContainer = () => {
         id: comment.id,
         collapsed: isStacked,
         at: event.timeStamp,
-        editable: !doubleClickToEdit || isTaskDetailEditTarget(event.target, event.currentTarget),
+        editable: isTaskDetailEditTarget(event.target, event.currentTarget),
       };
   }
   function handleDesktopDoubleClick(event: React.MouseEvent) {
     const pressStart = pressStartRef.current;
-    if (doubleClickToEdit && (!pressStart.editable || !isTaskDetailEditTarget(event.target, event.currentTarget))) return;
+    if ((!pressStart.editable || !isTaskDetailEditTarget(event.target, event.currentTarget))) return;
     if (pressStart.id !== comment.id) return;
     if (pressStart.collapsed) return;
     if (event.timeStamp - pressStart.at > DELIBERATE_DOUBLE_CLICK_MS) return;

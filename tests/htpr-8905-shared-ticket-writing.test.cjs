@@ -53,11 +53,7 @@ function appCreate() {
     isAgentAssignee: () => false,
   };
   const stubs = {
-    "@/lib/flags": stubFlags({
-      "htpr-7054-ctrlj-due-date": true,
-      "htpr-7471-writer-board-format": true,
-      "htpr-7513-writer-project-labels": true,
-    }),
+    "@/lib/flags": stubFlags(),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/lib/api/task-writes/create-global-effects": effects,
     "./create-global-effects": effects,
@@ -109,7 +105,7 @@ function toolCreate() {
     "@/lib/mcp/tasks/mappers": { mapTaskToDetail: (task) => task },
     "@/lib/mcp/idempotency/idempotencyStore": { normalizeIdempotencyKey: () => null, withIdempotency: async (_op, _user, _key, _body, write) => write(), IdempotencyAccessError: class extends Error {}, IdempotencyInProgressError: class extends Error {} },
     "@/lib/prisma": { default: { task: { findMany: async () => [] }, user: { findUnique: async () => ({ id: 6, email: "qa@example.com" }) }, label: { findMany: async () => [] } } },
-    "@/lib/flags": stubFlags({ "yper4-910-agent-writing": true }),
+    "@/lib/flags": stubFlags(),
     "@/lib/media/inlineAgentImages.server": { inlineAgentImagesForUser: async (text) => text },
     "@/utils/helperFunctions/sanitizeRichHtml": { sanitizeRichHtml: (text) => text },
     "@/lib/mcp/operationContext": { getMcpOperationContext: async () => ({}) },

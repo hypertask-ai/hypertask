@@ -14,7 +14,7 @@ function fixture({ mobile = false, parallel = true, sidebar = true, targetKind =
   let streams, select, refresh, minimize, current = "A", minimized = false;
   const mocks = {
     "next/navigation": { usePathname: () => "/project", useSearchParams: () => parameters, useRouter: () => ({ push: noop }) },
-    "@/hooks/useFlag": { useFlag: key => key === "htpr-7688-past-chats-first" },
+    "@/hooks/useFlag": { useFlag: () => false },
     "@/hooks/General/useAiChatOpenPreferences": { useAiChatOpenPreferences: () => ({ enabled: false, values: {}, setPreference() {} }) },
     "@/lib/contexts/Multipages/AI_Agent/AI_Agent_Chat_Context": { useAiChatContext: () => React.useContext(Chat) },
     "@/lib/contexts/mobileContext": { MobileViewContext: Mobile },

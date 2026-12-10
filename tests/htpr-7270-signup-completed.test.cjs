@@ -55,7 +55,7 @@ function harness({ enabled = true, redisFailure = false, existing = false } = {}
   const aliases = {
     ...straightBoardRouteStubs,
     '@/lib/redis': { getRedis: async () => { if (redisFailure) throw new Error('Redis down'); return redis } },
-    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, HTPR_7292_SHARED_ACCOUNT_CATEGORY_FLAG: 'htpr-7292-shared-account-category', FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
+    '@/lib/flags': { isFeatureEnabled: async (key, id) => { if (key === 'htpr-7553-email-straight-board') return false; calls.flags.push([key, id]); return enabled }, FEATURE_FLAG_QA_USER_ID: 985, FEATURE_FLAG_OWNER_USER_ID: 6 },
     '@/lib/prisma': {
       user: { create: async () => { accountExists = true; return user }, findFirst: async () => accountExists ? user : null, findUnique: async () => user, update: async () => user },
       googleAccount: { findFirst: async () => null },
@@ -302,7 +302,6 @@ for (const [id, email, category] of [[985, 'qa@example.test', 'qa'], [6, 'owner@
     Object.assign(h.user, { id, email })
     record(h); await h.drain()
     assert.equal(h.captures[0].properties.account_category, category)
-    assert.deepEqual(h.calls.flags, [['htpr-7292-shared-account-category', id]])
   })
 }
 

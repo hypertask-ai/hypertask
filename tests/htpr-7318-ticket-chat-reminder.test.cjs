@@ -138,7 +138,6 @@ async function withReminder(options, check) {
       ...mocks,
       "@/lib/errors/userError": { notifyError: () => {} },
       "@/lib/flags/definitions/htpr-7800-skill-runs-in-sidebar": { HTPR_7800_SKILL_RUNS_IN_SIDEBAR_FLAG: skillFlag },
-      "@/lib/flags/definitions/htpr-7688-past-chats-first": { HTPR_7688_PAST_CHATS_FIRST_FLAG: "past-chats" },
       "@/app/agents/chat/AgentChatClient": { default: () => React.createElement("div", { "data-external-chat": true }) },
       "@/lib/agents/chatDrafts": { readDraft: () => "", writeDraft: noop },
       "@/lib/agents/chatViewerState": { getNativeSidebarChat: () => nativeTarget, setNativeSidebarChat: target => { nativeTarget = target; } },

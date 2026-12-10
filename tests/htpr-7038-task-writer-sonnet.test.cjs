@@ -43,14 +43,13 @@ function moduleWithStubs(file, stubs) {
   return loadedModule.exports;
 }
 
-function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, background = false, failFirst = false } = {}) {
+function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = false, agentByok = false, agentId = null, unavailable = false, settings = {}, haiku = false, failFirst = false } = {}) {
   const checks = [], calls = [], reservations = [], agentLookups = [], usage = [], observations = [];
   let preferenceReads = 0;
   const flags = { isFeatureEnabled: async (key, id) => {
     checks.push([key, id]);
     assert.notEqual(key, "htpr-7038-task-writer-sonnet");
     if (key === "htpr-9019-saved-model-auto") return savedAuto;
-    if (key === keys.HTPR_7075_BACKGROUND_CLAUDE_FLAG) return background;
     return false;
   } };
   const prisma = { __esModule: true, default: {
@@ -321,13 +320,13 @@ async function main() {
   assert.ok(agentFallback.usage.length > 0);
   assert.ok(agentFallback.usage.every((row) => row.userId === userId && row.agentId === "fixture-agent"));
   for (const teamByok of [false, true]) {
-    const retried = harness({ background: true, plan: "Pro", teamByok, failFirst: true });
+    const retried = harness({ plan: "Pro", teamByok, failFirst: true });
     assert.equal((await retried.post("app")).status, 200);
     assert.equal(retried.calls.length, 2);
     assert.equal(retried.calls[1].modelId, retried.calls[0].modelId);
     assert.equal(retried.calls[1].credential, retried.calls[0].credential);
     assert.match(retried.calls[1].modelId, /claude-sonnet-5[.-]5$/);
-    const failing = harness({ background: true, plan: "Pro", teamByok, unavailable: true });
+    const failing = harness({ plan: "Pro", teamByok, unavailable: true });
     await failing.post("app").catch(() => null);
     assert.ok(failing.calls.length >= 1);
     assert.ok(failing.calls.every((call) => /claude-sonnet-5[.-]5$/.test(call.modelId)), failing.calls.map((call) => call.modelId).join());
