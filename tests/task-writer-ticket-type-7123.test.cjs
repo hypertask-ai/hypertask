@@ -1,41 +1,16 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const root = path.resolve(__dirname, "..");
-const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
-const prompt = load(path.join(root, "src/app/api/ai/_lib/taskWriterPrompt.ts"));
-const promptParts = load(path.join(root, "src/app/api/ai/_lib/editorAiPrompts.ts"));
-const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
+const { loadModule } = require("./helpers/loadModule.cjs");
+const prompt = loadModule("src/app/api/ai/_lib/taskWriterPrompt.ts");
+const promptParts = loadModule("src/app/api/ai/_lib/editorAiPrompts.ts");
+const properties = loadModule("src/app/api/ai/_lib/taskWriterProperties.ts");
 const MARKER = "TICKET TYPE MARKER";
 const typeSpan = (value) => `<span id="ai-generated-task-type" style="display:none">${value}</span>`;
 const { Output } = require("ai");
 
-function moduleWithStubs(file, stubs, globals = {}) {
-  const filename = path.join(root, file);
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
-  }).outputText;
-  const loadedModule = { exports: {} };
-  vm.runInNewContext(code, {
-    module: loadedModule, exports: loadedModule.exports,
-    require: (id) => {
-      if (id in stubs) return stubs[id];
-      if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-      if (id.startsWith("@/") || id.startsWith("./")) return {};
-      return require(id);
-    },
-    ReadableStream, Response, TextEncoder, TextDecoder, Error, AbortController,
-    console: { log() {}, info() {}, warn() {}, error() {} }, ...globals,
-  }, { filename });
-  return loadedModule.exports;
-}
-
 function harness({ output = "", tasks, finishReason = "stop", mode = "task_writer", requestKind } = {}) {
   const checks = [], calls = [];
   const editor = {
-    ...moduleWithStubs("src/app/api/ai/_lib/editorAi.ts", {}),
+    ...loadModule("src/app/api/ai/_lib/editorAi.ts", {}),
     ...promptParts,
     selectTaskWriterModel: async () => ({ model: {}, modelId: "fixture-model", usageProvider: "fixture", settings: { maxOutputTokens: 16000 } }),
     retrieveTaskWriterContext: async () => "", createDocumentAttachmentSummary: () => "",
@@ -43,7 +18,7 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     sseFrame: (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
     SSE_HEADERS: {}, errorMessage: (error) => error.message,
   };
-  const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {
+  const run = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async () => ({ id: 7123, section: [], labels: [] }) },
       taskTemplate: { findMany: async () => [] }, section: { findMany: async () => [] },
@@ -57,7 +32,7 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     "@/lib/ai/composeTaskTarget": {}, "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },
-    "@/lib/ai/prompts/registry": load(path.join(root, "src/lib/ai/prompts/registry.ts")),
+    "@/lib/ai/prompts/registry": loadModule("src/lib/ai/prompts/registry.ts"),
     "@/lib/ai/taskWriterUrgency": { noteIsUrgent: () => false, taskWriterUserNote: () => "" },
     "@/lib/ai/taskWriterBrainLabels": { brainLabelsFromBoard: () => ({ ids: new Set(), enforceBrainLabel: (ids) => ids }) },
     "@/app/api/ai/_lib/editorAi": editor,
@@ -90,9 +65,9 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     "@/lib/mcp/routeWrapper": { wrapMcpRoute: (handler) => handler, validateMcpRouteAuth: async () => ({ user: { id: 985 } }), checkMcpRouteRateLimit: async () => null },
     "@/lib/mcp/auth": {}, "@/lib/ai/taskWriterDuplicateGuard": { taskTitleFromBrief: () => "Research Paperclip" },
     "@/lib/errors/reportError": { reportError: async () => {} },
-    "@/lib/ai/taskWriterTicketType": load(path.join(root, "src/lib/ai/taskWriterTicketType.ts")),
+    "@/lib/ai/taskWriterTicketType": loadModule("src/lib/ai/taskWriterTicketType.ts"),
   };
-  stubs["@/app/api/ai/_lib/taskWriterDraft"] = moduleWithStubs("src/app/api/ai/_lib/taskWriterDraft.ts", {
+  stubs["@/app/api/ai/_lib/taskWriterDraft"] = loadModule("src/app/api/ai/_lib/taskWriterDraft.ts", {
     ...stubs,
     "./modelProvider": stubs["@/app/api/ai/_lib/modelProvider"],
     "./editorAi": editor,
@@ -100,7 +75,7 @@ function harness({ output = "", tasks, finishReason = "stop", mode = "task_write
     "./taskWriterProperties": properties,
   });
   async function post(kind) {
-    const route = moduleWithStubs(kind === "app" ? "src/app/api/ai/task-writer/route.ts" : "src/app/api/mcp/ai/task-writer/route.ts", stubs);
+    const route = loadModule(kind === "app" ? "src/app/api/ai/task-writer/route.ts" : "src/app/api/mcp/ai/task-writer/route.ts", stubs);
     const body = kind === "mcp" ? { project_id: 7123, prompt: "Analyze Paperclip", mode }
       : { projectId: 7123, PROMPT: "Analyze Paperclip", aiMode: mode === "task_writer" ? "AiTaskWriter" : "WriteWithAI", ...(requestKind ? { requestKind } : {}) };
     const response = await route.POST({ json: async () => body });

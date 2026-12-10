@@ -1,29 +1,20 @@
 const { withStubs } = require("./helpers/stub-map.cjs");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const { loadModule, root } = require("./helpers/loadModule.cjs");
 const path = require("node:path");
 const test = require("node:test");
-const ts = require("typescript");
 
-const root = path.resolve(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
 
 function load(file, stubs) {
   stubs = withStubs({ "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: () => {} } }, stubs);
-  const source = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", source)(mod, mod.exports, (request) => {
-    if (request === "@/lib/mcp/routeWrapper") return require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
-    assert.ok(request in stubs, `Unexpected import: ${request}`);
-    return stubs[request];
-  });
-  return mod.exports;
+  let routeWrapper;
+  return loadModule(file, new Proxy(stubs, {
+    has: (_, request) => request === "@/lib/mcp/routeWrapper" || request in stubs,
+    get: (_, request) => (request === "@/lib/mcp/routeWrapper"
+      ? (routeWrapper ??= require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs))
+      : stubs[request]),
+  }));
 }
 
 const canvas = jiti(path.join(root, "src/utils/controllers/pages/htmlCanvas.ts"));
