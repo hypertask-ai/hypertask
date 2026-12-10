@@ -1,14 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("node:path");
-
-const root = path.resolve(__dirname, "..");
-let loadId = 0;
-
-const stubModule = (relativePath, exports) => {
-  const filename = path.join(root, relativePath);
-  require.cache[filename] = { id: filename, filename, loaded: true, exports };
-};
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const load = ({ fenceMiss, graftMiss = false, ok = true }) => {
   const writes = [];
@@ -59,33 +51,23 @@ const load = ({ fenceMiss, graftMiss = false, ok = true }) => {
     $transaction: async (operation) => operation(prisma),
   };
 
-  const files = [
-    "src/lib/prisma.ts",
-    "src/lib/mcp/webhooks/delivery.ts",
-    "src/lib/mcp/webhooks/queue.ts",
-    "src/lib/mcp/webhooks/outboxDelivery.ts",
-  ];
-  for (const file of files) delete require.cache[path.join(root, file)];
-  stubModule("src/lib/prisma.ts", { default: prisma });
-  stubModule("src/lib/mcp/webhooks/delivery.ts", {
-    postSignedWebhook: async () => ({
-      ok,
-      statusCode: ok ? 200 : 500,
-      error: ok ? null : "boom",
-      durationMs: 42,
-    }),
-  });
-  stubModule("src/lib/mcp/webhooks/queue.ts", {
-    queueBoardWebhookDelivery: async () => ({}),
-  });
-
-  const jiti = require("jiti")(
-    path.join(root, `tests/board-webhook-lease-fence-${++loadId}.cjs`),
-    { interopDefault: true, alias: { "@": path.join(root, "src") }, cache: false },
-  );
+  const stubs = {
+    "@/lib/prisma": { default: prisma },
+    "./delivery": {
+      postSignedWebhook: async () => ({
+        ok,
+        statusCode: ok ? 200 : 500,
+        error: ok ? null : "boom",
+        durationMs: 42,
+      }),
+    },
+    "./queue": {
+      queueBoardWebhookDelivery: async () => ({}),
+    },
+  };
   return {
     writes,
-    module: jiti(path.join(root, "src/lib/mcp/webhooks/outboxDelivery.ts")),
+    module: loadModule("src/lib/mcp/webhooks/outboxDelivery.ts", stubs, { cache: new Map() }),
   };
 };
 
