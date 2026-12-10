@@ -27,7 +27,6 @@ export const LEGACY_MAX_LINES = {
   "src/components/RTE/TiptapCreateTaskModal.tsx": 1310,
   "src/components/commandDispatcher.ts": 1050,
   "src/components/notifications/inboxSplit/index.tsx": 1066,
-  "src/components/sidebars/leftSidebar.tsx": 975,
   "src/lib/ai/prompts/definitions.ts": 1441,
   "src/lib/mcp/operations/comments/operation.ts": 1270,
   "src/lib/mcp/operations/tasks/operation.ts": 949,
