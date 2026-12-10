@@ -64,7 +64,7 @@ async function pick({ mode = "create-comment", base = false, keyboard = false, t
   const { useTaskDetailEditorEvents } = load("src/components/RTE/useTaskDetailEditorEvents.tsx");
   function Events() {
     useTaskDetailEditorEvents({
-      mode, id: targetId, currentTask: { id: 123 }, divIds: {}, suggestReplyAbortRef: {},
+      editor, mode, id: targetId, currentTask: { id: 123 }, divIds: {}, suggestReplyAbortRef: {},
       setShouldShowAITaskWriter: value => { writer = value; },
       setAiTriggerData: value => { trigger = value; },
     });

@@ -223,7 +223,7 @@ test("background history refreshes preserve the mounted cached detail, but route
   const Detail = () => null;
   const mocks = {
     "react-dom": { flushSync: callback => callback() },
-    "react": { Suspense: require("react").Suspense, useMemo: (factory) => factory(), useRef: value => value === undefined ? previousLocation : { current: value }, useState: () => [Detail], useEffect: () => {}, useSyncExternalStore: () => pathname },
+    "react": { Suspense: require("react").Suspense, useMemo: (factory) => factory(), useRef: value => value === undefined ? previousLocation : { current: value }, useState: (initial) => [typeof initial === "function" ? Detail : initial, () => {}], useEffect: () => {}, useSyncExternalStore: () => pathname },
     "react/jsx-runtime": require("react/jsx-runtime"),
     "next/navigation": { usePathname: () => pathname, useRouter: () => ({}) },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
