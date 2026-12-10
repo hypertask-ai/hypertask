@@ -1,33 +1,16 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const ts = require('typescript')
 const jwt = require('jsonwebtoken')
 const { NextRequest } = require('next/server')
 
 const { emailStraightBoardStubs } = require('./helpers/stub-map.cjs')
-const root = path.resolve(__dirname, '..')
+const { loadModule } = require('./helpers/loadModule.cjs')
 const testSecret = 'htpr-7032-unit-test-signing-key'
 
-function loadTs(relativePath, aliases = {}) {
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const source = fs.readFileSync(path.join(root, relativePath), 'utf8')
-  const javascript = ts.transpileModule(source, {
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText
-  const module_ = { exports: {} }
-  new Function('require', 'module', 'exports', 'process', javascript)(
-    specifier => aliases[specifier] ?? require(specifier),
-    module_,
-    module_.exports,
-    { env: { JWT_SECRET: testSecret, RESEND_API_KEY: 'unit-test-no-network' } },
-  )
-  return module_.exports
+function loadTs(relativePath, stubs = {}) {
+  return loadModule(relativePath, stubs, {
+    globals: { process: { env: { JWT_SECRET: testSecret, RESEND_API_KEY: 'unit-test-no-network' } } },
+  })
 }
 
 function harness(t, { existingUser = null, modes = {} } = {}) {

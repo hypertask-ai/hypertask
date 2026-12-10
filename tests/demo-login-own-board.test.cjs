@@ -3,8 +3,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript')
 const { NextRequest } = require('next/server')
+const { loadModule } = require('./helpers/loadModule.cjs')
 
 const root = path.resolve(__dirname, '..')
 const flagKey = 'htpr-7035-demo-login-own-board'
@@ -21,15 +21,7 @@ function loadTs(relativePath, aliases) {
     '@/lib/auth/signupAttributionContext': { createSignupContext: async () => null, consumeSignupContext: async () => null, consumeSignupCookie: async () => null, consumeGoogleSignupContext: async () => null, bindSignupCodeContext: async () => {}, takeSignupCodeContext: async () => null },
   }, aliases)
 
-  if (/src\/lib\/flags\/(?:keys|definitions)\.ts$/.test(relativePath)) return require("./helpers/flag-files.cjs").load(relativePath);
-  const javascript = ts.transpileModule(fs.readFileSync(path.join(root, relativePath), 'utf8'), {
-    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-  }).outputText
-  const loaded = { exports: {} }
-  new Function('require', 'module', 'exports', javascript)(
-    (specifier) => aliases[specifier] ?? require(specifier), loaded, loaded.exports,
-  )
-  return loaded.exports
+  return loadModule(relativePath, aliases, { cache: new Map() })
 }
 
 function makeHarness({ existing = true, membershipOnly = false, flagMode = 'EVERYONE', previousBoard = `project-${demoBoardId}|&|`, extraOwnedBoard = false, archivedLastBoard = false, teamlessLastBoard = false, failFlag = false } = {}) {

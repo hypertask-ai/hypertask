@@ -2,24 +2,21 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const vm = require("node:vm");
-const ts = require("typescript");
-const { createJiti } = require("jiti");
-const { withModelProviderModules } = require("./helpers/model-provider-modules.cjs");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
 const root = path.resolve(__dirname, "..");
-const load = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false, interopDefault: true });
+const load = (file) => loadModule(file);
 const key = "htpr-7076-prompt-cache";
-const cache = load(path.join(root, "src/app/api/ai/_lib/promptCache.ts"));
-const { modelCostUsd } = load(path.join(root, "src/app/api/ai/_lib/sharedAllowance.ts"));
-const registry = load(path.join(root, "src/lib/ai/prompts/registry.ts"));
-const { isHaiku55Model, isHaiku45Model, resolveHaikuModelId } = load(path.join(root, "src/lib/aiModelOptions.ts"));
+const cache = load("src/app/api/ai/_lib/promptCache.ts");
+const { modelCostUsd } = load("src/app/api/ai/_lib/sharedAllowance.ts");
+const registry = load("src/lib/ai/prompts/registry.ts");
+const { isHaiku55Model, isHaiku45Model, resolveHaikuModelId } = load("src/lib/aiModelOptions.ts");
 
 const LONG = "Fixed writer instructions. ".repeat(100);
 const CACHE_OPTIONS = { anthropic: { cacheControl: { type: "ephemeral" } } };
 
 test("prompt cache rollout is permanent and the stored rollout is retired", () => {
-  const keys = load(path.join(root, "src/lib/flags/keys.ts"));
+  const keys = load("src/lib/flags/keys.ts");
   assert.equal(Object.hasOwn(keys, "HTPR_7076_PROMPT_CACHE_FLAG"), false);
   assert.ok(!Object.values(keys).includes(key));
   assert.equal(fs.existsSync(path.join(root, "src/lib/flags/definitions", `${key}.ts`)), false);
@@ -84,12 +81,8 @@ function tracingHarness() {
   };
   stubs["./tokenPassFallback"] = { createTokenPassFallbackMiddleware: () => ({ specificationVersion: "v4" }) };
   stubs["@/app/api/ai/_lib/aiFunding"] = require("./helpers/ai-funding-stub.cjs").createAiFundingStub(stubs);
-  const filename = path.join(root, "src/app/api/ai/_lib/modelProvider.ts");
-  const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const loaded = { exports: {} };
-  const requireModule = withModelProviderModules((id) => stubs[id] ?? require(id), { process, performance, setTimeout, clearTimeout, ReadableStream, console });
-  vm.runInNewContext(code, { module: loaded, exports: loaded.exports, require: requireModule, process, performance, setTimeout, clearTimeout, ReadableStream, console }, { filename });
-  return { api: loaded.exports, rows, flush: () => Promise.all(pending.splice(0)) };
+  const api = loadModule("src/app/api/ai/_lib/modelProvider.ts", stubs, { cache: new Map() });
+  return { api, rows, flush: () => Promise.all(pending.splice(0)) };
 }
 
 test("usage middleware records cache read and write tokens and prices them", async () => {
@@ -111,22 +104,12 @@ test("usage middleware records cache read and write tokens and prices them", asy
 });
 
 function moduleWithStubs(file, stubs) {
-  const code = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function("module", "exports", "require", code)(mod, mod.exports, (id) => {
-    if (Object.hasOwn(stubs, id)) return stubs[id];
-    if (id === "@/lib/api/errorMessage") return moduleWithStubs("src/lib/api/errorMessage.ts", {});
-    if (!id.startsWith("@/") && !id.startsWith(".")) return require(id);
-    throw new Error(`Unexpected dependency: ${id}`);
-  });
-  return mod.exports;
+  return loadModule(file, stubs, { cache: new Map() });
 }
 
 async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = false, skill = "" }) {
-  const dates = load(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
-  const keys = load(path.join(root, "src/lib/flags/keys.ts"));
+  const dates = load("src/lib/ai/taskWriterDueDate.ts");
+  const keys = load("src/lib/flags/keys.ts");
   const on = new Set([keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
   if (dueDate) on.add(keys.HTPR_7054_CTRLJ_DUE_DATE_FLAG);
   const flags = { isFeatureEnabled: async (flag) => on.has(flag), ...keys };

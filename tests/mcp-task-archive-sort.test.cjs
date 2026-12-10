@@ -1,19 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const ts = require("typescript");
-
-const root = path.resolve(__dirname, "..");
+const { loadModule } = require("./helpers/loadModule.cjs");
 const blockingStubs = require("./helpers/mcp-task-list-blocking-stubs.cjs");
-const routePath = path.join(root, "src/lib/mcp/operations/tasks/operation.ts");
-const routeJavascript = ts.transpileModule(fs.readFileSync(routePath, "utf8"), {
-  compilerOptions: {
-    esModuleInterop: true,
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2020,
-  },
-}).outputText;
 
 function loadRoute(tasks = []) {
   const taskQueries = [];
@@ -125,17 +113,10 @@ function loadRoute(tasks = []) {
       nameMovedTicketKeys: async (_userId, tasks) => tasks,
     },
   };
-  const routeModule = { exports: {} };
+  stubs["@/lib/mcp/routeWrapper"] = require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs);
 
-  new Function("module", "exports", "require", routeJavascript)(
-    routeModule,
-    routeModule.exports,
-    (request) => request === "@/lib/mcp/routeWrapper"
-      ? require("./helpers/mcp-route-wrapper.cjs").loadRouteWrapper(stubs)
-      : stubs[request] ?? require(request),
-  );
-
-  return { GET: routeModule.exports.GET, taskQueries };
+  const routeModule = loadModule("src/lib/mcp/operations/tasks/operation.ts", stubs, { cache: new Map() });
+  return { GET: routeModule.GET, taskQueries };
 }
 
 test("task lists select and return stored blocker comment markers", async () => {

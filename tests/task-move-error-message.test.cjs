@@ -1,49 +1,18 @@
 const { withStubs } = require("./helpers/stub-map.cjs")
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const Module = require("node:module");
-const path = require("node:path");
-const ts = require("typescript");
+const { loadModule } = require("./helpers/loadModule.cjs");
 
-const root = path.resolve(__dirname, "..");
-
-function compile(relativePath) {
-  return ts.transpileModule(
-    fs.readFileSync(path.join(root, relativePath), "utf8"),
-    {
-      compilerOptions: {
-        esModuleInterop: true,
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2020,
-      },
-    },
-  ).outputText;
-}
-
-function execute(javascript, stubs) {
+function load(relativePath, stubs) {
   stubs = withStubs({ "@/lib/agents/writing": require("./task-route-loader.cjs").load("src/lib/agents/writing.ts", {}) }, stubs);
   stubs = withStubs({ "@/lib/planLimits": { isPlanLimitReachedError: () => false, isPlanLimitsEnabled: async () => false, assertTaskCountTransition: async () => {}, assertProjectTicketRoom: async () => {}, assertTicketRoom: async () => {} } }, stubs);
   stubs = withStubs({ "@/lib/auth/agentScope": require("./helpers/agent-board-scope.cjs").enforcedScope }, stubs);
   stubs = withStubs({ "./singleTaskFieldHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskFieldHelpers.ts", stubs) }, stubs);
   stubs = withStubs({ "./singleTaskHelpers": require("./task-route-loader.cjs").load("src/utils/controllers/tasks/singleTaskHelpers.ts", stubs) }, stubs);
-  const originalLoad = Module._load;
-  Module._load = (request, parent, isMain) =>
-    stubs[request] ?? originalLoad(request, parent, isMain);
-  try {
-    const mod = { exports: {} };
-    new Function("module", "exports", "require", javascript)(
-      mod,
-      mod.exports,
-      (request) => stubs[request] ?? require(request),
-    );
-    return mod.exports;
-  } finally {
-    Module._load = originalLoad;
-  }
+  return loadModule(relativePath, stubs, { cache: new Map() });
 }
 
-const { toErrorMessage } = execute(compile("src/lib/api/errorMessage.ts"), {});
+const { toErrorMessage } = load("src/lib/api/errorMessage.ts", {});
 
 test("toErrorMessage unwraps nested API error payloads to a printable string", () => {
   assert.equal(toErrorMessage("plain text", "fallback"), "plain text");
@@ -96,20 +65,14 @@ test("a nested move payload no longer reaches the caller as [object Object]", ()
 
 function loadDeleteController(deleteOutcome) {
   const stubs = {
-    "@/lib/tasks/sameBoardRelations": execute(compile("src/lib/tasks/sameBoardRelations.ts"), {}),
-    "@/utils/controllers/tasks/parentTaskAccess": execute(compile("src/utils/controllers/tasks/parentTaskAccess.ts"), {}),
+    "@/lib/tasks/sameBoardRelations": load("src/lib/tasks/sameBoardRelations.ts", {}),
+    "@/utils/controllers/tasks/parentTaskAccess": load("src/utils/controllers/tasks/parentTaskAccess.ts", {}),
     "@/lib/telemetry/analyticsIntents": { enqueueAnalyticsIntent: async () => "intent-key", processAnalyticsIntentSoon: () => {}, enqueueOutsideSaveAndProcessSoon: async (enqueue) => { await enqueue() } },
     "@/lib/telemetry/activationOccurrences": { enqueueAgentTaskCompletion: async () => null },
-    "@/lib/mcp/tasks/agentDoneLifecycle": execute(
-      compile("src/lib/mcp/tasks/agentDoneLifecycle.ts"),
-      {
+    "@/lib/mcp/tasks/agentDoneLifecycle": load("src/lib/mcp/tasks/agentDoneLifecycle.ts", {
         "@/lib/api/refusal": require("./helpers/loadModule.cjs").loadModule("src/lib/api/refusal.ts", { "@/lib/planLimits": { isPlanLimitReachedError: () => false } }),
-        "@/lib/mcp/boards/columnRole": execute(
-          compile("src/lib/mcp/boards/columnRole.ts"),
-          {},
-        ),
-      },
-    ),
+        "@/lib/mcp/boards/columnRole": load("src/lib/mcp/boards/columnRole.ts", {}),
+      }),
     "@/lib/prisma": { __esModule: true, default: {} },
     "@/models/ActivityModels": {},
     "@/models/model": {},
@@ -166,7 +129,7 @@ function loadDeleteController(deleteOutcome) {
       CycleAssignmentError: class extends Error {},
     },
   };
-  return execute(compile("src/utils/controllers/tasks/single.ts"), stubs);
+  return load("src/utils/controllers/tasks/single.ts", stubs);
 }
 
 test("a failed delete answers with printable text, not a serialised Error", async () => {
