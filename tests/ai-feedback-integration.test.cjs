@@ -9,7 +9,7 @@ const stub = (file, exports) => {
   const filename = path.join(root, file)
   require.cache[filename] = { id: filename, filename, loaded: true, exports }
 }
-let userId = 985, authorized = true, files = [], pending = [], clientNames = new Map(), quotaCount = 0, attemptCount = 0
+let userId = 985, authorized = true, files = [], pending = [], clientNames = new Map(), quotaCount = 0, attemptCount = 0, comments = []
 let registeredTools = [], coreBlock, coreThrow = false, catalogEnabled = false, lockBlock, transactionError, onLockAttempt
 const auth = () => authorized ? { user: { id: userId, displayName: 'QA', email: 'private@example.test' }, agentId: 'board-agent' } : null
 stub('src/lib/prisma.ts', { default: {
@@ -44,7 +44,7 @@ stub('src/lib/redis.ts', { getRedis: async () => ({
   eval: async (script) => script.includes("redis.call('INCR'") ? ++attemptCount : script.includes('ZCARD') ? ++quotaCount <= 10 ? 1 : 0 : 1,
 }) })
 stub('src/utils/controllers/tasks/createTaskCore.ts', { createProvisionedTaskCore: async (options) => { if (coreBlock) await coreBlock; if (coreThrow) throw new Error('storage failed'); files.push(options); return { task: { ticketNumber: 'HTPR-7196', uniqueIndex: 7196 } } } })
-stub('src/utils/controllers/comments/createCommentService.ts', { createCommentService: async () => {} })
+stub('src/utils/controllers/comments/createCommentService.ts', { createCommentService: async (options) => { comments.push(options) } })
 stub('src/lib/realtime/server.ts', { broadcastTaskChange: async () => {} })
 stub('src/lib/mcp/auth.ts', {
   extractBearerToken: (header) => header?.replace(/^Bearer /, ''),
@@ -70,7 +70,7 @@ const restRequest = (body) => new NextRequest('https://app.hypertask.ai/api/mcp/
 const rpcRequest = (method, params) => new Request('https://mcp.hypertask.ai/mcp', { method: 'POST', headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })
 async function drain() { while (pending.length) { const batch = pending.splice(0); await Promise.all(batch) } }
 
-test.beforeEach(() => { userId = 985; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
+test.beforeEach(() => { userId = 985; authorized = true; files = []; pending = []; clientNames = new Map(); quotaCount = 0; attemptCount = 0; comments = []; registeredTools.splice(0, registeredTools.length, reportFeedbackTool); coreBlock = undefined; coreThrow = false; catalogEnabled = false; lockBlock = undefined; transactionError = undefined; onLockAttempt = undefined; delete process.env.AI_FEEDBACK_AGENT_USER_ID })
 test.afterEach(drain)
 
 test('REST accepts legitimate agent caller and returns the exact contract without private account fields', async () => {
@@ -78,7 +78,7 @@ test('REST accepts legitimate agent caller and returns the exact contract withou
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { success: true, ticketNumber: 'HTPR-7196', url: 'https://app.hypertask.ai/detail/project-15/7196', deduped: false, count: 1 })
   assert.equal(files[0].description.includes('Private task'), false)
-  assert.match(files[0].description, /Category: other/)
+  assert.match(files[0].description, /<p>An agent connection failed on the server\.<\/p>/)
   assert.match(files[0].description, /Free text was supplied and not stored, for privacy\./)
   assert.equal(files[0].description.includes('private@example.test'), false)
 })
@@ -125,10 +125,11 @@ test('MCP clientInfo is captured across requests and used instead of arbitrary c
   await drain()
   const result = await (await mcpHandler(rpcRequest('tools/call', { name: 'hypertask_report_feedback', arguments: { tool: 'hypertask_tasks', category: 'unexpected_result', note: 'unexpected empty result' } }))).json()
   assert.equal(result.result.isError, undefined)
-  assert.match(files[0].description, /Surface: mcp/)
-  assert.match(files[0].description, /Clients: claude-desktop/)
-  assert.match(files[0].description, /Category: unexpected_result/)
+  assert.match(files[0].description, /MCP call returned an unexpected result/)
   assert.equal(files[0].description.includes('unexpected empty result'), false)
+  assert.match(comments.at(-1).text, /<p>Surface: mcp<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Clients: claude-desktop<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Category: unexpected_result<\/p>/)
   await assert.rejects(reportFeedbackTool.execute({ surface: 'cli', client: 'fake' }, 'fixture'), /Unrecognized/)
 })
 
@@ -142,25 +143,27 @@ test('tool exceptions and returned 5xx report in background without capturing me
   assert.match(await tools[1].execute({}, 'fixture'), /Private response content/)
   await drain()
   assert.equal(files.length, 2)
-  for (const row of files) assert.match(row.description, /Category: call_failed/)
+  for (const row of files) assert.match(row.description, /failed on the server/)
   for (const row of files) for (const secret of ['Secret', 'private@example', 'Private response']) assert.equal(row.description.includes(secret), false)
 })
 
 test('MCP empty list reports and unauthenticated 401 reports use the dedicated anonymous bot', async () => {
   await handleStatelessMcpRequest(rpcRequest('tools/list'), { token: 'fixture', clientId: '985' }, [])
   await drain(); assert.equal(files.length, 1)
-  assert.match(files[0].description, /empty-tools-list/)
-  assert.match(files[0].description, /Category: empty_result/)
-  files = []; authorized = false
+  assert.match(files[0].description, /MCP call returned nothing/)
+  assert.match(comments.at(-1).text, /<p>Error code: empty-tools-list<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Category: empty_result<\/p>/)
+  files = []; comments = []; authorized = false
   assert.equal((await mcpHandler(rpcRequest('tools/list'))).status, 401)
   await drain(); assert.equal(files.length, 0)
   process.env.AI_FEEDBACK_AGENT_USER_ID = '77'
   assert.equal((await mcpHandler(rpcRequest('tools/list'))).status, 401)
   await drain(); assert.equal(files.length, 1)
   assert.equal(files[0].userId, 77)
-  assert.match(files[0].description, /HTTP status: 401/)
-  assert.match(files[0].description, /Category: auth_failed/)
-  assert.match(files[0].description, /Reporting display names: <\/p>/)
+  assert.match(files[0].description, /MCP call was refused/)
+  assert.match(comments.at(-1).text, /<p>HTTP status: 401<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Category: auth_failed<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Reporting display names: <\/p>/)
 })
 
 test('REST shared wrapper reports 5xx and thrown errors, normalizes registered dynamic routes, and never reports 4xx or feedback itself', async () => {
@@ -168,9 +171,10 @@ test('REST shared wrapper reports 5xx and thrown errors, normalizes registered d
   const response = Response.json({ private: 'content' }, { status: 503 })
   assert.equal(await wrapMcpRoute(async () => response)(request), response)
   await drain(); assert.equal(files.length, 1)
-  assert.match(files[0].description, /Surface: cli/)
-  assert.match(files[0].description, /Tool: \/api\/mcp\/projects\/:projectId\/members/)
+  assert.match(files[0].description, /CLI call failed on the server/)
   assert.equal(files[0].description.includes('private-board-id'), false)
+  assert.match(comments.at(-1).text, /<p>Surface: cli<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/projects\/:projectId\/members<\/p>/)
   const failure = new Error('private exception')
   await assert.rejects(wrapMcpRoute(async () => { throw failure })(request), (error) => error === failure)
   await drain(); assert.equal(files.length, 2)
@@ -227,7 +231,8 @@ test('automatic observers skip not-found reports and preserve hostile error iden
   await assert.rejects(tools[2].execute({}, 'fixture'), (error) => error === hostile)
   await drain()
   assert.equal(files.length, 1)
-  assert.match(files[0].description, /HTTP status: 500/)
+  assert.match(files[0].description, /failed on the server/)
+  assert.match(comments.at(-1).text, /<p>HTTP status: 500<\/p>/)
 })
 
 test('thrown MCP caller errors keep their HTTP meaning instead of filing as 500 (HTPR-7202)', async () => {
@@ -240,7 +245,7 @@ test('thrown MCP caller errors keep their HTTP meaning instead of filing as 500 
   await assert.rejects(tools[1].execute({}, 'fixture'), ValidationError)
   await drain()
   assert.equal(files.length, 1)
-  assert.match(files[0].description, /HTTP status: 400/)
+  assert.match(comments.at(-1).text, /<p>HTTP status: 400<\/p>/)
 })
 
 test('deliberate thrown 403 refusals are rethrown unchanged without AI feedback (HTPR-7251)', async () => {
@@ -272,8 +277,8 @@ test('thrown 400 and 500 errors still file AI feedback and are rethrown unchange
     await assert.rejects(tool.execute({}, 'fixture'), (error) => error === original)
     await drain()
     assert.equal(files.length, count + 1)
-    assert.match(files.at(-1).description, new RegExp(`HTTP status: ${status}`))
-    assert.match(files.at(-1).description, /Error code: tool-exception/)
+    assert.match(comments.at(-1).text, new RegExp(`<p>HTTP status: ${status}</p>`))
+    assert.match(comments.at(-1).text, /<p>Error code: tool-exception<\/p>/)
   }
 })
 
@@ -293,8 +298,9 @@ test('an empty real MCP catalog reports even when deferred discovery helpers pre
   assert.deepEqual(response.result.tools.map((tool) => tool.name).sort(), ['hypertask_describe_tool', 'hypertask_search_tools'])
   await drain()
   assert.equal(files.length, 1)
-  assert.match(files[0].description, /empty-tools-list/)
-  assert.match(files[0].description, /Category: empty_result/)
+  assert.match(files[0].description, /MCP call returned nothing/)
+  assert.match(comments.at(-1).text, /<p>Error code: empty-tools-list<\/p>/)
+  assert.match(comments.at(-1).text, /<p>Category: empty_result<\/p>/)
 })
 
 
@@ -303,7 +309,7 @@ test('unmatched REST 5xx failures use a content-free fallback and query strings 
   queueRestFailure(request, 500)
   await drain()
   assert.equal(files.length, 1)
-  assert.match(files[0].description, /Tool: \/api\/mcp\/unknown/)
+  assert.match(comments.at(-1).text, /<p>Tool: \/api\/mcp\/unknown<\/p>/)
   assert.equal(files[0].description.includes('private@example.test'), false)
   assert.equal(files[0].description.includes('secret-board'), false)
 })
@@ -330,9 +336,10 @@ test('automatic reports drop credential-shaped fields, retain safe fields and st
     const report = files.at(-1).description
     assert.equal(report.includes(value), false)
     for (const label of ['Tool:', 'Error code:']) assert.equal(report.includes(label), false)
-    assert.match(report, /Clients: <\/p>/)
-    assert.match(report, /HTTP status: 503/)
-    assert.match(report, /Category: call_failed/)
+    assert.match(report, /failed on the server/)
+    assert.match(comments.at(-1).text, /<p>Clients: <\/p>/)
+    assert.match(comments.at(-1).text, /<p>HTTP status: 503<\/p>/)
+    assert.match(comments.at(-1).text, /<p>Category: call_failed<\/p>/)
   }
   assert.equal(files.length, 6)
 })
@@ -376,7 +383,7 @@ test('automatic contention awaits the same filing path in waitUntil', async () =
   await drain()
   assert.equal(files.length, 1)
   assert.equal(files[0].userId, 985)
-  assert.match(files[0].description, /Tool: hypertask_tasks/)
+  assert.match(comments.at(-1).text, /<p>Tool: hypertask_tasks<\/p>/)
   assert.equal(files[0].description.includes('private prose'), false)
 })
 
@@ -409,7 +416,8 @@ test('automatic auth-failure and thrown 404 reports still file once', async () =
   assert.equal((await mcpHandler(rpcRequest('tools/list'))).status, 401)
   await drain()
   assert.equal(files.length, 1)
-  assert.match(files[0].description, /HTTP status: 401/)
+  assert.match(files[0].description, /MCP call was refused/)
+  assert.match(comments.at(-1).text, /<p>HTTP status: 401<\/p>/)
   assert.doesNotMatch(files[0].description, /usually means the agent used/)
   queueAiFeedback({ surface: 'mcp', status: 404, error: 'Task not found' }, 985)
   await drain()

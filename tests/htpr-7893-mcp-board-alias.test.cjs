@@ -134,7 +134,8 @@ for (const [action, , , fields] of variants) {
   })
 }
 
-test('unknown board_ids remains a 400 unrecognized_keys failure in automatic MCP feedback', async () => {
+test('unknown board_ids stays a quiet caller-fixable refusal with no automatic report', async (t) => {
+  t.mock.method(console, 'info', () => {})
   const reports = []
   const pending = []
   const { observeFeedbackTools } = load('src/lib/aiFeedback/automatic.ts', {
@@ -144,10 +145,8 @@ test('unknown board_ids remains a 400 unrecognized_keys failure in automatic MCP
   const [tool] = observeFeedbackTools([harness()('list')], 985)
   await assert.rejects(tool.execute({ action: 'list', input: { board_id: 15, board_ids: [15] } }, 'fixture'), z.ZodError)
   await Promise.all(pending)
-  assert.equal(reports.length, 1)
-  assert.equal(reports[0].status, 400)
-  assert.equal(reports[0].errorCode, 'unrecognized_keys')
-  assert.equal(reports[0].field, 'board_ids')
+  assert.equal(pending.length, 0)
+  assert.equal(reports.length, 0)
 })
 
 for (const key of ['board_id', 'boardId', 'board']) {
@@ -181,7 +180,8 @@ test('board_id keeps each action schema’s existing numeric coercion and valida
 
 for (const flatSchema of [false, true]) {
   for (const [action, , , fields] of variants) {
-    test(`${action}, flat=${flatSchema}: flag Off rejects board_id with a 400 and keeps project_id working`, async () => {
+    test(`${action}, flat=${flatSchema}: flag Off rejects board_id with a 400 and keeps project_id working`, async (t) => {
+      t.mock.method(console, 'info', () => {})
       const reports = []
       const pending = []
       const { observeFeedbackTools } = load('src/lib/aiFeedback/automatic.ts', {
@@ -201,12 +201,8 @@ for (const flatSchema of [false, true]) {
         assert.deepEqual(input, original)
       }
       await Promise.all(pending)
-      assert.equal(reports.length, 2)
-      for (const report of reports) {
-        assert.equal(report.status, 400)
-        assert.equal(report.errorCode, 'unrecognized_keys')
-        assert.equal(report.field, 'board_id')
-      }
+      assert.equal(pending.length, 0)
+      assert.equal(reports.length, 0)
       const canonical = JSON.parse(await tool.execute({ action, input: { ...fields, project_id: 15 }, response_format: 'detailed' }, 'fixture'))
       assert.equal(canonical.data.success, true)
       assert.equal(canonical.data.args.project_id, 15)

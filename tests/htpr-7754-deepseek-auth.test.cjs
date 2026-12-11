@@ -43,6 +43,7 @@ function harness({ failure = authError(), retryFailure } = {}) {
     zod: { z: {} },
     "@/lib/errors/reportError": { reportError: async (report) => reports.push(report) },
     "@/lib/ai/tools/constants": {},
+    "@/lib/flags": {},
   }, { console: Object.fromEntries(Object.keys(logs).map((level) => [level, (...args) => logs[level].push(args)])) });
   const reply = load("src/lib/ai/chatStream/modelReply.ts", {
     "@/lib/net/downloadWithoutBrotli": {},

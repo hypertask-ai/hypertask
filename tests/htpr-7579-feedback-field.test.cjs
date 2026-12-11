@@ -86,14 +86,27 @@ async function observe(error, options) {
   return { ...f, input, description: f.created[0]?.description ?? '' }
 }
 
-test('automatic first Zod invalid_type keeps project_id and renders both engineer fields', async () => {
+async function observeQuiet(error) {
+  const f = setup()
+  const [tool] = f.observeFeedbackTools([{
+    name: 'hypertask_tasks', parameters: z.object({}), execute: async () => { throw error },
+  }], 42)
+  await assert.rejects(tool.execute(privateArgs, 'private-auth-token'), original => original === error)
+  await Promise.all(f.pending)
+  assert.equal(f.pending.length, 0)
+  assert.equal(f.reports.length, 0)
+  assert.equal(f.created.length, 0)
+  assert.equal(f.comments.length, 0)
+  const leaked = JSON.stringify([f.reports, f.created, f.comments])
+  for (const secret of [...Object.values(privateArgs), 'private-auth-token', 'private-error-message']) assert.equal(leaked.includes(secret), false, secret)
+  return f
+}
+
+test('automatic caller-fixable Zod invalid_type stays quiet and files nothing', async t => {
+  t.mock.method(console, 'info', () => {})
   const result = z.object({ project_id: z.number(), title: z.number() }).safeParse(privateArgs)
   assert.equal(result.success, false)
-  const f = await observe(result.error)
-  assert.deepEqual(f.input, {
-    surface: 'mcp', tool: 'hypertask_tasks', status: 400, errorCode: 'invalid_type', field: 'project_id', category: 'call_failed',
-  })
-  assert.equal(f.created.length, 0)
+  await observeQuiet(result.error)
 })
 
 test('a refused field still renders both engineer fields once the same tool fails on the server', async () => {
@@ -106,24 +119,27 @@ test('a refused field still renders both engineer fields once the same tool fail
   assert.match(f.comments[0].text, /<p>Error code: invalid_type<\/p><p>Field: project_id<\/p>/)
 })
 
-test('automatic nested Zod issue preserves tasks.0.title without its input value or message', async () => {
+test('automatic caller-fixable nested Zod issues stay quiet while the same field still files on a server error', async t => {
+  t.mock.method(console, 'info', () => {})
   const result = z.object({ tasks: z.array(z.object({ title: z.string() })) }).safeParse({ tasks: [{ title: 12 }] })
-  const f = await observe(result.error)
+  await observeQuiet(result.error)
+  const failure = Object.assign(new Error('private-error-message'), { status: 500, details: { field: 'tasks.0.title', code: 'invalid_type' } })
+  const f = await observe(failure)
   assert.equal(f.input.errorCode, 'invalid_type')
   assert.equal(f.input.field, 'tasks.0.title')
-  assert.equal(f.created.length, 0)
-  assert.equal(JSON.stringify(f.reports).includes(result.error.issues[0].message), false)
+  assert.equal(f.created.length, 1)
+  assert.equal(JSON.stringify([f.reports, f.created, f.comments]).includes(result.error.issues[0].message), false)
 })
 
-test('automatic Zod too_small and unrecognized_keys keep only the first issue code and refused key', async () => {
-  for (const [schema, args, code, field] of [
-    [z.object({ title: z.string().min(2) }), { title: '' }, 'too_small', 'title'],
-    [z.object({}).strict(), { project_id: 'private-project-value', title: 'private-title-value' }, 'unrecognized_keys', 'project_id'],
+test('automatic caller-fixable Zod too_small and unrecognized_keys stay quiet', async t => {
+  t.mock.method(console, 'info', () => {})
+  for (const [schema, args] of [
+    [z.object({ title: z.string().min(2) }), { title: '' }],
+    [z.object({}).strict(), { project_id: 'private-project-value', title: 'private-title-value' }],
   ]) {
     const result = schema.safeParse(args)
-    const f = await observe(result.error)
-    assert.equal(f.input.errorCode, code)
-    assert.equal(f.input.field, field)
+    assert.equal(result.success, false)
+    await observeQuiet(result.error)
   }
 })
 
@@ -143,13 +159,14 @@ for (const [name, wrap] of [
   ['details', details => ({ details: { details } })],
   ['mixed depth three', details => ({ data: { error: { details: { details } } } })],
 ]) {
-  test(`automatic structured details at ${name} keep field and code, never messages`, async () => {
-    const error = Object.assign(new Error('private-error-message'), { status: 400 }, wrap({ field: 'project_id', code: 'invalid_type', message: 'private-error-message', value: privateArgs }))
+  test(`automatic structured details at ${name} keep field and code on server errors, never messages`, async () => {
+    const error = Object.assign(new Error('private-error-message'), { status: 500 }, wrap({ field: 'project_id', code: 'invalid_type', message: 'private-error-message', value: privateArgs }))
     const f = await observe(error)
-    assert.equal(f.input.status, 400)
+    assert.equal(f.input.status, 500)
     assert.equal(f.input.errorCode, 'invalid_type')
     assert.equal(f.input.field, 'project_id')
-    assert.equal(f.created.length, 0)
+    assert.equal(f.created.length, 1)
+    assert.doesNotMatch(f.description, /private-error-message/)
   })
 }
 

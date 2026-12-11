@@ -187,7 +187,8 @@ test("HTPR-8847: an unsupported search sort names the sort field and a supported
   assert.deepEqual(ok.taskQueries[0].orderBy, [{ updatedAt: "desc" }, { id: "asc" }]);
 });
 
-test("HTPR-8847: the sort refusal is a field the caller can fix, not a tool exception", async () => {
+test("HTPR-8847: the sort refusal is a field the caller can fix, so it files nothing", async (t) => {
+  const info = t.mock.method(console, "info", () => {});
   const invalid = await search({ sort: "lastUsedAt" });
   const errors = loadModule("src/lib/mcp-server/utils/errors.ts");
   const error = errors.mapHttpErrorToMcpError(400, invalid.response.body.message, "corr", invalid.response.body);
@@ -201,8 +202,7 @@ test("HTPR-8847: the sort refusal is a field the caller can fix, not a tool exce
   const [tool] = observeFeedbackTools([{ name: "hypertask_search", execute: async () => { throw error; } }], 6);
   await assert.rejects(tool.execute({}, "token"), (thrown) => thrown === error);
   await Promise.all(pending);
-  assert.equal(filed.length, 1);
-  assert.equal(filed[0].errorCode, "invalid_value");
-  assert.equal(filed[0].field, "sort");
-  assert.equal(filed[0].status, 400);
+  assert.equal(pending.length, 0);
+  assert.equal(filed.length, 0);
+  assert.deepEqual(info.mock.calls[0].arguments, ["AI feedback not filed: the refusal tells the caller what to fix", { tool: "hypertask_search" }]);
 });
