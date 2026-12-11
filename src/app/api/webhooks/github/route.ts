@@ -27,6 +27,7 @@ import assigneesAssign from "@/utils/controllers/assignees/assign";
 import type { IUser } from "@/models/model";
 import {
   chooseReviewSectionName,
+  closedUnmergedSectionName,
   extractTicketId,
   verifyGithubSignature,
 } from "./github-webhook-helpers";
@@ -130,6 +131,33 @@ async function isTaskInDoneColumn(task: WebhookTask): Promise<boolean> {
     `[GitHub webhook] Task ${task.id} is in Done; merged PR does not move it.`,
   );
   return true;
+}
+
+async function closedUnmergedTargetSection(
+  task: WebhookTask,
+): Promise<PullRequestTargetSection> {
+  if (task.sectionId === null) return null;
+  try {
+    const [current, openPullRequestCount] = await Promise.all([
+      prisma.section.findUnique({
+        where: { id: task.sectionId },
+        select: { section_title: true },
+      }),
+      prisma.taskPullRequest.count({
+        where: { taskId: task.id, lifecycle: "open" },
+      }),
+    ]);
+    return closedUnmergedSectionName({
+      currentSectionTitle: current?.section_title,
+      openPullRequestCount,
+    });
+  } catch (error) {
+    console.warn(
+      `[GitHub webhook] Could not resolve the review column of task ${task.id}.`,
+      error,
+    );
+    return null;
+  }
 }
 
 async function moveTaskForPullRequest(
@@ -681,6 +709,8 @@ export async function POST(request: NextRequest) {
           targetSectionName = (await isTaskInDoneColumn(task))
             ? null
             : MERGED_PULL_REQUEST_SECTION;
+        } else if (pullRequestPayload.action === "closed") {
+          targetSectionName = await closedUnmergedTargetSection(task);
         }
         if (await moveTaskForPullRequest(task, targetSectionName)) moved += 1;
         if (pullRequest.merged) {
@@ -780,6 +810,10 @@ export async function POST(request: NextRequest) {
       commentLead = "Pull request merged:";
       commentText = `<p><strong>${commentLead}</strong> <a href="${pullRequest.html_url}">#${pullRequest.number} ${escapedTitle}</a></p>`;
     } else {
+      targetSectionName =
+        payload.action === "closed"
+          ? await closedUnmergedTargetSection(task)
+          : null;
       commentLead = "Pull request closed without merging:";
       commentText = `<p><strong>${commentLead}</strong> <a href="${pullRequest.html_url}">#${pullRequest.number} ${escapedTitle}</a></p>`;
     }
@@ -809,105 +843,20 @@ export async function POST(request: NextRequest) {
       commented = true;
     }
 
-    let moved = false;
-    if (targetSectionName) {
-      const section = await prisma.section.findFirst({
-        where: {
-          projectId: task.projectId,
-          deleted: false,
-          section_title: {
-            equals: targetSectionName,
-            mode: "insensitive",
-          },
-        },
-      });
-
-      if (!section) {
+    const moved = await moveTaskForPullRequest(task, targetSectionName);
+    if (moved) {
+      try {
+        await broadcastBoardChange(task.projectId, {
+          originUserId: generalConfig.hyperAiId,
+        });
+        await broadcastTaskChange(task.id, {
+          originUserId: generalConfig.hyperAiId,
+        });
+      } catch (error) {
         console.warn(
-          `[GitHub webhook] Board ${task.projectId} has no ${targetSectionName} section; task ${task.id} was not moved.`,
+          `[GitHub webhook] Task ${task.id} moved, but a follow-up side effect failed.`,
+          error,
         );
-      } else if (section.id !== task.sectionId) {
-        const [lastTask, botUser] = await Promise.all([
-          prisma.task.findFirst({
-            where: { sectionId: section.id, status: "Normal" },
-            orderBy: { ranking: "desc" },
-            select: { ranking: true },
-          }),
-          prisma.user.findUnique({
-            where: { id: generalConfig.hyperAiId },
-            select: {
-              id: true,
-              email: true,
-              displayName: true,
-              photoURL: true,
-            },
-          }),
-        ]);
-
-        if (!botUser) {
-          throw new Error("HyperAI user not found");
-        }
-
-        const currentUser = {
-          id: botUser.id,
-          email: botUser.email ?? "",
-          displayName: botUser.displayName ?? undefined,
-          photoURL: botUser.photoURL ?? undefined,
-          uid: "",
-          stripe_customer_id: "",
-          joinedAt: new Date(),
-          UserSettingId: "",
-          UserSetting: {} as any,
-        };
-        const ranking = generateRank(lastTask?.ranking, undefined);
-        const moveResult = await updateTaskSingle(
-          {
-            id: task.id,
-            sectionId: section.id,
-            section: section.section_title,
-            ranking,
-            updatedAt: new Date(),
-          },
-          currentUser,
-          null,
-          {
-            trustedCaller: true,
-            taskMovedActivity: {
-              sendNotification: () =>
-                sendNotificationForTask(
-                  generalConfig.hyperAiId,
-                  "TaskMoved",
-                  task.id,
-                  task.projectId,
-                  null,
-                ),
-            },
-          },
-        );
-
-        if (moveResult.status === 409) {
-          console.warn(
-            `[GitHub webhook] Task ${task.id} has an active write; its automatic move to ${targetSectionName} was skipped.`,
-          );
-        } else if (moveResult.status !== 200) {
-          throw new Error("Task move failed");
-        } else {
-          moved = true;
-        }
-
-        try {
-          await broadcastBoardChange(task.projectId, {
-            originUserId: generalConfig.hyperAiId,
-          });
-          await broadcastTaskChange(task.id, {
-            originUserId: generalConfig.hyperAiId,
-          });
-        } catch (error) {
-          console.warn(
-            `[GitHub webhook] Task ${task.id} moved, but a follow-up side effect failed.`,
-            error,
-          );
-        }
       }
     }
 

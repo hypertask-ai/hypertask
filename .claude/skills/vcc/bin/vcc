@@ -621,9 +621,78 @@ review_move() {
   description=$(hypertask tasks get "$ticket" --json 2>/dev/null | jq -er '.tasks[0].description // ""') || review_refuse "$ticket" 'cannot read description'
   house_lint "Valentin Review move ($ticket description)" "$description" --shape
 }
+WIP_BOARD=${VCC_WIP_BOARD:-15}
+WIP_LIMIT=${VCC_WIP_LIMIT:-3}
+WIP_READ=${VCC_WIP_READ:-wip_read_ht}
+wip_read_ht() {
+  local encoded=${1// /%20}
+  ht GET "/mcp/tasks?project_id=$WIP_BOARD&section=$encoded&assigned_to=me&status=Normal&limit=100" 2>/dev/null
+}
+wip_stuck() {
+  local section out rows
+  for section in 'AI Review' 'QA'; do
+    out=$("$WIP_READ" "$section") || return 1
+    rows=$(jq -r --arg section "$section" '
+      if .success == true and (.tasks | type) == "array"
+      then .tasks[] | [(.ticketNumber // ("HTPR-" + (.uniqueIndex | tostring))), $section] | @tsv
+      else error("invalid tasks response") end
+    ' <<< "$out" 2>/dev/null) || return 1
+    [ -z "$rows" ] || printf '%s\n' "$rows"
+  done
+}
+wip_gate() {
+  [ "${VCC_ALLOW_WIP_OVERFLOW:-}" = 1 ] && return 0
+  local verb='' section='' project='' ticket='' second='' arg row where rows
+  local -a lead=("$@") stuck=()
+  while [ "${#lead[@]}" -gt 0 ]; do
+    case "${lead[0]}" in
+      --project) project=${lead[1]:-}; lead=("${lead[@]:2}") ;;
+      --project=*) project=${lead[0]#--project=}; lead=("${lead[@]:1}") ;;
+      --team) lead=("${lead[@]:2}") ;;
+      --team=*|--json|--human) lead=("${lead[@]:1}") ;;
+      *) break ;;
+    esac
+  done
+  case "${lead[0]:-} ${lead[1]:-}" in
+    'task create'|'tasks create'|'task move'|'tasks move') ;;
+    *) return 0 ;;
+  esac
+  verb=${lead[1]}
+  set -- "${lead[@]:2}"
+  while [ "$#" -gt 0 ]; do
+    arg=$1
+    case "$arg" in
+      --project) project=${2:-}; [ "$#" -ge 2 ] && shift ;;
+      --project=*) project=${arg#*=} ;;
+      --section|--to-section) section=${2:-}; [ "$#" -ge 2 ] && shift ;;
+      --section=*|--to-section=*) section=${arg#*=} ;;
+      --*) ;;
+      *) if [ -z "$ticket" ]; then ticket=$arg; elif [ -z "$second" ]; then second=$arg; fi ;;
+    esac
+    shift
+  done
+  if [ "$verb" = create ]; then
+    [ "$project" = "$WIP_BOARD" ] || return 0
+  else
+    [ -z "$section" ] && section=$second
+    [ "${section,,}" = 'in progress' ] || return 0
+    case "$ticket" in HTPR-*) ;; *) return 0 ;; esac
+  fi
+  rows=$(wip_stuck) || return 0
+  [ -z "$rows" ] || mapfile -t stuck <<< "$rows"
+  [ "${#stuck[@]}" -gt "$WIP_LIMIT" ] || return 0
+  printf 'vcc: WIP brake: %s open cards in AI Review + QA, limit %s. Close one first:\n' "${#stuck[@]}" "$WIP_LIMIT" >&2
+  for row in "${stuck[@]}"; do
+    IFS=$'\t' read -r ticket where <<< "$row"
+    printf '  %s is in %s: finish and move it to QA or Done with its proof, or archive it\n' "$ticket" "$where" >&2
+  done
+  printf 'Then retry. Emergency only: VCC_ALLOW_WIP_OVERFLOW=1 (or raise VCC_WIP_LIMIT)\n' >&2
+  exit 4
+}
 if [ "${1:-}" != activity ]; then
   blocker_entry "$@"
   review_move "$@"
+  wip_gate "$@"
   exec /usr/bin/env -S hypertask "${VCC_ARGS[@]}"
 fi
 

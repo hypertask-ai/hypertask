@@ -61,3 +61,17 @@ export function chooseReviewSectionName(
 ): "AI Review" | "Valentin Review" {
   return riskLevel === "High" ? "Valentin Review" : "AI Review";
 }
+
+const REVIEW_SECTION_NAMES = ["AI Review", "Valentin Review"] as const;
+
+export function closedUnmergedSectionName(input: {
+  currentSectionTitle: string | null | undefined;
+  openPullRequestCount: number;
+}): "In Progress" | null {
+  const current = input.currentSectionTitle?.trim().toLowerCase();
+  const inReview = REVIEW_SECTION_NAMES.some(
+    (name) => name.toLowerCase() === current,
+  );
+  if (!inReview) return null;
+  return input.openPullRequestCount === 0 ? "In Progress" : null;
+}
