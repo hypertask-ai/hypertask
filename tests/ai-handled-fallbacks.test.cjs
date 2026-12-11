@@ -325,7 +325,7 @@ function routeStubs(error, reports) {
     "./requestSchema": { tiptapForwardSlashRequestSchema: { safeParse: (data) => ({ success: true, data }) } },
     "@/app/api/ai/_lib/allowanceRefusal": allowanceRefusal,
     "@/lib/aiAllowancePolicy": { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE },
-    "@/lib/flags": { HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG: "htpr-7086-skip-allowance-report", isFeatureEnabled: async () => true },
+    "@/lib/flags": { HTPR_7319_SKILL_CHAT_FOLLOWUP_FLAG: "htpr-7319-skill-chat-followup", isFeatureEnabled: async () => true },
   };
 }
 

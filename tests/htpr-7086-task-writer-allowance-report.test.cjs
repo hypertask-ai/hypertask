@@ -5,8 +5,6 @@ const { loadModule } = require("./helpers/loadModule.cjs");
 const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE, DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE } = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
-const realErrorFlag = "htpr-7077-task-writer-real-error";
-const skipFlag = "htpr-7086-skip-allowance-report";
 
 function allowanceError(message = SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE) {
   const error = new Error(message);
@@ -14,7 +12,7 @@ function allowanceError(message = SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE) {
   return error;
 }
 
-async function post({ skipEnabled = true, error } = {}) {
+async function post({ error } = {}) {
   const reports = [];
   const stubs = {
     ai: { streamText: (args) => {
@@ -22,11 +20,6 @@ async function post({ skipEnabled = true, error } = {}) {
       return { textStream: (async function* () {})() };
     } },
     "next/server": { NextResponse: { json: Response.json } },
-    "@/lib/flags": {
-      HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG: realErrorFlag,
-      HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG: skipFlag,
-      isFeatureEnabled: async (flag) => flag === realErrorFlag || skipEnabled,
-    },
     "@/lib/aiAllowancePolicy": { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE, DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE },
     "@/app/api/ai/_lib/editorAi": {
       errorMessage: (caught) => caught.message,
@@ -54,10 +47,6 @@ async function main() {
   assert.ok(limit.content.includes(SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE), limit.content);
   assert.ok(limit.content.includes("task-writer-stream-error"));
   assert.equal(limit.reports.length, 0);
-
-  const limitFlagOff = await post({ error: allowanceError(), skipEnabled: false });
-  assert.ok(limitFlagOff.content.includes(SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE));
-  assert.equal(limitFlagOff.reports.length, 1);
 
   const dayLimit = await post({ error: allowanceError(DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE) });
   assert.ok(dayLimit.content.includes(DAILY_AI_ALLOWANCE_EXCEEDED_MESSAGE));

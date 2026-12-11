@@ -2,13 +2,10 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const flag = 'htpr-8797-feedback-house-parts'
 const report = { surface: 'mcp', tool: 'hypertask_tasks', status: 400, errorCode: 'invalid_field', field: 'description', category: 'call_failed' }
 
-function setup({ enabled = true } = {}) {
+function setup() {
   const created = [], comments = [], rows = []
-  let houseOn = enabled
-  const on = async (key) => key !== flag || houseOn
   const db = {
     section: { findMany: async () => [{ id: 2, section_title: 'Done' }] },
     project: { findFirst: async () => ({ uniqueIdentifier: 'HTPR', section: [{ id: 1, section_title: 'Bugs' }] }) },
@@ -35,7 +32,6 @@ function setup({ enabled = true } = {}) {
     '@/lib/prisma': { __esModule: true, default: db },
     './enabled': { aiFeedbackEnabled: async () => true },
     './rateLimit': { reserveFeedbackAttempt: async () => true, reserveFeedbackQuota: async () => true },
-    '@/lib/flags': { isFeatureEnabled: on, featureFlagCandidateUserIds: async (key) => await on(key) ? null : [] },
     '@/utils/controllers/tasks/createTaskCore': { createProvisionedTaskCore: async (options) => {
       const task = { ...options, id: created.length + 1, ticketNumber: `HTPR-${8800 + created.length}`, uniqueIndex: 8800 + created.length }
       created.push(task)
@@ -52,16 +48,8 @@ function setup({ enabled = true } = {}) {
   return {
     ...load('src/lib/aiFeedback/report.ts'),
     load, created, comments,
-    setEnabled(value) { houseOn = value },
   }
 }
-
-test('flag is a bug fix on for everyone', () => {
-  const definition = setup().load(`src/lib/flags/definitions/${flag}.ts`).default
-  assert.equal(definition.key, flag)
-  assert.equal(definition.kind, 'bugfix')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-})
 
 test('a new feedback ticket has the house parts and no error code in the description', async () => {
   const f = setup()
@@ -90,10 +78,9 @@ test('a repeat report adds to the old ticket', async () => {
   assert.match(f.comments[0].text, /Seen 2 times/)
 })
 
-test('turning the flag off still joins the same ticket and refreshes the tally', async () => {
+test('a further repeat joins the same ticket and refreshes the tally', async () => {
   const f = setup()
   const first = await f.fileAiFeedback(report, 42, { origin: 'automatic' })
-  f.setEnabled(false)
   const second = await f.fileAiFeedback(report, 42, { origin: 'automatic' })
   assert.equal(f.created.length, 1)
   assert.equal(second.deduped, true)
@@ -108,14 +95,4 @@ test('turning the flag off still joins the same ticket and refreshes the tally',
   assert.equal(f.created.length, 1)
   assert.equal(third.deduped, true)
   assert.equal(third.count, 3)
-})
-
-test('flag off keeps the error code in the description', async () => {
-  const f = setup({ enabled: false })
-  await f.fileAiFeedback(report, 42, { origin: 'automatic' })
-  assert.match(f.created[0].description, /Error code: invalid_field/)
-  assert.match(f.created[0].description, /Fingerprint: ai-fb-/)
-  const second = await f.fileAiFeedback(report, 42, { origin: 'automatic' })
-  assert.equal(f.created.length, 1)
-  assert.equal(second.deduped, true)
 })

@@ -8,7 +8,6 @@ const { withModelProviderModules } = require("./helpers/model-provider-modules.c
 
 const root = path.resolve(__dirname, "..");
 const jiti = createJiti(__filename, { fsCache: false });
-const flagKey = "htpr-7754-deepseek-auth-refusal";
 const safeMessage = "DeepSeek rejected your AI key. Update it in Settings > AI keys, then try again.";
 const genericMessage = "Sorry, something went wrong while generating a response. Please try again.";
 
@@ -35,22 +34,15 @@ function authError(overrides = {}) {
   });
 }
 
-function harness({ enabled = true, flagError = false, failure = authError(), retryFailure } = {}) {
+function harness({ failure = authError(), retryFailure } = {}) {
   const logs = { warn: [], error: [], info: [] };
-  const reports = [], checks = [], events = [], outcomes = [];
-  const flag = load("src/lib/flags/definitions/htpr-7754-deepseek-auth-refusal.ts", {});
+  const reports = [], events = [], outcomes = [];
   const errors = load("src/lib/ai/chatStream/errors.ts", {
     "@/app/api/ai/_lib/aiFunding": require("./helpers/ai-funding-stub.cjs").createAiFundingStub(),
     "@/lib/api/errorMessage": { toErrorMessage: (error) => error.message },
     zod: { z: {} },
     "@/lib/errors/reportError": { reportError: async (report) => reports.push(report) },
     "@/lib/ai/tools/constants": {},
-    "@/lib/flags/definitions/htpr-7754-deepseek-auth-refusal": flag,
-    "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      checks.push([key, userId]);
-      if (flagError) throw new Error("Flag store unavailable");
-      return enabled;
-    } },
   }, { console: Object.fromEntries(Object.keys(logs).map((level) => [level, (...args) => logs[level].push(args)])) });
   const reply = load("src/lib/ai/chatStream/modelReply.ts", {
     "@/lib/net/downloadWithoutBrotli": {},
@@ -83,7 +75,7 @@ function harness({ enabled = true, flagError = false, failure = authError(), ret
     send: (...event) => events.push(event), finish: (...event) => events.push(["finish", ...event]),
     recordTurnOutcome: (...outcome) => outcomes.push(outcome),
   };
-  return { errors, logs, reports, checks, events, outcomes, flag,
+  return { errors, logs, reports, events, outcomes,
     run: () => reply.generateModelReply(state, { instructions: "Fixture", messages: [], tools: {}, toolExecutions: [] }),
   };
 }
@@ -98,7 +90,6 @@ test("direct DeepSeek invalid BYOK is an actionable warning, not an incident", a
   assert.equal(h.logs.warn.length, 1);
   assert.equal(h.logs.error.length, 0);
   assert.equal(h.reports.length, 0);
-  assert.deepEqual(h.checks, [[flagKey, 123]]);
   assert.doesNotMatch(JSON.stringify([h.events, h.logs, h.outcomes]), /fixture-invalid|fixture-request/);
 });
 
@@ -107,7 +98,6 @@ test("valid DeepSeek BYOK is still allowed to stream a reply", async () => {
   const reply = await h.run();
   assert.equal(reply.chunks.join(""), "DeepSeek reply");
   assert.deepEqual(JSON.parse(JSON.stringify(h.events)), [["content", { content: "DeepSeek reply" }]]);
-  assert.deepEqual(h.checks, []);
 });
 
 test("SDK retry wrappers preserve the direct DeepSeek refusal", async () => {
@@ -117,16 +107,6 @@ test("SDK retry wrappers preserve the direct DeepSeek refusal", async () => {
     assert.equal(h.events[0][1].content, safeMessage);
     assert.equal(h.logs.warn.length, 1);
     assert.equal(h.reports.length, 0);
-  }
-});
-
-test("Off or unavailable flag preserves the previous error handling", async () => {
-  for (const options of [{ enabled: false }, { flagError: true }]) {
-    const h = harness(options);
-    await h.run();
-    assert.equal(h.events[0][1].content, genericMessage);
-    assert.equal(h.logs.error.length, 1);
-    assert.equal(h.reports.length, 1);
   }
 });
 
@@ -143,7 +123,6 @@ test("platform gateway auth, other providers, and non-auth DeepSeek failures rem
     assert.equal(h.events[0][1].content, genericMessage);
     assert.equal(h.logs.error.length, 1);
     assert.equal(h.reports.length, 1);
-    assert.deepEqual(h.checks, []);
   }
 });
 
@@ -164,15 +143,6 @@ test("cyclic error wrappers terminate and remain ordinary incidents", async () =
   await h.run();
   assert.equal(h.events[0][1].content, genericMessage);
   assert.equal(h.reports.length, 1);
-});
-
-test("the rollback flag is a low-risk Everyone bugfix", () => {
-  const { flag } = harness();
-  assert.equal(flag.default.key, flagKey);
-  assert.equal(flag.default.kind, "bugfix");
-  assert.equal(flag.default.defaultMode, "EVERYONE");
-  assert.equal(flag.default.releaseRisk.risk, "small");
-  assert.equal(flag.default.releaseRisk.highRisk, undefined);
 });
 
 test("empty completion retry surfaces a rejected key without an incident", async () => {
@@ -229,20 +199,16 @@ test("tracing retains failed attempts without incidents for direct rejected keys
     assert.equal(h.rows.length, 1);
     assert.equal(h.rows[0].outcome, "failed");
     assert.equal(h.tracingReports.length, 0);
-    assert.deepEqual(h.checks, [[flagKey, 123]]);
   }
 });
 
-test("tracing preserves incidents for disabled flags and gateway failures", async () => {
-  for (const scenario of [{ enabled: false }, { flagError: true }, { failure: authError({ url: "https://ai-gateway.vercel.sh/v1/chat/completions" }) }]) {
-    const h = tracingHarness(scenario);
-    const middleware = h.api.createUsageTracingMiddleware({ userId: 123, provider: "byok:deepseek", feature: "chat" }, "deepseek-flash");
-    const failure = scenario.failure ?? authError();
-    await assert.rejects(middleware.wrapGenerate({ params: { prompt: [] }, doGenerate: async () => { throw failure; } }));
-    await h.flush();
-    assert.equal(h.rows.length, 1);
-    assert.equal(h.tracingReports.length, 1);
-  }
+test("tracing preserves incidents for gateway failures", async () => {
+  const h = tracingHarness({ failure: authError({ url: "https://ai-gateway.vercel.sh/v1/chat/completions" }) });
+  const middleware = h.api.createUsageTracingMiddleware({ userId: 123, provider: "byok:deepseek", feature: "chat" }, "deepseek-flash");
+  await assert.rejects(middleware.wrapGenerate({ params: { prompt: [] }, doGenerate: async () => { throw authError({ url: "https://ai-gateway.vercel.sh/v1/chat/completions" }); } }));
+  await h.flush();
+  assert.equal(h.rows.length, 1);
+  assert.equal(h.tracingReports.length, 1);
 });
 
 
@@ -254,7 +220,6 @@ test("successful traced generation remains unchanged", async () => {
   await h.flush();
   assert.equal(h.rows[0].outcome, "ok");
   assert.equal(h.tracingReports.length, 0);
-  assert.deepEqual(h.checks, []);
 });
 
 test("tracing does not suppress other providers or non-chat failures", async () => {
@@ -264,17 +229,14 @@ test("tracing does not suppress other providers or non-chat failures", async () 
     await assert.rejects(middleware.wrapGenerate({ params: { prompt: [] }, doGenerate: async () => { throw authError(); } }));
     await h.flush();
     assert.equal(h.tracingReports.length, 1);
-    assert.deepEqual(h.checks, []);
   }
 });
 
 
-test("empty completion retry preserves gateway and rollback handling", async () => {
-  for (const options of [{ enabled: false }, { retryFailure: authError({ url: "https://ai-gateway.vercel.sh/v1/chat/completions" }) }]) {
-    const h = harness({ failure: null, retryFailure: authError(), ...options });
-    const reply = await h.run();
-    assert.equal(reply.chunks.join(""), "No reply");
-    assert.equal(h.reports.length, 1);
-    assert.equal(h.logs.error.length, 1);
-  }
+test("empty completion retry preserves gateway handling", async () => {
+  const h = harness({ failure: null, retryFailure: authError({ url: "https://ai-gateway.vercel.sh/v1/chat/completions" }) });
+  const reply = await h.run();
+  assert.equal(reply.chunks.join(""), "No reply");
+  assert.equal(h.reports.length, 1);
+  assert.equal(h.logs.error.length, 1);
 });

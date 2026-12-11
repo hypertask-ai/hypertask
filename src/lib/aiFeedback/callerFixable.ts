@@ -41,11 +41,7 @@ export function filedRecently<T extends { createdAt: Date | string }>(ticket: T 
 
 export async function quietFixableReports(userId?: number): Promise<boolean> {
   try {
-    const [{ isFeatureEnabled }, { HTPR_7941_QUIET_FIXABLE_REPORTS_FLAG }] = await Promise.all([
-      import("@/lib/flags"),
-      import("@/lib/flags/definitions/htpr-7941-quiet-fixable-reports"),
-    ]);
-    return await isFeatureEnabled(HTPR_7941_QUIET_FIXABLE_REPORTS_FLAG, userId ?? Number(process.env.AI_FEEDBACK_AGENT_USER_ID));
+    return true;
   } catch {
     return false;
   }

@@ -6,7 +6,7 @@ const stub = (file, exports) => {
   const filename = path.join(root, file)
   require.cache[filename] = { id: filename, filename, loaded: true, exports }
 }
-let plainEnabled, rows, created, updates, comments, commentCreates, descriptionWrites, labelCreated, taskQuery, userQuery, failWrite, configured, failFlag, partialWriteFailure
+let rows, created, updates, comments, commentCreates, descriptionWrites, labelCreated, taskQuery, userQuery, failWrite, configured, failFlag, partialWriteFailure
 let bucketCounts, lockQueue, lockKeys, attempts, activeRedis, prismaCalls, flagCalls, onQuota, labelError, labelRace, onLock, onTaskCreate, transactionError, onQueued, openTransactions, transactionRecords
 const redis = {
   eval: async (script, _keys, key, now, limit, token) => {
@@ -29,7 +29,7 @@ const redis = {
   },
 }
 stub('src/lib/redis.ts', { getRedis: async () => activeRedis })
-stub('src/lib/flags.ts', { isFeatureEnabled: async (key) => { flagCalls++; if (failFlag) throw new Error('flag storage failed'); return key === 'htpr-7536-plain-ai-feedback' && plainEnabled }, featureFlagCandidateUserIds: async (key) => { flagCalls++; if (failFlag) throw new Error('flag storage failed'); return key === 'htpr-7536-plain-ai-feedback' && plainEnabled ? null : [6, 985] } })
+stub('src/lib/flags.ts', { isFeatureEnabled: async (key) => { flagCalls++; if (failFlag) throw new Error('flag storage failed'); return false }, featureFlagCandidateUserIds: async (key) => { flagCalls++; if (failFlag) throw new Error('flag storage failed'); return [6, 985] } })
 const db = {
   user: { findUnique: async (query) => { userQuery = query; return { displayName: 'Kamil <Admin> customer@example.test' } } },
   project: {
@@ -121,7 +121,7 @@ const { queueAiFeedback } = jiti('../src/lib/aiFeedback/automatic.ts')
 const input = { surface: 'mcp', client: 'claude', tool: 'hypertask_tasks', status: 503, errorCode: 'unavailable', error: 'Cannot save "Confidential task description" for customer@example.test' }
 
 test.beforeEach(() => {
-  pending = []; plainEnabled = false; rows = []; created = []; updates = []; comments = []; commentCreates = []; descriptionWrites = 0; labelCreated = 0; bucketCounts = new Map(); lockQueue = new Map(); lockKeys = []; attempts = new Map(); prismaCalls = 0; flagCalls = 0; onQuota = undefined; labelError = undefined; labelRace = false; activeRedis = redis; failWrite = false; configured = true; failFlag = false; partialWriteFailure = false; onLock = undefined; onTaskCreate = undefined; transactionError = undefined; onQueued = undefined; openTransactions = 0; transactionRecords = []; userQuery = undefined; taskQuery = undefined
+  pending = []; rows = []; created = []; updates = []; comments = []; commentCreates = []; descriptionWrites = 0; labelCreated = 0; bucketCounts = new Map(); lockQueue = new Map(); lockKeys = []; attempts = new Map(); prismaCalls = 0; flagCalls = 0; onQuota = undefined; labelError = undefined; labelRace = false; activeRedis = redis; failWrite = false; configured = true; failFlag = false; partialWriteFailure = false; onLock = undefined; onTaskCreate = undefined; transactionError = undefined; onQueued = undefined; openTransactions = 0; transactionRecords = []; userQuery = undefined; taskQuery = undefined
   delete process.env.AI_FEEDBACK_AGENT_USER_ID
 })
 
@@ -309,14 +309,7 @@ test('real Redis quotas and attempts are atomic across clients and storage error
 })
 
 
-test('plain-flag storage errors leave plain mode off and transaction timeouts return explicit 503', async () => {
-  failFlag = true
-  assert.equal((await fileAiFeedback(input, 42)).success, true)
-  assert.equal(created.length, 1)
-  failFlag = false
-  created.length = 0
-  rows.length = 0
-  comments.length = 0
+test('transaction timeouts return an explicit 503', async () => {
   transactionError = Object.assign(new Error('Transaction expired'), { code: 'P2028' })
   await assert.rejects(fileAiFeedback(input, 42), { status: 503, message: 'Feedback timed out, try again shortly' })
   assert.equal(created.length, 0)
@@ -712,8 +705,7 @@ test('automatic contention still files when the lock becomes free just before th
 })
 
 
-test('plain flag On changes summaries without changing the filing receipt or dedupe tally', async () => {
-  plainEnabled = true
+test('plain summaries do not change the filing receipt or dedupe tally', async () => {
   const result = await fileAiFeedback(input, 42)
   assert.equal(result.success, true)
   assert.match(created[0].title, /server error/)

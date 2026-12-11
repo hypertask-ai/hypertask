@@ -1,6 +1,5 @@
 import { waitUntil } from '@vercel/functions'
 import { ZodError } from 'zod'
-import { HTPR_7498_EXPIRED_KEY_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7498-expired-key-feedback'
 import { automaticFeedbackSchema, type AiFeedbackInput, type AutomaticFeedbackInput } from './input'
 import type { McpAuthContext } from '@/lib/mcp/auth/types'
 import type { PortableTool } from '@/lib/mcp-server/stateless-http'
@@ -31,8 +30,7 @@ export function queueMcpAuthFailure(request: Request): void {
   try {
     waitUntil((async () => {
       try {
-        const { featureFlagCandidateUserIds } = await import('@/lib/flags')
-        if (await featureFlagCandidateUserIds(HTPR_7498_EXPIRED_KEY_FEEDBACK_FLAG) === null) {
+        {
           const { classifyMcpAuthFailure } = await import('@/lib/mcp/auth/mcpAuthErrors')
           const { NextRequest } = await import('next/server')
           const reason = await classifyMcpAuthFailure(new NextRequest(request.url, { headers: request.headers }))

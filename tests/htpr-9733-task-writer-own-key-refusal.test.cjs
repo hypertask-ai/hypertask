@@ -3,8 +3,6 @@ const test = require("node:test");
 const { APICallError } = require("ai");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
-const FLAG = "htpr-9733-task-writer-own-key-refusal";
-
 function providerFailure(statusCode, errorClass) {
   return new APICallError({
     message: errorClass,
@@ -15,7 +13,7 @@ function providerFailure(statusCode, errorClass) {
   });
 }
 
-async function post({ usageProvider = "byok:deepseek", error, splitTasks = true, flagOn = true, streamThrows = false }) {
+async function post({ usageProvider = "byok:deepseek", error, splitTasks = true, streamThrows = false }) {
   const reports = [];
   const route = loadModule("src/app/api/ai/task-writer/route.ts", {
     ai: {
@@ -27,12 +25,6 @@ async function post({ usageProvider = "byok:deepseek", error, splitTasks = true,
       },
     },
     "next/server": { NextResponse: { json: Response.json } },
-    "@/lib/flags": {
-      HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG: "htpr-7077-task-writer-real-error",
-      HTPR_7086_SKIP_ALLOWANCE_REPORT_FLAG: "htpr-7086-skip-allowance-report",
-      HTPR_9733_TASK_WRITER_OWN_KEY_REFUSAL_FLAG: FLAG,
-      isFeatureEnabled: async (key) => key !== FLAG || flagOn,
-    },
     "@/lib/net/downloadWithoutBrotli": { downloadWithoutBrotli: async () => null },
     "@/lib/ai/taskWriterDueDate": {},
     "@/lib/ai/taskWriterTicketType": { TICKET_TYPE_HEADER: "X-Task-Writer-Ticket-Type" },
@@ -96,9 +88,8 @@ for (const streamThrows of [false, true]) {
   for (const options of [
     { usageProvider: "gateway", error: providerFailure(402, "credit_exhausted") },
     { error: providerFailure(500, "upstream_server_error") },
-    { error: providerFailure(402, "credit_exhausted"), flagOn: false },
   ]) {
-    test(`streaming ${stage} still reports once for ${options.usageProvider ?? (options.flagOn === false ? "flag off" : "upstream failure")}`, async () => {
+    test(`streaming ${stage} still reports once for ${options.usageProvider ?? "upstream failure"}`, async () => {
       const result = await post({ ...options, splitTasks: false, streamThrows });
       assert.equal(result.status, 200);
       assert.match(result.text, /event: error/);
@@ -118,12 +109,6 @@ test("platform-funded credit running out still reports an incident", async () =>
 
 test("other own-key failures still report an incident", async () => {
   const result = await post({ error: providerFailure(500, "upstream_server_error") });
-  assert.equal(result.status, 500);
-  assert.equal(result.reports.length, 1);
-});
-
-test("with the flag off the old report and 500 return", async () => {
-  const result = await post({ error: providerFailure(402, "credit_exhausted"), flagOn: false });
   assert.equal(result.status, 500);
   assert.equal(result.reports.length, 1);
 });

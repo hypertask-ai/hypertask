@@ -10,7 +10,7 @@ const vckFixture = keyShaped('vck', 'secret123')
 const mixedFixture = keyShaped('abc', ['x7Yz', '9QwE'].join(''))
 const privateArgs = { project_id: 'private-project-value', title: 'private-title-value', token: keyShaped('htk', 'private123') }
 
-function setup({ plain = true } = {}) {
+function setup() {
   const created = [], reports = [], pending = [], comments = []
   const reportModule = {}
   const db = {
@@ -37,7 +37,6 @@ function setup({ plain = true } = {}) {
     '@vercel/functions': { waitUntil: work => pending.push(work) },
     '@/lib/prisma': { __esModule: true, default: db },
     './rateLimit': { reserveFeedbackAttempt: async () => true, reserveFeedbackQuota: async () => true },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key !== 'htpr-7941-quiet-fixable-reports' && plain },
     '@/utils/controllers/tasks/createTaskCore': { createProvisionedTaskCore: async options => {
       const task = { ...options, id: created.length + 1, ticketNumber: `HTPR-${8001 + created.length}`, uniqueIndex: 8001 + created.length }
       created.push(task)
@@ -87,17 +86,15 @@ async function observe(error, options) {
   return { ...f, input, description: f.created[0]?.description ?? '' }
 }
 
-for (const plain of [false, true]) {
-  test(`automatic first Zod invalid_type keeps project_id and renders both engineer fields (plain=${plain})`, async () => {
-    const result = z.object({ project_id: z.number(), title: z.number() }).safeParse(privateArgs)
-    assert.equal(result.success, false)
-    const f = await observe(result.error, { plain })
-    assert.deepEqual(f.input, {
-      surface: 'mcp', tool: 'hypertask_tasks', status: 400, errorCode: 'invalid_type', field: 'project_id', category: 'call_failed',
-    })
-    assert.equal(f.created.length, 0)
+test('automatic first Zod invalid_type keeps project_id and renders both engineer fields', async () => {
+  const result = z.object({ project_id: z.number(), title: z.number() }).safeParse(privateArgs)
+  assert.equal(result.success, false)
+  const f = await observe(result.error)
+  assert.deepEqual(f.input, {
+    surface: 'mcp', tool: 'hypertask_tasks', status: 400, errorCode: 'invalid_type', field: 'project_id', category: 'call_failed',
   })
-}
+  assert.equal(f.created.length, 0)
+})
 
 test('a refused field still renders both engineer fields once the same tool fails on the server', async () => {
   const error = Object.assign(new Error('private-error-message'), { status: 500, details: { field: 'project_id', code: 'invalid_type' } })

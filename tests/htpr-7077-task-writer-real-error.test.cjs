@@ -6,7 +6,6 @@ const load = require("jiti")(__filename, { alias: { "@": path.join(root, "src") 
 const properties = load(path.join(root, "src/app/api/ai/_lib/taskWriterProperties.ts"));
 const failure = load(path.join(root, "src/utils/helperFunctions/describeTaskWriterFailure.ts"));
 const { SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE } = load(path.join(root, "src/lib/aiAllowancePolicy.ts"));
-const flagName = "htpr-7077-task-writer-real-error";
 const genericMessage = "Could not write this task, try again";
 
 function allowanceError() {
@@ -15,15 +14,13 @@ function allowanceError() {
   return error;
 }
 
-async function post({ enabled = true, validate = true, output = "", error } = {}) {
-  const checks = [];
+async function post({ validate = true, output = "", error } = {}) {
   const stubs = {
     ai: { streamText: (args) => {
       if (error) args.onError?.({ error });
       return { textStream: (async function* () { if (output) yield output; })() };
     } },
     "next/server": { NextResponse: { json: Response.json } },
-    "@/lib/flags": { HTPR_7077_TASK_WRITER_REAL_ERROR_FLAG: flagName, isFeatureEnabled: async (flag, userId) => { checks.push([flag, userId]); return enabled; } },
     "@/app/api/ai/_lib/editorAi": {
       errorMessage: (caught) => caught.message,
       sseFrame: (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
@@ -45,7 +42,7 @@ async function post({ enabled = true, validate = true, output = "", error } = {}
   };
   const route = loadModule("src/app/api/ai/task-writer/route.ts", stubs);
   const response = await route.POST({ json: async () => ({ projectId: 7077, PROMPT: "Write a task", aiMode: "AiTaskWriter" }) });
-  return { content: await response.text(), checks };
+  return { content: await response.text() };
 }
 
 async function main() {
@@ -53,19 +50,13 @@ async function main() {
   const cases = [[allowanceError(), SHARED_AI_ALLOWANCE_EXCEEDED_MESSAGE], [providerError, providerError.message]];
   for (const [error, expected] of cases) {
     for (const validate of [true, false]) {
-      const on = await post({ error, validate });
-      assert.match(on.content, /event: error/);
-      assert.ok(on.content.includes(expected), on.content);
-      assert.ok(on.content.includes("task-writer-stream-error"));
-      assert.equal(on.content.includes(genericMessage), false);
-      assert.deepEqual(on.checks.find(([flag]) => flag === flagName), [flagName, 985]);
-      assert.equal(failure.describeTaskWriterStreamFailure(on.content), expected);
+      const result = await post({ error, validate });
+      assert.match(result.content, /event: error/);
+      assert.ok(result.content.includes(expected), result.content);
+      assert.ok(result.content.includes("task-writer-stream-error"));
+      assert.equal(result.content.includes(genericMessage), false);
+      assert.equal(failure.describeTaskWriterStreamFailure(result.content), expected);
     }
-    const off = await post({ error, enabled: false });
-    assert.ok(off.content.includes(genericMessage));
-    assert.equal(off.content.includes("task-writer-stream-error"), false);
-    const offWithoutValidation = await post({ error, enabled: false, validate: false });
-    assert.equal(offWithoutValidation.content.includes("event: error"), false);
   }
   const normal = '<h1 id="ai-generated-task-title">Task</h1><p>Do the thing.</p>';
   assert.equal((await post({ output: normal })).content, normal);

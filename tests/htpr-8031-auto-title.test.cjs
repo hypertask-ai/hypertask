@@ -5,14 +5,11 @@ const { load } = require('./helpers/create-view-context.cjs');
 const jiti = require('jiti')(__filename, { alias: { '@': path.resolve(__dirname, '../src') }, fsCache: false });
 const properties = jiti('../src/app/api/ai/_lib/taskWriterProperties.ts');
 const httpClient = jiti('../src/lib/httpClient.ts');
-const flag = 'htpr-8031-auto-title';
 
-async function post({ requestKind = 'auto-title', enabled = true, streamError, output = '<h1 id="ai-generated-task-title">Check the bread delivery</h1>' } = {}) {
+async function post({ requestKind = 'auto-title', streamError, output = '<h1 id="ai-generated-task-title">Check the bread delivery</h1>' } = {}) {
   const route = load('src/app/api/ai/task-writer/route.ts', {
     'ai': { streamText: options => ({ textStream: (async function* () { yield output; if (streamError) options.onError({ error: streamError }); })() }) },
     'next/server': { NextResponse: { json: Response.json } },
-    '@/lib/flags': { HTPR_8031_AUTO_TITLE_FLAG: flag, isFeatureEnabled: async key => key === flag && enabled },
-    '@/lib/flags/definitions/htpr-8031-auto-title': { HTPR_8031_AUTO_TITLE_FLAG: flag },
     '@/app/api/ai/_lib/editorAi': {
       errorMessage: error => error.message, SSE_HEADERS: {},
       sseFrame: (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
@@ -39,9 +36,8 @@ test('automatic title accepts the existing title marker without demanding a gene
   assert.equal(await post(), '<h1 id="ai-generated-task-title">Check the bread delivery</h1>');
 });
 
-test('full task writer and flag-off auto-title still reject title-only drafts', async () => {
+test('full task writer still rejects title-only drafts', async () => {
   assert.match(await post({ requestKind: 'manual' }), /empty-task-writer-draft/);
-  assert.match(await post({ enabled: false }), /empty-task-writer-draft/);
   const draft = '<h1 id="ai-generated-task-title">Check delivery</h1><p>Before opening.</p>';
   assert.equal(await post({ requestKind: 'manual', output: draft }), draft);
 });
@@ -79,7 +75,7 @@ function callback(name, context) {
   return new Function(...Object.keys(context), compiled)(...Object.values(context));
 }
 
-function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title">Check delivery</h1>', status = 200, fetchReply } = {}) {
+function titleClient({ reply = '<h1 id="ai-generated-task-title">Check delivery</h1>', status = 200, fetchReply } = {}) {
   const dom = new JSDOM();
   let title = '';
   const notices = [];
@@ -88,7 +84,7 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
   const epoch = { current: 0 };
   const fetchMock = async (_url, options) => { requests.push(JSON.parse(options.body)); return fetchReply ? fetchReply(options.signal) : new Response(reply, { status }); };
   const context = {
-    DOMParser: dom.window.DOMParser, useCallback: fn => fn, autoTitleRecoveryEnabled: enabled,
+    DOMParser: dom.window.DOMParser, useCallback: fn => fn,
     autoTitleCoordinator: coordinator, saveEpochRef: epoch, setIsGeneratingTitle() {}, setTitleGenerationError() {},
     applyGeneratedTitle: value => { title = value; }, toast: { error: value => notices.push(value) },
     notifyError: (_error, { fallback }) => notices.push(fallback),
@@ -121,15 +117,11 @@ function titleClient({ enabled = true, reply = '<h1 id="ai-generated-task-title"
 }
 
 test('new-task title request declares its intent without changing the existing prompt or model', async () => {
-  const on = titleClient(), off = titleClient({ enabled: false });
+  const client = titleClient();
   try {
-    assert.equal(await on.generate('<p>Check delivery</p>'), 'Check delivery');
-    assert.equal(await off.generate('<p>Check delivery</p>'), 'Check delivery');
-    assert.equal(on.requests[0].requestKind, 'auto-title');
-    const { requestKind, ...sameRequest } = on.requests[0];
-    assert.deepEqual(sameRequest, off.requests[0]);
-    assert.equal(off.requests[0].requestKind, undefined);
-  } finally { on.close(); off.close(); }
+    assert.equal(await client.generate('<p>Check delivery</p>'), 'Check delivery');
+    assert.equal(client.requests[0].requestKind, 'auto-title');
+  } finally { client.close(); }
 });
 
 for (const [name, options] of [
@@ -150,15 +142,6 @@ for (const [name, options] of [
   });
 }
 
-test('flag-off generation failure still requires a manual title', async () => {
-  const client = titleClient({ enabled: false, status: 503 });
-  try {
-    await assert.rejects(client.generate('<p>Check delivery</p>'), /Request failed with status code 503/);
-    assert.equal(client.title, '');
-    assert.deepEqual(client.notices, []);
-  } finally { client.close(); }
-});
-
 for (const change of ['manual', 'discard', 'description']) {
   test(`${change} while title generation fails never applies a stale fallback`, async () => {
     let reject;
@@ -175,11 +158,3 @@ for (const change of ['manual', 'discard', 'description']) {
     } finally { client.close(); }
   });
 }
-
-test('ticket flag defaults to Everyone with bugfix release metadata', () => {
-  const definition = jiti('../src/lib/flags/definitions/htpr-8031-auto-title.ts').default;
-  assert.equal(definition.key, flag);
-  assert.equal(definition.kind, 'bugfix');
-  assert.equal(definition.defaultMode, 'EVERYONE');
-  assert.equal(definition.releaseRisk.risk, 'small');
-});

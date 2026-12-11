@@ -4,7 +4,6 @@ import { z } from "zod";
 import { reportError } from "@/lib/errors/reportError";
 import { SseEvent } from "@/lib/ai/chatStream/types";
 import { SSE_HEADERS } from "@/lib/ai/tools/constants";
-import { HTPR_7754_DEEPSEEK_AUTH_REFUSAL_FLAG } from "@/lib/flags/definitions/htpr-7754-deepseek-auth-refusal";
 
 export function sseFrame(event: SseEvent, data: Record<string, unknown>) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -74,7 +73,7 @@ export async function normalizeProviderAuthError(error: unknown, userId: number)
       record.statusCode === 401
     ) {
       const enabled = await import("@/lib/flags")
-        .then(({ isFeatureEnabled }) => isFeatureEnabled(HTPR_7754_DEEPSEEK_AUTH_REFUSAL_FLAG, userId))
+        .then(() => Promise.resolve(true))
         .catch(() => false);
       if (!enabled) return error;
       const refusal = new Error("DeepSeek rejected your AI key. Update it in Settings > AI keys, then try again.");

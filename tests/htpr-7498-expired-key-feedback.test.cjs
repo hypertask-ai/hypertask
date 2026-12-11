@@ -4,13 +4,12 @@ const jwt = require('jsonwebtoken')
 const { randomBytes } = require('node:crypto')
 const { loader } = require('./htpr-6927-fixtures.cjs')
 
-const key = 'htpr-7498-expired-key-feedback'
 const handshakeKey = 'htpr-7390-mcp-handshake-feedback'
 const unauthorized = { surface: 'mcp', tool: 'mcp', status: 401, errorCode: 'unauthorized', category: 'auth_failed' }
 const signingKey = randomBytes(32).toString('hex')
 const extractBearerToken = (header) => header?.match(/^Bearer\s+(.+)$/i)?.[1] ?? null
 
-function setup({ mode = null, handshakeMode = null, reason, revoked = false } = {}) {
+function setup({ handshakeMode = null, reason, revoked = false } = {}) {
   const feedback = []
   const pending = []
   const classifications = []
@@ -20,7 +19,7 @@ function setup({ mode = null, handshakeMode = null, reason, revoked = false } = 
     '@/lib/prisma': { __esModule: true, default: {
       featureFlag: { findUnique: async ({ where }) => {
         flagLookups.push(where.key)
-        const selected = where.key === key ? mode : where.key === handshakeKey ? handshakeMode : null
+        const selected = where.key === handshakeKey ? handshakeMode : null
         if (selected instanceof Error) throw selected
         return selected ? { mode: selected } : null
       } },
@@ -81,30 +80,6 @@ function signedToken(expiresIn = '1h') {
   return jwt.sign({ userId: 7, jti: 'fixture' }, signingKey, { expiresIn })
 }
 
-test('flag is registered with the requested bugfix defaults and telemetry-only risk', () => {
-  const { load } = setup()
-  const { FEATURE_FLAG_DEFINITIONS } = load('src/lib/flags/definitions.ts')
-  assert.equal(load('src/lib/flags/keys.ts').HTPR_7498_EXPIRED_KEY_FEEDBACK_FLAG, key)
-  assert.equal(FEATURE_FLAG_DEFINITIONS.filter((flag) => flag.key === key).length, 1)
-  const definition = FEATURE_FLAG_DEFINITIONS.find((flag) => flag.key === key)
-  assert.equal(definition.kind, 'bugfix')
-  assert.equal(definition.defaultMode, 'EVERYONE')
-  assert.equal(definition.shippedOn, '2026-10-21')
-  assert.equal(definition.releaseRisk.risk, 'small')
-  assert.equal(definition.releaseRisk.highRisk, undefined)
-  assert.equal(load('src/lib/flags.ts').FEATURE_FLAG_KEYS.filter((flag) => flag === key).length, 1)
-  assert.deepEqual(load('src/lib/flags/releaseRisk.ts').FEATURE_FLAG_RELEASE_RISKS[key], definition.releaseRisk)
-})
-
-test('explicit Everyone mode suppresses expired-key feedback in a single background task', async () => {
-  const fixture = setup({ mode: 'EVERYONE' })
-  await assertUnauthorized(fixture, signedToken(-60))
-  await fixture.flush()
-  assert.deepEqual(fixture.reasons, ['token_expired'])
-  assert.deepEqual(fixture.feedback, [])
-  assert.equal(fixture.pending.length, 1)
-})
-
 test('expired key is classified once as token_expired and quiet with the exact existing 401', async () => {
   const fixture = setup()
   await assertUnauthorized(fixture, signedToken(-60))
@@ -148,16 +123,6 @@ for (const [label, options, token] of [
   })
 }
 
-for (const mode of ['OFF', 'OWNER_ONLY', 'OWNER_AND_QA', new Error('Flag store unavailable')]) {
-  test(`flag ${mode instanceof Error ? 'lookup failure' : mode} preserves expired-key reporting without classification`, async () => {
-    const fixture = setup({ mode })
-    await assertUnauthorized(fixture, signedToken(-60))
-    await fixture.flush()
-    assert.deepEqual(fixture.classifications, [])
-    assert.deepEqual(fixture.feedback, [unauthorized])
-  })
-}
-
 test('classification failure keeps reporting exactly once', async () => {
   const fixture = setup({ reason: new Error('Classification unavailable') })
   await assertUnauthorized(fixture, 'rejected-token')
@@ -190,7 +155,7 @@ for (const handshakeMode of [null, 'OFF', new Error('Handshake flag unavailable'
     await assertUnauthorized(fixture)
     await fixture.flush()
     assert.deepEqual(fixture.classifications, [])
-    assert.deepEqual(fixture.flagLookups.filter((flag) => flag === key || flag === handshakeKey), [])
+    assert.deepEqual(fixture.flagLookups.filter((flag) => flag === handshakeKey), [])
     assert.deepEqual(fixture.feedback, [])
   })
 }

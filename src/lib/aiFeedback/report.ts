@@ -1,7 +1,4 @@
 import prisma from '@/lib/prisma'
-import { HTPR_7536_PLAIN_AI_FEEDBACK_FLAG } from '@/lib/flags/definitions/htpr-7536-plain-ai-feedback'
-import { HTPR_8797_FEEDBACK_HOUSE_PARTS_FLAG } from '@/lib/flags/definitions/htpr-8797-feedback-house-parts'
-import { HTPR_9581_FEEDBACK_PR_REPEAT_FLAG } from '@/lib/flags/definitions/htpr-9581-feedback-pr-repeat'
 import { accountCategory } from '@/lib/telemetry/accountCategory'
 import { PriorityConstants } from '@/lib/constants/constants'
 import { escapeHtml } from '@/utils/htmlEscape'
@@ -146,7 +143,6 @@ function toolOnlyFailure(input: AutomaticFeedbackInput): boolean {
 async function agentNoteAllowed(userId?: number): Promise<boolean> {
   if (userId === undefined) return false
   try {
-    const { isFeatureEnabled } = await import('@/lib/flags')
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, email: true } })
     return user ? accountCategory(user) === 'internal' : false
   } catch {
@@ -271,18 +267,11 @@ export async function fileAiFeedback(raw: unknown, userId?: number, reporter: { 
   let house = false
   let joinPullRequestRepeat = false
   try {
-    const { featureFlagCandidateUserIds, isFeatureEnabled } = await import('@/lib/flags')
-    plain = userId === undefined
-      ? await featureFlagCandidateUserIds(HTPR_7536_PLAIN_AI_FEEDBACK_FLAG) === null
-      : await isFeatureEnabled(HTPR_7536_PLAIN_AI_FEEDBACK_FLAG, userId)
+    plain = true
     if (plain) {
-      house = userId === undefined
-        ? await featureFlagCandidateUserIds(HTPR_8797_FEEDBACK_HOUSE_PARTS_FLAG) === null
-        : await isFeatureEnabled(HTPR_8797_FEEDBACK_HOUSE_PARTS_FLAG, userId)
+      house = true
     }
-    joinPullRequestRepeat = userId === undefined
-      ? await featureFlagCandidateUserIds(HTPR_9581_FEEDBACK_PR_REPEAT_FLAG) === null
-      : await isFeatureEnabled(HTPR_9581_FEEDBACK_PR_REPEAT_FLAG, userId)
+    joinPullRequestRepeat = true
   } catch {}
   const noteAllowed = reporter.origin === 'agent' && (input.kind !== undefined || input.note !== undefined) && await agentNoteAllowed(userId)
   const stored: StoredNote | undefined = noteAllowed

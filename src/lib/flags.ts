@@ -35,6 +35,18 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7077-task-writer-real-error",
+  "htpr-7086-skip-allowance-report",
+  "htpr-7498-expired-key-feedback",
+  "htpr-7536-plain-ai-feedback",
+  "htpr-7754-deepseek-auth-refusal",
+  "htpr-7941-quiet-fixable-reports",
+  "htpr-8031-auto-title",
+  "htpr-7751-own-key-rejected",
+  "htpr-8797-feedback-house-parts",
+  "htpr-9581-feedback-pr-repeat",
+  "htpr-9733-task-writer-own-key-refusal",
+  "htpr-9762-own-key-no-credit",
   "htpr-7260-kanban-select-all",
   "htpr-6868-ticket-prefix",
   "yper4-910-agent-writing",
