@@ -57,6 +57,8 @@ Checklist written before QA; the no-login response (status and body); the signed
 
 `node --test tests/htpr-7178-share-join-session-user.test.cjs` exercises the share-join route: signed-out calls add nobody, and signed-in calls ignore a different userId in the body.
 
+The `open public task share signed out` test in `e2e/smoke/prod.spec.ts` creates a disposable task, creates its public link through `POST /api/share/createShareLink`, then opens the link in a signed-out browser context and fails on a missing shared title, a missing **Sign up or Login** action, an error page, or a `Root page error` / `must be used within` console or page error. It runs on the post-deploy desktop and mobile browser check (`.github/workflows/prod-health.yml`), the nightly feature-map live pass, and after every merge to `production` in `browser-smoke-desktop` and `browser-smoke-mobile`. `node --test tests/htpr-10255-public-share-browser-smoke.test.cjs` holds that contract.
+
 ### Cleanup
 
 Remove any QA account that joined board 7283 only for this run, and delete the share link if the app allows it.
