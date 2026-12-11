@@ -27,9 +27,7 @@ import { refreshTaskPullRequests } from '@/lib/pullRequests/taskPullRequests'
 import { findReusedKeyCollisions, findTaskByIdentifier, taskIdentifierErrorResponse } from '@/lib/mcp/tasks/resolveTask'
 import { decodeCursor, encodeCursor } from '@/lib/mcp/pagination/cursor'
 import prisma from '@/lib/prisma'
-import { isFeatureEnabled } from '@/lib/flags'
 import { previousTicketNumbersFor, withPreviousTicketNumbers } from '@/lib/mcp/tasks/previousTicketNumbers'
-import { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, HTPR_8536_SECTION_NOT_FILTER_FLAG, HTPR_8738_PICKER_SKIPS_PARKED_FLAG, HTPR_9393_ARCHIVED_BOARD_TASK_LIST_FLAG } from '@/lib/flags/keys'
 import {
   ASSIGNED_TO_FILTER_MESSAGE,
   hasPrWhere,
@@ -51,7 +49,6 @@ import { isDoneColumn } from '@/lib/doneColumns'
 import { columnRole } from '@/lib/mcp/boards/columnRole'
 import { loadDoneTitlesByProject } from '@/utils/controllers/notifications/inboxZero'
 
-const HTPR_8742_ATTACHMENT_DOWNLOAD_HINT_FLAG = 'htpr-8742-attachment-download-hint'
 
 export function attachmentDownloadHint(taskId: number, attachmentId: number) {
   return `GET /api/mcp/tasks/attachments?task_id=${taskId}&attachment_id=${attachmentId} with the same bearer token. fileSource is not an agent download.`
@@ -383,7 +380,6 @@ export async function GET(request: NextRequest) {
           )
         }
 
-        const attachmentDownloadHints = await isFeatureEnabled(HTPR_8742_ATTACHMENT_DOWNLOAD_HINT_FLAG, user.id).catch(() => false)
         const previousTicketNumbers = await previousTicketNumbersFor(user.id, tasks)
         const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
         const mapTask = async (task: (typeof tasks)[number]) => {
@@ -395,7 +391,7 @@ export async function GET(request: NextRequest) {
             user.id,
             ctx.agentId,
             ctx.teamScope,
-          ), attachmentDownloadHints)
+          ), true)
           const mapped = {
             ...withPreviousTicketNumbers(detail, previousTicketNumbers),
             skill_context: await getMcpSkillContext(ctx, task.projectId, [
@@ -447,7 +443,7 @@ export async function GET(request: NextRequest) {
     const listQuery = parsedListQuery.listQuery
     const excludedSections = parseSectionNot(listQuery?.filter.section_not)
     let sectionNotEnabled = false
-    if (excludedSections.length > 0 && await isFeatureEnabled(HTPR_8536_SECTION_NOT_FILTER_FLAG, user.id)) {
+    if (excludedSections.length > 0) {
       sectionNotEnabled = true
     }
     if (sectionNotEnabled && (listQuery?.filter.section || searchParams.get('section') || searchParams.get('section_id'))) {
@@ -546,8 +542,7 @@ export async function GET(request: NextRequest) {
     }
 
     const namedBoardId = projectId || boardId
-    const includeArchivedBoard = Boolean(namedBoardId) &&
-      await isFeatureEnabled(HTPR_9393_ARCHIVED_BOARD_TASK_LIST_FLAG, user.id)
+    const includeArchivedBoard = Boolean(namedBoardId)
     const accessibleProjects = await prisma.project.findMany({
       where: {
         status: includeArchivedBoard ? { in: ['Normal', 'Archive'] } : 'Normal',
@@ -600,19 +595,17 @@ export async function GET(request: NextRequest) {
     }
 
     if (assignedTo) {
-      const assigneeFixEnabled = await isFeatureEnabled(HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, user.id)
       const assignee = parseAssigneeFilter(assignedTo)
       if (!assignee.ok) {
         return validationError(ASSIGNED_TO_FILTER_MESSAGE)
       } else if (assignee.kind === 'ids') {
         if (findIdParamOutOfRange({ assigned_to: assignee.userIds })) return validationError(idOutOfRangeMessage('assigned_to'))
-        where.assignees = { some: { userId: { in: assignee.userIds }, ...(assigneeFixEnabled ? { agentId: null } : {}) } }
+        where.assignees = { some: { userId: { in: assignee.userIds }, ...({ agentId: null }) } }
       } else if (assignee.kind === 'me') {
-        const agentMe = ctx.agentId &&
-          await isFeatureEnabled(HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, user.id).catch(() => false)
+        const agentMe = ctx.agentId
         where.assignees = agentMe
           ? { some: { agentId: ctx.agentId } }
-          : { some: { userId: user.id, ...(assigneeFixEnabled ? { agentId: null } : {}) } }
+          : { some: { userId: user.id, ...({ agentId: null }) } }
       } else {
         where.assignees = { none: {} }
       }
@@ -830,10 +823,6 @@ export async function GET(request: NextRequest) {
         : { skip: usesCursor ? 0 : offset }),
     })
 
-    const showWaitingOn = await isFeatureEnabled(
-      HTPR_8738_PICKER_SKIPS_PARKED_FLAG,
-      user.id,
-    ).catch(() => false)
 
     const commentCounts = await userCommentCountsByTaskId(tasks.map(task => task.id))
     const uniqueProjects = new Set(tasks.map(t => t.projectId))
@@ -856,7 +845,7 @@ export async function GET(request: NextRequest) {
         id: task.id,
         ticketNumber: task.ticketNumber || undefined,
         blockerCommentId: task.blockerCommentId ?? null,
-        ...(showWaitingOn ? { waitingOnUserId: task.waitingOnUserId ?? null } : {}),
+        ...({ waitingOnUserId: task.waitingOnUserId ?? null }),
         uniqueIndex: task.uniqueIndex,
         title: task.title,
         description: mapTaskDescriptionContent(task),

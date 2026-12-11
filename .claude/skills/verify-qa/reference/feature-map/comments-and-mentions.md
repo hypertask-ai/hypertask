@@ -12,7 +12,7 @@
 - `blocker-comment` The comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker (flag retired; always on). The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task.
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
-- `mention-by-name` With `htpr-8268-mention-by-name` on, an agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. Off still accepts `{ user_id, display_name }` and refuses a bare name.
+- `mention-by-name` An agent can pass a name or a user id in `mentions` on `POST /api/mcp/comments`. The name is matched to members of that board. An unknown name is refused, and the reply includes close matches when it has any. A name that matches more than one member is refused the same way, and nothing is saved. `{ user_id, display_name }` still works (`htpr-8268-mention-by-name` retired in Bulk Sweep 24; always on).
 - `comment-mic-pattern` The desktop comment box and the description editor use a white microphone and hide the microphone picker. A comment ends in a plain text Send. While dictating, that microphone is replaced by a compact pill with a stop square and the elapsed time.
 - `one-send-inbox` The desktop comment box has one Send on the right. Ctrl+Enter sends (Cmd+Enter on Apple). When the task is in your inbox, the tooltip says "Send and remove from inbox", and Send archives your inbox entry. The task stays on the board. A draft's discard control is a trash icon on the far left (flag retired; always on).
 - `mention-and-emoji-pickers` In the comment box and the description, `@` opens the mention picker (`src/components/RTE/MentionList.tsx`) and `:` opens the emoji picker (`src/components/RTE/EmojiList.tsx`). Rows have no visible border in any theme, section labels (People, Agents, Tasks) sit apart from the rows, and the last row is not clipped. That editor surface also carries `role="textbox"`, `aria-multiline="true"` and a mode-specific `aria-label` on `.ProseMirror`, built by `editorAttributesForMode` in `src/components/RTE/editorAccessibility.ts` and applied in `src/components/RTE/Tiptap.ts` (`Comment`, `Edit comment`, `Description`, `Snippet content`). Caller labels set the name in `src/components/Modals/Feedback/FeedbackForm.tsx` (`Feedback`) and `src/app/page` (`Page content`, in `src/app/page/[publicId]/PageEditor.tsx`).
@@ -92,10 +92,9 @@ Press Shift+O with no field focused.
 Collapsed lane rows are one line. Shift+O again opens them as comment cards.
 Enter or Space on one row toggles that row only.
 
-With `htpr-8268-mention-by-name` on, post a mention that names one board
-member, then one unknown name, then one ambiguous name. Only the unique
-member is saved. Off, a bare name is refused and `{ user_id, display_name }`
-still works.
+Post a mention that names one board member, then one unknown name, then one
+ambiguous name. Only the unique member is saved, and `{ user_id, display_name }`
+still works (`htpr-8268-mention-by-name` retired in Bulk Sweep 24; always on).
 
 Confirm the white microphone and text Send on the desktop comment box, and the white microphone on the
 description. Start dictation and confirm the compact pill. Confirm one

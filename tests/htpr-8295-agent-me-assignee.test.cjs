@@ -3,16 +3,11 @@ const assert = require("node:assert/strict");
 const { z } = require("zod");
 const { load } = require("./task-route-loader.cjs");
 
-const personFlag = "htpr-7733-person-assignment-filter";
-const agentFlag = "htpr-8295-agent-me-assignee";
-const parkedFlag = "htpr-8738-picker-skips-parked";
-const searchDescriptionFlag = "htpr-9072-search-description";
 const user = { id: 6, email: "person@example.test" };
 const callerAgent = "caller-agent";
 
-function fixture(surface, { personFilter = true, agentFilter = true, agentId = callerAgent } = {}) {
+function fixture(surface, { agentId = callerAgent } = {}) {
   const queries = [];
-  const flagReads = [];
   class NextResponse {
     static json(body, init = {}) { return Object.assign(new NextResponse(), { body, status: init.status ?? 200 }); }
   }
@@ -35,19 +30,6 @@ function fixture(surface, { personFilter = true, agentFilter = true, agentId = c
     "@/lib/auth/agentScope": { agentScopeEnforced: () => true, recordAgentBoardScopeMiss: () => {} },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (request, error) => { throw error; } },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags/keys": {
-      HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: personFlag,
-      HTPR_8295_AGENT_ME_ASSIGNEE_FLAG: agentFlag,
-      HTPR_8738_PICKER_SKIPS_PARKED_FLAG: parkedFlag,
-    },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, userId) => {
-        flagReads.push({ key, userId });
-        if (key === personFlag) return personFilter;
-        if (key === agentFlag) return agentFilter;
-        return false;
-      },
-    },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), projectContentAccessWhere: () => ({}) },
     "@/lib/mcp/agents": { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => undefined },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
@@ -85,9 +67,6 @@ function fixture(surface, { personFilter = true, agentFilter = true, agentId = c
     allAssigneePredicates() {
       return queries.map((where) => where.assignees).filter(Boolean);
     },
-    flagKeys() {
-      return flagReads.map(({ key }) => key);
-    },
     async run(params) {
       const response = await implementation.GET({ nextUrl: { searchParams: new URLSearchParams({ q: "Assignment", ...params }) } });
       assert.equal(response.status, 200);
@@ -97,18 +76,6 @@ function fixture(surface, { personFilter = true, agentFilter = true, agentId = c
   };
 }
 
-test("agent me filter is a low-risk bugfix on for Everyone by default", () => {
-  const definition = load("src/lib/flags/definitions/htpr-8295-agent-me-assignee.ts", {});
-  const flag = definition.default;
-  assert.equal(definition.HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, agentFlag);
-  assert.equal(flag.key, definition.HTPR_8295_AGENT_ME_ASSIGNEE_FLAG);
-  assert.equal(flag.kind, "bugfix");
-  assert.equal(flag.defaultMode, "EVERYONE");
-  assert.equal(flag.releaseRisk.risk, "small");
-  assert.ok(flag.releaseRisk.reason.length > 0);
-  assert.equal(flag.releaseRisk.highRisk, undefined);
-});
-
 for (const surface of ["MCP list", "MCP search"]) {
   test(`${surface} assignee=me as an agent filters by that agent's assignment`, async () => {
     const f = fixture(surface);
@@ -116,33 +83,14 @@ for (const surface of ["MCP list", "MCP search"]) {
     const filters = f.allAssigneePredicates();
     assert.ok(filters.length > 0, "the handler must filter on an assignee");
     for (const filter of filters) assert.deepEqual(filter, { some: { agentId: callerAgent } });
-    assert.deepEqual(f.flagKeys(), surface === "MCP list" ? [personFlag, agentFlag, parkedFlag] : [personFlag, agentFlag, searchDescriptionFlag]);
   });
 
-  test(`${surface} assignee=me as an agent with the flag off keeps owner matching`, async () => {
-    const f = fixture(surface, { agentFilter: false });
-    await f.run({ assigned_to: "me" });
-    const filters = f.allAssigneePredicates();
-    assert.ok(filters.length > 0);
-    for (const filter of filters) assert.deepEqual(filter, { some: { userId: user.id, agentId: null } });
-    assert.deepEqual(f.flagKeys(), surface === "MCP list" ? [personFlag, agentFlag, parkedFlag] : [personFlag, agentFlag, searchDescriptionFlag]);
-  });
-
-  test(`${surface} assignee=me as a person is unchanged and reads no agent flag`, async () => {
+  test(`${surface} assignee=me as a person matches the person's own rows only`, async () => {
     const f = fixture(surface, { agentId: null });
     await f.run({ assigned_to: "me" });
     const filters = f.allAssigneePredicates();
     assert.ok(filters.length > 0);
     for (const filter of filters) assert.deepEqual(filter, { some: { userId: user.id, agentId: null } });
-    assert.deepEqual(f.flagKeys(), surface === "MCP list" ? [personFlag, parkedFlag] : [personFlag, searchDescriptionFlag]);
-  });
-
-  test(`${surface} assignee=me as an agent with both flags off keeps every owner-backed row`, async () => {
-    const f = fixture(surface, { personFilter: false, agentFilter: false });
-    await f.run({ assigned_to: "me" });
-    const filters = f.allAssigneePredicates();
-    assert.ok(filters.length > 0);
-    for (const filter of filters) assert.deepEqual(filter, { some: { userId: user.id } });
   });
 
   test(`${surface} unassigned is unchanged for an agent`, async () => {

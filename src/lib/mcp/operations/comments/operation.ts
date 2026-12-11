@@ -5,7 +5,7 @@ import { isPlanLimitReachedError, planLimitResponse } from '@/lib/planLimits';
 import { IdempotencyAccessError } from "@/lib/mcp/idempotency/idempotencyStore"
 import { getProjectWhere } from '@/utils/controllers/projects/getAllIncludes'
 import type { AttachmentFileInput } from "@/lib/mcp-server/validations/attachment.validation";
-import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG, HTPR_8268_MENTION_BY_NAME_FLAG, HTPR_8513_AGENT_MENTIONS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7514_INLINE_AGENT_IMAGES_FLAG } from "@/lib/flags/keys";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, mcpRouteUnauthorizedResponse as mcpUnauthorizedResponse, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
@@ -793,22 +793,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (
-      mentionInputs?.some((input) => typeof input === 'string') &&
-      !(await isFeatureEnabled(HTPR_8268_MENTION_BY_NAME_FLAG, user.id))
-    ) {
-      return NextResponse.json(
-        {
-          ...buildFieldError(
-            'invalid_field',
-            'mentions',
-            'mentions must include positive integer user_id and non-empty display_name'
-          ),
-          ...(dryRun && { valid: false })
-        },
-        { status: 400 }
-      )
-    }
 
     if (mentionInputs && mentionInputs.length > 0) {
       const { mentionProblemMessage, resolveMentionInputs } = await import('@/utils/controllers/comments/resolveMentionInputs')
@@ -816,7 +800,7 @@ export async function POST(request: NextRequest) {
         inputs: mentionInputs,
         projectId: taskWithOwner.projectId,
         requestingUserId: user.id,
-        allowAgents: await isFeatureEnabled(HTPR_8513_AGENT_MENTIONS_FLAG, user.id),
+        allowAgents: true,
       })
       if (resolution.error) {
         return NextResponse.json(

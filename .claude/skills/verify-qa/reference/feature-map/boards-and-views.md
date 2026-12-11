@@ -33,7 +33,7 @@
 - `board-cards-first-draw` With `htpr-7644-board-cards-first-draw` on, a column whose card code is already loaded draws real cards on the first draw. Off draws the placeholder first.
 - `board-card-data-once` The board reads drafts and running timers once and shares them with every card, and each card takes its Draft mark from the board. The choice is fixed when the board opens (flag retired; always on). Drives `src/components/PageComponents/Kanban/KanbanHomepageComponents/Homepage.tsx`, `src/components/PageComponents/Kanban/KanbanTaskComponents/TaskTagsRow.tsx` and `src/components/PageComponents/Kanban/KanbanTaskComponents/task.tsx`.
 - `calendar-control-state` With `htpr-7962-calendar-control-state` on for Owner + QA, the calendar Filter button is named Filter, off or Filter, N active, and Sort is named Sort, off or Sort, by the mode. Off uses Show filter options and Show sorting options. The active icon colour on this page stays the raw blue.
-- `section-not-filter` With `htpr-8536-section-not-filter` on, an agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal. Off answers as before.
+- `section-not-filter` An agent task list or search accepts filter.section_not as column titles to leave out. Combining it with filter.section, section, or section_id returns a validation refusal (`htpr-8536-section-not-filter` retired in Bulk Sweep 24; always on).
 - `table-group-by-tag` Table view shows Group table. The menu lists Column and Tags. Tags groups rows by tag and saves that grouping on the view.
 - `bulk-move-board` Selected tickets can move to another board. The drive is under Bulk move between boards.
 - `bulk-archive-instant-hide` Archiving more than one selected card clears the selection and hides those cards before the save finishes. Failed cards return selected and are named. One card stays on the existing archive path (flag retired; always on).
@@ -153,7 +153,7 @@ Shared card data: reload and confirm Draft marks and running timers still match,
 
 Calendar controls: with `htpr-7962-calendar-control-state` on, the filter button's accessible name is Filter, off or Filter, N active, and sort is Sort, off or Sort, by the mode. Off, the names are Show filter options and Show sorting options. The active icon stays raw blue.
 
-Leave out columns: with `htpr-8536-section-not-filter` on, an agent list or search with filter.section_not set to one column title omits that column. The same call with filter.section as well is a validation refusal. Off, the exclusion is ignored.
+Leave out columns: an agent list or search with filter.section_not set to one column title omits that column. The same call with filter.section as well is a validation refusal (`htpr-8536-section-not-filter` retired in Bulk Sweep 24; always on).
 
 Group by tag: open the table and Group table. Column and Tags are listed. Choose Tags, reload, and the same grouping remains. Restore the view's grouping.
 

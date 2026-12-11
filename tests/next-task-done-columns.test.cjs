@@ -98,7 +98,7 @@ function passesAssigneeFilter(candidate, where) {
   return !ownedByAnotherAgent
 }
 
-function loadRoute({ tasks, sectionsByProject, agentId = null, skipParked = false }) {
+function loadRoute({ tasks, sectionsByProject, agentId = null }) {
   const doneTitleLoads = []
   const taskQueries = []
   const prisma = {
@@ -166,14 +166,6 @@ function loadRoute({ tasks, sectionsByProject, agentId = null, skipParked = fals
         checkMcpRateLimit: async () => null,
         validateMcpAuth: async () => ({ user: { id: 6 }, agentId }),
       }
-    }
-    if (request === '@/lib/flags') {
-      return {
-        isFeatureEnabled: async (key) => skipParked && key === 'htpr-8738-picker-skips-parked',
-      }
-    }
-    if (request === '@/lib/flags/definitions/htpr-8738-picker-skips-parked') {
-      return { HTPR_8738_PICKER_SKIPS_PARKED_FLAG: 'htpr-8738-picker-skips-parked' }
     }
     if (request === '@/lib/mcp/tasks/takenWork') {
       return jiti(path.join(root, 'src/lib/mcp/tasks/takenWork.ts'))
@@ -437,7 +429,6 @@ test('the default pick leaves out review columns and tickets waiting on a person
         { section_title: 'Flags', isDone: false },
       ]],
     ]),
-    skipParked: true,
   })
 
   const response = await callNext(route.GET)
@@ -462,7 +453,6 @@ test('parked tickets older than the candidate cap do not hide a ready ticket', a
         { section_title: 'Ready', isDone: false },
       ]],
     ]),
-    skipParked: true,
   })
 
   const response = await callNext(route.GET)
@@ -481,7 +471,6 @@ test('an explicit section still returns a ticket waiting on a person', async () 
     sectionsByProject: new Map([
       [15, [{ section_title: 'In Progress', isDone: false }]],
     ]),
-    skipParked: true,
   })
 
   const response = await callNext(route.GET, { section: 'In Progress' })

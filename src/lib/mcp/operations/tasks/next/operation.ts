@@ -5,8 +5,6 @@ import type { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 
 import prisma from '@/lib/prisma'
-import { isFeatureEnabled } from '@/lib/flags'
-import { HTPR_8738_PICKER_SKIPS_PARKED_FLAG } from '@/lib/flags/definitions/htpr-8738-picker-skips-parked'
 import { priorityScore } from '@/lib/mcp/tasks/priorityScore'
 import { otherAgentAssigneeWhere } from '@/lib/mcp/tasks/otherAgentAssignee'
 import { hasOpenRecordedBlocker, takenWorkWhere } from '@/lib/mcp/tasks/takenWork'
@@ -134,11 +132,7 @@ export async function GET(request: NextRequest) {
     const now = new Date()
     const skipParked =
       sectionFilter.sectionId === undefined &&
-      !section &&
-      (await isFeatureEnabled(
-        HTPR_8738_PICKER_SKIPS_PARKED_FLAG,
-        ctx.user.id,
-      ))
+      !section
     const doneTitlesByProject = await loadDoneTitlesByProject(
       [projectId],
       mcpDoneNameFallback

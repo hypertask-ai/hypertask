@@ -39,7 +39,7 @@ function taskRow({ id, section, projectId = 15 }) {
   };
 }
 
-function fixture(rows, doneTitles, { showWaiting = false } = {}) {
+function fixture(rows, doneTitles) {
   const doneTitleCalls = [];
   class NextResponse {
     static json(body, init = {}) { return Object.assign(new NextResponse(), { body, status: init.status ?? 200 }); }
@@ -62,13 +62,6 @@ function fixture(rows, doneTitles, { showWaiting = false } = {}) {
     "@/lib/auth/agentScope": { agentScopeEnforced: () => true, recordAgentBoardScopeMiss: () => {} },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (request, error) => { throw error; } },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags/keys": {
-      HTPR_8295_AGENT_ME_ASSIGNEE_FLAG: "htpr-8295-agent-me-assignee",
-      HTPR_8738_PICKER_SKIPS_PARKED_FLAG: "htpr-8738-picker-skips-parked",
-    },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key) => showWaiting && key === "htpr-8738-picker-skips-parked",
-    },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}) },
     "@/lib/mcp/agents": { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => undefined },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
@@ -146,13 +139,11 @@ test("a board that answers with no finished column marks every task as unfinishe
   assert.equal(tasks[0].sectionIsDone, false);
 });
 
-test("task list includes the waiting person only while the parked-pick flag is on", async () => {
+test("task list includes the waiting person", async () => {
   const row = taskRow({ id: 1, section: "Bugs" });
   row.waitingOnUserId = 6;
-  const hidden = await fixture([row], new Map()).run({});
-  assert.equal(Object.hasOwn(hidden[0], "waitingOnUserId"), false);
-  const shown = await fixture([row], new Map(), { showWaiting: true }).run({});
-  assert.equal(shown[0].waitingOnUserId, 6);
+  const tasks = await fixture([row], new Map()).run({});
+  assert.equal(tasks[0].waitingOnUserId, 6);
 });
 
 test("a board missing from the finished-column answer falls back to the column name", async () => {

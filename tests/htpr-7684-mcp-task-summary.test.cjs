@@ -2,7 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { load } = require("./task-route-loader.cjs");
 
-const downloadRead = { key: "htpr-8742-attachment-download-hint", userId: 985 };
 const summary = {
   content: "Stored private AI summary",
   createdAt: new Date("2026-10-20T10:00:00.000Z"),
@@ -24,7 +23,6 @@ function fixture({ agentId = null, management = null, projectId = 15, summaries 
   const task = { id: 7684, ticketNumber: "HTPR-7684", uniqueIndex: 7684, projectId };
   const allowedProjectWhere = { id: { in: [15] } };
   const queries = [];
-  const flagReads = [];
   const { GET } = load("src/lib/mcp/operations/tasks/operation.ts", {
     "next/server": { NextResponse: { json: (body, init = {}) => ({ body, status: init.status ?? 200 }) } },
     "@/lib/mcp/routeWrapper": {
@@ -36,12 +34,7 @@ function fixture({ agentId = null, management = null, projectId = 15, summaries 
     "@/lib/tasks/sameBoardRelations": {},
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: error => { throw error; } },
     "@/lib/flags/keys": {},
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, userId) => {
-        flagReads.push({ key, userId });
-        return true;
-      },
-    },
+    "@/lib/flags": {},
     "@/utils/controllers/projects/getAllIncludes": {
       getProjectWhere: (userId, requestedAgentId) => {
         assert.equal(userId, user.id);
@@ -86,7 +79,6 @@ function fixture({ agentId = null, management = null, projectId = 15, summaries 
   });
   return {
     queries,
-    flagReads,
     get: (query = identifiers[0]) => GET({ nextUrl: { searchParams: new URLSearchParams(query) } }),
   };
 }
@@ -103,7 +95,6 @@ test("person can read the newest AI summary through every task identifier", asyn
     });
     assert.equal(f.queries.length, 1);
     assert.deepEqual(f.queries[0].include.Task_Summary, summaryInclude);
-    assert.deepEqual(f.flagReads, [downloadRead]);
   }
 });
 
@@ -124,7 +115,6 @@ test("agent caller omits ai_summary", async () => {
   assert.equal(response.status, 200);
   assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
   assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-    assert.deepEqual(f.flagReads, [downloadRead]);
 });
 
 test("person receives null when the task has no AI summary", async () => {
@@ -141,7 +131,6 @@ test("management caller omits ai_summary", async () => {
   assert.equal(response.status, 200);
   assert.equal(Object.hasOwn(response.body.tasks[0], "ai_summary"), false);
   assert.equal(Object.hasOwn(f.queries[0].include, "Task_Summary"), false);
-    assert.deepEqual(f.flagReads, [downloadRead]);
 });
 
 test("AI summary updated_at falls back to createdAt when updatedAt is null", async () => {
