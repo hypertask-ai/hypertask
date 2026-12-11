@@ -224,7 +224,6 @@ test("warm: press and idle share a retryable warmup; only idle skips slow connec
     "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton",
     "@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/BottomRow/DescriptionReactions",
     "@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentReactions",
-    "@/components/PageComponents/TaskDetail/TaskMovement",
     "@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/EmojiOptionsComp",
     "@/lib/constants/emojiData",
     "@/firebase",

@@ -30,10 +30,6 @@ const DeleteCommentById = dynamic(
 const NewCommentComponent = dynamic(
   instrumentedDynamicImport("NewCommentComponent", () => import("@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/NewCommentComponent"))
 );
-const TaskMovement = dynamic(
-  instrumentedDynamicImport("TaskMovement", () => import("@/components/PageComponents/TaskDetail/TaskMovement"))
-);
-
 const Tooltip = dynamic(instrumentedDynamicImport("Tooltip", () => import("@/components/Common/Tooltip")), {
   ssr: false,
 });
@@ -226,9 +222,6 @@ export function TaskDetailPanels(context: TaskDetailContext) {
             !_mbl && !embedded && (
               <DesktopNavigation
                 onGoback={onGoback}
-                currentItemInTasksPlaylist={currentItemInTasksPlaylist}
-                navigateToNextTask={navigateToNextTask}
-                navigateToPreviousTask={navigateToPreviousTask}
                 appShellRail={appShellRailOn}
                 left={appShellRailOn ? APP_SHELL_RAIL_OFFSET : undefined}
               />
@@ -380,21 +373,12 @@ export function TaskDetailPanels(context: TaskDetailContext) {
 
 const DesktopNavigation = ({
   onGoback,
-  navigateToNextTask,
-  navigateToPreviousTask,
-  currentItemInTasksPlaylist,
   appShellRail,
   left,
 }: {
   onGoback: () => void;
-  navigateToNextTask: any;
-  navigateToPreviousTask: any;
   appShellRail?: boolean;
   left?: number | string;
-  currentItemInTasksPlaylist: {
-    projectId: number;
-    uniqueIndex: any;
-  };
 }) => {
   const [showAiChatInterface] = useRecoilState(showAIChatInterfaceAtom);
   const [isSidebarMode] = useRecoilState(isAiChatSidebarModeAtom);
@@ -429,13 +413,6 @@ const DesktopNavigation = ({
           <Tooltip left={taskDetailConfig.dimensions.tooltip.leftOffset} bottom={taskDetailConfig.dimensions.tooltip.bottomOffset} text="Back" keyCombination={[...taskDetailConfig.keyboard.escapeCombination]} />
         </Suspense>
       </div>
-      <Suspense fallback={null}>
-        <TaskMovement
-          currentItemInTasksPlaylist={currentItemInTasksPlaylist}
-          navigateToNextTask={navigateToNextTask}
-          navigateToPreviousTask={navigateToPreviousTask}
-        />
-      </Suspense>
     </div>
   );
 };

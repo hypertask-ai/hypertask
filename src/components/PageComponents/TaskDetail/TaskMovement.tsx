@@ -1,11 +1,14 @@
 "use client"
 
 import Tooltip from "@/components/Common/Tooltip";
-import { isAiChatSidebarModeAtom, showAIChatInterfaceAtom, tasksPlayListAtom } from "@/store";
+import { tasksPlayListAtom } from "@/store";
 import { useMemo } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { useRecoilState } from "@/lib/state";
 import { getTaskPlaylistBounds } from "@/lib/taskDetailSwipe";
+
+const NAV_CONTROL_CLASS =
+    "group relative grid h-6 w-6 place-items-center text-text-light-gray transition-colors hover:text-white-black disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-container-outline";
 
 const TaskMovement =(
     {
@@ -22,65 +25,54 @@ const TaskMovement =(
         }
     }
 )=>{
-    const [tasksPlayList, _] = useRecoilState(tasksPlayListAtom);
-    const [showAiChatInterface] = useRecoilState(showAIChatInterfaceAtom);
-    const [isSidebarMode] = useRecoilState(isAiChatSidebarModeAtom);
+    const [tasksPlayList] = useRecoilState(tasksPlayListAtom);
     
     const { currentIndex: indexOf, previousDisabled, nextDisabled } = useMemo(
         () => getTaskPlaylistBounds(tasksPlayList, currentItemInTasksPlaylist),
         [currentItemInTasksPlaylist, tasksPlayList]
     );
-  
+
     return (
-        <>
-
-            <div
-                className={`task-nav-controls flex rounded-[20px] [.ht-square-corners_&]:rounded-[4px] py-[6px] mx-1 items-center justify-center bg-back-button shadow-md flex-col ${showAiChatInterface && isSidebarMode ? "" : "xl:flex-row"}`}
+        <div className="flex items-center gap-2" data-task-detail-navigation="true">
+            <button
+                type="button"
+                aria-label="Previous ticket"
+                disabled={previousDisabled}
+                onClick={() => navigateToPreviousTask(false, false)}
+                className={NAV_CONTROL_CLASS}
                 >
+                <ChevronUp size={18} strokeWidth={1.75} aria-hidden="true" />
+                <Tooltip
+                    left={0}
+                    bottom={-53}
+                    text='Navigate to previous task'
+                    keyCombination={["K"]}
+                    />
+            </button>
 
-                <span
-                    onClick={()=>navigateToPreviousTask(false, false)}
-                    aria-disabled={previousDisabled}
-                    className="w-10 h-[28px] grid place-items-center relative group border-white cursor-pointer"
-                    >
-                    <ChevronUp size={18}
-                        className={`mx-auto text-text-light-gray transition-colors group-hover:text-white-black ${previousDisabled ? "opacity-40" : ""}`}
-                         strokeWidth={1.75}/>
-                    <Tooltip 
-                        left={0}
-                        bottom={-53}
-                        text='Navigate to previous task'
-                        keyCombination={["K"]}
-                        />
-                </span>
-
-                <span                
-                    onClick={()=>navigateToNextTask(false, true)}
-                    aria-disabled={nextDisabled}
-                    className={`w-10 h-[28px] grid place-items-center relative group cursor-pointer
-                    
-                    `}
-                    >
-                    <ChevronDown size={18}
-                        className={`text-text-light-gray transition-colors group-hover:text-white-black ${nextDisabled ? "opacity-40" : ""}`}
-                         strokeWidth={1.75}/>
-                    <Tooltip 
-                        left={0}
-                        bottom={-53}
-                        text='Navigate to next task'
-                        keyCombination={["J"]}
-                        />
-                </span>
-
-            </div>
+            <button
+                type="button"
+                aria-label="Next ticket"
+                disabled={nextDisabled}
+                onClick={() => navigateToNextTask(false, true)}
+                className={NAV_CONTROL_CLASS}
+                >
+                <ChevronDown size={18} strokeWidth={1.75} aria-hidden="true" />
+                <Tooltip
+                    left={0}
+                    bottom={-53}
+                    text='Navigate to next task'
+                    keyCombination={["J"]}
+                    />
+            </button>
 
             {
-                tasksPlayList&&indexOf!==undefined && indexOf>-1&& tasksPlayList.length>0&& 
+                tasksPlayList && indexOf !== undefined && indexOf > -1 && tasksPlayList.length > 0 &&
                     <span className="text-meta text-white-black">
                         {indexOf+1} / {tasksPlayList?.length??0}
                     </span>
             }
-        </>
+        </div>
     )
 }
 

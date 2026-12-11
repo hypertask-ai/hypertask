@@ -60,7 +60,7 @@ const TaskDetailTitleContainer = ({ containerRef, toggleDueDate, clearDesktopNav
         titleRowContent={
           <>
             <TaskTitle />
-            <TaskOptions />
+            <TaskOptions showNavigation={clearDesktopNavigation} />
           </>
         }
       >

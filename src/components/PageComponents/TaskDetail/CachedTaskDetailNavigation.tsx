@@ -35,7 +35,6 @@ const warmTaskDetail = () => Promise.all([
   import("@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton"),
   import("@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/BottomRow/DescriptionReactions"),
   import("@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentReactions"),
-  import("@/components/PageComponents/TaskDetail/TaskMovement"),
   import("@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/EmojiOptionsComp"),
   import("@/lib/constants/emojiData"),
   import("@/firebase"),

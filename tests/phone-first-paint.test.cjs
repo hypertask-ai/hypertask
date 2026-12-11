@@ -36,7 +36,6 @@ async function warming({ mobile, pathname, saveData = false }) {
     '@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/TopRow/DescriptionEmojiButton',
     '@/components/PageComponents/TaskDetail/CommentAndDescription/DescriptionContainer/BottomRow/DescriptionReactions',
     '@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentReactions',
-    '@/components/PageComponents/TaskDetail/TaskMovement',
     '@/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/EmojiOptionsComp',
     '@/lib/constants/emojiData', '@/firebase', 'firebase/messaging', '@/components/RTE/Extensions/lazyEmojiData',
   ]) {
@@ -73,17 +72,17 @@ for (const pathname of ['/project', '/inbox']) {
   test(`${pathname}: optional editor, reactions, emoji and Firebase imports wait for phone intent`, async () => {
     const result = await warming({ pathname, mobile: true });
     assert.equal(result.automatic, 0);
-    assert.equal(result.afterIntent, 10, 'all existing shared features still load on intent');
+    assert.equal(result.afterIntent, 9, 'all existing shared features still load on intent');
   });
   test(`${pathname}: desktop warming retains all existing automatic imports`, async () => {
     const result = await warming({ pathname, mobile: false });
-    assert.equal(result.automatic, 10, 'positive control for the no-import assertion');
-    assert.equal(result.afterIntent, 10, 'warming stays deduplicated');
+    assert.equal(result.automatic, 9, 'positive control for the no-import assertion');
+    assert.equal(result.afterIntent, 9, 'warming stays deduplicated');
   });
 }
 test('My Tasks and data-saving connections retain their existing warming policy', async () => {
-  assert.equal((await warming({ pathname: '/my-tasks', mobile: true })).automatic, 10);
+  assert.equal((await warming({ pathname: '/my-tasks', mobile: true })).automatic, 9);
   const result = await warming({ pathname: '/project', mobile: false, saveData: true });
   assert.equal(result.automatic, 0);
-  assert.equal(result.afterIntent, 10, 'data saving still allows deliberate warming');
+  assert.equal(result.afterIntent, 9, 'data saving still allows deliberate warming');
 });

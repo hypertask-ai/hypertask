@@ -8,10 +8,11 @@ import useArchiveAndNavigate from "@/hooks/Task Detail/useArchiveAndNavigate";
 import ShareTaskButton from "./ShareTaskButton";
 import HTCButton from "./HTCButton";
 import { getTaskDetailHeaderActions } from "@/lib/taskDetailArchiveActions";
+import TaskMovement from "../TaskMovement";
 
-const TaskOptions = () => {
-  const { currentTask } = useTaskContext();
-  const { markAsDone, navigateToNextTask } = useArchiveAndNavigate();
+const TaskOptions = ({ showNavigation = false }: { showNavigation?: boolean } = {}) => {
+  const { currentTask, currentItemInTasksPlaylist } = useTaskContext();
+  const { markAsDone, navigateToNextTask, navigateToPreviousTask } = useArchiveAndNavigate();
   const hasNotifications = !!(
     currentTask?._count?.notifications && currentTask?._count?.notifications > 0
   );
@@ -38,6 +39,13 @@ const TaskOptions = () => {
         className="flex items-center gap-[16px] mt-[9.75px] self-start"
         data-task-detail-primary-actions="true"
       >
+        {showNavigation && (
+          <TaskMovement
+            currentItemInTasksPlaylist={currentItemInTasksPlaylist}
+            navigateToNextTask={navigateToNextTask}
+            navigateToPreviousTask={navigateToPreviousTask}
+          />
+        )}
         <ShareTaskButton />
         {headerActions.includes("remove-notification") && (
           <ArchiveTaskNotification
