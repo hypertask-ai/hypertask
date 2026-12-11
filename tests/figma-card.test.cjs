@@ -326,6 +326,18 @@ test("renders at most two low priority preview images", async () => {
     assert.equal(images[0].alt, "Frame 1");
     assert.equal(card.querySelector("[data-figma-card-body]").hidden, false);
 
+    const frame = card.querySelector("[data-figma-card-frame]");
+    assert.equal(frame.getAttribute("aria-label"), "Open Figma preview fullscreen");
+    frame.click();
+
+    const dialog = document.querySelector("[data-figma-fullscreen]");
+    assert.ok(dialog);
+    assert.equal(dialog.querySelectorAll("iframe").length, 0);
+    assert.equal(document.querySelectorAll("iframe").length, 0);
+    assert.equal(card.querySelector("iframe"), null);
+    dialog.querySelector("[data-figma-fullscreen-close]").click();
+    assert.equal(document.querySelector("[data-figma-fullscreen]"), null);
+
     card.destroy();
   });
 });

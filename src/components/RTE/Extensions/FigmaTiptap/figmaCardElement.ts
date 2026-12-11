@@ -13,6 +13,10 @@ import {
   FIGMA_CONNECTION_VERSION_COOKIE,
   FIGMA_OAUTH_START_PATH,
 } from "@/lib/figma/paths";
+import {
+  openFigmaFullscreenOverlay,
+  type FigmaFullscreenOverlay,
+} from "./figmaFullscreenOverlay";
 
 export type FigmaCardElement = HTMLElement & { destroy: () => void };
 
@@ -33,8 +37,7 @@ const CONNECT_CLASS =
   "shrink-0 cursor-pointer text-meta text-text-light-gray underline-offset-2 transition-colors hover:text-white-black hover:underline";
 const BODY_CLASS = "border-t border-border-light-gray-thin";
 const LOADING_CLASS = "h-24 w-full animate-pulse bg-hover-active";
-const GALLERY_CLASS = "flex max-h-[420px] gap-1 overflow-hidden p-1";
-const FRAME_BUTTON_CLASS =
+const GALLERY_CLASS = "flex max-h-[420px] gap-1 overflow-hidden p-1";const FRAME_BUTTON_CLASS =
   "relative min-w-0 flex-1 cursor-pointer overflow-hidden rounded-[4px] bg-cardBackground";
 const IMAGE_CLASS = "block h-full max-h-[420px] w-full object-contain";
 const IFRAME_CLASS = "block h-[500px] w-full border-0";
@@ -71,6 +74,24 @@ const usablePreviewImages = (
     : [];
 };
 
+type CardBodyMode = "hidden" | "static" | "live";
+
+const createInlineIframe = ({
+  cardUrl,
+  title,
+}: {
+  cardUrl: string;
+  title: string;
+}) => {
+  const iframe = document.createElement("iframe");
+  iframe.src = buildFigmaEmbedSrc(cardUrl);
+  iframe.className = IFRAME_CLASS;
+  iframe.title = title;
+  iframe.setAttribute("allowfullscreen", "true");
+  iframe.setAttribute("loading", "lazy");
+  return iframe;
+};
+
 export const createFigmaCardElement = ({
   figmaUrl,
 }: {
@@ -90,6 +111,11 @@ export const createFigmaCardElement = ({
   let destroyed = false;
   let observer: IntersectionObserver | null = null;
   let iframe: HTMLIFrameElement | null = null;
+  let gallery: HTMLDivElement | null = null;
+  let skeleton: HTMLDivElement | null = null;
+  let activeFullscreen: FigmaFullscreenOverlay | null = null;
+  let mode: CardBodyMode = "hidden";
+  const currentImages: { name: string; url: string }[] = [];
 
   const header = document.createElement("div");
   header.className = HEADER_CLASS;
@@ -139,51 +165,77 @@ export const createFigmaCardElement = ({
 
   const stopPropagation = (event: Event) => event.stopPropagation();
 
-  const showLive = () => {
-    if (destroyed || !safeUrl) return;
+  const renderMode = () => {
+    body.hidden = mode === "hidden";
+    if (gallery) gallery.hidden = mode !== "static";
+    if (iframe) iframe.hidden = mode !== "live";
+    live.textContent = mode === "live" ? "Hide preview" : "Live preview";
+    live.setAttribute("aria-pressed", mode === "live" ? "true" : "false");
+    skeleton?.remove();
+    skeleton = null;
+  };
 
-    if (iframe) {
-      body.hidden = !body.hidden;
-      live.textContent = body.hidden ? "Live preview" : "Hide preview";
-      live.setAttribute("aria-pressed", body.hidden ? "false" : "true");
-      return;
+  const hasGallery = () => Boolean(gallery && gallery.childElementCount > 0);
+
+  const setMode = (wanted: CardBodyMode) => {
+    const next = wanted === "static" && !hasGallery() ? "hidden" : wanted;
+    if (next === "live" && !iframe) {
+      iframe = createInlineIframe({
+        cardUrl,
+        title: title.textContent ?? "Figma design",
+      });
+      body.append(iframe);
     }
-
-    iframe = document.createElement("iframe");
-    iframe.src = buildFigmaEmbedSrc(cardUrl);
-    iframe.className = IFRAME_CLASS;
-    iframe.title = title.textContent ?? "Figma design";
-    iframe.setAttribute("allowfullscreen", "true");
-    iframe.setAttribute("loading", "lazy");
-    body.replaceChildren(iframe);
-    body.hidden = false;
-    live.textContent = "Hide preview";
-    live.setAttribute("aria-pressed", "true");
+    mode = next;
+    renderMode();
   };
 
   const showLoading = () => {
-    const skeleton = document.createElement("div");
+    skeleton?.remove();
+    skeleton = document.createElement("div");
     skeleton.className = LOADING_CLASS;
     skeleton.dataset.figmaCardLoading = "true";
-    body.replaceChildren(skeleton);
+    body.append(skeleton);
     body.hidden = false;
   };
 
   const collapseToHeader = () => {
-    if (iframe) return;
+    if (mode === "live") return;
     body.replaceChildren();
-    body.hidden = true;
+    iframe = null;
+    gallery = null;
+    skeleton = null;
+    mode = "hidden";
+    renderMode();
+  };
+
+  const openFullscreen = (index: number) => {
+    if (destroyed || activeFullscreen || currentImages.length === 0) return;
+    activeFullscreen = openFigmaFullscreenOverlay({
+      title: title.textContent || "Figma design",
+      cardUrl,
+      images: currentImages.map((frame) => ({ ...frame })),
+      initialIndex: index,
+      figmaMarkSvg: FIGMA_MARK_SVG,
+      onClose: () => {
+        activeFullscreen = null;
+      },
+    });
   };
 
   const renderImages = (images: { name: string; url: string }[]) => {
-    const gallery = document.createElement("div");
-    gallery.className = GALLERY_CLASS;
+    currentImages.splice(0, currentImages.length, ...images);
 
-    images.forEach(({ name, url }) => {
+    const nextGallery = document.createElement("div");
+    nextGallery.className = GALLERY_CLASS;
+    nextGallery.dataset.figmaCardGallery = "true";
+
+    images.forEach(({ name, url }, index) => {
       const frame = document.createElement("button");
       frame.type = "button";
       frame.className = FRAME_BUTTON_CLASS;
-      frame.setAttribute("aria-label", "Load live Figma preview");
+      frame.dataset.figmaCardFrame = "true";
+      frame.setAttribute("aria-label", "Open Figma preview fullscreen");
 
       const image = document.createElement("img");
       image.src = url;
@@ -194,21 +246,24 @@ export const createFigmaCardElement = ({
       image.className = IMAGE_CLASS;
       image.addEventListener("error", () => {
         frame.remove();
-        if (gallery.childElementCount === 0) collapseToHeader();
+        if (nextGallery.childElementCount === 0) collapseToHeader();
       });
 
       frame.append(image);
-      frame.addEventListener("click", showLive);
-      gallery.append(frame);
+      frame.addEventListener("click", () => openFullscreen(index));
+      nextGallery.append(frame);
     });
 
-    if (gallery.childElementCount === 0) {
+    if (nextGallery.childElementCount === 0) {
+      currentImages.length = 0;
       collapseToHeader();
       return;
     }
 
-    body.replaceChildren(gallery);
-    body.hidden = false;
+    gallery?.remove();
+    gallery = nextGallery;
+    body.append(gallery);
+    setMode("static");
   };
 
   const showConnect = () => {
@@ -229,7 +284,9 @@ export const createFigmaCardElement = ({
       collapseToHeader();
       return;
     }
-    if (!iframe) renderImages(images);
+    const stayingLive = mode === "live";
+    renderImages(images);
+    if (stayingLive) setMode("live");
   };
 
   const load = () => {
@@ -242,7 +299,10 @@ export const createFigmaCardElement = ({
       });
   };
 
-  live.addEventListener("click", showLive);
+  live.addEventListener("click", () => {
+    if (destroyed || !safeUrl) return;
+    setMode(mode === "live" ? "static" : "live");
+  });
   root.addEventListener("click", stopPropagation);
   root.addEventListener("mousedown", stopPropagation);
 
@@ -265,6 +325,8 @@ export const createFigmaCardElement = ({
 
   root.destroy = () => {
     destroyed = true;
+    activeFullscreen?.close();
+    activeFullscreen = null;
     observer?.disconnect();
     observer = null;
     root.removeEventListener("click", stopPropagation);
