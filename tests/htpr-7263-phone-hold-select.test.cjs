@@ -5,11 +5,10 @@ const { twMerge } = require("tailwind-merge");
 const { DragDropContext, Draggable, Droppable } = require("@hello-pangea/dnd");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 const flag = "htpr-7263-phone-hold-select";
-const selectAllFlag = "htpr-7260-kanban-select-all";
 const noop = () => {};
 const empty = () => null;
 
-function fixture(t, { enabled = true, mobile = true, selectAll = true, overview = false } = {}) {
+function fixture(t, { enabled = true, mobile = true, overview = false } = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1000 });
   const ui = mount();
   const MobileViewContext = React.createContext(mobile);
@@ -23,10 +22,9 @@ function fixture(t, { enabled = true, mobile = true, selectAll = true, overview 
   let currentMobile = mobile;
   let currentEnabled = enabled;
   const load = loader({
-    "@/hooks/useFlag": { useFlag: (key) => (key === flag && currentEnabled) || (key === selectAllFlag && selectAll) },
+    "@/hooks/useFlag": { useFlag: (key) => key === flag && currentEnabled },
     "@/lib/flags/definitions/htpr-8927-board-card-overflow": { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG: "htpr-8927-board-card-overflow" },
     "@/lib/flags/keys": {
-      HTPR_7260_KANBAN_SELECT_ALL_FLAG: selectAllFlag,
       HTPR_7263_PHONE_HOLD_SELECT_FLAG: flag,
     },
     "@/lib/state": { useSetRecoilState: () => noop, useRecoilValue: () => null },
@@ -268,8 +266,8 @@ for (const overview of [false, true]) for (const cancel of ["touchcancel", "mult
   });
 }
 
-test("hold-release toggles an already selected card, with or without the select-all flag", t => {
-  const fx = fixture(t, { selectAll: false });
+test("hold-release toggles an already selected card", t => {
+  const fx = fixture(t);
   try {
     React.act(() => fx.selection.toggleTaskSelection(1, 10));
     fx.touch("touchstart");

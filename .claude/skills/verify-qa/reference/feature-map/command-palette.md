@@ -347,3 +347,10 @@ Because `/project?id={id}` is the last `goto`, every entry's `expect` is
 The mention listbox must list board people and agents from
 `GET /api/tasks/searchByParam?param=all&projectId={id}` (never `POST`). Never
 send a request to `/api/tasks/searchByParam` from the plan.
+
+### Retired in Bulk Sweep 19
+
+`htpr-6868-ticket-prefix` and `htpr-7260-kanban-select-all` are always on and
+retired. Ticket commands and Ctrl+A select-all in `src/components/commands.tsx`
+and `src/lib/contexts/Kanban/BulkSelectionContext.tsx` no longer read a switch,
+so there is no off state left to check.

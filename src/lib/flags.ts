@@ -35,6 +35,9 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7260-kanban-select-all",
+  "htpr-6868-ticket-prefix",
+  "yper4-910-agent-writing",
   "htpr-6994-search-esc-leaves",
   "htpr-7054-ctrlj-due-date",
   "htpr-7471-writer-board-format",

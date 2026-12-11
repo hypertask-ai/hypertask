@@ -2,8 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loader, mount, React } = require("./helpers/htpr-7260-ui.cjs");
 
-const selectAllFlag = "htpr-7260-kanban-select-all";
-
 const returnIfModalOrInputActive = () => {
   const tagName = (document.activeElement?.tagName ?? "").toLowerCase();
   return (
@@ -19,7 +17,7 @@ function fixture() {
   const ui = mount();
   const load = loader({
     "@/hooks/useFlag": {
-      useFlag: key => key === selectAllFlag,
+      useFlag: () => false,
     },
     "@/lib/state": { useSetRecoilState: () => () => {}, useRecoilValue: () => focusedTaskId },
     "@/store": {},

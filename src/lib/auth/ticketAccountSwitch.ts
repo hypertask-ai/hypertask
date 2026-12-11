@@ -1,7 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_6868_TICKET_PREFIX_FLAG } from "@/lib/flags/definitions/htpr-6868-ticket-prefix";
 import { HTPR_9621_AUTO_SWITCH_ACCOUNT_FLAG } from "@/lib/flags/definitions/htpr-9621-auto-switch-account";
 import { HTPR_9819_BOARD_LINK_AUTO_SWITCH_FLAG } from "@/lib/flags/definitions/htpr-9819-board-link-auto-switch";
 import { auth } from "@/lib/auth/betterAuth";
@@ -63,7 +62,6 @@ export async function openTicketForAccount(
 ): Promise<{ id: number } | null> {
   if (!Number.isInteger(userId) || userId <= 0) return null;
   if (PREFIXED_TICKET.test(uniqueIndex)) {
-    if (!(await isFeatureEnabled(HTPR_6868_TICKET_PREFIX_FLAG, userId))) return null;
     const projectId = parseProjectSlug(projectSlug);
     if (!Number.isInteger(projectId)) return null;
     const task = await findTaskByTicketNumber(uniqueIndex, userId, projectId);

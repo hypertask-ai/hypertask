@@ -78,7 +78,7 @@ Open `/trial-plan-confirmation` while signed in. The page tries to create a Stri
 
 On, automatic AI (summaries, task questions) on a Free team stops at $2 for the month, set in `src/app/api/ai/_lib/freeAutomaticAi.ts`. The refusal reads "Automatic summaries are paused for this month on the Free plan." It resumes on the 1st. With `htpr-7324-plan-ai-caps` also on, the plan cap of $1 a month and $0.25 a day already covers automatic AI, so only the board check below is added. A call tagged with one board also needs a person to have opened that board, opened a task on it or created or edited a task there in the last 14 days. Agents and CLI tokens do not count. An idle board's call reads "Automatic summaries are paused on this board on the Free plan. Open the board to turn them back on." A call with no board tag, such as a Slack summary, is capped but not board-checked. Manual AI keeps the $1 Free allowance. Off, automatic AI keeps 10 times the manual allowance and every board stays eligible. If the owner, flag or saved plan cannot be read, the check counts as Off.
 
-Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-cap.test.cjs` covers the $2 cap, the 14-day board window, and BYOK and comped Pro staying unchanged.
+Do not spend to the cap to prove it. `node --test tests/htpr-7925-free-auto-ai-cap.test.cjs` covers the $2 cap, the 14-day board window, and BYOK and comped Pro staying unchanged. The direct ticket-open and board-visit cases no longer stub `htpr-6868-ticket-prefix`, retired in Bulk Sweep 19 and always on.
 
 ### Remaining AI spend
 

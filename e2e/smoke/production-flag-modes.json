@@ -6,7 +6,6 @@
     "htpr-6177-auto-task-descriptions": "OFF",
     "htpr-6542-team-scoped-management-keys": "OWNER_AND_QA",
     "htpr-6556-mobile-description-first": "OFF",
-    "htpr-6868-ticket-prefix": "EVERYONE",
     "htpr-6899-stable-layout": "OFF",
     "htpr-6936-ask-ai-fullscreen": "EVERYONE",
     "htpr-6971-chat-history-paging": "EVERYONE",
@@ -16,7 +15,6 @@
     "htpr-7086-skip-allowance-report": "EVERYONE",
     "htpr-7092-decisions": "EVERYONE",
     "htpr-7146-agent-scope-enforce": "OFF",
-    "htpr-7260-kanban-select-all": "EVERYONE",
     "htpr-7263-phone-hold-select": "EVERYONE",
     "htpr-7292-shared-account-category": "EVERYONE",
     "htpr-7294-daily-funnel-probe": "OWNER_AND_QA",
@@ -131,7 +129,6 @@
     "htpr-9621-auto-switch-account": "OWNER_AND_QA",
     "htpr-9625-agents-join-boards": "OWNER_AND_QA",
     "yper4-651-self-follow-quiet": "OWNER_AND_QA",
-    "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA",
-    "yper4-910-agent-writing": "EVERYONE"
+    "yper4-801-manager-lease-flag-switch": "OWNER_AND_QA"
   }
 }

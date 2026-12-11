@@ -14,7 +14,7 @@
 - `tools/call` on `hypertask_tasks` with `action: "get"` and `input.ticket_number`, `input.task_id`, or `input.project_id` + `input.unique_index`.
 - Guided start: `hypertask_user_context` with `action: "hello"` via `tools/call` in MCP v2 (consolidated tools, on for Everyone), or legacy `hypertask_hello`; also `GET /api/mcp/hello`, behind `htpr-7519-login-guided-start`.
 - The legacy tool name `hypertask_get_tasks` takes the same fields at the top level when a client still lists it.
-- Ticket-number get, and opening a ticket by its number, share `src/lib/mcp/tasks/resolveTask.ts`. A lookup by `task_id` does not use `htpr-8977-indexed-ticket-lookup` or `htpr-8977-materialized-ticket-lookup`.
+- Ticket-number get, and opening a ticket by its number, share `src/lib/mcp/tasks/resolveTask.ts`. Prefix-alias lookup there is always on (`htpr-6868-ticket-prefix` retired in Bulk Sweep 19). A lookup by `task_id` does not use `htpr-8977-indexed-ticket-lookup` or `htpr-8977-materialized-ticket-lookup`.
 
 ## Driving it with agent-browser
 

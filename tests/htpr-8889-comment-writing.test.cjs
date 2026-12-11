@@ -7,12 +7,9 @@ const agent = "85b985ac-afe8-41a3-a1ac-d9549a9310c7";
 const keptStatus = "<p>Next: old status.</p><p>Saved.</p>";
 const keptStatusEdit = "<p>Next: old status.</p><p>Saved now.</p>";
 
-function flags(modes = {}) {
+function flags() {
   return {
-    isFeatureEnabled: async (key) => {
-      if (key === "yper4-910-agent-writing") return modes.writing !== false;
-      return false;
-    },
+    isFeatureEnabled: async (_key) => false,
   };
 }
 
@@ -25,7 +22,7 @@ function isPeopleWritingRefusal(error) {
   return true;
 }
 
-function loadUpdate(stored, modes) {
+function loadUpdate(stored) {
   const writes = [];
   const service = load("src/utils/controllers/comments/updateCommentService.ts", {
     "@prisma/client": { Prisma: {} },
@@ -43,7 +40,7 @@ function loadUpdate(stored, modes) {
         }),
       },
     },
-    "@/lib/flags": flags(modes),
+    "@/lib/flags": flags(),
     "@/lib/agents/publicAgent": { publicAgentSelect: { id: true } },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { upsertCommentToTurbopuffer: async () => {} },
@@ -69,7 +66,7 @@ test("a status line posted for people is refused and names the rule and the fix"
 
 test("an edit that keeps a status line is refused and names the rule and the fix", async () => {
   const stored = { id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } };
-  const { updateCommentService, writes } = loadUpdate(stored, {});
+  const { updateCommentService, writes } = loadUpdate(stored);
   await assert.rejects(
     updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent }),
     isPeopleWritingRefusal,
@@ -78,24 +75,17 @@ test("an edit that keeps a status line is refused and names the rule and the fix
 });
 
 test("a short agent edit still saves, and a human edit of a status line still saves", async () => {
-  const short = loadUpdate({ id: 44, taskId: 91, text: "<p>Saved.</p>", task: { projectId: 15 } }, {});
+  const short = loadUpdate({ id: 44, taskId: 91, text: "<p>Saved.</p>", task: { projectId: 15 } });
   const saved = await short.updateCommentService({
     commentId: 44, text: "<p>Saved now.</p>", userId: 6, agentId: agent,
   });
   assert.match(saved.text, /Saved now/);
   assert.equal(short.writes.length, 1);
 
-  const human = loadUpdate({ id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } }, {});
+  const human = loadUpdate({ id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } });
   const updated = await human.updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6 });
   assert.match(updated.text, /Saved now/);
   assert.equal(human.writes.length, 1);
-});
-
-test("the writing switch off still accepts the same edit", async () => {
-  const stored = { id: 44, taskId: 91, text: keptStatus, task: { projectId: 15 } };
-  const policyOff = loadUpdate(stored, { writing: false });
-  await policyOff.updateCommentService({ commentId: 44, text: keptStatusEdit, userId: 6, agentId: agent });
-  assert.equal(policyOff.writes.length, 1);
 });
 
 function pastWritingPrisma() {
@@ -115,13 +105,13 @@ function pastWritingPrisma() {
   });
 }
 
-function loadCreate(modes) {
+function loadCreate() {
   const noop = async () => {};
   return load("src/utils/controllers/comments/createCommentService.ts", {
     "@prisma/client": { Prisma: {} },
     "server-only": {},
     "@/lib/prisma": { default: pastWritingPrisma() },
-    "@/lib/flags": flags(modes),
+    "@/lib/flags": flags(),
     "@/utils/controllers/notifications/IdsToSendNotificationsTo": { default: async () => [] },
     "@/lib/realtime/server": { broadcastBoardChange: noop, broadcastInboxChange: noop, broadcastTaskComment: noop },
     "@/utils/controllers/notifications/creation-service/check-reminder_create-notification": { checkRemindersAndCreateNotifications: noop },
@@ -193,17 +183,13 @@ function runReply(text) {
 }
 
 test("an agent run reply that is a status line is refused before it is saved", async () => {
-  const createCommentService = loadCreate({});
+  const createCommentService = loadCreate();
   await assert.rejects(createCommentService(runReply("<p>Next: wait.</p>")), isPeopleWritingRefusal);
   await assert.rejects(createCommentService(runReply("<p>Saved.</p>")), /past-writing/);
 });
 
-test("a run reply stays unchecked when the writing switch is off", async () => {
-  await assert.rejects(loadCreate({ writing: false })(runReply("<p>Next: wait.</p>")), /past-writing/);
-});
-
 test("a replay of a stored run comment is not checked again", async () => {
-  const createCommentService = loadCreate({});
+  const createCommentService = loadCreate();
   await assert.rejects(createCommentService({
     text: "<p>Next: wait.</p>",
     creatorId: 6,
