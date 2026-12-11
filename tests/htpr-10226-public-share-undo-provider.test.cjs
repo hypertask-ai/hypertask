@@ -5,6 +5,8 @@ const { JSDOM } = require("jsdom");
 const { createRoot } = require("react-dom/client");
 const { renderToString } = require("react-dom/server");
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
+const fs = require("node:fs");
+const path = require("node:path");
 const { loadModule } = require("./helpers/loadModule.cjs");
 
 const noop = () => null;
@@ -73,9 +75,16 @@ const Provider = loadModule("src/utils/Providers.tsx", {
   },
 }).default;
 
-const ShareLayout = loadModule("src/app/share/layout.tsx", {
-  "@/hooks/General/useUndo": undoModule,
-}).default;
+const root = path.resolve(__dirname, "..");
+const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+
+const shareStubs = { "@/hooks/General/useUndo": undoModule };
+
+const ShareLayout = loadModule("src/app/share/layout.tsx", shareStubs).default;
+const ReadOnlyUndoProvider = loadModule(
+  "src/app/share/ReadOnlyUndoProvider.tsx",
+  shareStubs,
+).default;
 
 async function mountPublicShare(t) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/share?id=abc" });
@@ -119,6 +128,15 @@ async function mountPublicShare(t) {
 
   return { dom, observed };
 }
+
+test("the share layout renders a client component instead of calling a client function", () => {
+  const layoutSource = read("src/app/share/layout.tsx");
+  const providerSource = read("src/app/share/ReadOnlyUndoProvider.tsx");
+  assert.match(layoutSource, /<ReadOnlyUndoProvider>/);
+  assert.doesNotMatch(layoutSource, /readOnlyUndoScope/);
+  assert.match(providerSource, /^"use client";/);
+  assert.equal(typeof ReadOnlyUndoProvider, "function");
+});
 
 test("a public share page mounts with a read-only undo context", async (t) => {
   toasts.length = 0;

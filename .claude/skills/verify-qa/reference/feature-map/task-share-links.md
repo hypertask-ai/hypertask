@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `task-share-links` Task share links. The public page is `src/app/share/page.tsx`; it renders the shared task server-side for a signed-out visitor and the footer stacks on a phone (`SharedTaskPageFooter` in `src/components/PageComponents/TaskDetail/SharedTask/Footer/Footer.tsx`).
+- `task-share-links` Task share links. The public page is `src/app/share/page.tsx`; it renders the shared task server-side for a signed-out visitor and the footer stacks on a phone (`SharedTaskPageFooter` in `src/components/PageComponents/TaskDetail/SharedTask/Footer/Footer.tsx`). The layout `src/app/share/layout.tsx` renders the client component `src/app/share/ReadOnlyUndoProvider.tsx`, which supplies a read-only undo context from `src/hooks/General/useUndo.tsx`.
 - `board-read-only-share` `/share/project` (`src/app/share/project/page.tsx`) opens with `?id=<invite key>`. The invite dialog copies it as the read-only view (`src/components/Modals/commands/inviteMember.tsx`). A live key shows that board's columns and tickets with no editing, the document title `<board> • Hypertask` (set client-side after hydration), and the line `Part of the team? You're almost there to begin working in Hypertask` plus **Sign up or Login**, which opens `/invite?key=<invite key>`. A missing, unknown, or expired key redirects to `/unauthorized`; it does not show the board.
 - `agent-task-share` An agent token can `POST /api/mcp/tasks/share` with `{ "taskId": <id> }` and `GET /api/mcp/tasks/share?taskId=<id>`. A successful body is `{ success: true, share }` where `share.link` is `/share?id=<shareId>`, `share.isPublic` is true when a live share exists and the task is not Deleted, and a second POST reuses that live share. A Deleted task or a board whose status is not Normal answers 403 `This board does not allow sharing a ticket` on POST.
 
@@ -47,7 +47,8 @@ this run and creating an invite emails a real address; tried /share/project
 - Routes trusting a `userId` from the request body instead of the login (HTPR-7178 here, HTPR-7162 for board invites).
 - Domain-restricted links showing the task to people outside the domain (HTPR-7174).
 - `/share/project` reads an invite id, not a task share id. A task link is `/share?id=<shareId>`. POST share refuses a Deleted task and a board that is not Normal. GET still returns `isPublic: false` for a Deleted task.
-- Signed-out `/share?id=<uuid>` needs a real headless browser, not only `curl`, because client hydration runs `src/app/share/layout.tsx` and `src/hooks/General/useUndo.tsx`; the proof is that the page renders with no `Something went wrong` boundary and no `useUndoContext` error in the browser log.
+- A Server Component layout must render a `"use client"` component and never call a function imported from a `"use client"` module: `src/app/share/layout.tsx` renders `src/app/share/ReadOnlyUndoProvider.tsx` as JSX, and that client component reads the context from `src/hooks/General/useUndo.tsx`. Calling a client function inside a Server Component throws an RSC client-function-call error at runtime.
+- Signed-out `/share?id=<uuid>` needs a real headless browser, not only `curl`, because client hydration runs `src/app/share/layout.tsx`, `src/app/share/ReadOnlyUndoProvider.tsx` and `src/hooks/General/useUndo.tsx`; the proof is that the page renders with no `Something went wrong` boundary and no `useUndoContext` error in the browser log.
 
 ### What proof to collect
 

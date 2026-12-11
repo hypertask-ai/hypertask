@@ -1,9 +1,9 @@
-import { readOnlyUndoScope } from "@/hooks/General/useUndo";
+import ReadOnlyUndoProvider from "./ReadOnlyUndoProvider";
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return readOnlyUndoScope(children);
+  return <ReadOnlyUndoProvider>{children}</ReadOnlyUndoProvider>;
 }

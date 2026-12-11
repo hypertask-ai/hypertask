@@ -1,7 +1,6 @@
 "use client";
 import React, {
   createContext,
-  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -256,9 +255,6 @@ const UndoProvider: React.FC<{ children: React.ReactNode }> = ({
   return <UndoContext.Provider value={value}>{children}</UndoContext.Provider>;
 };
 
-const readOnlyUndoScope = (children: React.ReactNode) =>
-  createElement(UndoContext.Provider, { value: NOOP_UNDO_CONTEXT }, children);
-
 const useUndoContext = () => {
   const context = useContext(UndoContext);
   if (!context) {
@@ -267,4 +263,4 @@ const useUndoContext = () => {
   return context;
 };
 
-export { UndoProvider, readOnlyUndoScope, useUndoContext };
+export { UndoContext, NOOP_UNDO_CONTEXT, UndoProvider, useUndoContext };
