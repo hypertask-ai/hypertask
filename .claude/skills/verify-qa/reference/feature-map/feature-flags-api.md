@@ -5,6 +5,7 @@
 - `release-column-safety` Release-column safety.
 - `one-flag-page` `/admin/flags/<key>` (`src/app/admin/flags/[key]/page.tsx`) shows one flag to the flag owner. Any other login, and a key that is not in the flag list, get the not-found page. Internal-kind flags are the exception: the page gate tests the unfiltered list while the card rows come from `/api/admin/flags`, which strips `internal` kind, so an internal key renders the inline `Feature flag not found.` card instead of the 404 page. No internal-kind flag exists today.
 - `flag-reader-subscribe` With `htpr-7560-flag-reader-subscribe` on, each flag reader subscribes to its own value, so an unchanged flag does not redraw after flags load.
+- `removal-sweep` The nightly removal sweep (`src/app/api/cron/feature-flag-removals/route.ts`) files "Remove the safety switch for HTPR-N" tickets on board 15 for flags that have been Everyone for their removal window: 7 days for bugfix, 14 days for money and data deletion. It files at most ten per run, reuses an open removal ticket instead of filing a second one, and labels each new ticket `Refactor`, because a cleanup is not a bug. A missing `Refactor` label still files the ticket and leaves it unlabelled. Cron authorization is required, and a missing authorization returns 401.
 
 ## How to get to it (user POV)
 
