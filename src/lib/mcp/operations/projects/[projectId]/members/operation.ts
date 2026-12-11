@@ -2,11 +2,13 @@ import { reportMcpOperationCrash } from "@/lib/mcp/operationCrashReport";
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit, readMcpRouteJsonBody as readJsonBody } from '@/lib/mcp/routeWrapper'
 import { NextRequest, NextResponse } from "next/server";
 
+import { isFeatureEnabled } from "@/lib/flags";
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from "@/lib/flags/definitions/htpr-10265-agent-self-join";
 import { validateProjectAccess } from "@/lib/mcp/tasks/services";
 import { getProjectMembers } from "@/utils/controllers/projects/getProjectMembers";
 import prisma from "@/lib/prisma";
 import { addMemberController } from "@/pages/api/invite/createInviteLink";
-import { addAgentToBoard } from "@/utils/controllers/agents/boardMembers";
+import { addAgentToBoard, addAgentToBoardAsSelf } from "@/utils/controllers/agents/boardMembers";
 import { addExistingUserToProject } from "@/utils/controllers/members/addExistingUserToProject";
 import { AgentBoardInviteScopeError, assertAgentBoardInviteScope, checkAgentBoardDelegation } from "@/lib/mcp/agents/delegatedAccess";
 import { requireRole } from "@/lib/mcp/agents/scopes";
@@ -130,31 +132,6 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    const access = await validateProjectAccess(projectId, user.id, ctx.agentId, ctx.teamScope);
-    if (access.error) {
-      const message =
-        access.error.status === 403
-          ? "User does not have permission to add members to this project"
-          : access.error.message;
-      return NextResponse.json(
-        {
-          success: false,
-          error: message,
-        },
-        { status: access.error.status }
-      );
-    }
-
-    if (!(await isProjectAdmin(user.id, projectId))) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Only the board owner or a project admin can add members",
-        },
-        { status: 403 }
-      );
-    }
-
     const parsedBody = await readJsonBody<{ userToAdd?: unknown }>(request)
     if (!parsedBody.ok) return parsedBody.response
     const body = parsedBody.body
@@ -171,7 +148,37 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
       );
     }
 
-    if (ctx.agentId) {
+    const selfJoin = ctx.agentId != null &&
+      target.kind === "agent" &&
+      target.agentId === ctx.agentId &&
+      await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, user.id);
+
+    const access = await validateProjectAccess(projectId, user.id, selfJoin ? null : ctx.agentId, ctx.teamScope);
+    if (access.error && !selfJoin) {
+      const message =
+        access.error.status === 403
+          ? "User does not have permission to add members to this project"
+          : access.error.message;
+      return NextResponse.json(
+        {
+          success: false,
+          error: message,
+        },
+        { status: access.error.status }
+      );
+    }
+
+    if (!selfJoin && !(await isProjectAdmin(user.id, projectId))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only the board owner or a project admin can add members",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (ctx.agentId && !selfJoin) {
       const delegationError = target.kind === "agent"
         ? await checkAgentBoardDelegation(ctx, target.agentId, { projectId })
         : await requireRole(ctx, "admin");
@@ -180,7 +187,9 @@ export async function POST(request: NextRequest, props: { params: Promise<{ proj
     }
 
     if (target.kind === "agent") {
-      const result = await addAgentToBoard(projectId, target.agentId, ctx.user.id, ctx.agentId);
+      const result = selfJoin
+        ? await addAgentToBoardAsSelf(projectId, target.agentId, ctx.user.id)
+        : await addAgentToBoard(projectId, target.agentId, ctx.user.id, ctx.agentId);
 
       if (!result.ok) {
         return NextResponse.json(

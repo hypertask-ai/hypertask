@@ -25,6 +25,7 @@ function matches(row, where) {
 function harness(options = {}) {
   const state = {
     flag: options.flag !== false,
+    expanded: options.expanded === true,
     crossTeam: options.crossTeam === true,
     agentReads: 0,
     projects: [
@@ -96,8 +97,9 @@ function harness(options = {}) {
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/flags": { isFeatureEnabled: async (key, userId) => {
-      assert.equal(key, "htpr-9625-agents-join-boards");
       assert.equal(userId, OWNER);
+      if (key === "htpr-10265-agent-self-join") return state.expanded;
+      assert.equal(key, "htpr-9625-agents-join-boards");
       return state.flag;
     } },
     "@/lib/agents/crossTeam": { crossTeamAgentsEnabled: async () => state.crossTeam, ownerTeamWhere: () => ({}) },

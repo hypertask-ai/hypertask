@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client'
+import { ownerTeamWhere } from '@/lib/agents/crossTeam'
 import type { GuardClient } from '@/lib/db/guardedWrite'
 import { isFeatureEnabled } from '@/lib/flags'
+import { HTPR_10265_AGENT_SELF_JOIN_FLAG } from '@/lib/flags/definitions/htpr-10265-agent-self-join'
 import { HTPR_9625_AGENTS_JOIN_BOARDS_FLAG } from '@/lib/flags/definitions/htpr-9625-agents-join-boards'
 
 export type AgentSelfJoinDecision = { ok: true } | { ok: false; projectId: number }
@@ -38,7 +40,8 @@ export async function allowAgentSelfJoin(
 ): Promise<AgentSelfJoinDecision> {
   const refused = (projectId: number): AgentSelfJoinDecision => ({ ok: false, projectId })
   if (projectIds.length === 0) return refused(0)
-  if (!(await isFeatureEnabled(HTPR_9625_AGENTS_JOIN_BOARDS_FLAG, userId))) {
+  const expanded = await isFeatureEnabled(HTPR_10265_AGENT_SELF_JOIN_FLAG, userId)
+  if (!expanded && !(await isFeatureEnabled(HTPR_9625_AGENTS_JOIN_BOARDS_FLAG, userId))) {
     return refused(projectIds[0])
   }
 
@@ -48,6 +51,26 @@ export async function allowAgentSelfJoin(
   })
   if (!agent) return refused(projectIds[0])
   if (agent.credentialTeamAccessBinding && !agent.credentialTeamId) return refused(projectIds[0])
+
+  if (expanded) {
+    for (const projectId of projectIds) {
+      const adminBoard = await tx.project.findFirst({
+        where: {
+          id: projectId,
+          status: 'Normal',
+          teamId: agent.credentialTeamId ?? { not: null },
+          team: ownerTeamWhere(userId),
+          OR: [
+            { ownerId: userId },
+            { members: { some: { userId, status: 'Accepted', agentId: null, role: 'Admin' } } },
+          ],
+        },
+        select: { id: true },
+      })
+      if (!adminBoard) return refused(projectId)
+    }
+    return { ok: true }
+  }
 
   const homeTeamId = agent.boardHomeTeamId
     ?? agent.credentialTeamId

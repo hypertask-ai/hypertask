@@ -1,6 +1,8 @@
-import { assertAgentBoardInviteScope } from "@/lib/mcp/agents/delegatedAccess";
+import { assertAgentBoardInviteScope, selfBoardAccessRefusal } from "@/lib/mcp/agents/delegatedAccess";
+import { allowAgentSelfJoin, type SelfJoinReads } from "@/lib/mcp/agents/selfJoin";
 import type { AgentTokenTeamScope } from "@/lib/mcp/auth/types";
 import { getProjectWhere } from "@/utils/controllers/projects/getAllIncludes";
+import { guardedWrite } from "@/lib/db/guardedWrite";
 import prisma from "@/lib/prisma";
 import type { Member, Prisma, User } from "@prisma/client";
 import { canAttachAgentToTeam } from "./teamScope";
@@ -128,6 +130,21 @@ export async function isAgentOnBoard(
 export type AddAgentToBoardResult =
   | { ok: true; member: BoardAgentMemberRow }
   | { ok: false; status: number; message: string };
+
+type AddAgentToBoardClient = Prisma.TransactionClient & SelfJoinReads;
+
+type AddAgentToBoardDatabase = {
+  $transaction<T>(
+    run: (tx: AddAgentToBoardClient) => Promise<T>,
+    options: { isolationLevel: "Serializable" },
+  ): Promise<T>;
+};
+
+class AgentSelfJoinRefused extends Error {
+  constructor() {
+    super("Agent self-join refused");
+  }
+}
 
 async function addAgentToBoardTransaction(
   database: Prisma.TransactionClient,
@@ -278,13 +295,40 @@ export async function addAgentToBoard(
   if (database) {
     return addAgentToBoardTransaction(database, projectId, agentId, requestingUserId, actingAgentId);
   }
+  return addAgentToBoardSaving(projectId, agentId, requestingUserId, actingAgentId, false);
+}
+
+export async function addAgentToBoardAsSelf(
+  projectId: number,
+  agentId: string,
+  requestingUserId: number,
+): Promise<AddAgentToBoardResult> {
+  return addAgentToBoardSaving(projectId, agentId, requestingUserId, null, true);
+}
+
+async function addAgentToBoardSaving(
+  projectId: number,
+  agentId: string,
+  requestingUserId: number,
+  actingAgentId: string | null | undefined,
+  selfJoin: boolean,
+): Promise<AddAgentToBoardResult> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await prisma.$transaction(
+      return await guardedWrite(
+        prisma as unknown as AddAgentToBoardDatabase,
+        async (tx) => {
+          if (!selfJoin) return;
+          const decision = await allowAgentSelfJoin(tx, requestingUserId, agentId, [projectId]);
+          if (!decision.ok) throw new AgentSelfJoinRefused();
+        },
         (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId),
         { isolationLevel: "Serializable" },
       );
     } catch (error) {
+      if (error instanceof AgentSelfJoinRefused) {
+        return { ok: false, status: 403, message: selfBoardAccessRefusal(projectId, agentId) };
+      }
       const serializationConflict =
         typeof error === "object" && error !== null &&
         "code" in error && error.code === "P2034";
