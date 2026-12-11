@@ -14,7 +14,6 @@ const controls = [
   "src/components/PageComponents/TaskDetail/TaskOptions/ShareTaskButton.tsx",
   "src/components/PageComponents/TaskDetail/TaskOptions/HTCButton.tsx",
   "src/components/PageComponents/TaskDetail/TaskOptions/MarkTaskAsDone.tsx",
-  "src/components/PageComponents/TaskDetail/TaskMovement.tsx",
   "src/components/Buttons/BackButton.tsx",
   "src/app/starred/StarredComp.tsx",
   "src/components/AI_CHAT/ChatHeader.tsx",

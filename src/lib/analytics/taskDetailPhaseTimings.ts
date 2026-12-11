@@ -10,7 +10,6 @@ const DYNAMIC_IMPORT_NAMES = [
   "KeyboardShortcuts",
   "DeleteCommentById",
   "NewCommentComponent",
-  "TaskMovement",
   "Tooltip",
   "AttachmentCarousel",
   "ConfirmTaskDelete",
