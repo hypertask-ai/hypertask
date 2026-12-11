@@ -2596,7 +2596,7 @@ function singleFlagRemoval({ diffBase, headSha, keys }) {
     if (base == null || head == null) return null;
     const folded = symbols.reduce((cur, symbol) => cur == null ? null : forceFlagOn(row.path, cur, symbol), base);
     const matchesForce = folded != null && folded === head && folded !== base;
-    const extended = matchesForce ? folded : symbols.reduce((cur, symbol) => cur == null ? null : foldFlagOnExtended(row.path, cur, symbol, typescript), base);
+    const extended = matchesForce ? folded : symbols.reduce((cur, symbol, index) => cur == null ? null : foldFlagOnExtended(row.path, cur, symbol, typescript, keys[index]), base);
     const matchesExtended = extended != null && extended === head && extended !== base;
     if (!matchesForce && !matchesExtended) return null;
   }

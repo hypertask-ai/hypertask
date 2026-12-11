@@ -64,6 +64,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - A new route that is missing from `config/parity/contract.json` and `config/parity/generated-inventory.json` fails `parity-contract-trusted` before it can merge.
 - A route missing from `src/lib/aiFeedback/routes.ts` fails `tests/ai-feedback-catalog-filter.test.cjs`.
 - A flag with no entry in `e2e/smoke/flag-modes/` fails `tests/shared-lists-build.test.cjs` until `node scripts/shared-lists/build.mjs --write` runs.
+- Browser smoke and layout-lock seed CI flag modes from `e2e/smoke/flag-modes/`, so a flag that is on for everyone in production must read `EVERYONE` there, or CI tests a state no user sees.
 - Status updates need a model for the board's team; a team with status updates turned off answers 400, not a half-written report.
 - `/report/project-<id>/velocity` is the built-in velocity page, not a saved report at `/report/<projectSlug>/<reportSlug>`. The saved-report page lowercases the slug and strips characters outside letters, numbers, and dashes before it looks the report up.
 

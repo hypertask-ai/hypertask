@@ -3588,28 +3588,28 @@ export async function POST(request: Request) {
 }
 `;
 
-async function foldAuthRoute(source) {
+async function foldAuthRoute(source, key) {
   const { foldFlagOnExtended } = await import(pathToFileURL(path.join(root, ".github/scripts/fold-flag-on.mjs")).href);
-  return foldFlagOnExtended(AUTH_ROUTE, source, "SEND_LINK_FLAG", require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH));
+  return foldFlagOnExtended(AUTH_ROUTE, source, "SEND_LINK_FLAG", require(process.env.FEATURE_FLAG_TYPESCRIPT_PATH), key);
 }
 
-function authRemovalRepo(t) {
+function authRemovalRepo(t, source = authRouteBase) {
   const { dir, git } = makeRepo(t);
   perFlagLayout(dir);
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(""));
   writeFile(dir, ".github/scripts/feature-flag-ceiling.json", `${JSON.stringify({ maxFlags: 10 }, null, 2)}\n`);
   writeFile(dir, `src/lib/flags/definitions/${AUTH_KEY}.ts`, `export const SEND_LINK_FLAG = "${AUTH_KEY}";\nexport default { key: SEND_LINK_FLAG, kind: "feature", defaultMode: "EVERYONE", shippedOn: "2026-10-01", description: "Send email link" } as const;\n`);
-  writeFile(dir, AUTH_ROUTE, authRouteBase);
+  writeFile(dir, AUTH_ROUTE, source);
   const base = commit(git, "base");
   git(["update-ref", "refs/remotes/origin/production", base]);
   return { dir, git, base };
 }
 
-async function commitAuthRemoval(dir, git, { suffix = "" } = {}) {
+async function commitAuthRemoval(dir, git, { suffix = "", source = authRouteBase, key } = {}) {
   fs.unlinkSync(path.join(dir, `src/lib/flags/definitions/${AUTH_KEY}.ts`));
   writeFile(dir, "src/lib/flags.ts", retiredFlagsSource(AUTH_KEY));
   writeFile(dir, ".github/scripts/feature-flag-ceiling.json", `${JSON.stringify({ maxFlags: 9 }, null, 2)}\n`);
-  const folded = await foldAuthRoute(authRouteBase);
+  const folded = await foldAuthRoute(source, key);
   writeFile(dir, AUTH_ROUTE, `${folded}${suffix}`);
   writeFile(dir, "src/prisma/migrations/20261202120000_drop_send_email_link/migration.sql", `DELETE FROM "FeatureFlag" WHERE "key" = '${AUTH_KEY}';\n`);
   return commit(git, "retire the send email link flag");
@@ -3618,6 +3618,16 @@ async function commitAuthRemoval(dir, git, { suffix = "" } = {}) {
 test("a multi-pass fold of a high-risk auth route passes the flag gate", async (t) => {
   const { dir, git, base } = authRemovalRepo(t);
   const result = await evaluate("HTPR-2 [FEATURE] retire the send email link switch", base, await commitAuthRemoval(dir, git), dir);
+  assert.equal(result.pass, true, result.reason);
+  assert.equal(result.reason, `This pull request only removes feature flag ${AUTH_KEY}, already on for everyone.`);
+});
+
+const authRouteKeyed = authRouteBase.replace("  await sendEmail(request);\n", `  if (!(await isFeatureEnabled("${AUTH_KEY}", 1))) return Response.json({ ok: false }, { status: 403 });\n  await sendEmail(request);\n`);
+
+test("the flag gate re-folds string-literal key reads with the retired key", async (t) => {
+  const { dir, git, base } = authRemovalRepo(t, authRouteKeyed);
+  const head = await commitAuthRemoval(dir, git, { source: authRouteKeyed, key: AUTH_KEY });
+  const result = await evaluate("HTPR-2 [FEATURE] retire the send email link switch", base, head, dir);
   assert.equal(result.pass, true, result.reason);
   assert.equal(result.reason, `This pull request only removes feature flag ${AUTH_KEY}, already on for everyone.`);
 });
