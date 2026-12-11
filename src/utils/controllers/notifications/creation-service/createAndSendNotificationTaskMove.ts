@@ -8,7 +8,6 @@ import { sendEmailNotification } from "../sendNotification";
 import { shouldNotify } from "../shouldNotify";
 import { format, isValid } from "date-fns";
 import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_8143_QUIET_AGENT_UPDATES_FLAG } from "@/lib/flags/keys";
 import { HTPR_9865_QUIET_AGENT_MOVES_FLAG } from "@/lib/flags/definitions/htpr-9865-quiet-agent-moves";
 interface ICreateNotification {
   taskId: number;
@@ -87,9 +86,6 @@ async function notifyUsers(
   if (fromAgentId && (type === "TaskMoved" || type === "TaskUpdateDescription")) {
     const recipients = [];
     for (const userId of userIds) {
-      if (!await isFeatureEnabled(HTPR_8143_QUIET_AGENT_UPDATES_FLAG, userId)) {
-        recipients.push(userId);
-      }
     }
     userIds = recipients;
     if (userIds.length === 0) return true;

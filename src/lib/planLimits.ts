@@ -3,7 +3,6 @@ import prisma from "@/lib/prisma";
 import { isFeatureEnabled } from "@/lib/flags";
 import { isPaidTeam } from "@/lib/freeTier";
 import { HTPR_7686_FREE_PLAN_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7686-free-plan-limits";
-import { HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG } from "@/lib/flags/definitions/htpr-7922-unlimited-free-boards";
 import {
   FREE_PLAN_MAX_BOARDS,
   FREE_PLAN_MAX_FILE_BYTES,
@@ -143,7 +142,7 @@ function refuse(limit: PlanLimit, max: number, scope: PlanLimitScope, ctx: PlanL
 
 export async function assertBoardRoom(tx: Prisma.TransactionClient, scope: PlanLimitScope, delta: number, ctx: PlanLimitContext): Promise<void> {
   if (delta <= 0 || !await isPlanLimitsEnabled(ctx.actorUserId)) return;
-  if (ctx.actorUserId != null && await isFeatureEnabled(HTPR_7922_UNLIMITED_FREE_BOARDS_FLAG, ctx.actorUserId)) return;
+  if (ctx.actorUserId != null) return;
   if (!await isFreeScope(scope)) return;
   await lockPlanLimitScope(tx, scope);
   const count = await tx.project.count({ where: { ...scopeWhere(scope), status: "Normal" } });

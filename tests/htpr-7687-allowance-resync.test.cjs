@@ -16,16 +16,8 @@ function stubModule(relativePath, exports) {
 }
 
 let client;
-let resyncFlagOn = true;
 stubModule("src/lib/redis.ts", { getRedis: async () => client });
-const resyncFlagUsers = [];
-stubModule("src/lib/flags.ts", {
-  isFeatureEnabled: async (key, userId) => {
-    if (key !== "htpr-7687-allowance-resync") return false;
-    resyncFlagUsers.push(userId);
-    return resyncFlagOn;
-  },
-});
+stubModule("src/lib/flags.ts", { isFeatureEnabled: async () => false });
 
 const jiti = require("jiti")(path.join(root, "tests/htpr-7687-allowance-resync.cjs"), {
   interopDefault: true,
@@ -130,10 +122,6 @@ test.before(async () => {
 test.after(async () => {
   client?.disconnect();
   server?.kill("SIGTERM");
-});
-
-test.beforeEach(() => {
-  resyncFlagOn = true;
 });
 
 test("refused: a counter at the cap with the gateway also at the cap stays refused", async () => {
@@ -251,7 +239,7 @@ test("refused: a journal younger than the report delay never lowers the counter"
   assert.equal(await committed(), CAP_MICRO_USD);
 });
 
-test("refused: the first resync after switching on only starts the journal and keeps pre-flag spend", async () => {
+test("refused: a resync with no journal start only starts the journal and keeps existing spend", async () => {
   await freshTeam(CAP_MICRO_USD, { journalAgeMs: null });
   gateway.teamSpendUsd = CAP_USD * 0.4;
   await assert.rejects(answer(), /used its included AI allowance/);
@@ -263,14 +251,6 @@ test("a finished answer still counts its real usage", async () => {
   await freshTeam(0);
   await answer(1_000);
   assert.equal(await committed(), Math.ceil((2 * 0.000001 + 1_000 * 0.00005) * 1_000_000));
-});
-
-test("with the flag off a refusal never asks the gateway", async () => {
-  resyncFlagOn = false;
-  await freshTeam(CAP_MICRO_USD);
-  await assert.rejects(answer(), /used its included AI allowance/);
-  assert.equal(gateway.reportCalls, 0);
-  assert.equal(await committed(), CAP_MICRO_USD);
 });
 
 test("refused: an expired reservation swept into the counter is journaled, so a lagging gateway cannot erase it", async () => {
@@ -290,12 +270,10 @@ test("allowed: reported legacy pending spend is not counted twice by a resync", 
   assert.ok(after >= 1_500_000 && after < 1_510_000, `committed ${after}`);
 });
 
-test("refused: spend settled while the flag is off is journaled too, so a lagging gateway cannot erase it", async () => {
+test("refused: spend settled before a resync stays journaled, so a lagging gateway cannot erase it", async () => {
   await freshTeam(CAP_MICRO_USD - 1_300_000);
-  resyncFlagOn = false;
   await answer(26_000);
   assert.equal(await client.zcard(`${prefix}:recent-settled`), 1);
-  resyncFlagOn = true;
   gateway.teamSpendUsd = (CAP_MICRO_USD - 1_300_000) / 1_000_000;
   await assert.rejects(answer(20_000), /used its included AI allowance/);
   assert.ok(await committed() >= CAP_MICRO_USD);
@@ -398,17 +376,4 @@ test("plan demo refusal never resyncs or calls the gateway", async () => {
   assert.equal(await client.exists(`${prefix}:system:gateway-resync-lock`), 0);
   assert.equal(await client.zcard(reservationsKey), 0);
   assert.equal(await client.zcard(`${demoPrefix}:reservations`), 0);
-});
-
-test("the flag is read for the user who makes the call, so Owner + QA reaches Valentin and QA", async () => {
-  await freshTeam(0);
-  resyncFlagUsers.length = 0;
-  await middleware().wrapGenerate({
-    params: { ...params, providerOptions: { gateway: { tags: [`team:${TEAM}`, "user:985"] } } },
-    model: {},
-    doStream: async () => { throw new Error("unused"); },
-    doGenerate: async () => ({ content: [], usage: { inputTokens: { total: 2 }, outputTokens: { total: 1 } } }),
-  });
-  await answer();
-  assert.deepEqual(resyncFlagUsers, [985, 0]);
 });

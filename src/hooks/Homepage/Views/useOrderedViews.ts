@@ -7,14 +7,12 @@ import { asViewOrder, sortViewsByOrder } from '@/utils/helperFunctions/Views/Vie
 import { BUILTIN_VIEWS, BUILTIN_VIEW_IDS, buildBuiltinViewContext, type BoardView } from '@/lib/constants/builtinViews'
 import { useRouter } from 'next/navigation'
 import { getActiveBoardLayoutPreferenceFromProject, replaceProjectSurface, savedBoardLayoutToClient } from '@/utils/helperFunctions/Views/ViewsHelperFunctions'
-import { useFlag, useFlagLoaded } from '@/hooks/useFlag'
-import { HTPR_7092_DECISIONS_FLAG, HTPR_7804_BLOCKED_BY_ME_FLAG } from '@/lib/flags/keys'
+import { useFlag } from '@/hooks/useFlag'
+import { HTPR_7092_DECISIONS_FLAG } from '@/lib/flags/keys'
 
 const localOrderMigrations = new Set<number>()
 
 const useOrderedViews = (project: IProject | null): BoardView[] => {
-  const blockedByMeEnabled = useFlag(HTPR_7804_BLOCKED_BY_ME_FLAG)
-  const blockedByMeLoaded = useFlagLoaded(HTPR_7804_BLOCKED_BY_ME_FLAG)
   const setActiveBuiltinViews = useSetRecoilState(activeBuiltinViewsAtom)
   const activeBuiltinViews = useRecoilValue(activeBuiltinViewsAtom)
   const setBoardLayout = useSetRecoilState(boardLayoutAtom)
@@ -35,7 +33,7 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
     : optimisticViewOrder[projectId] ?? userServerOrder ?? projectDefaultOrder ?? localOrder
 
   useEffect(() => {
-    if (!blockedByMeLoaded || blockedByMeEnabled || !project || activeBuiltinViews[project.id] !== BUILTIN_VIEW_IDS.blockedByMe) return
+    return
     setActiveBuiltinViews((active) => {
       if (active[project.id] !== BUILTIN_VIEW_IDS.blockedByMe) return active
       const next = { ...active }
@@ -48,7 +46,7 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
       surface: null,
       replace: (destination, options) => router.replace(destination, options),
     })
-  }, [activeBuiltinViews, blockedByMeEnabled, blockedByMeLoaded, boardLayoutPreference, project, router, setActiveBuiltinViews, setBoardLayout])
+  }, [activeBuiltinViews, boardLayoutPreference, project, router, setActiveBuiltinViews, setBoardLayout])
 
   useEffect(() => {
     if (
@@ -83,7 +81,7 @@ const useOrderedViews = (project: IProject | null): BoardView[] => {
     () => availableViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.blockedByMe),
     [availableViews],
   )
-  const allViews = blockedByMeEnabled ? availableViews : viewsWithoutBlockedByMe
+  const allViews = availableViews
   const viewsWithoutDecisions = useMemo(
     () => allViews.filter((view) => view.id !== BUILTIN_VIEW_IDS.decisions),
     [allViews],

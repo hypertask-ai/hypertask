@@ -117,7 +117,6 @@ test("a hidden Blocked view is still hidden when the board display is read back"
 function renderedIds() {
   const hook = loadModule("src/hooks/Homepage/Views/useRenderedViews.ts", {
     "@/lib/flags/definitions/htpr-7865-agent-creator-filter": { HTPR_7865_AGENT_CREATOR_FILTER_FLAG: "htpr-7865-agent-creator-filter" },
-    "@/lib/flags/definitions/htpr-7804-blocked-by-me": { HTPR_7804_BLOCKED_BY_ME_FLAG: "htpr-7804-blocked-by-me" },
     react: { useMemo: (fn) => fn() },
     "@/lib/state": {
       useRecoilValue: (atom) => ({

@@ -1,0 +1,11 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7098-batch-background-ai';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7665-agent-read-role-guard';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7687-allowance-resync';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7804-blocked-by-me';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7922-unlimited-free-boards';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8143-quiet-agent-updates';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7509-write-agents-create-boards';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9890-task-detail-layout-stability';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9896-skip-deleted-reminders';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9897-prune-smoke-fixture';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9901-board-card-bounce';

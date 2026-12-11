@@ -72,7 +72,6 @@ stubModule("src/lib/flags.ts", {
     legacyFlagReads++;
     if (legacyFlagsFail) throw new Error("legacy flag unavailable");
     assert.equal(userId, 6);
-    if (flagKey === "htpr-7665-agent-read-role-guard") return false;
     assert.equal(flagKey, "htpr-8339-template-switch-question");
     return templateQuestionFlagOn;
   },
@@ -1131,22 +1130,19 @@ for (const scenario of ["role", "agent", "revoked", "owner-link", "source-author
   });
 }
 
-for (const flagFails of [false, true]) {
-  for (const role of ["read", "write"]) {
-    test(`PATCH ${role === "read" ? "refuses" : "allows"} stored ${role} when the legacy guard flag ${flagFails ? "throws" : "is off"}`, async () => {
-      const body = ownerBody();
-      ctx.agentRole = undefined;
-      storedRole = role;
-      legacyFlagsFail = flagFails;
-      const response = await result(await PATCH(request("PATCH", body)));
-      assert.equal(response.status, role === "read" ? 403 : 200);
-      if (role === "read") assert.equal(response.body.code, "insufficient_scope");
-      assert.equal(writes.length, role === "read" ? 0 : 1);
-      assert.equal(broadcasts, role === "read" ? 0 : 1);
-      assert.equal(legacyFlagReads, 0);
-      assert.equal(calls.filter((call) => call === "role-lookup").length, 1);
-    });
-  }
+for (const role of ["read", "write"]) {
+  test(`PATCH ${role === "read" ? "refuses" : "allows"} stored ${role}`, async () => {
+    const body = ownerBody();
+    ctx.agentRole = undefined;
+    storedRole = role;
+    const response = await result(await PATCH(request("PATCH", body)));
+    assert.equal(response.status, role === "read" ? 403 : 200);
+    if (role === "read") assert.equal(response.body.code, "insufficient_scope");
+    assert.equal(writes.length, role === "read" ? 0 : 1);
+    assert.equal(broadcasts, role === "read" ? 0 : 1);
+    assert.equal(legacyFlagReads, 0);
+    assert.equal(calls.filter((call) => call === "role-lookup").length, 1);
+  });
 }
 
 test("trusted lead source may record an earlier owner request", async () => {

@@ -15,7 +15,7 @@
 - `ai-inbox-triage-command` AI inbox triage command.
 - `blocker-list-api` Blocker list API.
 - `agent-inbox` Open `/inbox/agent/<agentId>` for an agent on your account. The browser title is the agent display name followed by Inbox. The screen lists that agent's inbox. An unknown agent returns you to `/inbox`. A missing sign-in cookie goes to `/login`.
-- `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox!
+- `reminders-list` Open `/reminders` while signed in. The heading is Reminders. Each row shows the task owner, the board, the title, the ticket number, and Remind me with the relative time. Click or Enter opens the ticket. The check control, tooltip Remind now, or E sends that reminder into the inbox. The toast says Please check your inbox! The sweep skips reminders whose task is Deleted (`src/pages/api/queues/sweep.ts`; `htpr-9896-skip-deleted-reminders` retired in Bulk Sweep 17; always on).
 - `inbox-decisions` With `htpr-7092-decisions` on, Inbox shows a Decisions split. It lists visible mentions whose comment has a line starting with `Question:`. A later comment you write yourself removes that ticket. A comment from an agent does not. Each board also shows a Decisions view for tickets in UX Sign-off, or in a column named with your name and then Review. Flag off hides the split and the view.
 - `inbox-selected-count` The inbox header shows the selected count beside the bulk archive button. The text is the number, then selected. It appears only when at least one row is selected (flag retired in Bulk Sweep 16; always on).
 - `task-waiting-on` With `htpr-7723-task-waiting-on` on, an agent can set or clear Blocked by person. The write is POST `/api/mcp/tasks/waiting-on` with a board-member `userId`. Send `userId` null to clear. The CLI door is `task waiting-on`. Flag off returns 404 for that agent write. The in-app Blocked by person modal still saves.
@@ -46,14 +46,14 @@ Ctrl+K, then **Clear inbox to zero**, opens the sheet titled **Get to Inbox Zero
 
 ### Quiet agent moves and description edits
 
-With `htpr-8143-quiet-agent-updates` on for the recipient, move and edit a
-sandbox ticket using an agent. Neither operation creates a human inbox row,
-push or move email; both remain in ticket history. Human moves and description
-edits, agent questions/QA/done comments, due dates and archive events keep their
-existing delivery. Check mixed recipients: an enabled recipient must not silence
-someone whose flag is off. With the flag off, agent moves and edits notify as
-before. Do not clear existing inbox items as part of this check. Record the
-24-hour inflow comparison separately from immediate delivery proof.
+Move and edit a sandbox ticket using an agent. Neither operation creates a
+human inbox row, push or move email; both remain in ticket history
+(`src/utils/controllers/notifications/creation-service/createAndSendNotificationTaskMove.ts`;
+`htpr-8143-quiet-agent-updates` retired in Bulk Sweep 17; always on). Human
+moves and description edits, agent questions/QA/done comments, due dates and
+archive events keep their existing delivery. Do not clear existing inbox items
+as part of this check. Record the 24-hour inflow comparison separately from
+immediate delivery proof.
 
 ## Driving it with agent-browser
 
