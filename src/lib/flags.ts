@@ -35,6 +35,15 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7733-person-assignment-filter",
+  "htpr-8268-mention-by-name",
+  "htpr-8295-agent-me-assignee",
+  "htpr-8513-agent-mentions",
+  "htpr-8536-section-not-filter",
+  "htpr-8738-picker-skips-parked",
+  "htpr-8742-attachment-download-hint",
+  "htpr-9072-search-description",
+  "htpr-9393-archived-board-task-list",
   "htpr-7311-decision-comment-link",
   "htpr-7462-mcp-ratelimit-exact-count",
   "htpr-7547-search-lazy-closed",

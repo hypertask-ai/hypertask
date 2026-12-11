@@ -28,9 +28,9 @@ curl -s "https://app.hypertask.ai/api/mcp/tasks/context?task_id=<id>&project_id=
 ```
 
 `next` takes `project_id` (required), `limit` 1-50 default 10, plus `section`,
-`labels` and `exclude_blocked`. `htpr-8786-picker-skips-other-agents` and
-`htpr-8738-picker-skips-parked` also change the pick; the second nulls
-`waitingOnUserId` and `blockerCommentId` in the rows it returns.
+`labels` and `exclude_blocked`. `htpr-8786-picker-skips-other-agents` also
+changes the pick. Every row nulls `waitingOnUserId` and `blockerCommentId`
+(`htpr-8738-picker-skips-parked` retired in Bulk Sweep 24; always on).
 
 ## Gotchas
 

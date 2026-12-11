@@ -76,7 +76,7 @@ test('the dotted param name is declared, or the read would ignore it', () => {
   assert.ok(listQuery.LIST_FILTER_KEYS.includes('section_not'))
 })
 
-function routeFixture(surface, enabled) {
+function routeFixture(surface) {
   const { z } = require('zod')
   const queries = []
   class NextResponse {
@@ -99,8 +99,6 @@ function routeFixture(surface, enabled) {
         findMany: async ({ where }) => { queries.push(structuredClone(where)); return [] },
       },
     } },
-    '@/lib/flags/keys': { HTPR_8536_SECTION_NOT_FILTER_FLAG: 'section-not' },
-    '@/lib/flags': { isFeatureEnabled: async (key) => key === 'section-not' && enabled },
     '@/utils/controllers/projects/getAllIncludes': { getProjectWhere: () => ({}) },
     '@/lib/mcp/agents': { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => undefined },
     '@/lib/agents/visibility': { accessibleAgentWhere: () => ({}) },
@@ -124,44 +122,27 @@ function routeFixture(surface, enabled) {
 }
 
 for (const surface of ['list', 'search']) {
-  test(`${surface} gates exclusion and conflicting filter validation`, async () => {
-    for (const enabled of [false, true]) {
-      const f = routeFixture(surface, enabled)
-      const response = await f.run({ 'filter.section_not': 'UX needed, Valentin Review' })
-      assert.equal(response.status, 200)
-      assert.deepEqual(f.queries[0].section, enabled
-        ? { notIn: ['UX needed', 'Valentin Review'], mode: 'insensitive' }
-        : undefined)
-      const conflict = await f.run({ 'filter.section': 'Bugs', 'filter.section_not': 'UX needed' })
-      assert.equal(conflict.status, enabled ? 400 : 200)
-      if (!enabled) assert.equal(f.queries.at(-1).section, 'Bugs')
-    }
+  test(`${surface} applies exclusion and gates conflicting filter validation`, async () => {
+    const f = routeFixture(surface)
+    const response = await f.run({ 'filter.section_not': 'UX needed, Valentin Review' })
+    assert.equal(response.status, 200)
+    assert.deepEqual(f.queries[0].section, { notIn: ['UX needed', 'Valentin Review'], mode: 'insensitive' })
+    const conflict = await f.run({ 'filter.section': 'Bugs', 'filter.section_not': 'UX needed' })
+    assert.equal(conflict.status, 400)
   })
 
-  test(`${surface} rejects legacy section filters only when exclusion is enabled`, async () => {
-    for (const enabled of [false, true]) {
-      for (const params of [{ section: 'Bugs' }, { section: '42' }, { section_id: '42' }]) {
-        const f = routeFixture(surface, enabled)
-        const response = await f.run({ ...params, 'filter.section_not': 'UX needed' })
-        assert.equal(response.status, enabled ? 400 : 200)
-        if (enabled) assert.equal(f.queries.length, 0)
-        else if (params.section === 'Bugs') assert.equal(f.queries[0].section, 'Bugs')
-        else if (params.section || surface === 'list') assert.equal(f.queries[0].sectionId, 42)
-      }
+  test(`${surface} rejects legacy section filters when exclusion is enabled`, async () => {
+    for (const params of [{ section: 'Bugs' }, { section: '42' }, { section_id: '42' }]) {
+      const f = routeFixture(surface)
+      const response = await f.run({ ...params, 'filter.section_not': 'UX needed' })
+      assert.equal(response.status, 400)
+      assert.equal(f.queries.length, 0)
     }
   })
 }
 
-test('flag-off search keeps the ranked window', async () => {
-  const f = routeFixture('search', false)
-  const response = await f.run({ 'filter.section_not': 'UX needed' })
-  assert.equal(response.status, 200)
-  assert.deepEqual(f.queries[0].id, { in: [9, 3] })
-  assert.equal(f.queries[0].OR, undefined)
-})
-
-test('enabled search applies exclusion outside the ranked window', async () => {
-  const f = routeFixture('search', true)
+test('search applies exclusion outside the ranked window', async () => {
+  const f = routeFixture('search')
   const response = await f.run({ 'filter.section_not': 'UX needed' })
   assert.equal(response.status, 200)
   assert.equal(f.queries[0].id, undefined)

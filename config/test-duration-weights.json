@@ -919,7 +919,6 @@
   "tests/htpr-7728-comment-summary-refusal.test.cjs": 372,
   "tests/htpr-7730-deepseek-flash-fast.test.cjs": 6655,
   "tests/htpr-7732-baseten-byok.test.cjs": 3486,
-  "tests/htpr-7733-person-assignment-filter-flag.test.cjs": 3,
   "tests/htpr-7733-person-assignment-filter.test.cjs": 677,
   "tests/htpr-7734-agent-chat-context.test.cjs": 7627,
   "tests/htpr-7736-chat-follows-task.test.cjs": 1,

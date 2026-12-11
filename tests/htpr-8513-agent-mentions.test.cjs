@@ -57,7 +57,7 @@ test('a person name still resolves to a user id with agents allowed', async () =
   assert.deepEqual(resolution.mentions, [{ user_id: 2547, display_name: 'Health Check' }])
 })
 
-test('with the switch off an agent name is refused exactly as before', async () => {
+test('without agent mentions an agent name stays unresolvable', async () => {
   const resolution = await resolveMentionInputs({
     inputs: ['Runner 4'],
     projectId: 15,
@@ -184,15 +184,4 @@ test('a wrong mention name is caller fixable, so it files no Bugs ticket', () =>
   assert.equal(quietInputRefusal({ status: 400, errorCode: 'unknown_mention', field: 'mentions' }), true)
   assert.equal(quietInputRefusal({ status: 400, errorCode: 'ambiguous_mention', field: 'mentions' }), true)
   assert.equal(callerCanFixRefusal({ code: 'not_project_member', field: 'mentions' }, 400), false)
-})
-
-test('the switch ships for everyone and names what it widens', () => {
-  const { default: flag, HTPR_8513_AGENT_MENTIONS_FLAG: key } = load(
-    'src/lib/flags/definitions/htpr-8513-agent-mentions.ts',
-  )
-  assert.equal(flag.key, key)
-  assert.equal(flag.key, 'htpr-8513-agent-mentions')
-  assert.equal(flag.kind, 'bugfix')
-  assert.equal(flag.defaultMode, 'EVERYONE')
-  assert.equal(flag.releaseRisk.risk, 'small')
 })

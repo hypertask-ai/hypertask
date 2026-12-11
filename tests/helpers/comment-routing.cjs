@@ -77,8 +77,7 @@ function setup(options = {}) {
     '@/lib/flags': {
       isFeatureEnabled: async (key, userId) => {
         calls.flags.push({ key, userId })
-        return (key === 'htpr-7514-inline-agent-images' && options.inlineImages === true) ||
-          (key === 'htpr-8268-mention-by-name' && options.mentionByName !== false)
+        return key === 'htpr-7514-inline-agent-images' && options.inlineImages === true
       },
     },
     '@/lib/mcp/listQuery': load('src/lib/mcp/listQuery.ts', {}),

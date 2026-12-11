@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const { z } = require("zod");
 const { load } = require("./task-route-loader.cjs");
 
-const flag = "htpr-7733-person-assignment-filter";
 const user = { id: 6, email: "person@example.test" };
 const assignments = [
   [{ userId: 6, agentId: "owned-agent" }],
@@ -37,9 +36,8 @@ function matches(row, where) {
   });
 }
 
-function fixture(surface, enabled, { legacy = false, ranked = false, operatorFilter } = {}) {
+function fixture(surface, { legacy = false, ranked = false, operatorFilter } = {}) {
   const queries = [];
-  const flagReads = [];
   class NextResponse {
     static json(body, init = {}) { return Object.assign(new NextResponse(), { body, status: init.status ?? 200 }); }
   }
@@ -65,20 +63,12 @@ function fixture(surface, enabled, { legacy = false, ranked = false, operatorFil
     },
     "@/lib/mcp/routeWrapper": {
       wrapMcpRoute: (handler) => handler,
-      validateMcpRouteAuth: async () => ({ user, agentId: "caller-agent" }),
+      validateMcpRouteAuth: async () => ({ user }),
       checkMcpRouteRateLimit: async () => null,
     },
     "@/lib/auth/agentScope": { agentScopeEnforced: () => true, recordAgentBoardScopeMiss: () => {} },
     "@/lib/mcp/operationCrashReport": { reportMcpOperationCrash: (request, error) => { throw error; } },
     "@/lib/prisma": { default: prisma },
-    "@/lib/flags/keys": { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG: flag },
-    "@/lib/flags": {
-      isFeatureEnabled: async (key, userId) => {
-        if (key !== flag) return false;
-        flagReads.push({ key, userId });
-        return enabled;
-      },
-    },
     "@/utils/controllers/projects/getAllIncludes": { getProjectWhere: () => ({}), projectContentAccessWhere: () => ({}) },
     "@/lib/mcp/agents": { mcpVisibleAgentSelect: () => ({}), mapVisibleMcpAgent: () => undefined },
     "@/lib/agents/visibility": { accessibleAgentWhere: () => ({}) },
@@ -119,7 +109,7 @@ function fixture(surface, enabled, { legacy = false, ranked = false, operatorFil
   };
   const implementation = load(files[surface], mocks);
   return {
-    queries, flagReads,
+    queries,
     async run(params) {
       if (surface === "App search") {
         const result = await implementation.searchDocuments(user.id, `assignee:${operatorFilter.value}`, [15], "Normal");
@@ -153,37 +143,30 @@ for (const surface of ["MCP list", "MCP search", "AI list", "AI search"]) {
     const values = surface === "AI search" || (surface === "MCP search" && parameter === "assigned_to")
       ? ["me", "6"] : ["me", "6", "6,7"];
     for (const value of values) {
-      for (const enabled of [true, false]) {
-        for (const ranked of surface.endsWith("search") ? [false, true] : [false]) {
-          test(`${surface} ${parameter}=${value}, flag=${enabled}, ranked=${ranked}: direct and mixed allowed; agent-only ${enabled ? "refused" : "legacy allowed"}`, async () => {
-            const f = fixture(surface, enabled, { legacy: parameter === "assigned_to", ranked });
-            const result = await f.run({ [parameter]: value });
-            const expected = [...(enabled ? [] : [1]), 2, 3, ...(value === "6,7" ? [4] : [])];
-            assert.deepEqual(result.tasks.map(({ id }) => id), expected);
-            assert.equal(result.total, expected.length);
-            assert.equal(f.queries.length, 2);
-            for (const where of f.queries) {
-              assert.equal(Object.hasOwn(where.assignees.some, "agentId"), enabled);
-              if (enabled) assert.equal(where.assignees.some.agentId, null);
-            }
-            assert.deepEqual(f.flagReads, [{ key: flag, userId: user.id }]);
-          });
-        }
+      for (const ranked of surface.endsWith("search") ? [false, true] : [false]) {
+        test(`${surface} ${parameter}=${value}, ranked=${ranked}: direct and mixed allowed; agent-only refused`, async () => {
+          const f = fixture(surface, { legacy: parameter === "assigned_to", ranked });
+          const result = await f.run({ [parameter]: value });
+          const expected = [2, 3, ...(value === "6,7" ? [4] : [])];
+          assert.deepEqual(result.tasks.map(({ id }) => id), expected);
+          assert.equal(result.total, expected.length);
+          assert.equal(f.queries.length, 2);
+          for (const where of f.queries) {
+            assert.equal(where.assignees.some.agentId, null);
+          }
+        });
       }
     }
-    for (const enabled of [true, false]) {
-      test(`${surface} ${parameter}=unassigned is unchanged, flag=${enabled}`, async () => {
-        const result = await fixture(surface, enabled, { legacy: parameter === "assigned_to" }).run({ [parameter]: "unassigned" });
-        assert.deepEqual(result.tasks.map(({ id }) => id), [5]);
-        assert.equal(result.total, 1);
-      });
-    }
+    test(`${surface} ${parameter}=unassigned is unchanged`, async () => {
+      const result = await fixture(surface, { legacy: parameter === "assigned_to" }).run({ [parameter]: "unassigned" });
+      assert.deepEqual(result.tasks.map(({ id }) => id), [5]);
+      assert.equal(result.total, 1);
+    });
   }
-  test(`${surface} without a person filter keeps agent assignments without a flag lookup`, async () => {
-    const f = fixture(surface, true);
+  test(`${surface} without a person filter keeps agent assignments`, async () => {
+    const f = fixture(surface);
     const result = await f.run({});
     assert.deepEqual(result.tasks.map(({ id }) => id), [1, 2, 3, 4, 5]);
-    assert.deepEqual(f.flagReads, []);
   });
 }
 
@@ -194,32 +177,23 @@ for (const surface of ["MCP search", "App search"]) {
     { value: "Person" },
     { value: user.email },
   ]) {
-    for (const enabled of [true, false]) {
-      for (const ranked of [true, false]) {
-        test(`${surface} assignee:${filter.value}, resolved=${Boolean(filter.userIds)}, flag=${enabled}, ranked=${ranked}: agent-only now refused; direct and mixed still allowed`, async () => {
-          const f = fixture(surface, enabled, { ranked, operatorFilter: { ...filter, negated: false } });
-          const result = await f.run({});
-          const expected = [...(enabled ? [] : [1]), 2, 3];
-          assert.deepEqual(result.tasks.map(({ id }) => id), expected);
-          assert.equal(result.total, expected.length);
-          assert.deepEqual(f.flagReads, [{ key: flag, userId: user.id }]);
-          for (const where of f.queries) {
-            const clause = where.AND.find((part) => part.OR)?.OR[0].assignees.some;
-            if (clause) {
-              assert.equal(Object.hasOwn(clause, "agentId"), enabled);
-              if (enabled) assert.equal(clause.agentId, null);
-            }
-          }
-        });
-        test(`${surface} -assignee:${filter.value}, resolved=${Boolean(filter.userIds)}, flag=${enabled}, ranked=${ranked}: human assignments excluded; agent-only retained with flag`, async () => {
-          const f = fixture(surface, enabled, { ranked, operatorFilter: { ...filter, negated: true } });
-          const result = await f.run({});
-          const expected = [...(enabled ? [1] : []), 4, 5];
-          assert.deepEqual(result.tasks.map(({ id }) => id), expected);
-          assert.equal(result.total, expected.length);
-          assert.deepEqual(f.flagReads, [{ key: flag, userId: user.id }]);
-        });
-      }
+    for (const ranked of [true, false]) {
+      test(`${surface} assignee:${filter.value}, resolved=${Boolean(filter.userIds)}, ranked=${ranked}: agent-only now refused; direct and mixed still allowed`, async () => {
+        const f = fixture(surface, { ranked, operatorFilter: { ...filter, negated: false } });
+        const result = await f.run({});
+        assert.deepEqual(result.tasks.map(({ id }) => id), [2, 3]);
+        assert.equal(result.total, 2);
+        for (const where of f.queries) {
+          const clause = where.AND.find((part) => part.OR)?.OR[0].assignees.some;
+          if (clause) assert.equal(clause.agentId, null);
+        }
+      });
+      test(`${surface} -assignee:${filter.value}, resolved=${Boolean(filter.userIds)}, ranked=${ranked}: human assignments excluded; agent-only retained`, async () => {
+        const f = fixture(surface, { ranked, operatorFilter: { ...filter, negated: true } });
+        const result = await f.run({});
+        assert.deepEqual(result.tasks.map(({ id }) => id), [1, 4, 5]);
+        assert.equal(result.total, 3);
+      });
     }
   }
 }

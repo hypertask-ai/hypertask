@@ -1,5 +1,3 @@
-import { isFeatureEnabled } from "@/lib/flags";
-import { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG } from "@/lib/flags/keys";
 import { MAX_SEARCH_OPERATOR_CLAUSES, searchOperatorClauseCount, type SearchFilter } from "@/lib/search/operators";
 import { parseSearchWithChipNames } from "@/lib/search/serverOperators";
 import { rankedSearchWhere } from "@/lib/search/rankedWhere";
@@ -50,7 +48,7 @@ export async function searchDocuments(
     const { where, rankedIds, descriptionById, commentById, partial, commentMode } = await rankedSearchWhere(
       parsed, requestedProjectIds, archive === "Normal" || archive === "Archive" ? archive : null,
       50, {}, undefined, false, undefined,
-      Boolean(parsed.filters.assignee?.length) && await isFeatureEnabled(HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, userId),
+      Boolean(parsed.filters.assignee?.length),
     );
     const matchSelect = {
       userId: true, user: { select: { displayName: true, email: true } },

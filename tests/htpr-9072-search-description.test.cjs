@@ -22,7 +22,7 @@ function row() {
   }
 }
 
-function loadSearch(fullDescription) {
+function loadSearch() {
   const selects = []
   const prisma = {
     project: { findMany: async () => [{ id: 7 }] },
@@ -47,9 +47,7 @@ function loadSearch(fullDescription) {
         }
       },
     },
-    '@/lib/flags': {
-      isFeatureEnabled: async (key) => key === 'htpr-9072-search-description' ? fullDescription : false,
-    },
+    '@/lib/flags': {},
     '@/lib/prisma': { __esModule: true, default: prisma },
     '@/lib/auth/agentScope': { recordAgentBoardScopeMiss: () => {}, agentScopeEnforced: () => false },
     '@/lib/mcp/operationCrashReport': { reportMcpOperationCrash: () => {} },
@@ -80,27 +78,18 @@ function loadSearch(fullDescription) {
   return { GET: route.GET, selects }
 }
 
-async function search(fullDescription) {
-  const route = loadSearch(fullDescription)
+async function search() {
+  const route = loadSearch()
   const response = await route.GET({
     nextUrl: { searchParams: new URLSearchParams({ q: 'acceptance' }) },
   })
   return { status: response.status, body: response.body, selects: route.selects }
 }
 
-test('search JSON keeps the empty legacy column when the flag is off', async () => {
-  const { status, body, selects } = await search(false)
-  assert.equal(status, 200)
-  assert.equal(body.tasks.length, 1)
-  assert.equal(body.tasks[0].description, '')
-  assert.equal(selects.some((select) => select && 'description_' in select), false)
-})
-
 test('search JSON returns the full description when the legacy column is empty', async () => {
-  const { status, body, selects } = await search(true)
+  const { status, body, selects } = await search()
   assert.equal(status, 200)
   assert.equal(body.tasks[0].description, FULL)
   assert.equal(body.tasks[0].description.includes('full acceptance criteria'), true)
   assert.equal(selects.every((select) => select?.description_?.select?.content === true), true)
-  console.log('full description ok')
 })

@@ -1,0 +1,9 @@
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-7733-person-assignment-filter';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8268-mention-by-name';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8295-agent-me-assignee';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8513-agent-mentions';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8536-section-not-filter';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8738-picker-skips-parked';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-8742-attachment-download-hint';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9072-search-description';
+DELETE FROM "FeatureFlag" WHERE "key" = 'htpr-9393-archived-board-task-list';

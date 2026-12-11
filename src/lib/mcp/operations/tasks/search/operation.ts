@@ -1,5 +1,3 @@
-import { HTPR_9072_SEARCH_DESCRIPTION_FLAG } from '@/lib/flags/definitions/htpr-9072-search-description'
-import { HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, HTPR_8536_SECTION_NOT_FILTER_FLAG } from '@/lib/flags/keys'
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { reportMcpOperationCrash } from '@/lib/mcp/operationCrashReport'
 import { wrapMcpRoute, validateMcpRouteAuth as validateMcpAuth, checkMcpRouteRateLimit as checkMcpRateLimit } from '@/lib/mcp/routeWrapper'
@@ -12,7 +10,6 @@ import { searchTaskDescription } from '@/lib/mcp/tasks/searchDescription'
 import prisma from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { turbopufferSearchTaskIds } from '@/utils/controllers/search/document'
-import { isFeatureEnabled } from '@/lib/flags'
 import { findReusedKeyCollisions, findTaskByIdentifier, type ReusedTicketKeyCollision, TaskIdentifierAmbiguityError, TICKET_KEY_PATTERN } from '@/lib/mcp/tasks/resolveTask'
 import { previousTicketNumbersFor, withPreviousTicketNumbers } from '@/lib/mcp/tasks/previousTicketNumbers'
 import { MAX_SEARCH_OPERATOR_CLAUSES, searchOperatorClauseCount } from '@/lib/search/operators'
@@ -95,7 +92,7 @@ export async function GET(request: NextRequest) {
     const listQuery = parsedListQuery.listQuery
     const excludedSections = parseSectionNot(listQuery?.filter.section_not)
     let sectionNotEnabled = false
-    if (excludedSections.length > 0 && await isFeatureEnabled(HTPR_8536_SECTION_NOT_FILTER_FLAG, user.id)) {
+    if (excludedSections.length > 0) {
       sectionNotEnabled = true
     }
     if (sectionNotEnabled && (listQuery?.filter.section || searchParams.get('section') || searchParams.get('section_id'))) {
@@ -283,7 +280,6 @@ export async function GET(request: NextRequest) {
     }
 
     if (assignedTo) {
-      const assigneeFixEnabled = await isFeatureEnabled(HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, user.id)
       const assignee = parseAssigneeFilter(assignedTo)
       if (!assignee.ok) {
         return NextResponse.json(
@@ -291,13 +287,12 @@ export async function GET(request: NextRequest) {
           { status: 400 },
         )
       } else if (assignee.kind === 'ids') {
-        where.assignees = { some: { userId: { in: assignee.userIds }, ...(assigneeFixEnabled ? { agentId: null } : {}) } }
+        where.assignees = { some: { userId: { in: assignee.userIds }, ...({ agentId: null }) } }
       } else if (assignee.kind === 'me') {
-        const agentMe = ctx.agentId &&
-          await isFeatureEnabled(HTPR_8295_AGENT_ME_ASSIGNEE_FLAG, user.id).catch(() => false)
+        const agentMe = ctx.agentId
         where.assignees = agentMe
           ? { some: { agentId: ctx.agentId } }
-          : { some: { userId: user.id, ...(assigneeFixEnabled ? { agentId: null } : {}) } }
+          : { some: { userId: user.id, ...({ agentId: null }) } }
       } else {
         where.assignees = { none: {} }
       }
@@ -327,14 +322,13 @@ export async function GET(request: NextRequest) {
         listQuery?.filter.has_pr ||
         listQuery?.filter.assignee !== undefined,
     )
-    const fullSearchDescription = await isFeatureEnabled(HTPR_9072_SEARCH_DESCRIPTION_FLAG, user.id)
     const searchTaskSelect = {
       id: true,
       ticketNumber: true,
       uniqueIndex: true,
       title: true,
       description: true,
-      ...(fullSearchDescription ? { description_: { select: { content: true } } } : {}),
+      ...({ description_: { select: { content: true } } }),
       section: true,
       projectId: true,
       project: {
@@ -378,7 +372,7 @@ export async function GET(request: NextRequest) {
       const filtered = await rankedSearchWhere(parsed, accessibleProjectIds, status, limit,
         { ...aliasScopedWhere, ...(parsed.filters.is ? { status: undefined } : {}) }, cursorId, true,
         sortField ? [{ [sortField]: sortOrder }, { id: 'asc' }] : undefined,
-        Boolean(parsed.filters.assignee?.length) && await isFeatureEnabled(HTPR_7733_PERSON_ASSIGNMENT_FILTER_FLAG, user.id))
+        Boolean(parsed.filters.assignee?.length))
       if (aliasMatch && !filtered.rankedIds.includes(aliasMatch.id)) filtered.rankedIds.unshift(aliasMatch.id)
       commentById = filtered.commentById
       const rankedResults = Boolean(parsed.text || filtered.commentMode)
@@ -499,7 +493,7 @@ export async function GET(request: NextRequest) {
         id: task.id,
         ticketNumber: task.ticketNumber || undefined,
         title: task.title,
-        description: fullSearchDescription ? searchTaskDescription(task, true) : task.description,
+        description: searchTaskDescription(task, true),
         boardId: task.projectId,
         boardTitle: task.project.title || '',
         projectId: task.projectId,
