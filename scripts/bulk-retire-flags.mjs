@@ -92,7 +92,7 @@ export async function bulkRetireFlags(options = {}) {
     const identifier = definitions.get(entry.key)?.identifier;
     if (!identifier) { skip("no-definition"); continue; }
     const files = consumers(entry.key, identifier);
-    if (files.some((file) => { const next = foldFlagOnExtended(file, sources.get(file), identifier, ts); return next === null || mentions(next, entry.key); })) { skip("unsafe-pattern"); continue; }
+    if (files.some((file) => { const next = foldFlagOnExtended(file, sources.get(file), identifier, ts, entry.key); return next === null || mentions(next, entry.key); })) { skip("unsafe-pattern"); continue; }
     foldable.push({ ...entry, identifier, files });
   }
   const selected = requested ? foldable.filter((entry) => requested.includes(entry.key)) : foldable.slice(0, count);
@@ -100,7 +100,7 @@ export async function bulkRetireFlags(options = {}) {
   const writes = new Map(), applied = [];
   for (const entry of selected) {
     const pending = new Map();
-    if (entry.files.some((file) => { const next = foldFlagOnExtended(file, writes.get(file) ?? sources.get(file), entry.identifier, ts); pending.set(file, next); return next === null || mentions(next, entry.key); })) { skip("unsafe-pattern"); continue; }
+    if (entry.files.some((file) => { const next = foldFlagOnExtended(file, writes.get(file) ?? sources.get(file), entry.identifier, ts, entry.key); pending.set(file, next); return next === null || mentions(next, entry.key); })) { skip("unsafe-pattern"); continue; }
     for (const [file, text] of pending) writes.set(file, text);
     applied.push(entry);
   }
