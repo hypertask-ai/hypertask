@@ -118,6 +118,27 @@ function quotedLinesToBlockquote(value: string): string {
   return converted ? out.join('') : value
 }
 
+const BARE_PARAGRAPH = /<p>([^<]*(?:<br\s*\/?>[^<]*)*)<\/p>/y
+const PARAGRAPH_GAP = /\s*/y
+
+function unwrapBareParagraphs(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('<p>')) return null
+
+  const paragraphs: string[] = []
+  let position = 0
+  while (position < trimmed.length) {
+    BARE_PARAGRAPH.lastIndex = position
+    const paragraph = BARE_PARAGRAPH.exec(trimmed)
+    if (!paragraph) return null
+    paragraphs.push(paragraph[1].replace(/<br\s*\/?>/g, '\n'))
+    PARAGRAPH_GAP.lastIndex = BARE_PARAGRAPH.lastIndex
+    PARAGRAPH_GAP.exec(trimmed)
+    position = PARAGRAPH_GAP.lastIndex
+  }
+  return paragraphs.join('\n\n')
+}
+
 export function formatRichTextInput(
   value: string,
   contentType?: 'html' | 'markdown'
@@ -125,6 +146,10 @@ export function formatRichTextInput(
   if (contentType === 'html') return value
   if (contentType === 'markdown' || hasMarkdownStructure(value)) {
     return markdownToHtml(value)
+  }
+  const unwrapped = unwrapBareParagraphs(value)
+  if (unwrapped !== null && hasMarkdownStructure(unwrapped)) {
+    return markdownToHtml(unwrapped)
   }
   return quotedLinesToBlockquote(value)
 }
