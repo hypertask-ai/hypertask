@@ -242,13 +242,8 @@ function foldOnce(filePath, source, symbol, ts, key) {
       if ((isAnd || isOr) && value(node.right) !== undefined) return value(node.right) === isAnd ? swap(node, node.left, false) : void edits.push([start, end, String(value(node.right))]);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && HOOKS_WITH_DEPS.has(node.expression.text) && node.arguments.length >= 2 && ts.isArrayLiteralExpression(node.arguments[1])) {
-      const elements = node.arguments[1].elements;
-      elements.forEach((element, index) => {
-        if (!isAlias(element)) return;
-        const bounds = index < elements.length - 1 ? [element.getStart(file), elements[index + 1].getStart(file)]
-          : index > 0 ? [elements[index - 1].getEnd(), element.getEnd()] : [element.getStart(file), element.getEnd()];
-        edits.push([...bounds, ""]);
-      });
+      const elements = [...node.arguments[1].elements], drop = new Set(elements.flatMap((element, index) => isAlias(element) ? [index] : []));
+      if (drop.size) edits.push(...(dropElements(elements, drop, file) ?? [[elements[0].getStart(file), elements.at(-1).getEnd(), ""]]));
       for (const argument of node.arguments) if (argument !== node.arguments[1]) visit(argument);
       return;
     }

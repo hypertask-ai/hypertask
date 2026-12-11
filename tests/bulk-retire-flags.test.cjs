@@ -26,6 +26,7 @@ test("folds client hooks, hook deps, shorthand props and the dead early return",
   const folded = await fold("src/components/Panel.tsx", CLIENT, "HTPR_9001_FOO_FLAG");
   for (const gone of ["HTPR_9001_FOO_FLAG", "useFlag", "if (!ready) return;", "const fooEnabled", "const ready"]) assert.ok(!folded.includes(gone), gone);
   for (const kept of ['import { useEffect } from "react";', "[userId]", "log(true);", "enabled={true}", "options={{ fooEnabled: true }}"]) assert.ok(folded.includes(kept), kept);
+  assert.ok((await fold("src/components/Panel.tsx", CLIENT.replace("[fooEnabled, ready, userId]", "[userId, fooEnabled, ready]"), "HTPR_9001_FOO_FLAG")).includes("}, [userId]);"));
 });
 
 test("folds awaited reads, two flags in one file, drops unused imports and is idempotent", async () => {
