@@ -139,12 +139,12 @@ test("HTPR-8340: an assignee name answers 400 instead of listing the whole board
 test("HTPR-8340: a valid user id still filters to that assignee", async () => {
   const { response, taskQueries } = await list({ assigned_to: "6" });
   assert.equal(response.status, 200);
-  assert.deepEqual(taskQueries[0].where.assignees, { some: { userId: { in: [6] } } });
+  assert.deepEqual(taskQueries[0].where.assignees, { some: { userId: { in: [6] }, agentId: null } });
 });
 
 test("HTPR-8340: me and unassigned keep their filters", async () => {
   const me = await list({ assigned_to: "me" });
-  assert.deepEqual(me.taskQueries[0].where.assignees, { some: { userId: 6 } });
+  assert.deepEqual(me.taskQueries[0].where.assignees, { some: { userId: 6, agentId: null } });
 
   const nobody = await list({ assigned_to: "unassigned" });
   assert.deepEqual(nobody.taskQueries[0].where.assignees, { none: {} });
@@ -158,7 +158,7 @@ test("HTPR-8340: search refuses an assignee name and honours a comma list", asyn
 
   const list = await search({ assigned_to: "6,7" });
   assert.equal(list.response.status, 200);
-  assert.deepEqual(list.taskQueries[0].where.assignees, { some: { userId: { in: [6, 7] } } });
+  assert.deepEqual(list.taskQueries[0].where.assignees, { some: { userId: { in: [6, 7] }, agentId: null } });
 });
 
 test("HTPR-8847: an unsupported search sort names the sort field and a supported sort still orders", async () => {
