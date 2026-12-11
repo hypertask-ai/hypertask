@@ -2,24 +2,6 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { test } = require('node:test')
 const root = path.resolve(__dirname, '..')
-const flagKey = 'htpr-7559-enter-runs-search'
-
-test('Enter search bugfix defaults to Everyone and is exported through the generated registry', () => {
-  const jiti = require('jiti')(__filename, { alias: { '@': path.join(root, 'src') }, cache: false, interopDefault: true })
-  const flag = jiti(path.join(root, `src/lib/flags/definitions/${flagKey}.ts`))
-  const keys = jiti(path.join(root, 'src/lib/flags/keys.ts'))
-  const { FEATURE_FLAG_DEFINITIONS } = jiti(path.join(root, 'src/lib/flags/definitions.ts'))
-  assert.equal(flag.key, flagKey)
-  assert.equal(flag.kind, 'bugfix')
-  assert.equal(flag.defaultMode, 'EVERYONE')
-  assert.equal(flag.shippedOn, '2026-10-22')
-  assert.equal(flag.releaseRisk.risk, 'small')
-  assert.ok(flag.releaseRisk.reason)
-  assert.equal(keys.HTPR_7559_ENTER_RUNS_SEARCH_FLAG, flagKey)
-  assert.deepEqual(FEATURE_FLAG_DEFINITIONS.find(({ key }) => key === flagKey), flag.default ?? flag)
-  assert.equal(require('../e2e/smoke/production-flag-modes.json').modes[flagKey], 'EVERYONE')
-})
-
 test('desktop Enter submits plain text unless a suggestion is explicitly selected', async (t) => {
   const React = require('react')
   const { JSDOM } = require('jsdom')
@@ -37,7 +19,6 @@ test('desktop Enter submits plain text unless a suggestion is explicitly selecte
     stubs.push([filename, require.cache[filename]])
     require.cache[filename] = { id: filename, filename, loaded: true, exports }
   }
-  const flags = new Set([flagKey])
   const lookups = []
   global.fetch = async (url) => {
     const params = new URL(url, 'https://example.test').searchParams
@@ -49,7 +30,7 @@ test('desktop Enter submits plain text unless a suggestion is explicitly selecte
   let reactRoot
   try {
     const MobileViewContext = React.createContext(false)
-    stub('src/hooks/useFlag.tsx', { useFlag: (key) => flags.has(key) })
+    stub('src/hooks/useFlag.tsx', { useFlag: () => true })
     stub('src/lib/contexts/mobileContext.tsx', { MobileViewContext })
     stub('src/components/Common/UserAvatar.tsx', { default: () => null })
     stub('src/components/AI_CHAT/MentionListComp.tsx', { MentionListRows: () => null })
@@ -61,9 +42,7 @@ test('desktop Enter submits plain text unless a suggestion is explicitly selecte
     reactRoot = require('react-dom/client').createRoot(document.getElementById('root'))
     let input
     let sequence = 0
-    const reset = async ({ initial = '', enabled = true, mobile = false } = {}) => {
-      if (enabled) flags.add(flagKey)
-      else flags.delete(flagKey)
+    const reset = async ({ initial = '', mobile = false } = {}) => {
       runs.length = 0
       questions.length = 0
       lookups.length = 0
@@ -111,17 +90,6 @@ test('desktop Enter submits plain text unless a suggestion is explicitly selecte
       await reset()
       await type(`${question}?`)
       assert.equal(options().length, 1)
-      noSelection()
-      await press('Enter')
-      assert.deepEqual(runs, [`${question}?`])
-      assert.deepEqual(questions, [])
-    })
-
-    await t.test('enabling the flag clears an existing plain-text selection without a lookup', async () => {
-      await reset({ initial: `${question}?`, enabled: false })
-      assert.equal(selected(), options()[0])
-      flags.add(flagKey)
-      await React.act(async () => reactRoot.render(React.createElement(Harness, { key: sequence - 1, initial: `${question}?`, mobile: false })))
       noSelection()
       await press('Enter')
       assert.deepEqual(runs, [`${question}?`])
@@ -216,25 +184,6 @@ test('desktop Enter submits plain text unless a suggestion is explicitly selecte
       await press('Tab')
       assert.deepEqual(runs, ['from:77'])
       assert.ok(document.querySelector('[aria-label="Remove from:Valentin Yeo filter"]'))
-      assert.deepEqual(questions, [])
-    })
-
-    await t.test('flag Off retains the first-guess highlight and Enter chip acceptance', async () => {
-      await reset({ enabled: false })
-      await type(question)
-      await settle()
-      assert.equal(selected(), options()[1])
-      assert.equal(input.getAttribute('aria-activedescendant'), 'mention-button-1')
-      assert.match(document.body.textContent, /Tab \/ Enter to accept/)
-      await press('Enter')
-      assert.deepEqual(runs, ['Which tasks still need attention before our next meeting with the from:77'])
-      assert.ok(document.querySelector('[aria-label="Remove from:Valentin Yeo filter"]'))
-      assert.deepEqual(questions, [])
-      await reset({ enabled: false })
-      await type(`${question}?`)
-      await press('ArrowUp')
-      await press('Enter')
-      assert.deepEqual(runs, [`${question}?`], 'a lone AI row retains its old regular-search Enter behavior')
       assert.deepEqual(questions, [])
     })
 

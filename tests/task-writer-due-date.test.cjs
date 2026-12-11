@@ -6,7 +6,6 @@ const { JSDOM } = require("jsdom");
 const { loadModule } = require("./helpers/loadModule.cjs");
 const root = path.resolve(__dirname, "..");
 const load = (file) => loadModule(file);
-const key = "htpr-7054-ctrlj-due-date";
 const now = new Date("2026-10-10T02:00:00Z");
 test.mock.timers.enable({ apis: ["Date"], now });
 const example = "Review onboarding, due 2026-10-16";
@@ -104,7 +103,7 @@ test("today comes from the user's time zone and the prompt states the rules", ()
   assert.match(text, /negates/);
 });
 
-function saveHarness(enabled) {
+function saveHarness() {
   const writes = [], updates = [], jobs = [];
   const prisma = {
     user: { findUnique: async () => ({ id: 985 }) },
@@ -123,7 +122,6 @@ function saveHarness(enabled) {
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes, "@/lib/flags/keys": keys,
     "@/lib/api/task-writes/create-global-effects": effects, "./create-global-effects": effects,
     "@/lib/ai/composeTaskTarget": load("src/lib/ai/composeTaskTarget.ts"),
-    "@/lib/flags": { ...keys, isFeatureEnabled: async (flag) => flag === key ? enabled : true },
     "@prisma/client": { Prisma: { PrismaClientKnownRequestError: Error } },
     "@/utils/generateRank": {}, "@/lib/prisma": { __esModule: true, default: prisma },
     "@/utils/controllers/tasks/getNextUniqueTaskIndex": { getNextUniqueTaskIndex: async () => 1 },
@@ -153,7 +151,7 @@ function saveHarness(enabled) {
 
 {
   test(`app normal create saves validated deadline at the picker's local default time and schedules it`, async () => {
-    const h = saveHarness(true);
+    const h = saveHarness();
     assert.equal((await h.post()).status, 200);
     assert.equal(h.writes[0].dueDate.toISOString(), "2026-10-16T16:00:00.000Z");
     assert.equal(h.writes[0].dueDateNotifiedAt, null);
@@ -163,25 +161,12 @@ function saveHarness(enabled) {
     assert.equal(h.writes[1].dueDate ?? null, null);
   });
   test(`app existing empty ticket uses the normal update controller and resets its due-date job`, async () => {
-    const h = saveHarness(true);
+    const h = saveHarness();
     assert.equal((await h.post({ existingTaskId: 52 })).status, 200);
     assert.equal(h.updates[0].dueDate.toISOString(), "2026-10-16T16:00:00.000Z");
     assert.equal(h.updates[0].dueDateNotifiedAt, null);
     assert.equal(h.jobs[0].cancel[0], 52);
     assert.equal(h.jobs[1].schedule[0].taskId, 52);
     assert.equal(h.writes.length, 0);
-  });
-  test(`app flag off ignores writer date, preserves ordinary due dates, and never alters an existing deadline`, async () => {
-    const h = saveHarness(false);
-    assert.equal((await h.post()).status, 200);
-    assert.equal(h.writes[0].dueDate, undefined);
-    assert.equal(h.jobs.length, 0);
-    assert.equal((await h.post({ dueDate: "2026-10-20T09:00:00Z" })).status, 200);
-    assert.equal(h.writes[1].dueDate, "2026-10-20T09:00:00Z");
-    assert.equal((await h.post({ existingTaskId: 52 })).status, 200);
-    assert.equal(h.updates[0].dueDate, undefined);
-    const manual = saveHarness(true);
-    assert.equal((await manual.post({ requestKind: undefined })).status, 200);
-    assert.equal(manual.writes[0].dueDate, undefined);
   });
 }

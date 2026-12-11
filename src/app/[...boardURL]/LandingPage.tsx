@@ -1,7 +1,6 @@
 'use client'
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import Unauthorized from "../unauthorized/page";
-import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG, HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
+import { HTPR_7650_AI_CHAT_OPEN_SWITCHES_FLAG, HTPR_7530_KEEP_AI_CHAT_CLOSED_FLAG } from "@/lib/flags/keys";
 import type { useLandingSectionState } from "./useLandingSectionState";
 import { completeBoardReadinessTrace, emitBoardReadinessAfterPaint, markBoardReadinessPhase , createBoardReadinessRouteEntryId, flushBoardReadinessTrace, markBoardNetworkQueryPublished } from "@/lib/analytics/boardReadinessPhases";
 import { boardSwitchIntentHoldsAddressRepair, resolveBoardSwitchIntent } from "@/lib/analytics/boardSwitchLatency";
@@ -83,8 +82,6 @@ export function useLandingBoardAccess(context: useLandingBoardAccessContext) {
 
 const queryClient = useQueryClient();
 const setRouteCurrentProject = useSetRecoilState(currentProjectAtom)
-const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
-const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
 const router = useRouter()
 const {
   releaseSecondaryStartup,
@@ -178,7 +175,7 @@ const markLocalBoardPublished = useCallback(
           )
         : undefined
     if (!localProject) return
-    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled, legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled }, true))
+    setRouteCurrentProject(pinProjectToUrlView(localProject, currentView, { legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled: true, legacyMissingPersonalViewFilters: false }, true))
     setBoardAccess((current) =>
       current.key === boardAccessKey &&
       (current.status === "authorized" || current.status === "denied")
@@ -187,8 +184,6 @@ const markLocalBoardPublished = useCallback(
     )
   },
   [
-    agentCreatorFilterEnabled,
-    defaultFiltersFixEnabled,
     boardAccessKey,
     currentView,
     queryClient,

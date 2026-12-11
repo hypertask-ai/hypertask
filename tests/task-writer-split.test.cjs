@@ -8,7 +8,6 @@ const { Output } = require("ai");
 const { createJiti } = require("jiti");
 const { load } = require("./helpers/create-view-context.cjs");
 const root = path.resolve(__dirname, "..");
-const dueDateFlag = "htpr-7054-ctrlj-due-date";
 const jiti = createJiti(__filename, { alias: { "@": path.join(root, "src") }, fsCache: false });
 const dates = jiti(path.join(root, "src/lib/ai/taskWriterDueDate.ts"));
 const ticketTypes = jiti(path.join(root, "src/lib/ai/taskWriterTicketType.ts"));
@@ -21,12 +20,12 @@ const priority = { priority_index: 2, priority_title: "High" };
 const estimate = { estimate_index: 4, estimate_title: "Large" };
 const board = { id: 15, uniqueIdentifier: "HTPR" };
 
-function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true, malformed = false } = {}) {
+function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false } = {}) {
   const checks = [], calls = [], creates = [], bindings = [], usage = [];
   const flags = {
     HTPR_6929_COMPOSE_TASK_WRITER_FLAG: "compose",
     HTPR_7060_TASK_WRITER_EMPTY_AND_RESEARCH_FLAG: "empty-research",
-    isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === dueDateFlag ? dueDates : key === "compose"; },
+    isFeatureEnabled: async (key, userId) => { checks.push([key, userId]); return key === "compose"; },
   };
   const editor = {
     createTaskAuthoringStyle: () => "Fixture authoring style",
@@ -47,7 +46,6 @@ function harness({ dueDates = false, tasks = drafts, failAt = [], sonnet = true,
     } },
     zod: { z }, "@/lib/flags": flags,
     "@/lib/ai/prompts/registry": { renderPrompt: () => "output language rule" },
-    "@/lib/flags/keys": { HTPR_7054_CTRLJ_DUE_DATE_FLAG: dueDateFlag },
     "@/lib/ai/taskWriterDueDate": dates, "@/lib/ai/taskWriterTicketType": ticketTypes,
     "@/lib/ai/taskWriterUrgency": jiti(path.join(root, "src/lib/ai/taskWriterUrgency.ts")),
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },
@@ -152,14 +150,14 @@ for (const sonnet of [true, false]) {
 
 const inDays = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
-test("both flags keep each split task's own model date and save it with the browser time zone", async () => {
+test("split tasks keep their own model date and save it with the browser time zone", async () => {
   const first = inDays(4), second = inDays(6);
   const tasks = [
     { title: "Focus search", description: "<p>Focus search</p>", dueDate: first },
     { title: "Export CSV", description: "<p>Export CSV</p>", dueDate: second },
     { ...drafts[2], dueDate: null },
   ];
-  const h = harness({ dueDates: true, tasks });
+  const h = harness({ tasks });
   const result = await h.compose("Create separate tasks: focus search, due soon; export CSV, due later; fix the settings typo.");
   assert.equal(result.writerFailed, false);
   assert.equal(result.tasks.length, 3);
@@ -173,33 +171,15 @@ test("both flags keep each split task's own model date and save it with the brow
 
 test("a single structured task keeps its own model date and an invalid or past date is dropped", async () => {
   const date = inDays(3);
-  const one = harness({ dueDates: true, tasks: [{ title: "Export CSV", description: "<p>Export CSV</p>", dueDate: date }] });
+  const one = harness({ tasks: [{ title: "Export CSV", description: "<p>Export CSV</p>", dueDate: date }] });
   assert.equal((await one.compose("Export CSV by Friday")).writerFailed, false);
   assert.equal(one.creates[0].writerDueDate, date);
   assert.equal(one.creates.length, 1);
   for (const bad of ["2026-02-30", inDays(-3), inDays(900), "soon", null]) {
-    const h = harness({ dueDates: true, tasks: [{ ...drafts[0], dueDate: bad }, drafts[1]] });
+    const h = harness({ tasks: [{ ...drafts[0], dueDate: bad }, drafts[1]] });
     assert.equal((await h.compose(multiPrompt)).writerFailed, false);
     for (const body of h.creates) assert.equal(body.writerDueDate, undefined);
   }
-});
-
-test("due-date flag off preserves the upstream structured output and save payload", async () => {
-  const tasks = [{ title: "Export CSV, due 2026-10-16", description: '<p>Export CSV</p><span id="ai-generated-task-due-date">2026-10-16</span>' }];
-  const h = harness({ dueDates: false, tasks });
-  const response = await h.route.POST({ json: async () => ({ projectId: 15, PROMPT: "Export CSV, due 2026-10-16", requestKind: "compose-task" }) });
-  assert.equal(response.headers.get("X-Task-Writer-Due-Date"), null);
-  assert.deepEqual(await response.json(), { tasks });
-  const stray = harness({ dueDates: false, tasks: [{ ...tasks[0], dueDate: inDays(3) }] });
-  const strayBody = await (await stray.route.POST({ json: async () => ({ projectId: 15, PROMPT: "Export CSV", requestKind: "compose-task" }) })).json();
-  assert.equal(strayBody.tasks[0].dueDate, undefined);
-  const result = await h.compose("Export CSV, due 2026-10-16");
-  assert.equal(result.writerFailed, false);
-  assert.equal(h.creates[0].title, tasks[0].title);
-  assert.equal(h.creates[0].description, tasks[0].description);
-  assert.equal(h.creates[0].writerDueDate, undefined);
-  assert.equal(h.creates[0].writerTimeZone, undefined);
-  assert.doesNotMatch(h.calls[0].instructions, /Today's local date/);
 });
 
 test("single task with sub-steps creates one ticket and keeps the exact existing result", async () => {
@@ -263,7 +243,6 @@ test("manual and Write with AI requests keep the single HTML task stream", async
     assert.match(await response.text(), /Legacy task/);
     assert.equal(h.calls.at(-1).kind, "legacy");
   }
-  assert.ok(!h.checks.some(([key]) => key === dueDateFlag));
 });
 
 test("empty existing task is filled once and the other deliverables create new tickets", async () => {

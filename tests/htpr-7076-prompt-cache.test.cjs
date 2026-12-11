@@ -107,11 +107,10 @@ function moduleWithStubs(file, stubs) {
   return loadModule(file, stubs, { cache: new Map() });
 }
 
-async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = false, skill = "" }) {
+async function writerInstructions({ modelId = "claude-sonnet-5.5", skill = "" }) {
   const dates = load("src/lib/ai/taskWriterDueDate.ts");
   const keys = load("src/lib/flags/keys.ts");
   const on = new Set([keys.HTPR_6929_COMPOSE_TASK_WRITER_FLAG]);
-  if (dueDate) on.add(keys.HTPR_7054_CTRLJ_DUE_DATE_FLAG);
   const flags = { isFeatureEnabled: async (flag) => on.has(flag), ...keys };
   const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {
@@ -150,7 +149,7 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", dueDate = fal
 }
 
 test("task writer: cached prefix is identical whatever the suffix is", async () => {
-  const variants = [{}, { dueDate: true }, { skill: "Skill body." }, { dueDate: true, skill: "Skill body." }];
+  const variants = [{}, { skill: "Skill body." }];
   const prefixes = new Set();
   for (const variant of variants) {
     const result = await writerInstructions(variant);

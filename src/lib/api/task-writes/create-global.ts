@@ -1,7 +1,6 @@
 import { verifyTaskAttachmentLinks } from "@/lib/storage/verifyTaskAttachmentLinks";
 import { isPlanLimitReachedError, isPlanLimitsEnabled, planLimitResponse } from "@/lib/planLimits";
 import { inlineAgentImagesForUser } from "@/lib/media/inlineAgentImages.server";
-import { HTPR_7513_WRITER_PROJECT_LABELS_FLAG, HTPR_7471_WRITER_BOARD_FORMAT_FLAG, HTPR_7054_CTRLJ_DUE_DATE_FLAG } from "@/lib/flags/keys";
 import { recordAgentBoardScopeMiss } from "@/lib/auth/agentScope";
 import { assertParentTaskOnBoard, ParentTaskNotFoundError } from "@/utils/controllers/tasks/parentTaskAccess";
 import { taskWriterDueDateForSave } from "@/lib/ai/taskWriterDueDate";
@@ -10,7 +9,6 @@ import { z } from "zod";
 import { parseCookies } from "better-auth/cookies";
 import { Prisma } from "@prisma/client";
 import { isEmptyComposeTarget } from "@/lib/ai/composeTaskTarget";
-import { isFeatureEnabled } from "@/lib/flags";
 import type { IAgent, ILabel, IUser } from "@/models/model";
 import prisma from "@/lib/prisma";
 import { logPersonal } from "@/utils/controllers/logs/quietPersonalLog";
@@ -132,22 +130,19 @@ const route = (requestStartedAt: number) => taskWriteRoute({
     const storedDescription = agentId && typeof description === "string"
       ? await inlineAgentImagesForUser(description, userId, { inlineImages: body.inline_images, attachments: Array.isArray(urlsToAdd) ? urlsToAdd.filter((file) => file.Attachment).map((file) => ({ url: file.urlString, fileName: file.title, mimeType: file.attachmentType })) : [] }) : description;
     let customFields: import("@/lib/ai/taskWriterCustomFields").TaskWriterCustomFieldValue[] = [];
-    if (body.requestKind === "compose-task" && Array.isArray(body.customFields) && body.customFields.length &&
-        await isFeatureEnabled(HTPR_7471_WRITER_BOARD_FORMAT_FLAG, userId)) {
+    if (body.requestKind === "compose-task" && Array.isArray(body.customFields) && body.customFields.length) {
       const { validateTaskWriterCustomFields } = await import("@/lib/ai/taskWriterCustomFields");
       const { getCustomFieldsForProject } = await import("@/utils/controllers/customFields");
       customFields = validateTaskWriterCustomFields(await getCustomFieldsForProject(projectId), body.customFields);
     }
-    const dueDateEnabled = body.requestKind === "compose-task" && body.writerDueDate != null &&
-      await isFeatureEnabled(HTPR_7054_CTRLJ_DUE_DATE_FLAG, userId);
+    const dueDateEnabled = body.requestKind === "compose-task" && body.writerDueDate != null;
     const writerDueDate = dueDateEnabled ? taskWriterDueDateForSave(body.writerDueDate, body.writerTimeZone) : undefined;
     const dueDate = writerDueDate ?? requestedDueDate;
     let writerLabelIds: string[] = [];
     let boardLabelIds: string[] = [];
     let brainTools: typeof import("@/lib/ai/taskWriterBrainLabels") | null = null;
     let writerBrain: import("@/lib/ai/taskWriterBrainLabels").TaskWriterBrainLabels | null = null;
-    if (body.requestKind === "compose-task" && Array.isArray(body.writerLabelIds) && body.writerLabelIds.length &&
-        await isFeatureEnabled(HTPR_7513_WRITER_PROJECT_LABELS_FLAG, userId)) {
+    if (body.requestKind === "compose-task" && Array.isArray(body.writerLabelIds) && body.writerLabelIds.length) {
       const { validateTaskWriterLabelIds } = await import("@/app/api/ai/_lib/taskWriterProperties");
       const boardLabels = await prisma.label.findMany({ where: { projectId }, select: { id: true, value: true } });
       boardLabelIds = boardLabels.map((label) => label.id);

@@ -35,6 +35,14 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-6994-search-esc-leaves",
+  "htpr-7054-ctrlj-due-date",
+  "htpr-7471-writer-board-format",
+  "htpr-7387-search-operator-colours",
+  "htpr-7513-writer-project-labels",
+  "htpr-7559-enter-runs-search",
+  "htpr-7776-default-view-filters",
+  "htpr-7865-agent-creator-filter",
   "htpr-7098-batch-background-ai",
   "htpr-7665-agent-read-role-guard",
   "htpr-7687-allowance-resync",

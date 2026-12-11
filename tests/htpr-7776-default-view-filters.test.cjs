@@ -68,14 +68,6 @@ test("boards without default filters remain unfiltered", () => {
   assert.deepEqual(visibleIds({ project_view: { user_project_views: [] } }), [10, 20, 30]);
 });
 
-test("flag off restores missing-row behavior without overriding personal filters", () => {
-  const context = { legacyMissingPersonalViewFilters: true };
-  assert.deepEqual(visibleIds(projectWith(), context), [10, 20, 30]);
-  assert.deepEqual(visibleIds(projectWith([{
-    appliedView: { board_filters: priorityFilters(2) },
-  }]), context), [20]);
-});
-
 test("resolved default filters do not mutate the saved board view", () => {
   const project = projectWith();
   const original = structuredClone(project);

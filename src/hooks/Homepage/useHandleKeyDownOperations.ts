@@ -1,4 +1,3 @@
-import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG } from "@/lib/flags/definitions/htpr-8149-archive-focus-order";
 
 import { ISection, ITask } from '@/models/model'
@@ -32,7 +31,7 @@ import { buildBuiltinViewContext, isBuiltinViewId, taskInColumn } from '@/lib/co
 import { useToggleShowArchivedOnBoard } from './useShowArchivedOnBoard'
 import useKanbanViews from '@/hooks/Homepage/Views/useKanbanViews'
 import { useFlag } from '@/hooks/useFlag'
-import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG, HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
+import { HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG } from "@/lib/flags/keys";
 import { HTPR_9361_BLOCKED_VIEW_DONE_FLAG } from '@/lib/flags/definitions/htpr-9361-blocked-view-done'
 import { shouldIgnoreTaskShortcutTarget } from '@/lib/keyboard/taskShortcuts'
 
@@ -46,9 +45,7 @@ interface IHandleKeyDownOperations {
 const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
     const {initialSections , handleBoardChange, filteredSections} = props
     const archiveFocusOrder = useFlag(HTPR_8149_ARCHIVE_FOCUS_ORDER_FLAG)
-    const agentCreatorFilterEnabled = useFlag(HTPR_7865_AGENT_CREATOR_FILTER_FLAG)
     const showEmptyViewColumns = useFlag(HTPR_7807_EMPTY_VIEW_COLUMNS_FLAG)
-    const defaultFiltersFixEnabled = useFlag(HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG)
     const leaveFinishedOut = useFlag(HTPR_9361_BLOCKED_VIEW_DONE_FLAG);
     const boardLayout = useRecoilValue(boardLayoutAtom)
     const queryClient = useQueryClient();   
@@ -500,9 +497,9 @@ const useHandleKeyDownOperations= (props:IHandleKeyDownOperations) => {
       _currentProject.id,
     ])
     const filterRuntimeContext = {
-      legacyAgentAssigneeMatch: !true,
-      agentCreatorFilterEnabled,
-      legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled,
+      legacyAgentAssigneeMatch: false,
+      agentCreatorFilterEnabled: true,
+      legacyMissingPersonalViewFilters: false,
       blockedByMeListEnabled: true,
       ...(Array.isArray(runningTimers)
         ? { runningTaskIds: new Set(runningTimers.map((timer) => timer.taskId)) }

@@ -74,7 +74,6 @@ function harness() {
   const mocks = {
     "@/lib/prisma": { default: prisma },
     "@/lib/flags": flags,
-    "@/lib/flags/keys": { HTPR_7513_WRITER_PROJECT_LABELS_FLAG: "labels" },
     "@/lib/auth/agentScope": enforcedScope,
     "@/lib/auth/getSessionUser": { getSessionUser: async () => state.cookieId == null ? null : { userId: state.cookieId, agentId: state.cookieAgentId, teamScope: state.cookieTeamScope, source: "better-auth" } },
     "@/utils/controllers/logs/createLog": { default: async () => null },

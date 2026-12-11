@@ -1267,7 +1267,6 @@ for (const [name, config, requestCount] of [['with a server result', { serverSta
 test('HTPR-7558 keeps Enter result navigation and one-Escape exit after opening an empty search', async (t) => {
   let projects = []
   await withSearch(t, {
-    flags: { 'htpr-6994-search-esc-leaves': true },
     projects: () => projects,
     serverStartedSearch: Promise.resolve(null),
   }, async ({ input, render, dom, press, requests, complete, state, navigations }) => {

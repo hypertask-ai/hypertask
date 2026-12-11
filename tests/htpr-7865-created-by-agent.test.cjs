@@ -23,12 +23,12 @@ const sections = [{ items: [
   { id: 3, userId: 7, agentId: "agent-2", priority: { priority_index: 1 } },
   { id: 4, userId: 8, agentId: null, priority: { priority_index: 2 } },
 ] }];
-const visible = (payload, enabled = true, matchFilters = "ALL", extra = []) => {
+const visible = (payload, matchFilters = "ALL", extra = []) => {
   const saved = JSON.parse(JSON.stringify(sanitizeBoardFilters({ matchFilters, addedFilters: [
     { type: "CreatedBy", searchPayload: payload }, ...extra,
   ] })));
   return applyFilters(sections, saved.addedFilters, saved.matchFilters, undefined, {
-    agentCreatorFilterEnabled: enabled,
+    agentCreatorFilterEnabled: true,
   })[0].items.map(({ id }) => id);
 };
 
@@ -50,22 +50,17 @@ test("empty creator filters do not hide tickets", () => {
 
 test("creator filters compose with other filters under ANY and ALL after reload", () => {
   const priority = { type: "Priority", searchPayload: [{ priority_index: 1 }] };
-  assert.deepEqual(visible([agent], true, "ANY", [priority]), [1, 2, 3]);
-  assert.deepEqual(visible([agent], true, "ALL", [priority]), []);
-  assert.deepEqual(visible([owner], true, "ALL", [priority]), [1]);
+  assert.deepEqual(visible([agent], "ANY", [priority]), [1, 2, 3]);
+  assert.deepEqual(visible([agent], "ALL", [priority]), []);
+  assert.deepEqual(visible([owner], "ALL", [priority]), [1]);
 });
 
-test("flag off restores the existing human creator behavior", () => {
-  assert.deepEqual(visible([owner], false), [1, 2, 3]);
-  assert.deepEqual(visible([agent], false), []);
-});
-
-for (const enabled of [false, true]) {
-  test(`creator picker preserves people and ${enabled ? "includes" : "hides"} agents with flag ${enabled}`, async () => {
+{
+  test("creator picker preserves people and includes agents", async () => {
     const selected = [];
     const { useCreatedByFilter } = load("src/hooks/MultiPages/Filters/useCreatedByFilter.ts", {
       react: { useMemo: (fn) => fn() },
-      "@/hooks/useFlag": { useFlag: () => enabled },
+      "@/hooks/useFlag": { useFlag: () => true },
       "@/hooks/MultiPages/useAgents": { useAgents: () => ({ allAgents: [agent, { id: "revoked", revokedAt: "2026-10-01" }] }) },
       "@/store": { currentProjectAtom: "project", calendarTaskFiltersAtom: "calendar" },
       "@/lib/state": { useRecoilValue: (atom) => atom === "project" ? { id: 15 } : { createdBy: [] } },
@@ -74,17 +69,9 @@ for (const enabled of [false, true]) {
       "@/lib/myTasksFilterContext": { useMyTasksFilterController: () => null },
     });
     const picker = useCreatedByFilter({ view: "Kanban", createdByHandler: async (entry) => selected.push(entry) });
-    assert.deepEqual(picker.allUsers.map(({ id }) => id), enabled ? [7, "agent-1"] : [7]);
-    picker.onSelectHandler(enabled ? agent : owner);
+    assert.deepEqual(picker.allUsers.map(({ id }) => id), [7, "agent-1"]);
+    picker.onSelectHandler(agent);
     picker.onSelectHandler(undefined);
-    assert.deepEqual(selected, [enabled ? agent : owner, undefined]);
+    assert.deepEqual(selected, [agent, undefined]);
   });
 }
-
-test("creator filter flag is reversible and defaults to Everyone", () => {
-  const { default: definition } = load("src/lib/flags/definitions/htpr-7865-agent-creator-filter.ts", {});
-  assert.equal(definition.key, "htpr-7865-agent-creator-filter");
-  assert.equal(definition.kind, "improvement");
-  assert.equal(definition.defaultMode, "EVERYONE");
-  assert.equal(definition.releaseRisk.risk, "small");
-});
