@@ -63,7 +63,7 @@ test("a missing or invalid token still answers 401, never the agent refusal", as
   assert.equal(body.command, undefined);
 });
 
-test("the production smoke proves hello, nested-create 403 and self-join 200, then deletes the agent", () => {
+test("the production smoke proves hello, nested-create 403 and a flag-gated self-join, then deletes the agent", () => {
   const spec = fs.readFileSync(path.resolve(__dirname, "../e2e/smoke/prod.spec.ts"), "utf8");
   const start = spec.indexOf("@id:agent-onboarding-lifecycle");
   assert.ok(start > 0, "the smoke test is tagged @id:agent-onboarding-lifecycle");
@@ -72,7 +72,13 @@ test("the production smoke proves hello, nested-create 403 and self-join 200, th
   assert.match(smoke, /\{ request, baseURL \}/);
   assert.match(smoke, /cleanRoom\('\/api\/mcp\/hello'\)/);
   assert.match(smoke, /expect\(nested\.status[^)]*\)\.toBe\(403\)/);
+  assert.match(smoke, /request\.get\('\/api\/flags'\)/);
+  assert.match(smoke, /const selfJoinEnabled = flags\['htpr-10265-agent-self-join'\] === true/);
   assert.match(smoke, /cleanRoom\(`\/api\/mcp\/projects\/\$\{boardId\}\/members`/);
-  assert.match(smoke, /self-join its board'\)\.toBe\(200\)/);
+  assert.match(
+    smoke,
+    /if \(selfJoinEnabled\) \{[\s\S]*?\.toBe\(200\)[\s\S]*?\} else \{[\s\S]*?\.toBe\(403\)/,
+    "self-join must pass when the flag is on for the user and 403 when it is off",
+  );
   assert.match(smoke, /finally \{[\s\S]*request\.delete\(`\/api\/agents\/\$\{agent\.id\}`\)/);
 });

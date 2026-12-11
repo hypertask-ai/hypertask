@@ -458,6 +458,10 @@ test('agent onboarding lifecycle creates a clean-room agent, joins a board, refu
   test.skip(testInfo.project.name !== 'Desktop', 'one clean-room API pass per run')
   const boardId = Number(new URL(process.env.SMOKE_BOARD_PATH!, 'http://localhost').searchParams.get('id'))
   expect(boardId, 'SMOKE_BOARD_PATH carries no board id').toBeGreaterThan(0)
+  const flagsResponse = await request.get('/api/flags')
+  expect(flagsResponse.status(), 'the signed-in smoke user could not read its effective flags').toBe(200)
+  const { flags } = (await flagsResponse.json()) as { flags: Record<string, boolean> }
+  const selfJoinEnabled = flags['htpr-10265-agent-self-join'] === true
   const created = await request.post('/api/mcp/admin/agents', {
     data: { display_name: `smoke-agent-${Date.now()}`, project_ids: [boardId], role: 'write' },
   })
@@ -483,8 +487,13 @@ test('agent onboarding lifecycle creates a clean-room agent, joins a board, refu
       method: 'POST',
       body: JSON.stringify({ userToAdd: agent.id }),
     })
-    expect(joined.status, 'the clean-room agent could not self-join its board').toBe(200)
-    expect(((await joined.json()) as { success?: boolean }).success).toBe(true)
+    const joinedText = await joined.text()
+    if (selfJoinEnabled) {
+      expect(joined.status, `self-join is on for this user but answered ${joined.status()}: ${joinedText.slice(0, 300)}`).toBe(200)
+      expect((JSON.parse(joinedText) as { success?: boolean }).success).toBe(true)
+    } else {
+      expect(joined.status, `self-join is off for this user but answered ${joined.status()}: ${joinedText.slice(0, 300)}`).toBe(403)
+    }
   } finally {
     const deleted = await request.delete(`/api/agents/${agent.id}`)
     expect.soft(deleted.status(), `cleanup left throwaway agent ${agent.id} behind`).toBe(200)
