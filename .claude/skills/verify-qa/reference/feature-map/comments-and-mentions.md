@@ -7,7 +7,8 @@
 - `durable-agent-attribution` Durable agent attribution.
 - `retired-image-generation` Retired image generation.
 - `agent-writing-rules` Agent writing rules.
-- `idle-comment-mic` With `htpr-6555-idle-comment-mic` on, the closed phone comment bar shows a microphone beside "Add a comment…". One tap starts dictation before the editor opens. The spoken text then opens the editor and is inserted. A tap on the placeholder while that recording runs does not open the editor. Desktop keeps "Tip: Hit CTRL+M to comment" and shows no idle microphone.
+- `idle-comment-mic` The closed phone comment bar shows a microphone beside "Add a comment…". One tap starts dictation before the editor opens. The spoken text then opens the editor and is inserted. The recorded stream is `src/components/RTE/Components/AudioButton.tsx` (flag retired in Bulk Sweep 16; always on). A tap on the placeholder while that recording runs does not open the editor. Desktop keeps "Tip: Hit CTRL+M to comment" and shows no idle microphone.
+- `comment-dictation` Dictation records the microphone into the comment draft through one audio graph, so the level bar moves with the recording and the words appear. It sends the open ticket's board when no current board is set (`src/components/RTE/Components/AudioButton.tsx`, `htpr-8138-comment-dictation` retired in Bulk Sweep 16; always on).
 - `blocker-comment` The comment commands include "Mark as blocker", or "Unmark as blocker" when that comment is already the blocker (flag retired; always on). The marked comment gets a red outline. An activity row cannot be the blocker. The write sends `blockerCommentId` to `POST /api/tasks/waiting-on`, and the comment must be on that task.
 - `comment-summary-reuse` With `htpr-7858-comment-summary-reuse` on, a stored comment TL;DR is reused when the comment text still matches the hash saved with it, so the model is not called again. A changed comment is summarized again. An activity row, or a comment under 120 words, stores no TL;DR. Off summarizes again on every job.
 - `agent-lane-collapse` Shift+O collapses the agent lane together with the comments. A collapsed lane row is one line: icon, agent name when shown, text, and time. An open lane row uses the comment card. Enter or Space on a lane row toggles that row.
@@ -74,7 +75,7 @@ Posts, reloads and deletes a comment, using `#comment-input`,
 `comments ok`. `--break post` must print `negative control ok`. Run hosted with
 `scripts/verify-qa <branch> hands-free-drives`.
 
-With `htpr-6555-idle-comment-mic` on, tap the microphone on the
+Tap the microphone on the
 closed comment bar and confirm dictation starts before the editor is open.
 On desktop, confirm that bar has no microphone. The phone idle mic and the
 desktop composer mic share the id `create-comment-audio-button`, so prove
@@ -117,7 +118,7 @@ mouse hover, and the card can open. Escape closes it.
   [#4167](https://github.com/hypertask-ai/hypertask/pull/4167): a bare `border` utility hits Bootstrap's
   `.border { border-color: ... !important }` and beats `border-transparent`
   ([HTPR-10006](https://app.hypertask.ai/detail/project-15/10006)). `no-forbidden-utilities` now rejects that pair.
-- Direct task closing after posting a comment when it should stay open
+- Direct task closing after posting a comment when it should stay open (flag retired; always on)
   ([HTPR-6559](https://app.hypertask.ai/detail/project-15/6559)).
 - Bulk Sweep 5 retired these flags, so their paths are always on: `src/app/detail/[...slug]/useTaskDetailCommentActions.tsx`, `src/components/Common/AttachmentsUpload/AttachmentControls.tsx`, `src/components/PageComponents/TaskDetail/CommentAndDescription/CommentContainer/CommentTaskActivity.tsx`.
 - Read-only comments with Figma embeds now render through `InnerHTMLComment` as lightweight Linear-style Figma cards instead of mounting a full Tiptap editor, so `useTaskDetailCommentActions.tsx` copies all read-only comments from `#comment-${comment.id}-input`.

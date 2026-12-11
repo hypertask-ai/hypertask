@@ -1,7 +1,6 @@
 import { HTPR_7865_AGENT_CREATOR_FILTER_FLAG } from "@/lib/flags/definitions/htpr-7865-agent-creator-filter";
 import { HTPR_7975_COLUMN_WORK_LIMITS_FLAG } from "@/lib/flags/definitions/htpr-7975-column-work-limits";
 import { HTPR_8927_BOARD_CARD_OVERFLOW_FLAG } from "@/lib/flags/definitions/htpr-8927-board-card-overflow";
-import { HTPR_8628_KANBAN_STICKY_HEADER_FLAG } from "@/lib/flags/definitions/htpr-8628-kanban-sticky-header";
 import { HTPR_7776_DEFAULT_VIEW_FILTERS_FLAG } from "@/lib/flags/keys";
 
 
@@ -13,7 +12,6 @@ import { rememberLoadedModule } from "@/lib/boardStartup/loadedModule";
 import { useFlag } from "@/hooks/useFlag";
 import { useHydrated } from "@/hooks/General/useHydrated";
 import { HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9829-board-mobile-layout-stability";
-import { HTPR_9889_BOARD_CARD_STABILITY_FLAG } from "@/lib/flags/definitions/htpr-9889-board-card-stability";
 import { HTPR_9901_BOARD_CARD_BOUNCE_FLAG } from "@/lib/flags/definitions/htpr-9901-board-card-bounce";
 import { getActiveSubtaskSettingFromProject } from "@/utils/helperFunctions/Views/ViewsHelperFunctions";
 import { HTPR_9075_CARD_PROPERTY_ROW_FLAG } from "@/lib/flags/definitions/htpr-9075-card-property-row";
@@ -143,9 +141,7 @@ export const Section = ({
   const currentProject = project;
   const workLimits = useFlag(HTPR_7975_COLUMN_WORK_LIMITS_FLAG);
   const cardOverflowClamp = useFlag(HTPR_8927_BOARD_CARD_OVERFLOW_FLAG);
-  const stickyHeader = useFlag(HTPR_8628_KANBAN_STICKY_HEADER_FLAG);
   const stableCardHeight = useFlag(HTPR_9829_BOARD_MOBILE_LAYOUT_STABILITY_FLAG);
-  const fittedCardHeight = useFlag(HTPR_9889_BOARD_CARD_STABILITY_FLAG);
   const collapseEmptyRow = useFlag(HTPR_9075_CARD_PROPERTY_ROW_FLAG);
   const cardBounceFix = useFlag(HTPR_9901_BOARD_CARD_BOUNCE_FLAG);
   const knownCardParts = useCardParts();
@@ -493,7 +489,7 @@ export const Section = ({
           >
             <div
               {...dragHandleProps}
-              data-sticky-header-fix={stickyHeader ? "" : undefined}
+              data-sticky-header-fix={""}
               className="task-detail-heading-tag bg-containerBackground py-2 pl-5 pr-2 !cursor-default"
             >
               <TitleAndTasks
@@ -559,11 +555,7 @@ export const Section = ({
                         <TaskSkeleton
                           provided={provided}
                           minHeight={
-                            fittedCardHeight
-                              ? fittedTaskCardHeight(task, cardLayout)
-                              : stableCardHeight
-                                ? estimatedTaskCardHeight(task, currentSetting)
-                                : undefined
+                            fittedTaskCardHeight(task, cardLayout)
                           }
                         />
                       ) : renderMode === "placeholder" ? (
@@ -573,7 +565,7 @@ export const Section = ({
                           onReveal={revealTask}
                           onOpen={openTask}
                           keyboardAccessible={taskModuleFailed}
-                          minHeight={fittedCardHeight ? fittedTaskCardHeight(task, cardLayout) : undefined}
+                          minHeight={fittedTaskCardHeight(task, cardLayout)}
                         />
                       ) : (
                         <BoardTask

@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { useFlag } from "@/hooks/useFlag";
-import { HTPR_6872_PAGE_IMAGE_GALLERY_FLAG } from "@/lib/flags/keys";
 import { buildHtmlBlockSrcDoc } from "./buildSrcDoc";
 import { LINK_READY_MESSAGE, openLinksClickedIn } from "./canvasLinks";
 
@@ -22,8 +20,7 @@ export function HtmlCanvasFrame({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(MIN_HEIGHT);
   const pathname = usePathname();
-  const galleryEnabled = useFlag(HTPR_6872_PAGE_IMAGE_GALLERY_FLAG);
-  const pageGalleryEnabled = galleryEnabled && Boolean(pathname?.startsWith("/page/"));
+  const pageGalleryEnabled = Boolean(pathname?.startsWith("/page/"));
   const srcDoc = useMemo(
     () => buildHtmlBlockSrcDoc(html, pageGalleryEnabled, true),
     [html, pageGalleryEnabled],

@@ -130,7 +130,6 @@ test("the comment microphone records the graph stream on a timeslice", async () 
     dom.window.MediaRecorder = MediaRecorder;
 
     const { AudioButton } = loadModule("src/components/RTE/Components/AudioButton.tsx", {
-      "@/hooks/useFlag": { useFlag: (key) => key === "htpr-8138-comment-dictation" },
       "@/lib/state": {
         useRecoilValue: (atom) => atom.key === "currentProject" ? null : { taskProjectId: 42 },
       },

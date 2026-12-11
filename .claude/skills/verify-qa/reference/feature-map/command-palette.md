@@ -16,6 +16,7 @@
 - `ctrlj-skills` A known `/slug` in the note is sent as a writing template and removed from the text the task writer saves. An unknown token stays in the note (`htpr-7312-ctrlj-skills` retired; always on).
 - `ctrlj-always-board-chip` The board chip is visible as soon as New Task opens, including on a board or ticket whose destination already matches that page (flag retired; always on).
 - `ctrlj-ticket-questions` A created ticket's AI sidebar shows clickable lines under "Questions and ideas for this ticket" (`src/components/Modals/commands/HTC/ComposeTaskWriter.tsx`, flag retired; always on). The default prompt asks for 2 to 4.
+- `ctrlj-waits-for-flags` Ctrl+J or Cmd+J on a board section never opens the legacy New Task page before the compose writer is ready. The capture hook owns the chord, and pressing it twice still opens Compose (`src/hooks/Homepage/useSections.ts`, `htpr-7585-ctrlj-waits-for-flags` retired in Bulk Sweep 16; always on).
 - `ctrlj-sidebar-on-empty-task` Ctrl+J on an empty task opens the AI sidebar for that task. It does not open New Task (flag retired; always on).
 - `ctrlj-instant-row-highlight` Rows in `src/components/Modals/commands/HTC/CommandList.tsx` animate colour only, so arrow-key and hover moves switch instantly with no size or position tween. With the OS reduce-motion setting on, the highlight does not fade at all.
 - `search-lazy-closed` With `htpr-7547-search-lazy-closed` on, the Search page loads the closed command palette only when you open it. Search results stay the same.

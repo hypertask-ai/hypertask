@@ -2,7 +2,6 @@
 
 "use client";
 
-import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 import { useGetUserPreferences } from "@/hooks/General/useGetUserPreferences";
 import { hidesInboxZeroSplitTabs } from "@/lib/inboxSplitTabs";
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
@@ -63,7 +62,6 @@ import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import RemindMeInbox from "@/components/notifications/inboxSplit/RemindMeInbox";
 import { InboxSelectedCount } from "@/app/inbox/InboxSelectedCount";
 import { useFlag } from "@/hooks/useFlag";
-import { HTPR_7111_INBOX_SELECTED_COUNT_FLAG } from "@/lib/flags/keys";
 import { inboxConfig } from "@/lib/configs/inbox.config";
 import { useInboxZeroStyling } from "@/hooks/Inbox/useInboxZeroStyling";
 import { useGetUserDrafts } from "@/hooks/General/useGetUserDrafts";
@@ -102,11 +100,9 @@ const Inbox = ({
   homepageRouter: string;
   originProject: string;
 }) => {
-  const rowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
   const archiveSafeEnabled = useFlag(HTPR_8046_ARCHIVE_SAFE_FLAG);
   const [archiveSafeRules, setArchiveSafeRules] = useState<InboxZeroRules | null>(null);
   const bulkBlockedInbox = true;
-  const showSelectedCount = useFlag(HTPR_7111_INBOX_SELECTED_COUNT_FLAG);
   const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG);
   const snapshot = useFirstScreenSurface(currentUser.id);
   const queryClient = useQueryClient();
@@ -390,7 +386,7 @@ const Inbox = ({
               contentGap={appShellRailOn && !isInboxZero}
               narrowLayout={narrowInboxTabs}
               hidden={narrowInboxTabs && isMbl}
-              SelectedCount={showSelectedCount ? InboxSelectedCount : null}
+              SelectedCount={InboxSelectedCount}
               trailingAction={archiveSafeEnabled ? archiveSafeAction : null}
             >
               {_notificationsTQ?.structuredData?.tabs.map(
@@ -431,7 +427,7 @@ const Inbox = ({
             <div
               className={
                 appShellRailOn && !isInboxZero
-                  ? `inbox-split-panel mx-[12px] flex min-h-0 w-[calc(100%-24px)] flex-1 flex-col overflow-hidden ${rowFill ? "rounded" : "rounded-md"} bg-containerBackground shadow-md`
+                  ? `inbox-split-panel mx-[12px] flex min-h-0 w-[calc(100%-24px)] flex-1 flex-col overflow-hidden ${"rounded"} bg-containerBackground shadow-md`
                   : "contents"
               }
             >

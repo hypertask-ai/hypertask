@@ -18,7 +18,6 @@ import { convertToPlain } from "@/utils/helperFunctions/helperFunctions";
 import { ArchiveNotificationIcon } from "@/lib/IconsLocal";
 import Tooltip from "../Common/Tooltip";
 import { useNotificationContext } from "@/lib/contexts/NotificationContext";
-import { HTPR_8264_INBOX_ROW_FILL_FLAG } from "@/lib/flags/definitions/htpr-8264-inbox-row-fill";
 import { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG } from "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout";
 import { useMobileView } from "@/lib/contexts/mobileContext";
 import { buildInboxRowFillParts, clipInboxPreview, type InboxRowFillPartKind } from "@/lib/inbox/inboxRowFill";
@@ -48,10 +47,9 @@ interface Props {
 const NotificationRow = (props: Props) => {
     const { handleMouseEnter, selected, handleMouseLeave, openTask, taskRef, index, eHandler, disableButtons = false, appShellRail = false } = props
     const { notification, isIbxSlctd, selectedIds } = useNotificationContext();
-    const inboxRowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
     const isPhone = useMobileView();
     const narrowInboxTabs = useFlag(HTPR_9076_NARROW_INBOX_LAYOUT_FLAG) && !isPhone;
-    const flipMentionHierarchy = !inboxRowFill && notification.type === "Mentioned" && Boolean(notification.commentId) && Boolean(notification.task);
+    const flipMentionHierarchy = false;
 
     const handleClick = () => {
         openTask("view", notification)
@@ -67,11 +65,11 @@ const NotificationRow = (props: Props) => {
             handleMouseEnter={handleMouseEnter}
             handleMouseLeave={handleMouseLeave}
             openTask={handleClick}
-            className={`relative flex cursor-pointer  ${inboxRowFill ? "md:space-x-4" : "md:space-x-8"}  py-[8px]   px-[20px] md:px-0 ${inboxRowFill ? "rounded-[4px]" : "rounded-md"}
+            className={`relative flex cursor-pointer  ${"md:space-x-4"}  py-[8px]   px-[20px] md:px-0 ${"rounded-[4px]"}
                 ${narrowInboxTabs ? "@container" : ""} justify-between w-full flex-col md:flex-row`}
         >
 
-            <div className={cn('flex md:space-x-6', inboxRowFill ? 'md:w-[180px] md:min-w-[180px] md:max-w-[180px] md:shrink-0' : 'md:w-[15%] md:min-w-[15%] md:max-w-[15%] md:shrink-0')}>
+            <div className={cn('flex md:space-x-6', 'md:w-[180px] md:min-w-[180px] md:max-w-[180px] md:shrink-0')}>
 
                 <div className='flex justify-between w-100 md:min-w-0'>
                     <NotificationUserName />
@@ -79,7 +77,7 @@ const NotificationRow = (props: Props) => {
                 </div>
             </div>
 
-            <div className={cn("flex flex-grow xs:mt-2 sm:mt-0 gap-2 items-baseline md:items-center md:min-w-0 md:overflow-hidden flex-col md:flex-row", inboxRowFill ? "md:flex-1" : "md:w-[40%]")}>
+            <div className={cn("flex flex-grow xs:mt-2 sm:mt-0 gap-2 items-baseline md:items-center md:min-w-0 md:overflow-hidden flex-col md:flex-row", "md:flex-1")}>
 
                 {flipMentionHierarchy && <NotificationContent />}
 
@@ -312,9 +310,8 @@ const RowFillParts = ({ projection }: { projection?: typeof CommentProjection })
 export const NotificationContentBody = ({ projection }: { projection?: typeof CommentProjection }) => {
     const { notification, isIbxSlctd } = useNotificationContext();
     const snapshot = useFirstScreenSurface(notification.userId);
-    const rowFill = useFlag(HTPR_8264_INBOX_ROW_FILL_FLAG);
     const plain = snapshot && projection ? projection.projectPlainText : convertToPlain;
-    const flipMentionHierarchy = !rowFill && notification.type === "Mentioned" && Boolean(notification.commentId) && Boolean(notification.task);
+    const flipMentionHierarchy = false;
     const dueDate = notification.task?.dueDate ? new Date(notification.task.dueDate) : null;
     const formattedDueDate = dueDate
         ? snapshot ? projectDisplayDate(dueDate, snapshot, "changed") : format(dueDate, dueDate.getFullYear() === new Date().getFullYear() ? "dd MMM" : "dd MMM yyyy")
@@ -325,11 +322,7 @@ export const NotificationContentBody = ({ projection }: { projection?: typeof Co
             suppressHydrationWarning={!snapshot}
             className={cn(
                 inboxConfig.bulkSelectionStyling.content(isIbxSlctd),
-                rowFill
-                    ? "flex-1 min-w-0 truncate"
-                    : flipMentionHierarchy
-                        ? "truncate flex-column md:flex-1 md:basis-0 md:min-w-0"
-                        : "flex-1 truncate flex-column md:min-w-[90px]",
+                "flex-1 min-w-0 truncate",
                 flipMentionHierarchy && !isIbxSlctd && "font-medium text-white-black"
             )}
         >
@@ -339,12 +332,8 @@ export const NotificationContentBody = ({ projection }: { projection?: typeof Co
                 style={{
                     fontSize: 13 }}
             >
-                {rowFill ? (
+                {(
                     <RowFillParts projection={snapshot ? projection : undefined} />
-                ) : (snapshot || typeof window !== "undefined") && notification.type === "Comment" ? (
-                    snapshot && projection ? projection.projectCommentPreview(notification.comment?.text ?? "").text : renderCommentPreview(notification.comment?.text ?? "")
-                ) : (
-                    notificationReason({ notification, projection: snapshot ? projection : undefined, plain, formattedDueDate, flipMentionHierarchy })
                 )}
             </span>
         </div>

@@ -5,7 +5,7 @@
 - `pages` Pages, served by `src/app/pages/page.tsx`.
 - `layout-stability` With `htpr-9827-page-layout-stability` on, the Pages header row (`src/app/pages/PagesListScreen.tsx`) stays on one line on a 390px phone: the page count reserves its width and New page never wraps to a second row.
 - `snippets` `/snippets` is the Snippets screen. Saved snippets lists each title and a text preview, or No snippets yet. New snippet clears the editor. A title and content, then Create or Save. Delete removes the open snippet.
-- `page-image-gallery` With `htpr-6872-page-image-gallery` on, a plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. Off, the click only places the cursor.
+- `page-image-gallery` A plain click on a page image that is not a Figma embed preview opens the full-size gallery of that page's images, including images inside an HTML block, and the gallery download control. A modifier-click does not open it. The gallery and the HTML block bridge live in `src/app/page/[publicId]/PageEditor.tsx` and `src/components/RTE/Extensions/HtmlBlock/HtmlCanvasFrame.tsx` (flag retired in Bulk Sweep 16; always on).
 - `smart-page-search` Search pages on the Pages list can return a page whose words differ, from the page index of its text and meaning. Results stay on boards you can open. Archived pages and boards that are not Normal stay out. This is permanent: `htpr-9017-smart-page-search` is retired.
 
 ## How to get to it (user POV)
@@ -44,10 +44,10 @@ content editor. Create -> the row appears with its text preview. Reload -> still
 listed. Open it -> Delete -> it leaves the list.
 ```
 
-Gallery: open a page that has an image, with `htpr-6872-page-image-gallery`
-on. Click the image. The gallery opens on that image, can move through the
+Gallery: open a page that has an image.
+Click the image. The gallery opens on that image, can move through the
 page's other images, and can download. Close it and confirm you are still on
-the page. With the flag off, the same click does not open a gallery.
+the page.
 
 Page search: on the Pages list, search for words that are not a literal title
 or body match for a page you can open. That page can appear from the page
@@ -78,7 +78,7 @@ creates only fixtures its own cleanup removes, and never prints a cookie, token 
 - Moving a ticket to another board: a page moves only when that ticket is its
   only link and it sat on the ticket's old board.
 - Images in a page not loading after a ticket move or unlink.
-- A page image click doing nothing while `htpr-6872-page-image-gallery` is on, or the gallery opening while it is off.
+- A page image click doing nothing, or the gallery opening on a modifier-click.
 - Search pages returning a page from a board you cannot open.
 
 ### What proof to collect
@@ -92,7 +92,7 @@ Commands entries and Link page from the ticket must also work. On a fresh ticket
 `/api/pages/<publicId>/links` routes. `GET /api/pages/search` is not gated and
 still answers 200 with plain matches. Shoot the changed page screen in
 all four themes. Also shoot `/snippets` after creating and after deleting a
-snippet, a page image gallery open and closed for `htpr-6872-page-image-gallery`,
+snippet, a page image gallery open and closed,
 and a Pages search that finds a non-literal page from the page index.
 
 ### Cleanup

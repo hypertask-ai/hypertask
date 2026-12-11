@@ -13,6 +13,7 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const notificationMarkup = require("./fixtures/phone-first-load-notifications.json");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const projection = jiti(path.join(root, "src/lib/firstScreen/comment.ts"));
+const { buildInboxRowFillParts, INBOX_ROW_FILL_FALLBACK_TEXT } = jiti(path.join(root, "src/lib/inbox/inboxRowFill.ts"));
 
 function staticImports(file, source = read(file)) {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -86,10 +87,9 @@ test("inbox content remains identical, with parser code needed only by seeded se
     "@/lib/inboxQueryKeys": { INBOX_QUERY_KEY: ["inbox"] },
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-7582-agent-access-request": { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG: "htpr-7582-agent-access-request" },
-    "@/lib/flags/definitions/htpr-8264-inbox-row-fill": { HTPR_8264_INBOX_ROW_FILL_FLAG: "htpr-8264-inbox-row-fill" },
     "@/lib/flags/definitions/htpr-9076-narrow-inbox-layout": { HTPR_9076_NARROW_INBOX_LAYOUT_FLAG: "htpr-9076-narrow-inbox-layout" },
     "@/lib/contexts/mobileContext": { useMobileView: () => false },
-    "@/lib/inbox/inboxRowFill": { buildInboxRowFillParts: () => [], clipInboxPreview: text => text, INBOX_ROW_FILL_FALLBACK_TEXT: "No comments or description yet" },
+    "@/lib/inbox/inboxRowFill": { buildInboxRowFillParts, clipInboxPreview: text => text, INBOX_ROW_FILL_FALLBACK_TEXT },
     "next/link": { default: noop },
     "@/models/model": {},
     "@/utils/generateTime": { default: () => "today" },

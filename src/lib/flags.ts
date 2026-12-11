@@ -35,6 +35,15 @@ export const FEATURE_FLAG_QA_USER = {
 } as const;
 
 export const RETIRED_FEATURE_FLAG_KEYS = new Set([
+  "htpr-7308-phone-layout-width",
+  "htpr-6872-page-image-gallery",
+  "htpr-6555-idle-comment-mic",
+  "htpr-7111-inbox-selected-count",
+  "htpr-7585-ctrlj-waits-for-flags",
+  "htpr-8264-inbox-row-fill",
+  "htpr-8138-comment-dictation",
+  "htpr-8628-kanban-sticky-header",
+  "htpr-9889-board-card-stability",
   "htpr-7309-pages-screens",
   "htpr-8173-description-inline-drafts",
   "htpr-8824-ai-chat-one-composer",

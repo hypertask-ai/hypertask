@@ -68,8 +68,8 @@ function loadModules() {
   }
 }
 
-async function renderLayout(screen, { flagOn = true, flagLoaded = true, initialIsMobile = false } = {}, afterRender) {
-  Object.assign(flagState, { on: flagOn, loaded: flagLoaded });
+async function renderLayout(screen, { flagLoaded = true, initialIsMobile = false } = {}, afterRender) {
+  Object.assign(flagState, { loaded: flagLoaded });
   const { default: MobileViewProvider, MobileViewContext, FlagBridge } = loadModules();
   const seen = [];
   function Layout() {
@@ -94,11 +94,6 @@ async function renderLayout(screen, { flagOn = true, flagLoaded = true, initialI
 test("a phone page zoomed out to 780px still gets the phone layout, so no desktop chat sidebar opens", async () => {
   const { text } = await renderLayout({ visibleWidth: 780, layoutWidth: 390 });
   assert.equal(text, "phone");
-});
-
-test("with the bugfix flag off, the zoomed-out phone keeps the old desktop result", async () => {
-  const { text } = await renderLayout({ visibleWidth: 780, layoutWidth: 390 }, { flagOn: false });
-  assert.equal(text, "desktop");
 });
 
 test("while flags are still loading, a zoomed-out phone never flips to the desktop layout", async () => {
