@@ -735,8 +735,10 @@
           },
           "order": [
             [
-              "title",
               "window"
+            ],
+            [
+              "title"
             ],
             [
               "properties"
