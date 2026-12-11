@@ -81,10 +81,6 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 const shareStubs = { "@/hooks/General/useUndo": undoModule };
 
 const ShareLayout = loadModule("src/app/share/layout.tsx", shareStubs).default;
-const ReadOnlyUndoProvider = loadModule(
-  "src/app/share/ReadOnlyUndoProvider.tsx",
-  shareStubs,
-).default;
 
 async function mountPublicShare(t) {
   const dom = new JSDOM("<div id='root'></div>", { url: "https://app.hypertask.ai/share?id=abc" });
@@ -131,7 +127,17 @@ async function mountPublicShare(t) {
 
 test("the share layout renders a client component instead of calling a client function", () => {
   const layoutSource = read("src/app/share/layout.tsx");
-  const providerSource = read("src/app/share/ReadOnlyUndoProvider.tsx");
+  const providerPath = path.join(root, "src/app/share/ReadOnlyUndoProvider.tsx");
+  assert.equal(
+    fs.existsSync(providerPath),
+    true,
+    "expected public share layout to mount ReadOnlyUndoProvider",
+  );
+  const providerSource = fs.readFileSync(providerPath, "utf8");
+  const ReadOnlyUndoProvider = loadModule(
+    "src/app/share/ReadOnlyUndoProvider.tsx",
+    shareStubs,
+  ).default;
   assert.match(layoutSource, /<ReadOnlyUndoProvider>/);
   assert.doesNotMatch(layoutSource, /readOnlyUndoScope/);
   assert.match(providerSource, /^"use client";/);
