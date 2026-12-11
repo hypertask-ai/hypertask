@@ -177,6 +177,13 @@ test("flag on: an agent with a read role cannot self-join a board it does not ad
   assert.deepEqual([other.status, (await other.json()).code], [403, "insufficient_scope"]);
 });
 
+test("flag on: an agent already on the board gets an idempotent 200 from project invite", async () => {
+  const h = harness({ expanded: true, actingAgentId: TEAM_A_AGENT });
+  const response = await h.invite(TEAM_A_AGENT, 1), body = await response.json();
+  assert.deepEqual([response.status, body.success, body.status], [200, true, "added"]);
+  assert.deepEqual(h.boards(TEAM_A_AGENT), [1]);
+});
+
 test("flag off keeps today's refusals on both routes", async () => {
   const h = harness({ actingAgentId: FRESH });
   await refused(await h.patch({ add_project_ids: [15] }), undefined, 15);

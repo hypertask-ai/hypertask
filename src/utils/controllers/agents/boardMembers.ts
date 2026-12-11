@@ -152,6 +152,7 @@ async function addAgentToBoardTransaction(
   agentId: string,
   requestingUserId: number,
   actingAgentId?: string | null,
+  selfJoin = false,
 ): Promise<AddAgentToBoardResult> {
   const enabled = await crossTeamAgentsEnabled(requestingUserId);
   const project = await database.project.findFirst({
@@ -243,11 +244,21 @@ async function addAgentToBoardTransaction(
     }
   }
 
-  const existing = await database.member.findFirst({
-    where: { projectId, agentId },
-  });
-  if (existing) {
-    return { ok: false, status: 400, message: "Agent is already on this board" };
+  if (selfJoin) {
+    const existing = await database.member.findFirst({
+      where: { projectId, agentId },
+      include: { agent: { select: publicAgentSelect }, user: true },
+    });
+    if (existing?.agent) {
+      return { ok: true, member: existing as BoardAgentMemberRow };
+    }
+  } else {
+    const existing = await database.member.findFirst({
+      where: { projectId, agentId },
+    });
+    if (existing) {
+      return { ok: false, status: 400, message: "Agent is already on this board" };
+    }
   }
 
   if (actingAgentId) {
@@ -322,7 +333,7 @@ async function addAgentToBoardSaving(
           const decision = await allowAgentSelfJoin(tx, requestingUserId, agentId, [projectId]);
           if (!decision.ok) throw new AgentSelfJoinRefused();
         },
-        (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId),
+        (tx) => addAgentToBoardTransaction(tx, projectId, agentId, requestingUserId, actingAgentId, selfJoin),
         { isolationLevel: "Serializable" },
       );
     } catch (error) {
