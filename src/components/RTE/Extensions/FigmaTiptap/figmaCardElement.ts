@@ -202,6 +202,7 @@ export const createFigmaCardElement = ({
   const collapseToHeader = () => {
     if (mode === "live") return;
     body.replaceChildren();
+    iframe = null;
     gallery = null;
     skeleton = null;
     mode = "hidden";

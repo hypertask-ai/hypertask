@@ -283,6 +283,89 @@ test("prev, next and the arrow keys move through multi frame previews", async ()
   });
 });
 
+test("keyboard shortcuts stay isolated while the fullscreen dialog is open", async () => {
+  await withDom(async (dom) => {
+    const card = await mountCard();
+    card.querySelector("[data-figma-card-frame]").click();
+    assert.ok(fullscreen());
+
+    const seen = [];
+    const listener = (event) => {
+      seen.push(event.key);
+    };
+    document.addEventListener("keydown", listener);
+
+    const shiftArrow = new dom.window.KeyboardEvent("keydown", {
+      key: "ArrowRight",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shiftArrow);
+    press(dom.window, document, "ArrowRight");
+    press(dom.window, document, "ArrowLeft");
+    press(dom.window, document, "e");
+
+    assert.deepEqual(seen, [], "background task shortcuts never fire");
+    assert.equal(shiftArrow.defaultPrevented, false, "modified arrows keep their own meaning");
+
+    document.removeEventListener("keydown", listener);
+    fullscreen().querySelector("[data-figma-fullscreen-close]").click();
+
+    const after = [];
+    const resumed = (event) => {
+      after.push(event.key);
+    };
+    document.addEventListener("keydown", resumed);
+    press(dom.window, document, "ArrowRight");
+    document.removeEventListener("keydown", resumed);
+
+    assert.deepEqual(after, ["ArrowRight"], "shortcuts resume once the dialog closes");
+
+    card.destroy();
+  });
+});
+
+test("live preview remounts an iframe after pending metadata collapses the card", async () => {
+  await withDom(async () => {
+    FakeIntersectionObserver.instances = [];
+    global.IntersectionObserver = FakeIntersectionObserver;
+    mounted += 1;
+    document.cookie = `${FIGMA_CONNECTION_VERSION_COOKIE}=collapse-${mounted}; Path=/`;
+
+    let resolveFetch;
+    global.fetch = () =>
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      });
+
+    const card = createFigmaCardElement({ figmaUrl: FIGMA });
+    document.body.append(card);
+    FakeIntersectionObserver.instances[0].trigger(true);
+    await flush();
+
+    const live = card.querySelector("[data-figma-embed-preview]");
+    live.click();
+    assert.ok(card.querySelector("iframe"));
+    assert.equal(live.textContent, "Hide preview");
+
+    live.click();
+    assert.equal(live.textContent, "Live preview");
+
+    resolveFetch(Response.json({ previewUnavailable: true }));
+    await flush();
+
+    live.click();
+
+    const iframe = card.querySelector("iframe");
+    assert.ok(iframe, "a fresh iframe mounts on the second live click");
+    assert.equal(iframe.hidden, false);
+    assert.equal(live.textContent, "Hide preview");
+
+    card.destroy();
+  });
+});
+
 test("a single frame hides the paging controls and offset indices are clamped", async () => {
   await withDom(async () => {
     const card = await mountCard([FRAMES[0]]);

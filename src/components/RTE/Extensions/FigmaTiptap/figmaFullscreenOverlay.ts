@@ -187,6 +187,9 @@ export const openFigmaFullscreenOverlay = ({
       close();
       return;
     }
+    if (event.key === "Tab") return;
+    event.stopPropagation();
+    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     if (live || total < 2) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
