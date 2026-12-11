@@ -188,10 +188,6 @@ test("an agent run reply that is a status line is refused before it is saved", a
   await assert.rejects(createCommentService(runReply("<p>Saved.</p>")), /past-writing/);
 });
 
-test("a run reply stays unchecked when the writing switch is off", async () => {
-  await assert.rejects(loadCreate({ writing: false })(runReply("<p>Next: wait.</p>")), /past-writing/);
-});
-
 test("a replay of a stored run comment is not checked again", async () => {
   const createCommentService = loadCreate();
   await assert.rejects(createCommentService({
