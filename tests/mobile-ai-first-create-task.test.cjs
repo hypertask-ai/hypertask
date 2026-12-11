@@ -402,7 +402,13 @@ test("board create entry points keep the classic form and explicit AI shortcut",
     assert.equal(container.firstElementChild.dataset.quickEntryOpen, "true");
     assert.equal(container.firstElementChild.dataset.quickEntryPosition, "top");
     await dispatchShortcut({ key: "c", code: "KeyC", keyCode: 67 });
+    const callsBeforeRetiredCtrlJ = createCalls.length;
     await dispatchShortcut({ key: "j", code: "KeyJ", keyCode: 74, ctrlKey: true });
+    assert.equal(
+      createCalls.length,
+      callsBeforeRetiredCtrlJ,
+      "the retired ctrl+j shortcut never opens the AI create form",
+    );
 
     await renderHarness(false);
     await clickColumnPlus();
@@ -410,10 +416,6 @@ test("board create entry points keep the classic form and explicit AI shortcut",
 
     assert.deepEqual(createCalls, [
       { payload: sectionPayload, defaultEditFocus: undefined },
-      {
-        payload: sectionPayload,
-        defaultEditFocus: { defaultEditMode: "Description-ai", defaultFocus: "Description" },
-      },
       { payload: sectionPayload, defaultEditFocus: undefined },
     ]);
 

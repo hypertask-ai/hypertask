@@ -27,7 +27,7 @@ test("the row keeps the short sender column and the filled preview", () => {
   assert.match(row, /"md:flex-1"/);
   assert.match(row, /"md:space-x-4"/);
   assert.match(row, /const flipMentionHierarchy = false/);
-  assert.match(row, /rowFill\s*\?\s*"flex-1 min-w-0 truncate"/);
+  assert.match(row, /"flex-1 min-w-0 truncate"/);
 });
 
 test("a reminder row fills with its reason, the latest human comment and the description", () => {

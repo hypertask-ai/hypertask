@@ -13,6 +13,7 @@ const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const notificationMarkup = require("./fixtures/phone-first-load-notifications.json");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(root, "src") } });
 const projection = jiti(path.join(root, "src/lib/firstScreen/comment.ts"));
+const { buildInboxRowFillParts, INBOX_ROW_FILL_FALLBACK_TEXT } = jiti(path.join(root, "src/lib/inbox/inboxRowFill.ts"));
 
 function staticImports(file, source = read(file)) {
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -87,7 +88,7 @@ test("inbox content remains identical, with parser code needed only by seeded se
     "@/hooks/useFlag": { useFlag: () => false },
     "@/lib/flags/definitions/htpr-7582-agent-access-request": { HTPR_7582_AGENT_ACCESS_REQUEST_FLAG: "htpr-7582-agent-access-request" },
     "@/lib/contexts/mobileContext": { useMobileView: () => false },
-    "@/lib/inbox/inboxRowFill": { buildInboxRowFillParts: () => [], clipInboxPreview: text => text, INBOX_ROW_FILL_FALLBACK_TEXT: "No comments or description yet" },
+    "@/lib/inbox/inboxRowFill": { buildInboxRowFillParts, clipInboxPreview: text => text, INBOX_ROW_FILL_FALLBACK_TEXT },
     "next/link": { default: noop },
     "@/models/model": {},
     "@/utils/generateTime": { default: () => "today" },

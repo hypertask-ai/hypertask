@@ -675,8 +675,16 @@ test('Pages list creates a document, links a ticket, persists, unlinks and separ
 test('column heading stays above scrolled cards', { tag: ['@id:kanban-sticky-header'] }, async ({ page }, testInfo) => {
   test.skip(!process.env.BROWSER_SMOKE_PR || testInfo.project.name !== 'Desktop', 'isolated desktop PR fixture only')
   await page.setViewportSize({ width: 1440, height: 900 })
-  for (const enabled of [true]) {
+  let enabled = false
+  await page.route('**/api/flags', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    await route.fulfill({ response, json: { ...body, flags: { ...body.flags, 'htpr-8628-kanban-sticky-header': enabled } } })
+  })
+  for (enabled of [false, true]) {
+    const flagsResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/flags' && response.ok())
     await page.goto(withRealtime(process.env.SMOKE_BOARD_PATH!), { waitUntil: 'load' })
+    expect((await (await flagsResponse).json()).flags['htpr-8628-kanban-sticky-header']).toBe(enabled)
     const column = page.locator('[data-title]').filter({ has: page.locator('.kanban-task-card') }).first()
     await expect(column.locator('.kanban-task-card').first()).toBeVisible()
     const heading = column.locator('.task-detail-heading-tag')
