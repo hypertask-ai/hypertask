@@ -45,6 +45,7 @@ function harness() {
     oAuthClient: { findUnique: async ({ where }) => where.client_id === "desktop-client" ? { client_id: where.client_id } : null },
     project: repository("project", projects), task: repository("task", tasks), section: repository("section", sections), comment: repository("comment", comments), page: repository("page", pages),
     taskTemplate: repository("template", []),
+    label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null },
   };
   const tx = { savedContent: {
     findFirst: async ({ where }) => { calls.savedWhere.push(where); return saved.find(row => matches(row, where)) ?? null; },

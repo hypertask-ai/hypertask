@@ -61,7 +61,7 @@ function harness({ tasks = drafts, failAt = [], sonnet = true, malformed = false
     "@/app/api/ai/_lib/providerGate": { getProjectTeamProviderContext: async () => ({ teamId: "team", settings: {} }) },
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
-    "@/lib/prisma": { default: { project: { findFirst: async () => board }, task: { findFirst: async () => ({ id: 91 }) }, taskTemplate: { findMany: async () => [] } } },
+    "@/lib/prisma": { default: { project: { findFirst: async () => board }, task: { findFirst: async () => ({ id: 91 }) }, taskTemplate: { findMany: async () => [] }, label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null } } },
     "@/app/api/ai/_lib/boardTemplateContext": { BOARD_TEMPLATE_LIMIT: 10 },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/app/api/ai/_lib/promptCache": { cachedInstructionsForUser: async (_userId, args) => `${args.fixed}${args.suffix ?? ""}` },

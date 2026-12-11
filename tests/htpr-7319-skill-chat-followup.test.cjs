@@ -156,7 +156,7 @@ function writerPreparation(options = {}) {
     "@/lib/ai/taskWriterDueDate": {}, "@/lib/ai/composeTaskTarget": {},
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },
-    "@/lib/prisma": { default: { project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) }, section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] } } },
+    "@/lib/prisma": { default: { project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) }, section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] }, label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null } } },
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
     "@/utils/controllers/turbopuffer/turbopufferHelper": { searchTasks: async () => [] },
     "@/lib/rag/authorizeIndexedRows": { authorizeIndexedRows: async (taskRows, commentRows, principal) => {

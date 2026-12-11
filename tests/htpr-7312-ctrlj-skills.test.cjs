@@ -61,6 +61,9 @@ function harness({ skills = available, model } = {}) {
     '@/lib/prisma': { __esModule: true, default: {
       project: { findFirst: async () => ({ id: 15, title: 'Board', section: [], labels: [] }) },
       section: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] },
+      label: { findMany: async () => [] },
+      customField: { findMany: async () => [] },
+      aI_Custom_Instructions: { findFirst: async () => null },
     } },
     '@/utils/controllers/projects/getAllIncludes': { projectContentAccessWhere: () => ({}) },
     '@/utils/controllers/turbopuffer/turbopufferHelper': { searchTasks: async () => [] },

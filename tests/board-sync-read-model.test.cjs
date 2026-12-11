@@ -1292,7 +1292,7 @@ test("the product integration restores, reconciles, measures, and clears", () =>
   assert.doesNotMatch(hook, /"indexeddb_miss",/);
   assert.match(
     landing,
-    /pinProjectToUrlView\(projects\[projectIndex\], currentView, \{[^}]*legacyAgentAssigneeMatch: false,[^}]*agentCreatorFilterEnabled,[^}]*legacyMissingPersonalViewFilters: !defaultFiltersFixEnabled[^}]*\}, true\)/,
+    /pinProjectToUrlView\(projects\[projectIndex\], currentView, \{ legacyAgentAssigneeMatch: false, agentCreatorFilterEnabled: true, legacyMissingPersonalViewFilters: false \}, true\)/,
   );
   assert.match(
     landing,

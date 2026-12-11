@@ -75,6 +75,9 @@ const writer = loadModule("src/app/api/ai/_lib/taskWriterRun.ts", {
   "@/lib/prisma": { default: {
     project: { findFirst: async () => ({ id: 15, title: "Board", description: "", labels: [], section: [] }) },
     section: { findMany: async () => [] }, task: { findMany: async () => [] }, taskTemplate: { findMany: async () => [] },
+    label: { findMany: async () => [] },
+    customField: { findMany: async () => [] },
+    aI_Custom_Instructions: { findFirst: async () => null },
   } },
   "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
   "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}), taskWriteAccessWhere: () => ({}) },

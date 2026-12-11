@@ -88,19 +88,16 @@ test('URL searches preserve operators and chip keyboard ownership', async (t) =>
     await React.act(async () => { searchState.setSelectedIndex(0); input.focus() })
     await React.act(async () => { down() })
     assert.equal(searchState.selectedIndex, 0, 'open picker owns ArrowDown')
-    await t.test('Escape yields to an open picker, then restores submitted tab history', async () => {
+    await t.test('Escape leaves search with browser Back instead of dismissing an open picker or tab history', async () => {
       const escape = () => input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }))
       await React.act(async () => searchState.setInputValue('from:val'))
       await React.act(async () => escape())
-      assert.equal(backs, 0, 'open picker must not navigate Back')
-      assert.equal(searchState.inputValue, 'from:val')
+      assert.equal(backs, 1, 'Escape leaves search even while the picker is open')
+      assert.equal(searchState.inputValue, 'from:val', 'the draft is left untouched before navigation')
       pickerOpen = false
       await React.act(async () => reactRoot.render(React.createElement(Search, { term: 'login' })))
       await React.act(async () => escape())
-      assert.equal(backs, 0, 'tab history is restored instead of browser Back')
-      assert.equal(searchState.inputValue, 'login')
-      assert.equal(posts.at(-1).searchQuery, 'login')
-      assert.equal(searchState.typedTasks.length, 2, 'restored search results are applied')
+      assert.equal(backs, 2, 'Escape always uses browser Back')
     })
   } finally {
     if (reactRoot) await React.act(async () => { reactRoot.unmount() })

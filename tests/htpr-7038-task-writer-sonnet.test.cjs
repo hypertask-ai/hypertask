@@ -73,6 +73,9 @@ function harness({ savedAuto = false, plan = "Free", saved = null, teamByok = fa
       return { aiModelPreferences: saved ? { taskWriter: saved, writeWithAi: saved, improveWriting: saved } : null };
     } },
     taskTemplate: { findMany: async () => [] },
+    label: { findMany: async () => [] },
+    customField: { findMany: async () => [] },
+    aI_Custom_Instructions: { findFirst: async () => null },
   } };
   const planGate = moduleWithStubs("src/app/api/ai/_lib/planGate.ts", {
     "@/lib/prisma": prisma, "@/lib/flags": flags, "@/lib/flags/keys": keys,

@@ -123,7 +123,7 @@ async function writerInstructions({ modelId = "claude-sonnet-5.5", skill = "" })
     "@/lib/doneColumns": {},
     "@/lib/flags": flags,
     "@/utils/controllers/projects/getAllIncludes": { projectContentAccessWhere: () => ({}) },
-    "@/lib/prisma": { __esModule: true, default: { project: { findFirst: async () => ({ id: 7 }) }, taskTemplate: { findMany: async () => [] } } },
+    "@/lib/prisma": { __esModule: true, default: { project: { findFirst: async () => ({ id: 7 }) }, taskTemplate: { findMany: async () => [] }, label: { findMany: async () => [] }, customField: { findMany: async () => [] }, aI_Custom_Instructions: { findFirst: async () => null } } },
     "@/app/api/ai/_lib/editorAi": {
       createTaskAuthoringStyle: () => "authoring style",
       createTaskWriterPromptParts: () => ({ instructions: LONG, input: "note" }),

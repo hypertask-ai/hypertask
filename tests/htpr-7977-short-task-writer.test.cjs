@@ -29,6 +29,7 @@ async function prepare({ aiMode = "AiTaskWriter", boardRules = "BOARD_RULES_SENT
       taskTemplate: { findMany: async () => templates },
       customField: { findMany: async () => [] },
       label: { findMany: async () => [] },
+      aI_Custom_Instructions: { findFirst: async () => null },
     } },
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
     "@/lib/doneColumns": { doneColumnTitles: () => new Set() },

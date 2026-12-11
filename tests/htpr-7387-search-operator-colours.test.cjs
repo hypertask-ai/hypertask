@@ -176,7 +176,7 @@ test('existing input keeps autocomplete on and accepts priority/type suggestions
       const chip = document.querySelector(`[aria-label="Remove ${operator}:${value} filter"]`)
       assert.ok(chip, `${operator}: chip rendered`)
       assert.ok(chip.classList.contains(`bg-search-filter-${families[operator]}`))
-      assert.equal(input.value, `${operator}:${value}`)
+      assert.equal(input.value, '', `${operator}: the committed chip takes its text out of the input`)
     }
     await render()
     const options = [...document.querySelectorAll('[role="option"]')]

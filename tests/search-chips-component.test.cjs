@@ -130,17 +130,15 @@ test('chip picker opens, selects with keyboard, runs, and removes on Backspace',
         outside.remove()
       }
     })
-    await t.test('Escape closes only the picker and preserves raw text, then allows page Back', async () => {
+    await t.test('Escape leaves search from page navigation and keeps the raw text and picker state', async () => {
       let backs = 0
       const back = (event) => { if (event.key === 'Escape') backs++ }
       document.addEventListener('keydown', back)
       try {
         await press('Escape')
         assert.equal(input.value, '#pro')
-        assert.equal(input.getAttribute('aria-expanded'), 'false')
-        assert.equal(backs, 0)
-        await press('Escape')
-        assert.equal(backs, 1)
+        assert.equal(backs, 1, 'one Escape reaches page navigation, which leaves search')
+        assert.equal(input.getAttribute('aria-expanded'), 'true', 'Escape never closes only the picker')
       } finally {
         document.removeEventListener('keydown', back)
       }

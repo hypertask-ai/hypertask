@@ -82,6 +82,9 @@ function harness(options = {}) {
     project: { findFirst: async () => ({ id: 15, title: "Board", section: [], labels: [] }) },
     section: { findMany: async () => [], findFirst: async () => options.badSection ? null : { id: 7 } },
     taskTemplate: { findMany: async () => [] },
+    label: { findMany: async () => [] },
+    customField: { findMany: async () => [] },
+    aI_Custom_Instructions: { findFirst: async () => null },
     agent: { findFirst: async () => options.badAgent ? null : { id: "agent" } },
   };
   const run = moduleWithStubs("src/app/api/ai/_lib/taskWriterRun.ts", {

@@ -220,7 +220,7 @@ test('recents appear once with readable chips in-flow, tips follow in responsive
   })
 })
 
-test('empty tips keep j/k typing native while arrows, Tab/Enter, Escape and first-row selection still work', async (t) => {
+test('empty tips keep j/k typing native while arrows, Tab/Enter, Escape leaving search and first-row selection still work', async (t) => {
   await withSearch(t, {}, async ({ input, press, selected, requests, dom }) => {
     assert.match(selected().textContent, /^from:/)
     for (const [key, keyCode] of [['j', 74], ['k', 75]]) {
@@ -239,8 +239,8 @@ test('empty tips keep j/k typing native while arrows, Tab/Enter, Escape and firs
     assert.equal(input().value, 'assignee:')
     assert.equal(requests.length, 0, 'accepting an unfinished operator must not search')
     await press('Escape')
-    assert.equal(input().getAttribute('aria-expanded'), 'false')
-    assert.equal(document.activeElement, input())
+    assert.equal(input().getAttribute('aria-expanded'), 'true', 'Escape leaves search instead of closing the picker')
+    assert.equal(document.activeElement === input(), true)
     assert.equal(input().value, 'assignee:')
   })
 })
@@ -301,12 +301,12 @@ test('layout outside clicks dismiss suggestions, inside clicks retain them and r
   })
 })
 
-test('layout explicit Escape, value acceptance and search submission still dismiss suggestions', async (t) => {
+test('layout explicit Escape leaves search, then value acceptance and search submission still dismiss suggestions', async (t) => {
   await withSearch(t, {}, async ({ input, type, tick, press, requests }) => {
     await type('board:')
     await tick(180)
     await press('Escape')
-    assert.equal(input().getAttribute('aria-expanded'), 'false')
+    assert.equal(input().getAttribute('aria-expanded'), 'true', 'Escape belongs to page navigation, not the suggestion list')
     assert.equal(requests.length, 0)
     await React.act(async () => input().click())
     await tick(180)

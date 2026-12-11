@@ -217,6 +217,11 @@ never prints a cookie, token or email address.
 - The skill picker opens only when `htpr-7656-ctrlj-skill-menu` is on
   (`htpr-7312-ctrlj-skills` retired; always on). The plus-composer row replaces the
   Create-button row on desktop.
+- Search behaviour in `src/app/search/SearchChipsInput.tsx` has no flag-off path
+  left: `htpr-6994-search-esc-leaves`, `htpr-7387-search-operator-colours` and
+  `htpr-7559-enter-runs-search` retired in HTPR-10260 and are always on, so
+  Escape leaves search, typed operators keep their colours, and Enter runs the
+  search for every user.
 
 ### What proof to collect
 

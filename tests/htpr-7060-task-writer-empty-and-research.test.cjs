@@ -46,6 +46,9 @@ function harness({ output = "", finishReason = "stop", mode = "task_writer" } = 
     "@/lib/prisma": { __esModule: true, default: {
       project: { findFirst: async () => ({ id: 7060, section: [], labels: [] }) },
       taskTemplate: { findMany: async () => [] }, section: { findMany: async () => [] },
+      label: { findMany: async () => [] },
+      customField: { findMany: async () => [] },
+      aI_Custom_Instructions: { findFirst: async () => null },
     } },
     "@/lib/flags": { isFeatureEnabled: async (_key) => false },
     "@/lib/systemModelLadder": { isAiFeatureEnabled: () => true },
