@@ -115,7 +115,7 @@ function fakeRedis() {
     eval: async (script, count, ...all) => {
       const keys = all.slice(0, count);
       const args = all.slice(count);
-      if (script.includes('redis.call("SET", KEYS[3], ARGV[5]')) {
+      if (script.includes('local journalCoversDelay =')) {
         if (!values.has(keys[2])) values.set(keys[2], String(args[4]));
         const journalCoversDelay = Number(values.get(keys[2])) <= Number(args[2]);
         const settled = zset(keys[1]);
